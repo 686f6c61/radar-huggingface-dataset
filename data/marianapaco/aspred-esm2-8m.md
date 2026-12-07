@@ -2,50 +2,50 @@
 
 ## Resumen
 
-ASPred-esm2-8M es un modelo publicado en Hugging Face por el usuario marianapaco bajo licencia MIT. Por su identificador, el nombre combina "ASPred" (probablemente un acrónimo del proyecto o tarea, como predicción de estructura o de sitios activos) con "esm2-8M", lo que sugiere que deriva de la familia ESM-2 (Evolutionary Scale Modeling) de Meta AI, un conjunto de modelos de lenguaje de proteínas basados en transformer. El sufijo 8M indica un tamaño de aproximadamente 8 millones de parámetros, lo que lo situaría en la variante más pequeña de dicha familia.
+ASPred-esm2-8M es un ajuste fino (fine-tune) del modelo de proteinas ESM-2 en su variante mas pequena, `facebook/esm2_t6_8M_UR50D`, publicado por el usuario marianapaco en Hugging Face. El nombre sugiere una especializacion en prediccion de alguna propiedad o tarea relacionada con proteinas (el sufijo "ASPred" no se documenta en la model card), partiendo de un encoder transformer preentrenado sobre secuencias de aminoacidos. El modelo base tiene aproximadamente 8 millones de parametros y una arquitectura transformer de 6 capas, disenada originalmente por Meta AI (Facebook) para representaciones de proteinas.
 
-La model card publicada es prácticamente vacía: únicamente declara la licencia MIT y no incluye descripción, pipeline, idiomas, datos de entrenamiento ni ejemplos de uso. No se han publicado resultados de benchmarks, detalles de arquitectura ni instrucciones de inferencia en la información disponible. Con cero descargas y cero likes en el momento de la consulta, se trata de un artefacto recién subido y sin validación comunitaria.
+La relevancia de este modelo es limitada y muy especifica: se trata de un ajuste fino de un encoder pequeno, no de un modelo generativo de lenguaje. No dispone de model card descriptiva mas alla de los metadatos, no declara pipeline ni idiomas, y el repositorio ocupa 0.0 GB, lo que sugiere que los pesos pueden no estar subidos o son minimos. Es util unicamente como referencia de un experimento de fine-tuning sobre ESM-2 para tareas de bioinformatica, no como modelo de proposito general.
 
-Su relevancia potencial radica en ser un modelo compacto de representación de proteínas, útil para tareas de bioinformática donde el coste computacional es crítico, pero cualquier evaluación rigurosa queda bloqueada por la ausencia de documentación. Esta ficha refleja exclusivamente lo verificable en la información proporcionada y marca como "no disponible" todo aquello que el autor no ha especificado.
+Dado que la informacion publicada es minima, esta ficha refleja exclusivamente lo que puede inferirse de los metadatos y del modelo base, marcando como "no disponible" todo aquello que el autor no ha documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere ESM-2, transformer para proteínas; no confirmado por el autor) |
-| Parametros totales | no disponible (el sufijo "8M" sugiere ~8 millones; no confirmado) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer encoder (ESM-2, 6 capas) |
+| Parametros totales | ~8 millones (segun el modelo base esm2_t6_8M_UR50D) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base ESM-2 t6 admite hasta 1024 residuos, dato no confirmado en esta ficha) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de proteínas, no de lenguaje natural) |
+| Idiomas soportados | no disponible (modelo de secuencias de proteinas, no de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (repo de 0.0 GB; presumiblemente safetensors o PyTorch, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. El identificador "esm2" apunta a la familia ESM-2 de Meta AI, que emplea transformers con atención de múltiples cabezas sobre secuencias de aminoácidos y se entrena con enmascaramiento de tokens (masked language modeling) sobre grandes bases de datos proteicas como UniRef. Sin embargo, el autor no confirma ni detalla esta base, ni especifica el número de tokens de entrenamiento, la composición del dataset, la existencia de ajuste fino supervisado, RLHF o DPO, ni ninguna innovación técnica adicional.
+El modelo parte de `facebook/esm2_t6_8M_UR50D`, un transformer encoder de la familia ESM-2 (Evolutionary Scale Modeling) entrenado por Meta AI sobre secuencias de proteinas. La variante t6 tiene 6 capas y unos 8 millones de parametros, y opera sobre tokens de aminoacidos (vocabulario UR50D, de 50 tokens incluyendo residuos y simbolos especiales). ESM-2 se entrena con objetivos de modelado de lenguaje enmascarado sobre grandes bases de datos de secuencias proteicas (UniRef), lo que produce representaciones contextuales utiles para tareas downstream.
 
-Tampoco se documenta si el modelo ha sido destilado, podado o ajustado específicamente para la tarea "ASPred" (posiblemente predicción de algún atributo proteico). La ausencia de esta información impide reproducir el entrenamiento o verificar sus propiedades.
+No se dispone de informacion sobre el proceso de ajuste fino aplicado por marianapaco: no se documentan el dataset, el numero de pasos, la funcion de perdida, ni si hubo entrenamiento supervisado, RLHF o DPO (este ultimo no aplica a un encoder de proteinas). Tampoco se detalla ninguna innovacion tecnica anadida sobre el modelo base. La unica informacion disponible es la relacion de herencia (`base_model`) y la licencia MIT.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- Por el identificador, cabría esperar generación de representaciones (embeddings) de secuencias proteicas, pero no está confirmado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no aplica a un modelo de proteínas; no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Generacion de embeddings contextuales de secuencias de proteinas (representaciones por residuo y por secuencia), heredadas del modelo base ESM-2.
+- Prediccion de propiedades o etiquetas especificas de proteinas, presumiblemente la tarea "ASPred" del nombre, aunque no se documenta cual es.
+- Extraccion de caracteristicas para tareas downstream de bioinformatica (clasificacion, regresion sobre secuencias).
+- No es un modelo generativo de texto: no produce lenguaje natural ni codigo.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues (opera sobre aminoacidos, no sobre idiomas).
+- No se documenta modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Extracción de embeddings de proteínas para búsqueda de similitud: si el modelo sigue la estirpe ESM-2, podría generar representaciones vectoriales de secuencias de aminoácidos para indexar y recuperar proteínas homólogas; no obstante, la falta de documentación impide confirmar la dimensionalidad de salida ni el formato esperado.
-- Clasificación de secuencias proteicas en pipelines de bioinformática: un modelo de ~8M de parámetros podría integrarse en flujos de anotación funcional de bajo coste, siempre que el autor hubiera publicado una cabeza de clasificación, cosa que no se indica.
-- Predicción de propiedades o sitios funcionales (si "ASPred" alude a ello): uso hipotético que requeriría validar el ajuste fino con datos propios, dado que no hay métricas publicadas.
-- Prototipado educativo o de investigación: por su tamaño reducido, serviría para experimentar con modelos de proteínas en entornos con recursos limitados, asumiendo el riesgo de comportamiento no documentado.
-- Inferencia en CPU o dispositivos de borde: un modelo de ~8M de parámetros podría ejecutarse sin GPU, aunque se desconoce el formato de pesos y si existen versiones cuantizadas.
-- Generación de features para modelos downstream: usar sus embeddings como entrada de clasificadores o regresores en tareas de biología computacional, previa verificación empírica de su calidad.
-
-En todos los casos, la ausencia de model card, ejemplos y benchmarks hace que estos usos sean especulativos y requieran validación propia antes de cualquier despliegue.
+- Clasificacion de secuencias proteicas: usar los embeddings del encoder para entrenar un clasificador ligero (por ejemplo, regresion logistica o una cabeza MLP) sobre familias o funciones de proteinas, aprovechando que el modelo ya ha sido ajustado sobre la tarea objetivo.
+- Prediccion de propiedades fisicoquimicas: extraer representaciones por secuencia y alimentar un modelo de regresion para predecir estabilidad, solubilidad u otras propiedades, dado el bajo coste computacional de un encoder de 8M de parametros.
+- Filtrado en pipelines de proteinas: integrar el modelo como etapa de scoring rapida en un pipeline de diseno o cribado de proteinas, donde el reducido tamano permite procesar lotes grandes en CPU o GPU modesta.
+- Prototipado e investigacion: servir como baseline reproducible para comparar tecnicas de fine-tuning sobre ESM-2 en experimentos academicos.
+- Extraccion de caracteristicas para busqueda de similitud: generar embeddings de secuencias y construir indices vectoriales para recuperar proteinas con representaciones proximas.
+- Despliegue en entornos con recursos limitados: al tratarse de un modelo de ~8M de parametros, puede ejecutarse en CPU o en GPUs de consumo para inferencia por lotes en laboratorios sin infraestructura dedicada.
+- Educacion y demostraciones: ejemplo didactico de ajuste fino de un modelo de proteinas con licencia permisiva.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño sugerido (~8M de parámetros), cabría esperar un consumo mínimo (del orden de decenas de MB en FP32), pero no está confirmado.
-- GPU recomendadas: no disponible; un modelo de este tamaño podría ejecutarse en cualquier GPU consumer, e incluso en CPU, si bien no hay datos oficiales.
-- ¿Cabe en consumer GPU?: probablemente sí para cualquier GPU moderna, pero no confirmado por el autor.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al no conocerse el formato de pesos ni la arquitectura exacta, no se puede garantizar compatibilidad con ningún runtime.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (fp32) para un modelo de ~8M de parametros; en fp16 o int8 el consumo es marginal (decenas o pocos cientos de MB).
+- GPU recomendadas: cualquier GPU moderna sirve; no se requiere A100 ni H100. Una RTX 4090, RTX 3090 o incluso GPUs de gama baja son mas que suficientes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM; tambien es viable en CPU.
+- Opciones de despliegue: PyTorch con la libreria `transformers` (clase ESM), y en general cualquier runtime que soporte modelos Hugging Face. No se documenta soporte especifico de vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLMs generativos, no a encoders de proteinas).
+- Latencia y throughput: no disponibles; por el tamano, se espera un throughput alto en lotes, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ASPred-esm2-8M | no disponible (~8M sugerido) | no disponible | MIT | Hugging Face | Sin documentación ni benchmarks |
-| ESM-2 (variantes pequeñas de Meta AI) | ~8M a 650M según variante | ~1024 tokens en variantes pequeñas (no confirmado para esta copia) | MIT (según publicación original) | Hugging Face (facebook/esm2-*) | Modelo de referencia con model card y paper |
-| ProtBert (Rostlab) | ~420M | ~512 tokens | no disponible en esta consulta | Hugging Face | Alternativa BERT para proteínas |
+| ASPred-esm2-8M | ~8M | no disponible | prediccion sobre proteinas (no documentada) | MIT | Hugging Face |
+| facebook/esm2_t6_8M_UR50D | ~8M | hasta 1024 residuos (segun ESM-2) | embeddings de proteinas | MIT | Hugging Face |
+| facebook/esm2_t12_35M_UR50D | ~35M | hasta 1024 residuos (segun ESM-2) | embeddings de proteinas | MIT | Hugging Face |
+| facebook/esm2_t33_650M_UR50D | ~650M | hasta 1024 residuos (segun ESM-2) | embeddings de proteinas | MIT | Hugging Face |
 
-La comparación con ESM-2 oficial es la más pertinente si se confirma la estirpe, pero no se dispone de datos que permitan afirmar equivalencia de pesos, tokenizador o rendimiento. Las cifras de las alternativas se ofrecen solo como referencia contextual y no proceden de la información proporcionada sobre este modelo.
+La comparativa se limita a variantes de la misma familia ESM-2, ya que no se dispone de datos de rendimiento del modelo ajustado ni de modelos comparables de la misma tarea concreta.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: no hay descripción, pipeline, idiomas, datos de entrenamiento ni ejemplos, lo que impide evaluar su idoneidad.
-- Ausencia total de benchmarks: no se puede verificar su calidad frente a ESM-2 oficial u otras alternativas.
-- Riesgo de que los pesos no correspondan a la arquitectura sugerida por el nombre: el autor no lo confirma.
-- Sesgos conocidos: no disponibles; en modelos de proteínas, los sesgos provienen de la sobrerrepresentación de ciertas familias en las bases de datos de entrenamiento, pero no se documenta la composición del dataset.
-- Riesgo de alucinación: no aplica de forma directa a un modelo de embeddings, pero si se usa generativamente sin validación, los resultados podrían ser incorrectos.
-- Licencia MIT: permite uso comercial y modificación, pero sin garantías del autor; conviene conservar el aviso de copyright.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación por terceros.
-- Para producción: no recomendable sin auditoría previa de pesos, tokenizador y comportamiento empírico.
+- Model card practicamente vacia: no se documenta la tarea, el dataset de ajuste, el rendimiento ni las metricas, lo que impide validar su utilidad real.
+- El repositorio ocupa 0.0 GB, lo que sugiere que los pesos pueden no estar disponibles o son incompletos; conviene verificar antes de usarlo.
+- No es un modelo de lenguaje: no debe emplearse para generacion de texto, codigo, atencion al cliente ni tareas conversacionales.
+- Riesgo de sobreajuste y de generalizacion limitada al dataset de ajuste, desconocido.
+- Sesgos potenciales heredados del corpus de secuencias proteicas de ESM-2 (sobrerrepresentacion de proteinas bien estudiadas), no evaluados en este ajuste.
+- Licencia MIT permisiva para uso comercial, pero sin garantias del autor sobre el modelo.
+- Sin soporte documentado ni mantenimiento; el modelo tiene 0 likes y 58 descargas, lo que indica escasa validacion por la comunidad.
+- No apto para produccion sin una evaluacion propia previa sobre la tarea concreta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/marianapaco/ASPred-esm2-8M
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Modelo base: https://huggingface.co/facebook/esm2_t6_8M_UR50D

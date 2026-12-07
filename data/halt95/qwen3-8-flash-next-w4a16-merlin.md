@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-W4A16-Merlin es una cuantizacion de 4 bits del modelo Qwen3.8-Flash-Next, un transformer de mezcla de expertos (MoE) de 125B parametros con 6B activos por token y capacidad de vision, desarrollado originalmente por Alibaba Qwen. Esta build, publicada por el usuario halt95, reduce el peso de 335 GiB a 115 GiB manteniendo la ventana de contexto completa de 262.144 tokens, lo que permite servir el modelo en cuatro GPUs de 24 GB (RTX 3090) en lugar de requerir hardware de centro de datos.
+Qwen3.8-Flash-Next-W4A16-Merlin es una cuantización de 4 bits del modelo Qwen3.8-Flash-Next, un transformer de mezcla de expertos (MoE) de 125B parámetros (6B activos por token) desarrollado por Qwen e integrado con capacidades de visión. La versión cuantizada la publica halt95 y está pensada para servir el modelo a su ventana de contexto completa de 262.144 tokens sobre cuatro GPUs de 24 GB, algo imposible con los pesos originales de 335 GiB. El checkpoint resultante ocupa 115 GiB y se sirve mediante Merlin, un fork de vLLM 0.33.0 optimizado para arquitecturas Ampere y Ada.
 
-El checkpoint cuantiza los expertos enrutados a INT4 con granularidad de grupo de 128, mantiene la tabla de embeddings n-gram (PLE) de 51B parametros en FP8 alojada en RAM del host, y conserva atencion, torre de vision y capas compartidas en BF16. Se sirve mediante Merlin, un fork de vLLM 0.33.0 optimizado para arquitecturas Ampere y Ada, con decodificacion especulativa mediante cabezas MTP y cache KV en FP8 E4M3.
+La relevancia de esta ficha reside en que demuestra que un MoE de 125B con visión y contexto largo puede desplegarse en hardware de consumo profesional (RTX 3090) sin renunciar al contexto completo ni a la decodificación especulativa. La estrategia de cuantización es selectiva: los expertos enrutados van en INT4, la tabla de embeddings n-gram de 51B parámetros en FP8 alojada en RAM del host, y la atención, la torre de visión y las capas críticas se mantienen en BF16.
 
-Su relevancia actual reside en demostrar que un modelo frontier de 125B con vision y contexto largo puede desplegarse en hardware consumer de gama alta (cuatro RTX 3090), con throughput medido de 606 tok/s agregados para ocho agentes concurrentes y 204 tok/s en decodificacion a contexto completo de 262K.
+El modelo base incorpora innovaciones como atención lineal Gated DeltaNet, decodificación especulativa con cabezas MTP y caché KV en FP8. Esta versión cuantizada preserva esas capacidades y añade perfiles de despliegue medidos para tarjetas Ampere y Ada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (Gated DeltaNet + QSA), vision tower, cabezas MTP para decodificacion especulativa |
+| Arquitectura | Transformer MoE con atención híbrida (Gated DeltaNet + atención completa), torre de visión y cabezas MTP para decodificación especulativa |
 | Parametros totales | 123.958.298.771 (~124B) |
-| Parametros activos | ~6B por token (512 expertos enrutados por capa) |
+| Parametros activos | 6B por token (MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | W4A16: expertos enrutados INT4 g128; proyecciones DeltaNet INT8 per-channel; tabla n-gram PLE en FP8; atencion, vision, routers y capas compartidas en BF16; KV cache FP8 E4M3 |
-| Idiomas soportados | Ingles (segun model card); no disponible para otros idiomas |
-| Licencia | Qwen Community License 1.0 (license: other) |
-| Formato de pesos | safetensors (compressed-tensors), mas JSON de escalas KV calibradas |
+| Tipos de cuantizacion | W4A16: expertos enrutados INT4 g128, tabla n-gram (PLE) FP8, proyecciones DeltaNet INT8 por canal, atención/visión/normas/shared expert en BF16, caché KV en FP8 E4M3 |
+| Idiomas soportados | Inglés (según model card); resto no disponible |
+| Licencia | qwen-community-1.0 (etiquetada como "other") |
+| Formato de pesos | safetensors (compressed-tensors), servido con vLLM/Merlin |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer de mezcla de expertos con 512 expertos enrutados por capa y aproximadamente 6B parametros activos por token. Incorpora un modulo de atencion hibrido que combina Gated DeltaNet (con proyecciones QKV/Z y salida) con un indexador QSA, ademas de pesos de residual con compuerta. Dispone de una torre de vision para entrada image-text-to-text y de cabezas MTP (multi-token prediction) que actuan como modelo borrador para decodificacion especulativa.
+El modelo base es un MoE con 512 expertos enrutados por capa y 6B parámetros activos por token, combinando atención completa con capas Gated DeltaNet (atención lineal) para gestionar contexto largo de forma eficiente. Incluye una tabla de embeddings n-gram (PLE) de 51B parámetros que en esta versión se cuantiza a FP8 y se mantiene en RAM del host durante el servicio. La torre de visión permite entrada image-text-to-text.
 
-Una innovacion destacable es la tabla de embeddings n-gram (PLE) de 51B parametros, que en esta build se cuantiza a FP8 y se mantiene en RAM del host durante el servicio, liberando VRAM. La cuantizacion la realiza AutoRound de Intel (expertos INT4 g128) y RadixArk (tabla PLE en FP8). No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+La cuantización parte de la release AutoRound de Intel para los expertos enrutados (INT4 g128) y de la versión NVFP4 de RadixArk para la tabla n-gram. Las cabezas MTP (multi-token prediction) se empaquetan en INT4 para habilitar decodificación especulativa. La caché KV usa escalas estáticas calibradas para FP8 E4M3 a 262K. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens ni las fases de RLHF/DPO en la documentación proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking configurable (effort medium por defecto en el servidor).
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante torre de vision en BF16.
-- Generacion de codigo y matematicas (se reportan resultados en GSM8K-200 en la bench card).
-- Contexto largo de hasta 262.144 tokens, con tres sesiones de 256K mantenidas simultaneamente en el pool KV.
-- Decodificacion especulativa mediante cabezas MTP, con tasas variables segun el texto.
-- Servicio multi-agente concurrente (ocho conversaciones de 16K con seguimientos simultaneos de 512 tokens).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado; no disponible para otros idiomas.
-- Modo thinking con etiquetas think gestionado por la plantilla de chat de Qwen.
+- Generación de texto y razonamiento con modo "thinking" configurable (nivel de esfuerzo medio por defecto).
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante torre de visión en BF16.
+- Contexto largo real de 262.144 tokens, con tres sesiones simultáneas de 256K medidas en VRAM.
+- Decodificación especulativa mediante cabezas MTP para acelerar la generación.
+- Soporte de conversaciones multi-turno y plantilla de chat de Qwen (con versión corregida de Froggeric v22.5 por defecto en Merlin).
+- Capacidad de servir múltiples agentes concurrentes (8 conversaciones de 16K simultáneas medidas).
+- Idiomas: inglés confirmado; cobertura multilingüe adicional no disponible.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262K tokens, manteniendo tres sesiones de 256K simultaneas en VRAM, adecuado para historiales de cliente extensos sin truncado.
-- Analisis de documentos largos con vision: al combinar torre de vision y contexto de 262K, permite procesar informes, facturas o contratos escaneados junto con su texto completo en una sola pasada.
-- Despliegue on-premise en hardware consumer: cuatro RTX 3090 de 24 GB permiten servir el modelo completo, util para equipos que no pueden acceder a A100/H100 por coste o disponibilidad.
-- Generacion de codigo en produccion: con 6B parametros activos y decodificacion especulativa, ofrece latencia baja (204 tok/s a contexto completo) para autocompletado e integracion en pipelines de CI/CD, aunque el soporte de tool calling no esta confirmado.
-- Razonamiento matematico por lotes: los resultados en GSM8K-200 y el modo thinking permiten usar el modelo para resolver problemas paso a paso en entornos educativos o de validacion.
-- Servicio multi-agente concurrente: con 606 tok/s agregados para ocho agentes con thinking activo, es viable para orquestadores de agentes que requieran multiples sesiones paralelas.
-- Investigacion sobre cuantizacion: sirve como referencia para estudiar el impacto de W4A16 con tablas PLE en FP8 y cache KV FP8 en la calidad de un MoE de 125B.
+- Despliegue de agentes conversacionales con memoria larga: el contexto de 262K permite mantener conversaciones multi-turno extensas o documentos completos en memoria, con ocho agentes concurrentes medidos a 606 tok/s agregados en modo thinking.
+- Análisis de documentos extensos con visión: la combinación de torre de visión y contexto largo permite procesar informes, contratos o documentación técnica con imágenes incrustadas en una sola pasada.
+- Asistentes de código en pipelines de CI/CD: con 6B parámetros activos y decodificación especulativa, el modelo ofrece latencia baja (204 tok/s en decodificación a contexto completo) adecuada para generación de parches y revisión automatizada.
+- Investigación académica con presupuesto de hardware limitado: cuatro RTX 3090 permiten reproducir experimentos con un MoE de 125B que de otro modo requeriría clústeres de A100/H100.
+- Servicio de atención al cliente con base de conocimiento: la caché KV en FP8 y el pool de 924.993 tokens en VRAM permiten atender múltiples sesiones con contexto de producto compartido sin recarga.
+- Procesamiento por lotes de prefill largo: 7.013 tok/s de prefill en un prompt de 100K hacen viable indexar corpus grandes o resumir documentos extensos en producción.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la degradación de calidad de W4A16 frente a BF16 en tareas de razonamiento y visión.
 
 ## Benchmarks y rendimiento
 
-Datos de la bench card de Merlin 3.0.2.3 (4x RTX 3090 sin NVLink a 220W, P2P activo):
+Datos de rendimiento medidos por el autor (Merlin 3.0.2.3 sobre 4× RTX 3090 sin NVLink a 220W, P2P activado, bench card de 2026-11-27):
 
 | Metrica | Valor |
 |---|---|
-| Decodificacion (1 stream, thinking on, 261.888 tokens de prompt + 128 de salida) | 204 tok/s (rango 199,4-208,6) |
+| Decodificacion (1 stream, thinking on, 261.888 tokens de prompt + 128 de salida) | 204 tok/s (mediana de 3, rango 199,4-208,6) |
 | Prefill (prompt frio de 101.845 tokens) | 7.013 tok/s |
-| Agentes concurrentes (8 conversaciones de 16K + 8 seguimientos de 512 tokens, thinking on) | 606 tok/s agregados |
-| Pool KV en VRAM (FP8) | 924.993 tokens |
+| Agentes concurrentes (8 conversaciones de 16K + 8 follow-ups de 512 tokens, thinking on) | 606 tok/s agregados |
+| Pool KV en VRAM | 924.993 tokens (FP8) |
 | Sesiones de 256K simultaneas | 3 |
-| GSM8K-200 | reportado en bench card 3.0.2.1 (no se detalla el valor numerico en la informacion disponible) |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos (MMLU, HumanEval, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible; la model card menciona resultados de GSM8K-200 de la bench card 3.0.2.1 pero no los reproduce en el texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 115 GiB de pesos, de los cuales 47,7 GiB (tabla PLE FP8) se cargan en RAM del host, dejando unos 67 GiB en VRAM para pesos mas el pool KV FP8 de hasta 924.993 tokens.
-- Configuracion medida: 4x RTX 3090 de 24 GB (96 GB VRAM total) sin NVLink, con P2P activo.
-- GPUs recomendadas: RTX 3090 (Ampere, sm86) como referencia; el motor incluye perfiles para RTX 4090, tarjetas de estacion de trabajo de 48 GB, A100 y CMP 170HX. Los perfiles Ada estan en prueba o sin probar.
-- Cabe en GPU consumer: si, en cuatro RTX 3090; no cabe en una sola GPU consumer.
-- Opciones de despliegue: Merlin 3.0.2.3 (fork de vLLM 0.33.0) es el motor soportado; no se indica compatibilidad con llama.cpp, Ollama o TGI.
-- Latencia y throughput: 204 tok/s en decodificacion a 262K, 7.013 tok/s en prefill de 100K y 606 tok/s agregados con ocho agentes.
+- VRAM estimada: 115 GiB de pesos, de los cuales 66,2 GiB van a GPU y 47,7 GiB de la tabla n-gram a RAM del host; la caché KV FP8 ocupa VRAM adicional (pool de 924.993 tokens en la configuración medida).
+- Configuración mínima medida: 4× RTX 3090 de 24 GB (96 GB de VRAM total) con actualización de host "gpu-unlock".
+- GPUs soportadas por los perfiles de Merlin: RTX 3090, RTX 4090, tarjetas de estación de trabajo de 48 GB, A100 y CMP 170HX. Perfiles Ada en pruebas o sin validar.
+- No cabe en una única GPU de consumo; requiere al menos cuatro tarjetas de 24 GB para el contexto completo.
+- Opciones de despliegue: Merlin 3.0.2.4 (fork de vLLM 0.33.0); no se indica compatibilidad con llama.cpp, Ollama o TGI.
+- Throughput: 204 tok/s en decodificación a contexto completo y 7.013 tok/s de prefill; 606 tok/s agregados con 8 agentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-W4A16-Merlin | ~124B | ~6B | 262.144 | Qwen Community 1.0 | Hugging Face, requiere Merlin |
-| Qwen3.8-Flash-Next (original) | ~125B | ~6B | 262.144 | Qwen Community 1.0 | Hugging Face, 335 GiB, requiere hardware de centro de datos |
-| Intel Qwen3.8-Flash-Next-W4A16-AutoRound | no disponible | no disponible | no disponible | no disponible | Hugging Face (fuente de la cuantizacion de expertos) |
-| RadixArk Qwen3.8-Flash-Next-NVFP4 | no disponible | no disponible | no disponible | no disponible | Hugging Face (fuente de la tabla PLE FP8) |
+| Qwen3.8-Flash-Next-W4A16-Merlin (este) | 124B (6B activos) | 262K | W4A16 + FP8 KV | qwen-community-1.0 | Hugging Face, via Merlin |
+| Qwen/Qwen3.8-Flash-Next (base) | 124B (6B activos) | 262K | BF16 (335 GiB) | qwen-community-1.0 | Hugging Face |
+| Intel/Qwen3.8-Flash-Next-W4A16-AutoRound | 124B (6B activos) | no disponible | W4A16 | qwen-community-1.0 | Hugging Face |
+| RadixArk/Qwen3.8-Flash-Next-NVFP4 | 124B (6B activos) | no disponible | NVFP4 | qwen-community-1.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+Las tres alternativas comparten el mismo modelo base; las diferencias están en el esquema de cuantización, el footprint y el motor de inferencia soportado. No se dispone de benchmarks de calidad comparativos entre ellas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; el rendimiento en otros idiomas no esta documentado.
-- La cuantizacion W4A16 y la tabla PLE en FP8 pueden degradar la calidad respecto al modelo original; no se aportan metricas de perplexity ni de calidad comparada.
-- La decodificacion especulativa produce tasas variables segun el texto (rango medido 199,4-208,6 tok/s), lo que afecta a la previsibilidad de la latencia.
-- Los perfiles para GPUs Ada estan en prueba o sin probar; el soporte verificado es Ampere (sm86).
-- Dependencia del motor Merlin (fork de vLLM), lo que limita la portabilidad a otros stacks de inferencia.
-- La licencia Qwen Community 1.0 impone restricciones de uso comercial que deben revisarse antes de produccion.
-- Riesgo de alucinacion inherente a modelos de lenguaje; no se documentan evaluaciones de sesgo.
-- La tabla PLE requiere RAM del host adicional (47,7 GiB), lo que condiciona el nodo de servicio.
-- El autor es un contribuidor individual (halt95), no el equipo oficial de Qwen; el soporte y mantenimiento no estan garantizados.
+- La licencia qwen-community-1.0 ("other") impone restricciones que deben revisarse antes de uso comercial; no se detallan los términos en la información disponible.
+- Solo se confirma soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- La cuantización W4A16 puede degradar la calidad frente al modelo BF16, especialmente en razonamiento matemático y tareas de precisión; no hay datos de calidad publicados para cuantificar la pérdida.
+- El despliegue depende de Merlin, un fork no oficial de vLLM; no hay garantía de compatibilidad con versiones upstream ni con otros motores.
+- Los perfiles para GPUs Ada están en pruebas o sin validar; el soporte medido es exclusivamente Ampere.
+- La tabla n-gram en RAM del host añade 47,7 GiB de requisito de memoria del sistema, además de la VRAM.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
+- Sesgos conocidos del modelo base: no disponibles en la información proporcionada.
+- Las cifras de rendimiento provienen de una única configuración (4× RTX 3090, 220W) y pueden no reproducirse en otros entornos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/halt95/Qwen3.8-Flash-Next-W4A16-Merlin
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Motor Merlin: https://github.com/halt95/merlin-engine
-- Bench card 3.0.2.3: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.3/models/flash-next/benchmarks/2026-11-27/BENCH-CARD.md
-- Bench card 3.0.2.1: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.3/models/flash-next/benchmarks/2026-11-12/BENCH-CARD.md
-- Cuantizacion AutoRound de Intel: https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound
-- Tabla PLE NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen3.8-Flash-Next-NVFP4
-- Plantillas de chat corregidas de Qwen: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
-- Discord del proyecto: https://discord.gg/jVDYAwdGzt
+- Repositorio del motor Merlin: https://github.com/halt95/merlin-engine
+- Bench card 3.0.2.3: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.4/models/flash-next/benchmarks/2026-11-27/BENCH-CARD.md
+- Bench card 3.0.2.1: https://github.com/halt95/merlin-engine/blob/merlin-v3.0.2.4/models/flash-next/benchmarks/2026-11-12/BENCH-CARD.md
+- Cuantización AutoRound de Intel: https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound
+- Versión NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen3.8-Flash-Next-NVFP4
+- Plantillas de chat corregidas de Froggeric: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
+- Comunidad Discord: https://discord.gg/jVDYAwdGzt
+- Apoyo al autor (Ko-fi): https://ko-fi.com/halt95

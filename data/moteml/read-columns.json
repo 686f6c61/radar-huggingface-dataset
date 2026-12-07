@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "moteml/read-columns",
+  "slug": "moteml-read-columns",
+  "author": "moteml",
+  "url": "https://huggingface.co/moteml/read-columns",
+  "created_at": "2026-12-07T17:09:15.000Z",
+  "updated_at": "2026-12-07T17:09:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "moteml",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "moteml",
+    "onnx",
+    "column-mapping",
+    "schema-mapping",
+    "finance",
+    "accounts-payable",
+    "data-import",
+    "cpu",
+    "tabular-classification",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 26242214,
+  "storage_human": "26 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Fi Wireless for Phone Plans & Mobile Phone Deals",
+      "url": "https://fi.google.com/",
+      "snippet": "Explore Google Fi Wireless and enjoy flexible plans, superior coverage, and seamless device integration for a unique mobile …Read more"
+    },
+    {
+      "title": "Google",
+      "url": "https://www.google.fi/index.html",
+      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …Read more"
+    },
+    {
+      "title": "Manage your Google Fi account",
+      "url": "https://support.google.com/fi/answer/6061725?hl=en&co=GENIE.Platform%3DAndroid",
+      "snippet": "You can manage your entire Google Fi account through the Google Fi app or on the Google Fi website. Find out more on how to …Read more"
+    }
+  ]
+}

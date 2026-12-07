@@ -2,84 +2,84 @@
 
 ## Resumen
 
-`Sykeclonex/signers-doubt-tiny-aya-plain-sft` es un adaptador LoRA publicado en Hugging Face por el usuario Sykeclonex, construido sobre el modelo base `CohereLabs/tiny-aya-global` de Cohere Labs. No se trata de un modelo completo, sino de un conjunto de pesos de ajuste fino (fine-tuning) en formato PEFT que debe cargarse junto con el modelo base para su uso. El repositorio tiene un tamano de 0,1 GB, coherente con un adaptador de bajo rango y no con los pesos completos del modelo.
+Signers-doubt-tiny-aya-plain-sft es un adaptador LoRA publicado por el usuario Sykeclonex sobre el modelo base CohereLabs/tiny-aya-global, desarrollado en el marco del hackathon Lexsi AI Safety and Alignment (Track 2) bajo el proyecto Intentlock. El adaptador está entrenado con supervisión fina convencional (plain SFT) sobre trayectorias seguras de un agente con herramientas simuladas, y su propósito es reducir la probabilidad de que el modelo siga instrucciones maliciosas embebidas en contenido externo (prompt injection). Se trata, en concreto, de la ablación de control del adaptador endurecido del mismo autor: mismos datos e hiperparámetros, pero sin el método SafeGrad, lo que lo convierte en una referencia para medir el efecto de dicha técnica.
 
-La model card del autor esta practicamente vacia: todos los campos de descripcion, datos de entrenamiento, evaluacion y uso previsto aparecen como "[More Information Needed]". Esto implica que no hay informacion verificable sobre el dataset de ajuste, los hiperparametros, el objetivo del entrenamiento ni los resultados obtenidos. El nombre del repositorio sugiere un ajuste fino supervisado (SFT) sobre un corpus de instrucciones "plain", pero esta interpretacion no esta confirmada por el autor.
+El modelo base tiny-aya-global es un transformer denso de Cohere Labs orientado a cobertura multilingüe amplia con un tamaño reducido (del orden de miles de millones de parámetros, aunque la cifra exacta no se detalla en la información disponible). El adaptador añade módulos LoRA de rango 16 sobre las proyecciones de atención y MLP, con un total de 1.976 pasos de entrenamiento y una pérdida de evaluación final de 0,0738.
 
-La relevancia de esta ficha es limitada y de caracter exploratorio: el modelo base tiny-aya-global es un transformer pequeno y multilingue de Cohere Labs, y este adaptador representa un ejemplo de personalizacion ligera sobre el. Cualquier evaluacion de su calidad requeriria reproducir el entrenamiento o realizar pruebas directas, ya que no existen benchmarks publicados ni descargas registradas en el momento de la consulta.
+Su relevancia es doble: por un lado documenta empíricamente el comportamiento de un agente con formato de acciones JSON estricto frente a ataques de inyección; por otro, al ser una ablación, permite aislar la contribución de la técnica SafeGrad frente al SFT convencional. La licencia CC-BY-NC-4.0 restringe el uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer `CohereLabs/tiny-aya-global` |
-| Parametros totales | no disponible (el adaptador pesa 0,1 GB; el modelo base no se especifica en el repo) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no documentada en esta ficha) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el modelo base tiny-aya-global es multilingue, pero el adaptador no declara idiomas) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer denso (modelo base tiny-aya-global) con adaptador LoRA (PEFT) |
+| Parámetros totales | No disponible (adaptador LoRA de r=16, alpha=32; repo de 0,1 GB) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.536 tokens de entrenamiento (max_len); contexto nativo del modelo base no disponible |
+| Tipos de cuantización | Entrenado con load_in_4bit; pesos del adaptador en safetensors (compatibles con cuantización del base) |
+| Idiomas soportados | No disponible (hereda los del modelo base tiny-aya-global) |
+| Licencia | CC-BY-NC-4.0 |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) cargado mediante la libreria PEFT 0.21.2, que se aplica sobre el transformer `CohereLabs/tiny-aya-global`. La arquitectura subyacente es, por tanto, la del modelo base de Cohere Labs, del que esta ficha no reproduce detalles tecnicos porque no se proporcionan en la informacion disponible. El adaptador en si anade matrices de bajo rango en las capas del modelo base, reduciendo el numero de parametros entrenables y el coste de almacenamiento.
+El adaptador se aplica sobre CohereLabs/tiny-aya-global mediante PEFT/LoRA con rango 16, alpha 32 y dropout 0,05, cubriendo las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. El entrenamiento usó SFT convencional (método "plain") sobre 1.976 filas del split de entrenamiento del dataset Sykeclonex/intentlock-scenarios, con 165 filas de validación, una sola época, batch efectivo de 1, learning rate 4e-05, precisión fp16 y 4 bits de carga. No se descartó ninguna fila por longitud: la más larga alcanzó 1.443 tokens frente al límite de 1.536.
 
-No hay informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos, la presencia de RLHF/DPO ni los hiperparametros utilizados. El nombre del repositorio incluye "plain-sft", lo que sugiere un ajuste fino supervisado sobre instrucciones sin formato especial, pero no se aporta ninguna confirmacion ni detalle adicional. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El proceso se ejecutó en una Tesla T4 con un pico de 9,49 GB de memoria, 3,61 segundos por paso y un total de 7.127,8 segundos de pared. La pérdida de entrenamiento final fue 0,1218 y la de evaluación 0,0738. La innovación del proyecto no está en el adaptador en sí, sino en el marco Intentlock: formato de prompt con system prompt, acciones JSON estrictas y etiquetas de frontera (boundary tags), definido en testbed/prompts.py del repositorio. Este adaptador concreto es la ablación sin SafeGrad, por lo que sirve de línea base frente a la variante endurecida.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es `text-generation` y la etiqueta `conversational`, por lo que el adaptador esta orientado a dialogo.
-- Ajuste fino sobre instrucciones: el sufijo "sft" del nombre sugiere entrenamiento supervisado con pares instruccion-respuesta, aunque no esta documentado.
-- Capacidades multilingues: potencialmente heredadas del modelo base tiny-aya-global, pero no verificadas ni declaradas por el autor.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Generación de texto y razonamiento de agente dentro del formato Intentlock (system prompt, acciones JSON estrictas, etiquetas de frontera).
+- Ejecución de flujos multi-paso con herramientas simuladas (mock tools) sobre escenarios sintéticos del dataset de entrenamiento.
+- Resistencia parcial a prompt injection: reduce el seguimiento de instrucciones maliciosas en la distribución de entrenamiento.
+- Formato de salida estructurado en JSON, apto para parseo automático en pipelines de agentes.
+- Capacidades multilingües heredadas del modelo base tiny-aya-global (no verificadas en esta ficha).
+- No se documentan capacidades de visión, audio, tool calling nativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales ligeros: el adaptador puede cargarse sobre tiny-aya-global para experimentar con respuestas ajustadas a un estilo o dominio concreto, aprovechando el bajo coste de almacenamiento del LoRA (0,1 GB).
-- Investigacion sobre ajuste fino eficiente: sirve como ejemplo reproducible de un pipeline PEFT con transformers y PEFT 0.21.2 para estudiar como un adaptador de bajo rango modifica el comportamiento del modelo base.
-- Evaluacion comparativa de adaptadores: al ser un artefacto pequeno, puede integrarse en experimentos que comparen distintos LoRA sobre el mismo modelo base para medir deriva de comportamiento.
-- Despliegue en entornos con recursos limitados: al requerir solo el modelo base tiny-aya-global mas el adaptador, el conjunto puede ejecutarse en hardware modesto, aunque no se dispone de cifras de VRAM ni latencia.
-- Base para futuros ajustes: el adaptador puede servir como punto de partida para un segundo entrenamiento o para fusionarlo con el modelo base mediante `merge_and_unload` de PEFT.
-- Docencia y formacion: util como ejemplo practico de publicacion de un adaptador LoRA en Hugging Face con la plantilla estandar de model card.
+- Evaluación de robustez frente a prompt injection: usar el adaptador como línea base (plain SFT) y compararlo con la variante endurecida para cuantificar la mejora atribuible a SafeGrad en un mismo conjunto de escenarios.
+- Investigación en alineación y seguridad de agentes: reproducir el experimento del hackathon con los hiperparámetros documentados y el dataset público de escenarios sintéticos.
+- Prototipado de agentes con salida JSON estricta: integrar el adaptador en un bucle de agente que parsee acciones estructuradas y valide fronteras antes de ejecutar herramientas.
+- Formación y docencia: demostrar de forma reproducible cómo un SFT convencional sobre trayectorias seguras modifica la tasa de seguimiento de inyecciones, con un coste de cómputo bajo (una T4).
+- Pruebas de regresión en pipelines de seguridad: incorporar el adaptador como caso de control en suites que midan la tasa de obediencia a instrucciones inyectadas.
+- Experimentación con LoRA de bajo coste: servir de plantilla para adaptar modelos pequeños multilingües a tareas de seguridad con recursos limitados (menos de 10 GB de VRAM en entrenamiento).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Solo constan métricas de entrenamiento: pérdida final de entrenamiento 0,1218, pérdida de evaluación 0,0738, 1.976 pasos, 3,61 s/paso y pico de 9,49 GB en Tesla T4.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base tiny-aya-global, cuyos parametros no se detallan en esta ficha.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el adaptador (0,1 GB) es ligero, pero el requisito real lo marca el modelo base.
-- Opciones de despliegue: transformers con PEFT (libreria declarada); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este adaptador.
-- Latencia y throughput estimados: no disponibles.
+- Entrenamiento verificado en una Tesla T4 con 9,49 GB de pico, usando carga en 4 bits y fp16; una GPU consumer de 12-16 GB es suficiente para reproducirlo.
+- Inferencia: al ser un adaptador LoRA sobre un modelo base pequeño, la VRAM depende del base; con cuantización 4 bits cabe previsiblemente en GPUs consumer de 8-16 GB (RTX 3060, 4060 Ti, 4070), aunque no se aportan medidas de inferencia.
+- Despliegue: soportado por el stack PEFT + transformers (versiones documentadas: transformers 5.20.2, torch 2.11.0+cu130, Python 3.13.16); compatible con vLLM y TGI mediante fusión del adaptador, y con llama.cpp/Ollama si se convierte el base a GGUF y se fusionan los pesos.
+- Latencia y throughput de inferencia: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|---|
-| Sykeclonex/signers-doubt-tiny-aya-plain-sft | Adaptador LoRA sobre tiny-aya-global | no disponible (adaptador de 0,1 GB) | no disponible | no disponible | Hugging Face, 0 descargas |
-| CohereLabs/tiny-aya-global | Modelo base transformer | no disponible en esta ficha | no disponible | no disponible | Hugging Face (modelo base) |
-| Otros adaptadores LoRA sobre tiny-aya | Adaptador PEFT | variable | heredado del base | variable | Hugging Face |
+| signers-doubt-tiny-aya-plain-sft | LoRA sobre tiny-aya-global | No disponible (base pequeño) | 1.536 en entrenamiento | Seguridad de agentes, ablación plain SFT | CC-BY-NC-4.0 |
+| Adaptador endurecido de Intentlock (mismo autor) | LoRA sobre tiny-aya-global | Idénticos | Idéntico | Seguridad de agentes con SafeGrad | CC-BY-NC-4.0 |
+| CohereLabs/tiny-aya-global | Modelo base denso | No disponible en esta ficha | No disponible | Multilingüe generalista | CC-BY-NC-4.0 |
 
-No se dispone de datos de rendimiento ni de especificaciones suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay informacion sobre sesgos, riesgos, datos de entrenamiento ni evaluacion; el uso en produccion sin validacion previa es desaconsejable.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se ha documentado ninguna mitigacion en este adaptador.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe consultarse la licencia del modelo base y del adaptador por separado.
-- Idiomas no declarados: aunque el modelo base es multilingue, el adaptador no especifica que idiomas conserva o mejora.
-- Sin descargas ni likes: no hay evidencia de uso comunitario ni de validacion externa.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma; requiere cargar `CohereLabs/tiny-aya-global` con la version de PEFT indicada (0.21.2).
-- Fecha de creacion futura (2026-11-11): la marca temporal del repositorio es posterior a la fecha habitual de consulta, lo que conviene verificar antes de confiar en los metadatos.
+- Entrenado y evaluado solo con escenarios sintéticos y herramientas simuladas; la reducción de seguimiento de inyecciones no se ha validado con atacantes reales.
+- El autor advierte explícitamente que no debe ser el único control frente a fondos reales.
+- Licencia CC-BY-NC-4.0: prohíbe el uso comercial; cualquier despliegue en producción con ánimo de lucro requiere otra licencia.
+- El adaptador espera un formato de prompt concreto (system prompt, acciones JSON, etiquetas de frontera); fuera de ese formato su comportamiento no está garantizado.
+- Riesgo de alucinación y de sesgos heredado del modelo base tiny-aya-global, no evaluado en esta ficha.
+- Ventana de entrenamiento limitada a 1.536 tokens; conversaciones o documentos más largos quedan fuera de la distribución vista.
+- Idiomas soportados no documentados; la cobertura multilingüe depende del base y no se ha verificado.
+- Es una ablación de control: su rendimiento en seguridad es, por diseño, inferior al del adaptador endurecido del mismo proyecto.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/Sykeclonex/signers-doubt-tiny-aya-plain-sft
+- Hugging Face: https://huggingface.co/Sykeclonex/signers-doubt-tiny-aya-plain-sft
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
-- Paper de referencia sobre impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact#compute
+- Dataset: https://huggingface.co/datasets/Sykeclonex/intentlock-scenarios
+- Repositorio del proyecto: https://github.com/davieslennox0/intentlock

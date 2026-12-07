@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "Arman-02/repodoc-transformer-scratch",
+  "slug": "arman-02-repodoc-transformer-scratch",
+  "author": "Arman-02",
+  "url": "https://huggingface.co/Arman-02/repodoc-transformer-scratch",
+  "created_at": "2026-12-07T19:13:06.000Z",
+  "updated_at": "2026-12-07T19:13:23.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "summarization",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "code-summarization",
+    "python",
+    "codexglue",
+    "seq2seq",
+    "summarization",
+    "en",
+    "dataset:google/code_x_glue_ct_code_to_text",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15496704,
+  "parameters_human": "15.5M",
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Show HN: RepoDoc – Generate a clean README.md for any GitHub ...",
+      "url": "http://go/v1/AQSXhXd-EqGqaxcFPAH2dz3K6QjglQMYfqVAjxMGgZMW4WMtQ3HxTal4HglGwLufl-nsWwFGkcL9heZkDUwHvdjbLLXAncIBnE-18KqVKP8BXZuDqJDuvE9SzsGn72aKInTw0xy4CrMQbrv9m4j1i4jEhYZ4y6PuItAlbdbMgBhBBdWZVUO0ydDNtXshrvwxpc4eeON7yuk5LXd-ENTEAg",
+      "snippet": "It uses AI to generate a decent starting point, so you can tweak it instead of writing from scratch. I’d love any feedback — bugs, suggestions, or ideas for what to add next!"
+    }
+  ]
+}

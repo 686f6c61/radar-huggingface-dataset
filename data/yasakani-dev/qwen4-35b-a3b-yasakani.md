@@ -1,109 +1,88 @@
 # yasakani-dev/Qwen4-35B-A3B-YASAKANI
 
 ## Resumen
+Qwen4-35B-A3B-YASAKANI es una cuantizacion optimizada del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo MoE (mixture of experts) con vision desarrollado por Alibaba Qwen. Esta version la publica el usuario yasakani-dev para su propio motor de inferencia YASAKANI, con el objetivo de reducir los requisitos de VRAM manteniendo la mayor parte de la precision del checkpoint original. El resultado son cuatro perfiles de cuantizacion (de 12 GB a 32 GB de VRAM) que permiten ejecutar un modelo de 35B parametros totales en GPUs de consumo.
 
-Qwen4-35B-A3B-YASAKANI es una compilación cuantizada del modelo base Qwen/Qwen4-35B-A3B, desarrollada por yasakani-dev para su motor de inferencia YASAKANI v0.6.2. Se trata de una arquitectura MoE (Mixture of Experts) de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, orientada a tareas multimodales de imagen-texto a texto y con una ventana de contexto que alcanza hasta 1.048.576 tokens en los perfiles de mayor calidad.
+La innovacion principal es el esquema LNORD asimetrico con trellis de 12 bits, que protege las matrices de down-projection (W2) de las capas MoE a mayor precision que las de gate/up (W13), y mantiene el trunk no-MoE (Hyper-Connections, GDN, QSA, shared experts y LM head) en Q8_32. Ademas, el indexer QSA y las proyecciones PLE de la primera capa se conservan en BF16 sin cuantizar.
 
-El modelo emplea una técnica de cuantización propia denominada LNORD (12-bit trellis quantization) con rotación Hadamard H512 y calibración Hessiana por experto, lo que permite reducir el peso de los pesos a 4, 3 o 2 bits según el perfil de VRAM objetivo, manteniendo en BF16/FP32 las compuertas del router, las proyecciones Gated DeltaNet, las capas Conv1D y todas las RMSNorm. Se distribuye en cuatro perfiles de calidad/VRAM (Max-Quality 32 GB, High-Quality 24 GB, Quality 16 GB y Speed-Light 12 GB), junto con tablas PLE N-gram en RAM de host y un drafter especulativo DFlash2 opcional.
-
-Su relevancia radica en que ofrece un empaquetado optimizado para hardware de consumo (desde 12 GB de VRAM) con contexto de hasta 1M tokens, decodificación especulativa acelerada y un codificador de visión bajo demanda que libera VRAM tras la codificación de imágenes. La licencia es Apache 2.0 y el repositorio ocupa 20,8 GB.
+El modelo soporta contexto de hasta 1.048.576 tokens (1M) en el perfil de mayor calidad, capacidades de vision (image-text-to-text), un drafter especulativo opcional (DFlash2) y tablas PLE en RAM de host. Requiere el motor YASAKANI v0.6.5 o superior. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) con Gated DeltaNet, Conv1D y router con compuertas; modelo base Qwen4-35B-A3B |
-| Parametros totales | 35.000 millones (aproximado, segun nombre del modelo) |
-| Parametros activos | Aproximadamente 3.000 millones (segun nombre A3B) |
-| Longitud de contexto | 1.048.576 tokens (perfiles Max-Quality y High-Quality); 262.144 tokens (Quality); 131.072 tokens (Speed-Light) |
-| Tipos de cuantizacion | LNORD 4-bit (K=8), 3-bit (K=6), 2-bit (K=4); Q8_32 para densas/head; NVFP4 para HC; Q4_0 y FP8-E4M3 para tablas PLE; Q8 para drafter y vision |
-| Idiomas soportados | No disponible (la model card menciona calibracion en ingles, japones, codigo y matematicas, pero no una lista oficial de idiomas) |
+| Arquitectura | Transformer MoE asimetrico (Qwen4) con vision, Hyper-Connections, GDN (30 capas), QSA (10 capas) y shared experts (40 capas) |
+| Parametros totales | 35B (heredado del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (heredado del modelo base, segun nomenclatura A3B) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) en perfil Max-Quality; 512K-1M en High-Quality; 32K-64K en Quality; 16K-32K en Speed-Light |
+| Tipos de cuantizacion | MoE trellis K8/K8 (4.00 bpw), asimetrico K6/K8 (3.73 bpw), K6/K6-K8 (3.20 bpw), K4/K4-K6 (2.20 bpw); trunk Q8_32; indexer y PLE en BF16; embeddings K6 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.yskn` (formato propio del motor YASAKANI); tablas PLE en `.ple4` y `.ple8` |
+| Formato de pesos | `.yskn` (formato propietario del motor YASAKANI); sidecars `.ple4` / `.ple8` para tablas PLE |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) que combina tres mecanismos de atencion/estado: Hyper-Connections, GDN (Gated Delta Network) en 30 capas y QSA (Query-Sparse Attention) en 10 capas, ademas de shared experts en las 40 capas. Esta version YASAKANI no reentrena el modelo: es una recuantizacion del checkpoint original con calibracion guiada. La innovacion tecnica esta en el esquema de cuantizacion: los tensores MoE se comprimen con trellis asimetrico donde las matrices W2 (down-projection) reciben mas bits que W13 (gate/up) en las capas tardias (L16-L39), mientras que router, gdn.ab, inyecciones HC, conv1d, sh.gate y todas las RMSNorm se mantienen en BF16/FP32 sin cuantizar.
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 256 expertos por capa y 40 capas, segun los datos de calibracion de la model card. Incorpora componentes Gated DeltaNet con proyecciones `a/b`, capas Conv1D y compuertas de expertos compartidos. La compilacion YASAKANI preserva en BF16/FP32 todas las compuertas del router, las proyecciones Gated DeltaNet, las compuertas de expertos compartidos, las capas Conv1D y todas las RMSNorm, cuantizando unicamente las matrices de pesos de los expertos y las capas densas.
-
-La calibracion se realizo con 32 ventanas diversas de 1.024 tokens en ingles, japones, codigo y matematicas, empleando Hessianos ponderados por enrutamiento por experto (256 expertos x 40 capas). El proceso de cuantizacion LNORD utiliza trellis de 12 bits con rotacion Hadamard H512 y simulacion exacta de motor (`--engine-sim`) con LUT INT8 y cuantizacion de activaciones INT8 rotadas en grupos de 512. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre si se aplicaron RLHF o DPO.
-
-Como innovaciones tecnicas destacan el drafter especulativo DFlash2 (bloque=8, tap=4) que acelera la decodificacion hasta 2,5 veces, las tablas PLE N-gram en RAM de host (Q4_0 o FP8-E4M3) para reducir el uso de VRAM, y un codificador de vision Q8 bajo demanda que ocupa 0 B de VRAM durante el chat de texto y 0,59 GiB solo durante la codificacion de imagenes.
+Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada. La model card indica que el indexer QSA y las proyecciones PLE de la primera capa se toman directamente del checkpoint BF16 original con error de cuantizacion cero (cos_sim >= 0.999967 frente a Q8 en v1). El drafter DFlash2 es un modelo de look-ahead opcional para decodificacion especulativa.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multi-turno con contexto de hasta 1M tokens en los perfiles de mayor calidad.
-- Generacion de codigo, con soporte para tareas de Python y algoritmos (la model card reporta pruebas con Dijkstra en Python).
-- Razonamiento matematico, incluyendo modo de razonamiento (`math_think`) con picos de rendimiento medidos.
-- Procesamiento de imagen-texto a texto (pipeline `image-text-to-text`) mediante el codificador de vision Q8 opcional.
-- Capacidades multilingues: la calibracion cubre ingles y japones, aunque no se detalla la lista completa de idiomas.
-- Decodificacion especulativa acelerada mediante el drafter DFlash2 opcional.
-- No se menciona soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generacion de texto y razonamiento multi-turno con contexto de hasta 1M tokens en el perfil Max-Quality.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el encoder de vision opcional `qwen4_vision_q8.yskn`.
+- Razonamiento de multiples pasos y agentes (capacidad heredada del modelo base, no verificada en esta ficha).
+- Soporte de tool calling / function calling (heredado del modelo base, no verificado).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Decodificacion especulativa mediante el drafter DFlash2 opcional (`q4_dflash2_q8.yskn`).
+- Tablas PLE en RAM de host (`.ple4` / `.ple8`) para reducir presion de VRAM.
 
 ## Casos de uso
-
-- Analisis de documentos extensos: con 1M tokens de contexto en los perfiles Max-Quality y High-Quality, el modelo puede procesar libros completos, expedientes o bases de codigo en una sola pasada sin fragmentacion.
-- Generacion de codigo en produccion: las pruebas con `py_code` y el drafter DFlash2 (hasta 833 tok/s en el perfil Quality) lo hacen adecuado para asistentes de programacion con baja latencia.
-- Razonamiento matematico asistido: el modo `math_think` alcanza 952,2 tok/s en el perfil Speed-Light, util para tutoria o resolucion de problemas paso a paso.
-- Atencion al cliente multilingue: la calibracion en ingles y japones y el contexto largo permiten gestionar conversaciones multi-turno con historial extenso.
-- Descripcion y analisis de imagenes: el codificador de vision bajo demanda (0,59 GiB solo durante la codificacion) permite tareas de imagen-texto sin penalizar el uso de VRAM en chat de texto.
-- Despliegue en estaciones de trabajo con GPU de consumo: los perfiles de 12 GB y 16 GB permiten ejecutar un MoE de 35B en tarjetas como RTX 3060, 4070 o 4080, con contexto de 128K o 256K respectivamente.
-- Procesamiento por lotes de textos largos en servidores con 32 GB de VRAM: el perfil Max-Quality mantiene 1M de contexto con 24,49 GiB de VRAM medida.
+- Analisis de documentos largos: con 1M tokens de contexto en el perfil Max-Quality, el modelo puede procesar libros completos, expedientes legales o bases de codigo extensas en una sola pasada sin trocear el texto.
+- Asistente con vision en local: usando el encoder `qwen4_vision_q8.yskn`, se puede desplegar un asistente que describa imagenes, extraiga texto de capturas o responda preguntas sobre diagramas en una estacion de trabajo con RTX 5090.
+- Generacion de codigo en estacion de trabajo: el perfil Quality (16 GB) cabe en una RTX 4080 o 5080 y permite autocompletado y refactorizacion con tool calling integrado en el IDE.
+- Atencion al cliente automatizada: el contexto de 512K-1M del perfil High-Quality permite mantener historiales de conversacion muy largos y consultar bases de conocimiento extensas en una sola sesion.
+- Investigacion academica con presupuesto limitado: el perfil Speed-Light (12 GB) permite ejecutar un MoE de 35B en una RTX 3060 o 4070, facilitando experimentos de evaluacion sin acceso a clusters.
+- Procesamiento por lotes en servidor: los cuatro perfiles permiten escalar de una unica GPU de consumo a una RTX 5090 segun el throughput requerido, manteniendo el mismo motor YASAKANI.
+- Despliegue con decodificacion especulativa: activando DFlash2 se reduce la latencia en generacion autoregresiva cuando hay VRAM libre suficiente.
 
 ## Benchmarks y rendimiento
-
-La model card proporciona evaluaciones de perplejidad y velocidad, no benchmarks estandar como MMLU o HumanEval.
-
-| Modelo + PLE | PPL global | Delta PPL vs All-NVFP4 | KL vs NVFP4+Q8 | Top-1 | Top-5 | EN / JA / Code / Math PPL |
-|---|---:|---:|---:|---:|---:|---|
-| Official NVFP4+Q8 + `.ple8` (ref) | 4,83 | -6,90% | — | — | — | 11,98 / 6,80 / 2,60 / 2,57 |
-| Official All-NVFP4 + `.ple8` (ref) | 5,19 | 0,00% | 0,1544 | 86,87% | 98,98% | 12,59 / 7,41 / 2,81 / 2,77 |
-| YASAKANI Max-Quality (32gb) + `.ple8` | 4,79 | -7,63% | 0,0893 | 90,98% | 99,46% | 11,88 / 6,83 / 2,59 / 2,51 |
-| YASAKANI Max-Quality (32gb) + `.ple4` | 4,82 | -7,00% | 0,0972 | no disponible | no disponible | no disponible |
-
-Rendimiento medido en RTX 5090 (32 GB, Windows 11), decodificacion greedy, un solo request:
-
-| Perfil | VRAM base (sin/con DFlash2) | VRAM a 1M ctx | Decode M=1 | Media DFlash2 (5 tareas) | Pico DFlash2 (`math_think`) | Codigo (`py_code`) |
-|---|---:|---:|---:|---:|---:|---:|
-| Max-Quality (32gb) | 18,53 / 18,98 GiB | 24,49 GiB | 244,7 tok/s | 414,3 tok/s | 580,9 tok/s | 491,4 tok/s |
-| High-Quality (24gb) | 17,09 / 17,54 GiB | 23,05 GiB | 338,5 tok/s | 561,2 tok/s | 764,5 tok/s | 686,7 tok/s |
-| Quality (16gb) | 13,28 / 13,73 GiB | no disponible (objetivo 256K) | 350,5 tok/s | 619,0 tok/s | 862,7 tok/s | 833,1 tok/s |
-| Speed-Light (12gb) | 9,36 / 9,82 GiB | no disponible (objetivo 128K) | 371,9 tok/s | 631,6 tok/s | 952,2 tok/s | 836,6 tok/s |
-
-Las 20 ejecuciones de chat superaron las comprobaciones automaticas de calidad (0 NaN, 0 caracteres de reemplazo, 0 colapso por repeticion).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8,72 GiB (Speed-Light), 12,64 GiB (Quality), 16,44 GiB (High-Quality), 17,89 GiB (Max-Quality) para los pesos; anadir 0,46 GiB si se usa el drafter DFlash2 y 0,59 GiB durante la codificacion de vision.
-- RAM de host: 9,84 GiB para `qwen4.ple4` (recomendado) o 19,07 GiB para `qwen4.ple8`.
-- GPU recomendadas: RTX 5090 para el perfil Max-Quality; RTX 3090 o 4090 para High-Quality; RTX 4080, 5080 o 5060 Ti 16G para Quality; RTX 3060, 4070 o 5070 para Speed-Light.
-- Cabe en GPU de consumo: si, desde 12 GB de VRAM con el perfil Speed-Light.
-- Opciones de despliegue: exclusivamente el motor YASAKANI v0.6.2 (formato `.yskn` propietario); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: medidos en RTX 5090 entre 244,7 y 371,9 tok/s en decodificacion simple, y entre 414,3 y 631,6 tok/s con DFlash2 segun perfil.
+| Perfil | Tamano de pesos | VRAM objetivo | GPU recomendadas | Contexto recomendado |
+|---|---:|---|---|---|
+| Max-Quality | 17.92 GiB | 32 GB | RTX 5090 | 1M (+DFlash2) |
+| High-Quality | 16.59 GiB | 24 GB | RTX 3090, RTX 4090 | 512K-1M |
+| Quality | 14.59 GiB | 16 GB | RTX 4080, 5080, 5060 Ti 16G | 32K-64K |
+| Speed-Light | 10.84 GiB | 12 GB | RTX 3060, 4070, 5070 | 16K-32K |
+
+- VRAM adicional: el drafter DFlash2 ocupa +0.43 GiB y se desactiva automaticamente con `--draft auto` si falta VRAM libre.
+- RAM de host: las tablas PLE requieren 9.84 GiB (`.ple4`, recomendado para 16-32 GB de RAM) o 19.07 GiB (`.ple8`, para 32-64 GB o mas).
+- Motor de inferencia: exclusivamente YASAKANI v0.6.5 o superior; las versiones v0.6.4 y anteriores no pueden cargar las capas asimetricas `K_w13 != K_w2`.
+- No compatible con vLLM, llama.cpp, Ollama ni TGI: el formato `.yskn` es propietario del motor YASAKANI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / motor | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-YASAKANI | 35B totales / ~3B activos | Hasta 1M tokens | Apache 2.0 | Hugging Face (formato `.yskn`, motor YASAKANI) | Cuantizacion LNORD propia, cuatro perfiles de VRAM |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | No disponible | No disponible | Hugging Face | Modelo original sin cuantizar; referencia de calidad |
-| Official NVFP4 + Q8 (referencia en la model card) | 35B totales / ~3B activos | No disponible | No disponible | No disponible | Referencia de cuantizacion NVFP4+Q8; PPL 4,83 con `.ple8` |
+| Qwen4-35B-A3B-YASAKANI (este) | 35B totales / 3B activos | hasta 1M | Apache 2.0 | `.yskn` / YASAKANI v0.6.5+ | Hugging Face (297 descargas) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | hasta 1M | Apache 2.0 | safetensors / transformers | Hugging Face |
+| Versiones v1 legacy del mismo repo | 35B totales / 3B activos | hasta 1M | Apache 2.0 | `.yskn` / YASAKANI v0.6.2-v0.6.4 | Hugging Face |
 
-No se dispone de datos de benchmarks estandar para comparar con otras familias de modelos de tamano similar.
+No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La model card no documenta sesgos conocidos del modelo base; se desconoce su comportamiento en dominios sensibles.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
-- La calibracion se limita a ingles, japones, codigo y matematicas; el rendimiento en otros idiomas no esta verificado.
-- El contexto maximo de 1M tokens solo esta disponible en los perfiles Max-Quality y High-Quality; Quality se limita a 256K y Speed-Light a 128K.
-- El formato `.yskn` es propietario y requiere el motor YASAKANI v0.6.2; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Los perfiles de menor cuantizacion (Speed-Light, 2-bit) degradan la perplejidad y no se han publicado sus metricas completas de calidad.
-- Las tablas PLE requieren RAM de host adicional (9,84 o 19,07 GiB) que no se contabiliza en la VRAM.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automaticos complejos.
+- Dependencia total del motor YASAKANI: los pesos `.yskn` no se pueden cargar en vLLM, llama.cpp, Ollama, TGI ni transformers; la portabilidad es nula fuera de ese ecosistema.
+- Las versiones v2 requieren YASAKANI v0.6.5 o superior; con v0.6.4 o anteriores fallan con error de desajuste de capas.
+- En GPUs de 12 GB y 16 GB, los pesos v2 ocupan mas VRAM que los v1 legacy (10.84 vs 8.72 GiB y 14.59 vs 12.64 GiB), por lo que hay que cerrar aplicaciones que usen GPU antes de lanzar el modelo.
+- El contexto de 1M solo es alcanzable en el perfil Max-Quality con 32 GB de VRAM; en perfiles inferiores se reduce a 512K-1M, 32K-64K o 16K-32K.
+- Las tablas PLE consumen entre 9.84 y 19.07 GiB de RAM de host, lo que limita el despliegue en equipos con poca memoria.
+- No hay informacion sobre sesgos, riesgo de alucinacion o comportamiento multilingue especifico de esta cuantizacion; se heredan los del modelo base, no documentados aqui.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base Qwen4-35B-A3B por si imponen restricciones adicionales.
+- El numero de descargas (297) y likes (2) es bajo, lo que sugiere poca validacion comunitaria de esta cuantizacion concreta.
+- No se han publicado benchmarks que verifiquen la degradacion de calidad respecto al checkpoint BF16 original.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/yasakani-dev/Qwen4-35B-A3B-YASAKANI
+- Modelo en Hugging Face: https://huggingface.co/yasakani-dev/Qwen4-35B-A3B-YASAKANI
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor YASAKANI: https://github.com/yasakani-dev/yasakani
+- Motor YASAKANI (release v0.6.5): https://github.com/yasakani-dev/yasakani/releases/tag/v0.6.5

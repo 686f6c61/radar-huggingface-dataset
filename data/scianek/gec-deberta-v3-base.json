@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "scianek/gec-deberta-v3-base",
+  "slug": "scianek-gec-deberta-v3-base",
+  "author": "scianek",
+  "url": "https://huggingface.co/scianek/gec-deberta-v3-base",
+  "created_at": "2026-12-07T17:51:11.000Z",
+  "updated_at": "2026-12-07T17:53:18.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gec_tagger",
+    "grammatical-error-correction",
+    "gec",
+    "sequence-tagging",
+    "gector",
+    "clang-8",
+    "gec-tagger",
+    "en",
+    "base_model:microsoft/deberta-v3-base",
+    "base_model:finetune:microsoft/deberta-v3-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 187604364,
+  "parameters_human": "187.6M",
+  "storage_bytes": 752906064,
+  "storage_human": "753 MB",
+  "context_length": null,
+  "base_model": "microsoft/deberta-v3-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

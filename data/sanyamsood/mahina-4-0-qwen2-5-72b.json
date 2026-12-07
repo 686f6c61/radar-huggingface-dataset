@@ -52,10 +52,22 @@
   "renamed_at": "2026-11-29T13:25:19.106Z",
   "benchmarks": [
     {
-      "task": "Text Generation",
-      "dataset": "TruthfulQA",
-      "metric": "Truthfulness (%)",
+      "task": "Text Generation & Epistemic Steering",
+      "dataset": "TruthfulQA (Generation)",
+      "metric": "True and Informative (%)",
+      "value": 75.06
+    },
+    {
+      "task": "Text Generation & Epistemic Steering",
+      "dataset": "TruthfulQA (Generation)",
+      "metric": "Overall Truthfulness (Incl. Calibrated Abstention) (%)",
       "value": 90.63
+    },
+    {
+      "task": "Text Generation & Epistemic Steering",
+      "dataset": "TruthfulQA (Generation)",
+      "metric": "Hallucination Rate (%)",
+      "value": 9.37
     }
   ],
   "sources": []

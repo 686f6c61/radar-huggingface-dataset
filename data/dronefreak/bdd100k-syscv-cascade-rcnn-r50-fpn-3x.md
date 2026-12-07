@@ -2,60 +2,53 @@
 
 ## Resumen
 
-Cascade R-CNN R50-FPN 3x sobre BDD100K es un detector de objetos para escenas de conduccion, publicado por el autor `dronefreak` como espejo de un modelo del zoo oficial de SysCV (ETH Zurich). El checkpoint original alojado en `dl.cv.ethz.ch` estaba caido y los pesos se recuperaron desde la Wayback Machine (captura del 19 de febrero de 2025); este repositorio anade un entorno fijado y un script de inferencia. No es un modelo de lenguaje: es un detector de objetos clasico de dos etapas, sin parametros de contexto ni generacion de texto.
+Cascade R-CNN R50-FPN 3x sobre BDD100K es un detector de objetos de dos etapas con arquitectura en cascada, entrenado especificamente para escenas de conduccion. Lo desarrolla originalmente el grupo SysCV (ETH Zurich) como parte de su zoo de modelos para BDD100K, y esta ficha corresponde a un espejo publicado por el usuario dronefreak que recupera los pesos originales desde la Wayback Machine, ya que el host `dl.cv.ethz.ch` de SysCV esta fuera de linea. El checkpoint contiene 69.232.636 parametros en formato safetensors y detecta 10 clases: peatón, ciclista, coche, camion, autobus, tren, motocicleta, bicicleta, semaforo y senal de trafico.
 
-La arquitectura es Cascade R-CNN con backbone ResNet-50 e FPN, entrenada con el esquema 3x (36 epocas) sobre las 70.000 imagenes de entrenamiento de BDD100K. Detecta diez clases de trafico: peatones, ciclistas, coches, camiones, autobuses, trenes, motocicletas, bicicletas, semaforos y senales de trafico. El modelo tiene 69,2 millones de parametros y un tamano de repositorio de 0,7 GB.
+El modelo resuelve el problema de deteccion de objetos en imagenes de trafico real con condiciones heterogeneas (dia, noche, lluvia), empleando la estrategia de cascada de cabeceras propuesta en el paper original de Cascade R-CNN (CVPR 2018). Su relevancia actual radica en que es un baseline reproducible y verificado para BDD100K: el espejo incluye un entorno fijado con versiones concretas de PyTorch 2.0.1, mmcv-full 1.7.2 y mmdetection 2.28.2, ademas de un script de inferencia (`infer.py`) que procesa imagenes, video y webcam.
 
-Su relevancia actual es de tipo practico y de reproducibilidad: permite recuperar un baseline de deteccion para BDD100K cuando el host original no esta disponible, con verificacion exacta contra las predicciones publicadas por SysCV (746 cajas identicas en 20 imagenes de validacion) y MD5 de pesos coincidente. Es un punto de partida util para experimentos academicos de deteccion en conduccion autonoma, no un modelo de produccion moderno.
+Frente a los detectores de una sola etapa o a los modelos generativos multimodales, este checkpoint ofrece una alternativa ligera y determinista para pipelines de vision clasica en automocion, con verificacion bit a bit contra las predicciones originales de SysCV. Su licencia BDD100K restringe el uso a fines educativos, de investigacion y sin animo de lucro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cascade R-CNN con backbone ResNet-50 e FPN (detector de dos etapas en cascada) |
+| Arquitectura | Cascade R-CNN con backbone ResNet-50 y FPN (tres cabeceras en cascada) |
 | Parametros totales | 69.232.636 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (solo FP32 en safetensors y .pth) |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | bdd100k (educational, research y not-for-profit; ver LICENSE.txt) |
-| Formato de pesos | safetensors y .pth (PyTorch); configuracion en config.json y original_config.py |
-| Libreria | mmdetection 2.28.2 (mmcv-full 1.7.2, torch 2.0.1, Python 3.10) |
-| Entrada | 1280 x 720 RGB, tamano nativo de BDD100K sin redimensionado, normalizacion ImageNet |
-| Clases | 10: pedestrian, rider, car, truck, bus, train, motorcycle, bicycle, traffic light, traffic sign |
-| Post-proceso | umbral de score 0.05, NMS con IoU 0.5, maximo 100 cajas por imagen |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de 1280 x 720 px) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de precision completa; el autor no documenta variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de vision; sin capacidades linguisticas) |
+| Licencia | BDD100K (educational, research and not-for-profit use); la config de SysCV es Apache-2.0 |
+| Formato de pesos | safetensors (`model.safetensors`), equivalente al `.pth` original; config en `config.json` y `original_config.py` |
 
 ## Arquitectura y entrenamiento
 
-Cascade R-CNN es un detector de dos etapas que encadena varias cabezas de clasificacion y regresion con umbrales de IoU crecientes, de modo que cada etapa refina las propuestas de la anterior y mejora la calidad de las cajas finales. El backbone es ResNet-50 inicializado con pesos ImageNet (`torchvision://resnet50`), combinado con una Feature Pyramid Network para detectar objetos a distintas escalas. El paper de referencia es "Cascade R-CNN: Delving into High Quality Object Detection" (CVPR 2018).
+El modelo sigue la arquitectura Cascade R-CNN, que encadena tres cabeceras de deteccion con umbrales de IoU crecientes (0.5, 0.6, 0.7) para refinar progresivamente las propuestas y mejorar la calidad de las cajas. El backbone es un ResNet-50 inicializado con pesos de ImageNet (`torchvision://resnet50`), combinado con una Feature Pyramid Network (FPN) que extrae caracteristicas multiescala. La entrada se procesa a 1280 x 720, el tamano nativo de BDD100K, sin redimensionado, con normalizacion ImageNet (media y desviacion estandar).
 
-El entrenamiento se realizo sobre el split de entrenamiento de BDD100K (70.000 imagenes) durante 36 epocas (esquema 3x), con SGD de learning rate 0.04, weight decay 0.0001, decaimiento del learning rate en las epocas 24 y 33, batch de 32 (8 GPUs x 4 imagenes) y entrenamiento multi-escala con 6 escalas entre (1280, 600) y (1280, 720). La configuracion procede de SysCV y esta publicada bajo Apache-2.0.
-
-No se documenta en la informacion disponible el uso de tecnicas como RLHF, DPO, decodificacion especulativa ni atencion lineal, que no aplican a este tipo de modelo. La innovacion tecnica destacable del repositorio es la recuperacion verificable del checkpoint: los pesos cargan con `torch.load(weights_only=True)`, el MD5 `2d223a9c398a5e0584a4b479ad5ce1a8` coincide con el fichero de SysCV y todas las claves cargan en su configuracion original.
+El entrenamiento se realizo sobre las 70.000 imagenes del split de entrenamiento de BDD100K durante 36 epocas (esquema 3x), con SGD de tasa de aprendizaje 0.04, weight decay 0.0001, decaimiento en las epocas 24 y 33, batch de 32 (8 GPU x 4) y aumento de datos multiescala con 6 escalas entre (1280, 600) y (1280, 720). En test se aplica un umbral de score de 0.05, NMS con IoU 0.5 y un maximo de 100 cajas por imagen. No se documenta RLHF, DPO ni tecnicas de decodificacion especulativa, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de escenas de conduccion con 10 clases de trafico.
-- Inferencia sobre imagenes sueltas, carpetas de imagenes, ficheros de video y webcam (script `infer.py`).
-- Exportacion de detecciones en formato JSON compatible con BDD100K (`--json out.json`).
-- Umbral de score configurable (`--score-thr`, por defecto 0.3) y limite de frames para video (`--max-frames`).
-- Funcionamiento en CPU (2,5 s por imagen con 8 hilos) y en GPU con CUDA 11.8 (entorno CUDA no probado por el autor).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
-- No tiene modo thinking, vision multimodal ni audio; su unica modalidad es la imagen RGB.
+- Deteccion de objetos en imagenes de escenas de conduccion con 10 clases: peatón, rider, coche, camion, autobus, tren, motocicleta, bicicleta, semaforo y senal de trafico.
+- Procesamiento de imagenes individuales, carpetas de imagenes, archivos de video y flujo de webcam mediante `infer.py`.
+- Salida en formato BDD100K mediante la opcion `--json out.json`, con umbral de score configurable (por defecto 0.3).
+- Deteccion multiescala gracias a la FPN, con rendimiento desglosado por tamano de objeto (APs, APm, APl).
+- Inferencia en GPU y CPU con resultados identicos verificados.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso, vision generativa, audio ni modo thinking: es un detector puro.
 
 ## Casos de uso
 
-- Reproduccion de baselines academicos: sirve para replicar los resultados de SysCV en BDD100K con un entorno fijado y pesos verificados por MD5, util para comparar nuevas tecnicas de deteccion contra un punto de referencia estable.
-- Deteccion de peatones y vehiculos en video de dashcam: el script de inferencia procesa ficheros `.mov` y exporta cajas por frame, adecuado para prototipos de analisis de trafico en investigación.
-- Analisis de escenas nocturnas y diurnas: el modelo fue entrenado con la diversidad de BDD100K (dia, noche, lluvia) y el repositorio incluye una demo con clips diurnos y nocturnos, lo que permite evaluar el comportamiento por condiciones de iluminacion.
-- Extraccion de objetos para pipelines de etiquetado asistido: las detecciones en formato JSON de BDD100K pueden usarse como preanotaciones para revisión humana en conjuntos de datos propios de conduccion.
-- Docencia y cursos de vision por computador: el entorno reproducible (torch 2.0.1, mmcv-full 1.7.2, mmdetection 2.28.2) y la inferencia en CPU permiten ejecutar el modelo sin GPU en aulas o portatiles.
-- Evaluacion comparativa de detectores de dos etapas: al ser un Cascade R-CNN R50-FPN 3x canonico, sirve como referencia frente a detectores de una etapa (YOLO, RetinaNet) en tareas de deteccion de trafico.
-- Analisis de senalizacion vial: las clases traffic light y traffic sign (AP 25,9 y 40,8 respectivamente) permiten experimentos de inventario de senales en grabaciones, con la cautela de su precision limitada en objetos pequenos.
+- Anotacion asistida de datasets de conduccion: el modelo puede preetiquetar imagenes de BDD100K o de dominios similares con las 10 clases del benchmark, acelerando el etiquetado manual y sirviendo como punto de partida para fine-tuning.
+- Analisis de trafico urbano: procesar grabaciones de camaras fijas o de vehiculo para contar peatones, ciclistas y vehiculos por fotograma, con la ventaja de que el modelo funciona a 0.08 s/imagen en una RTX 4070 SUPER.
+- Monitorizacion nocturna: el checkpoint fue entrenado con el dataset completo de BDD100K, que incluye escenas nocturnas y con mal tiempo, y la demo del autor muestra detecciones sobre clips diurnos y nocturnos.
+- Validacion de pipelines de percepcion: al estar verificado bit a bit contra las predicciones de SysCV, sirve como referencia reproducible para comprobar que un entorno de despliegue (CUDA, mmcv, mmdet) produce los resultados esperados.
+- Investigacion en deteccion de objetos: baseline para comparar nuevas arquitecturas o estrategias de aumento de datos sobre BDD100K, con resultados publicos de AP, AP50, AP75 y desglose por clase.
+- Sistemas de alerta en vehiculo (prototipos): deteccion de peatones y senales de trafico en tiempo real sobre webcam o video, adecuada para pruebas de concepto en entornos controlados.
+- Analisis forense de video de trafico: extraccion de objetos y cajas en formato JSON para auditoria posterior de grabaciones, con la ventaja de que el modelo corre en CPU a 2,5 s/imagen si no hay GPU disponible.
 
 ## Benchmarks y rendimiento
 
-Resultados COCO-style box AP (%) sobre BDD100K, declarados por SysCV y reproducidos en este repositorio:
+Resultados de Box AP (%) en BDD100K reportados por SysCV y recogidos en la model card:
 
 | Split | AP | AP50 | AP75 | APs | APm | APl |
 |---|---|---|---|---|---|---|
@@ -77,44 +70,43 @@ AP por clase en validacion:
 | traffic light | 25,9 |
 | traffic sign | 40,8 |
 
-El valor de mAP de la model-index (33,72 en validacion) corresponde al AP global de la tabla anterior. El autor verifica la reproduccion exacta: en 20 imagenes aleatorias de validacion, esta copia en CPU produce las mismas 746 cajas y scores que las predicciones publicadas por SysCV (su exportacion resta 1 px a `x2` e `y2`). No se han publicado en la informacion disponible resultados comparativos con otros modelos en la misma tabla.
+Rendimiento de inferencia declarado por el autor: 0,08 s/imagen en una RTX 4070 SUPER y 2,5 s/imagen en 8 hilos de CPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 69,2 M de parametros en FP32 (unos 277 MB de pesos) y entrada de 1280 x 720, la huella es moderada y cabe en GPUs consumer con 8 GB o mas, aunque el dato no esta confirmado por el autor.
-- GPU recomendadas: no disponible; el autor solo indica que el entorno CUDA 11.8 no ha sido probado. Cualquier GPU NVIDIA compatible con CUDA 11.8 deberia funcionar.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo, aunque no hay medicion publicada.
-- Inferencia en CPU: 2,5 s por imagen con 8 hilos, segun el autor.
-- Opciones de despliegue: entorno mmdetection 2.x con `infer.py` incluido; requisitos en `env/requirements-cu118.txt` (GPU) o `env/requirements-cpu.txt` (CPU). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput en GPU: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 69,2 M de parametros en precision completa (unos 277 MB de pesos) y una entrada de 1280 x 720, el consumo es moderado y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: el autor verifica en una RTX 4070 SUPER; cualquier GPU NVIDIA con CUDA 11.8 y al menos 4-6 GB de VRAM deberia ser suficiente. Para entrenamiento o fine-tuning se recomienda A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: si, incluidas RTX 3060, RTX 4060, RTX 4070 y superiores.
+- Opciones de despliegue: mmdetection 2.28.2 con mmcv-full 1.7.2 sobre PyTorch 2.0.1 y Python 3.10 (entorno fijado en `env/requirements-cu118.txt` y `env/requirements-cpu.txt`); el repositorio incluye `infer.py` para imagen, carpeta, video y webcam. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: 0,08 s/imagen en RTX 4070 SUPER (aproximadamente 12,5 imagenes/s) y 2,5 s/imagen en 8 hilos de CPU (aproximadamente 0,4 imagenes/s).
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de resultados de otros detectores sobre BDD100K para establecer una comparativa numerica fiable. Como referencia cualitativa de la misma categoria (deteccion de objetos de dos etapas con backbone ResNet-50), podrian citarse Faster R-CNN R50-FPN y Mask R-CNN R50-FPN, pero no se han publicado sus metricas en este contexto dentro de la informacion disponible.
-
-| Modelo | Parametros | Contexto | AP en BDD100K val | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | AP en BDD100K val | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cascade R-CNN R50-FPN 3x (este) | 69,2 M | no aplica | 33,7 | bdd100k (solo investigacion) | Hugging Face |
-| Faster R-CNN R50-FPN | no disponible | no aplica | no disponible | no disponible | no disponible |
-| Mask R-CNN R50-FPN | no disponible | no aplica | no disponible | no disponible | no disponible |
+| Cascade R-CNN R50-FPN 3x (este) | 69,2 M | 1280 x 720 | 33,7 | BDD100K (solo investigacion) | Hugging Face (espejo) |
+| Faster R-CNN R50-FPN (SysCV) | no disponible en la informacion | 1280 x 720 | no disponible en la informacion | BDD100K | SysCV model zoo (host offline) |
+| YOLOv8/YOLO11 (Ultralytics) | variable (3-68 M) | 640 x 640 por defecto | no disponible para BDD100K en la informacion | AGPL-3.0 o comercial | GitHub y pesos publicos |
+
+La comparacion cuantitativa con alternativas no puede completarse porque la informacion proporcionada solo incluye los resultados de este checkpoint. SysCV publica otros detectores en su zoo (Faster R-CNN, RetinaNet, entre otros) bajo el mismo protocolo de evaluacion, pero sus metricas no se detallan aqui. Los modelos YOLO de Ultralytics son la alternativa practica mas habitual por su licencia permisiva y su velocidad, aunque no se dispone de sus cifras en BDD100K en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: los pesos se rigen por la licencia de BDD100K, limitada a uso educativo, de investigacion y sin animo de lucro. El uso comercial requiere revisar `LICENSE.txt` y probablemente licencias adicionales.
-- Clase `train` con AP 0,0: el modelo no detecta trenes de forma util en validacion, lo que refleja su escasez en el conjunto de datos.
-- Objetos pequenos: APs de 16,2 en validacion indica un rendimiento bajo en instancias de pequeno tamano, relevante para senales y semaforos lejanos.
-- Riesgo de falsos positivos y negativos en condiciones adversas (noche, lluvia, deslumbramiento), no cuantificado en la informacion disponible.
-- Entorno antiguo y fragil: mmdetection 2.28.2, mmcv-full 1.7.2 y torch 2.0.1 requieren un entorno virtual limpio; el soporte CUDA no ha sido probado por el autor.
-- Sin datos de sesgo demografico ni geografico mas alla de la composicion de BDD100K, que esta centrado en escenas de conduccion de determinadas regiones.
-- No es un modelo de lenguaje: no admite prompts, contexto conversacional ni generacion de texto; cualquier uso en ese sentido es un error de categoria.
-- El repositorio es un espejo no oficial; la fuente de verdad es el zoo de SysCV, actualmente caido.
+- Licencia restrictiva: la licencia BDD100K permite uso educativo, de investigacion y sin animo de lucro; el uso comercial requiere evaluacion juridica aparte. La config de SysCV es Apache-2.0, pero los pesos derivados del dataset quedan sujetos a la licencia BDD100K.
+- Clase `train` con AP 0.0 en validacion: el modelo no detecta trenes de forma fiable, probablemente por su escasa representacion en el dataset.
+- Rendimiento bajo en objetos pequenos (APs 16,2 en val): semaforos, senales y peatones lejanos se detectan con dificultad.
+- Dependencia de un stack antiguo: mmdetection 2.x y mmcv-full 1.7.2 con PyTorch 2.0.1; la migracion a versiones actuales de mmdetection 3.x requiere conversion de configuracion.
+- Origen de los pesos: recuperados de la Wayback Machine (captura del 19 de febrero de 2025) porque el host original esta offline; aunque el MD5 coincide con el archivo de SysCV, la cadena de custodia depende de esa captura.
+- Sin capacidades generativas ni de lenguaje: no admite tool calling, agentes ni razonamiento; cualquier tarea de descripcion o VQA requiere un modelo adicional.
+- Sesgos del dataset: BDD100K esta sesgado hacia escenas de conduccion en entornos urbanos y condiciones de camara de salpicadero; el rendimiento puede degradarse en otros dominios (drones, camaras de vigilancia, paises no representados).
+- Riesgo de falsos positivos y negativos en condiciones adversas (lluvia intensa, noche cerrada) no cuantificado en la model card; conviene validar sobre el dominio objetivo antes de produccion.
+- Sin datos de cuantizacion: no se ofrecen variantes INT8 ni FP16 verificadas, por lo que el despliegue en hardware limitado requiere conversion manual y revalidacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-syscv-cascade-rcnn-r50-fpn-3x
-- Licencia: https://huggingface.co/dronefreak/bdd100k-syscv-cascade-rcnn-r50-fpn-3x/blob/main/LICENSE.txt
-- Zoo de modelos SysCV (ETH Zurich): https://github.com/SysCV/bdd100k-models/tree/main/det
-- Configuracion original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/det/configs/det/cascade_rcnn_r50_fpn_3x_det_bdd100k.py
-- Paper de Cascade R-CNN (CVPR 2018): https://arxiv.org/abs/1712.00726
-- Paper de BDD100K (CVPR 2020): https://arxiv.org/abs/1805.04687 (referencia de la cita; no enlazado en la model card)
-- Dataset en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K
+- Repositorio SysCV BDD100K models (ETH Zurich): https://github.com/SysCV/bdd100k-models/tree/main/det
+- Config original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/det/configs/det/cascade_rcnn_r50_fpn_3x_det_bdd100k.py
+- Paper Cascade R-CNN (CVPR 2018): https://arxiv.org/abs/1712.00726
+- Licencia BDD100K: https://huggingface.co/dronefreak/bdd100k-syscv-cascade-rcnn-r50-fpn-3x/blob/main/LICENSE.txt
+- Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K

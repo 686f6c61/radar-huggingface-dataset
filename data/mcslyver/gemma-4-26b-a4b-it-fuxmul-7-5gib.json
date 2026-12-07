@@ -83,6 +83,18 @@
       "dataset": "OpenAI HumanEval",
       "metric": "pass@1 (%) — 0-shot, greedy, no-think, max_tokens=512",
       "value": 83.54
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "cais/mmlu (57-subject stratified, 20/subject)",
+      "metric": "Accuracy (%) — 5-shot, greedy, no-think (1140 Q)",
+      "value": 73.51
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Rowan/hellaswag (first 1,000 validation items)",
+      "metric": "Accuracy (%) — 0-shot, greedy, no-think (1000 Q)",
+      "value": 80
     }
   ],
   "sources": []

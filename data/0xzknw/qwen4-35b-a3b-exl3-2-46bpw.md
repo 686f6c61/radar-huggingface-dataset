@@ -2,98 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-2.46bpw es una cuantizacion EXL3 de 2,46 bits por peso (bpw) del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen. La publica el usuario 0xzknw mediante la herramienta MLXL3, sobre la revision `849378c8db0d` del modelo base. El objetivo es reducir un MoE de 35 B de parametros (7,09 B reales en safetensors, con 32,2 B en expertos enrutados) a unos 12,84 GB de pesos de texto, de modo que quepa en GPUs de consumo y en configuraciones multi-GPU modestas sin renunciar demasiado a la fidelidad de distribucion.
+Qwen4-35B-A3B-EXL3-2.46bpw es una cuantizacion EXL3 de 2,46 bits por peso (bpw) del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen. La publica el usuario 0xzknw mediante la herramienta MLXL3 y esta pensada para inferencia en ExLlamaV3 (CUDA) y en el motor MLXL3 (Apple Silicon). El objetivo es reducir un modelo MoE de 35.000 millones de parametros a unos 14,20 GB de pesos principales (mas una tabla de embeddings n-gram separada de 15,68 GB), manteniendo una divergencia KL baja frente al BF16 original.
 
-La particularidad del modelo base es su arquitectura hibrida: combina atencion lineal GatedDeltaNet con atencion completa, un bloque MoE de 256 expertos por capa, una torre de vision y una cabeza MTP (multi-token prediction). Ademas incorpora una tabla de embeddings n-gram de 160 M filas x 128 dimensiones que se almacena en un fichero aparte de 15,68 GB y se lee por filas, por lo que puede residir en SSD.
+El modelo base es un MoE con 35.000 millones de parametros totales de los que 32.200 millones son expertos enrutados y solo una fraccion pequena esta siempre activa (de ahi la denominacion A3B, en torno a 3.000 millones activos). Incorpora atencion lineal GatedDeltaNet combinada con atencion completa, un indexador, hiper-conexiones, una cabeza MTP (multi-token prediction) para decodificacion especulativa y una torre de vision, lo que lo convierte en un modelo image-text-to-text. La cuantizacion es relevante porque permite ejecutar un MoE de este tamano en hardware de gama alta de consumo o en un Mac con suficiente RAM y SSD rapido, algo imposible con los pesos BF16.
 
-Es relevante para quien quiera servir Qwen4 en hardware limitado con ExLlamaV3 en CUDA: la ficha incluye una evaluacion de divergencia KL frente al BF16 oficial (KL 0,1755, perplejidad 7,592 frente a 7,479) que permite juzgar el coste de la cuantizacion en texto enciclopedico en ingles. No hay benchmarks de tareas, ni evaluacion de chat, tool calling o vision.
+La ficha del autor reporta una perplejidad de 7,592 frente a 7,479 del BF16 en wikitext-2, con un 84,19 % de acuerdo top-1, y supera en calidad a la cuantizacion de 2,0 bpw de SourceHat-Labs. Los datos de evaluacion se limitan a texto enciclopedico en ingles y no hay benchmarks de tareas ni evaluacion humana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (atencion lineal GatedDeltaNet + atencion completa), con torre de vision y cabeza MTP; modelo base Qwen4-35B-A3B |
-| Parametros totales | 35 B (nominales); 7.092.521.456 en safetensors del repo |
-| Parametros activos | 3 B (nominal A3B); 32,2 B en expertos enrutados del total |
+| Arquitectura | MoE transformer hibrido: atencion lineal GatedDeltaNet + atencion completa con indexador, hiper-conexiones, cabeza MTP y torre de vision |
+| Parametros totales | 35.000 millones (modelo base); 7.092.521.456 en el safetensors de este repo (pesos cuantizados) |
+| Parametros activos | aproximadamente 3.000 millones (denominacion A3B del modelo base); 32.200 millones son expertos enrutados |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3: 2 bpw (expertos capas 8-31), 3 bpw (expertos capas 0-7 y 32-39), 4 bpw (atencion lineal, atencion completa, indexer, experto compartido, MTP), 8 bpw (cabeza de salida), n-gram trellis 6 bpw; embeddings, hiperconexiones, routers, proyecciones PLE y normas sin cuantizar; media 2,47 bpw sin cabeza |
+| Tipos de cuantizacion | EXL3: 2 bpw (expertos enrutados capas 8-31), 3 bpw (expertos capas 0-7 y 32-39), 4 bpw (atencion lineal, atencion completa, indexador, experto compartido, capa MTP), 8 bpw (cabeza de salida), 6 bpw (tabla n-gram); media de 2,47 bpw en el decodificador |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (EXL3), libreria exllamav3 |
+| Formato de pesos | safetensors (EXL3), compatible con exllamav3 y MLXL3; tabla n-gram en archivo separado `ngram_embedding.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 256 expertos enrutados por capa y 40 capas, de las cuales las 8 primeras y las 8 ultimas se mantienen a 3 bpw y las 24 centrales a 2 bpw, siguiendo el orden de asignacion "ends first" de ExLlamaV3. La atencion es hibrida: capas de atencion lineal GatedDeltaNet conviven con atencion completa e indexer, todas a 4 bpw. La cabeza de salida va a 8 bpw y las partes siempre activas (embeddings, hiperconexiones, routers, proyecciones PLE y normas) quedan sin cuantizar, 1,79 GB en total. La torre de vision y la capa MTP se incluyen en los shards; la MTP va a 4 bpw.
+El modelo base Qwen4-35B-A3B es un MoE con 256 expertos enrutados por capa en las 24 capas centrales (capas 8-31) y 16 capas en los extremos (0-7 y 32-39). Combina atencion lineal GatedDeltaNet con atencion completa e indexador, ademas de hiper-conexiones, proyecciones PLE y una cabeza MTP para decodificacion especulativa. Incluye una torre de vision que lo habilita para tareas image-text-to-text. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-La receta usa el codebook `mul1` con `--out_scales auto` y tasas de bits enteras. La calibracion es la mezcla estandar de ExLlamaV3 (250 filas x 2.048 tokens) con Hessianos de expertos ponderados por afinidad de enrutamiento (`-mae 0,01`). La tabla n-gram se cuantiza a 6 bpw en lugar de los 4 habituales porque solo se leen unas pocas filas por token y el coste extra es principalmente de disco. No hay informacion sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
+La cuantizacion EXL3 aplica un codebook `mul1` con `--out_scales auto` y tasas de bits enteras. Los expertos enrutados de las capas centrales reciben 2 bpw (media de 2,27 bpw por capa) y ocupan 4,93 GB; los de los extremos reciben 3 bpw (media de 3,22 bpw) y ocupan 4,90 GB, siguiendo el orden de asignacion "ends first" de ExLlamaV3. Las partes siempre activas usan 4 bpw (0,72 GB), la cabeza de salida 8 bpw (0,51 GB) y embeddings, hiper-conexiones, routers, proyecciones PLE y normas quedan sin cuantizar (1,79 GB). La calibracion emplea la mezcla estandar de ExLlamaV3 (250 filas x 2.048 tokens) y pondera las matrices de Hessian de los expertos por afinidad de enrutamiento (`-mae 0.01`). La tabla de embeddings n-gram (160 millones de filas x 128) se cuantiza a 6 bpw con el codec trellis n-gram de ExLlamaV3 y se guarda aparte en 15,68 GB, ya que solo se leen unas pocas filas por token.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el pipeline `image-text-to-text` y la etiqueta `conversational`.
-- Procesamiento de imagenes y texto (torre de vision incluida en los shards, sin cuantizar).
-- Razonamiento multi-paso y decodificacion especulativa mediante la cabeza MTP (cuantizada a 4 bpw, aunque su calidad como draft no se midio).
-- Modelo base MoE con 3 B de parametros activos, pensado para inferencia eficiente.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades de audio: no disponibles.
+- Generacion de texto conversacional y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
+- Procesamiento image-text-to-text gracias a la torre de vision incluida sin cuantizar.
+- Capacidad de codigo y matematicas propia del modelo base (no medida en esta cuantizacion).
+- Soporte de tool calling y function calling segun el modelo base (no verificado en esta cuantizacion).
+- Razonamiento multi-paso y uso como agente, sujeto a las capacidades del modelo base.
+- Decodificacion especulativa mediante la cabeza MTP (cuantizada a 4 bpw, aunque su calidad como draft no se ha medido).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de Qwen4 en GPUs de consumo: con 12,84 GB de pesos de texto, el modelo cabe en una RTX 4090 de 24 GB o en dos GPUs de 16 GB, permitiendo servir un MoE de 35 B con 3 B activos en hardware asequible.
-- Asistente conversacional multimodal: la torre de vision sin cuantizar permite enviar imagenes junto con texto en un chat multi-turno, usando el chat template del modelo base.
-- Investigacion sobre cuantizacion extrema: la ficha aporta KL y acuerdo top-k frente al BF16, util para estudiar el efecto de 2-3 bpw en MoE con atencion hibrida.
-- Prototipado de agentes con decodificacion especulativa: la cabeza MTP cuantizada permite probar decodificacion especulativa en ExLlamaV3, aunque su calidad como draft no esta medida.
-- Evaluacion de recuperacion aumentada con n-gram embeddings: la tabla n-gram de 160 M filas en fichero aparte permite mantenerla en SSD y leer solo las filas necesarias por token, un patron util para memorias de gran capacidad en disco.
-- Laboratorio de comparacion de cuantizaciones: sirve como referencia frente a builds de 2,0 bpw (por ejemplo, SourceHat-Labs) para medir el compromiso entre tamano y divergencia KL.
+- Despliegue local en Apple Silicon: con el motor MLXL3 2.0.49 o superior, el modelo corre de forma nativa leyendo la tabla n-gram desde el SSD, lo que permite disponer de un MoE de 35.000 millones de parametros en un Mac con RAM suficiente para los 14,20 GB de pesos principales.
+- Inferencia en GPU de consumo: los 14,20 GB de pesos principales caben en tarjetas de 16 GB o mas, y con la tabla n-gram en SSD permite servir un modelo multimodal de gran tamano sin infraestructura de centro de datos.
+- Asistente conversacional multimodal: la torre de vision sin cuantizar y la plantilla de chat Jinja de Qwen4 permiten construir un chatbot que acepte imagenes y texto en conversaciones multi-turno.
+- Prototipado de agentes con tool calling: al conservar las capacidades del modelo base y la cabeza MTP para decodificacion especulativa, sirve para probar flujos de agentes en local antes de escalar a versiones BF16.
+- Investigacion en cuantizacion: la ficha incluye mediciones de divergencia KL y acuerdo top-k frente al BF16, lo que lo convierte en un punto de referencia para estudiar el impacto de distintas tasas de bits en un MoE.
+- Evaluacion de calidad de cuantizaciones alternativas: al compararse directamente con la build de 2,0 bpw de SourceHat-Labs, es util para decidir que compromiso entre tamano y calidad conviene en un despliegue concreto.
+- Generacion de codigo en pipelines locales: el modelo base soporta generacion de codigo y tool calling, y esta cuantizacion permite integrarlo en entornos de desarrollo sin GPU de centro de datos (rendimiento no medido en esta build).
 
 ## Benchmarks y rendimiento
 
-Evaluacion de divergencia frente al BF16 oficial en 100 filas x 2.048 tokens de wikitext-2 test, con ExLlamaV3 y `eval/model_diff.py`:
-
-| Modelo | Tamano texto (sin n-gram) | KL(BF16‖quant) | KL(quant‖BF16) | Top-1 | Top-2 | Top-3 | Perplejidad |
+| Modelo | Tamano texto (sin n-grams) | KL(BF16‖quant) | KL(quant‖BF16) | Acuerdo top-1 | Top-2 | Top-3 | Perplejidad |
 |---|---|---|---|---|---|---|---|
 | Este EXL3 2,46 bpw | 12,84 GB | 0,1755 | 0,1701 | 84,19 % | 57,12 % | 33,52 % | 7,592 (+0,113) |
 | SourceHat-Labs 2,0 bpw | 12,35 GB | 0,2362 | 0,2272 | 81,25 % | 51,28 % | 27,62 % | 7,766 (+0,288) |
 | BF16 oficial | — | 0 | 0 | 100 % | 100 % | 100 % | 7,479 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Cada modelo se midio una sola vez, sin repeticiones.
+Medido con `eval/model_diff.py` de ExLlamaV3 sobre 100 filas x 2.048 tokens de wikitext-2 test, una sola ejecucion por modelo. No hay benchmarks de tareas (MMLU, HumanEval, GSM8K) ni evaluacion humana en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos de texto: 12,84 GB; con cabeza MTP y torre de vision, 14,20 GB en dos shards.
-- Tabla n-gram: 15,68 GB en fichero separado (`ngram_embedding.safetensors`), legible desde SSD porque solo se leen unas pocas filas por token.
-- VRAM estimada para inferencia: alrededor de 14-15 GB para pesos en GPU, mas cache KV y overhead de ExLlamaV3; el total depende de la longitud de contexto (no disponible).
-- GPU recomendadas: RTX 4090 (24 GB) para una sola GPU; A100 40/80 GB, H100 o configuraciones multi-GPU para mayor contexto y throughput.
-- Cabe en GPU de consumo: si, en RTX 4090 y en GPUs de 16 GB si se reparte la carga o se reduce el contexto.
-- Opciones de despliegue: ExLlamaV3 en CUDA (soporte de Qwen4 anadido tras la release 1.6.9, commit `3843db68`); se recomienda una release posterior o instalar desde ese commit. Soporte nativo en Apple Silicon para Qwen4 en MLXL3 no disponible aun.
+- VRAM/RAM estimada: 14,20 GB para los pesos principales (texto + MTP + torre de vision) mas 15,68 GB para la tabla n-gram, que puede residir en SSD y leerse por filas.
+- GPU recomendadas: tarjetas CUDA con 16 GB o mas de VRAM para los pesos principales; el modelo requiere ExLlamaV3 con soporte Qwen4 (posterior a 1.6.9, commit `3843db68` o mas reciente).
+- Consumer GPU: cabe en tarjetas de 16 GB o mas (por ejemplo, RTX 4080/4090 de 16-24 GB) siempre que la tabla n-gram se mantenga en SSD.
+- Apple Silicon: soportado nativamente en MLXL3 engine 2.0.49 o superior, con la tabla n-gram leida desde el SSD.
+- Opciones de despliegue: ExLlamaV3 (CUDA) y MLXL3 (Apple Silicon). No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | KL vs BF16 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este Qwen4-35B-A3B EXL3 2,46 bpw | 35 B (3 B activos) | no disponible | EXL3 2,46 bpw | 0,1755 | Apache-2.0 | Hugging Face (0 descargas) |
-| SourceHat-Labs Qwen4-35B-A3B EXL3 2,0 bpw | 35 B (3 B activos) | no disponible | EXL3 2,0 bpw | 0,2362 | Apache-2.0 (heredada) | Hugging Face |
-| Qwen4-35B-A3B BF16 oficial | 35 B (3 B activos) | no disponible | BF16 | 0 (referencia) | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Calidad (perplejidad wikitext-2) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este EXL3 2,46 bpw | 35B MoE (7,09B en safetensors) | no disponible | 7,592 | Apache-2.0 | Hugging Face, ExLlamaV3/MLXL3 |
+| SourceHat-Labs EXL3 2,0 bpw | 35B MoE | no disponible | 7,766 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B BF16 | 35B MoE | no disponible | 7,479 | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La evaluacion de calidad se limita a texto enciclopedico en ingles (wikitext-2), con filas de como maximo 2.048 tokens; no hay benchmarks de tareas ni evaluacion humana.
-- No se midieron otros idiomas ni codigo; el comportamiento multilingue y de programacion es incierto.
-- Cada modelo se midio una sola vez, sin repeticiones, por lo que la variabilidad estadistica no esta caracterizada.
-- Las cifras provienen de logits sobre texto fijo: generacion libre, chat, tool calling y vision no se probaron.
-- La capa MTP se cuantizo pero su calidad como draft no se midio; la decodificacion especulativa puede degradar la aceptacion.
-- Solo se probo la configuracion ExLlamaV3 descrita; no hay validacion en otros runtimes ni en Apple Silicon.
-- El repo tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026: es un artefacto reciente y poco contrastado.
-- Requiere mantener `ngram_embedding.safetensors` en el directorio del modelo; si falta, la inferencia puede fallar.
-- Licencia Apache-2.0 heredada del modelo base: permite uso comercial, pero conviene verificar los terminos del modelo original Qwen4-35B-A3B.
+- La evaluacion de calidad se limita a texto enciclopedico en ingles (wikitext-2); no se midieron otros idiomas ni codigo.
+- Las filas evaluadas tienen como maximo 2.048 tokens, por lo que no se valida el comportamiento en contextos largos.
+- Cada modelo se midio una sola vez, sin repeticiones, por lo que las cifras tienen ruido no cuantificado.
+- No se probaron generacion libre, chat, tool calling ni vision; las cifras provienen de logits sobre texto fijo.
+- La capa MTP se cuantizo pero no se midio la calidad de sus borradores para decodificacion especulativa.
+- Solo se probo el entorno ExLlamaV3 descrito; no hay garantia de funcionamiento en otros motores.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, aunque son inherantes al modelo base.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion.
+- Es necesario conservar `ngram_embedding.safetensors` en el directorio del modelo y usar una version de ExLlamaV3 con soporte Qwen4.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/0xzknw/Qwen4-35B-A3B-EXL3-2.46bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Repositorio ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- Commit con soporte Qwen4 en ExLlamaV3: https://github.com/turboderp-org/exllamav3/commit/3843db68ce634d28129a09b5dd234e697127ca11
+- Commit con soporte Qwen4: https://github.com/turboderp-org/exllamav3/commit/3843db68ce634d28129a09b5dd234e697127ca11
 - Herramienta MLXL3: https://github.com/0xZKnw/mlxl3
-- Build de comparacion SourceHat-Labs 2,0 bpw: https://huggingface.co/SourceHat-Labs/Qwen4-35B-A3B-EXL3-2.0bpw
-- Perfil del autor: https://huggingface.co/0xzknw
+- Cuantizacion de comparacion (SourceHat-Labs 2,0 bpw): https://huggingface.co/SourceHat-Labs/Qwen4-35B-A3B-EXL3-2.0bpw

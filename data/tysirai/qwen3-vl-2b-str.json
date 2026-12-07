@@ -42,6 +42,235 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IIIT5K",
+      "metric": "Word accuracy",
+      "value": 95.4
+    },
+    {
+      "task": null,
+      "dataset": "IIIT5K",
+      "metric": "1 - NED",
+      "value": 97.73
+    },
+    {
+      "task": null,
+      "dataset": "SVT",
+      "metric": "Word accuracy",
+      "value": 92.74
+    },
+    {
+      "task": null,
+      "dataset": "SVT",
+      "metric": "1 - NED",
+      "value": 96.95
+    },
+    {
+      "task": null,
+      "dataset": "IC03",
+      "metric": "Word accuracy",
+      "value": 94.23
+    },
+    {
+      "task": null,
+      "dataset": "IC03",
+      "metric": "1 - NED",
+      "value": 96.14
+    },
+    {
+      "task": null,
+      "dataset": "IC13",
+      "metric": "Word accuracy",
+      "value": 92.15
+    },
+    {
+      "task": null,
+      "dataset": "IC13",
+      "metric": "1 - NED",
+      "value": 95.23
+    },
+    {
+      "task": null,
+      "dataset": "IC15",
+      "metric": "Word accuracy",
+      "value": 81.85
+    },
+    {
+      "task": null,
+      "dataset": "IC15",
+      "metric": "1 - NED",
+      "value": 92.1
+    },
+    {
+      "task": null,
+      "dataset": "SVTP",
+      "metric": "Word accuracy",
+      "value": 87.6
+    },
+    {
+      "task": null,
+      "dataset": "SVTP",
+      "metric": "1 - NED",
+      "value": 94.14
+    },
+    {
+      "task": null,
+      "dataset": "CUTE80",
+      "metric": "Word accuracy",
+      "value": 93.06
+    },
+    {
+      "task": null,
+      "dataset": "CUTE80",
+      "metric": "1 - NED",
+      "value": 96.56
+    },
+    {
+      "task": null,
+      "dataset": "SVHN",
+      "metric": "Word accuracy",
+      "value": 58.97
+    },
+    {
+      "task": null,
+      "dataset": "SVHN",
+      "metric": "1 - NED",
+      "value": 63.05
+    },
+    {
+      "task": null,
+      "dataset": "COCO-Text-V2",
+      "metric": "Word accuracy",
+      "value": 67.37
+    },
+    {
+      "task": null,
+      "dataset": "COCO-Text-V2",
+      "metric": "1 - NED",
+      "value": 80.78
+    },
+    {
+      "task": null,
+      "dataset": "TextZoom",
+      "metric": "Word accuracy",
+      "value": 87.83
+    },
+    {
+      "task": null,
+      "dataset": "TextZoom",
+      "metric": "1 - NED",
+      "value": 92.2
+    },
+    {
+      "task": null,
+      "dataset": "curve",
+      "metric": "Word accuracy",
+      "value": 87.02
+    },
+    {
+      "task": null,
+      "dataset": "curve",
+      "metric": "1 - NED",
+      "value": 96.44
+    },
+    {
+      "task": null,
+      "dataset": "multi-oriented",
+      "metric": "Word accuracy",
+      "value": 80.2
+    },
+    {
+      "task": null,
+      "dataset": "multi-oriented",
+      "metric": "1 - NED",
+      "value": 90.95
+    },
+    {
+      "task": null,
+      "dataset": "artistic",
+      "metric": "Word accuracy",
+      "value": 75.33
+    },
+    {
+      "task": null,
+      "dataset": "artistic",
+      "metric": "1 - NED",
+      "value": 91.57
+    },
+    {
+      "task": null,
+      "dataset": "contextless",
+      "metric": "Word accuracy",
+      "value": 73.81
+    },
+    {
+      "task": null,
+      "dataset": "contextless",
+      "metric": "1 - NED",
+      "value": 92.22
+    },
+    {
+      "task": null,
+      "dataset": "salient",
+      "metric": "Word accuracy",
+      "value": 65.87
+    },
+    {
+      "task": null,
+      "dataset": "salient",
+      "metric": "1 - NED",
+      "value": 83.69
+    },
+    {
+      "task": null,
+      "dataset": "multi-words",
+      "metric": "Word accuracy",
+      "value": 81.54
+    },
+    {
+      "task": null,
+      "dataset": "multi-words",
+      "metric": "1 - NED",
+      "value": 93.69
+    },
+    {
+      "task": null,
+      "dataset": "incomplete",
+      "metric": "Word accuracy",
+      "value": 40.4
+    },
+    {
+      "task": null,
+      "dataset": "incomplete",
+      "metric": "1 - NED",
+      "value": 90.69
+    },
+    {
+      "task": null,
+      "dataset": "incomplete-ori",
+      "metric": "Word accuracy",
+      "value": 98.6
+    },
+    {
+      "task": null,
+      "dataset": "incomplete-ori",
+      "metric": "1 - NED",
+      "value": 99.58
+    },
+    {
+      "task": null,
+      "dataset": "str/benchmark@v1 average",
+      "metric": "Word accuracy, average",
+      "value": 79.73
+    },
+    {
+      "task": null,
+      "dataset": "str/benchmark@v1 average",
+      "metric": "1 - NED, average",
+      "value": 90.83
+    }
+  ],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "thestashthai",
   "url": "https://huggingface.co/thestashthai/En-Sane-Qwen4-35B-A3B-GGUF",
   "created_at": "2026-12-06T06:28:22.000Z",
-  "updated_at": "2026-12-06T06:28:23.000Z",
+  "updated_at": "2026-12-06T06:48:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 55534908544,
   "parameters_human": "55.53B",

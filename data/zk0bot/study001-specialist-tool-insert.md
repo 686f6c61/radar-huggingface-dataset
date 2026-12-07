@@ -2,91 +2,88 @@
 
 ## Resumen
 
-`zk0bot/study001-specialist-tool-insert` es un checkpoint de investigación publicado en Hugging Face por el usuario zk0bot. No se trata de un modelo de lenguaje, sino de una política de robótica (vision-language-action, VLA) derivada de `lerobot/smolvla_base`, afinada específicamente para la tarea `tool_insert` del benchmark ArmnetBench. El autor lo etiqueta explícitamente como artefacto de estudio y copia de seguridad de un checkpoint, no como el modelo final del proyecto zk0.
+`zk0bot/study001-specialist-tool-insert` es un checkpoint de investigación publicado por el usuario zk0bot, no un modelo de lenguaje. Se trata de un ajuste fino completo (full fine-tune) de tarea única sobre la base `lerobot/smolvla_base`, un modelo de visión-lenguaje-acción (VLA) de la familia SmolVLA orientado a robótica manipulativa. El modelo resuelve una única tarea de manipulación robótica denominada `tool_insert` dentro del conjunto de evaluación ArmnetBench, entrenado con 50 demostraciones durante 3.000 pasos.
 
-El modelo es un ajuste fino completo de una sola tarea, entrenado durante 3.000 pasos sobre 50 demostraciones. Su propósito dentro del proyecto original es servir de "techo de referencia" (reference ceiling): un especialista de tarea única contra el que comparar el modelo generalista que sí se distribuye (`ivelin/zk0-smolvla-fl`). Por tanto, su interés es acotado: documentar y reproducir resultados de un estudio de investigación en manipulación robótica.
+El propio autor advierte en la model card que este repositorio es una copia de seguridad de un artefacto de estudio y que **no** es el modelo zk0 publicado oficialmente, que reside en `ivelin/zk0-smolvla-fl` y no se ve afectado por este repositorio. Por tanto, su interés es fundamentalmente reproducibilidad e investigación: sirve como referencia de techo de rendimiento (reference ceiling) para una tarea concreta, no como componente listo para producción.
 
-Con 450 millones de parámetros y un archivo `model.safetensors` de unos 906 MB, encaja en la familia SmolVLA de LeRobot, pensada para ejecutar políticas VLA en hardware modesto. La relevancia práctica fuera del estudio es limitada, pero resulta útil para quien quiera inspeccionar un fine-tune de SmolVLA, reproducir el experimento o reutilizar el checkpoint como punto de partida para tareas de inserción de herramientas.
+El checkpoint tiene 450.046.176 parámetros (unos 450 millones) en formato safetensors y un tamaño de repositorio de aproximadamente 0,9 GB, coherente con pesos en precisión de 32 bits. La librería declarada es LeRobot y la licencia Apache 2.0. No se declaran idiomas, pipeline ni datos de benchmarks en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | SmolVLA (política vision-language-action, base `lerobot/smolvla_base`); detalles internos no disponibles |
-| Parámetros totales | 450.046.176 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | VLA (vision-language-action) basada en SmolVLA; detalles internos no disponibles |
+| Parametros totales | 450.046.176 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente fp32) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (`model.safetensors`, 906.712.552 bytes) |
-| Librería | lerobot |
-| Tamaño del repositorio | 0,9 GB |
-| Tarea de entrenamiento | ArmnetBench `tool_insert`, 50 demostraciones, 3.000 pasos |
-| Checksum SHA-256 (pre-subida) | `3a148d80f488a31701e632b4abf88e1d739564f198eeaa89d02b0d727a171cb0` |
+| Libreria | LeRobot |
+| Tarea | `tool_insert` (ArmnetBench) |
+| Entrenamiento | full fine-tune, 3.000 pasos, 50 demos |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `lerobot/smolvla_base`, una política de la familia SmolVLA integrada en la librería LeRobot. SmolVLA combina un codificador visual, un modelo de lenguaje compacto y un decodificador de acciones para producir comandos motores a partir de observaciones visuales e instrucciones en lenguaje natural. La model card no detalla la composición interna de capas, el tokenizador ni la dimensionalidad de las acciones, por lo que esos datos quedan como no disponibles.
+El modelo parte de `lerobot/smolvla_base`, un modelo de la familia SmolVLA integrado en el ecosistema LeRobot para control robótico a partir de entradas visuales y de lenguaje. La información disponible no detalla la composición interna de la arquitectura (codificador visual, backbone de lenguaje, cabecera de acciones), por lo que no se puede confirmar el número de capas, la dimensionalidad de las representaciones ni el mecanismo de generación de acciones.
 
-El entrenamiento consistió en un ajuste fino completo (full fine-tune) de una sola tarea durante 3.000 pasos sobre 50 demostraciones de la tarea `tool_insert` del benchmark ArmnetBench. No se documentan en la información disponible el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras optimizaciones posteriores. El checkpoint se generó en un DGX Spark y se respaldó en Hugging Face el 22 de noviembre de 2026 bajo una política de redundancia de checkpoints significativos.
+El entrenamiento consistió en un ajuste fino completo de todos los parámetros sobre una única tarea, `tool_insert`, con 50 demostraciones y 3.000 pasos de optimización. No se indica en la información proporcionada si hubo RLHF, DPO, aumento de datos ni ninguna innovación técnica adicional. El checkpoint se conserva como copia de seguridad remota bajo la política del autor de evitar puntos únicos de fallo, con hash SHA-256 documentado (`3a148d80f488a31701e632b4abf88e1d739564f198eeaa89d02b0d727a171cb0`) para verificación de integridad.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera acciones motoras para la tarea concreta de inserción de herramientas (`tool_insert`).
-- Procesamiento visuomotor: consume observaciones visuales y produce comandos de actuación, según el paradigma VLA de SmolVLA.
-- Ejecución de tarea única: especializado exclusivamente en `tool_insert`; no se documenta generalización a otras tareas.
-- Integración con LeRobot: cargable mediante la librería `lerobot`, lo que facilita su uso en pipelines de entrenamiento y evaluación del ecosistema.
-- Soporte de tool calling / function calling: no disponible (no aplica; es una política robótica, no un LLM conversacional).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Ejecución de una tarea robótica concreta de inserción de herramienta (`tool_insert`) en el entorno ArmnetBench.
+- Control visuomotor a partir de observaciones visuales y, presumiblemente, instrucciones en lenguaje, dado el carácter VLA de la base SmolVLA.
+- Ajuste fino especializado de tarea única: el modelo está optimizado exclusivamente para el escenario de entrenamiento.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, generación de texto libre, matemáticas ni visión general.
 - Capacidades multilingües: no disponibles.
-- Capacidades especiales (thinking mode, visión, audio): visión como entrada para control motor; no se documentan otras.
+- No se declara modo de razonamiento (thinking), audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: cargar el checkpoint con LeRobot y evaluar el rendimiento en `tool_insert` para replicar el "techo de referencia" del estudio 001 y compararlo con el modelo generalista.
-- Línea base para comparativas de especialización: usar este especialista de tarea única como referencia frente a políticas multitarea o generalistas, midiendo la brecha de rendimiento en inserción de herramientas.
-- Punto de partida para nuevos fine-tunes: reutilizar los pesos como inicialización para tareas de ensamblaje o inserción relacionadas, aprovechando que ya están adaptados a manipulación fina.
-- Docencia y formación en VLA: servir como ejemplo tangible de ajuste fino de SmolVLA sobre un dataset pequeño (50 demos) para cursos de robótica o aprendizaje por imitación.
-- Auditoría de checkpoints: verificar la integridad del archivo mediante el SHA-256 publicado, útil en flujos de respaldo y control de versiones de modelos.
-- Pruebas de despliegue en hardware modesto: al tener 450 M de parámetros y un peso de 906 MB, permite validar pipelines de inferencia de LeRobot en estaciones de trabajo sin GPUs de gran formato.
-- Investigación en inserción precisa: estudiar el comportamiento de una política entrenada específicamente en `tool_insert` para analizar modos de fallo y tolerancias en tareas de precisión.
+- Referencia de techo para investigación: sirve como cota superior de rendimiento en la tarea `tool_insert` frente a variantes con menos datos o menos pasos, permitiendo medir la brecha de especialización.
+- Reproducción de experimentos: el hash SHA-256 y el tamaño exacto del checkpoint permiten verificar que los resultados de un estudio se reproducen sobre pesos idénticos.
+- Evaluación comparativa de políticas VLA: al ser un full fine-tune de tarea única, se puede comparar contra el modelo base `lerobot/smolvla_base` o contra el modelo oficial `ivelin/zk0-smolvla-fl` para cuantificar la ganancia de especialización.
+- Estudio de sobreajuste y transferencia: con solo 50 demos y 3.000 pasos, es un caso útil para analizar cuánto generaliza un especialista frente a un modelo multi-tarea.
+- Integración en pipelines de LeRobot: al usar la librería LeRobot, puede cargarse en los mismos flujos de entrenamiento y evaluación que el resto de políticas del ecosistema.
+- Docencia y divulgación: ejemplo didáctico de cómo se estructura un checkpoint de política robótica y qué metadatos de trazabilidad conviene conservar.
+- No se recomienda su uso como política desplegada en un robot real fuera del entorno de estudio, dado que el autor lo declara explícitamente como artefacto de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que el checkpoint se entrenó sobre la tarea `tool_insert` de ArmnetBench, pero no incluye métricas de éxito, tasas de error ni comparaciones numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de éxito, métricas de error de posición ni comparaciones numéricas con otras políticas en ArmnetBench.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el peso en precisión original ocupa unos 906 MB; en FP32 serían aproximadamente 1,8 GB y en FP16 unos 0,9 GB. No se dispone de cifras oficiales de memoria pico durante la inferencia.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cualquier GPU con al menos 4-8 GB de VRAM debería poder alojar los pesos, aunque el consumo real depende del codificador visual y del batching.
-- GPU de consumo: con 450 M de parámetros, es plausible que quepa en GPUs de consumo como RTX 3060, RTX 4060 o superiores; no confirmado por el autor.
-- Opciones de despliegue: librería `lerobot` (formato nativo). No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, que además no son el cauce habitual para políticas VLA.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 450 millones de parámetros en fp32, los pesos ocupan aproximadamente 1,8 GB; en fp16 unos 0,9 GB, lo que sugiere que cabría en GPUs de consumo con suficiente memoria para el codificador visual y los buffers de inferencia.
+- GPU recomendadas: no disponibles. Por tamaño, una RTX 4090 o RTX 3090 deberían ser suficientes para inferencia en fp16; para entrenamiento o evaluación por lotes se recomendarían A100 o H100, pero no hay datos que lo confirmen.
+- Cabe en GPU de consumo: probablemente sí, en función de la resolución de imagen y del tamaño de lote, aunque no se aportan cifras oficiales.
+- Opciones de despliegue: la librería declarada es LeRobot; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de acciones robóticas.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | `zk0bot/study001-specialist-tool-insert` | 450 M | no disponible | `tool_insert` (especialista) | Apache 2.0 | Hugging Face |
-| `lerobot/smolvla_base` | no disponible | no disponible | Política VLA base, multitarea | no disponible en la información | Hugging Face |
-| `ivelin/zk0-smolvla-fl` | no disponible | no disponible | Modelo zk0 distribuido (generalista) | no disponible en la información | Hugging Face |
+| `lerobot/smolvla_base` | no disponible | no disponible | VLA base multi-tarea | no disponible en esta ficha | Hugging Face |
+| `ivelin/zk0-smolvla-fl` | no disponible | no disponible | Modelo zk0 oficial | no disponible en esta ficha | Hugging Face |
 
-La comparación se limita a los modelos mencionados en la model card. No se dispone de datos de rendimiento que permitan contrastar métricas entre ellos.
+La comparación cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada. La diferencia principal documentada es que este checkpoint es un especialista de tarea única entrenado con 50 demos, mientras que `smolvla_base` es la base generalista y `ivelin/zk0-smolvla-fl` es el modelo oficial del proyecto.
 
 ## Limitaciones y advertencias
 
-- Artefacto de estudio: el autor advierte explícitamente de que no es el modelo distribuido de zk0; no debe presentarse como producto final.
-- Especialización extrema: entrenado solo para `tool_insert` con 50 demostraciones; es esperable un rendimiento pobre fuera de esa tarea y de esa distribución de entorno.
-- Sesgos: no documentados. Al entrenarse con un dataset pequeño y específico, puede heredar sesgos de las demostraciones (posiciones, objetos, condiciones de iluminación).
-- Alucinación: no aplica en el sentido de texto generado, pero sí existe riesgo de acciones erróneas o inseguras en entornos reales; requiere supervisión y límites de seguridad en el robot.
-- Contexto e idioma: no se documentan límites de contexto ni cobertura de idiomas; la instrucción en lenguaje natural puede no generalizar más allá de lo visto en entrenamiento.
-- Licencia: Apache 2.0 permite uso comercial, pero la ausencia de garantías y la naturaleza experimental del checkpoint desaconsejan su uso en producción sin validación adicional.
-- Caveat de producción: sin métricas publicadas de éxito ni validación externa, no hay evidencia de robustez; el checksum permite verificar integridad, no calidad.
+- El autor declara explícitamente que este repositorio es un artefacto de estudio y una copia de seguridad, no el modelo zk0 publicado; no debe confundirse con él.
+- Especialista de tarea única: no se espera que generalice a otras tareas de manipulación distintas de `tool_insert`.
+- Entrenado con solo 50 demostraciones y 3.000 pasos, lo que aumenta el riesgo de sobreajuste al entorno y a las condiciones de recogida de datos.
+- No hay información sobre sesgos, robustez ante cambios de iluminación, texturas u objetos, ni sobre alucinación en el sentido de generar acciones inválidas.
+- No se documentan limitaciones de contexto ni de idioma porque no se declaran idiomas soportados.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de evaluación de seguridad y de rendimiento fuera del entorno de estudio desaconseja su despliegue en producción.
+- La ruta local de origen en la model card incluye un nombre de usuario ofuscado (`<spark-user>`), lo que refleja que es un artefacto interno de un flujo de trabajo personal.
+- No se proporcionan datos de benchmarks, latencia ni requisitos de hardware verificados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zk0bot/study001-specialist-tool-insert
+- Repositorio Hugging Face: https://huggingface.co/zk0bot/study001-specialist-tool-insert
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Modelo distribuido del proyecto zk0: https://huggingface.co/ivelin/zk0-smolvla-fl
-- Librería LeRobot: https://github.com/huggingface/lerobot
+- Modelo oficial del proyecto: https://huggingface.co/ivelin/zk0-smolvla-fl

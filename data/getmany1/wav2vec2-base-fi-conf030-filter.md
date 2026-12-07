@@ -2,91 +2,98 @@
 
 ## Resumen
 
-wav2vec2-base-fi-conf030-filter es un punto de control de wav2vec 2.0 Base preentrenado de forma auto-supervisada sobre audio de archivo de television y radio en finlandes. Lo desarrolla Yaroslav Getman junto con Tommi Lehtonen, Tamas Grosz y Mikko Kurimo (grupo de tecnologia del habla de la Universidad de Aalto), y forma parte de la ablacion de filtrado que sustenta la Figura 1 del articulo "From 2.1M Hours of Raw Broadcast Audio to Finnish Speech SSL". El modelo no es un sistema ASR listo para usar: es un extractor de representaciones acusticas que debe afinarse con habla transcrita para tareas de reconocimiento.
+wav2vec2-base-fi-conf030-filter es un modelo base de representación del habla (speech SSL) entrenado con wav2vec 2.0 Base sobre audio en finlandés. Lo desarrolla Yaroslav Getman y colaboradores del grupo de investigación en voz de la Universidad de Aalto (Aalto Speech), en el marco de un estudio sobre filtrado de datos a gran escala para modelos fundacionales monolingües. El modelo no es un sistema ASR listo para usar: es un extractor de representaciones auto-supervisado que debe afinarse sobre habla transcrita para tareas de reconocimiento.
 
-La relevancia de este checkpoint es metodologica. El articulo estudia como distintas estrategias de filtrado de datos afectan al preentrenamiento SSL a gran escala en un unico idioma. Este punto concreto aplica un filtro por confianza de ASR con umbral tau = -0.30, que retiene 689K horas de las 890K horas deduplicadas (77%). Se publica para permitir comparaciones controladas con los demas modelos de la ablacion, no como modelo de produccion.
+Su relevancia es metodológica: es uno de los checkpoints de la ablación de filtrado por confianza ASR que aparece en la Figura 1 del artículo "From 2.1M Hours of Raw Broadcast Audio to Finnish Speech SSL". Concretamente, corresponde al umbral τ = −0.30, que retiene el 78 % de los datos tras deduplicación (689K horas). La model card recomienda usar los modelos principales del paper para uso general y reserva este checkpoint para comparaciones dentro de la ablación.
 
-La arquitectura es la de wav2vec 2.0 Base estandar: 12 capas transformer, dimension de modelo 768, dimension de feed-forward 3072 y 95M parametros. Trabaja con audio mono a 16 kHz. La licencia es Apache 2.0 y los pesos estan en safetensors y en el checkpoint original de fairseq.
+La arquitectura es un transformer convolucional de 12 capas (768 de dimensión de modelo, 3072 de feed-forward) con 95M de parámetros, entrenado con 125K actualizaciones sobre 512 GPU. El contexto de audio útil viene determinado por la ventana de atención del codificador (unas decenas de segundos en la práctica), no por un límite de tokens de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec 2.0 Base (transformer, 12 capas, 768 / 3072) |
+| Arquitectura | wav2vec 2.0 Base (CNN feature encoder + transformer de 12 capas, 768/3072) |
 | Parametros totales | 95.044.608 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana dependiente de la extraccion de features, sin contexto textual declarado) |
-| Tipos de cuantizacion | no disponible (el autor no documenta cuantizaciones; al ser safetensors/fairseq admite conversion a fp16, int8 o GGUF mediante herramientas externas) |
-| Idiomas soportados | finlandes (fi) |
+| Longitud de contexto | no disponible (ventana de atención del codificador; audio de 16 kHz) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; cuantización posible vía herramientas externas) |
+| Idiomas soportados | finlandés (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) y `fairseq/checkpoint.pt` (fairseq original) |
+| Formato de pesos | safetensors (transformers) y fairseq `checkpoint.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura wav2vec 2.0 Base: un codificador convolucional que convierte la forma de onda en representaciones latentes, seguido de un transformer de 12 capas con dimension 768 y feed-forward 3072. El preentrenamiento es auto-supervisado, con el objetivo de enmascarar representaciones latentes y resolverlas mediante contraste, sin necesidad de transcripciones. No incluye tokenizador ni cabeza CTC; el autor lo indica explicitamente en la model card.
+wav2vec 2.0 Base combina un codificador convolucional de características con un transformer de 12 capas que aplica enmascaramiento contrastivo sobre representaciones latentes cuantizadas. El entrenamiento es auto-supervisado, sin transcripciones: se enmascaran tramos del audio y el modelo aprende a distinguir la representación correcta de distractores. El checkpoint se entrenó con 125K actualizaciones, learning rate 6e-4 y aproximadamente 3 minutos de audio por GPU en 512 GPU.
 
-El corpus de preentrenamiento combina audio del Archivo de Radio y Television de la Agencia Finlandesa de Arte y Cultura (KUVI, antes KAVI), los conjuntos de entrenamiento de Finnish VoxPopuli, el corpus del Parlamento finlandes y Lahjoita puhetta. Todo el material paso por deteccion de actividad vocal y deduplicacion basada en transcripcion; despues se aplico el filtro por confianza de ASR con umbral tau = -0.30, que retuvo 689K horas de las 890K deduplicadas. El entrenamiento consistio en 125K actualizaciones con tasa de aprendizaje 6e-4, aproximadamente 3 minutos de audio por GPU, distribuido en 512 GPU. La entrada es audio mono a 16 kHz con `do_normalize=False`. El codigo y las configuraciones estan en el repositorio aalto-speech/large-scale-monolingual-speech-foundation-models.
+Los datos de preentrenamiento provienen del archivo de radio y televisión de la Agencia Finlandesa de Arte y Cultura (KUVI, antes KAVI), junto con los conjuntos de entrenamiento de Finnish VoxPopuli, el corpus del Parlamento finlandés y Lahjoita puhetta. Todo el material pasó por detección de actividad de voz (VAD) y deduplicación basada en transcripciones antes del filtrado. En este checkpoint se aplicó filtrado por confianza ASR con umbral τ = −0.30, reteniendo 689K horas (78 % de los datos deduplicados). La entrada es audio mono a 16 kHz con `do_normalize=False`. El modelo no incluye tokenizador ni cabeza CTC; para ASR hay que añadir una cabeza y afinar sobre habla transcrita.
 
 ## Capacidades
 
-- Extraccion de representaciones acusticas auto-supervisadas para audio en finlandes.
-- Base para fine-tuning en reconocimiento automatico del habla (ASR) tras anadir cabeza CTC o un decodificador seq2seq.
-- Aprendizaje de caracteristicas utiles para tareas de habla descendentes: clasificacion de emocion, deteccion de idioma, diarizacion o keyword spotting, previo fine-tuning.
-- Procesamiento de audio mono a 16 kHz con `Wav2Vec2FeatureExtractor` y `Wav2Vec2Model` de la libreria transformers.
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
-- No dispone de modo thinking, vision ni audio generativo.
-- Capacidad multilingue limitada al finlandes; no se documenta transferencia a otros idiomas.
+- Extracción de representaciones auto-supervisadas del habla en finlandés, pensadas para fine-tuning posterior.
+- Base para reconocimiento automático del habla (ASR) tras añadir cabeza CTC o un decodificador y afinar sobre datos transcritos.
+- Base para tareas de habla derivadas: identificación de idioma, verificación de hablante, clasificación de emociones o detección de palabras clave, mediante fine-tuning.
+- No soporta tool calling ni function calling: no es un modelo de lenguaje, no genera texto.
+- No soporta razonamiento multi-paso ni agentes.
+- Capacidad multilingüe limitada al finlandés; no se documenta transferencia a otras lenguas.
+- No incluye modo thinking, visión ni audio generativo.
 
 ## Casos de uso
 
-- Investigacion en preentrenamiento SSL a gran escala: sirve como punto de comparacion controlado frente a los demas checkpoints de la ablacion de filtrado del articulo, permitiendo aislar el efecto del umbral tau = -0.30 en las representaciones aprendidas.
-- Fine-tuning para ASR en finlandes: se anade una cabeza CTC o un decodificador y se entrena sobre habla transcrita (por ejemplo, Common Voice fi o Lahjoita puhetta) para obtener un sistema de transcripcion.
-- Transcripcion de archivo audiovisual: el preentrenamiento sobre television y radio finlandesas lo hace adecuado para dominios de broadcast, con fine-tuning previo sobre material anotado del mismo dominio.
-- Extraccion de features para diarizacion o segmentacion de hablantes: las representaciones de las capas intermedias pueden alimentar clasificadores de hablante o de turnos de palabra.
-- Deteccion de actividad vocal y segmentacion: util como componente acustico en pipelines de preprocesado de audio largo.
-- Keyword spotting y clasificacion de eventos acusticos en finlandes: fine-tuning ligero sobre las representaciones congeladas para tareas de etiquetado.
-- Reproduccion de experimentos: permite replicar la Figura 1 del articulo y validar resultados de filtrado con el checkpoint original de fairseq.
+- Investigación en filtrado de datos para SSL: este checkpoint sirve como punto de comparación dentro de la ablación de confianza ASR; se usa para reproducir la Figura 1 del paper y medir el efecto del umbral τ sobre el WER downstream.
+- Desarrollo de ASR en finlandés: se añade una cabeza CTC o un decodificador y se afina sobre un corpus transcrito (por ejemplo, Common Voice fi o FLEURS fi) para obtener un sistema de transcripción.
+- Transcripción de archivos de broadcast: el modelo se preentrenó sobre radio y televisión finlandesa, por lo que las representaciones se ajustan bien a ese dominio acústico tras fine-tuning.
+- Verificación de hablante y diarización: las representaciones latentes sirven como features para clasificadores de hablante en pipelines de análisis de reuniones o llamadas.
+- Detección de palabras clave y wake words en finlandés: fine-tuning ligero sobre el extractor para activación por voz en dispositivos empotrados, dado el tamaño de 95M de parámetros.
+- Análisis de accesibilidad: transcripción de contenido audiovisual finlandés para subtitulado automático, aprovechando el preentrenamiento sobre material de archivo nacional.
+- Baseline académico: comparación controlada frente a los modelos principales de la colección wav2vec2-fi-471k para estudiar el impacto del filtrado por confianza en el rendimiento final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de WER, MMLU, HumanEval ni GSM8K, ni comparaciones numericas con otros checkpoints de la ablacion; solo remite a la Figura 1 del articulo arXiv:2610.13102.
+Resultados de WER (%) en validación tras fine-tuning sobre el conjunto transcrito de 4.6K horas (Figura 1 del paper). LP = Lahjoita puhetta, FP = Finnish Parliament, CV = Common Voice.
+
+| Filtro de datos de preentrenamiento | Retenido | LP | FP | CV | FLEURS |
+|---|---|---|---|---|---|
+| Ninguno (VAD + deduplicación) | 100 % | 22.57 | 16.19 | 14.59 | 13.65 |
+| Identificación de idioma | 73 % | 20.49 | 15.49 | 12.24 | 12.45 |
+| **Confianza, τ = −0.30 (este modelo)** | 78 % | 21.52 | 18.75 | 12.92 | 13.00 |
+| Confianza, τ = −0.25 | 76 % | 20.50 | 15.14 | 12.70 | 12.59 |
+| Confianza, τ = −0.20 | 72 % | 20.00 | 15.37 | 12.00 | 12.64 |
+| Confianza, τ = −0.15 | 66 % | 19.94 | 14.89 | 11.78 | 11.81 |
+| Confianza, τ = −0.10 | 53 % | 19.92 | 14.34 | 11.70 | 11.67 |
+
+Este checkpoint concreto (τ = −0.30) queda por detrás de los umbrales más estrictos en FP, CV y FLEURS, y solo supera al modelo sin filtrar en LP. Los mejores resultados de la ablación se obtienen con τ = −0.10, que retiene el 53 % de los datos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB en fp32 para los 95M parametros; en torno a 0,2 GB en fp16 y 0,1 GB en int8, sin contar activaciones ni buffers de audio.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior cubre inferencia y fine-tuning ligero. Para fine-tuning completo se recomienda RTX 4090, A100 o H100.
-- Cabe holgadamente en GPU consumer, incluidas GTX 1660 o RTX 3050 con 6-8 GB de VRAM.
-- Opciones de despliegue: transformers (via `Wav2Vec2Model`), fairseq (checkpoint original), y exportacion a ONNX o TorchScript para servir en produccion. No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: unos 0,4 GB en fp32 para los 95M de parámetros; en fp16, alrededor de 0,2 GB. El consumo real lo domina el procesamiento de audio, no los pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM sirve para inferencia; para fine-tuning se recomienda una GPU de 16 GB o más (RTX 4090, A100, H100) según el tamaño de lote y la longitud de audio.
+- Cabe en GPU de consumo: sí, en GTX 1660, RTX 3060, RTX 4060 y superiores; también en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: transformers (PyTorch), fairseq para el checkpoint original, ONNX Runtime y TorchScript; no hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo de texto.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| GetmanY1/wav2vec2-base-fi-conf030-filter | 95M | no disponible | fi | Apache 2.0 | Hugging Face |
-| Modelos principales del articulo (coleccion wav2vec2-fi-471k) | 95M (Base) | no disponible | fi | Apache 2.0 | Hugging Face |
-| wav2vec 2.0 Base original (Facebook/Meta) | 95M | no disponible | multilingue (entrenado en 53 idiomas) | MIT | Hugging Face |
-| XLS-R (wav2vec 2.0 multilingue a gran escala) | 300M-2B segun variante | no disponible | 128 idiomas | MIT | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, licencia e idiomas.
+| GetmanY1/wav2vec2-base-fi-conf030-filter | 95M | no disponible | fi | Apache 2.0 | Checkpoint de ablación, τ = −0.30 |
+| Modelos principales de la colección GetmanY1/wav2vec2-fi-471k | 95M (wav2vec 2.0 Base) | no disponible | fi | Apache 2.0 | Recomendados por el autor para uso general |
+| wav2vec 2.0 Base original (Facebook/Meta) | 95M | no disponible | multilingüe (entrenado en inglés mayoritariamente) | MIT / Apache 2.0 según checkpoint | Referencia de la arquitectura; sin preentrenamiento específico en finlandés |
+| XLS-R (Meta) | 300M–2B | no disponible | 128 idiomas | MIT | Alternativa multilingüe de mayor tamaño, útil si se necesita cobertura fuera del finlandés |
 
 ## Limitaciones y advertencias
 
-- No es un modelo ASR listo para usar: carece de tokenizador y de cabeza CTC; requiere fine-tuning con habla transcrita.
-- Entrenado exclusivamente con audio en finlandes; su rendimiento en otros idiomas no esta garantizado ni documentado.
-- El autor recomienda usar los modelos principales del articulo para uso general; este checkpoint existe solo para la ablacion de filtrado.
-- Riesgo de sesgo de dominio: el corpus esta dominado por television y radio finlandesas, con posible sobrerrepresentacion de registros formales, voces de locutores profesionales y condiciones acusticas de estudio.
-- El filtrado por confianza de ASR puede introducir sesgos hacia segmentos con transcripciones mas limpias, descartando habla con acentos marcados o ruido de fondo.
-- Riesgo de alucinacion en tareas descendentes tras fine-tuning, especialmente con audio fuera de dominio o de baja calidad.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones de las fuentes de datos originales (KUVI, VoxPopuli, Parlamento finlandes, Lahjoita puhetta) para usos derivados.
-- No se documentan cuantizaciones oficiales; cualquier conversion a int8 o GGUF es responsabilidad del usuario y puede degradar las representaciones.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion externa de la comunidad.
+- No es un modelo ASR listo para producción: carece de tokenizador y de cabeza CTC; requiere fine-tuning sobre habla transcrita.
+- La model card desaconseja su uso general y recomienda los modelos principales del paper; este checkpoint existe para comparaciones de ablación.
+- Rendimiento inferior a los umbrales más estrictos de filtrado (τ = −0.10) en FP, CV y FLEURS, según los datos del propio paper.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre archivos de broadcast finlandeses, puede reflejar la distribución demográfica y dialectal de ese material.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero un ASR afinado sobre este modelo puede producir transcripciones incorrectas en dominios acústicos alejados del broadcast.
+- Limitación de idioma: solo finlandés; no se documenta rendimiento en otras lenguas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los corpus de origen (KUVI, VoxPopuli, Parlamento finlandés, Lahjoita puhetta) para usos derivados.
+- Caveat de producción: la entrada debe ser audio mono a 16 kHz con `do_normalize=False`; un preprocesado distinto degrada las representaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GetmanY1/wav2vec2-base-fi-conf030-filter
-- Articulo: From 2.1M Hours of Raw Broadcast Audio to Finnish Speech SSL (arXiv:2610.13102): https://arxiv.org/abs/2610.13102
-- Coleccion de modelos principales del articulo: https://huggingface.co/collections/GetmanY1/wav2vec2-fi-471k
-- Codigo y configuraciones: https://github.com/aalto-speech/large-scale-monolingual-speech-foundation-models
-- wav2vec 2.0 original (referencia de arquitectura): https://arxiv.org/abs/2006.11477
+- Colección de modelos principales: https://huggingface.co/collections/GetmanY1/wav2vec2-fi-471k
+- Paper: https://arxiv.org/abs/2610.13102
+- Código y configuraciones: https://github.com/aalto-speech/large-scale-monolingual-speech-foundation-models

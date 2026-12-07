@@ -43,31 +43,5 @@
   "renamed_to": "Dekonstruktio/24",
   "renamed_at": "2026-11-11T02:37:40.035Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Dekonstruktio (D) - Hugging Face",
-      "url": "https://huggingface.co/Dekonstruktio/models",
-      "snippet": "User profile of D on Hugging Face updated a Space about 16 hours ago"
-    },
-    {
-      "title": "Dekonstruktio (D D) - Hugging Face",
-      "url": "https://huggingface.co/Dekonstruktio",
-      "snippet": "User profile of D D on Hugging Face"
-    },
-    {
-      "title": "Dekonstruktio AI Models | Essa Mamdani",
-      "url": "https://essamamdani.com/ai-models/company/dekonstruktio",
-      "snippet": "Browse AI models attributed to Dekonstruktio in our directory, with parameters, context windows, pricing and benchmarks compared across every listed model."
-    },
-    {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "This AI model release calendar tracks major model launches across OpenAI, Anthropic, Google DeepMind, SpaceXAI, DeepSeek, Qwen, Moonshot AI, Meta, Mistral AI, MiniMax, and other important AI labs. You can use the newest-first tables to find the release date, provider, release stage, and model type."
-    },
-    {
-      "title": "Anthropic AI model sent fake murder tip to Philadelphia police",
-      "url": "https://www.yahoo.com/news/us/articles/anthropic-ai-model-sent-fake-221343703.html",
-      "snippet": "An artificial intelligence model developed by Anthropic submitted a fabricated tip about an unsolved homicide to Philadelphia police, authorities said Friday, criticizing the company for taking ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,103 +2,130 @@
 
 ## Resumen
 
-nncoss-Qwen3-0.6B es un conjunto de artefactos derivados de Qwen/Qwen3-0.6B publicados por el usuario w732857315 dentro del proyecto nncoss, un motor de inferencia propio escrito en Rust. El repositorio no contiene un modelo nuevo entrenado desde cero, sino una versión cuantizada a 4 bits (calibrada con GPTQ y posteriormente destilada en escalas de fila, normas y sesgos) junto con cinco variantes experimentales de edición directa de pesos y un modelo de autoaprendizaje por rechazo de muestras con LoRA fusionado.
+nncoss-Qwen3-0.6B es una coleccion de paquetes de inferencia en formato propietario `.nncoss` construidos sobre el modelo base Qwen/Qwen3-0.6B de Alibaba Qwen. No se trata de un modelo nuevo entrenado desde cero, sino de un conjunto de artefactos empaquetados para el motor de inferencia nncoss, que incluye el decodificador y el `tokenizer.json` en un unico fichero autocontenido, cargable tanto de forma nativa como via WASM.
 
-El interés técnico está en el formato propietario `.nncossllm`, que solo carga el motor nncoss (nativo y WASM) y no es compatible con transformers, llama.cpp ni vLLM. El autor publica además un checkpoint estándar en safetensors f32 del modelo de autoaprendizaje (`school-r1/model.safetensors`), cargable con transformers, lo que permite reproducir parte del trabajo fuera del ecosistema nncoss.
+El repositorio agrupa cinco variantes funcionales: un modelo de 4 bits calibrado con GPTQ y destilado (aproximadamente 4,25 bits por peso), una version Q8_0 convertida desde GGUF de llama.cpp, una version INT8 derivada del modelo ncnn, un ejemplo de fine-tuning LoRA con rango 8 y cuatro experimentos de edicion directa de pesos. Los cuatro experimentos de edicion de pesos obtuvieron puntuaciones inferiores al modelo sin editar y el autor los conserva unicamente como registro experimental, sin recomendarlos para uso.
 
-La relevancia es limitada y de carácter experimental: el propio autor advierte que las cuatro ediciones de pesos puntuaron por debajo del modelo sin editar y se publican como registro de experimentos, no como modelos recomendados para uso. El modelo base Qwen3-0.6B es un transformer denso de 0,6 mil millones de parámetros con licencia Apache 2.0, orientado a generación de texto y razonamiento ligero en chino e inglés.
+La relevancia actual del repositorio es fundamentalmente de ingenieria de motores de inferencia: sirve como banco de pruebas reproducible para comparar el rendimiento de nncoss frente a llama.cpp y ncnn_llm ejecutando exactamente los mismos pesos cuantizados. El modelo base Qwen3-0.6B aporta 751.632.384 parametros y capacidades multilingues en chino e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-0.6B); pesos en formato `.nncossllm` propietario |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits calibrada con GPTQ y destilacion de escalas de fila, normas y sesgos (~4,25 bits por peso); checkpoint f32 en safetensors para `school-r1` |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Arquitectura | Transformer decoder-only (Qwen3), empaquetado en formato nncoss |
+| Parametros totales | 751.632.384 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4 (GPTQ calibrado + destilacion, ~4,25 bit/peso), Q8_0 (bloques de 32 elementos), INT8 (bloques de 64 elementos), LoRA rango 8 fusionado a INT8 |
+| Idiomas soportados | chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.nncossllm` (propietario, solo motor nncoss) y `safetensors` f32 (solo `school-r1/model.safetensors`) |
+| Formato de pesos | `.nncoss` (paquete unico con decodificador + tokenizer.json); pesos base en safetensors |
+| Tamano del repositorio | 12,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-0.6B, un transformer denso de 0,6 mil millones de parámetros. Sobre él, el autor aplica un pipeline de cuantizacion a 4 bits: calibracion GPTQ seguida de una destilacion de las escalas de fila, las normas y los sesgos, resultando en aproximadamente 4,25 bits por peso. El fichero resultante ocupa 318.862.912 bytes (unos 304 MiB) y solo es cargable por el motor nncoss, que usa el `tokenizer.json` del mismo directorio.
+El modelo subyacente es Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. Sobre esa base, el autor aplica varias transformaciones. La variante Q4 emplea cuantizacion GPTQ con calibracion y posterior destilacion de las escalas de fila, las capas Norm y los sesgos, alcanzando aproximadamente 4,25 bits por peso. La variante Q8_0 se obtiene convirtiendo un GGUF generado con llama.cpp (commit 8e23278), preservando los codigos int8 byte a byte y expandiendo los coeficientes f16 a f32 de forma sin perdida, con bloques de 32 elementos y embeddings y LM Head tambien en INT8. La variante INT8 proviene del modelo `qwen3_0.6b_int8` de la libreria ncnn, con bloques de 64 elementos, embeddings en bf16 compartidos con el LM Head y un valor de RoPE theta de 100000 (frente a 1000000 del original).
 
-Sobre esa base cuantizada se documentan cuatro ediciones directas de pesos: una "puerta de recuperacion" que reescribe las escalas de fila de 16 neuronas MLP; una variante que combina esa puerta con la modificacion de las escalas de 8 cabezas KV (reduccion a la mitad o multiplicacion por 1,5); una variante solo con la modificacion de cabezas KV; y el zerado de la neurona 2997 de la MLP de la capa 1. Adicionalmente, `school-r1` es el resultado de una ronda de autoaprendizaje por rechazo de muestras con LoRA, posteriormente fusionada, de la que se publica tanto la version 4 bits como los pesos f32 fusionados. El pipeline de entrenamiento en Python fue eliminado del repositorio; los scripts y datos son consultables en el commit `aa625fd`.
+El ejemplo LoRA entrena con `nncoss train` sobre el modelo Q4 usando el fichero de identidad incluido en el repositorio, con rango 8 y 40 pasos, fusionando despues el adaptador y almacenando el resultado en INT8. Los experimentos de edicion de pesos modifican directamente escalas de fila de 16 neuronas MLP (la llamada "puerta de recuperacion"), escalas de 8 cabezas KV y la puesta a cero de la neurona 2997 de la capa 1 del MLP. No se documenta en la informacion disponible el volumen de tokens de preentrenamiento, la composicion del dataset ni fases de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas en chino e ingles, heredadas del modelo base Qwen3-0.6B.
-- Razonamiento de tipo "no pensamiento" (non-thinking) en las evaluaciones realizadas por el autor, con decodificacion codiciosa y sin herramientas.
-- Uso de herramientas en el modelo `school-r1`: la evaluacion del autor combina el modo "no pensamiento" con herramientas disponibles.
-- Cuantizacion a 4 bits con perdida de precision medida: coherencia top-1 del 85,9 % frente a f32 en 908 posiciones de 7 textos internos.
-- No se documentan capacidades de vision, audio, tool calling estructurado ni modos de pensamiento extendido en la informacion proporcionada.
+- Generacion de texto y razonamiento basico heredados de Qwen3-0.6B, con soporte de modo no-thinking y thinking mediante etiquetas think.
+- Comprension y generacion en chino e ingles.
+- Ejecucion de preguntas de opcion multiple tipo examen (evaluado en GAOKAO-Bench).
+- Inferencia nativa y via WASM gracias al formato `.nncoss` autocontenido.
+- Capacidad de fine-tuning mediante LoRA con la herramienta `nncoss train`.
+- Edicion directa de pesos a nivel de neurona, escala de fila y cabeza de atencion.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso con agentes en la informacion disponible.
+- No se documenta capacidad de vision ni audio.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de edicion de pesos: el repositorio sirve como banco de pruebas reproducible para medir el impacto de reescribir escalas de fila o zerar neuronas concretas en un modelo pequeno, comparando contra la linea base cuantizada.
-- Investigacion sobre cuantizacion GPTQ con destilacion de escalas: el par f32/4 bits de `school-r1` permite analizar la degradacion de perplejidad (9,489 a 9,676) y la divergencia KL (0,111) en un modelo de 0,6 B.
-- Pruebas de motores de inferencia propietarios: el formato `.nncossllm` y el motor nncoss (Rust, nativo y WASM) permiten validar pipelines de carga, tokenizacion y decodificacion fuera del ecosistema habitual.
-- Experimentos de autoaprendizaje por rechazo de muestras: `school-r1` documenta una mejora del 55,0 % al 76,5 % en un banco propio de preguntas escolares con herramientas, util como referencia metodologica.
-- Despliegue en entornos con recursos muy limitados: el fichero de 304 MiB en 4 bits es adecuado para pruebas en CPU o en GPUs de gama baja dentro del motor nncoss.
-- Analisis de sesgos de cuantizacion en tareas de conocimiento: la caida de 11 a 13 puntos porcentuales en preguntas de conocimiento de `school-r1` frente a la mejora en tareas con herramientas es un caso de estudio sobre el equilibrio entre habilidades.
+- Benchmarking de motores de inferencia: el repositorio permite comparar nncoss frente a llama.cpp y ncnn_llm ejecutando los mismos pesos Q8_0 e INT8, con metricas de prefill y decode por hilo, lo que facilita decisiones de seleccion de runtime en entornos CPU.
+- Inferencia en dispositivos de bajos recursos: el modelo Q4 ocupa 330 MB, lo que permite desplegar un modelo de lenguaje funcional en equipos sin GPU dedicada o en entornos WASM dentro del navegador.
+- Prototipado de asistentes conversacionales ligeros en chino e ingles: con 751 millones de parametros y un paquete unico, se puede integrar rapidamente en aplicaciones de escritorio o edge sin gestion de multiples ficheros.
+- Investigacion en edicion de pesos: los experimentos incluidos (puerta de recuperacion, escalas de cabezas KV, ablacion de neuronas) sirven como material de referencia para estudiar como afectan modificaciones locales al comportamiento del modelo.
+- Docencia y formacion en cuantizacion: las variantes Q4, Q8_0 e INT8 con hashes SHA-256 documentados permiten reproducir comparativas de precision y velocidad de forma verificable.
+- Validacion de pipelines de fine-tuning: el ejemplo LoRA con `train.json` incluido demuestra el flujo completo de entrenamiento, fusion y empaquetado en un motor concreto.
+- Evaluacion de calidad de cuantizacion: la comparacion frente a f32 (top-1 de 0,859, KL medio de 0,111, perplejidad de 9,489 a 9,676) sirve como referencia para calibrar expectativas de perdida en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado |
-|---|---|
-| Coherencia top-1 Q4 vs f32 (908 posiciones, 7 textos) | 0,859 |
-| KL media (f32 ‖ Q4) | 0,111 |
-| Perplejidad f32 → Q4 | 9,489 → 9,676 |
-| GAOKAO-Bench, 9 materias, 108 preguntas, `qwen3-0.6b-q4` | 41,7 % |
-| GAOKAO-Bench, variante puerta de recuperacion | 35,2 % |
-| GAOKAO-Bench, variante puerta + repeticion | 36,1 % |
-| GAOKAO-Bench, variante solo repeticion | 30,6 % |
-| Neurona 2997 zerada, 30 preguntas de conocimiento propias | Perdida de respuesta correcta ~7 % |
-| `school-r1`, banco escolar propio, no pensamiento + herramientas | 55,0 % → 76,5 % |
-| `school-r1`, preguntas de conocimiento | Descenso de 11 a 13 puntos porcentuales |
+Precision del modelo Q4 frente a f32 (7 textos internos, 908 posiciones):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Coincidencia top-1 | 0,859 |
+| KL medio (f32 frente a Q4) | 0,111 |
+| Perplejidad f32 | 9,489 |
+| Perplejidad Q4 | 9,676 |
+
+GAOKAO-Bench (9 materias, 108 preguntas, modo no-thinking, greedy, sin herramientas):
+
+| Variante | Precision |
+|---|---|
+| qwen3-0.6b-q4 | 41,7 % |
+| q4 + puerta de recuperacion | 35,2 % |
+| q4 + puerta de recuperacion + bucle de repeticion | 36,1 % |
+| q4 + solo bucle de repeticion | 30,6 % |
+
+Velocidad en Intel Core i7-9750H (6 nucleos, AVX2, macOS 15; prompt de 256 tokens, 64 tokens generados; tokens/s):
+
+| Framework | Prefill 6 hilos | Decode 6 hilos | Prefill 1 hilo | Decode 1 hilo |
+|---|---|---|---|---|
+| nncoss (Q8_0) | 276,3 / 275,9 | 37,9 / 41,2 | 87,5 / 86,0 | 27,3 / 28,0 |
+| llama.cpp (Q8_0) | 206,6 / 179,8 | 32,3 / 36,1 | 64,2 / 64,7 | 14,3 / 14,5 |
+| ncnn-MoE-Runtime + PR 28 | 46,1 / 40,3 | 26,8 / 26,1 | 12,7 / 10,2 | 6,4 |
+| ncnn-MoE-Runtime original | 48,3 / 45,5 | 5,2 | 12,5 / 12,6 | 1,2 |
+
+| Framework | Prefill 6 hilos | Decode 6 hilos | Prefill 1 hilo | Decode 1 hilo |
+|---|---|---|---|---|
+| nncoss (INT8) | 306,8 / 306,6 | 27,1 / 27,5 | 92,1 / 92,5 | 15,2 / 15,7 |
+| ncnn_llm original | 400,7 / 397,2 | 16,7 / 17,0 | 103,7 / 103,0 | 15,1 / 15,0 |
+| ncnn_llm + PR 61 | 397,1 / 396,3 | 29,9 / 30,1 | 102,5 / 102,7 | 17,6 / 17,5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en 4 bits: en torno a 0,4-0,6 GB para pesos, mas overhead de activaciones y cache KV segun contexto; el fichero pesa 304 MiB.
-- VRAM estimada para el checkpoint f32 de `school-r1`: aproximadamente 3 GB solo en pesos (3.006.565.056 bytes), mas activaciones.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM para la version 4 bits; el checkpoint f32 requiere al menos 4-6 GB.
-- Cabe en GPU consumer: si, incluidas GTX 1050 Ti, RTX 3050, RTX 4060 y similares para la version cuantizada.
-- Opciones de despliegue: el formato `.nncossllm` solo carga en el motor nncoss (nativo o WASM); el checkpoint `school-r1/model.safetensors` es cargable con transformers y, por tanto, con frameworks que acepten safetensors f32 (no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponibles en la informacion proporcionada; el repositorio incluye un ejemplo `bench` del motor nncoss para medirlos.
+- VRAM/RAM estimada: Q4 aproximadamente 330 MB en disco; Q8_0 aproximadamente 682 MB; INT8 aproximadamente 791 MB. La inferencia en CPU es viable con estos tamanos.
+- GPU recomendadas: no se documentan requisitos de GPU en la informacion disponible; las pruebas publicadas se realizaron en CPU (Intel Core i7-9750H con AVX2).
+- Cabe en GPU consumer: si, dado el tamano de 0,6 mil millones de parametros y las cuantizaciones de 4 a 8 bits, cualquier GPU consumer moderna puede alojarlo, aunque no se aportan mediciones especificas.
+- Opciones de despliegue: motor nncoss (nativo y WASM); los pesos de origen son compatibles con llama.cpp y ncnn_llm segun las conversiones documentadas.
+- Latencia y throughput: ver tabla de benchmarks; en Q8_0 con 6 hilos, nncoss alcanza 37,9 a 41,2 tokens/s en decode y 276 tokens/s en prefill.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| nncoss-Qwen3-0.6B | 0,6 B | No disponible | Apache 2.0 | `.nncossllm`, safetensors f32 | Cuantizacion 4 bits y ediciones experimentales; solo motor nncoss |
-| Qwen/Qwen3-0.6B | 0,6 B | No disponible en esta ficha | Apache 2.0 | safetensors | Modelo base original, sin cuantizar; compatible con transformers |
-| Qwen3-0.6B en GGUF (comunidad) | 0,6 B | No disponible | Apache 2.0 | GGUF | Despliegue en llama.cpp y Ollama; no verificado en esta informacion |
-| Modelos de 0,5-1 B de otras familias (p. ej. Llama 3.2 1B, Gemma 2 2B) | 1-2 B | No disponible | Licencias variables | safetensors, GGUF | Alternativas de tamano comparable; no evaluadas en esta informacion |
+| nncoss-Qwen3-0.6B | 751.632.384 | no disponible | Apache 2.0 | `.nncoss` | Paquetes para motor nncoss con variantes Q4, Q8_0, INT8 y LoRA |
+| Qwen/Qwen3-0.6B | 751.632.384 | no disponible | Apache 2.0 | safetensors | Modelo base original de Alibaba Qwen |
+| llama.cpp (runtime) | no aplica | no aplica | MIT | GGUF | Motor de referencia para los mismos pesos Q8_0 |
+| ncnn_llm (runtime) | no aplica | no aplica | no disponible | ncnn | Motor de referencia para los mismos pesos INT8 |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La comparativa relevante es de motores de inferencia sobre los mismos pesos, no de modelos distintos: nncoss supera a llama.cpp en prefill (1,3 a 1,5 veces) y en decode (14 a 17 % con 6 hilos, aproximadamente 1,9 veces con 1 hilo) para Q8_0, mientras que ncnn_llm con la mejora PR 61 supera a nncoss en decode INT8 en torno al 10 % y mantiene ventaja en prefill.
 
 ## Limitaciones y advertencias
 
-- Las cuatro ediciones de pesos puntuaron por debajo del modelo sin editar en GAOKAO-Bench (35,2 %, 36,1 % y 30,6 % frente a 41,7 %); el autor las publica como registro experimental, no para uso.
-- El modelo `school-r1` mejora en tareas con herramientas pero pierde de 11 a 13 puntos en preguntas de conocimiento, lo que indica un desplazamiento de habilidades.
-- El formato `.nncossllm` es propietario y no es compatible con el ecosistema estandar de inferencia; solo funciona con el motor nncoss.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion externa de la comunidad.
-- La cuantizacion a 4 bits introduce una divergencia medible: 85,9 % de coherencia top-1 y aumento de perplejidad de 9,489 a 9,676.
-- El pipeline de entrenamiento en Python fue eliminado del repositorio; solo es recuperable desde el commit `aa625fd`.
-- Solo se declaran chino e ingles; no hay soporte documentado de otros idiomas.
-- Riesgo de alucinacion inherente a un modelo de 0,6 B, agravado por la cuantizacion; no se han publicado evaluaciones de sesgo.
-- La licencia Apache 2.0 permite uso comercial, pero las ediciones experimentales no estan recomendadas para produccion por su perdida de rendimiento.
+- Los cuatro experimentos de edicion de pesos obtienen resultados inferiores al modelo sin editar en GAOKAO-Bench (30,6 a 36,1 % frente a 41,7 %) y el autor no los recomienda para uso.
+- El ejemplo LoRA esta entrenado solo 40 pasos sobre un conjunto de identidad y no constituye un modelo de proposito general; su perdida de 0,0044 refleja sobreajuste al conjunto de entrenamiento.
+- El modelo base es de 0,6 mil millones de parametros, con capacidad de razonamiento limitada; la precision del 41,7 % en GAOKAO-Bench lo situa lejos de modelos de mayor tamano.
+- Solo se declaran idiomas chino e ingles; el rendimiento en castellano no esta documentado.
+- No se documenta la longitud de contexto soportada por el paquete nncoss.
+- La inferencia requiere una version de nncoss con soporte de paquetes `.nncoss` (posterior al 2026-12-05); versiones anteriores no cargaran estos ficheros.
+- La variante INT8 usa un valor de RoPE theta de 100000 en lugar de 1000000, lo que puede alterar el comportamiento en contextos largos respecto al modelo original.
+- El rendimiento medido corresponde a una CPU concreta (i7-9750H, AVX2) y no es extrapolable directamente a otros procesadores o a GPU.
+- Licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia original de Qwen.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/w732857315/nncoss-Qwen3-0.6B
+- Repositorio Hugging Face: https://huggingface.co/w732857315/nncoss-Qwen3-0.6B
 - Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio del motor nncoss: https://github.com/732857315/nncoss
-- Documentacion de modelos del proyecto: `docs/models.md` en el repositorio nncoss
-- Registro de experimentos: `docs/brain-experiments.md` en el repositorio nncoss
-- Decisiones de diseno: `docs/decisions.md` en el repositorio nncoss
-- Commit con scripts y datos de entrenamiento: `aa625fd` en el repositorio nncoss
+- Motor nncoss: https://github.com/732857315/nncoss
+- Documentacion de formato: https://github.com/732857315/nncoss/blob/main/docs/format.md
+- Documentacion de modelos: https://github.com/732857315/nncoss/blob/main/docs/models.md
+- Experimentos de edicion: https://github.com/732857315/nncoss/blob/main/docs/brain-experiments.md
+- Decisiones de diseno: https://github.com/732857315/nncoss/blob/main/docs/decisions.md
+- Benchmarks: https://github.com/732857315/nncoss/blob/main/docs/benchmarks.md
+- Dataset de resultados: https://huggingface.co/datasets/w732857315/nncoss
+- Modelo school-r1: https://huggingface.co/w732857315/nncoss-Qwen3-0.6B-school
+- PR 28 de ncnn-MoE-Runtime: https://github.com/crafcat7/ncnn-MoE-Runtime/pull/28
+- PR 61 de ncnn_llm: https://github.com/futz12/ncnn_llm/pull/61

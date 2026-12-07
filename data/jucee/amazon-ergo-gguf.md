@@ -2,56 +2,54 @@
 
 ## Resumen
 
-Amazon Ergo es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Amazon, con 1,1 billones de parametros totales y aproximadamente 55.000 millones de parametros activos por token. Esta ficha concreta, publicada por el usuario `jucee`, no es el modelo original sino una cuantizacion en formato GGUF pensada para ejecutarse en Apple Silicon mediante la aplicacion Jucee, una app macOS de codigo abierto (Apache 2.0) orientada a inferencia local de modelos grandes.
+Amazon Ergo es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Amazon (bajo el identificador Amazon-FMR) y publicado con pesos abiertos bajo la Amazon Ergo Open-Weights License. Con 1,105 billones de parametros totales y aproximadamente 55.000 millones de parametros activos por token, se situa en la categoria de modelos frontera de gran escala, comparable en orden de magnitud a otros MoE masivos de la industria. El repositorio analizado, `jucee/Amazon-Ergo-GGUF`, es una distribucion cuantizada y empaquetada por el autor independiente jucee, orientada especificamente a la ejecucion en Apple Silicon mediante la aplicacion Jucee, que soporta un solo Mac o un cluster RDMA sobre Thunderbolt 5.
 
-La relevancia de esta publicacion radica en que demuestra la viabilidad de ejecutar un modelo de escala billonaria en hardware de consumo profesional: el autor reporta inferencia totalmente residente en un Mac Studio M5 Ultra de 256 GB combinado con un MacBook Pro M5 Max de 128 GB mediante Tensor Parallelism asimetrico sobre Thunderbolt 5 RDMA. El fichero principal, `Ergo-IQ2_XXS-Q2_K.gguf`, ocupa 342,83 GiB en disco y requiere unos 334,83 GiB de pesos residentes, con 8 GiB de embeddings en SSD.
+La relevancia de esta ficha radica en que demuestra la viabilidad de ejecutar un modelo de 1,1 billones de parametros en hardware de consumo profesional (Mac Studio y MacBook Pro con chips M5), mediante cuantizacion agresiva (IQ2_XXS/Q2_K y MXFP4), reparto asimetrico de tensor parallelism y decodificacion especulativa con un modelo drafter dedicado (Ergo-DSpark). El repositorio ocupa 994,1 GB e incluye dos tiers de pesos: uno "Squeezed" de 342,83 GiB en disco y otro "Pure" de 583,00 GiB repartido en 15 shards MXFP4.
 
-Se trata de un artefacto de cuantizacion muy agresiva (IQ2_XXS / Q2_K) del modelo base `Amazon-FMR/Ergo`, originalmente cuantizado por Salvatore Sanfilippo (`antirez`) para su proyecto DwarfStar. La model card no documenta las capacidades del modelo base ni sus idiomas soportados, por lo que buena parte de las especificaciones funcionales quedan como no disponibles.
+La model card no detalla la composicion del dataset de entrenamiento ni los idiomas soportados; la informacion disponible se centra en el empaquetado, los requisitos de hardware y las metricas de rendimiento medidas por el autor del quant.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), transformer (detalles no disponibles) |
+| Arquitectura | Mixture-of-experts (MoE); detalles de capas y atencion no disponibles |
 | Parametros totales | 1.105.550.933.760 (1,1 billones) |
-| Parametros activos | 55.000 millones (aproximado, segun la model card) |
-| Longitud de contexto | Hasta 128K verificado en benchmarks del autor; maximo nativo no disponible |
-| Tipos de cuantizacion | IQ2_XXS / Q2_K (fichero principal); Q8_0 para el modelo borrador DSpark; MXFP4 sharded GGUF anunciado como proximo |
-| Idiomas soportados | no disponible |
-| Licencia | Amazon Ergo Open-Weights License (incluye Exhibit A, Acceptable Use Policy) |
-| Formato de pesos | GGUF |
-| Tamano en disco | 342,83 GiB (fichero principal) |
-| Pesos residentes en memoria | 334,83 GiB (8 GiB de embeddings en SSD) |
-| Modelo base | Amazon-FMR/Ergo |
+| Parametros activos | Aproximadamente 55.000 millones por token (segun titulo de la model card) |
+| Longitud de contexto | Hasta 128K evaluado en los benchmarks del quant; maximo nativo no disponible |
+| Tipos de cuantizacion | IQ2_XXS/Q2_K (tier Squeezed), MXFP4 (tier Pure), Q8_0 para el drafter DSpark; pesos de atencion, expertos compartidos, capas densas, norms y embeddings en BF16/F32 |
+| Idiomas soportados | No disponible |
+| Licencia | Amazon Ergo Open-Weights License (incluye Exhibit A Acceptable Use Policy) |
+| Formato de pesos | GGUF (shards MXFP4 unidos automaticamente por Jucee) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que Amazon Ergo es un modelo mixture-of-experts con 1,1 billones de parametros totales y unos 55.000 millones activos por token, lo que situa la relacion de activacion en torno al 5 %. No se detalla en la model card proporcionada el numero de expertos, la estrategia de enrutamiento, la composicion del dataset de entrenamiento ni si se aplicaron fases de RLHF o DPO.
+La informacion disponible confirma que Amazon Ergo es un transformer con arquitectura mixture-of-experts: la model card distingue explicitamente entre "routed expert weights", "shared experts", "dense layers", "norms" y "embeddings", lo que indica un esquema MoE con expertos enrutados y al menos un experto compartido, ademas de capas densas convencionales. Los pesos de los expertos enrutados se publican nativamente en MXFP4 en safetensors y el quant de jucee los reempaqueta de forma sin perdida, sin recuantizar; el resto de componentes se preserva en BF16/F32 para mantener la fidelidad numerica.
 
-El aspecto tecnico mas destacado de esta publicacion es el soporte de decodificacion especulativa sin perdida mediante un modelo borrador denominado Ergo-DSpark en cuantizacion Q8_0, convertido desde `Amazon-FMR/Ergo-dspark`. Segun las mediciones del autor, el uso de DSpark eleva el decode de 17,3 tok/s en media (decode plano) a 32,8 tok/s en el rango de 8K a 128K de contexto. Tambien se menciona la implementacion de Tensor Parallelism asimetrico sobre Thunderbolt 5 RDMA para repartir el modelo entre dos maquinas Apple Silicon.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones de atencion (linear attention, decodificacion especulativa nativa, etc.). La model card referencia un documento publico de Amazon, `Amazon_Ergo_Public_Summary_of_Training_Content.pdf`, que no se ha podido consultar en la informacion proporcionada. La innovacion tecnica destacable del ecosistema es externa al modelo: la decodificacion especulativa sin perdida mediante el drafter Ergo-DSpark (Q8_0), que acelera la generacion en el runtime Jucee.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y generacion de codigo: los benchmarks del autor distinguen explicitamente entre prompts de prosa y de codigo, lo que sugiere evaluacion en ambos dominios, aunque no se aportan metricas de calidad.
-- Procesamiento de contexto largo: el autor verifica funcionamiento hasta 128K tokens en su configuracion de dos maquinas.
-- Decodificacion especulativa con modelo borrador DSpark (aceleracion de inferencia, no capacidad funcional nueva).
-- Soporte de tool calling, agentes y multilingue: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
+- Generacion de texto conversacional y de prosa, con decodificacion sostenida en contextos de hasta 128K tokens.
+- Generacion de codigo: los benchmarks del quant miden prefill y decode diferenciando prosa y codigo, lo que confirma soporte funcional para este dominio.
+- Razonamiento multi-turno: la etiqueta `conversational` y el pipeline `text-generation` indican uso orientado a dialogo.
+- Ejecucion en cluster: soporte de tensor parallelism asimetrico sobre Thunderbolt 5 RDMA, lo que permite repartir el modelo entre dos maquinas.
+- Decodificacion especulativa: integracion con el drafter Ergo-DSpark para acelerar la generacion.
+- Capacidades de tool calling, function calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; no se especifican idiomas en la model card.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de escala billonaria en estudio o laboratorio: un equipo con un Mac Studio de 512 GB o con dos Macs unidos por Thunderbolt 5 puede ejecutar el modelo de forma totalmente residente sin depender de la nube, util para experimentacion con privacidad de datos.
-- Procesamiento de documentos largos en local: con contexto verificado de hasta 128K tokens, el modelo puede resumir o analizar contratos, informes o bases de codigo extensas sin enviar el contenido a un proveedor externo.
-- Desarrollo y pruebas de aplicaciones sobre Apple Silicon: la integracion con Jucee (descarga, verificacion y lanzamiento automaticos desde el menu Models -> Downloads) facilita montar un entorno de pruebas reproducible para pipelines de generacion de texto.
-- Evaluacion de tecnicas de decodificacion especulativa: el par Ergo + DSpark Q8 sirve como banco de pruebas realista para medir el impacto de la decodificacion especulativa sin perdida en modelos MoE de gran escala.
-- Investigacion sobre cuantizacion extrema: el fichero IQ2_XXS / Q2_K permite estudiar la degradacion de calidad de un MoE de 1,1T al comprimirlo a unos 2 bits por peso, comparando con el modelo base en BF16.
-- Clústeres de escritorio para prototipado: la configuracion de Tensor Parallelism asimetrico sobre RDMA es un caso de uso directo para equipos que quieran validar arquitecturas de inferencia distribuida en hardware no-datacenter.
-- Generacion de codigo en local con contexto largo: los benchmarks de decode con prompts de codigo (hasta 36,0 tok/s con DSpark a 64K) indican un rendimiento usable para asistencia de programacion en entornos con requisitos de confidencialidad.
+- Inferencia local de gran escala en Apple Silicon: un estudio o desarrollador individual puede ejecutar un MoE de 1,1 billones de parametros en un Mac Studio de 512 GB o en un par de Macs conectados por Thunderbolt 5, sin depender de GPUs de centro de datos.
+- Procesamiento de documentos largos: con contexto evaluado de hasta 128K tokens, el modelo puede resumir, extraer y razonar sobre contratos, informes o bases de codigo extensas en una sola pasada.
+- Asistencia de programacion en local: el tier Squeezed (342,83 GiB en disco) permite mantener un asistente de codigo con pesos residentes en una sola maquina de 512 GB, util para entornos con requisitos estrictos de privacidad.
+- Investigacion sobre cuantizacion extrema: el repositorio sirve como caso de estudio de hasta donde se puede comprimir un MoE de este tamano (IQ2_XXS/Q2_K) manteniendo pesos criticos en BF16/F32.
+- Despliegue en cluster de sobremesa: dos Macs en TB5 TP permiten servir el tier Pure (575 GiB residentes) para cargas de generacion sostenida con prefill de aproximadamente 485 tok/s de media.
+- Evaluacion comparativa de decodificacion especulativa: el par Ergo + Ergo-DSpark permite medir el impacto de un drafter Q8_0 en throughput real (de 17,3 tok/s en decodificacion plana a 32,8 tok/s con DSpark, segun el autor).
+- Prototipado de agentes conversacionales de contexto largo: la ventana de 128K y el caracter conversacional lo hacen adecuado para dialogos multi-turno con memoria extensa, siempre que se valide el soporte real de tool calling.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son mediciones de velocidad de inferencia del autor en su configuracion de hardware (Mac Studio M5 Ultra 256 GB + MacBook Pro M5 Max 128 GB, Tensor Parallelism asimetrico sobre Thunderbolt 5 RDMA, KV cache en frio, 128 tokens de salida). No se aportan resultados de calidad (MMLU, HumanEval, GSM8K u otros).
+Los unicos datos publicados en la informacion disponible son las metricas de rendimiento del runtime Jucee, medidas en un Mac Studio (M5 Ultra, 256 GB) y un MacBook Pro (M5 Max, 128 GB) en tensor parallelism asimetrico sobre Thunderbolt 5 RDMA, con KV cache en frio y 128 tokens de salida:
 
 | Contexto | Prefill prosa / codigo (tok/s) | Decode plano (tok/s) | Decode DSpark Q8 prosa / codigo (tok/s) |
 |---|---|---|---|
@@ -60,40 +58,41 @@ Los unicos datos publicados son mediciones de velocidad de inferencia del autor 
 | 64K | 465 / 428 | 17,0 | 18,8 / 36,0 |
 | 128K | 418 / 351 | 15,2 | 39,0 / 30,3 |
 
-Medias reportadas por el autor entre 8K y 128K: 485 tok/s de prefill, 17,3 tok/s de decode plano y 32,8 tok/s con Ergo-DSpark. No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+Medias declaradas por el autor entre 8K y 128K: 485 tok/s de prefill, 17,3 tok/s de decode plano y 32,8 tok/s con Ergo-DSpark.
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: aproximadamente 334,83 GiB de pesos residentes, mas 8 GiB de embeddings que pueden residir en SSD. El fichero en disco ocupa 342,83 GiB.
-- Configuraciones verificadas por el autor: un unico Mac de 512 GB con el modelo totalmente residente; dos Macs en Tensor Parallelism por Thunderbolt 5 (por ejemplo, 256 GB + 128 GB); o Macs de 64 GB o mas con streaming desde SSD.
-- GPU: no aplica en el sentido tradicional; el modelo esta orientado a Apple Silicon con Metal. No hay datos de ejecucion en A100, H100 o RTX 4090, y el tamano del modelo hace inviable su residencia en GPUs de consumo convencionales.
-- Opciones de despliegue: aplicacion Jucee para macOS (descarga, verificacion y lanzamiento automaticos). El formato GGUF es compatible con el ecosistema llama.cpp, aunque la model card solo documenta y garantiza el flujo con Jucee.
-- Latencia y throughput: prefill medio de 485 tok/s y decode de 17,3 tok/s (plano) o 32,8 tok/s (con DSpark) en la configuracion de dos maquinas descrita.
+- VRAM/RAM estimada para inferencia: tier Squeezed con 334,83 GiB de pesos residentes (8 GiB de embeddings de tokens en SSD) y 342,83 GiB en disco; tier Pure con 575,00 GiB residentes y 583,00 GiB en disco, mas aproximadamente 43 GiB libres adicionales durante la union de los 15 shards MXFP4.
+- GPU recomendadas: el empaquetado esta orientado a Apple Silicon (Metal); no se documentan GPUs NVIDIA en la model card.
+- Cabe en consumer GPU: no en GPUs de consumo convencionales; si en un unico Mac de 512 GB, en un par de Macs en TB5 TP (por ejemplo 256 GB + 128 GB para el tier Squeezed, o 384+ GB / 512+256 GB para el Pure) y en Macs de 64 GB o mas mediante streaming desde SSD.
+- Opciones de despliegue: aplicacion Jucee para macOS (descarga, verificacion y lanzamiento automatico de los pesos); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: prefill medio de 485 tok/s, decode plano de 17,3 tok/s y decode con DSpark de 32,8 tok/s entre 8K y 128K de contexto, segun las mediciones del autor.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no proporciona comparaciones con otros modelos de escala similar, y no se dispone de datos de calidad que permitan una comparacion rigurosa con alternativas MoE de gran tamano.
+No disponible. La informacion proporcionada no incluye datos de calidad ni especificaciones de modelos alternativos de la misma categoria (MoE de orden billon de parametros) que permitan una comparacion rigurosa. Como referencia estructural, el propio ecosistema cita el quant alternativo de `antirez/ergo-gguf` para DwarfStar, que corresponde al mismo modelo base y no constituye una alternativa distinta.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion muy agresiva: IQ2_XXS / Q2_K implica una perdida de calidad no cuantificada respecto al modelo base en BF16; no hay evaluaciones publicadas que midan esa degradacion.
-- Licencia restrictiva: la Amazon Ergo Open-Weights License incluye una Acceptable Use Policy (Exhibit A) que puede limitar usos comerciales o determinados casos de uso; es necesario revisar `LICENSE.md` antes de desplegar en produccion.
-- Requisitos de hardware extremos: el modelo no cabe en ninguna GPU de consumo ni en la mayoria de configuraciones de servidor convencionales; el uso practico queda restringido a Macs de gran capacidad o clústeres de escritorio.
-- Idiomas soportados no documentados: no se puede garantizar el rendimiento en castellano ni en otros idiomas distintos del ingles sin evaluacion propia.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser un modelo conversacional de gran escala, debe asumirse el riesgo habitual y validar las salidas en produccion.
-- Sesgos: no documentados; la model card no incluye informacion sobre evaluaciones de sesgo o seguridad.
-- Rendimiento variable con la longitud de contexto: el decode con DSpark muestra alta varianza entre contextos (de 18,8 a 45,8 tok/s en prosa), por lo que las cifras medias no deben tomarse como garantia por consulta.
-- Artefacto de terceros: esta publicacion la mantiene un usuario independiente (`jucee`), no Amazon; la trazabilidad y el soporte dependen de ese mantenedor.
-- Fecha de creacion inusual (2026-12-04) en los metadatos de Hugging Face; conviene verificar la integridad de los ficheros antes de usarlos.
+- La licencia Amazon Ergo Open-Weights License incluye una Acceptable Use Policy (Exhibit A); es imprescindible revisar `LICENSE.md` antes de cualquier uso comercial, ya que las condiciones no son las de una licencia permisiva estandar.
+- El modelo base es de Amazon; este repositorio es una cuantizacion de terceros (jucee) y no esta respaldada por el autor original.
+- La cuantizacion IQ2_XXS/Q2_K es extremadamente agresiva y puede degradar la calidad respecto a los pesos MXFP4 o BF16 originales; no se han publicado evaluaciones de calidad que cuantifiquen esa perdida.
+- Los benchmarks de rendimiento proceden del autor del quant y estan medidos en hardware Apple especifico; no son extrapolables a otras plataformas.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto nativas mas alla de los 128K evaluados.
+- El despliegue requiere hardware poco habitual (Macs de gran capacidad de memoria unificada) y, en el tier Pure, un procedimiento de union de shards que consume espacio en disco adicional.
+- El soporte de tool calling, agentes y otras capacidades avanzadas no esta documentado; conviene validarlo empiricamente antes de usarlo en produccion.
+- El repositorio registra 0 likes y fue creado y actualizado el mismo dia (2026-12-04), lo que sugiere una publicacion reciente y poca validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jucee/Amazon-Ergo-GGUF
+- Repositorio Hugging Face: https://huggingface.co/jucee/Amazon-Ergo-GGUF
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo
-- Modelo borrador DSpark (Jucee): https://huggingface.co/jucee/Amazon-Ergo-DSpark
-- Modelo borrador DSpark (Amazon): https://huggingface.co/Amazon-FMR/Ergo-dspark
-- Cuantizacion original de antirez: https://huggingface.co/antirez/ergo-gguf
-- Repositorio DwarfStar: https://github.com/antirez/ds4
+- Drafter especulativo (quant): https://huggingface.co/jucee/Amazon-Ergo-DSpark
+- Drafter especulativo (original): https://huggingface.co/Amazon-FMR/Ergo-dspark
+- Quant alternativo de antirez: https://huggingface.co/antirez/ergo-gguf
+- Proyecto DwarfStar: https://github.com/antirez/ds4
 - Aplicacion Jucee: https://jucee.ai
 - Releases de Jucee (DMG): https://github.com/bitnautlabs/jucee/releases/latest
 - Codigo fuente de Jucee: https://github.com/bitnautlabs/jucee

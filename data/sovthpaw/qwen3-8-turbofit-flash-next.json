@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "sovthpaw/Qwen3.8-TurboFit-Flash-Next",
+  "slug": "sovthpaw-qwen3-8-turbofit-flash-next",
+  "author": "sovthpaw",
+  "url": "https://huggingface.co/sovthpaw/Qwen3.8-TurboFit-Flash-Next",
+  "created_at": "2026-12-07T19:12:31.000Z",
+  "updated_at": "2026-12-07T19:12:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "turbofit",
+    "local-inference",
+    "qwen",
+    "base_model:Qwen/Qwen3.8-Flash-Next",
+    "base_model:finetune:Qwen/Qwen3.8-Flash-Next",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2811248,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "On the Design of Qwen3.8-Next Architecture: Evaluation, Efficiency, ...",
+      "url": "http://go/v1/AWYOVq8TyO9ZaxcFPAHBxw7WaG76quirFsnZT_n4gxxLokjnU43MHWOwD7iG2cIgfTuZzxH6NCAAH_JSAcOTYVMZxJHcSnEt1F_p-m98_xFeHKnkCWBWSqAF8YBIZX_11dldaZ9sz0Fj--pZOEFufDT1iUrGPFHdfjnrK5q8AS_1VIswoTNyGbksmVG3ZiklesLJLboL",
+      "snippet": "Beyond training efficiency, the architectural improvements of Qwen3.8-Flash-Next, together with its substantially smaller number of activated parameters, also lead to…"
+    }
+  ]
+}

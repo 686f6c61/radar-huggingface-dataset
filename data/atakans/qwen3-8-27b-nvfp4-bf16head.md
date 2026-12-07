@@ -2,64 +2,62 @@
 
 ## Resumen
 
-Qwen3.8-27B-NVFP4-BF16head es una cuantizacion del modelo Qwen/Qwen3.8-27B publicada por el usuario atakans. Se trata de un checkpoint de pesos ya cuantizados, no de un modelo entrenado desde cero: el autor parte de los pesos del modelo base y aplica una receta de cuantizacion mixta (MLP en NVFP4, atencion en FP8, y lm_head, embeddings, vision y MTP en BF16) calibrada con ModelOpt 0.47.0 mediante el metodo Local-Hessian.
+Qwen3.8-27B-NVFP4-BF16head es una cuantizacion de precisión mixta del modelo Qwen/Qwen3.8-27B, publicada por el usuario atakans. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos orientada a reducir el coste de memoria e incrementar el rendimiento en inferencia sobre hardware Blackwell, concretamente en una estación DGX Spark (GB10). El resultado es un checkpoint de 18.800 millones de parámetros reales almacenados en safetensors, con un tamaño de repositorio de 23,8 GB, frente a los 29 GiB que ocupa la version FP8 oficial de Qwen.
 
-El objetivo declarado es ofrecer una salida mas fiel al modelo BF16 original que la alternativa NVFP4 de NVIDIA, a cambio de un consumo ligeramente mayor y algo menos de velocidad. El repositorio ocupa 23,8 GB y las safetensors declaran 18.800.348.400 parametros reales, una cifra inferior al "27B" que sugiere el nombre del modelo base.
+La receta combina tres formatos: las capas MLP en NVFP4 con escalas estaticas de peso calibradas mediante ModelOpt 0.47.0 y el algoritmo Local-Hessian, la atencion completa y lineal en FP8, y el lm_head, los embeddings, el modulo de vision y el MTP en BF16. Esta mezcla busca conservar la fidelidad del token de salida (el lm_head en BF16 mantiene la coincidencia top-1 con el modelo original en el 91,1 %) a cambio de 1,7 GiB adicionales y una perdida de velocidad de decodificacion de aproximadamente el 13 % respecto a la version NVFP4 de NVIDIA.
 
-Su relevancia es practica: permite ejecutar un modelo multimodal de ~18,8B con ventana recomendada de 131.072 tokens en hardware Blackwell de gama relativamente baja, como una DGX Spark (GB10), con 22 GiB de pesos y 10,9 tokens/s en decodificacion de una sola peticion segun las mediciones del propio autor. Esta pensado para servir con vLLM 0.30.0.
+Su relevancia actual reside en que permite ejecutar un modelo multimodal de tipo image-text-to-text con 131.072 tokens de contexto en una unica GPU de gama profesional para escritorio, con un rendimiento medido de 10,9 tokens por segundo en decodificacion a una sola peticion y un TTFT de 2,97 segundos con un prompt de 8.000 tokens. La licencia Apache 2.0 del modelo base facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con atencion completa y lineal, MTP; pesos cuantizados de forma mixta (MLP NVFP4, atencion FP8, lm_head/embeddings/vision/MTP BF16) |
-| Parametros totales | 18.800.348.400 (~18,8B), segun safetensors |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens en la configuracion de ejemplo de vLLM (`--max-model-len 131072`); no se documenta el maximo nativo del modelo base |
-| Tipos de cuantizacion | NVFP4 (MLP, escalas de peso estaticas), FP8 (atencion completa y lineal), BF16 (lm_head, embeddings, vision, MTP) |
+| Arquitectura | Transformer con atencion completa y lineal (familia Qwen3.5), capas MLP en NVFP4, atencion en FP8, lm_head/embeddings/vision/MTP en BF16 |
+| Parametros totales | 18.800.348.400 (segun safetensors); el nombre comercial indica 27B |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131.072 tokens (valor usado en el comando de servicio recomendado) |
+| Tipos de cuantizacion | NVFP4 (MLP), FP8 (atencion), BF16 (lm_head, embeddings, vision, MTP) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 23,8 GB); sin GGUF |
+| Formato de pesos | safetensors (repo de 23,8 GB, 22 GiB en carga) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no ha sido entrenado por el autor: es una cuantizacion post-entrenamiento del checkpoint Qwen/Qwen3.8-27B. La receta divide el grafo por tipos de capa: las capas MLP se almacenan en NVFP4 con escalas de peso estaticas, la atencion (tanto completa como lineal) en FP8, y la cabeza de salida, los embeddings, la torre de vision y el modulo MTP se mantienen en BF16. El pipeline declarado es image-text-to-text, de modo que la torre de vision BF16 forma parte del artefacto y el modelo conserva capacidad multimodal.
+El modelo base Qwen/Qwen3.8-27B pertenece a la familia Qwen3.5 e incorpora atencion completa y lineal combinadas, ademas de un modulo de vision para entrada image-text-to-text y un modulo MTP (multi-token prediction). Sobre esa arquitectura, esta version aplica una cuantizacion post-entrenamiento de precision mixta: las capas MLP se convierten a NVFP4 con escalas de peso estaticas obtenidas por calibracion Local-Hessian y un barrido de escalas FP8, mientras que las capas de atencion se mantienen en FP8 y el lm_head, los embeddings, el codificador de vision y el MTP permanecen en BF16.
 
-La calibracion se realizo con ModelOpt 0.47.0 usando el metodo Local-Hessian, con un barrido de escalas FP8 sobre el conjunto de calibracion: 512 muestras de cnn_dailymail mas 512 muestras de Nemotron post-training v1. El autor indica que la diferencia principal frente al NVFP4 de NVIDIA esta en dos puntos: mantener el lm_head en BF16 (lo que anade 1,7 GiB y alrededor de 7 ms por token) y el conjunto de datos de calibracion empleado (NVIDIA usa 2048 muestras de Nemotron post-training v3).
-
-La innovacion destacable es precisamente el lm_head en BF16, que segun las mediciones del autor acerca la distribucion de salida al modelo BF16 original a cambio de un 13% de velocidad de decodificacion. El repositorio incluye un fichero `recipe.yaml` con la receta de cuantizacion.
+El conjunto de calibracion empleado consta de 512 muestras de cnn_dailymail y 512 muestras de Nemotron post-training v1, procesadas con ModelOpt 0.47.0. La receta completa esta disponible en el archivo recipe.yaml del repositorio. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion de su dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card de esta cuantizacion no los detalla.
 
 ## Capacidades
 
-- Generacion de texto conversacional y entry multimodal de imagen y texto (`pipeline_tag: image-text-to-text`), gracias a la torre de vision conservada en BF16.
-- Razonamiento con modo thinking: el ejemplo de despliegue usa `--reasoning-parser qwen3`, lo que implica soporte del formato de razonamiento de la familia Qwen3 en vLLM.
-- Prediccion multi-token (MTP), incluida en el checkpoint en BF16 y aprovechable por vLLM para decodificacion especulativa.
-- Atencion de contexto largo: la configuracion recomendada admite 131.072 tokens.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no confirmado en la informacion proporcionada; procede de una posible herencia del modelo base, pero no se documenta en esta ficha.
-- Uso en agentes y razonamiento multi-paso: no confirmado explicitamente; el parser de razonamiento de Qwen3 lo hace tecnicamente viable.
+- Generacion de texto y conversacion multi-turno, con pipeline declarado image-text-to-text.
+- Procesamiento de imagenes junto con texto gracias al modulo de vision conservado en BF16.
+- Razonamiento con modo de pensamiento, compatible con el parser `qwen3` en vLLM para separar el razonamiento de la respuesta final.
+- Prediccion multi-token (MTP), util para decodificacion especulativa y aceleracion de la generacion.
+- Ventana de contexto de 131.072 tokens, adecuada para documentos largos y conversaciones extensas.
+- Soporte de tool calling y function calling heredado del modelo base Qwen, aunque no se detalla explicitamente en la model card de esta cuantizacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU Blackwell: es el escenario que el autor mide explicitamente. Con 22 GiB de pesos y 10,9 tokens/s en una DGX Spark (GB10) cabe en equipos de 128 GB de memoria unificada sin CPU offload.
-- Analisis de documentos con imagenes: al conservar la torre de vision en BF16, el modelo puede procesar capturas, diagramas o paginas escaneadas junto con texto en una misma conversacion, sin la perdida de calidad que supondria cuantizar tambien la vision.
-- Resumen y extraccion sobre corpus largos: con 131.072 tokens de contexto puede ingerir informes extensos o expedientes completos en una sola pasada, evitando estrategias de chunking y recuperacion fragmentada.
-- Aplicaciones de razonamiento asistido: el `--reasoning-parser qwen3` permite separar la traza de razonamiento de la respuesta final, util en asistentes tecnicos donde se quiere auditar el proceso.
-- Sustitucion de despliegues FP8 existentes con restriccion de memoria: frente al checkpoint FP8 de Qwen (29 GiB en disco segun el autor), este ocupa 22 GiB, lo que reduce el espacio de pesos y libera VRAM para cache KV en contextos largos.
-- Servicio de chat multi-turno en produccion con vLLM: al ser un artefacto safetensors compatible con la libreria vLLM, se integra en un servidor OpenAI-compatible con batching continuo.
-- Comparacion y validacion de tecnicas de cuantizacion: al publicar el autor las metricas de perplejidad, KLD y acuerdo top-1 frente a BF16, FP8 y NVFP4 de NVIDIA con el mismo script, sirve como referencia reproducible para evaluar recetas de cuantizacion.
+- Analisis de documentos extensos con imagenes intercaladas: la ventana de 131.072 tokens permite procesar informes, contratos o articulos cientificos completos junto con sus figuras en una sola peticion, sin fragmentacion.
+- Asistente conversacional multimodal en local: desplegado con vLLM sobre una DGX Spark, puede atender conversaciones multi-turno con entrada de imagenes y texto manteniendo el contexto completo en memoria.
+- Generacion de codigo asistida: el modelo base Qwen destaca en tareas de programacion y esta cuantizacion conserva el lm_head en BF16 para reducir la degradacion en la seleccion de tokens, lo que ayuda en la generacion de identificadores y sintaxis precisa.
+- Procesamiento por lotes en hardware de sobremesa: con 22 GiB de peso, cabe en una unica GPU Blackwell de consumo profesional, lo que permite ejecutar pipelines de resumen, extraccion de entidades o clasificacion sin depender de clústeres.
+- Investigacion en cuantizacion: el repositorio incluye recipe.yaml y metricas de perplejidad y divergencia KL frente a BF16, lo que lo convierte en una referencia reproducible para estudiar el impacto de NVFP4 en modelos multimodales.
+- Razonamiento en varios pasos con modo think: integrable en agentes que necesitan descomponer problemas y exponer el razonamiento por separado mediante el parser qwen3 de vLLM.
+- Despliegue en entornos con restricciones de memoria: al ocupar 22 GiB frente a los 29 GiB de la version FP8, libera espacio para cache KV y permite contextos mas largos en la misma GPU.
 
 ## Benchmarks y rendimiento
 
-Metricas de calidad publicadas por el autor. WikiText-2 test, 100 secuencias de 512 tokens, comparacion sobre top-20 logprobs. Perplejidad BF16 de referencia: 8,30. Todas las filas medidas con el mismo script y vLLM 0.30.0.
+Calidad frente a BF16 medida sobre WikiText-2 test (100 secuencias de 512 tokens, top-20 logprobs). La perplejidad del modelo BF16 de referencia es 8,30.
 
-| Modelo | Ratio de perplejidad | KLD media | KLD p99 | Acuerdo top-1 |
+| Modelo | Ratio de perplejidad | KLD media | KLD p99 | Coincidencia top-1 |
 |---|---|---|---|---|
-| FP8 (Qwen/Qwen3.8-27B-FP8) | 1,002 | 0,0046 | 0,045 | 96,5% |
-| Este modelo (NVFP4, lm_head BF16) | 1,022 | 0,0295 | 0,309 | 91,1% |
-| NVFP4 (nvidia/Qwen3.8-27B-NVFP4) | 1,029 | 0,0398 | 0,348 | 88,7% |
+| FP8 (Qwen) | 1,002 | 0,0046 | 0,045 | 96,5 % |
+| Este modelo | 1,022 | 0,0295 | 0,309 | 91,1 % |
+| NVFP4 (NVIDIA) | 1,029 | 0,0398 | 0,348 | 88,7 % |
 
-Metricas de tamano y velocidad en una sola DGX Spark (GB10):
+Tamano y velocidad en una DGX Spark (GB10), con vLLM 0.30.0:
 
 | Modelo | Tamano | Decodificacion, 1 peticion | TTFT, prompt de 8k |
 |---|---|---|---|
@@ -67,47 +65,40 @@ Metricas de tamano y velocidad en una sola DGX Spark (GB10):
 | Este modelo | 22 GiB | 10,9 tok/s | 2,97 s |
 | NVFP4 (NVIDIA) | 21 GiB | 12,5 tok/s | 2,90 s |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso en disco y en memoria: 23,8 GB de repositorio; 22 GiB de pesos cargados, segun la medicion del autor en una DGX Spark.
-- Memoria adicional: el lm_head en BF16 anade 1,7 GiB frente a la variante NVFP4 de NVIDIA. A esto hay que sumar la cache KV para la ventana configurada (131.072 tokens en el ejemplo), cuyo tamano depende del modelo base y del numero de secuencias concurrentes; no disponible en la informacion proporcionada.
-- GPU recomendadas: hardware Blackwell, ya que NVFP4 es un formato nativo de esa generacion. El autor mide sobre DGX Spark (GB10). El uso de FP8 en la atencion requiere soporte de FP8 (Hopper o superior).
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible. Las RTX de la serie 50 (Blackwell) serian las candidatas naturales por soporte de NVFP4, pero no hay mediciones publicadas en la ficha.
-- Opciones de despliegue: vLLM (libreria declarada, probada con la version 0.30.0). No se documenta soporte de llama.cpp, Ollama, TGI ni formatos GGUF; NVFP4 no es un formato estandar de esos runners.
-- Comando de ejemplo del autor: `vllm serve atakans/Qwen3.8-27B-NVFP4-BF16head --max-model-len 131072 --reasoning-parser qwen3`.
-- Latencia y throughput medidos (DGX Spark, GB10, vLLM 0.30.0): 10,9 tok/s en decodificacion con una peticion y 2,97 s de TTFT con un prompt de 8k. No hay datos de rendimiento con batching concurrente ni en otras GPU.
+- VRAM estimada: 22 GiB solo para pesos; es necesario anadir espacio para cache KV, que crece con la longitud de contexto configurada (hasta 131.072 tokens).
+- GPU recomendadas: DGX Spark (GB10), hardware Blackwell con soporte de NVFP4; tambien GPUs con suficiente memoria para alojar 22 GiB mas cache KV, como A100 40 GB o H100.
+- GPU de consumo: cabe en tarjetas con 24 GB o mas (por ejemplo, RTX 4090 o RTX 5090), aunque el margen para cache KV sera limitado si se usa el contexto maximo.
+- Opciones de despliegue: vLLM 0.30.0 es la via documentada y recomendada; el soporte de llama.cpp u Ollama no esta indicado y el formato NVFP4 requiere kernels especificos de vLLM sobre Blackwell.
+- Comando de servicio: `vllm serve atakans/Qwen3.8-27B-NVFP4-BF16head --max-model-len 131072 --reasoning-parser qwen3`.
+- Latencia y throughput medidos: 10,9 tok/s en decodificacion a una peticion y 2,97 s de TTFT con prompt de 8k en DGX Spark; el lm_head en BF16 anade unos 7 ms por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato de pesos | Tamano | Ratio de perplejidad | Acuerdo top-1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| atakans/Qwen3.8-27B-NVFP4-BF16head | ~18,8B (safetensors) | NVFP4 + FP8 + BF16 (safetensors) | 22 GiB | 1,022 | 91,1% | apache-2.0 | Hugging Face, via vLLM |
-| nvidia/Qwen3.8-27B-NVFP4 | no disponible | NVFP4 (safetensors) | 21 GiB | 1,029 | 88,7% | no disponible | Hugging Face |
-| Qwen/Qwen3.8-27B-FP8 | no disponible | FP8 (safetensors) | 29 GiB | 1,002 | 96,5% | no disponible | Hugging Face |
-| Qwen/Qwen3.8-27B (BF16) | no disponible | BF16 | no disponible | 1,000 (referencia, ppl 8,30) | 100% (referencia) | apache-2.0 (segun el modelo base de esta ficha) | Hugging Face |
+| Modelo | Parametros | Contexto | Calidad (ratio ppl) | Tamano | Velocidad (tok/s) | Licencia |
+|---|---|---|---|---|---|---|
+| Este modelo (NVFP4 BF16head) | 18,8 B reales | 131.072 | 1,022 | 22 GiB | 10,9 | Apache 2.0 |
+| Qwen3.8-27B-FP8 | no disponible | 131.072 | 1,002 | 29 GiB | 8,5 | Apache 2.0 |
+| Qwen3.8-27B-NVFP4 (NVIDIA) | no disponible | 131.072 | 1,029 | 21 GiB | 12,5 | Apache 2.0 |
 
-Las tres variantes cuantizadas parten del mismo modelo base. La eleccion es un compromiso explicito: FP8 se acerca mas al BF16 en calidad pero ocupa mas; NVIDIA NVFP4 es el mas rapido y pequeno pero el mas alejado; este checkpoint se situa en medio, priorizando fidelidad sobre velocidad.
+La version FP8 de Qwen ofrece la mayor fidelidad respecto a BF16 pero ocupa 7 GiB mas y es un 22 % mas lenta en decodificacion. La version NVFP4 de NVIDIA es la mas rapida y compacta, con una calidad ligeramente inferior en coincidencia top-1 (88,7 % frente a 91,1 %). Este modelo se situa en un punto intermedio: prioriza la fidelidad de salida sobre la velocidad maxima.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion, no un modelo nuevo: hereda todos los sesgos y limitaciones del modelo base Qwen/Qwen3.8-27B, que no se documentan en esta ficha.
-- Perdida de fidelidad medible: ratio de perplejidad de 1,022 (frente a 1,002 del FP8), KLD media de 0,0295 y KLD p99 de 0,309. El p99 es casi siete veces el del FP8, lo que indica degradacion en la cola de la distribucion.
-- Acuerdo top-1 del 91,1%: aproximadamente uno de cada once tokens predichos difiere del modelo BF16. Relevante en tareas sensibles a la eleccion exacta de token.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible. Se recomienda validacion en dominios criticos.
-- Idiomas soportados: no disponible. No se puede confirmar cobertura multilingue a partir de esta ficha.
-- Licencia apache-2.0 declarada por el autor, pero conviene verificar la licencia del modelo base Qwen/Qwen3.8-27B antes de un uso comercial, ya que no se detalla en la informacion proporcionada.
-- Dependencia de vLLM: la unica libreria declarada y probada es vLLM 0.30.0. No hay soporte documentado de llama.cpp, Ollama ni TGI, y el formato NVFP4 esta orientado a hardware Blackwell.
-- Un solo punto de medida: todas las cifras de velocidad y calidad provienen del autor, con hardware, script y version de vLLM concretos. No hay replicacion independiente, y el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
-- Fecha de creacion en el metadato (2026-10-14): tratar las cifras y versiones como correspondientes a ese contexto.
-- La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo; los resultados obtenidos trataban de logotipos con forma de mariposa y no guardan relacion con el artefacto.
+- La cuantizacion NVFP4 introduce degradacion medible: la coincidencia top-1 con BF16 cae al 91,1 % y la KLD p99 alcanza 0,309, frente a 0,045 de la version FP8.
+- El autor no documenta evaluaciones de sesgo, toxicidad ni alucinacion para esta cuantizacion; los sesgos del modelo base Qwen3.8-27B se heredan sin mitigacion adicional.
+- La model card no especifica los idiomas soportados, por lo que no se puede garantizar un rendimiento multilingue homogeneo.
+- El soporte esta ligado a vLLM 0.30.0 y a hardware Blackwell con NVFP4; en GPUs sin estos kernels el checkpoint puede no cargar o degradar su rendimiento.
+- El contexto maximo de 131.072 tokens requiere memoria adicional para cache KV que puede exceder la capacidad de GPUs de 24 GB.
+- El repositorio tiene un uso muy limitado (49 descargas, 0 likes) y una unica fuente de validacion (las mediciones del propio autor), sin replicacion independiente.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los terminos del modelo base Qwen/Qwen3.8-27B y las condiciones de uso de ModelOpt para la receta de calibracion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/atakans/Qwen3.8-27B-NVFP4-BF16head
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Alternativa FP8 de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
-- Alternativa NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
-- Receta de cuantizacion (`recipe.yaml`): incluida en el repositorio del modelo
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada
+- Version FP8 oficial de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
+- Version NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4

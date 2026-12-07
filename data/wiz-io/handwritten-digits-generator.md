@@ -2,85 +2,84 @@
 
 ## Resumen
 
-`wiz-io/handwritten-digits-generator` es un modelo de generación de imágenes de dígitos manuscritos desarrollado por el usuario wiz-io. Se trata de un autoencoder variacional condicional (VAE condicional) implementado en PyTorch, entrenado sobre el dataset `wiz-io/handwritten-digits`, presumiblemente derivado de MNIST. El modelo está pensado para la tarea de generación incondicional/condicional de imágenes de dígitos escritos a mano.
+El modelo `handwritten-digits-generator` es un autoencoder variacional condicional (VAE condicional) desarrollado por el usuario wiz-io, diseñado para generar imágenes de dígitos manuscritos. Su función principal es escribir secuencias numéricas completas (por ejemplo, "2026") dibujando cada dígito con un estilo de escritura distinto y aleatorio. Resuelve un problema muy acotado: la síntesis de dígitos manuscritos sintéticos a partir de un número dado, sin necesidad de un modelo generativo de gran escala.
 
-El repositorio se encuentra en un estado embrionario: la model card indica explícitamente que los pesos todavía no están publicados y que el script `train.py` está diseñado para ejecutarse como un Hugging Face Job que subirá el modelo entrenado al repositorio y sustituirá la tarjeta por una con muestras de salida. Por tanto, a fecha de la información disponible, no existe artefacto de inferencia utilizable.
+Técnicamente es un modelo muy pequeño, de aproximadamente 271.233 parámetros (0,27 M), implementado en PyTorch y distribuido en formato safetensors. Se entrenó durante 50 épocas sobre un subconjunto de 10.000 imágenes de MNIST publicado por el mismo autor, con una pérdida final de entrenamiento de 95,7 (74,6 de reconstrucción y 21,1 de divergencia KL por imagen). No es un modelo de lenguaje ni procesa texto de forma general: la "condición" es el dígito solicitado y el control de estilo se ejerce mediante un parámetro de temperatura.
 
-La relevancia de este modelo es limitada en el panorama actual de IA open source: se trata de un experimento de generación de imágenes de baja resolución (dígitos 28x28 típicos de MNIST) con cero descargas y cero likes. Su interés es principalmente didáctico o como referencia de pipeline de entrenamiento, no como herramienta de producción.
+Su relevancia es limitada y muy específica: sirve como ejemplo didáctico de VAE condicional, como generador de datos sintéticos de dígitos para aumento de datasets o pruebas de pipelines de OCR, y como demostración de despliegue ligero en CPU. No debe confundirse con un modelo multimodal ni con un generador de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Autoencoder variacional condicional (VAE condicional) |
-| Parametros totales | no disponible |
+| Parametros totales | 271.233 (aprox. 0,27 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo es tan pequeño que la cuantizacion no aporta) |
+| Idiomas soportados | no disponible (genera dígitos, no texto) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (los pesos no están publicados) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un VAE condicional implementado en PyTorch en el fichero `digit_writer.py`. Un VAE condicional típico consta de un codificador que proyecta la imagen de entrada a una distribución latente (media y varianza), un muestreo del espacio latente y un decodificador que reconstruye la imagen condicionada por la etiqueta del dígito. La condicionalidad permite generar un dígito concreto (0-9) en lugar de una muestra arbitraria.
+El modelo es un VAE condicional implementado en el fichero `digit_writer.py`. La entrada condicional es el dígito que se desea generar, y la salida es una imagen de ese dígito con un estilo de escritura muestreado del espacio latente. El control de variabilidad se realiza mediante el parámetro `temperature` en la llamada a `write_number`: valores bajos producen dígitos más "medios" y legibles, valores altos producen trazos más variados y desordenados.
 
-No se dispone de información sobre el número de parámetros, la dimensión del espacio latente, el número de épocas, el tamaño del dataset ni la composición exacta del conjunto de entrenamiento. La model card solo indica que el entrenamiento se ejecuta mediante `train.py` como Hugging Face Job sobre el dataset `wiz-io/handwritten-digits`. No se menciona uso de RLHF, DPO ni técnicas de refinamiento posteriores, lo cual es coherente con un VAE de generación de imágenes.
+El entrenamiento se ejecutó durante 50 épocas sobre el dataset `wiz-io/handwritten-digits`, un subconjunto de 10.000 imágenes de MNIST, mediante un Hugging Face Job en CPU. La pérdida final fue de 95,7 por imagen, desglosada en 74,6 de reconstrucción y 21,1 de divergencia KL. El repositorio de entrenamiento (`wiz-io/handwritten-digits-training`) es privado y contiene checkpoints por época, métricas y rejillas de muestras. No se documentan innovaciones técnicas destacables más allá del propio esquema VAE condicional estándar.
 
 ## Capacidades
 
-- Generación de imágenes de dígitos manuscritos (0-9) de forma condicional a la etiqueta del dígito.
-- Generación incondicional de muestras del espacio latente (según el `pipeline_tag` declarado).
-- Reconstrucción de imágenes de entrada a través del codificador y decodificador del VAE.
-- Muestreo del espacio latente para interpolación entre dígitos (capacidad implícita de un VAE, no documentada explícitamente).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües (no procesa texto).
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá de la generación de imágenes de dígitos.
+- Generación de imágenes de dígitos manuscritos individuales condicionadas al dígito solicitado.
+- Composición de secuencias numéricas completas (por ejemplo, "2026") concatenando dígitos generados.
+- Control de estilo mediante el parámetro `temperature` (menor temperatura, trazos más promedio; mayor temperatura, mayor variedad).
+- Generación incondicional de dígitos mediante el pipeline `unconditional-image-generation`.
+- Ejecución en CPU: el modelo es lo bastante pequeño como para inferir sin GPU.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo de razonamiento (thinking), visión general, audio ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Aumento de datos para entrenamiento de clasificadores de dígitos: generar muestras sintéticas de dígitos manuscritos para ampliar un dataset tipo MNIST y mejorar la robustez de un OCR de dígitos. Adecuado por su naturaleza generativa condicional, aunque la calidad no está verificada al no haber pesos publicados.
-- Docencia y demostración de VAEs: el código `digit_writer.py` y `train.py` sirven como ejemplo mínimo de implementación de un VAE condicional en PyTorch para cursos de aprendizaje profundo.
-- Prueba de pipelines de Hugging Face Jobs: el repositorio ilustra el flujo de entrenamiento como Job que publica pesos y actualiza la model card automáticamente.
-- Generación de visualizaciones para materiales educativos sobre escritura manual de dígitos.
-- Experimentación con interpolación en el espacio latente para estudiar la continuidad entre clases de dígitos.
-- Benchmarking de infraestructura de entrenamiento: al ser un modelo pequeño (presumiblemente), sirve para validar configuraciones de Job y almacenamiento de artefactos en Hugging Face.
+- Aumento de datos para OCR: generar miles de dígitos manuscritos sintéticos con estilos variados para ampliar datasets de entrenamiento de reconocedores de dígitos, especialmente en clases con pocas muestras.
+- Pruebas de pipelines de preprocesado de imágenes: producir entradas controladas (dígitos conocidos con estilos aleatorios) para validar segmentación, binarización y normalización en un pipeline de visión.
+- Docencia y demostración de VAEs: ilustrar de forma tangible cómo un VAE condicional muestrea el espacio latente y cómo la temperatura afecta a la diversidad de las muestras.
+- Generación de números de ejemplo en maquetas y prototipos de interfaz: rellenar campos numéricos con caligrafía realista sin depender de fuentes manuscritas.
+- Test de robustez de clasificadores de dígitos: alimentar un clasificador entrenado en MNIST con muestras sintéticas de estilos extremos (temperatura alta) para medir su degradación.
+- Benchmark ligero de despliegue: servir como caso de prueba de extremo a extremo de un flujo de Hugging Face Hub (descarga de código y pesos, carga en CPU, inferencia y guardado de imagen) en entornos con recursos mínimos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta la pérdida de entrenamiento final: 95,7 por imagen (74,6 de reconstrucción + 21,1 de KL) tras 50 épocas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de un VAE para imágenes de 28x28 (presumiblemente), la huella sería muy reducida (del orden de decenas o pocos cientos de MB), pero no hay datos confirmados.
-- GPU recomendadas: no disponible. Un modelo de este tipo cabría en cualquier GPU consumer, e incluso en CPU.
-- Compatibilidad con GPU consumer: previsiblemente sí (cualquier GPU con suficiente memoria para un VAE pequeño), aunque no confirmado.
-- Opciones de despliegue: PyTorch nativo (según `library_name: pytorch`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de imagen de este tipo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: prácticamente nula; el modelo (0,27 M de parámetros) cabe en memoria de sistema y se ejecuta en CPU.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. Si se desea GPU, cualquier tarjeta con soporte PyTorch (por ejemplo, GTX 1650, RTX 3060) sirve sobradamente.
+- Cabe en cualquier GPU consumer, e incluso en dispositivos embebidos con PyTorch.
+- Opciones de despliegue: PyTorch nativo mediante el script `digit_writer.py` descargado del Hub; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera una latencia de milisegundos por dígito en CPU, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wiz-io/handwritten-digits-generator | VAE condicional (imagen) | no disponible | no aplica | MIT | Pesos no publicados |
-| Modelos VAE de referencia para MNIST (p. ej. implementaciones didácticas) | VAE | no disponible | no aplica | variable | Públicos en repositorios de código |
-| Modelos de difusión para dígitos (p. ej. DDPM sobre MNIST) | Difusión | no disponible | no aplica | variable | Públicos en repositorios de investigación |
+| wiz-io/handwritten-digits-generator | 0,27 M | no aplica | Generación de dígitos manuscritos (VAE condicional) | MIT | Hugging Face Hub |
+| VAE estándar entrenado en MNIST | variable (típicamente 0,1-1 M) | no aplica | Generación incondicional de dígitos | variable | Implementaciones públicas múltiples |
+| GAN de dígitos MNIST (p. ej. DCGAN) | variable (típicamente 0,5-3 M) | no aplica | Generación incondicional de dígitos | variable | Implementaciones públicas múltiples |
+| Modelos de difusión para MNIST | variable (mayor) | no aplica | Generación de dígitos | variable | Implementaciones públicas múltiples |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas. La comparación se limita a la categoría (generación de dígitos manuscritos) y a la licencia.
+No se dispone de datos de rendimiento comparativo publicados para este modelo frente a las alternativas citadas, por lo que la comparación se limita a parámetros, tarea y licencia.
 
 ## Limitaciones y advertencias
 
-- Los pesos del modelo no están publicados en el repositorio, por lo que no es posible realizar inferencia con él en su estado actual.
-- La model card advierte que el contenido se sustituirá cuando el Job de entrenamiento finalice; la información actual es provisional.
-- El modelo se limita a dígitos manuscritos (0-9) en un formato de baja resolución, presumiblemente 28x28; no generaliza a otros caracteres, alfabetos ni imágenes naturales.
-- No se documentan sesgos, pero un dataset derivado de MNIST puede heredar los sesgos de escritura de la población estadounidense (NIST), lo que afecta a la diversidad de estilos de escritura.
-- Riesgo de alucinación no aplica en el sentido de los modelos de lenguaje, pero un VAE puede generar muestras borrosas o poco realistas si el entrenamiento es insuficiente.
-- No hay limitaciones de contexto ni de idioma porque no es un modelo de texto.
-- La licencia MIT permite uso comercial, pero al no haber pesos publicados no hay artefacto que explotar comercialmente.
-- Para producción, la ausencia de pesos, de métricas y de muestras de salida hace inviable su uso sin un reentrenamiento previo.
+- Ámbito extremadamente restringido: solo genera dígitos manuscritos; no procesa texto, no responde preguntas y no tiene capacidades generales.
+- Entrenado sobre un subconjunto de 10.000 imágenes de MNIST, por lo que hereda los sesgos y el estilo de ese corpus (dígitos centrados, trazo claro, fondo uniforme); puede generalizar mal a estilos de escritura muy distintos.
+- Riesgo de generar dígitos ambiguos o ilegibles con temperaturas altas; no hay mecanismo de verificación de legibilidad.
+- No se documentan evaluaciones de calidad (FID, precisión de un clasificador sobre las muestras) ni de sesgo; la única métrica reportada es la pérdida de entrenamiento.
+- El repositorio de entrenamiento es privado, lo que dificulta la reproducibilidad completa del proceso.
+- La licencia MIT permite uso comercial, pero el modelo carece de garantías y su valor en producción es marginal salvo como generador de datos sintéticos auxiliar.
+- El código de uso requiere descargar y ejecutar `digit_writer.py` desde el Hub, lo que implica ejecutar código de terceros; conviene revisarlo antes de integrarlo en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wiz-io/handwritten-digits-generator
+- Modelo en Hugging Face: https://huggingface.co/wiz-io/handwritten-digits-generator
 - Dataset de entrenamiento: https://huggingface.co/datasets/wiz-io/handwritten-digits

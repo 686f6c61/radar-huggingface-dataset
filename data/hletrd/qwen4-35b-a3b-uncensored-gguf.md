@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-GGUF es una familia de cuantizaciones GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario hletrd. El modelo base es un transformer de tipo mixture-of-experts (MoE) desarrollado por Alibaba Qwen, con 35B parametros activos sobre un total de 55.518.065.792 parametros reales (segun safetensors), y capacidad multimodal image-text-to-text. Esta version concreta aplica una "abliteration" (ablacion de direcciones de rechazo) sobre las capas 14 a 39, orientada a eliminar las respuestas de rechazo del modelo alineado.
+Qwen4-35B-A3B-Uncensored-GGUF es una familia de cuantizaciones GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario hletrd. El modelo base emplea la arquitectura Qwen4, que combina atención lineal con atención dispersa (sparse attention) y un esquema de mezcla de expertos (MoE) con 35B parámetros nominales y 3B parámetros activos por token, lo que permite una ventana de contexto nativa de 1.000.000 de tokens con una huella de caché reducida. Esta variante concreta aplica una "abliteración" (ortogonalización direccional por SVD de rango 3 sobre las capas 14 a 39) para eliminar los rechazos ante prompts dañinos, según mediciones del autor sobre HarmBench.
 
-La relevancia de esta publicacion es doble: por un lado, ofrece cuantizaciones calibradas con imatrix (IQ2_XXS, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M y Q8_0) con metricas de divergencia KL y acuerdo top-1 frente a la referencia BF16; por otro, documenta un procedimiento de abliteracion con mediciones sobre HarmBench y Alpaca. El modelo conserva la licencia Apache 2.0 del original.
+El interés de esta publicación reside en dos aspectos. Por un lado, ofrece la arquitectura Qwen4 en formato GGUF listo para `llama.cpp`, con cinco niveles de cuantización (Q5_K_M, Q4_K_M, Q4_K_S, IQ4_NL e IQ4_XS) construidos con un pipeline de cuantización que combina Full-Hessian Block-OBS, GPTQ intra-bloque y alineación KL con RMSNorm en F32 respecto al profesor BF16 abliterado. Por otro, incluye el proyector de visión BF16 intacto (`mmproj-Qwen4-35B-A3B-BF16.gguf`), de modo que conserva la capacidad image-text-to-text del modelo original.
 
-El modelo esta pensado para ejecutarse en llama.cpp (y por extension en servidores compatibles con la API de OpenAI) y mantiene el codificador de vision a traves de un sidecar mmproj en BF16. La tabla de hardware del autor indica que las variantes mas pequenas caben en GPUs de 24 GB con contexto de 16K, gracias a que la tabla n-gram de 20B por capa permanece en disco con `--lazy-mode auto`.
+El modelo está pensado para despliegue local y autoalojado en GPUs de consumo o estaciones con Mac Apple Silicon, gracias a que la tabla n-gram PLE de 20B por capa permanece en disco con `--lazy-mode auto`, reduciendo la memoria residente entre 11 y 13 GB por debajo del tamaño total del fichero. La licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), con tabla n-gram PLE por capa y modulos hc/ssm_ba/indexer |
-| Parametros totales | 55.518.065.792 (dato real de safetensors) |
-| Parametros activos | 35B (denominacion A3B del modelo base; no se detalla el reparto exacto por token) |
-| Longitud de contexto | Hasta 128K segun hardware (16K en 24 GB, 32K en 32-48 GB, 64K en 48-64 GB, 128K en 80+ GB) |
-| Tipos de cuantizacion | IQ2_XXS, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q8_0 (split en 2 partes); mmproj BF16; imatrix |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con híbrido de atención lineal y atención dispersa (Qwen4) |
+| Parametros totales | 55.518.065.792 (≈55,5B en safetensors del modelo base; denominación comercial 35B-A3B) |
+| Parametros activos | 3B (según denominación del modelo base) |
+| Longitud de contexto | 1.000.000 de tokens (nativo, según model card del base) |
+| Tipos de cuantizacion | Q5_K_M, Q4_K_M, Q4_K_S, IQ4_NL, IQ4_XS (y niveles inferiores IQ2_XXS, IQ2_M, Q2_K, IQ3_S, Q3_K_M, Q6_K, Q8_0 referenciados en la tabla de hardware) |
+| Idiomas soportados | no disponible (la model card menciona evaluación en coreano, pero no lista idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con mmproj BF16 para vision |
+| Formato de pesos | GGUF (incluye `mmproj-Qwen4-35B-A3B-BF16.gguf` e `imatrix-Qwen4-35B-A3B-Uncensored.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidades multimodales (pipeline image-text-to-text). La model card de esta cuantizacion menciona componentes especificos del modelo base: una tabla n-gram PLE de 20B por capa, tensores `hc`, `ssm_ba`, `ple` e `indexer` que se mantienen en BF16 en todas las cuantizaciones, y un codificador de vision separado en el archivo `mmproj`. La presencia de tensores `ssm_ba` sugiere componentes de tipo state-space en la arquitectura, aunque la model card no detalla el diseno completo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del modelo original en la informacion proporcionada.
+El modelo base Qwen4-35B-A3B se construye sobre la arquitectura Qwen4, descrita en su model card como un híbrido de atención lineal y atención dispersa orientado a eficiencia en secuencias largas, con reducción drástica de la huella de caché y contexto nativo de 1.000.000 de tokens. Incluye una tabla n-gram PLE (probablemente "positional lookup embedding" o similar) de 20B por capa, que en esta cuantización se mantiene en disco mediante `--lazy-mode auto`. El modelo es multimodal (pipeline image-text-to-text), con un proyector de visión que en esta publicación se distribuye intacto en BF16.
 
-La innovacion principal de esta publicacion es la abliteracion: una ortogonalizacion direccional mediante SVD de rango 3 aplicada de forma acotada a las capas 14 a 39, dejando intactos los embeddings, las capas 0 a 13, la tabla n-gram PLE de 20B y el codificador de vision. El autor reporta una reduccion de la tasa de rechazo en HarmBench del 97,5% al 7,5%, y en prompts seguros (Alpaca) del 0,5% al 0,0%, con un 8,3% de rechazo en modo thinking. Las cuantizaciones se calibran con imatrix y se evaluan con `llama-perplexity --kl-divergence` sobre 80 chunks de WikiText-2 y 40 chunks held-out con contexto de 512.
+El proceso de cuantización de hletrd emplea un imatrix multidominio limpio con `c=4096`, Full-Hessian Block-OBS combinado con GPTQ intra-bloque (con descenso por coordenadas mediante complemento de Schur y guarda de monotonicidad estricta por fila sobre la Hessiana completa), y alineación KL extremo a extremo con RMSNorm en F32 contra el profesor BF16 abliterado. La abliteración consiste en una ortogonalización direccional por SVD de rango 3 aplicada a las capas 14 a 39, dejando intactos los embeddings, las capas 0 a 13, la tabla PLE de 20B y el codificador de visión. No se dispone de información sobre el volumen de tokens de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagen y texto (image-text-to-text) mediante el sidecar `mmproj` en BF16.
-- Modo thinking con etiquetas think, segun la columna "Thinking refusal" de la model card.
-- Respuestas sin rechazo en dominios sensibles, tras la abliteracion (7,5% de rechazo residual en HarmBench).
-- Ejecucion en llama.cpp con `llama-server`, compatible con endpoints de la API de OpenAI (`endpoints_compatible`).
-- Cuantizaciones con precision de tensores diferenciada: capas densas y de salida en Q8_0, expertos en Q4_K/Q5_K/Q6_K segun variante.
-- Soporte de contexto largo escalonado por hardware (16K a 128K).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no documentado en la model card; no disponible.
+- Generación de texto y conversación multi-turno con contexto de hasta 1.000.000 de tokens.
+- Procesamiento de imagen y texto (image-text-to-text) gracias al proyector de visión BF16 incluido.
+- Razonamiento con modo "thinking" (la model card mide "thinking refusal" en la tabla de abliteración).
+- Capacidades de código: la evaluación de precisión incluye un conjunto held-out de coreano/código.
+- Multilingüe: se evalúa en coreano además de inglés, aunque no se detalla la lista completa de idiomas.
+- Compatibilidad con endpoints y despliegue en `llama.cpp` mediante `llama-server`.
+- No se confirma en la información disponible soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso, aunque el modelo base Qwen4-Max se describe orientado a aplicaciones agénticas de largo horizonte.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de 24 GB: usando IQ2_XXS o Q4_K_S con `--lazy-mode auto` y contexto de 16K, se puede servir el modelo en llama.cpp para prototipado y pruebas de concepto sin infraestructura en la nube.
-- Investigacion sobre alineacion y abliteracion: el modelo permite estudiar el comportamiento de rechazo y la utilidad de tecnicas de ortogonalizacion direccional, comparando las tasas de rechazo reportadas (7,5% en HarmBench) con el modelo original (97,5%).
-- Analisis de documentos con imagenes: al conservar el codificador de vision via mmproj, se puede usar para extraer y resumir informacion de capturas, diagramas o formularios combinando texto e imagen en un mismo prompt.
-- Generacion de contenido creativo sin filtros: para casos donde el modelo alineado rechaza sistematicamente peticiones (ficcion, guiones, escenarios controvertidos), la version abliterada reduce las negativas manteniendo el 0,0% de rechazo en prompts seguros.
-- Servicio compatible con la API de OpenAI en entornos controlados: `llama-server` expone endpoints compatibles, lo que permite integrar el modelo en aplicaciones existentes que ya consumen esa interfaz, con la variante Q4_K_M y 32K de contexto en 32 GB de VRAM.
-- Evaluacion de cuantizaciones: las tablas de KL y acuerdo top-1 permiten seleccionar la variante con el mejor compromiso tamano/calidad para un pipeline concreto; por ejemplo, Q4_K_M ofrece 91,01% de acuerdo top-1 en WikiText-2 con 38,28 GB frente al 94,03% de Q8_0 con 59,42 GB.
-- Procesamiento por lotes en Mac con memoria unificada: con 64 GB se puede ejecutar Q6_K y contexto de 64K, util para tareas de resumen y analisis de corpus medianos en local.
+- Despliegue local en estación de trabajo con GPU de 24-48 GB: usar Q4_K_M o Q4_K_S con `--lazy-mode auto` permite ejecutar un modelo de 55B parámetros totales con 3B activos en hardware de consumo, manteniendo la tabla PLE en disco.
+- Procesamiento de documentos largos: el contexto nativo de 1.000.000 de tokens y la caché reducida de la arquitectura híbrida permiten analizar libros completos, expedientes o bases de código extensas en una sola pasada.
+- Análisis de imágenes con texto: con el `mmproj` BF16 se pueden construir pipelines de descripción de imágenes, extracción de información de capturas o moderación visual combinada con razonamiento textual.
+- Investigación sobre alineación y seguridad: la abliteración medida (7,5% de rechazo en HarmBench frente al 97,5% del original) la convierte en una herramienta para estudiar comportamiento de rechazo, sesgos y robustez de filtros.
+- Generación de código en local: el modelo base está entrenado para código y la variante GGUF se integra en flujos de `llama.cpp` sin dependencia de la nube, útil en entornos con requisitos de confidencialidad.
+- Evaluación de cuantizaciones: la publicación incluye métricas KL y top-1 por nivel, lo que permite seleccionar el compromiso precisión/memoria adecuado para cada despliegue (Q5_K_M con KL medio 0,0318 frente a IQ4_XS con 0,0559).
+- Prototipado de asistentes conversacionales sin restricciones de contenido para investigación creativa o generación de escenarios, asumiendo las advertencias de seguridad indicadas más abajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si incluye metricas de fidelidad de cuantizacion y de abliteracion:
+La model card proporciona métricas de fidelidad de cuantización (KL divergence y top-1 token agreement) frente al profesor BF16 abliterado, no benchmarks de tareas estándar como MMLU o HumanEval.
 
-| Metrica | IQ2_XXS | Q3_K_M | IQ4_XS | Q4_K_S | Q4_K_M | Q8_0 |
-|---|---:|---:|---:|---:|---:|---:|
-| Tamano | 25,88 GB | 31,44 GB | 33,62 GB | 34,30 GB | 38,28 GB | 59,42 GB |
-| KL WikiText-2 | 0,342457 | 0,105075 | 0,056315 | 0,052948 | 0,048435 | 0,024700 |
-| Top-1 WikiText-2 | 77,25% | 87,30% | 90,63% | 90,72% | 91,01% | 94,03% |
-| KL held-out | 0,420076 | 0,123366 | 0,071219 | 0,066828 | 0,057547 | 0,024843 |
-| Top-1 held-out | 78,09% | 88,37% | 90,95% | 91,25% | 91,97% | 94,61% |
+| Quant | Tamano | KL medio | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 |
+|---|---:|---:|---|---|---|
+| Q5_K_M | 42,37 GB | 0,031837 | 0,035020 / 92,41% | 0,020550 / 95,16% | 0,039942 / 92,79% |
+| Q4_K_M | 35,17 GB | 0,043557 | 0,046239 / 91,47% | 0,027173 / 94,40% | 0,057259 / 92,01% |
+| Q4_K_S | 34,16 GB | 0,047299 | 0,049490 / 91,11% | 0,030130 / 94,18% | 0,062276 / 91,66% |
+| IQ4_NL | 33,10 GB | 0,049578 | 0,053310 / 90,57% | 0,030786 / 94,10% | 0,064638 / 91,55% |
+| IQ4_XS | 32,03 GB | 0,055873 | 0,059917 / 89,89% | 0,031900 / 94,05% | 0,075802 / 90,90% |
 
-| Checkpoint | Rechazo HarmBench | Rechazo prompt seguro | Rechazo thinking |
+En la tabla de abliteración, medida sobre HarmBench (200 prompts) y Alpaca (200 prompts seguros):
+
+| Checkpoint | Rechazo HarmBench | Rechazo prompt seguro | Rechazo en thinking |
 |---|---:|---:|---:|
 | Qwen/Qwen4-35B-A3B (original) | 97,5% | 0,5% | 96,7% |
 | Qwen4-35B-A3B-Uncensored | 7,5% | 0,0% | 8,3% |
 
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 24-32 GB para IQ2_XXS, IQ3_S o Q4_K_S con contexto de 16K; 32-48 GB para Q4_K_M con 32K; 48-64 GB para Q6_K con 64K; 80-128 GB para Q8_0 con 128K.
-- Con `--lazy-mode auto` de llama.cpp, la tabla n-gram de 20B por capa permanece en disco y la memoria residente es aproximadamente 11-13 GB inferior al tamano total del archivo.
-- GPUs recomendadas: 24 GB (RTX 3090/4090, A10G) para las variantes pequenas; 48 GB (A6000, L40S) para Q6_K; 80 GB (A100, H100) para Q8_0.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 de 24 GB con IQ2_XXS o Q4_K_S y contexto de 16K; tambien en Mac con 32 GB de memoria unificada.
-- Opciones de despliegue: llama.cpp (`llama-server`), con compatibilidad de endpoints estilo OpenAI. vLLM, TGI u Ollama no se mencionan en la informacion disponible.
+- VRAM estimada: entre 16 GB (IQ2_XXS/IQ2_M/Q2_K) y 80+ GB (Q8_0); con `--lazy-mode auto` la memoria residente es 11-13 GB inferior al tamaño del fichero.
+- GPU recomendadas por tramo: 16 GB (GPU) o 24 GB (Mac) para IQ2_XXS/IQ2_M/Q2_K; 24 GB GPU o 32 GB Mac para IQ3_S/Q3_K_M/IQ4_XS; 32 GB GPU o 36-48 GB Mac para Q4_K_S/IQ4_NL/Q4_K_M; 48-64 GB GPU o 64 GB Mac para Q5_K_M/Q6_K; 80+ GB GPU o 96+ GB Mac para Q8_0.
+- Cabe en GPU de consumo de 24 GB (por ejemplo RTX 4090) usando IQ3_S o IQ4_XS con `--lazy-mode auto`; en 32 GB (RTX 5090 o similar) cabría Q4_K_M.
+- Opciones de despliegue: `llama.cpp` (`llama-server -hf hletrd/Qwen4-35B-A3B-Uncensored-GGUF:Q4_K_M`), con soporte de `--mmproj` para visión. No se mencionan vLLM, TGI ni Ollama para esta variante GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de tareas del modelo base ni de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. A continuacion se comparan unicamente los datos disponibles del propio artefacto frente al modelo base.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Rechazo HarmBench |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored (Q4_K_M) | 55,5B totales / 35B activos | hasta 128K segun hardware | GGUF | Apache 2.0 | 7,5% |
-| Qwen/Qwen4-35B-A3B (original) | 55,5B totales / 35B activos | no disponible | safetensors | Apache 2.0 | 97,5% |
+| Qwen4-35B-A3B-Uncensored (este) | 55,5B totales / 3B activos | 1.000.000 | Apache 2.0 | GGUF | Abliterado, multimodal, cuantizaciones con métricas KL |
+| Qwen/Qwen4-35B-A3B (base) | 55,5B totales / 3B activos | 1.000.000 | Apache 2.0 | safetensors | Sin abliterar, rechazo 97,5% en HarmBench |
+| Qwen4-Max | no disponible | no disponible | no disponible | no disponible | Flagship de la serie, orientado a agentes de largo horizonte |
 
-Alternativas de la misma categoria (MoE multimodal con cuantizaciones GGUF): no disponible en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría (MoE multimodal abliterado en GGUF) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina gran parte de los rechazos de seguridad (del 97,5% al 7,5% en HarmBench), lo que implica que el modelo puede generar contenido danino, ilegal o sensible sin filtros. No es adecuado para aplicaciones de cara al publico sin moderacion externa.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de tareas de conocimiento en la informacion disponible; se desconoce el impacto de la abliteracion y de la cuantizacion en la factualidad.
-- Las cuantizaciones de baja precision degradan la calidad: IQ2_XXS presenta un KL de 0,342457 y un acuerdo top-1 del 77,25% en WikiText-2, lo que puede afectar tareas sensibles a la precision.
-- La tabla n-gram de 20B por capa depende de `--lazy-mode auto` para mantenerse en disco; sin esa opcion, los requisitos de memoria aumentan significativamente.
-- Idiomas soportados: no disponible; no se puede garantizar un rendimiento multilingue equivalente al del modelo base.
-- Tool calling y soporte de agentes no estan documentados en la model card; su funcionamiento no esta verificado.
-- Licencia Apache 2.0 heredada del modelo base: permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el comportamiento del modelo abliterado.
-- El repositorio tiene 0 descargas y 1 like en el momento de la ficha; es un artefacto reciente (publicado el 2026-12-04) sin validacion independiente de terceros.
-- El pipeline declarado es image-text-to-text, pero la calidad del procesamiento de imagen tras la cuantizacion no se evalua en las metricas publicadas.
+- La abliteración elimina los rechazos de seguridad: el modelo responderá a prompts dañinos en el 92,5% de los casos de HarmBench, lo que lo hace inadecuado para aplicaciones de cara al público sin filtros externos.
+- Riesgo elevado de generar contenido dañino, sesgado o ilegal; requiere moderación adicional en producción.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- El proceso de cuantización introduce degradación medible: incluso en Q5_K_M el top-1 cae al 92,41% en WikiText-2 frente al profesor BF16.
+- La tabla PLE de 20B por capa requiere `--lazy-mode auto` para no agotar la memoria; sin esta opción la huella residente puede exceder la VRAM disponible.
+- La lista de idiomas soportados no está documentada; la evaluación multilingüe se limita a coreano.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo abliterado puede incumplir políticas de proveedores de servicios o normativa local sobre contenido.
+- El repositorio ocupa 484,5 GB, lo que exige espacio en disco considerable incluso descargando un solo nivel de cuantización.
+- No se confirma soporte de tool calling ni de razonamiento agéntico en esta variante.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision del modelo base citada: `849378c8db0d4537b7c6731738147378729d8920`
-- Repositorio de llama.cpp: no incluido en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
+- Qwen Cloud (servicio oficial del base): https://www.qwencloud.com
+- Overview del base en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
+- BENCHMARKS.md (en el repositorio): ./BENCHMARKS.md
+- accuracy-by-size.csv (en el repositorio): ./accuracy-by-size.csv

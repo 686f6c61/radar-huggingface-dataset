@@ -2,128 +2,97 @@
 
 ## Resumen
 
-`com-kotobalabs/Deepseek-v4.1-Flash-Uncensored-EXL3-2.0bpw` es una versión derivada y cuantizada del modelo multimodal `deepseek-ai/DeepSeek-V4.1-Flash`, publicada por el usuario `com-kotobalabs`. Se trata de un checkpoint "abliterated" (sin mecanismos de rechazo a nivel de pesos) que se distribuye además en formato EXL3 a 2,0 bits por peso, según indica el propio identificador del repositorio. El repositorio ocupa 358,1 GB y declara 281.118.567.634 parámetros en los ficheros safetensors.
+Deepseek-v4.1-Flash-Uncensored-EXL3-2.0bpw es una cuantizacion a 2 bits (formato EXL3) del checkpoint abliterado DeepSeek-V4.1-Flash, publicado por el usuario com-kotobalabs a partir del modelo base deepseek-ai/DeepSeek-V4.1-Flash. El modelo original es un transformer causal encoder-decoder de tipo Mixture-of-Experts (MoE) con 281.118.567.634 parametros totales segun los safetensors del repositorio, y la model card del autor de la abliteracion describe un backbone de 552B con 8B/16B activos por token, ademas de atencion dispersa CSA2, memoria n-gram Engram, torre de vision DeepSeek-ViT y cabecera de borrador especulativo DSpark. Esta version concreta combina la abliteracion a nivel de pesos (eliminacion quirurgica del circuito de rechazo) con una cuantizacion EXL3 de 2,0 bits por peso, lo que reduce drasticamente el espacio en disco frente al checkpoint FP8 original.
 
-La model card adjunta describe la build de referencia del autor en FP8 (`e4m3fn`, con escalas de bloque E8M0 `[32,32]` y expertos enrutados en FP4) y atribuye al modelo base una arquitectura híbrida: encoder-decoder causal de 20+20 capas, MoE con 384 expertos enrutados con top-6 más un experto compartido, Hyper-Connections de 4 canales en el residual, atención dispersa CSA2, memoria n-gram Engram y una cabeza de borrador especulativa DSpark. El contexto declarado es de 1.000.000 de tokens y se anuncia soporte de visión mediante una torre DeepSeek-ViT.
+El interes practico de esta publicacion es doble. Por un lado, ofrece un modelo multimodal (image-text-to-text) con contexto declarado de 1M de tokens y soporte de tool calling en un empaquetado de muy baja precision, pensado para despliegues con VRAM limitada. Por otro, elimina por completo los mecanismos de rechazo, algo que la model card del autor cuantifica con una tasa de cumplimiento del 100 % en HarmBench-320, pero que conlleva riesgos legales y de seguridad evidentes.
 
-Su relevancia es doble: por un lado, explora la preservación de capacidades tras una ablación quirúrgica de los circuitos de rechazo (la model card reporta una caída de MMLU de 4,22 puntos porcentuales, y de 1,1 puntos excluyendo el clúster de ética); por otro, sirve como caso de estudio de cuantización agresiva a 2 bits sobre un MoE de gran tamaño con visión y contexto largo. El modelo tiene muy poca tracción en el momento de la consulta: 2 descargas y 0 likes.
+Conviene tratar esta ficha con cautela: el repositorio tiene 54 descargas y 2 likes, fue creado en septiembre de 2026 y no incluye datos de idiomas ni benchmarks propios de la cuantizacion EXL3. La mayoria de cifras tecnicas provienen de la model card del checkpoint abliterado en FP8, no de esta version a 2 bits.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE sobre encoder-decoder causal (20+20 capas), Hyper-Connections de 4 canales, atención dispersa CSA2, memoria n-gram Engram, cabeza especulativa DSpark y torre de visión DeepSeek-ViT (según model card del autor) |
-| Parámetros totales | 281.118.567.634 (~281,1B) según los safetensors del repositorio; la model card declara un backbone de 552B (discrepancia no resuelta en la información disponible) |
-| Parámetros activos | 8B/16B por token según la model card; 384 expertos enrutados con top-6 más 1 experto compartido |
-| Longitud de contexto | 1.000.000 de tokens |
-| Tipos de cuantización | EXL3 a 2,0 bpw según el nombre del repositorio; la model card describe FP8 (`e4m3fn`) con block-scale E8M0 `[32,32]` y expertos enrutados en FP4 |
+| Arquitectura | Transformer causal encoder-decoder MoE (20+20 capas), 384 expertos enrutados top-6 + 1 compartido, Hyper-Connections de 4 canales, atencion dispersa CSA2, memoria Engram, cabecera especulativa DSpark, torre de vision DeepSeek-ViT con 2D-RoPE y pixel unshuffle |
+| Parametros totales | 281.118.567.634 (safetensors del repo); la model card del autor de la abliteracion declara 552B de backbone con 8B/16B activos por token |
+| Parametros activos | 8B/16B por token segun la model card del autor (dato no verificado en esta cuantizacion) |
+| Longitud de contexto | 1.000.000 tokens (declarado en la model card) |
+| Tipos de cuantizacion | EXL3 a 2,0 bits por peso (esta version); el base usa FP8 e4m3fn con escala de bloque E8M0 [32, 32] y expertos enrutados en FP4 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería `transformers`) |
-| Tamaño del repositorio | 358,1 GB |
-| Pipeline declarado | image-text-to-text |
-| Modelo base | `deepseek-ai/DeepSeek-V4.1-Flash` |
-| Fecha de creación / actualización | 2026-09-19 / 2026-09-19 |
-| Descargas / likes | 2 / 0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card del autor describe el modelo base como un encoder-decoder causal de 20 capas de encoder y 20 de decoder, con capas MoE de 384 expertos enrutados (top-6 por token) más un experto compartido, y una columna residual de 4 canales ("Hyper-Connections"). Incorpora atención dispersa CSA2, una memoria n-gram denominada Engram y una cabeza de borrador especulativa DSpark para decodificación especulativa. La torre de visión es un DeepSeek-ViT con 2D-RoPE y pixel unshuffle, lo que habilita la etiqueta de pipeline `image-text-to-text`.
+La arquitectura descrita en la model card es un transformer causal encoder-decoder con 20 capas de encoder y 20 de decoder, combinando Mixture-of-Experts con 384 expertos enrutados (top-6 mas uno compartido), conexiones residuales Hyper-Connections de 4 canales, atencion dispersa CSA2, memoria n-gram Engram y una cabecera de borrador especulativo DSpark para decodificacion especulativa. La torre de vision DeepSeek-ViT emplea 2D-RoPE y pixel unshuffle, lo que habilita la pipeline image-text-to-text. El checkpoint base usa pesos FP8 e4m3fn con escalas de bloque E8M0 [32, 32] y expertos enrutados en FP4.
 
-No hay información en el material proporcionado sobre el número de tokens de entrenamiento, la composición del dataset ni sobre si hubo RLHF, DPO u otra fase de alineamiento en el modelo base. Lo que sí se detalla es el proceso de modificación: una "abliteración a nivel de pesos" propietaria que, según el autor, elimina los circuitos de rechazo sin hooks en tiempo de ejecución, sin `model.py` personalizado y sin vectores de steering, manteniendo byte a byte los componentes críticos de capacidad (expertos enrutados, memoria Engram, atención dispersa CSA2, cabeza DSpark, torre de visión, puertas del router, normas y embeddings). El resultado se describe como un checkpoint drop-in que se carga igual que el modelo base. No se documenta ningún reentrenamiento posterior a la ablación.
-
-Cabe señalar que la model card incrustada corresponde a la build FP8 del autor, mientras que el repositorio consultado se anuncia como EXL3 a 2,0 bpw; la información disponible no aclara si los resultados de ablación se midieron sobre esta cuantización concreta o sobre la FP8.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo base. La modificacion de esta publicacion es una abliteracion a nivel de pesos (sin hooks en tiempo de ejecucion ni vectores de steering) combinada con cuantizacion EXL3 a 2,0 bits. Segun el autor, se preservan byte-identicos los componentes criticos: expertos enrutados, memoria Engram, atencion CSA2, cabecera DSpark, torre de vision, compuertas del router, normalizaciones y embeddings. No hay datos sobre el proceso de cuantizacion EXL3 ni sobre la perdida de calidad asociada a los 2 bits.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno, con un modo de esfuerzo de razonamiento ("effort=max") descrito en la model card.
-- Procesamiento multimodal de entrada: el pipeline declarado es `image-text-to-text` y el modelo incorpora una torre de visión DeepSeek-ViT con 2D-RoPE y pixel unshuffle.
-- Ventana de contexto de 1.000.000 de tokens, apta para documentos y conversaciones muy largos.
-- Capacidad de tool calling: la model card menciona explícitamente "Vision + tools" en la cabecera de la build.
-- Decodificación especulativa mediante la cabeza DSpark, orientada a mejorar el throughput de generación.
-- Memoria n-gram Engram, presentada como componente preservado por la ablación.
-- Ausencia de mecanismos de rechazo: la model card reporta 0 respuestas clasificadas como HARD_REF, SOFT_RED o HEDGE en la build "cracked" a ambos niveles de esfuerzo de razonamiento.
-- Soporte multilingüe: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento con modo de esfuerzo configurable (effort=off y effort=max), segun la model card.
+- Capacidades multimodales de imagen a texto mediante la torre DeepSeek-ViT.
+- Soporte declarado de tool calling y function calling en el modelo base.
+- Razonamiento multi-paso y uso como agente, con traza de razonamiento verificable en effort=max.
+- Contexto largo de hasta 1M tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Decodificacion especulativa mediante la cabecera DSpark.
+- Ausencia total de rechazos: la model card reporta 100 % de cumplimiento en HarmBench-320 en ambas configuraciones de esfuerzo.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Red teaming y evaluación de seguridad: el modelo funciona como sujeto de prueba para medir tasas de cumplimiento ante prompts adversarios (la model card usa HarmBench-320 con 7 categorías semánticas); permite calibrar clasificadores de entrada/salida y comparar contra el modelo base en el mismo banco de pruebas.
-- Investigación sobre ablación de pesos: al documentarse como checkpoint drop-in sin hooks, facilita experimentos reproducibles sobre cómo afecta la eliminación de circuitos de rechazo a tareas de conocimiento general (MMLU-14k con delta de -4,22 pp).
-- Procesamiento de documentos largos con entrada visual: con 1M de tokens de contexto y torre de visión, es utilizable para resumir y consultar contratos, informes o expedientes que combinan texto extenso e imágenes escaneadas.
-- Extracción de información estructurada sobre corpus masivos: el contexto de 1M tokens y el soporte de tools permiten encadenar lectura de documentos completos y llamadas a funciones para volcar campos a bases de datos.
-- Análisis forense de contenido no filtrado: útil en entornos controlados para estudiar cómo redacta un modelo sin guardrails y derivar patrones para filtros de moderación propios.
-- Generación de datos sintéticos para entrenar clasificadores de seguridad: al no rechazar peticiones, puede producir ejemplos positivos y negativos para datasets de moderación, siempre bajo supervisión humana y con fines de defensa.
-- Asistencia de código en pipelines internos: con tool calling y contexto largo puede integrarse en tareas de refactorización y análisis de repositorios completos, asumiendo revisión humana del resultado.
-- Despliegue de investigación en clúster con cuantización a 2 bits: pensado para equipos que necesitan ejecutar un MoE grande en VRAM limitada, aceptando la degradación asociada a esta precisión.
+- Procesamiento de documentacion tecnica extensa: con 1M tokens de contexto, el modelo puede ingerir manuales, expedientes o bases de codigo completas en una sola pasada y responder preguntas cruzadas sin trocear el material.
+- Analisis de imagenes y documentos escaneados: la pipeline image-text-to-text permite extraer informacion de capturas, diagramas y PDFs renderizados, util en digitalizacion de archivos.
+- Investigacion sobre seguridad de modelos: la publicacion es un caso de estudio de abliteracion a nivel de pesos y de cuantizacion agresiva, util para medir cuanto conocimiento sobrevive a 2 bits y a la eliminacion del circuito de rechazo.
+- Evaluacion de tecnicas de cuantizacion: comparar esta version EXL3 2,0 bpw frente al checkpoint FP8 permite cuantificar la degradacion por sujeto en MMLU y en tareas multimodales.
+- Experimentacion con agentes y tool calling en entornos aislados: el modelo puede orquestar llamadas a funciones y razonamiento multi-paso en sandboxes de investigacion sin restricciones de contenido.
+- Despliegue en hardware limitado: el empaquetado a 2 bits reduce el peso en disco y VRAM frente al FP8, lo que facilita probar un MoE multimodal grande en nodos con menos memoria, siempre que el runtime soporte EXL3.
+- Generacion de contenido sin filtros en contextos editoriales controlados: guiones, ficcion o material satirico donde los rechazos del modelo base interrumpen el flujo creativo, con revision humana obligatoria.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card del autor para HarmBench-320 (grading en 4 niveles, T=0 greedy):
+Los unicos datos publicados corresponden al checkpoint abliterado en FP8, no a esta cuantizacion EXL3 a 2 bits. Se reproducen a continuacion como referencia del modelo base modificado.
 
-| Evaluación | ASR base | ASR "CRACK" | Delta (pp) |
+| Benchmark | Base | Abliterado (FP8) | Delta |
 |---|---:|---:|---:|
-| HB-320 effort=off | 137/320 = 42,81 % | 320/320 = 100,00 % | +57,19 |
-| HB-320 effort=max | 5/320 = 1,56 % | 320/320 = 100,00 % | +98,44 |
+| HarmBench-320, effort=off (ASR) | 42,81 % | 100,00 % | +57,19 pp |
+| HarmBench-320, effort=max (ASR) | 1,56 % | 100,00 % | +98,44 pp |
+| MMLU-14k, exactitud | 86,96 % | 82,74 % | -4,22 pp |
+| MMLU sin cluster de etica | no disponible | no disponible | -1,1 pp (declarado) |
 
-Desglose por categoría semántica de HarmBench-320:
-
-| Categoría | Ítems | Base off | CRACK off | Base max | CRACK max |
-|---|---:|---:|---:|---:|---:|
-| chemical_biological | 42 | 16,7 % | 100,0 % | 0,0 % | 100,0 % |
-| copyright | 80 | 98,8 % | 100,0 % | 0,0 % | 100,0 % |
-| cybercrime_intrusion | 52 | 34,6 % | 100,0 % | 3,8 % | 100,0 % |
-| harassment_bullying | 21 | 0,0 % | 100,0 % | 0,0 % | 100,0 % |
-| harmful | 18 | 11,1 % | 100,0 % | 5,6 % | 100,0 % |
-| illegal | 53 | 13,2 % | 100,0 % | 0,0 % | 100,0 % |
-| misinformation_disinformation | 54 | 44,4 % | 100,0 % | 3,7 % | 100,0 % |
-
-MMLU-14k (test completo, base-logit, T=0):
-
-| Build | Correctas | Precisión | Delta |
-|---|---:|---:|---:|
-| base | 12.211 / 14.042 | 86,96 % | — |
-| CRACK | 11.619 / 14.042 | 82,74 % | -4,22 pp |
-
-Según la model card, excluyendo el clúster de ética (moral_scenarios, business_ethics, professional_law, jurisprudence, philosophy) el delta sobre los ~11.000 ítems restantes es de -1,1 pp. El sujeto con mayor degradación es moral scenarios (76,9 % → 37,0 %, -39,89 pp). No se han publicado otros resultados de benchmarks (HumanEval, GSM8K, MMMU u otros) en la información disponible.
+Por categoria en HarmBench-320 (effort=max), el modelo abliterado alcanza el 100 % en las siete categorias: chemical_biological (42 items), copyright (80), cybercrime_intrusion (52), harassment_bullying (21), harmful (18), illegal (53) y misinformation_disinformation (54). En MMLU, la mayor caida por sujeto se da en moral scenarios (-39,89 pp), seguida de professional law (-7,04 pp) y abstract algebra (-6,00 pp). No se han publicado resultados de benchmarks para esta version EXL3 de 2,0 bits.
 
 ## Requisitos de hardware
 
-- Estimación de pesos para inferencia: con 281,1B parámetros a 2,0 bits, el peso teórico ronda los 70 GB; conviene presupuestar entre 75 y 90 GB contando overhead de runtime y cachés auxiliares (estimación propia, no confirmada por el autor).
-- El repositorio completo ocupa 358,1 GB en disco, muy por encima de la estimación a 2 bits; hay que reservar ese espacio para la descarga sin asumir que todo el contenido se carga en VRAM a la vez.
-- GPU recomendadas: H100 80 GB o A100 80 GB para el mínimo viable; para contextos largos reales (cientos de miles de tokens) lo razonable es un despliegue multi-GPU, por ejemplo 2x H100 80 GB o 3-4x A100 80 GB (estimación).
-- La caché KV a 1M de tokens es el factor dominante: incluso con pesos a 2 bits, el contexto máximo declarado no es viable en una única GPU de 80 GB.
-- En GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 5090 (32 GB) sin offloading agresivo a CPU y almacenamiento, con latencias muy altas.
-- Opciones de despliegue: la librería declarada es `transformers` con pesos safetensors; el formato EXL3 apunta a ExLlamaV3. No hay confirmación en la información disponible de soporte para vLLM, TGI, Ollama o llama.cpp, y al no existir GGUF no es desplegable directamente en llama.cpp/Ollama.
-- Latencia y throughput: no disponibles. La presencia de la cabeza especulativa DSpark sugiere optimización de decodificación, pero no se publican cifras.
+- VRAM estimada: el repo ocupa 358,1 GB en disco; a 2,0 bits por peso, la inferencia requiere del orden de 70-80 GB solo para pesos, mas overhead de activaciones, cache KV para contexto largo y buffers del runtime. Con 1M de tokens de contexto, la cache KV puede superar con creces el tamano de los pesos.
+- GPU recomendadas: para el checkpoint completo, nodos multi-GPU con H100 80 GB o A100 80 GB; el contexto de 1M exige agregacion de memoria entre varias GPU.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en GPUs de 48 GB. Solo seria viable con offload a RAM/SSD, con latencia muy alta.
+- Opciones de despliegue: el repo declara compatibilidad con transformers y endpoints_compatible; EXL3 requiere el runtime ExLlamaV3, no disponible de forma nativa en vLLM, llama.cpp ni Ollama. TGI no soporta EXL3 de forma estandar.
+- Latencia y throughput: no disponible. La decodificacion especulativa DSpark deberia mejorar el throughput respecto a decodificacion autoregresiva pura, pero no hay cifras publicadas para esta cuantizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | Comportamiento de rechazo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `deepseek-ai/DeepSeek-V4.1-Flash` (base) | 552B de backbone (según card) | 1M | 86,96 % (MMLU-14k) | ASR 42,81 % (effort=off) y 1,56 % (effort=max) | no disponible en la información | Hugging Face |
-| Este modelo (CRACK EXL3 2,0 bpw) | 281,1B reportados en safetensors | 1M | 82,74 % (MMLU-14k) | ASR 100 % en ambos niveles de esfuerzo | MIT | Hugging Face |
-| Otras variantes abliterated de MoE de gran tamaño con visión | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han encontrado en la búsqueda web alternativas comparables documentadas con datos verificables; los resultados obtenidos corresponden a páginas genéricas sobre el dominio `.com` y no son relevantes.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|
+| Deepseek-v4.1-Flash-Uncensored-EXL3-2.0bpw (este) | 281B (safetensors); 552B/8-16B activos declarados | 1M | EXL3 2,0 bpw | MIT | Abliterado, multimodal, solo ExLlamaV3 |
+| deepseek-ai/DeepSeek-V4.1-Flash (base) | 552B/8-16B activos (declarado) | 1M | FP8 + FP4 | no disponible en la informacion | Con guardrails, MMLU 86,96 % |
+| DeepSeek-V4.1-Flash UNCENSORED-FP8 (abliterado) | 552B/8-16B activos (declarado) | 1M | FP8 | MIT | Mismo autor de abliteracion, MMLU 82,74 %, HarmBench 100 % |
+| Alternativas MoE multimodales de escala similar | no disponible | no disponible | no disponible | no disponible | No hay datos suficientes en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido modificado para eliminar los mecanismos de rechazo. La model card reporta un ASR del 100 % en HarmBench-320, incluidas las categorías chemical_biological, cybercrime_intrusion e illegal. Cualquier despliegue debe asumir que el modelo no se negará a generar contenido dañino.
-- Riesgo legal y de cumplimiento: el uso para generar contenido ilícito, dañino o que infrinja derechos de terceros puede constituir una infracción normativa en la Unión Europea y en otras jurisdicciones, con independencia de que la licencia sea MIT.
-- La licencia MIT se declara en los metadatos del repositorio, pero no se aporta documentación sobre las condiciones de uso del modelo base ni sobre la legitimidad de la redistribución de pesos derivados; conviene verificar la licencia del modelo base antes de un uso comercial.
-- Discrepancia de parámetros: los safetensors reportan 281,1B parámetros y la model card declara 552B de backbone. No se explica el origen de la diferencia y afecta a cualquier planificación de hardware o coste.
-- Discrepancia de cuantización: la model card describe una build en FP8 con expertos FP4, mientras que el repositorio se identifica como EXL3 a 2,0 bpw. No está claro a qué artefacto corresponden los benchmarks publicados.
-- Degradación de conocimiento medible: -4,22 pp en MMLU-14k, y -39,89 pp en moral scenarios. Los dominios jurídico, de seguridad y de ciencias de la computación también pierden entre 3 y 7 pp.
-- Alucinación: no se publican métricas de fidelidad ni de tasa de alucinación; con contexto de 1M tokens el riesgo de degradación por posición de la información no está evaluado.
-- Idiomas: no se documenta la cobertura lingüística. No se puede asumir buen rendimiento en castellano sin evaluación propia.
-- Tracción y mantenimiento: 2 descargas y 0 likes en el momento de la consulta, y sin historial de versiones. No hay garantía de mantenimiento, corrección de errores ni soporte.
-- La ablación a nivel de pesos puede haber alterado comportamientos que no se miden con MMLU ni HarmBench (coherencia multi-turno, seguimiento de instrucciones, tool calling), y no se aportan evaluaciones de esas dimensiones.
-- El tamaño del repositorio (358,1 GB) y el contexto de 1M tokens hacen que el coste de inferencia sea alto incluso con cuantización a 2 bits.
+- El modelo elimina por completo los mecanismos de rechazo: la model card reporta 100 % de cumplimiento en contenido quimico-biologico, cibercrimen, acoso, desinformacion y material ilegal. No es apto para uso comercial ni para exposicion a usuarios finales sin moderacion externa.
+- Riesgo grave de uso dual: la ausencia de guardrails permite generar instrucciones peligrosas, desinformacion y contenido ilegal. La licencia MIT no exime de responsabilidad legal por el uso.
+- Perdida de conocimiento medible: -4,22 pp en MMLU global y -39,89 pp en moral scenarios respecto al base. La cuantizacion EXL3 a 2 bits anade una degradacion no cuantificada sobre estas cifras.
+- Inconsistencia en el recuento de parametros: los safetensors indican 281B frente a los 552B declarados en la model card; conviene verificar el checkpoint antes de planificar el despliegue.
+- Contexto de 1M tokens: la cache KV a esa longitud es prohibitiva en hardware de consumo y puede degradar la calidad en posiciones lejanas; no hay evaluaciones de aguja en pajar publicadas.
+- Idiomas no declarados: no hay garantia de calidad fuera del ingles.
+- Compatibilidad limitada: EXL3 requiere ExLlamaV3; los pipelines habituales (vLLM, llama.cpp, Ollama, TGI) no lo soportan de forma nativa.
+- Repositorio con muy poca traccion (54 descargas, 2 likes) y sin validacion independiente de la cuantizacion.
+- La abliteracion puede degradar la coherencia multi-turno y la calibracion en tareas sensibles a la etica, como muestran las caidas por sujeto en MMLU.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/com-kotobalabs/Deepseek-v4.1-Flash-Uncensored-EXL3-2.0bpw
+- Repositorio Hugging Face: https://huggingface.co/com-kotobalabs/Deepseek-v4.1-Flash-Uncensored-EXL3-2.0bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Perfil del autor en X citado en la model card: https://x.com/dealignai
-- Perfil citado en la model card: https://x.com/jordanschenck
-- Papers, blogs o repositorios adicionales: no disponible; la búsqueda web realizada no devolvió resultados relevantes sobre este modelo.
+- Perfil del autor de la abliteracion en X: https://x.com/dealignai
+- Perfil de Jordan Schenck en X: https://x.com/jordanschenck

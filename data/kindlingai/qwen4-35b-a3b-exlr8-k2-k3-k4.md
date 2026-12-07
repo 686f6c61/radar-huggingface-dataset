@@ -2,98 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-exlr8-k2-k3-k4 es una cuantizacion multi-anchura del modelo multimodal Qwen4-35B-A3B desarrollada por kindlingai. Se trata de un MoE hibrido con 35.000 millones de parametros totales y 3.000 millones activos por token, que combina 30 capas de atencion lineal Gated DeltaNet con 10 capas de atencion GQA completa, torre de vision y un drafter MTP nativo para decodificacion especulativa. El modelo base lo desarrolla el equipo Qwen (Alibaba).
+Qwen4-35B-A3B-exlr8-k2-k3-k4 es una cuantización multiancho del modelo multimodal Qwen4-35B-A3B, desarrollada por kindlingai mediante su formato propietario exlr8 v4. No se trata de un modelo nuevo entrenado desde cero, sino de una reempaquetación del modelo base de Qwen con todos los expertos enrutados almacenados en cuatro anchos de trellis independientes (k2, k3, k4 y k4.5), seleccionables en tiempo de carga. El objetivo es reducir el peso del modelo para que quepa en GPUs de consumo y estaciones compactas sin renunciar a la fidelidad del modelo original.
 
-La innovacion principal de esta distribucion es el formato exlr8 v4, que almacena los 256 expertos enrutados de las 40 capas MoE (10.240 slots) en tres anchuras trellis independientes (k2, k3 y k4) dentro de un mismo repositorio. El usuario selecciona la anchura en tiempo de carga mediante un manifiesto, lo que permite ajustar el consumo de VRAM al hardware disponible sin descargar variantes separadas. Los pesos no expertos, expertos compartidos, vocabulario, torre de vision y drafter MTP permanecen en BF16.
+El modelo base es un MoE híbrido multimodal con 40 capas de decodificación, de las cuales 30 son de atención lineal Gated DeltaNet y 10 son de atención completa GQA. Cuenta con 256 expertos enrutados (top-8 activos por token), un experto compartido por capa, torre de visión de 27 capas y un drafter MTP nativo para decodificación especulativa. La ventana de contexto nativa alcanza 1.048.576 tokens.
 
-El interes practico reside en que permite ejecutar un modelo multimodal de 35B con contexto nativo de 1.048.576 tokens en GPUs de consumo de 24 GiB (variante k3) o incluso en sistemas con memoria unificada como DGX Spark. La tabla PLE de Layer-1 se mantiene en RAM de host o se transmite desde NVMe, liberando VRAM.
+La relevancia de esta ficha radica en que ofrece cinco manifiestos con distintos compromisos entre tamaño y calidad, desde 13,90 GB de pesos en GPU (k2) hasta 23,97 GB (k4.5), lo que permite desplegar un modelo de 35B parámetros con visión y contexto de un millón de tokens en hardware que va desde una RTX 3090 hasta una DGX Spark. El repositorio acumula más de 17.000 descargas pese a tener solo 3 likes, lo que sugiere un uso instrumental más que comunitario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido multimodal (Qwen4MoeForConditionalGeneration, model_type "qwen4_moe"): 30 capas Gated DeltaNet linear attention + 10 capas GQA full attention, Hyper-Connections de 4 flujos |
-| Parametros totales | 35B (aproximado, segun nomenclatura del modelo base) |
-| Parametros activos | 3B (top-8 de 256 expertos enrutados por token) |
-| Longitud de contexto | 1.048.576 tokens nativos (max_position_embeddings) |
-| Tipos de cuantizacion | exlr8 v4 trellis en tres anchuras: k2 (2 bpw), k3 (3 bpw), k4 (4 bpw); codebook mul1 (0x83DCD12D), redondeo FP8 E4M3; KV cache FP8; cabezas int4_g32; pesos densos BF16 o MXFP8 |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Transformer MoE híbrido multimodal (Gated DeltaNet + GQA, `qwen4_moe`) |
+| Parametros totales | 35B (denominación del modelo base) |
+| Parametros activos | 3B (top-8 de 256 expertos enrutados) |
+| Longitud de contexto | 1.048.576 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | exlr8 v4 multiancho: k2 (2,00 bpw), bit250 (2,50 bpw), k3 (3,00 bpw), k4 (4,00 bpw), k4.5 (4,50 bpw) |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (trellis empaquetado para expertos; BF16 para densos, vision, MTP y PLE), manifiestos JSON |
-| Tamano del repositorio | 85,67 GB (79,79 GiB, 351 archivos) |
-| Vocabulario | 248.320 tokens (embeddings y lm_head no atados) |
-| Vision tower | 27 capas BF16, patch_size 16, spatial_merge_size 2 |
-| Drafter MTP | 1 capa de atencion completa, BF16 |
-| Tabla PLE | 160.003.584 x 128 BF16, 40,96 GB en disco, residente en host |
+| Formato de pesos | safetensors (manifiestos v4) y JSON (manifiestos mul1); codebooks `mul1` (FP8 E4M3) y `pmul1x-f16` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE hibrido multimodal. El decoder consta de 40 capas: 30 usan Gated DeltaNet (atencion lineal) y 10 usan GQA completa (capas 3, 7, ..., 39) con 16 cabezas de atencion, 2 cabezas KV, head_dim 256 e indexadores dispersos QSA de bloque 4. Cada capa MoE contiene 256 expertos enrutados con top-8 activo, moe_intermediate_size de 512 y 4 mitades de 128 canales por proyeccion, mas un experto compartido con compuerta de intermediate_size 512. Las Hyper-Connections de 4 flujos con rango bajo (hc_count=4, hc_lowrank=256, hidden_size=2048) conectan las capas.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida: 40 capas de decodificación, de las cuales 30 son capas de atención lineal Gated DeltaNet y 10 son capas de atención completa GQA situadas en las posiciones 3, 7, …, 39, con 16 cabezas de atención, 2 cabezas KV, dimensión de cabeza 256 e indexadores dispersos QSA de bloque 4. Incorpora Hyper-Connections de 4 flujos con rango bajo (`hc_count=4`, `hc_lowrank=256`, `hidden_size=2048`), 256 expertos enrutados con top-8 activo por token (`moe_intermediate_size=512`) y un experto compartido con compuerta por capa. El vocabulario y el `lm_head` están desacoplados con 248.320 tokens.
 
-La cuantizacion exlr8 v4 sustituye exclusivamente los pesos de los expertos enrutados por estados trellis decodificados con el codebook mul1 y redondeados a FP8 E4M3 antes de aplicar la transformada de Hadamard y los vectores laterales. El resto del modelo (capas densas, experto compartido, embeddings, lm_head, torre de vision y drafter MTP) se conserva en BF16. La tabla PLE de Layer-1, con 160 millones de entradas de 128 dimensiones, se empaqueta como binario alineado a 4 KiB y se transmite desde RAM de host o NVMe, de modo que no ocupa VRAM en GPUs discretas.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo base en la informacion proporcionada. La decodificacion especulativa se apoya en el drafter MTP nativo de una capa, activable con la opcion mtp 2 del runtime Tessera.
+La cuantización exlr8 v4 almacena los 256 expertos enrutados de las 40 capas MoE (10.240 slots) en cuatro anchos de trellis independientes, con manifiestos uniformes y un manifiesto de ancho mixto asignado por Hessiano (`bit250`). Los pesos no expertos (decodificador denso, expertos compartidos, vocabulario, torre de visión y drafter MTP) permanecen en BF16 verbatim. La tabla PLE de Layer-1 (2/3-gramas, 160.003.584 × 128 en BF16, 40,96 GB en disco) se empaqueta como binario alineado a 4 KiB que se transmite desde RAM de host o NVMe sin ocupar VRAM. Los manifiestos k4 y k4.5 incluyen 440 tensores de calibración de anulación in-place (240 de escala de expertos y 200 densos) que se aplican en carga sin coste adicional de VRAM. No se dispone de información sobre el volumen de tokens de entrenamiento ni sobre el proceso de alineación (RLHF/DPO) del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: el pipeline image-text-to-text permite entrada conjunta de imagen y texto.
-- Procesamiento de vision: torre de 27 capas BF16 con patch_size 16 y spatial_merge_size 2 para tareas de comprension de imagen.
-- Razonamiento multi-paso: el runtime expone default-reasoning-effort con valor high, lo que sugiere modos de razonamiento extendido.
-- Decodificacion especulativa nativa: drafter MTP de 1 capa integrado en el repositorio (dense/exlr8-mtp.safetensors).
-- Contexto largo: hasta 1.048.576 tokens nativos, con configuraciones practicas de 32K a 64K segun VRAM.
-- Soporte multilingue limitado a ingles y chino.
-- Capacidad de servir multiples slots concurrentes (hasta 4 slots en las configuraciones documentadas).
-- No se documenta soporte explicito de tool calling o function calling en la informacion disponible.
+- Generación de texto y razonamiento multimodal: pipeline `image-text-to-text`, con torre de visión de 27 capas en BF16 (`patch_size=16`, `spatial_merge_size=2`).
+- Procesamiento de imágenes junto a texto en una única ventana de contexto de hasta 1.048.576 tokens.
+- Decodificación especulativa nativa mediante drafter MTP de 1 capa de atención completa (`dense/exlr8-mtp.safetensors`).
+- Razonamiento multi-paso y agentes: la arquitectura MoE con top-8 activo y el contexto largo permiten cadenas de razonamiento extensas.
+- Capacidades multilingües limitadas a inglés y chino según la model card.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagen: la ventana nativa de 1M tokens permite procesar informes, contratos o expedientes completos junto con sus figuras y tablas en una sola pasada, usando la variante k3 en una RTX 4090 con KV cache FP8.
-- Asistencia multimodal en local para desarrolladores: un modelo de 35B con vision ejecutable en una GPU de 24 GiB permite prototipar aplicaciones de captioning, VQA o extraccion de datos de imagenes sin depender de APIs externas.
-- Procesamiento por lotes en DGX Spark: la variante k4 con 4 slots y 32K de contexto aprovecha la memoria unificada del GB10 para servir varias peticiones concurrentes con mayor fidelidad de pesos (4 bpw).
-- Investigacion sobre cuantizacion trellis: el repositorio incluye tres anchuras del mismo modelo, lo que permite comparar calidad y latencia entre 2, 3 y 4 bpw con el mismo codigo de carga, util para estudios de compresion de MoE.
-- Despliegue en entornos con RAM de host abundante: la tabla PLE de 40,96 GB transmitida desde NVMe o RAM permite ejecutar el modelo en GPUs discretas de 20-24 GiB con al menos 64 GB de RAM de sistema.
-- Generacion de codigo y texto tecnico bilingue (en/zh): adecuado para equipos que trabajan con documentacion y bases de codigo en ingles y chino, con contexto suficiente para repositorios completos.
-- Evaluacion de decodificacion especulativa: el drafter MTP nativo permite medir aceleraciones de inferencia en produccion con la opcion mtp 2 del runtime Tessera.
+- Despliegue en GPU de consumo: el manifiesto k2 (13,90 GB de pesos en GPU, 16,53 GB con visión y MTP) permite ejecutar el modelo en GPUs de 16-24 GiB y en Apple Silicon de 24 GB, ideal para prototipado e investigación individual.
+- Inferencia de alta fidelidad en estación compacta: k4 (21,96 GB texto, 24,59 GB con visión y MTP) está pensado para RTX 5090 de 32 GiB o una DGX Spark GB10, ofreciendo la mejor relación calidad/tamaño para producción en un solo nodo.
+- Análisis de documentos largos con imágenes: la ventana de 1.048.576 tokens y la torre de visión permiten procesar informes, contratos o expedientes completos con figuras y tablas en una sola pasada, sin fragmentación.
+- Asistentes de código y razonamiento técnico: el MoE con 3B activos reduce el coste por token frente a un denso de 35B, adecuado para generación de código y explicaciones técnicas en pipelines de CI/CD.
+- Investigación en cuantización: los cinco manifiestos con distintos bpw permiten estudiar empíricamente la degradación de calidad frente al modelo base BF16, comparando k2, bit250, k3, k4 y k4.5 sobre las mismas tareas.
+- Servicio multiusuario con decodificación especulativa: el drafter MTP nativo y el contexto de 256K con 4 slots en 24 GiB (bit250) permiten atender varias conversaciones concurrentes con baja latencia en una sola GPU.
+- Procesamiento de textos en inglés y chino: útil para aplicaciones bilingües de atención al cliente o extracción de información en ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con el modelo base BF16.
 
 ## Requisitos de hardware
 
-- VRAM medida en runtime: 17,56 GiB (k2, RTX 3090, 32K, 1 slot, MTP2); 18,38-19,13 GiB (k3, RTX 3090, 32K, 1 slot, KV FP8); 26,43 GiB (k4, DGX Spark, 32K, 4 slots, memoria unificada).
-- Pesos en GPU (excluyendo PLE en host): 16,49 GB (k2), 20,52 GB (k3), 24,55 GB (k4).
-- Espacio en disco por variante (incluyendo PLE): aproximadamente 57,5 GB (k2), 61,5 GB (k3), 65,5 GB (k4).
-- GPUs objetivo: RTX 3090 y RTX 4090 (24 GiB) para k3; RTX 5090, RTX PRO 6000 y sistemas de memoria unificada DGX Spark GB10 para k4; GPUs de 20-24 GiB con margen para KV en k2.
-- RAM de host recomendada: al menos 64 GB para mantener la tabla PLE residente, o NVMe rapido para transmision bajo demanda.
-- Runtime: exclusivamente Tessera (kindlingai/tessera, commit >= 373ffd5a5412 para soporte MTP nativo de Qwen4). No se documentan opciones con vLLM, llama.cpp, Ollama o TGI.
-- Aceleracion Blackwell: la opcion weight-dtype mxfp8 usa tensor cores MXFP8 nativos; debe omitirse en Ampere, Ada y Hopper.
-- Throughput y latencia: no disponibles en la informacion proporcionada.
+- VRAM estimada (pesos en GPU, solo texto): k2 13,90 GB; bit250 15,92 GB; k3 17,93 GB; k4 21,96 GB; k4.5 23,97 GB.
+- VRAM estimada (con visión y MTP): k2 16,53 GB; bit250 18,55 GB; k3 20,56 GB; k4 24,59 GB; k4.5 26,60 GB.
+- Espacio en disco por variante (incluye PLE): k2 57,52 GB; bit250 67,59 GB; k3 61,55 GB; k4 65,86 GB; k4.5 67,87 GB.
+- GPU recomendadas: RTX 3090 / 4090 (24 GiB) para bit250 y k3; RTX 5090 (32 GiB) y RTX PRO 6000 para k4 y k4.5; DGX Spark GB10 (128 GB) para todos los manifiestos.
+- Apple Silicon: 24 GB para k2; 32-48 GB para k3; 64 GB o más para k4.
+- Consumer GPU: sí, el modelo cabe en GPUs de consumo con los manifiestos k2, bit250 y k3.
+- Opciones de despliegue: Tessera (`tesserax --recipe kindling:qwen4-35b-a3b serve`, versión >= v0.6.0) con recetas de `kindlingai/recipes`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. La model card indica que bit250 permite contexto de 256K con 4 slots y `--mtp 2` en 24 GiB, y k3 permite 256K sin MTP o 128K con MTP2 en 24 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-exlr8 (este) | 35B totales, 3B activos | 1.048.576 | Apache 2.0 | Hugging Face, runtime Tessera | Cuantizacion trellis k2/k3/k4, multimodal, MTP nativo |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | 1.048.576 | Apache 2.0 | Hugging Face | Pesos BF16 originales, mayor huella de VRAM |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-exlr8 (este) | 35B totales, 3B activos | 1.048.576 | Apache 2.0 | Hugging Face, formato exlr8 |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | 1.048.576 | Apache 2.0 | Hugging Face, BF16 |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Alucinacion: no se documentan evaluaciones de fidelidad ni tasas de alucinacion para esta cuantizacion; las anchuras k2 y k3 degradan la precision de los expertos respecto a BF16.
-- Dependencia total del runtime Tessera: no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y el ecosistema de herramientas.
-- Requisito estricto de formato: los cargadores deben decodificar con el codebook mul1 y redondear a FP8 E4M3 antes de la transformada de Hadamard; implementaciones incorrectas producen salidas invalidas.
-- La tabla PLE de 40,96 GB exige RAM de host abundante o NVMe rapido; en sistemas con poca RAM el rendimiento se degrada por la transmision.
-- La opcion reuse-prefix queda inactiva cuando se habilita MTP, lo que afecta a la eficiencia en cargas con prompts repetidos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento pueden estar sujetos a obligaciones adicionales no detalladas en la informacion disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria ni informes independientes de calidad.
-- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines agenticos sin trabajo adicional.
+- Idiomas: solo inglés y chino; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
+- Riesgo de alucinación: inherente al modelo base; la cuantización a 2,00 bpw (k2) puede incrementar la degradación de calidad frente a BF16, aunque no se han publicado métricas al respecto.
+- Dependencia de herramienta: los manifiestos requieren Tessera >= v0.6.0 y el formato exlr8; no son compatibles con vLLM, llama.cpp u otros runners estándar según la información disponible.
+- Requisito de formato: k2, bit250 y k3 usan el codebook `mul1` (FP8 E4M3) con manifiestos JSON; k4 y k4.5 usan `pmul1x-f16` con manifiestos `.safetensors` v4. Mezclar codebooks o manifiestos provoca fallo de carga.
+- La tabla PLE (40,96 GB en disco) debe transmitirse desde RAM de host o NVMe, lo que exige almacenamiento rápido y suficiente memoria de sistema.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base conserva su propia licencia; conviene verificar los términos de Qwen/Qwen4-35B-A3B.
+- Sin datos de benchmarks: no es posible cuantificar la pérdida de calidad de cada manifiesto frente al modelo base.
+- Soporte de tool calling y agentes no confirmado en la documentación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kindlingai/Qwen4-35B-A3B-exlr8-k2-k3-k4
+- Hugging Face: https://huggingface.co/kindlingai/Qwen4-35B-A3B-exlr8-k2-k3-k4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio exlr8 y especificacion de formato: https://github.com/kindlingai/exlr8
-- Especificacion FORMAT.md: https://github.com/kindlingai/exlr8/blob/main/FORMAT.md
-- Runtime Tessera: https://github.com/kindlingai/tessera
+- Repositorio Tessera: https://github.com/kindlingai/tessera
+- Recetas: https://github.com/kindlingai/recipes
+- Formato exlr8: https://github.com/kindlingai/exlr8
+- Especificación del formato: https://github.com/kindlingai/exlr8/blob/main/FORMAT.md

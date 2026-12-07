@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "amazake13/Haas-ja-v1.0-onnx",
+  "slug": "amazake13-haas-ja-v1-0-onnx",
+  "author": "amazake13",
+  "url": "https://huggingface.co/amazake13/Haas-ja-v1.0-onnx",
+  "created_at": "2026-12-07T15:22:32.000Z",
+  "updated_at": "2026-12-07T16:12:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "nemo-conformer-tdt",
+    "onnx-asr",
+    "nemo",
+    "TDT",
+    "FastConformer",
+    "automatic-speech-recognition",
+    "ja",
+    "base_model:third-intelligence/Haas-ja-v1.0",
+    "base_model:quantized:third-intelligence/Haas-ja-v1.0",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3164801306,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": "third-intelligence/Haas-ja-v1.0",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

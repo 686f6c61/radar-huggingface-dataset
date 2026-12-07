@@ -2,96 +2,108 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Ornith Team, distribuido originalmente en formato BF16 por ornith-ai y cuantizado a GGUF por Xylolabs para su uso con llama.cpp. Con 35.505.251.456 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (según la nomenclatura A3B), está disenado para generación de texto conversacional y despliegue en entornos con recursos limitados gracias a su arquitectura de expertos dispersos.
+Ornith-1.5-35B-A3B-GGUF es una distribucion cuantizada del modelo base ornith-ai/Ornith-1.5-35B-A3B, publicada por Xylolabs. El modelo original es un transformer de tipo mezcla de expertos (MoE) con 34.660.610.688 parametros totales (identificador 35B) y 3B parametros activos por token, desarrollado por el equipo de Ornith. Esta version concreta es una conversion a formato GGUF para su uso con llama.cpp, pensada para ejecucion en GPU consumer, CPU y Apple Silicon.
 
-Esta ficha concreta corresponde a la versión cuantizada Q4_K_M publicada por Xylolabs, un único archivo de 21,71 GB que incluye el modelo completo, el tokenizador original y la plantilla de chat. La cuantización permite ejecutar el modelo en GPUs de consumo como la RTX 4090 (24 GB) con offload parcial de expertos a RAM del sistema, o en una RTX 5090 (32 GB) con hasta 128K de contexto.
+La relevancia de esta ficha radica en que permite desplegar un modelo MoE de ~35B con una sola cuantizacion Q4_K_M de 21,71 GB, lo que lo hace viable en tarjetas de 24 GB con offload parcial de expertos a RAM del sistema, y en tarjetas de 32 GB o mas con la ventana completa. El repositorio incluye datos de divergencia KL frente a la referencia BF16 en ingles y coreano, lo que facilita evaluar la perdida de calidad introducida por la cuantizacion.
 
-La relevancia de esta publicación radica en la documentación detallada de precisión de la cuantización: Xylolabs publica métricas de divergencia KL y acuerdo top-1 frente a la referencia BF16 en inglés y coreano, además de comparativas con cuantizaciones de otros publicadores (AtomicChat, bartowski, mradermacher). El modelo base se distribuye bajo licencia MIT, lo que facilita su uso comercial.
+La licencia es MIT tanto para el modelo base como para esta conversion, lo que permite uso comercial sin restricciones adicionales conocidas. El modelo esta etiquetado para generacion de texto y conversacion, con soporte declarado de ingles y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; detalles de capas y atención no disponibles |
-| Parametros totales | 35.505.251.456 |
-| Parametros activos | aproximadamente 3B (según nomenclatura A3B; cifra exacta no disponible) |
-| Longitud de contexto | hasta 256K según tabla de hardware del autor; 128K en RTX 5090; 32K con offload en 24 GB |
-| Tipos de cuantizacion | Q4_K_M (única publicada en este repo) |
-| Idiomas soportados | inglés (en), coreano (ko) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun el identificador A3B del modelo base |
+| Parametros totales | 34.660.610.688 (34,66B) |
+| Parametros activos | 3B (por token, segun nomenclatura A3B) |
+| Longitud de contexto | Hasta 256K segun la tabla de hardware del autor; 32K en configuracion offload de 24 GB; 128K en RTX 5090 |
+| Tipos de cuantizacion | Q4_K_M (unico fichero publicado en el repositorio) |
+| Idiomas soportados | Ingles (en), coreano (ko) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); el modelo base esta en safetensors |
+| Tamano del repositorio | 21,5 GB |
+| Tamano del fichero Q4_K_M | 21,71 GB |
+| Commit minimo de llama.cpp | cd959bae99ff4bed22bef2604f45241c09bbb8c8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith-1.5-35B-A3B emplea una arquitectura Mixture of Experts con 35.500 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. La model card del repositorio cuantizado no detalla el número de capas, el número de expertos, la dimensión de los embeddings ni el mecanismo de atención empleado; esa información debe consultarse en la model card del modelo original.
+El modelo base es un transformer con mezcla de expertos: 34,66B parametros totales con 3B activos por token. La model card de esta conversion no detalla el numero de expertos, la dimension de las capas ni la composicion exacta del dataset de entrenamiento. La informacion disponible no incluye el numero de tokens de entrenamiento, la mezcla de datos ni si se aplicaron tecnicas de RLHF o DPO. El titulo de la cita del modelo original, "From Self-Scaffolding to Self-Improvement", sugiere tecnicas de auto-mejora o auto-andamiaje en el entrenamiento, pero no se aportan detalles tecnicos al respecto.
 
-No se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. El título de la cita del modelo original ("From Self-Scaffolding to Self-Improvement") sugiere un enfoque de entrenamiento orientado a auto-mejora, pero no se proporcionan detalles técnicos en la información disponible. La cuantización Q4_K_M realizada por Xylolabs mantiene una divergencia KL media de 0,079160 y un acuerdo top-1 del 87,63 % respecto a la referencia BF16, con resultados ligeramente mejores en inglés (88,32 %) que en coreano (86,93 %).
+La innovacion tecnica documentada en este repositorio es el proceso de cuantizacion. Xylolabs aplico Full-Hessian Block-OBS combinado con GPTQ intra-bloque para generar el fichero Q4_K_M, con una actualizacion el 2026-12-06 que reporta una divergencia KL media de 0,02986 (frente a 0,079160 en la version anterior). El autor proporciona comandos de ejecucion con llama.cpp, incluyendo la variante de offload de expertos a RAM del sistema mediante --n-cpu-moe 40, que permite mantener los pesos de los expertos en memoria del sistema y solo las capas densas en VRAM.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, segun la pipeline declarada (text-generation) y la etiqueta conversational.
-- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues limitadas a ingles y coreano segun el campo language del repositorio.
-- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
-- Vision o audio: no disponible; el repositorio solo declara text-generation.
-- Integracion con llama.cpp mediante plantilla de chat Jinja (flag --jinja).
+- Generacion de texto y conversacion multi-turno, segun la etiqueta conversational del repositorio.
+- Razonamiento y generacion de codigo: capacidades esperables en un modelo de esta familia, aunque no se documentan explicitamente en la informacion disponible.
+- Soporte de tool calling / function calling: no documentado en la model card de esta conversion.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues limitadas a ingles y coreano segun las etiquetas del repositorio.
+- Plantilla de chat incluida en el fichero GGUF, con soporte de --jinja en llama.cpp.
+- No se declaran capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistente conversacional en ingles o coreano: el modelo puede mantener dialogos multi-turno con contexto de hasta 32K tokens en una RTX 4090 con offload de expertos, adecuado para chatbots de soporte en esos dos idiomas.
-- Despliegue en estaciones de trabajo con una sola GPU de 24 GB: gracias al comando de offload documentado (--n-cpu-moe 40), se pueden mantener los pesos de los expertos en RAM del sistema y reservar la VRAM para las capas densas y el KV cache.
-- Procesamiento de documentos largos en coreano: con 128K de contexto en una RTX 5090 o 256K en GPUs de 48 GB o mas, el modelo puede resumir o extraer informacion de contratos, informes o transcripciones extensas.
-- Servicio de inferencia local con llama-server: la publicacion incluye instrucciones para compilar llama.cpp en un commit concreto y lanzar llama-server con la misma configuracion, lo que facilita montar una API compatible con endpoints en infraestructura propia.
-- Evaluacion de cuantizaciones en pipelines de investigación: las metricas de divergencia KL y acuerdo top-1 publicadas permiten comparar la fidelidad de esta cuantizacion frente a alternativas de otros publicadores antes de adoptarla en produccion.
-- Prototipado en hardware Apple Silicon: la tabla de requisitos incluye Mac Studio M5 Max y M5 Ultra con memoria unificada de 128 a 512 GB, lo que permite ejecutar el modelo en entornos macOS con Metal sin GPU dedicada.
-- Experimentacion en DGX Spark con 128 GB de memoria unificada: util para equipos que quieran validar el modelo en un formato compacto antes de escalar a despliegues mayores.
+- Despliegue local en estacion de trabajo con GPU de 24 GB: usando Q4_K_M con --n-cpu-moe 40 y contexto de 32K, se puede ejecutar el modelo en una RTX 4090 o RTX 3090 manteniendo los expertos en RAM del sistema. Adecuado para prototipado y asistentes personales sin coste de API.
+- Servicio de inferencia en una sola GPU de 48 GB o superior: con el fichero de 21,71 GB cabe completo con contexto de 256K, lo que permite atender peticiones concurrentes con llama-server en un H100, RTX 6000 Ada o similar.
+- Procesamiento de documentos largos en ingles o coreano: la ventana de hasta 256K tokens permite analizar contratos, informes o transcripciones extensas en una sola pasada, sin trocear el contenido.
+- Asistente conversacional bilingue ingles-coreano: el modelo esta etiquetado para ambos idiomas y la cuantizacion reporta divergencia KL similar en los dos (0,080474 en ingles, 0,077846 en coreano), lo que indica un comportamiento equilibrado.
+- Ejecucion en Apple Silicon: con Mac Studio M5 Max o Ultra (128-512 GB unificados) se puede servir el modelo con contexto completo usando llama.cpp con backend Metal, sin GPU dedicada.
+- Fine-tuning ligero o evaluacion comparativa de cuantizaciones: el repositorio incluye BENCHMARKS.md y accuracy-by-size.csv con puntuaciones de distintos publicadores, utiles para seleccionar la cuantizacion con mejor relacion tamano-calidad antes de desplegar.
+- Entornos con requisitos de licencia permisiva: al ser MIT, se puede integrar en productos comerciales sin obligaciones de atribucion mas alla de conservar el aviso de licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente publica metricas de fidelidad de la cuantizacion frente a la referencia BF16:
+Los unicos datos publicados en la informacion disponible son metricas de fidelidad de cuantizacion frente a la referencia BF16, no benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.).
 
-| Publicador | Cuantizacion | Tamano | KL media | Top-1 | KL ingles | Top-1 ingles | KL coreano | Top-1 coreano |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs | Q4_K_M | 21,71 GB | 0,079160 | 87,63 % | 0,080474 | 88,32 % | 0,077846 | 86,93 % |
-| AtomicChat | AD-Q5_K-IQ4_XS | 21,47 GB | 0,032230 | 91,34 % | 0,035208 | 91,62 % | 0,029252 | 91,06 % |
-| bartowski | Q4_K_S | 21,07 GB | 0,047878 | 90,25 % | 0,051625 | 91,21 % | 0,044132 | 89,30 % |
-| mradermacher | Q4_K_S | 20,37 GB | 0,085931 | 86,93 % | 0,086862 | 87,71 % | 0,085000 | 86,15 % |
-| mradermacher | Q4_K_S (i1) | 20,37 GB | 0,059021 | 88,80 % | 0,059352 | 89,55 % | 0,058691 | 88,06 % |
+| Metrica | Q4_K_M (21,71 GB) |
+|---|---|
+| Divergencia KL media | 0,079160 |
+| Top-1 agreement medio | 87,63% |
+| Divergencia KL en ingles | 0,080474 |
+| Top-1 agreement en ingles | 88,32% |
+| Divergencia KL en coreano | 0,077846 |
+| Top-1 agreement en coreano | 86,93% |
+
+Nota: la actualizacion del 2026-12-06 menciona una version mejorada de Q4_K_M con divergencia KL media de 0,02986, pero la tabla principal del README mantiene los valores anteriores. No se han publicado resultados de benchmarks de tarea en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 21,71 GB para el archivo Q4_K_M completo en VRAM; con offload de expertos a RAM del sistema se puede ejecutar en GPUs de 24 GB.
-- GPU recomendadas segun el autor: RTX 4090 o RTX 3090 (24 GB) con offload y contexto de 32K; RTX 5090 (32 GB) con contexto de 128K; RTX 6000 Ada, 2 x 24 GB, H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) con contexto de hasta 256K.
-- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 con offload parcial, y en RTX 5090 sin offload con 128K de contexto.
-- Opciones de despliegue: llama.cpp (llama-cli y llama-server) en el commit cd959bae99ff4bed22bef2604f45241c09bbb8c8 o posterior, con soporte CUDA, Metal o CPU. No se documenta compatibilidad con vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
-- Hardware Apple Silicon y memoria unificada: Mac Studio M5 Max (128 GB) y M5 Ultra (256 GB o 512 GB) con contexto de 256K; DGX Spark (128 GB unificada) con contexto de 256K.
+- VRAM estimada: 21,71 GB para el fichero Q4_K_M completo; con offload de expertos a RAM, la VRAM necesaria baja a lo que ocupen las capas densas y la cache KV, permitiendo ejecucion en 24 GB.
+- GPU recomendadas segun el autor:
+  - RTX 4090 / RTX 3090 (24 GB): offload con --n-cpu-moe 40, contexto 32K.
+  - RTX 5090 (32 GB): modelo completo, contexto 128K.
+  - RTX 6000 Ada o 2 x 24 GB (48 GB): modelo completo, contexto 256K.
+  - H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), B200 (192 GB), B300 (288 GB): modelo completo, contexto 256K.
+- Cabe en GPU consumer: si, en RTX 4090/3090 con offload, y en RTX 5090 sin offload.
+- Opciones de despliegue: llama.cpp (llama-cli y llama-server) con el commit cd959bae99ff4bed22bef2604f45241c09bbb8c8 o posterior; backends CUDA, Metal y CPU. No se documenta soporte para vLLM, TGI u Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento en tareas del modelo base Ornith-1.5-35B-A3B ni de modelos comparables de la misma categoria en la informacion proporcionada. La unica comparativa disponible es entre cuantizaciones del mismo modelo (ver seccion de benchmarks), donde la publicacion de AtomicChat (AD-Q5_K-IQ4_XS, 21,47 GB) obtiene mejor fidelidad que la Q4_K_M de Xylolabs, y la Q4_K_S de bartowski (21,07 GB) se situa en un punto intermedio con menor tamano.
+No se dispone de datos de benchmarks de tarea que permitan una comparativa rigurosa con modelos de la misma categoria. La informacion disponible solo permite comparar la cuantizacion de Xylolabs con otras cuantizaciones del mismo modelo base, a traves del fichero accuracy-by-size.csv y BENCHMARKS.md del repositorio, que no se incluyen en el material proporcionado.
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Ornith-1.5-35B-A3B (Xylolabs GGUF) | 34,66B totales / 3B activos | hasta 256K | MIT | GGUF Q4_K_M |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; el modelo base no incluye una seccion de sesgos en esta ficha.
-- Riesgo de alucinacion: no cuantificado; al no haber benchmarks de tareas publicados, no se puede estimar su fiabilidad en dominios factuales.
-- Limitaciones de idioma: solo se declaran ingles y coreano; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
-- Restricciones de licencia: licencia MIT, permite uso comercial y modificacion con atribucion; conviene revisar el archivo LICENSE del repositorio y la licencia del modelo base original.
-- La cuantizacion Q4_K_M introduce una divergencia KL media de 0,079160 y un acuerdo top-1 del 87,63 % frente a BF16; para tareas sensibles a la precision puede ser preferible una cuantizacion de mayor fidelidad como la de AtomicChat o una Q5/Q6.
-- El contexto maximo depende del hardware: 32K en GPUs de 24 GB con offload, 128K en 32 GB y 256K en 48 GB o mas; no se debe asumir 256K en todos los entornos.
-- La compilacion requiere un commit concreto de llama.cpp; versiones anteriores pueden no cargar correctamente el modelo.
-- No se documenta soporte para tool calling, agentes ni modos de razonamiento extendido, por lo que no se debe asumir su disponibilidad en produccion sin validacion previa.
+- Idiomas limitados a ingles y coreano; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
+- La cuantizacion Q4_K_M introduce una divergencia KL media de 0,079160 y un top-1 agreement del 87,63% frente a BF16, lo que implica degradacion medible respecto al modelo original.
+- Solo se publica una cuantizacion (Q4_K_M); no hay opciones de mayor precision (Q5, Q6, Q8) ni de menor tamano (Q3, Q2) en este repositorio.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de factualidad.
+- No se documentan sesgos conocidos, pero al no haber informacion sobre la composicion del dataset de entrenamiento no se puede descartar su presencia.
+- La ejecucion con offload de expertos a RAM penaliza la latencia; el autor no publica cifras de throughput.
+- El modelo base tiene 3B parametros activos, por lo que su capacidad efectiva por token es menor que la de un modelo denso de 35B, aunque el coste computacional tambien es menor.
+- La licencia MIT permite uso comercial, pero conviene verificar la model card del modelo base por si existieran terminos adicionales no reflejados en esta conversion.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-GGUF
-- Modelo base original: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
+- Repositorio GGUF: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-GGUF
+- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
 - Pagina del proyecto Ornith-1.5: https://ornith.ai/ornith_1_5.html
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Commit recomendado de llama.cpp: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- CSV de precision por tamano: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-GGUF/blob/main/accuracy-by-size.csv
-- Grafico de divergencia KL media: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-GGUF/resolve/main/accuracy-mean-kl-dark.png
-- Grafico de precision top-1: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-GGUF/resolve/main/accuracy-top1-dark.png
-- Licencia MIT del repositorio: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-GGUF/blob/main/LICENSE
+- llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-GGUF/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-GGUF/blob/main/accuracy-by-size.csv
+- Licencia: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-GGUF/blob/main/LICENSE

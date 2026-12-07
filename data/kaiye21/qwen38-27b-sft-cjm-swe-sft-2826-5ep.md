@@ -2,92 +2,87 @@
 
 ## Resumen
 
-Qwen3.8-27B SFT · cjm-swe-sft-2826 es un checkpoint intermedio de ajuste supervisado (SFT) publicado por el usuario kaiye21 sobre una base Qwen3.8-27B-text. Se trata de un modelo de generacion de texto de 27.320.697.856 parametros (unos 27,3 mil millones) exportado desde un checkpoint de Megatron-Bridge a safetensors de Hugging Face. El entrenamiento se detuvo en el paso 300 de 725, seleccionado por ser el checkpoint guardado mas cercano a la menor perdida de validacion registrada (0,25390 en el paso 285); la perdida en el paso exportado fue de 0,27462.
+Qwen3.8-27B SFT · cjm-swe-sft-2826 es un checkpoint intermedio de ajuste fino supervisado (SFT) publicado por el usuario kaiye21 sobre el modelo base Qwen3.8-27B-text. No se trata de un modelo nuevo entrenado desde cero, sino de una instantánea del paso 300 de un entrenamiento de 725 pasos (5 épocas) orientado a tareas de ingeniería de software, derivado del dataset junming/cjm-swe-sft-2826-20261011-715e8cce. El autor lo publica como artefacto de investigación con pesos y métricas agregadas de entrenamiento, sin model card comercial ni garantías de calidad downstream.
 
-El modelo se entrena sobre 2.685 trayectorias de entrenamiento y 141 de validacion, orientadas a tareas de ingenieria de software (el sufijo "swe" del nombre sugiere software engineering). Incorpora la cabeza MTP (multi-token prediction) original del modelo base Qwen3.8-27B-text, con 15 tensores intactos en `model-mtp-base.safetensors`, congelada y no entrenada en este dataset. Esta cabeza permite decodificacion especulativa si el runtime de servicio soporta MTP de Qwen.
+El modelo conserva la arquitectura del base Qwen3.8-27B-text (familia Qwen3.5, tag `qwen3_5_text`), con 27.320.697.856 parámetros totales en formato safetensors BF16 y un tamaño de repositorio de 54,7 GB. Incluye la cabeza MTP (multi-token prediction) original del modelo base, congelada durante este SFT, lo que permite decodificación especulativa en runtimes que soporten MTP de Qwen.
 
-Su relevancia es acotada: es un checkpoint intermedio de un ajuste realizado por un tercero, sin benchmarks downstream publicados, sin licencia declarada y sin informacion sobre idiomas. Resulta util como referencia para quienes investigan el ajuste fino de la familia Qwen3.8 o quieren reproducir el pipeline de exportacion Megatron-Bridge a safetensors con cabeza MTP.
+Su relevancia es acotada: se trata de un checkpoint intermedio con 57 descargas y sin benchmarks downstream publicados. Resulta útil para quien quiera reproducir o inspeccionar el proceso de SFT sobre Qwen3.8-27B en dominios de software engineering, o como punto de partida para ajustes posteriores, pero no como modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3.8 (tag `qwen3_5_text`), con cabeza MTP (multi-token prediction) |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5-text), con cabeza MTP |
 | Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin variantes GGUF) |
+| Parametros activos | no disponible (no se declara MoE) |
+| Longitud de contexto | 262.144 tokens (longitud de secuencia usada en entrenamiento) |
+| Tipos de cuantizacion | no disponible (repo solo en safetensors BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (incluye `model-mtp-base.safetensors` con la cabeza MTP) |
+| Formato de pesos | safetensors (modelo principal + model-mtp-base.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer de texto de la familia Qwen3.8, con el tag de libreria `qwen3_5_text` en Hugging Face. El checkpoint incluye la cabeza MTP original del modelo base Qwen3.8-27B-text: 15 tensores sin modificar en `model-mtp-base.safetensors`, y el indice y la configuracion declaran una capa MTP que comparte los embeddings del modelo principal. Esta cabeza se congelo y no se entreno con el dataset de este ajuste; su utilidad es habilitar decodificacion especulativa en runtimes que soporten MTP de Qwen.
+El modelo parte de Qwen3.8-27B-text y se ajusta con SFT de parámetros completos usando Megatron-Bridge. El entrenamiento se ejecutó en 8 GPUs con TP 2, PP 1, CP 4 (p2p) y DP 1, en BF16 con FlashAttention, longitud de secuencia de 262.144 tokens y empaquetado offline. El batch global fue de 4 con micro-batch 1 y 4 pasos de acumulación de gradiente. El optimizador fue Adam (β₁ 0,9, β₂ 0,999, weight decay 0,01, clipping 3,0) con learning rate de 5e-6 a 5e-7, decaimiento coseno y 15 pasos de warmup. Se completaron 5 épocas, 725 pasos de optimizador y 145 pasos por época, con evaluación cada 15 pasos y checkpoints cada 50 pasos. La supervisión fue assistant-only, alineada con las máscaras de pérdida del dataset original.
 
-El entrenamiento consistio en un SFT sobre 2.685 trayectorias de entrenamiento y 141 de validacion, con 725 pasos planificados de los que se completaron 300. La validacion se midio con dos lotes de evaluacion por medicion. El checkpoint exportado es el mas cercano a la menor perdida de validacion observada (0,25390 en el paso 285), con una perdida de 0,27462 en el paso guardado. Los pesos se exportaron desde Megatron-Bridge a safetensors de Hugging Face. No se documentan detalles sobre composicion del dataset, numero de tokens, uso de RLHF/DPO ni hiperparametros de entrenamiento.
+El dataset de origen es junming/cjm-swe-sft-2826-20261011-715e8cce, del que se retuvieron roles y texto de los mensajes. Se separaron grupos completos de `instance_id` con semilla 42, resultando en 2.685 trayectorias de entrenamiento sobre 407 instancias y 141 de validación sobre 23 instancias. El checkpoint publicado corresponde al paso 300, el más cercano al mínimo de pérdida de validación registrado en el paso 285 (0,25390); en el paso 300 la pérdida de validación fue 0,27462 y la de entrenamiento 0,21769. La cabeza MTP se exportó con 15 tensores intactos en model-mtp-base.safetensors, comparte embeddings con el modelo principal y no se entrenó en este SFT.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun los tags `text-generation` y `conversational`.
-- Ajuste orientado a tareas de ingenieria de software (SFT sobre trayectorias tipo SWE), aunque no se publican evaluaciones que lo confirmen.
-- Soporte de decodificacion especulativa mediante la cabeza MTP incluida, siempre que el runtime de servicio lo permita.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia estandar.
-- Capacidades multilingues: no disponibles (no declaradas).
-- Tool calling, function calling y razonamiento multi-paso: no documentados en la model card.
+- Generación de texto conversacional multi-turno, heredada del base Qwen3.8-27B-text.
+- Ajuste específico para tareas de ingeniería de software (resolución de issues, edición de código, trayectorias de agente), dado el dataset de origen.
+- Soporte de decodificación especulativa mediante la cabeza MTP incluida, en runtimes compatibles con MTP de Qwen.
+- Razonamiento multi-paso y uso de herramientas: presumiblemente heredado del base, aunque no se documenta explícitamente en la model card.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking: no documentado en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre ajuste fino de la familia Qwen3.8: el checkpoint permite estudiar el efecto del SFT sobre una base de 27B y comparar la evolucion de la perdida de validacion entre pasos, dado que se documentan las metricas del paso 285 y del 300.
-- Reproduccion de pipelines de exportacion Megatron-Bridge a safetensors: sirve como ejemplo real de exportacion que preserva la cabeza MTP con 15 tensores congelados y una capa MTP que comparte embeddings.
-- Experimentos de decodificacion especulativa: la cabeza MTP incluida permite probar aceleracion de inferencia en runtimes con soporte de MTP de Qwen, midiendo la ganancia de throughput frente a decodificacion autoregresiva estandar.
-- Evaluacion de modelos ajustados para tareas de codigo: al estar entrenado sobre trayectorias tipo SWE, puede emplearse como punto de partida para comparar con el modelo base en tareas de reparacion de bugs o generacion de parches, siempre que se validen los resultados con benchmarks propios.
-- Base para ajustes posteriores: al ser un checkpoint intermedio, puede servir como inicializacion para continuar el SFT desde el paso 300 en lugar de partir del modelo base, ahorrando coste de computo.
-- Despliegue en entornos de investigacion con endpoints compatibles: su tag `endpoints_compatible` permite servirlo en infraestructuras de inferencia estandar para pruebas internas de generacion de texto conversacional.
+- Investigación sobre SFT en dominios de software: el checkpoint permite estudiar la evolución de la pérdida y el efecto del ajuste sobre tareas SWE sin necesidad de reentrenar, comparando con el base y con checkpoints posteriores.
+- Reproducción de experimentos: los artefactos publicados (train.log, loss.csv, training_config.yaml) permiten replicar la configuración de Megatron-Bridge con TP 2, CP 4 y secuencia de 262.144 tokens.
+- Punto de partida para ajustes posteriores: al ser un checkpoint intermedio con cabeza MTP congelada, sirve como inicialización para SFT adicional o DPO en dominios específicos.
+- Evaluación de decodificación especulativa: la cabeza MTP exportada permite medir ganancias de throughput en runtimes con soporte de MTP de Qwen frente a decodificación autoregresiva estándar.
+- Generación de parches de código en pipelines internos: con contexto de hasta 262.144 tokens, puede procesar repositorios o trazas largas en tareas de edición, siempre con validación humana y tests automatizados.
+- Análisis de trayectorias de agente: útil para inspeccionar cómo el modelo reproduce patrones de resolución de issues del dataset cjm-swe-sft-2826, en entornos de investigación y no de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se reporta ningun resultado de benchmark downstream para esta exportacion. Los unicos datos de rendimiento son las perdidas de validacion registradas durante el entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Perdida de validacion minima registrada (paso 285) | 0,25390 |
-| Perdida en el paso exportado (paso 300) | 0,27462 |
-| Pasos completados / planificados | 300 / 725 |
-| Trayectorias de entrenamiento | 2.685 |
-| Trayectorias de validacion | 141 |
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las cifras de pérdida son diagnósticos de entrenamiento y que no se reporta ninguna puntuación downstream.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (BF16/FP16): aproximadamente 54,6 GB solo para pesos, mas memoria para cache KV y activaciones; en la practica se necesitan del orden de 60-70 GB o mas segun la longitud de contexto.
-- Cuantizacion: no se publican variantes cuantizadas; para reducir VRAM habria que generar pesos GGUF/AWQ/GPTQ a partir de los safetensors, con el coste de calidad asociado.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2 x RTX 4090 de 24 GB con tensor parallelism) para precision completa.
-- GPU de consumo: no cabe en una unica RTX 4090 (24 GB) en BF16; seria necesario cuantizar a 4 bits o inferior para intentar encajarlo en una sola GPU consumer, con la perdida de calidad correspondiente.
-- Opciones de despliegue: transformers (libreria declarada), ademas de runtimes compatibles con endpoints; para decodificacion especulativa se requiere un runtime con soporte de MTP de Qwen.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 54,6 GB solo para pesos (27,32 mil millones de parámetros × 2 bytes), más overhead de activaciones y caché KV.
+- En FP8: alrededor de 27 GB de pesos; en cuantizaciones de 4 bits: en torno a 14-16 GB, aunque no se distribuyen pesos cuantizados en el repo.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para BF16 sin cuantizar; múltiples RTX 4090 (24 GB) requieren tensor parallelism o cuantización agresiva.
+- Cabe en GPU de consumo solo con cuantización a 4-8 bits y suficiente VRAM agregada (por ejemplo, 2× RTX 4090 en 4 bits), no en una sola GPU de 24 GB en BF16.
+- Opciones de despliegue: transformers (librería declarada), vLLM o SGLang con soporte de MTP de Qwen para decodificación especulativa; llama.cpp/Ollama requerirían conversión a GGUF, no incluida en el repo.
+- Latencia y throughput: no disponibles; dependen del hardware y de si se activa la cabeza MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Benchmark | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kaiye21/qwen38-27b-sft-cjm-swe-sft-2826-5ep | 27,3 B | no disponible | no disponible | Hugging Face, safetensors | Checkpoint SFT intermedio, sin benchmarks |
-| Qwen3.8-27B-text (base) | ~27 B | no disponible | no disponible | Referenciado como base del ajuste | Modelo original del que parte este checkpoint |
-| Alternativas de ~27B de otras familias | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| kaiye21/qwen38-27b-sft-cjm-swe-sft-2826-5ep | 27,32 B | 262.144 (entrenamiento) | no publicado | no disponible | Hugging Face, 57 descargas |
+| Qwen3.8-27B-text (base) | ~27 B | no disponible en esta ficha | no disponible | no disponible | referencia del autor, no verificada |
+| Alternativas de ~27-32 B en código abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria (mismo tamano o misma tarea) en parametros, contexto, rendimiento y licencia.
+No se dispone de datos verificados de modelos comparables en la información proporcionada; la comparativa con el base y con alternativas de tamaño similar queda pendiente de consulta directa a sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: solo se completaron 300 de 725 pasos de SFT, por lo que el ajuste no esta finalizado y su calidad puede ser inferior a la de un entrenamiento completo.
-- Sin benchmarks downstream: no hay evidencia publicada de rendimiento en tareas reales (codigo, razonamiento, matematicas), por lo que cualquier uso en produccion requiere evaluacion propia.
-- Licencia no disponible: no se declara licencia, lo que impide confirmar si el uso comercial esta permitido; se debe contactar con el autor o asumir restricciones.
-- Idiomas no declarados: se desconoce el soporte multilingue real y la calidad en castellano.
-- Cabeza MTP congelada: al no haberse entrenado con este dataset, la decodificacion especulativa puede no estar alineada con la distribucion del modelo ajustado, lo que podria reducir la tasa de aceptacion de tokens especulados.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; sin evaluaciones especificas no puede cuantificarse.
-- Sesgos: no documentados; al derivar de un modelo base de terceros, hereda los sesgos de sus datos de preentrenamiento, que no se detallan.
-- Repositorio con 0 descargas y 0 likes: no hay validacion de la comunidad ni reportes de uso que avalen su robustez.
-- Requisitos de memoria elevados: en BF16 no cabe en GPU consumer, lo que limita su uso a infraestructura profesional o a versiones cuantizadas no oficiales.
+- Checkpoint intermedio (paso 300 de 725): no es el modelo final del entrenamiento y puede presentar calidad inferior a un checkpoint convergido.
+- Sin benchmarks downstream: no hay evidencia publicada de rendimiento en tareas reales; las cifras de pérdida (0,25390 en validación, 0,27462 en el paso guardado) no son comparables con métricas de evaluación estándar.
+- Licencia no disponible: no se puede asumir uso comercial; debe contactarse con el autor o verificarse la licencia del base Qwen3.8-27B-text.
+- Idiomas no declarados: el soporte multilingüe no está documentado y el dataset de SFT parece centrado en inglés técnico.
+- Riesgo de alucinación inherente a modelos de 27 B sin RLHF documentado en este SFT; la supervisión fue solo SFT, sin DPO ni preferencias.
+- Dataset pequeño y sesgado: 2.685 trayectorias sobre 407 instancias de un único dataset SWE; el modelo puede sobreajustar a los patrones de ese corpus.
+- La cabeza MTP está congelada y no entrenada; su utilidad para decodificación especulativa depende de que el runtime la soporte correctamente.
+- Tamaño de repo de 54,7 GB en BF16: requiere hardware significativo y no hay versiones cuantizadas publicadas.
+- Publicado por un usuario individual (kaiye21) con 0 likes y 57 descargas: sin validación comunitaria ni mantenimiento garantizado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kaiye21/qwen38-27b-sft-cjm-swe-sft-2826-5ep
+- Modelo en Hugging Face: https://huggingface.co/kaiye21/qwen38-27b-sft-cjm-swe-sft-2826-5ep
+- Dataset de origen: https://huggingface.co/datasets/junming/cjm-swe-sft-2826-20261011-715e8cce/tree/3cffd2c82a0485362ffb81678322995c08742c6e
+- Artefactos de entrenamiento en el repo: train.log, loss.csv, training_config.yaml, loss.png, model-mtp-base.safetensors
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

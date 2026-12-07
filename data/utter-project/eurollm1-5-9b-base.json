@@ -5,7 +5,7 @@
   "author": "utter-project",
   "url": "https://huggingface.co/utter-project/EuroLLM1.5-9B-Base",
   "created_at": "2026-07-06T14:48:57.000Z",
-  "updated_at": "2026-11-16T08:49:26.000Z",
+  "updated_at": "2026-12-06T20:00:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -94,7 +94,7 @@
     "region:us"
   ],
   "likes": 7,
-  "downloads_30d": 1129,
+  "downloads_30d": 1165,
   "trending_score": 0,
   "parameters": 9152319488,
   "parameters_human": "9.15B",
@@ -106,7 +106,7 @@
     "safetensors"
   ],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

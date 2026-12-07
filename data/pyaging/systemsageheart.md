@@ -2,80 +2,86 @@
 
 ## Resumen
 
-El modelo `systemsageheart` es un componente del sistema Systems Age, un reloj epigenético de sangre completa desarrollado por el grupo de investigación de pyaging (Sehgal et al., 2025). Predice la edad biológica del sistema cardiovascular a partir de perfiles de metilación de ADN en sangre periférica, devolviendo un valor en una escala similar a la edad cronológica. Forma parte de un conjunto de once relojes específicos por sistema fisiológico que, combinados, permiten cuantificar la heterogeneidad del envejecimiento entre distintos órganos y sistemas.
+SystemsAgeHeart es un reloj biológico de envejecimiento específico del sistema cardiovascular, desarrollado por el equipo de pyaging (Sehgal, Markov, Qin et al.) y publicado en *Nature Aging* en 2025. Se trata del componente cardíaco de Systems Age, una batería de 11 puntuaciones de metilación de ADN en sangre completa que cuantifican la heterogeneidad del envejecimiento a nivel de sistema fisiológico. El modelo predice una edad biológica cardiovascular que se devuelve en una escala asimilable a años, construida a partir de biomarcadores del sistema cardiovascular y entrenada con información de mortalidad.
 
-El modelo utiliza una arquitectura de regresión PCA + elastic net, un enfoque estadístico clásico pero eficaz para datos de metilación de alta dimensionalidad. Está diseñado para integrarse en el ecosistema `pyaging`, una librería Python especializada en relojes de envejecimiento, y se distribuye bajo licencia BSD-3-Clause. Aunque el repositorio tiene un tamaño de 2,0 GB, el modelo en sí es un conjunto de coeficientes de regresión, por lo que su inferencia es ligera y no requiere GPU. Su relevancia actual radica en la creciente demanda de biomarcadores de envejecimiento precisos y accesibles para investigación biomédica y estudios longitudinales.
+Técnicamente no es una red neuronal ni un modelo generativo: es un pipeline clásico de análisis de componentes principales (PCA) seguido de regresión elastic net sobre datos de metilación de ADN (arrays de metilación, típicamente Illumina 450K/EPIC). El repositorio ocupa 8,1 GB y se distribuye a través de la librería `pyaging`, que actúa como catálogo y motor de ejecución de relojes epigenéticos.
 
-## Especificaciones tecnicas
+Su relevancia radica en la granularidad: en lugar de una única edad epigenética global, permite aislar el deterioro del sistema cardiovascular respecto a otros sistemas (renal, hepático, inflamatorio, etc.), lo que facilita estudios de envejecimiento heterogéneo, estratificación de riesgo y análisis de intervenciones. La licencia del repositorio es MIT, pero los pesos conservan los términos de los autores originales y están restringidos a uso en investigación.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PCA + elastic net regression |
-| Parametros totales | no disponible (modelo de regresion, no red neuronal) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica (datos tabulares de metilacion) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no aplica (datos biologicos) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (integrado en libreria pyaging) |
+| Arquitectura | PCA + regresión elastic net |
+| Parametros totales | no disponible (modelo lineal sobre componentes principales; número de coeficientes no publicado en la información disponible) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de metilación, no secuencias de texto) |
+| Tipos de cuantizacion | no aplica (coeficientes lineales en precisión nativa) |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Licencia | MIT para el repositorio; pesos restringidos a uso en investigación según los términos de los autores |
+| Formato de pesos | no disponible explícitamente; distribuido y cargado mediante la librería `pyaging` (repo de 8,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una regresión con penalización elastic net aplicada sobre componentes principales (PCA) de los niveles de metilación de ADN. Este enfoque reduce la dimensionalidad de los datos (típicamente cientos de miles de CpGs) a un número reducido de componentes, sobre los que se ajusta un modelo lineal regularizado. No se trata de una red neuronal ni de un transformer; es un modelo estadístico clásico optimizado para predicción robusta con datos de alta dimensionalidad y alta correlación entre variables.
+El modelo sigue un esquema de dos etapas propio de los relojes epigenéticos modernos: primero una reducción de dimensionalidad mediante PCA sobre las betas de metilación de ADN en sangre completa, y después una regresión elastic net que combina regularización L1 y L2 para seleccionar y ponderar las componentes. La salida se calibra para expresarse en una escala tipo edad, de modo que la predicción sea interpretable como edad biológica del sistema cardiovascular.
 
-El entrenamiento se realizó con datos de metilación de sangre completa de una cohorte con biomarcadores cardiovasculares y seguimiento de mortalidad, según la publicación original. El objetivo era construir un reloj específico del sistema cardiovascular que capturara la desviación entre la edad biológica de este sistema y la edad cronológica. No se dispone de detalles públicos sobre el número exacto de muestras ni de CpGs utilizados en el entrenamiento, más allá de lo descrito en el artículo de Nature Aging (2025). La librería `pyaging` implementa la predicción mediante la función `pya.pred.predict_age`, que acepta un objeto AnnData con los datos de metilación.
+El entrenamiento utiliza biomarcadores del sistema cardiovascular y señal de mortalidad, según la descripción de la model card. El artículo de referencia (Sehgal et al., *Nature Aging*, 2025) describe el marco Systems Age completo, que construye 11 puntuaciones por sistema fisiológico a partir de un único test de metilación en sangre. No se detallan en la información disponible el número exacto de muestras, la composición del dataset ni el esquema de validación de este componente concreto; esos datos deben consultarse en la publicación.
 
 ## Capacidades
 
-- Predicción de edad biológica cardiovascular a partir de perfiles de metilación de ADN en sangre completa.
-- Salida en escala de edad (años), interpretable como desviación respecto a la edad cronológica.
-- Integración con el ecosistema `pyaging` para análisis de múltiples relojes de sistemas fisiológicos.
-- Compatible con datos de metilación de alta densidad (arrays de 450K o EPIC) y con formatos estándar de la comunidad (AnnData).
-- Diseñado para uso en investigación, no para diagnóstico clínico directo.
-- No requiere GPU para inferencia; el modelo es un conjunto de coeficientes de regresión.
+- Predicción de edad biológica cardiovascular a partir de perfiles de metilación de ADN en sangre completa de *Homo sapiens*.
+- Salida en escala tipo edad, comparable entre individuos y con otros relojes del catálogo pyaging.
+- Integración directa con el ecosistema AnnData mediante `pya.pred.predict_age(adata, ["systemsageheart"])`.
+- Ejecución por lotes sobre matrices de metilación, apta para cohortes de estudio.
+- Componente de un marco multi-sistema: puede combinarse con las otras 10 puntuaciones de Systems Age para perfilar heterogeneidad del envejecimiento.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en envejecimiento cardiovascular: el modelo permite estimar la edad biológica del sistema cardiovascular en cohortes de estudio, facilitando el análisis de factores que aceleran o retrasan el envejecimiento de este sistema.
-- Evaluación de intervenciones de estilo de vida: se puede usar para medir el efecto de dietas, ejercicio o fármacos sobre la edad biológica cardiovascular en ensayos clínicos con muestras de sangre.
-- Estudios longitudinales de salud: al aplicarse a muestras de sangre tomadas en diferentes momentos, permite monitorizar la trayectoria de envejecimiento cardiovascular de un individuo o población.
-- Análisis de heterogeneidad del envejecimiento: combinado con los otros diez relojes de Systems Age, permite comparar la edad biológica de distintos sistemas (corazón, hígado, riñón, etc.) y detectar desequilibrios.
-- Validación de biomarcadores: sirve como referencia para comparar nuevos biomarcadores de envejecimiento cardiovascular frente a un estándar basado en metilación.
-- Investigación en longevidad: puede integrarse en pipelines de análisis de datos ómicos para identificar asociaciones entre la edad biológica cardiovascular y variables genéticas o ambientales.
+- Estudios de envejecimiento cardiovascular: aplicar el reloj a cohortes con datos de metilación (450K/EPIC) para cuantificar la edad biológica del sistema cardiovascular y correlacionarla con eventos cardiovasculares.
+- Estratificación de riesgo en investigación clínica: usar la desviación entre edad cronológica y edad cardiovascular predicha como variable explicativa en modelos de supervivencia.
+- Análisis de intervenciones: evaluar si una intervención (dieta, ejercicio, fármacos) modifica la puntuación cardíaca antes y después del tratamiento en ensayos con muestras pareadas.
+- Estudios multi-sistema: combinar systemsageheart con los otros componentes de Systems Age para identificar qué sistema envejece de forma acelerada en cada individuo.
+- Reproducibilidad y comparación metodológica: al estar integrado en pyaging, permite replicar pipelines y comparar el reloj cardíaco con otros relojes epigenéticos del catálogo bajo una misma interfaz.
+- Farmacogenómica y biomarcadores: explorar asociaciones entre variantes genéticas o exposiciones ambientales y la edad cardiovascular epigenética en biobancos con metilación disponible.
+- Docencia y formación en bioinformática epigenética: ejemplo canónico de pipeline PCA + elastic net aplicado a datos ómicos de alta dimensión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La publicación original (Sehgal et al., 2025) reporta métricas de rendimiento (correlación con edad cronológica, error absoluto medio, etc.) para el conjunto completo de Systems Age, pero no se desglosan por sistema en la documentación accesible. Se recomienda consultar el artículo para obtener datos cuantitativos específicos.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de error (MAE, correlación con edad cronológica), AUC de mortalidad ni comparaciones numéricas con otros relojes; estos datos deben extraerse del artículo de *Nature Aging*.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: suficiente. El modelo es una regresión lineal sobre componentes principales; la carga computacional principal es la transformación PCA de los datos de metilación, que depende del tamaño del dataset de entrada.
-- RAM: se recomienda al menos 8 GB para manejar matrices de metilación típicas (miles de muestras × cientos de miles de CpGs) en memoria.
-- GPU: no necesaria para la inferencia del modelo en sí. Sin embargo, si el pipeline completo incluye preprocesamiento de datos de metilación a gran escala, una GPU puede acelerar ciertas operaciones de normalización.
-- Almacenamiento: el repositorio ocupa 2,0 GB (incluye pesos y posiblemente datos de ejemplo). Los datos de metilación de entrada pueden requerir varios GB adicionales.
-- Despliegue: se integra en la librería `pyaging` (Python), que depende de `scanpy` y `numpy`. No se conocen adaptaciones a motores de inferencia como vLLM u Ollama, dado que no es un modelo de lenguaje.
+- VRAM: no aplica; la inferencia es CPU-bound y no requiere GPU.
+- GPU recomendadas: ninguna necesaria. Cualquier GPU es irrelevante para el cálculo, que es álgebra lineal sobre matrices de metilación.
+- Memoria RAM: el factor limitante. El repositorio pesa 8,1 GB y las matrices de metilación de cohortes pueden ser grandes; se recomienda al menos 16-32 GB de RAM para cohortes medianas y más para estudios de gran escala.
+- Almacenamiento: alrededor de 8,1 GB para los pesos y artefactos del repositorio.
+- Despliegue: mediante la librería `pyaging` sobre Python, con datos en AnnData. No aplican vLLM, llama.cpp, Ollama ni TGI, que son servidores de modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del tamaño de la matriz de entrada y del número de sondas evaluadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Sistema que predice | Entrenamiento | Licencia |
-|---|---|---|---|---|
-| systemsageheart | PCA + elastic net | Cardiovascular | Sehgal et al. 2025 | BSD-3-Clause |
-| Horvath clock (2013) | Elastic net | Edad cronológica | Horvath 2013 | No libre (uso académico) |
-| PhenoAge (2018) | Elastic net | Edad fenotípica (mortalidad) | Levine et al. 2018 | No libre (uso académico) |
+| Modelo | Tipo | Predictor | Tejido | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| systemsageheart | PCA + elastic net | Edad cardiovascular | Sangre completa | MIT (repo); pesos solo investigación | Hugging Face / pyaging |
+| Relojes epigenéticos de primera generación (p. ej. Horvath, Hannum) | Regresión penalizada | Edad pan-tejido o cronológica | Múltiples / sangre | Académica variable | Artículos y paquetes R/Python |
+| Otros componentes de Systems Age | PCA + elastic net | Edad por sistema fisiológico | Sangre completa | Igual que este modelo | pyaging |
 
-No se dispone de datos comparativos de rendimiento (correlación, MAE) entre estos modelos en la información proporcionada. La ventaja principal de `systemsageheart` es su especificidad por sistema fisiológico y su integración en el ecosistema abierto `pyaging`.
+No se dispone en la información proporcionada de cifras de rendimiento comparadas con estos relojes; la comparación es estructural, no numérica.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente con datos de sangre completa de Homo sapiens; no es aplicable a otros tejidos o especies.
-- La predicción se basa en metilación de ADN, que puede verse afectada por factores técnicos (lote de array, calidad de la muestra) y biológicos (composición celular de la sangre). Se recomienda un control de calidad riguroso.
-- No se han publicado análisis de sesgos por edad, sexo o etnia en la documentación accesible; su aplicabilidad a poblaciones no representadas en el entrenamiento es incierta.
-- El modelo es una herramienta de investigación, no un dispositivo diagnóstico. No debe utilizarse para decisiones clínicas individuales.
-- La licencia BSD-3-Clause permite uso comercial, pero la publicación original puede tener restricciones adicionales sobre los datos utilizados.
-- La fecha de creación del repositorio (2026-08-18) es posterior a la publicación del artículo (2025), lo que sugiere que el modelo fue subido a Hugging Face con posterioridad; no hay evidencia de mantenimiento activo.
+- Restricción de uso: los pesos conservan los términos de los autores originales y están limitados a investigación; la licencia MIT del repositorio no relicencia los pesos. No se garantiza uso comercial.
+- Dominio acotado: solo válido para metilación de ADN en sangre completa humana; no extrapolable a otros tejidos, especies ni tipos de datos.
+- Dependencia de la plataforma de arrays: los resultados pueden variar entre Illumina 450K, EPIC y otras plataformas si no se aplica una normalización adecuada.
+- Riesgo de mala calibración fuera de la distribución de entrenamiento: cohortes con características demográficas o clínicas muy distintas pueden producir predicciones sesgadas.
+- Sin información pública en la model card sobre sesgos por edad, sexo, etnia o estado de salud de la cohorte de entrenamiento.
+- No es un dispositivo médico ni una herramienta de diagnóstico; no debe usarse para decisiones clínicas.
+- Interpretabilidad parcial: la regresión elastic net es lineal en las componentes, pero la combinación con PCA dificulta la atribución directa a sondas individuales.
+- Escasa adopción visible (55 descargas, 0 likes en el momento de la consulta) y ausencia de benchmarks publicados en la ficha, lo que limita la validación independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pyaging/systemsageheart
-- Documentación de pyaging (catálogo de relojes): https://pyaging.readthedocs.io
-- Publicación original: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. Nature Aging, 5, 1880–1896. DOI: https://doi.org/10.1038/s43587-025-00958-3
+- Modelo en Hugging Face: https://huggingface.co/pyaging/systemsageheart
+- Catálogo de relojes pyaging: https://pyaging.readthedocs.io
+- Artículo de referencia: Sehgal, R., Markov, Y., Qin, C., et al. (2025). Systems Age: a single blood methylation test to quantify aging heterogeneity across 11 physiological systems. *Nature Aging*, 5, 1880–1896. https://doi.org/10.1038/s43587-025-00958-3

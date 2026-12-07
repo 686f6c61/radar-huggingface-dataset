@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sign in | Yahoo",
-      "url": "https://login.yahoo.com/",
-      "snippet": "Sign in to Yahoo to access mail, news, finance, sports, and more for a better online experience."
-    }
-  ]
+  "sources": []
 }

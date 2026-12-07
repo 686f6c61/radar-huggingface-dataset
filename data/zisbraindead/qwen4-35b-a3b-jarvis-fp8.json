@@ -38,11 +38,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
-  "storage_bytes": 60183991063,
+  "storage_bytes": 60183670376,
   "storage_human": "60.2 GB",
   "context_length": null,
   "base_model": "zisbraindead/Qwen4-35B-A3B-JARVIS",

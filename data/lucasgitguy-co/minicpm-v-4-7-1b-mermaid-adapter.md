@@ -2,86 +2,91 @@
 
 ## Resumen
 
-MiniCPM-V 4.7 1B Mermaid es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario Lucasgitguy-co sobre el modelo base openbmb/MiniCPM-V-4.7-1B, un modelo de lenguaje y vision (VLM) de tipo image-text-to-text. No se trata de un conjunto de pesos independiente, sino de un adaptador que debe aplicarse sobre el checkpoint original del modelo base, fijado en la revision `286817f1132b998913a129a221c89b4402b4ab80`. El adaptador esta orientado a la generacion de diagramas Mermaid, segun indican las etiquetas y el nombre del repositorio.
+MiniCPM-V 4.7 1B Mermaid es un adaptador LoRA (no un modelo completo) construido sobre el modelo vision-lenguaje openbmb/MiniCPM-V-4.7-1B. Lo publica el usuario Lucasgitguy-co dentro de un proyecto de investigacion centrado en la generacion de diagramas Mermaid a partir de imagenes y texto. El adaptador pesa aproximadamente 0,020 GB y modifica el modelo base mediante un ajuste fino de bajo rango (rank 8, alpha 16, dropout 0,05) gestionado con PEFT 0.21.2.
 
-El repositorio contiene un unico artefacto de pesos, `adapter_model.safetensors`, de aproximadamente 0,020 GB (20 MB), con una configuracion LoRA de rango 8, alpha 16 y dropout 0,05, registrada con PEFT 0.21.2. La clase del modelo base declarada es `MiniCPMV4_7ForConditionalGeneration`. La licencia es Apache 2.0 y el idioma declarado es ingles.
+El problema que aborda es la sintesis de diagramas Mermaid: el modelo base recibe una imagen o una descripcion textual y el adaptador lo especializa para producir codigo Mermaid coherente. Es relevante para quien quiera integrar generacion de diagramas en flujos de documentacion tecnica sin reentrenar un VLM completo, ya que basta con cargar el adaptador sobre el checkpoint base.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un adaptador ligero y de bajo coste computacional que permite especializar un VLM de 1B parametros en una tarea muy acotada (generacion de sintaxis Mermaid) sin necesidad de reentrenar el modelo completo. No obstante, la model card no documenta datos de entrenamiento, procedimiento ni resultados de evaluacion, por lo que la informacion disponible es escasa y debe tratarse con cautela.
+La informacion publicada es escasa: la model card no documenta datos de entrenamiento, procedimiento ni resultados de benchmarks. El repositorio incluye un informe tecnico en `docs/paper.md`, pero su contenido no forma parte de los artefactos inspeccionados. La licencia es Apache 2.0 y el idioma declarado es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer vision-language MiniCPM-V 4.7 1B |
-| Parametros totales | No disponible (adaptador de ~20 MB; el modelo base declara 1B en su nombre) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (declarado) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA); requiere el modelo base en su formato original |
+| Arquitectura | LoRA (PEFT) sobre un transformer vision-lenguaje MiniCPM-V 4.7 1B |
+| Parametros totales | no disponible (adaptador de 0,020 GB; el modelo base tiene 1B segun su nombre) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo base, no documentada en esta ficha) |
+| Tipos de cuantizacion | no disponible en el adaptador; existe una version GGUF para llama.cpp |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors`); version GGUF publicada aparte |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la tecnica LoRA, que congela los pesos del modelo base e introduce matrices de bajo rango entrenables en determinadas capas. La configuracion declarada es rango 8, alpha 16 y dropout 0,05, lo que implica una actualizacion de baja dimensionalidad sobre el modelo base MiniCPM-V 4.7 1B. El modelo base es un VLM de tipo image-text-to-text, es decir, procesa conjuntamente imagenes y texto para generar respuestas textuales; la clase `MiniCPMV4_7ForConditionalGeneration` confirma que se trata de un modelo generativo condicionado por imagen y texto.
+El adaptador es un LoRA de rango 8 con alpha 16 y dropout 0,05, registrado con PEFT 0.21.2 sobre la clase `MiniCPMV4_7ForConditionalGeneration`. Se aplica sobre el checkpoint `openbmb/MiniCPM-V-4.7-1B` fijado en la revision `286817f1132b998913a129a221c89b4402b4ab80`. Al ser un adaptador, no redefine la arquitectura del modelo base: hereda su torre visual, su encoder de texto y su mecanismo de fusion imagen-texto.
 
-No se documenta en los artefactos inspeccionados el conjunto de datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card remite a dos recursos relacionados del mismo autor (un dataset de texto e imagenes de diagramas Mermaid y una coleccion de texto en ingles y neerlandes), pero advierte explicitamente que estos enlaces no establecen el split de entrenamiento exacto de cada checkpoint. Tampoco se describe ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
+La model card indica que los detalles de datos de entrenamiento, procedimiento y evaluacion no estan documentados en los artefactos inspeccionados. Se enlazan dos datasets relacionados (una coleccion de texto e imagenes de diagramas Mermaid y una coleccion de texto en ingles y neerlandes), pero el autor aclara que esos enlaces no establecen el split exacto de entrenamiento de cada checkpoint. No se documenta RLHF, DPO ni innovaciones de decodificacion.
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen y texto, heredada del modelo base MiniCPM-V 4.7 1B.
-- Especializacion en la generacion de diagramas en sintaxis Mermaid, segun el nombre y las etiquetas del repositorio.
-- Procesamiento de entradas multimodales (imagen + texto) mediante el procesador del modelo base.
-- Capacidad conversacional (etiqueta `conversational` en el repositorio).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto e imagen-a-texto: el pipeline declarado es `image-text-to-text`.
+- Generacion de diagramas Mermaid: especialidad declarada del adaptador, a partir de imagenes o descripciones.
+- Conversacion multi-turno: la etiqueta `conversational` figura en el repositorio.
+- Capacidades vision-lenguaje heredadas del modelo base MiniCPM-V 4.7 1B.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo se declara ingles; no se documenta soporte adicional.
-- Modo thinking, vision, audio u otras capacidades especiales: no disponible en la informacion proporcionada (la vision es inherente al modelo base, pero no se detalla su alcance).
+- Capacidades multilingues: solo se declara ingles (`en`).
+- Modo thinking, vision o audio especial: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion automatica de diagramas Mermaid a partir de descripciones textuales: el adaptador se aplicaria sobre el modelo base para producir codigo Mermaid (flowcharts, diagramas de secuencia, etc.) a partir de una instruccion en lenguaje natural, aprovechando la especializacion declarada en el repositorio.
-- Conversion de imagenes de diagramas a codigo Mermaid: dado que el modelo base es image-text-to-text, el adaptador podria emplearse para transcribir diagramas presentes en imagenes a su representacion en sintaxis Mermaid, siempre que el modelo base conserve esa capacidad tras aplicar el adaptador.
-- Documentacion tecnica asistida: integracion en herramientas de documentacion para generar diagramas de arquitectura o de flujo a partir de descripciones de sistemas, reduciendo el trabajo manual de dibujar diagramas.
-- Prototipado rapido en entornos con recursos limitados: al ser un adaptador de ~20 MB sobre un modelo de 1B parametros, permite desplegar la especializacion en hardware modesto comparado con modelos de mayor tamano.
-- Educacion y formacion: generacion de ejemplos de diagramas Mermaid para materiales didacticos sobre sintaxis de diagramas o sobre modelado de procesos.
-- Investigacion en adaptacion eficiente: el repositorio sirve como ejemplo reproducible de aplicacion de LoRA sobre un VLM pequeno, util para estudiar el efecto de adaptadores de bajo rango en tareas acotadas.
-- Automatizacion de wikis y repositorios: generacion de diagramas embebidos en Markdown para plataformas que soportan Mermaid (GitHub, GitLab, Obsidian), a partir de texto descriptivo.
+- Documentacion tecnica automatizada: dado un diagrama de arquitectura en imagen, el adaptador puede generar su equivalente en sintaxis Mermaid para incrustarlo en un README o en una wiki, evitando la transcripcion manual.
+- Generacion de diagramas de flujo desde descripciones: a partir de un parrafo que describe un proceso, el modelo produce el codigo Mermaid correspondiente, util en herramientas de gestion de proyectos.
+- Diagramas de clases y de entidad-relacion: para equipos de desarrollo que documentan modelos de datos, el adaptador puede traducir esquemas descritos en texto a diagramas Mermaid de clases o ER.
+- Diagramas de secuencia en analisis funcional: convertir una narrativa de interacciones entre servicios en un diagrama de secuencia Mermaid, acelerando la revision de disenos.
+- Integracion en pipelines de CI/CD de documentacion: cargar el adaptador sobre el modelo base en un job que regenere diagramas cuando cambie el codigo fuente, manteniendo la documentacion sincronizada.
+- Prototipado rapido con hardware modesto: al ser un adaptador sobre un modelo de 1B, puede desplegarse en GPUs de consumo para pruebas de generacion de diagramas antes de escalar a produccion.
+- Educacion y formacion: generar ejemplos de diagramas Mermaid a partir de enunciados o imagenes para material didactico de cursos de ingenieria de software.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los datos detallados de entrenamiento, el procedimiento y los resultados de evaluacion no estan documentados en los artefactos inspeccionados, y que los ejemplos de carga son orientativos y no constituyen una afirmacion de calidad medida.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base MiniCPM-V 4.7 1B y de la cuantizacion aplicada. El adaptador en si ocupa aproximadamente 20 MB.
-- GPU recomendadas: no disponible en la informacion proporcionada. Un modelo de 1B parametros es, en principio, desplegable en GPU de consumo, pero no se documentan requisitos concretos.
-- Compatibilidad con GPU de consumo: plausible por el tamano del modelo base (1B), pero no confirmado en la informacion disponible.
-- Opciones de despliegue: la model card solo documenta la carga mediante `peft.PeftModel.from_pretrained` sobre el modelo base inicializado; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo de 1B, el consumo dominante es el del modelo base, no el del adaptador (0,020 GB).
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del modelo base (1B), es plausible su ejecucion en GPUs de consumo, pero el autor no lo documenta.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible.
+- Opciones de despliegue: PEFT con `PeftModel.from_pretrained` sobre el modelo base; existe una version GGUF para llama.cpp. No se documentan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones comparables de otros adaptadores o modelos de la misma categoria, por lo que no es posible establecer una comparativa rigurosa con alternativas.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniCPM-V 4.7 1B Mermaid (este adaptador) | 1B (base) + LoRA r8 | no disponible | Diagramas Mermaid sobre VLM | Apache 2.0 | Hugging Face |
+| openbmb/MiniCPM-V-4.7-1B | 1B | no disponible | VLM generalista | no disponible | Hugging Face |
+| Alternativas especializadas en Mermaid | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere descargar e inicializar el modelo base openbmb/MiniCPM-V-4.7-1B en la revision `286817f1132b998913a129a221c89b4402b4ab80` antes de aplicar el adaptador.
-- Ausencia total de documentacion sobre datos de entrenamiento y evaluacion: no es posible verificar la calidad, cobertura ni sesgos del adaptador.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documenta ninguna mitigacion especifica.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Limitaciones de idioma: solo se declara ingles; el rendimiento en castellano no esta verificado.
-- Limitaciones de contexto: la longitud de contexto no esta documentada.
-- Licencia Apache 2.0: permite uso comercial, pero deben conservarse la atribucion del proyecto upstream y los avisos de terceros al redistribuir, segun indica la model card.
-- Popularidad muy baja (17 descargas, 0 likes en el momento de la consulta): no hay evidencia de validacion por parte de la comunidad.
-- El repositorio tiene un tamano declarado de 0,0 GB, coherente con un adaptador ligero, pero conviene verificar la integridad de los archivos tras la descarga.
+- Es un adaptador, no un modelo autonomo: requiere descargar e inicializar el checkpoint base `openbmb/MiniCPM-V-4.7-1B` en la revision indicada antes de cargarlo.
+- La model card no documenta datos de entrenamiento ni evaluacion, por lo que no hay evidencia publicada de calidad mas alla de la descripcion del autor.
+- Idioma declarado solo ingles; el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion en la sintaxis Mermaid generada: conviene validar el codigo resultante antes de usarlo en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0, pero deben conservarse los avisos de atribucion del proyecto original y los avisos de terceros al redistribuir.
+- El repositorio tiene un tamano de 0,0 GB y solo 47 descargas, lo que sugiere un proyecto reciente y poco validado por la comunidad.
+- No se documentan limitaciones de contexto especificas del adaptador; se heredan las del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/minicpm-v-4-7-1b-mermaid-adapter
+- Repositorio del adaptador: https://huggingface.co/Lucasgitguy-co/minicpm-v-4-7-1b-mermaid-adapter
+- Version GGUF: https://huggingface.co/Lucasgitguy-co/minicpm-v-4-7-1b-mermaid-adapter-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
-- Dataset relacionado (texto e imagenes de diagramas Mermaid): https://huggingface.co/datasets/Lucasgitguy-co/mermaid-diagram-text-images
-- Dataset relacionado (texto en ingles y neerlandes): https://huggingface.co/datasets/Lucasgitguy-co/mermaid-text-en-nl
-- Documentacion de estructura de archivos (referenciada en la model card): docs/FILE_STRUCTURE.md
-- Documentacion de procedencia y reproducibilidad (referenciada en la model card): docs/PROVENANCE.md
-- Historial de versiones (referenciado en la model card): CHANGELOG.md
+- Coleccion de modelos Mermaid: https://huggingface.co/collections/Lucasgitguy-co/mermaid-models-6aec32e19fcffdc51361686e
+- Dataset de texto e imagenes: https://huggingface.co/datasets/Lucasgitguy-co/mermaid-diagram-text-images
+- Dataset de texto en ingles y neerlandes: https://huggingface.co/datasets/Lucasgitguy-co/mermaid-text-en-nl
+- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate

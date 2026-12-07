@@ -2,94 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-GGUF es la distribucion en formato GGUF del modelo OpenferenceLabs/Qwen4-35B-A3B-Uncensored, una variante de "refusal reducido" (uncensored) del Qwen/Qwen4-35B-A3B original del equipo Qwen. El repositorio lo mantiene Openference Labs, la division de investigacion de Openference, y su unico proposito es cuantizar el checkpoint editado en safetensors a formato GGUF para su uso con llama.cpp; no aplica fine-tuning, merging ni edicion adicional sobre el modelo.
+Qwen4-35B-A3B-Uncensored-GGUF es la versión cuantizada en formato GGUF del modelo OpenferenceLabs/Qwen4-35B-A3B-Uncensored, un build de "refusal reducido" del Qwen/Qwen4-35B-A3B original de Alibaba. Lo desarrolla OpenferenceLabs, un laboratorio comunitario, y su propósito es ofrecer una variante del modelo Qwen4 con menos rechazos ante peticiones consideradas dañinas, empaquetada en cuantizaciones listas para llama.cpp y con soporte multimodal (image-text-to-text).
 
-El modelo base emplea una arquitectura MoE (mixture of experts) con 35B parametros totales y 3B parametros activos por token, lo que explica el sufijo "A3B" del nombre. Segun la model card, el modelo base deriva de Qwen/Qwen4-35B-A3B en la revision 849378c8db0d4537b7c6731738147378729d8920 y conserva licencia Apache-2.0. El pipeline declarado es image-text-to-text, por lo que el modelo incorpora capacidades de vision a traves de un proyector multimodal separado.
+El modelo es un MoE (mixture of experts) con 55.518.065.792 parámetros totales según los safetensors del modelo base, aunque la nomenclatura "35B-A3B" indica aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token. Esta discrepancia entre el nombre y el recuento real de parámetros conviene tenerla presente. El repositorio GGUF ocupa 716,7 GB e incluye 19 cuantizaciones desde BF16 hasta IQ1_S, además de proyector visual y cabezas MTP para decodificación especulativa.
 
-La relevancia de esta ficha es doble: por un lado, ofrece una ruta de despliegue en hardware de consumo mediante cuantizacion GGUF con soporte de vision y decodificacion especulativa (MTP); por otro, el propio autor advierte que la publicacion esta pensada para investigacion en seguridad y analisis de modelos con filtros de rechazo reducidos, no para uso general sin supervision. En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y la benchmark del autor sigue en ejecucion.
+Es relevante ahora porque permite ejecutar un modelo multimodal de gran tamaño en hardware de consumo mediante cuantizaciones agresivas (desde 19,2 GB), y porque explora el ajuste de comportamiento de rechazo con evaluación medida. No obstante, el autor declara explícitamente que el benchmark de las cuantizaciones no se completó y que no se reportan métricas de calidad, velocidad ni memoria para estos ficheros.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) transformer, con vision projector y MTP draft head |
-| Parametros totales | 35B (nominal, segun nombre del modelo); 446.571.248 en un tensor safetensors del repo, dato no representativo del total |
-| Parametros activos | 3B (segun nombre "A3B") |
+| Arquitectura | MoE transformer multimodal (image-text-to-text), base Qwen4 |
+| Parámetros totales | 55.518.065.792 (safetensors del modelo base) |
+| Parámetros activos | aproximadamente 3B (según nomenclatura A3B; no confirmado en la información) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix; BF16 como base, quants derivados con llama-quantize (p. ej. Q4_K_M) |
-| Idiomas soportados | no disponible (la calibracion incluye prosa en ingles, chino y codigo Python) |
+| Tipos de cuantización | BF16, Q8_0, Q6_K, Q5_K_M, Q5_1, Q5_0, Q4_K_M, Q4_1, Q4_0, IQ4_NL, IQ4_XS, MXFP4_MOE, Q3_K_M, IQ3_XXS, Q2_K, IQ2_M, IQ2_XXS, IQ1_M, IQ1_S |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (modelo principal, mmproj BF16 de vision, mtp BF16 draft head) |
+| Formato de pesos | GGUF (más safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura MoE de 35B parametros totales y 3B activos, segun la nomenclatura del nombre. Incluye tres componentes diferenciados en el repositorio GGUF: el modelo principal, un proyector de vision `mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` de 0,9 GB y una cabeza de borrador MTP (multi-token prediction) `mtp-Qwen4-35B-A3B-Uncensored-BF16.gguf` de 3,8 GB, lo que habilita decodificacion especulativa. El modelo original Qwen4-35B-A3B procede del equipo Qwen; la variante "Uncensored" fue editada por Openference Labs para reducir la tasa de rechazos, aunque la model card no detalla la tecnica concreta de edicion en este repositorio (remite a la card del modelo base en safetensors).
+El modelo subyacente es un transformer con arquitectura de mezcla de expertos (MoE) y capacidad multimodal, ya que la pipeline declarada es image-text-to-text e incluye un proyector visual (`mmproj`) en BF16. Incorpora además una cabeza MTP (multi-token prediction) para decodificación especulativa, distribuida como fichero complementario en Q8_0 y BF16. El contexto máximo, la composición del dataset de entrenamiento y el número de tokens no se detallan en la información disponible.
 
-La cuantizacion se realizo con `convert_hf_to_gguf.py --outtype bf16` desde el checkpoint editado, seguida de `llama-quantize --imatrix` usando una matriz de importancia calculada sobre un corpus de calibracion compuesto por prosa general (wikitext-2 train), codigo de la libreria estandar de Python, prompts de usuario inofensivos, prosa en chino y parrafos cortos de seguridad defensiva, con sha256 `be3d394f...`. Segun el autor, no se uso ningun conjunto de evaluacion (AdvBench, JailbreakBench, XSTest, MMLU ni otros) en la calibracion. El commit de llama.cpp empleado es `d8c5a344f5c090eb2bbccdf43659911ca369a850`, y los hashes de origen y de ficheros se registran en `reproduce.json`. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset original ni si hubo RLHF/DPO en el modelo base.
+El ajuste de "refusal reducido" se aplicó sobre el modelo base y se midió en BF16 con vLLM, no sobre las cuantizaciones de este repositorio. Con thinking desactivado y tres conjuntos dañinos agrupados (396 prompts), el modelo editado produjo 10 rechazos según la regla publicada y 68 contando declinaciones matizadas, frente a 375 y 385 del base. Con thinking activado, 6 y 15 frente a 241 y 383. En MMLU, el editado obtuvo 142/200 (thinking off) y 175/200 (thinking on), frente a 149/200 y 181/200 del base, diferencias no significativas (p=0,189 y p=0,210). El repositorio GGUF solo cuantiza; no hay fine-tuning ni merging adicional.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno, con modo de pensamiento (thinking) configurable mediante `chat_template_kwargs` `{"enable_thinking": false}`.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector de vision BF16.
-- Generacion de codigo, incluido codigo de la libreria estandar de Python, presente en el corpus de calibracion.
-- Decodificacion especulativa mediante la cabeza MTP incluida, orientada a reducir latencia en llama.cpp.
-- Soporte de plantilla de chat con Jinja (`--jinja`) en llama-server.
-- Capacidades multilingues parciales: la calibracion incluye prosa en chino, pero no se declaran idiomas oficialmente soportados.
-- Comportamiento de rechazo reducido (reduced-refusal), orientado a investigación de seguridad.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto y conversación multi-turno.
+- Procesamiento de imagen y texto (image-text-to-text) mediante el proyector visual incluido.
+- Modo thinking (razonamiento extendido) activable y desactivable, con etiquetas think.
+- Decodificación especulativa mediante cabeza MTP.
+- Comportamiento de rechazo reducido frente al modelo base, con menor tasa de declinaciones en conjuntos dañinos.
+- Capacidades multilingües: no disponibles en la información.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
 
 ## Casos de uso
 
-- Investigacion en seguridad de modelos: evaluar la tasa de rechazo y el comportamiento ante prompts dañinos en un modelo con filtros reducidos, usando el banco cerrado de Openference (benchmark.openference.com) como referencia metodologica.
-- Analisis de robustez de salvaguardas: comparar respuestas del modelo uncensored frente al Qwen4-35B-A3B original para identificar que tipos de prompt activan o evitan el rechazo, con fines de auditoria.
-- Despliegue local con llama.cpp en hardware de consumo: el formato GGUF y el quant Q4_K_M permiten ejecutar el modelo con `llama-server -ngl 99`, adecuado para entornos sin GPUs de datacenter.
-- Procesamiento de documentos con imagenes: el pipeline image-text-to-text y el proyector `mmproj` permiten extraer texto o describir figuras en flujos de digitalizacion, aunque la calidad no esta validada por benchmark segun el autor.
-- Redaccion asistida y generacion de codigo en entornos controlados: la presencia de codigo Python en la calibracion sugiere utilidad para tareas de programacion, siempre con revision humana dada la ausencia de benchmarks publicados.
-- Experimentacion con decodificacion especulativa: la cabeza MTP incluida permite medir ganancias de throughput en llama.cpp frente a decodificacion autoregresiva estandar.
-- Prototipado de asistentes conversacionales multilingues (ingles/chino): el corpus de calibracion cubre ambos idiomas, si bien no hay garantia formal de calidad.
+- Despliegue local en estaciones de trabajo: las cuantizaciones IQ2 e IQ3 (19-25 GB) permiten ejecutar un MoE multimodal en GPUs de consumo con llama.cpp, útil para prototipado sin infraestructura cloud.
+- Análisis de documentos con imágenes: el proyector visual permite extraer información de capturas, diagramas o formularios combinando texto e imagen en una sola consulta.
+- Investigación sobre alineación y rechazo: el modelo sirve para estudiar cómo varía la tasa de declinaciones con el modo thinking y distintas cuantizaciones, comparándolo con el base y con builds como `openuncensored`.
+- Generación de código y texto técnico: al derivar de Qwen4, es adecuado para tareas de programación en entornos donde se controla el contenido, aunque no hay benchmarks publicados para estas cuantizaciones.
+- Servicio de inferencia con vLLM o llama.cpp: los ficheros Q4_K_M y Q5_K_M (35-40 GB) ofrecen un equilibrio razonable para servidores con una sola GPU de 48 GB.
+- Evaluación de cuantizaciones: el repositorio incluye imatrix y múltiples niveles, lo que permite medir el impacto de la cuantización en perplexity y en la tasa de rechazo, aunque el autor no lo haya hecho.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que "the benchmark is still running" y que los ficheros se subieron a medida que se verificaban, sin afirmar nada sobre su puntuacion, su cercania al BF16 ni su velocidad hasta que finalice la evaluacion. La unica comprobacion reportada es un "load-and-answer check" que arranca llama-server, pregunta `17 * 23` (espera `391`) y pide una explicacion de dos frases sobre un hash map, exigiendo respuesta no vacia, imprimible y sin bucles; el autor aclara que es una puerta de integridad, no una medida de calidad.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el benchmark de las cuantizaciones no se ejecutó por agotamiento del presupuesto de GPU y que solo se verificó la carga y respuesta a una pregunta trivial (columna "Load-and-answer"), con un fallo en IQ1_S. No se reportan perplexity, KL frente a BF16, retención de rechazo, MMLU, velocidad ni memoria para estos ficheros.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 4,7 GB en total, pero incluye el modelo principal cuantizado, el mmproj de 0,9 GB y el mtp de 3,8 GB; el quant Q4_K_M del modelo de 35B totales requiere aproximadamente 20-24 GB de VRAM solo para pesos, estimacion orientativa no confirmada por el autor.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabria esperar A100 40/80 GB, H100 o RTX 4090 24 GB para el quant Q4_K_M, pero el autor no publica requisitos.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con Q4_K_M, sujeto a verificacion; no confirmado.
-- Opciones de despliegue: llama.cpp (llama-server) con build que soporte Qwen4 (commit `d8c5a344f5c0`); vLLM, TGI, Ollama y otros no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles; la cabeza MTP sugiere soporte de decodificacion especulativa, pero no se publican cifras.
+- VRAM estimada según fichero: BF16 111,1 GB; Q8_0 59,1 GB; Q6_K 50,6 GB; Q5_K_M 40,4 GB; Q4_K_M 35,5 GB; Q3_K_M 28,5 GB; IQ2_M 23,4 GB; IQ1_M 19,9 GB.
+- Añadir aproximadamente 0,9 GB para el proyector visual y 2-3,8 GB para la cabeza MTP si se usa decodificación especulativa.
+- GPU recomendadas: H100 o A100 80 GB para BF16 y Q8_0; A100 40 GB o RTX 6000 Ada para Q4_K_M y Q5_K_M; RTX 4090 (24 GB) o RTX 3090 para IQ2_M e IQ3_XXS, con posible offload a RAM.
+- Cabe en GPU de consumo con cuantizaciones IQ2 e IQ3, a costa de pérdida de calidad no medida.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio) por el formato GGUF; el modelo base en safetensors puede servirse con vLLM, aunque las cuantizaciones de este repo no.
+- Latencia y throughput: no disponibles; el autor no realizó mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| OpenferenceLabs/Qwen4-35B-A3B-Uncensored-GGUF | 35B (nominal) | 3B | no disponible | Apache-2.0 | GGUF | Variante uncensored cuantizada, con vision y MTP; benchmark pendiente |
-| Qwen/Qwen4-35B-A3B | 35B (nominal) | 3B | no disponible | Apache-2.0 (segun card) | safetensors (original) | Modelo base sin edicion de rechazo; referencia de comparacion |
-| OpenferenceLabs/Qwen4-35B-A3B-Uncensored | 35B (nominal) | 3B | no disponible | Apache-2.0 | safetensors | Checkpoint editado en safetensors del que deriva este GGUF |
-
-No se dispone de datos de rendimiento comparado (benchmarks) para ninguno de los modelos de la tabla en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y formato.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-GGUF (este) | 55,5B totales, ~3B activos | no disponible | Apache-2.0 | GGUF | Refusal reducido, multimodal, MTP |
+| Qwen/Qwen4-35B-A3B | no disponible | no disponible | Apache-2.0 | safetensors | Base original, más rechazos (375/396 frente a 10/396) |
+| openuncensored (build comunitario) | no disponible | no disponible | no disponible | no disponible | Menos rechazos que este: 0,5% frente a 2,5% (thinking off) |
 
 ## Limitaciones y advertencias
 
-- El modelo no esta filtrado por seguridad y, segun el autor, una baja tasa de rechazo no es garantia de seguridad: las respuestas a prompts dañinos pueden ser perjudiciales aunque el detector no se active.
-- Publicado para investigacion en seguridad y analisis; el usuario es responsable del uso que haga del modelo.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que midan factualidad, y el autor declara que la benchmark sigue en ejecucion.
-- La longitud de contexto no se especifica en la informacion disponible, lo que impide planificar cargas de trabajo de contexto largo.
-- Idiomas soportados no declarados oficialmente; la calibracion incluye ingles, chino y codigo Python, pero no hay garantia de cobertura multilingue.
-- Licencia Apache-2.0 permite uso comercial, pero la naturaleza uncensored del modelo puede implicar obligaciones adicionales de moderacion en productos orientados a usuarios finales.
-- El repositorio registra 0 descargas y 0 likes, y el autor advierte que la benchmark no ha finalizado; no se debe asumir paridad de calidad con el BF16 ni con el modelo original.
-- La combinacion de `enable_thinking: false` con `reasoning_effort: "off"` provoca error en la plantilla de chat, segun la model card.
-- Requiere un build especifico de llama.cpp (commit `d8c5a344f5c0` o posterior con soporte Qwen4); versiones anteriores pueden no cargar los ficheros.
+- El benchmark de las cuantizaciones no se completó: no hay datos de calidad, velocidad ni memoria para estos ficheros, y el autor no estima ninguno.
+- El fichero IQ1_S falló la comprobación de carga y respuesta; no debe usarse.
+- El ajuste de refusal reducido implica menor seguridad ante contenido dañino; la tasa de rechazo es de 2,5% (thinking off) y 1,5% (thinking on) según la regla publicada, pero la cuantización puede alterar estos valores sin medir.
+- Riesgo de alucinación no cuantificado para estas cuantizaciones.
+- Idiomas soportados no documentados.
+- Licencia Apache-2.0 permite uso comercial, pero el comportamiento reducido de rechazo traslada la responsabilidad de moderación al desplegador.
+- Discrepancia entre el nombre "35B" y los 55,5B parámetros reales: conviene verificar el consumo real de memoria.
+- El modelo base es un edit comunitario sin paper ni evaluación exhaustiva publicada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OpenferenceLabs/Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo base en safetensors: https://huggingface.co/OpenferenceLabs/Qwen4-35B-A3B-Uncensored
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Documentacion de Openference Labs: https://labs.openference.com
-- Benchmark de modelos uncensored: https://benchmark.openference.com
-- Codigo de construccion y evaluacion: https://github.com/openferencelabs/ofl-uncensored-recipes
-- Acceso alojado via API: https://openference.com
-- Comunidad en Discord: https://discord.gg/tcPyZuwB9Y
+- Repositorio GGUF: https://huggingface.co/OpenferenceLabs/Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo base editado: https://huggingface.co/OpenferenceLabs/Qwen4-35B-A3B-Uncensored
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Web de Openference: https://openference.com
+- Documentación: https://labs.openference.com
+- Discord: https://discord.gg/tcPyZuwB9Y

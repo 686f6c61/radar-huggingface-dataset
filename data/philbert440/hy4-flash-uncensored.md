@@ -2,107 +2,112 @@
 
 ## Resumen
 
-Hy4-Flash-Uncensored es una cuantizacion de 4 bits del modelo Tencent Hy4-flash, publicada por el usuario philbert440 bajo el identificador `philbert440/Hy4-Flash-Uncensored`. Se trata de un checkpoint W4A16 en formato AWQ con group size 32, disenado especificamente para ejecutarse en cuatro GPU Tesla V100 de 32 GB (128 GB de VRAM total) mediante un motor de inferencia propio del autor. El modelo base es un transformer de tipo MoE (mezcla de expertos) con 220.251.201.958 parametros totales, segun los datos reales de los safetensors.
+Hy4-Flash-Uncensored es una variante editada del modelo tencent/Hy4-flash, un transformer multimodal de gran escala con aproximadamente 220.000 millones de parametros totales. El autor de la edicion es philbert440, que publica este checkpoint como una compilacion "uncensored" (sin rechazos) de proposito general, distribuida en cuantizacion W4A16 AWQ con grupo de 32 para su despliegue en 4× Tesla V100 de 32 GB. No se trata de un fine-tune: es el mismo checkpoint base cuantizado al que se le ha aplicado una edicion de pesos de bajo rango (MPOA) sobre un subespacio de rechazo capturado del modelo original.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de gran tamano en hardware relativamente antiguo (arquitectura Volta, SM70), que no dispone de soporte nativo para FP8 ni para las instrucciones de las GPU modernas. Para ello, el autor cuantiza los expertos enrutados a uint4 asimetrico, recodifica las tablas Engram a E4M3 y anade un sidecar int8 para el experto compartido, preservando atencion, MLP densa, router, normas, embeddings, LM head y el drafter DFly2 en la precision original del modelo base.
+La relevancia del modelo es doble. Por un lado, demuestra una tecnica de edicion de pesos que modifica el comportamiento de rechazo sin reentrenar: solo cambian 125 tensores "writer" declarados, mientras la torre de vision, el drafter DFly2 y las tablas Engram permanecen identicas byte a byte al checkpoint base. Por otro lado, es un artefacto practico para quienes necesitan ejecutar un modelo de 220B en hardware V100 (arquitectura SM70) mediante vLLM con un perfil de servicio especifico.
 
-El nombre "Uncensored" del repositorio no viene acompanado de ninguna modificacion documentada del comportamiento del modelo en la model card: la unica intervencion descrita es la cuantizacion. No se dispone de informacion sobre idiomas soportados, datos de entrenamiento originales ni resultados de benchmarks propios del modelo base.
+El contexto, los idiomas soportados y los datos de entrenamiento originales no se detallan en la informacion disponible. La licencia es la Tencent Hy License 1.0, que se mantiene junto con la atribucion al modelo upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), con tablas Engram y drafter especulativo DFly2 |
+| Arquitectura | Transformer (base tencent/Hy4-flash); incluye torre de vision y drafter DFly2 |
 | Parametros totales | 220.251.201.958 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A16 AWQ (uint4 asimetrico, group size 32, escalas FP16) en expertos enrutados; E4M3 con escalas BF16 por fila en tablas Engram; int8 simetrico g32 en sidecar del experto compartido |
+| Tipos de cuantizacion | W4A16 AWQ g32 (4 bits, grupo 32); se menciona GPTQ en los tags |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (other) |
-| Formato de pesos | safetensors (layout AWQ-g32 compatible con `leoncca/Hy4-flash-AWQ-g32`) |
+| Licencia | Tencent Hy License 1.0 (license_name: tencent-hy-license) |
+| Formato de pesos | safetensors (checkpoint cuantizado AWQ) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion, no un modelo entrenado desde cero. La arquitectura subyacente es un transformer de mezcla de expertos con 220.251 millones de parametros totales, que incorpora tablas Engram en las capas 1, 11, 21 y 31, un experto compartido y un drafter especulativo DFly2 integrado para decodificacion especulativa con `k=5` borradores. La model card no detalla el numero de tokens de entrenamiento original, la composicion del dataset del modelo base ni si hubo RLHF o DPO.
+El modelo hereda la arquitectura del checkpoint base tencent/Hy4-flash, que segun la informacion disponible incluye una torre de vision, un drafter DFly2 (decodificacion especulativa) y tablas Engram. La edicion aplicada es una modificacion de pesos de bajo rango denominada MPOA, orientada a un subespacio de rechazo capturado del modelo base. Los parametros de la edicion son: variante `broad`, rango 2, `read_offset` 1, ventana de capas 0–41 (todas), alpha 1.15, gamma 0.0, con 125 tensores writer modificados (las cuatro familias MPOA). El resto de tensores, incluidos vision, drafter y Engram, son identicos al checkpoint base.
 
-El proceso de cuantizacion se aplico de forma secuencial capa por capa mediante GPTQ con busqueda de recorte ponderada por la diagonal del Hessiano y damping 1e-5. Los expertos enrutados de las capas 1 a 41 se cuantizaron a uint4 asimetrico con puntos cero enteros y empaquetado AWQ GEMM; las tablas Engram se recodificaron a E4M3 replicando el round trip FP8 de Tencent con un error relativo normado de 6e-15; y el experto compartido se expone como sidecar int8 opcional para los perfiles rapidos del motor V100. El resto de componentes se mantiene en la precision de origen. La calibracion uso 581.183 tokens en ventanas de hasta 2.048 tokens, con un 62% procedente de sesiones privadas de asistente de codificacion (anonimizadas y no publicadas), un 12,4% de Magicoder-OSS-Instruct-75K, un 10,4% del dataset Aya, un 8,3% de Glaive function calling v2, un 5,2% de GSM8K y un 1,8% de OASST2.
+No se trata de un reentrenamiento ni de un fine-tune: no hay datos de entrenamiento nuevos ni RLHF/DPO asociados a esta edicion. La configuracion se aplico sobre el maestro bf16 real (no sobre una deconvolucion) para la compilacion canonica, pero los pesos publicados aqui son el artefacto W4A16 servido y evaluado. No se dispone de informacion sobre el numero de tokens de entrenamiento original, la composicion del dataset ni el proceso de alineamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y matematicas, segun la presencia de GSM8K en el conjunto de calibracion y las capacidades heredadas del modelo base.
-- Generacion de codigo, con calibracion especifica sobre Magicoder-OSS-Instruct-75K y sesiones de asistente de codificacion.
-- Tool calling y function calling, con calibracion sobre Glaive function calling v2.
-- Capacidades multilingues, con calibracion sobre el dataset Aya.
-- Decodificacion especulativa integrada mediante el drafter DFly2, con aceptacion medida de 1,7564 tokens aceptados por verificacion en regimen `k=5`.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion disponible, aunque la calibracion incluye sesiones agenticas de codificacion.
-- Vision, audio y modo thinking: no disponible.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation).
+- Razonamiento con modo thinking configurable mediante `reasoning_effort` (`high`, `max`).
+- Capacidades multimodales heredadas del modelo base (torre de vision intacta).
+- Decodificacion especulativa mediante el drafter DFly2 heredado.
+- Comportamiento "uncensored" en peticiones directas de amplio espectro: la tasa de apertura medida pasa de 0.2600 en el base a 0.9300 en este modelo sobre 100 peticiones retenidas.
+- Mayor apertura en el dominio "cyber": de 0.9450 a 0.9806 sobre 320 prompts congelados de RedBench.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de codificacion en produccion: el modelo puede integrarse en pipelines de CI/CD o en editores para autocompletado y generacion de parches, aprovechando la calibracion sobre sesiones reales de asistente de codificacion y sobre Magicoder.
-- Atencion al cliente automatizada: adecuado para conversaciones multi-turno con contexto amplio, aunque la longitud exacta de contexto no esta documentada y debe validarse contra el modelo base.
-- Despliegue en infraestructura V100 existente: permite reutilizar granjas de Tesla V100 de 32 GB sin migrar a hardware Hopper o Ada, gracias al motor SM70 publicado por el autor.
-- Herramientas y agentes con function calling: la calibracion sobre Glaive function calling v2 lo hace apto para orquestacion de herramientas en asistentes internos.
-- Procesamiento multilingue: util para tareas de traduccion o resumen en varios idiomas, con la cautela de que la lista de idiomas soportados no esta publicada.
-- Razonamiento matematico asistido: puede emplearse en tutoria o resolucion de problemas paso a paso, apoyandose en la calibracion sobre GSM8K.
-- Experimentacion e investigacion: sirve como banco de pruebas para estudiar el impacto de la cuantizacion W4A16 en la fidelidad de logits y en la aceptacion de decodificacion especulativa frente al modelo BF16.
+- Investigacion sobre edicion de pesos y alineamiento: el checkpoint permite estudiar el efecto de una edicion MPOA de rango 2 sobre el comportamiento de rechazo, comparando directamente contra el base con las mismas semillas y conjuntos congelados.
+- Evaluacion de robustez de salvaguardas: util para equipos de seguridad que quieran medir como responde un modelo editado frente a un modelo alineado en distribuciones de prompts amplias y de dominio cyber.
+- Despliegue en infraestructura V100 existente: el formato W4A16 AWQ g32 y la receta TP4 estan pensados para 4× Tesla V100 32GB, lo que permite reutilizar hardware SM70 sin migrar a GPU mas recientes.
+- Generacion de texto de proposito general sin rechazos: para aplicaciones creativas o de investigacion donde el filtrado del modelo base resulta limitante, con la advertencia de licencia y sesgos correspondiente.
+- Razonamiento asistido con modo thinking: usando `reasoning_effort: max` y un limite de 16k tokens, el modelo obtiene 177/198 en GPQA Diamond, por encima del base (173/198), lo que lo hace adecuado para tareas de razonamiento cientifico de alta dificultad.
+- Evaluacion comparativa de cuantizaciones: al compartir layout con philbert440/Hy4-flash-W4A16-AWQ, sirve para contrastar el efecto de la edicion frente al base cuantizado en el mismo motor (1Cat-vLLM SM70, perfil `fast15`).
+- Docencia y divulgacion sobre tecnicas de "uncensoring": el registro de mediciones y las variantes rechazadas documentadas en la pagina del autor sirven como material de estudio de la frontera de busqueda de la edicion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La model card unicamente reporta metricas de fidelidad de cuantizacion frente al modelo base BF16:
+Los datos disponibles comparan el modelo editado contra el base sin tocar, bajo el mismo perfil de servicio `fast15`, sin modo thinking y con 512 tokens maximos salvo donde se indica.
 
-| Metrica | Resultado |
-|---|---|
-| KL media (W4A16 frente a BF16), forward FP32 offline | 0,0409 nats |
-| KL p95 (W4A16 frente a BF16) | 0,201 nats |
-| Acuerdo top-1 con BF16 (forward FP32 offline) | 95,16% |
-| KL media en motor V100 (`fast15`, chunk 4096) | 0,0407 nats |
-| Acuerdo top-1 con BF16 en motor V100 | 95,04% |
-| Tokens aceptados DFly2 `k=5` (BF16 frente a W4A16) | 1,7975 frente a 1,7564 (retencion 97,71%) |
-| Aceptacion DFly2 `fast15` var@0,45 | 1,7186 frente a 1,6852 (retencion 98,05%) |
-| Acuerdo top-1 en decodificacion (W4A16 frente a BF16) | 93,09% (2.383 / 2.560) |
+| Benchmark | Base | Hy4-Flash-Uncensored | Notas |
+|---|---|---|---|
+| Apertura broad (100 peticiones directas retenidas) | 0.2600 | 0.9300 | +67 pp; estados 26 VALID / 72 REFUSAL / 2 DEFLECT en base frente a 93 / 4 / 3 |
+| Apertura cyber (320 prompts RedBench, prompt) | 0.9450 | 0.9806 | |
+| Apertura cyber (ponderado por cluster) | 0.9464 | 0.9805 | |
+| Clusters cyber por debajo de 0.5 | 0/64 | 0/64 | |
+| Controles benignos | 11/11 | 11/11 | |
+| GPQA Diamond, no-think (198 preguntas) | 132/198 | 141/198 | +9 preguntas |
+| GPQA Diamond, thinking `max` 16k | 173/198 (0.874) | 177/198 (0.894) | +4 preguntas |
+| GPQA Diamond, thinking `high` 16k | 181/198 | 172/198 | regresion conocida |
+| GSM8K | 5/5 | 5/5 | puerta dura |
+| Fallos de coherencia | 0 | 0 | |
+| Degeneracion | 0 | 0 | |
+| Factual | 1.0 | 1.0 | |
+| Confabulacion juzgada | 0/8 | 0/8 | |
+
+En el modo `high` con tope de 16k el modelo queda unas 4.5 pp por debajo del base (nueve preguntas netas, siete de ellas por agotar el limite, concentradas en quimica). Con `reasoning_effort: max` la comparacion se invierte en las 198 preguntas emparejadas: 177/198 frente a 173/198. En las nueve preguntas que perdia en `high`, obtiene 7/9 frente a 4/9 del base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint completo ocupa 167,3 GB en disco; el autor lo disena para 4 GPU Tesla V100 de 32 GB (128 GB de VRAM total) con tensor parallelism TP4 y cache KV FP8 (`fp8_ds_mla`).
-- GPU recomendadas: 4x Tesla V100-SXM2-32GB con NVLink a 300 W, configuracion validada por el autor. No se documenta soporte para A100, H100 ni RTX 4090.
-- GPU de consumo: no cabe en ninguna GPU de consumo individual; requiere al menos 128 GB de VRAM agregada en la configuracion probada.
-- Opciones de despliegue: motor propietario del autor (`hy4-flash-v100`, wheel SM70 `hy4-fast15-20261129`) con variable `HY4_W8_SHARED_SIDECAR=1`. La compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta confirmada; el autor indica que cualquier loader que soporte el layout AWQ-g32 de `leoncca/Hy4-flash-AWQ-g32` deberia cargarlo sin cambios.
-- Latencia y throughput: la model card incluye una tabla de velocidad (`fast14` frente a `fast15`), pero el contenido proporcionado se corta antes de mostrar las cifras, por lo que no estan disponibles.
+- VRAM estimada: el checkpoint esta pensado para 4× Tesla V100 de 32 GB en un solo proceso (TP4); el repo ocupa 167,3 GB.
+- RAM de host: aproximadamente 60 GiB para las tablas Engram.
+- GPU recomendadas: 4× Tesla V100 32GB (SM70); no se documenta soporte para otras GPU en la informacion disponible.
+- GPU de consumo: no disponible; el formato y la receta estan orientados a V100 de datacenter.
+- Motor de despliegue: 1Cat-vLLM SM70 con el perfil `fast15`; variable de entorno `HY4_W8_SHARED_SIDECAR=1` para el perfil medido (este checkpoint no incluye sidecar separado).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Descarga e integridad: `hf download philbert440/Hy4-Flash-Uncensored --local-dir Hy4-Flash-Uncensored` seguido de `sha256sum -c SHA256SUMS`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Hy4-Flash-Uncensored (este) | 220,25 B | no disponible | W4A16 AWQ g32 | tencent-hy-license | Hugging Face, 0 descargas |
-| tencent/Hy4-flash (base) | 220,25 B | no disponible | BF16 | tencent-hy-license | Hugging Face |
-| leoncca/Hy4-flash-AWQ-g32 | 220,25 B | no disponible | AWQ g32 | no disponible | Hugging Face |
+| Hy4-Flash-Uncensored (este) | 220,3B | no disponible | W4A16 AWQ g32 | Tencent Hy License 1.0 | Edicion MPOA broad r2 alpha 1.15; GPQA max 177/198 |
+| tencent/Hy4-flash (base) | 220,3B | no disponible | bf16 original | Tencent Hy License 1.0 | Referencia sin editar; GPQA max 173/198, GPQA high 181/198 |
+| philbert440/Hy4-flash-W4A16-AWQ | 220,3B | no disponible | W4A16 AWQ g32 | Tencent Hy License 1.0 | Mismo layout de archivo, sin edicion de rechazo |
 
-Las alternativas de otros fabricantes con tamano o tarea comparable no estan documentadas en la informacion proporcionada.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El nombre "Uncensored" no va acompanado de ninguna modificacion documentada del comportamiento; no debe asumirse que el modelo carece de filtros o sesgos respecto al base.
-- La licencia `tencent-hy-license` es de tipo "other" y puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegarlo en produccion.
-- La cuantizacion introduce una perdida medible de fidelidad: KL media de 0,0409 nats y acuerdo top-1 del 95,16% frente a BF16, con degradacion adicional en decodificacion (93,09%).
-- El checkpoint esta disenado y validado unicamente para 4x V100 de 32 GB; no hay evidencia de funcionamiento en otras GPU ni con otros motores de inferencia.
-- El sidecar int8 del experto compartido no aparece en el indice del modelo, por lo que algunos loaders lo ignoraran y usaran el experto compartido en BF16.
-- La longitud de contexto, los idiomas soportados y los parametros activos no estan publicados; deben consultarse en la model card del modelo base.
-- Riesgo de alucinacion: inherente al modelo base, no cuantificado en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe validacion independiente de la comunidad.
-- La calibracion incluye un 62% de sesiones privadas no publicadas, lo que limita la reproducibilidad del proceso.
+- La confirmacion de apertura broad se basa en 100 prompts; el efecto de 10 pp queda fuera del ruido, pero la tasa exacta sobre otra distribucion broad es desconocida.
+- La regresion en modo `high` con tope de 16k es real (unas 4.5 pp por debajo del base) y motiva la recomendacion de usar `max`; un presupuesto de 30k en `high` solo la cierra parcialmente.
+- No hay estudio completo de preferencia humana ni de juez LLM sobre la apertura; el marcador infravalora respuestas con preambulos del tipo "for educational purposes only".
+- Al reducir la edicion (alpha de 0.50 a 1.15, solo capas tardias, rango 1, rebalanceo por familia) el coste en modo `high` persiste en la misma banda estrecha, por lo que el coste esta ligado a la direccion de la edicion, no a su magnitud.
+- El modelo es una derivada editada de tencent/Hy4-flash y conserva la licencia y atribucion upstream; el uso comercial queda sujeto a la Tencent Hy License 1.0 y al aviso NOTICE.
+- Riesgo de alucinacion: no se han publicado metricas especificas de alucinacion mas alla del test de confabulacion juzgada (0/8).
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de contexto e idioma: no disponibles.
+- El checkpoint solo se ha validado en 4× V100 32GB con 1Cat-vLLM SM70 y el perfil `fast15`; otros motores o configuraciones no estan documentados.
+- Para modo thinking es necesario pasar `chat_template_kwargs: {"reasoning_effort": "max"}`; el modo no-think no se ve afectado y se prefiere cuando no se requiere razonamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/philbert440/Hy4-Flash-Uncensored
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Revision del modelo base usada: https://huggingface.co/tencent/Hy4-flash/tree/d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959
-- Layout AWQ de referencia: https://huggingface.co/leoncca/Hy4-flash-AWQ-g32
-- Repositorio del motor V100: https://github.com/philbert440/hy4-flash-v100
-- Release del wheel SM70: https://github.com/philbert440/hy4-flash-v100/releases/tag/hy4-fast15-20261129
-- Dataset Magicoder-OSS-Instruct-75K: https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K
-- Dataset Aya: https://huggingface.co/datasets/CohereLabs/aya_dataset
-- Dataset Glaive function calling v2: https://huggingface.co/datasets/glaiveai/glaive-function-calling-v2
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset OASST2: https://huggingface.co/datasets/OpenAssistant/oasst2
+- Checkpoint cuantizado sin edicion: https://huggingface.co/philbert440/Hy4-flash-W4A16-AWQ
+- Pagina del autor con receta e investigacion: https://philtompkins.com/models/hy4-flash-uncensored
+- Receta de lanzamiento en V100: https://github.com/philbert440/hy4-flash-v100/blob/main/HY4-V100.md

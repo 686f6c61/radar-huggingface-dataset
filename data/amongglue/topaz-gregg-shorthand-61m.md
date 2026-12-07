@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Topaz-61M es un modelo de reconocimiento de escritura manual especializado en taquigrafia Gregg, en su variante Anniversary. Lo desarrolla el usuario amongglue y se distribuye en Hugging Face bajo licencia MIT. El modelo resuelve un problema muy concreto: la transcripcion automatica de taquigrafia Gregg, un sistema de escritura rapida cuyo trazo no se corresponde directamente con letras latinas. Se trata de un modelo CTC (Connectionist Temporal Classification) orientado a la tarea image-to-text, con 61.236.617 parametros totales y un repositorio de 0,3 GB.
+Topaz-61M es un modelo de reconocimiento óptico de caracteres (OCR) especializado en taquigrafía Gregg, en su variante Anniversary. Lo desarrolla el usuario de Hugging Face amongglue y se publica bajo licencia MIT. El modelo resuelve un problema muy concreto: transcribir trazos manuscritos de taquigrafía Gregg a una representación textual intermedia, en lugar de intentar producir directamente inglés. Con 61,2 millones de parámetros, es la variante pequeña de una familia que incluye también Topaz-117M.
 
-La innovacion principal es que el modelo no predice texto en ingles directamente. En su lugar predice Grascii, una representacion ASCII de los trazos de la taquigrafia, lo que reduce la tarea del reconocedor a la lectura de trazos y delega la conversion a ingles a una etapa posterior (diccionario Grascii-ingles y un LLM instruction-tuned). Segun el autor, es el mejor modelo de transcripcion de Gregg Anniversary Shorthand disponible a fecha de octubre de 2026, con un 30,4 % de stroke error en la mitad de test de los ejercicios del libro "Gregg Shorthand Functional Method Part Two" de Louis A. Leslie.
+La innovación clave es que el modelo no predice texto en inglés, sino Grascii, una representación ASCII de los trazos de Gregg. Esto reduce la tarea a leer trazos, evitando el modelado del lenguaje necesario para convertir representaciones fonéticas en palabras inglesas. La conversión final de Grascii a inglés se delega a un LLM instruido, al que se le pasa una representación intermedia con candidatos del diccionario Grascii-inglés y un prompt específico.
 
-El modelo esta pensado para un publico muy especifico (archiveros, investigadores en OCR, transcriptores de taquigrafia) y no como un OCR generico. El idioma de salida es unicamente ingles, y el repositorio no presenta descargas ni likes en el momento de redactar esta ficha, por lo que su validacion por parte de la comunidad es todavia escasa.
+Arquitectura CTC (Connectionist Temporal Classification) para image-to-text, entrenada sobre imágenes de líneas de taquigrafía. El modelo está pensado para digitalizar documentos históricos o personales escritos en taquigrafía Gregg, un nicho con muy pocas herramientas disponibles. Su relevancia actual radica en que combina un modelo pequeño y desplegable en CPU con un pipeline híbrido que aprovecha LLMs de frontera para la desambiguación final.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Reconocedor CTC (Connectionist Temporal Classification) con decodificacion greedy, precedido de un segmentador de lineas (line finder). La arquitectura concreta de ambas redes no se detalla en la model card |
-| Parametros totales | 61.236.617 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No aplica; procesa imagen a texto linea a linea, sin ventana de contexto textual |
-| Tipos de cuantizacion | No disponible; los pesos publicados estan en fp32 (`model.safetensors`) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | CTC (Connectionist Temporal Classification) para image-to-text |
+| Parámetros totales | 61.236.617 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa una línea de imagen por vez) |
+| Tipos de cuantización | no disponible (pesos en fp32; no se documentan cuantizaciones) |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`, `segmenter.safetensors`), con `config.json` para las arquitecturas y `vocab.json` para los 73 tokens CTC |
+| Formato de pesos | safetensors, fp32 |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de dos redes: un segmentador que localiza y endereza las lineas de la pagina (`segmenter.safetensors`) y un reconocedor CTC que transcribe cada linea de forma independiente. La lectura de cada linea no depende del resto de la pagina, lo que limita la propagacion de errores entre lineas pero tambien impide usar contexto global del documento. El vocabulario CTC tiene 73 tokens, con el indice 0 reservado para el token blank. El checkpoint publicado corresponde al paso de entrenamiento 48.100.
+El modelo es un reconocedor CTC que procesa imágenes de líneas de taquigrafía y emite secuencias de 73 tokens CTC (el índice 0 es el token blank). El vocabulario de 73 tokens corresponde a los trazos de Gregg en representación Grascii. El repositorio incluye además un segmentador independiente (`segmenter.safetensors`) que actúa como localizador de líneas y reescala la imagen de entrada, de modo que el reconocedor lee una línea cada vez y la lectura de una línea no depende del resto de la página.
 
-El reconocedor no genera texto ingles: produce Grascii, una codificacion ASCII de los trazos. La conversion a ingles se hace fuera del modelo mediante `dictionary.json` (unas 31.000 entradas, construido a partir del diccionario Anniversary de 1930, las formas breves Anniversary, el libro de frases de 1924 y las listas de palabras Qwertigraphy, ordenado por frecuencia de palabra) y un prompt para LLMs instruction-tuned incluido en `prompt.txt`. La model card no especifica la composicion exacta del dataset de entrenamiento ni si se aplicaron tecnicas como RLHF o DPO; si menciona que las laminas de "Functional Method Part Two" no se usaron en entrenamiento (parrafos pares como validacion, impares como test).
-
-La model card indica que el autor afirma que se trata del mejor modelo de transcripcion de Gregg Anniversary Shorthand hasta octubre de 2026. La seccion final de la model card esta marcada como generada por IA y aparece truncada en la informacion proporcionada.
+El entrenamiento se realizó sobre las láminas de "Gregg Shorthand Functional Method Part Two" de Louis A. Leslie, que según la model card nunca se usaron en entrenamiento: los párrafos pares forman la mitad de validación y los impares la de test. El checkpoint publicado corresponde al paso de entrenamiento 92.000. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica destacable es la separación en dos etapas: el modelo CTC lee trazos y un LLM de frontera resuelve la ambigüedad léxica a partir de un diccionario de unas 31.000 siluetas con candidatos y puntuaciones.
 
 ## Capacidades
 
-- Reconocimiento de taquigrafia Gregg Anniversary en fotografias o escaneos de pagina completa (el localizador de lineas reescala la imagen a cualquier tamano) o de lineas sueltas.
-- Salida en Grascii, una representacion ASCII de los trazos, en lugar de texto ingles directo.
-- Generacion de una representacion intermedia por linea: cada contorno reconocido acompanado de candidatos del diccionario Grascii-ingles con puntuacion.
-- Generacion de un prompt (`llm_prompt()`) listo para pegar en un LLM instruction-tuned que reconstruye el texto plano original a partir de la representacion intermedia.
-- Busqueda en diccionario integrada: coincidencias exactas, frases escritas como dos contornos unidos (por ejemplo `I-K` -> "I can"), palabras de los contornos mas cercanos (distancia de edicion de trazos <= 2) y frases de tres partes como ultimo recurso.
-- Funcionamiento en CPU (aproximadamente medio segundo por linea) y uso de GPU cuando esta disponible.
-- No se documenta soporte de tool calling, function calling, agentes, vision general, audio ni razonamiento multi-paso dentro del propio modelo. La capacidad de "razonamiento" recae en el LLM externo que consume el prompt intermedio.
+- Reconocimiento de taquigrafía Gregg Anniversary a partir de fotos o escaneos de páginas completas o de líneas sueltas.
+- Salida en Grascii, representación ASCII de los trazos, con 73 tokens CTC.
+- Generación de una representación intermedia que combina cada palabra en Grascii con candidatos del diccionario Grascii-inglés y sus puntuaciones.
+- Generación de un prompt listo para pegar en un LLM instruido que reconstruye el texto plano original.
+- Localización automática de líneas en la página mediante un segmentador separado.
+- Ejecución en CPU (aproximadamente medio segundo por línea) y uso de GPU cuando está disponible.
+- No soporta tool calling, agentes ni razonamiento multi-paso por sí mismo; esas funciones recaen en el LLM externo del pipeline.
+- Capacidad monolingüe: solo inglés.
 
 ## Casos de uso
 
-- Digitalizacion de archivos historicos en taquigrafia Gregg: el modelo transcribe paginas escaneadas a Grascii y la etapa de diccionario mas LLM reconstruye el ingles, lo que permite convertir fondos documentales taquigrafiados en texto consultable.
-- Procesamiento por lotes de libros de taquigrafia: la CLI (`python -m topaz --with-prompt -o out/ *.jpg`) permite procesar directorios completos de imagenes y generar transcripciones junto al prompt para el LLM, adecuado para proyectos de preservacion digital.
-- Indexacion y busqueda en archivos: al obtener texto en ingles a partir de las paginas, se puede alimentar un motor de busqueda o un sistema RAG sobre documentacion taquigrafiada que antes era inaccesible.
-- Evaluacion y docencia de taquigrafia: el modelo puede transcribir los ejercicios de un alumno y compararlos con la solucion esperada; el stroke error por parrafo sirve como metrica objetiva de correccion.
-- Investigacion en OCR de escrituras no convencionales: el diseno de predecir una representacion intermedia (Grascii) en lugar del texto final es un patron reutilizable para otros sistemas de escritura con fonetica no latina.
-- Apoyo a transcriptores humanos: la representacion intermedia con candidatos del diccionario y la prediccion del LLM actuan como borrador que un transcriptor puede revisar y corregir, reduciendo el tiempo frente a la transcripcion manual.
-- Generacion de conjuntos de datos para taquigrafia: las transcripciones Grascii y las alineaciones con el diccionario pueden usarse para construir corpus etiquetados de taquigrafia Gregg.
-- Experimentacion con modelos CTC pequenos en produccion: con 61 M de parametros y ejecucion en CPU a ~0,5 s por linea, es viable integrarlo en servicios con recursos limitados o en pipelines por lotes sin GPU.
+- Digitalización de archivos personales en taquigrafía Gregg: escanear cuadernos o diarios y obtener Grascii más una representación intermedia que un LLM convierte en inglés legible, sin necesidad de un taquígrafo humano.
+- Procesamiento de fondos documentales históricos: instituciones con colecciones escritas en Gregg pueden aplicar el pipeline por lotes, con el segmentador localizando líneas en cada página escaneada.
+- Transcripción asistida en investigación periodística: periodistas que aún toman notas en Gregg pueden fotografiar la página y pasar la salida intermedia a un LLM para obtener un borrador de texto.
+- Herramienta de accesibilidad para personas mayores que escriben en taquigrafía: una aplicación móvil o de escritorio podría ejecutar el modelo en CPU (medio segundo por línea) y mostrar el texto en inglés.
+- Pipeline educativo para estudiantes de taquigrafía: comparar la transcripción del modelo con la del estudiante para detectar errores de trazo, usando la tasa de error por trazo como métrica objetiva.
+- Integración en flujos de digitalización con LLM: dado que el modelo genera directamente el prompt para el LLM, se puede encadenar con una API de un modelo de frontera para automatizar la conversión final sin intervención manual.
+- Archivística y preservación digital: convertir documentos en Gregg a texto indexable para motores de búsqueda, aprovechando que la lectura línea a línea evita dependencias entre líneas de la misma página.
 
 ## Benchmarks y rendimiento
 
-Unicos datos publicados en la informacion disponible, sobre los ejercicios de "Gregg Shorthand Functional Method Part Two" de Louis A. Leslie. El stroke error es la distancia de edicion sobre tokens de trazo dividida por la longitud de referencia, puntuada por parrafo; el outline error aplica la misma medida sobre contornos completos.
+Resultados publicados en la model card sobre "Gregg Shorthand Functional Method Part Two" (conjunto corregido):
 
-| Datos | Stroke error | Outline error |
-|---|---|---|
-| Functional Method Part Two, mitad de validacion | 26,8 % | 46,3 % |
-| Functional Method Part Two, mitad de test | 30,4 % | 54,0 % |
+| Datos (conjunto corregido) | Error de trazo | Error de silueta | Paso 52.000 trazo | Paso 52.000 silueta | Paso 48.100 trazo | Paso 48.100 silueta |
+|---|---|---|---|---|---|---|
+| Functional Method Part Two, mitad de validación | 9,4% | 23,7% | 10,8% | 27,2% | 12,0% | 29,0% |
+| Functional Method Part Two, mitad de test | 15,8% | 31,3% | 18,1% | 36,2% | 19,4% | 38,6% |
 
-Checkpoint publicado: paso de entrenamiento 48.100. El autor senala que el stroke error es una metrica mas estricta que un word error rate: un circulo vocalico omitido cuenta como error aunque la palabra siga siendo evidente. No se han publicado comparaciones numericas con otros modelos de taquigrafia en la informacion disponible.
+El checkpoint publicado es el paso 92.000. La precisión de trazo reportada en la evaluación principal es del 84,2%. El error de trazo es mucho más estricto que un word error rate: una vocal circular omitida cuenta como error aunque la palabra siga siendo obvia.
 
 ## Requisitos de hardware
 
-- Los pesos del reconocedor estan en fp32; con 61,2 M de parametros el conjunto ronda los 245 MB, y el repositorio completo ocupa 0,3 GB.
-- VRAM estimada para inferencia: por debajo de 1 GB (estimacion a partir del tamano de los pesos y las activaciones de una imagen de linea), por lo que cabe en practicamente cualquier GPU de consumo con al menos 4 GB, e incluso en GPU integradas.
-- GPU recomendadas: no se especifica ninguna en la model card; el modelo usa GPU si esta disponible. Dado el tamano, no requiere A100 ni H100: una GTX 1060, RTX 3060 o superior es mas que suficiente.
-- CPU: funciona sin GPU, con un tiempo de aproximadamente medio segundo por linea segun el autor.
-- Opciones de despliegue: el repositorio incluye su propio codigo de inferencia en `topaz/` y se ejecuta con `python -m topaz page.png`, `python -m topaz --lines line.png`, `python -m topaz --grascii page.png` o `python -m topaz --with-prompt -o out/ *.jpg`, tras `pip install -r requirements.txt`. Tambien se puede usar desde Python con `Topaz.from_pretrained(".")` y los metodos `transcribe()`, `.grascii`, `.intermediate()` y `.llm_prompt()`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, ya que el formato de pesos y la tarea no son los habituales de esas herramientas.
-- Latencia y throughput: solo se publica el dato de CPU (~0,5 s por linea). No hay cifras de throughput en GPU ni de procesamiento por pagina completa.
+- Pesos en fp32 de 61,2 millones de parámetros: el archivo `model.safetensors` ocupa aproximadamente 0,25 GB; el repositorio completo (con segmentador, vocabulario y diccionario) son 0,7 GB.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño en fp32, cabría en cualquier GPU consumer con al menos 1-2 GB libres, aunque no se documenta el pico real.
+- GPU recomendadas: no disponible; el modelo funciona en CPU y usa GPU cuando está disponible.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: paquete Python propio (`python -m topaz` o `Topaz.from_pretrained`), con PyTorch como librería. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: aproximadamente medio segundo por línea en CPU; no se publica throughput en GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de reconocimiento de taquigrafia Gregg, ni con OCR genericos tipo TrOCR, ni datos de parametros, contexto, licencia o disponibilidad de alternativas. El autor solo afirma que, segun su conocimiento, es el mejor modelo para Gregg Anniversary Shorthand en octubre de 2026, sin aportar comparaciones numericas con terceros.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| topaz-gregg-shorthand-61m | 61,2 M | no disponible (línea a línea) | OCR de taquigrafía Gregg a Grascii | MIT | Hugging Face |
+| topaz-gregg-shorthand-117m | no disponible | no disponible (línea a línea) | OCR de taquigrafía Gregg a Grascii | no disponible | Hugging Face |
+| OCR genéricos (p. ej. TrOCR, Tesseract) | variable | variable | OCR de texto impreso o manuscrito convencional | variable | amplia |
+
+No se dispone de datos de benchmarks comparativos con modelos de OCR genéricos en la información proporcionada, ya que estos no están entrenados para taquigrafía Gregg y no son directamente comparables.
 
 ## Limitaciones y advertencias
 
-- El modelo no produce texto ingles: su salida es Grascii y requiere una etapa externa (diccionario + LLM instruction-tuned) para obtener la transcripcion final, lo que anade dependencia de un segundo sistema y de su propio prompt.
-- El outline error es elevado (46,3 % en validacion y 54,0 % en test), lo que indica que muchos contornos completos no se reconocen correctamente. El stroke error del 30,4 % en test tampoco es bajo.
-- Los errores de transcripcion se propagan al diccionario y al LLM; la model card reconoce que el LLM debe "adivinar" a partir del contexto, lo que introduce riesgo de alucinacion en la fase final de reconstruccion del ingles.
-- Especifico de Gregg Anniversary Shorthand: no cubre otras variantes de Gregg (como Diamond Jubilee o Simplified) ni otros sistemas de taquigrafia.
-- Idioma unico: ingles. No se documenta soporte multilingue.
-- Procesamiento linea a linea sin contexto de pagina, lo que puede degradar la coherencia en documentos con dependencias entre lineas.
-- Modelo muy reciente y con escasa validacion externa: 0 descargas y 0 likes en el momento de la ficha. Toda la evaluacion publicada proviene del propio autor.
-- El diccionario se basa en fuentes historicas (diccionario Anniversary de 1930, libro de frases de 1924), lo que puede introducir sesgos hacia vocabulario y ortografia de esa epoca.
-- Parte de la model card esta marcada como generada por IA y aparece truncada en la informacion disponible; conviene verificar detalles tecnicos directamente en el repositorio antes de usarlo en produccion.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, sujeto a mantener el aviso de copyright y la licencia.
-- Se desconoce la composicion exacta del dataset de entrenamiento y si se aplicaron tecnicas de alineacion (RLHF, DPO) o filtrado de sesgos.
+- Solo reconoce taquigrafía Gregg Anniversary; no sirve para otras variantes de Gregg ni para taquigrafía Pitman u otros sistemas.
+- El modelo no produce inglés directamente: requiere un LLM instruido externo para la conversión final, lo que añade una dependencia y un coste adicional en producción.
+- La tasa de error de silueta en test es del 31,3%, considerablemente alta; la calidad final depende en buena medida de la capacidad del LLM para desambiguar a partir de contexto.
+- El error de trazo es estricto y puede penalizar omisiones de vocales circulares que no impiden la lectura.
+- Modelo monolingüe (inglés); no hay soporte multilingüe documentado.
+- Riesgo de alucinación en la etapa LLM: el modelo de lenguaje puede inventar palabras plausibles cuando la transcripción Grascii es ambigua o errónea.
+- El conjunto de evaluación original se perdió y fue reconstruido; las puntuaciones de versiones anteriores no son directamente comparables con las actuales.
+- No se documentan sesgos específicos, pero al entrenarse sobre un único manual de taquigrafía, la generalización a otras manos, estilos o calidades de escaneo es incierta.
+- Licencia MIT: permite uso comercial, pero conviene verificar las licencias del LLM externo que se use en el pipeline.
+- El modelo lee línea a línea sin contexto entre líneas, lo que puede afectar a la desambiguación en pasajes con dependencias entre líneas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/amongglue/topaz-gregg-shorthand-61m
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios adicionales ni demos mas alla de las capturas de pantalla incluidas en la propia model card.
+- Modelo en Hugging Face: https://huggingface.co/amongglue/topaz-gregg-shorthand-61m
+- Modelo mayor Topaz-117M: https://huggingface.co/amongglue/topaz-gregg-shorthand-117m

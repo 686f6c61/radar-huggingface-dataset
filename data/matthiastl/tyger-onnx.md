@@ -2,115 +2,104 @@
 
 ## Resumen
 
-TYGER es un modelo de *turn-taking* (gestión de turnos de palabra) para agentes de voz, desarrollado por NineNineSix. Su función no es transcribir ni generar lenguaje, sino escuchar simultáneamente al interlocutor y a la reproducción del propio agente para decidir tres cosas: cuándo el usuario ha terminado de hablar (endpoint), cuándo está interrumpiendo (barge-in) y cuándo encaja un asentimiento tipo "mm-hm" (backchannel). El repositorio `matthiastl/tyger-onnx` es una conversión no oficial a ONNX de 8 bits de la parte decisoria del modelo original, publicada por un tercero y no avalada por NineNineSix ni por NVIDIA.
+TYGER es el modelo de turn-taking de NineNineSix para agentes de voz: escucha simultáneamente al interlocutor y a la reproducción del propio agente, y decide cuándo el usuario ha terminado de hablar (endpoint), cuándo está interrumpiendo (barge-in) y cuándo encaja un "mm-hm" (backchannel). El modelo original se distribuye como un fichero PyTorch de 2,6 GB en fp32 que requiere GPU. Este repositorio, `matthiastl/tyger-onnx`, es una conversión no oficial a ONNX de 8 bits del subconjunto que toma esas decisiones, ejecutable con ONNX Runtime y numpy sobre CPU.
 
-El modelo original se distribuye como un único fichero PyTorch fp32 de 2,6 GB y se ejecuta en GPU mediante el motor `tyger-s2s`. Esta conversión reduce el peso a 442 MB (386 MB del codificador Nemotron truncado en la capa 15 más 56 MB del *turn-taker*), elimina la dependencia de PyTorch y permite inferencia en CPU con ONNX Runtime y numpy. Según el autor, reproduce las mismas decisiones que el original en al menos el 99,6 % de las tramas de 80 ms sobre 28 llamadas telefónicas grabadas.
+La conversión conserva únicamente las 15 primeras capas del encoder Nemotron (de 24) que consume el turn-taker, más el propio turn-taker (una GRU de 3 capas y anchura 768). El resultado son dos ficheros ONNX —`l15.int8.onnx` de 386 MB y `turn_taker.onnx` de 56 MB— que reproducen las decisiones del original en al menos el 99,6 % de las tramas de 80 ms sobre una muestra de 28 llamadas telefónicas de CallHome English.
 
-La relevancia práctica es doble: abarata el despliegue de agentes de voz full-duplex en hardware sin GPU y separa la detección de turnos de la transcripción, de modo que el desarrollador puede emparejar esta pieza con cualquier motor ASR. La contrapartida es que aquí no hay reconocimiento de voz: solo se incluyen las 15 primeras capas del codificador, no las 24 completas ni el decodificador.
+Es relevante ahora porque permite integrar detección de turno full-duplex en agentes de voz desplegados en infraestructura sin GPU, con un consumo de memoria inferior a 0,5 GB y latencias por debajo de los 120 ms por salto de 320 ms en CPU de escritorio. El modelo no transcribe: solo clasifica el estado de la conversación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador Nemotron truncado en la capa 15 (log-mels a representaciones de 1024 dimensiones) + turn-taker GRU de 3 capas y anchura 768 |
+| Arquitectura | Encoder Nemotron truncado a 15 capas + turn-taker GRU de 3 capas (anchura 768) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana deslizante de 8 s de audio por flujo, reencodeada cada 320 ms |
-| Tipos de cuantizacion | int8 para `l15.int8.onnx`; fp32 para `turn_taker.onnx` |
-| Idiomas soportados | en |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | ONNX (`l15.int8.onnx`, `turn_taker.onnx`) + `mel_filters.npy` |
+| Longitud de contexto | ventana deslizante de 8 s de audio por flujo, re-codificada cada 320 ms |
+| Tipos de cuantizacion | int8 (encoder, `l15.int8.onnx`); fp32 (turn-taker, `turn_taker.onnx`) |
+| Idiomas soportados | inglés (en) |
+| Licencia | OpenMDW-1.1 |
+| Formato de pesos | ONNX (`.onnx`) + `mel_filters.npy`; runtime Python en numpy |
 
 ## Arquitectura y entrenamiento
 
-La pieza pesada es un codificador de tipo transformer (Nemotron) del que solo se conservan las 15 primeras capas de 24; recibe log-mels de 128 bandas y emite una representación de 1024 dimensiones por cada trama de 80 ms (submuestreo de factor 8 respecto a la resolución temporal de entrada). Sobre esa secuencia opera el *turn-taker*: una GRU de 3 capas y anchura 768 que, en cada llamada, consume una trama de 80 ms y produce las probabilidades de las cuatro clases de estado de turno. El runtime reencodea los últimos 8 s de cada flujo (usuario y reproducción del agente) cada 320 ms y pasa las 4 tramas más recientes de la capa 15 a la GRU.
+El pipeline replica el motor de `tyger-s2s`: cada 320 ms se toman 5.120 muestras nuevas de audio a 16 kHz mono de dos flujos independientes (voz del usuario y reproducción del agente), se calculan log-mels con el filtro mel de Nemotron (`mel_filters.npy`) y se re-codifican los últimos 8 s de cada flujo. El encoder truncado produce una salida `[1, frames/8, 1024]` a una trama por 80 ms; las 4 tramas más recientes de la capa 15 alimentan la GRU turn-taker, que emite probabilidades por trama para endpoint, barge-in y backchannel. Las reglas de turno y los umbrales por defecto (endpoint 0,91; barge-in 0,5; backchannel 0,4) provienen de `vendor/tyger_s2s/`, sin modificar, con licencia Apache-2.0.
 
-No se dispone de información sobre el dataset de entrenamiento del modelo original (número de tokens, composición, uso de RLHF o DPO) en la información proporcionada. La innovación destacable de esta conversión es de ingeniería: cuantización int8 del codificador, extracción del subconjunto mínimo de capas necesario para la decisión, reimplementación del preprocesado mel en numpy y reutilización sin cambios de las reglas de turno de `tyger-s2s` (licencia Apache-2.0, en `vendor/tyger_s2s/`). Los umbrales por defecto son 0,91 para endpoint, 0,5 para barge-in y 0,4 para backchannel, y son configurables por argumento de constructor.
+No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del corpus, uso de RLHF/DPO). La model card indica que la calidad de las decisiones de TYGER se mide en la ficha del modelo original, no en esta conversión. La validación de esta versión se hizo contra el original (fp32 PyTorch con transformers 5.23), no contra la verdad de referencia, sobre 28 llamadas de CallHome English: 56 minutos y 42.000 tramas en modo escucha, y 14 minutos y 10.416 tramas en modo habla con solapamiento de voces.
 
 ## Capacidades
 
-- Detección de fin de turno (ENDPOINT) con probabilidad por trama y evento agregado que incluye el audio del turno.
-- Detección de interrupción (BARGE) mientras el agente está hablando, con modo `speaking` para procesar solapamiento de voces.
-- Detección de retroalimentación (BACKCHANNEL): identifica momentos donde encaja un asentimiento breve.
-- Salida de estado de turno por trama (la más probable de 4 clases) además de las probabilidades crudas cada 80 ms.
-- Procesamiento full-duplex: consume simultáneamente el hop del usuario y el de la reproducción del agente (5.120 muestras a 16 kHz mono float32 por hop de 320 ms).
-- Umbrales ajustables en tiempo de construcción (`ep_thr`, y análogos para barge-in y backchannel).
-- No incluye reconocimiento de voz, generación de texto, tool calling, agentes ni capacidades multimodales más allá del audio de entrada.
+- Clasificación de estado de turno full-duplex a resolución de 80 ms sobre dos flujos de audio simultáneos.
+- Detección de fin de turno (endpoint) con umbral configurable, por defecto 0,91.
+- Detección de barge-in (interrupción del usuario mientras el agente habla) con umbral por defecto 0,5.
+- Detección de backchannel ("mm-hm") con umbral por defecto 0,4.
+- Emisión de eventos `ENDPOINT`, `BARGE`, `BACKCHANNEL` y `FRAME` con probabilidades por trama.
+- Gestión de estado por conversación: una instancia `Tyger` por cada conversación.
+- No incluye reconocimiento de voz: la transcripción del audio de cada evento `ENDPOINT` debe hacerse con un ASR externo.
+- Solo inglés.
 
 ## Casos de uso
 
-- Agente de voz telefónico en CPU: integrar `Tyger.process` en el bucle de un conmutador o PBX software para cerrar el turno del usuario y lanzar la transcripción con cualquier ASR externo, sin necesidad de GPU en el servidor.
-- Interrupción natural en asistentes conversacionales: usar los eventos BARGE para detener la síntesis de voz del agente en curso cuando el usuario empieza a hablar, con umbral ajustable para equilibrar falsos positivos y latencia de corte.
-- Retroalimentación conversacional: emitir sonidos de asentimiento o respuestas breves cuando se dispara BACKCHANNEL, mejorando la percepción de escucha activa en IVR y bots de atención.
-- Despliegue en dispositivos de borde: los 442 MB en int8 y la dependencia exclusiva de ONNX Runtime y numpy permiten ejecutarlo en mini-PC, portátiles o servidores sin acelerador, con un coste por conversación bajo.
-- Segmentación previa a ASR por lotes: procesar grabaciones de call center para trocear cada intervención en eventos ENDPOINT y enviar solo esos segmentos al transcriptor, reduciendo coste de ASR y mejorando la diarización.
-- Evaluación y monitorización de calidad: registrar las probabilidades por trama de conversaciones reales para medir tasa de solapamiento, latencia de respuesta del agente y frecuencia de interrupciones como métricas de producto.
-- Pruebas de regresión de agentes de voz: al ser determinista y ligero, sirve como componente fijo en pipelines de CI que validan cambios en el resto del stack conversacional.
+- Agentes de voz en atención al cliente sobre CPU: el modelo decide cuándo el cliente ha terminado de hablar para disparar la respuesta del agente, sin necesidad de GPU en el servidor de turn-taking, con menos de 0,5 GB de memoria.
+- Telefonía IP y centralitas virtuales: integración en el pipeline de audio de una llamada SIP para emitir eventos de endpoint y barge-in en tiempo real, dado que trabaja con tramas de 80 ms y saltos de 320 ms.
+- Interrupción natural del agente (barge-in): al detectar que el usuario empieza a hablar mientras el agente reproduce audio, el sistema puede detener la reproducción en el siguiente salto de 320 ms en lugar de esperar al final del mensaje.
+- Conversacionalidad con backchannel: emitir "mm-hm" o asentimientos en los puntos donde el modelo lo considera adecuado, mejorando la sensación de escucha activa sin interrumpir al usuario.
+- Despliegue en edge o en contenedores sin GPU: con ONNX Runtime y numpy como únicas dependencias, el modelo cabe en entornos con CPU compartida; para iPhone existe la conversión CoreML separada.
+- Transcripción por turnos en pipelines híbridos: usar los eventos `ENDPOINT` para segmentar el audio del usuario y enviar cada segmento a un ASR externo, reduciendo el número de peticiones al motor de reconocimiento.
+- Evaluación y monitorización de calidad de agentes: registrar las probabilidades por trama (`FRAME`) para analizar solapamientos, latencias de respuesta y falsos cortes en conversaciones reales.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados comparan esta conversión con el original (TYGER fp32 en PyTorch con transformers 5.23) sobre 28 llamadas de CallHome English, con una regla de aceptación fijada antes de ver resultados.
-
-Discrepancia trama a trama (turn-taker libre):
+La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K); el modelo es de clasificación de audio y la validación se centra en la equivalencia con el original. Datos de equivalencia sobre 28 llamadas de CallHome English:
 
 | Decision | Tramas que difieren | Sobre las tramas donde alguna dispara |
 |---|---:|---:|
-| Endpoint (p >= 0,91), escucha | 0,06 % | 5,2 % |
-| Backchannel (p >= 0,40), escucha | 0,34 % | 3,1 % |
-| Backchannel (p >= 0,80), escucha | 0,01 % | 10,5 % |
-| Barge-in (p >= 0,50), habla | 0,18 % | 5,1 % |
-| Barge-in (p >= 0,93), habla | 0,03 % | 15,0 % |
-| Estado de turno (el más probable de 4), escucha | 0,00 % | — |
-| Estado de turno (el más probable de 4), habla | 0,23 % | — |
+| Endpoint (p ≥ 0,91), escucha | 0,06 % | 5,2 % |
+| Backchannel (p ≥ 0,40), escucha | 0,34 % | 3,1 % |
+| Backchannel (p ≥ 0,80), escucha | 0,01 % | 10,5 % |
+| Barge-in (p ≥ 0,50), habla | 0,18 % | 5,1 % |
+| Barge-in (p ≥ 0,93), habla | 0,03 % | 15,0 % |
+| Estado de turno (más probable de 4), escucha | 0,00 % | — |
+| Estado de turno (más probable de 4), habla | 0,23 % | — |
 
-Eventos con las reglas de turno de `tyger-s2s` y umbrales por defecto (coincidencia dentro de una trama, 80 ms):
+En eventos con las reglas de `tyger-s2s` y umbrales por defecto, 85 de los 91 eventos de fin de turno del original caen en la misma trama (dentro de 80 ms); los 6 restantes también se disparan, con desviaciones de 160 a 400 ms.
 
-| Evento | Original | Esta version | Coincidentes |
-|---|---:|---:|---:|
-| ENDPOINT | 91 | 94 | 85 (93,4 %) |
-
-El autor indica además que 85 de los 91 eventos de fin de turno del original caen en la misma trama, y los 6 restantes también se emiten con un desfase de 160 a 400 ms. No se han publicado resultados de benchmarks de calidad absoluta (precisión frente a verdad humana) en la información disponible; esos datos remiten a la model card del modelo original.
-
-Latencia medida en un Apple M4 Max, por hop de 320 ms (p90):
-
-| Entorno | 1 hilo | 4 hilos |
-|---|---:|---:|
-| TYGER original (PyTorch fp32) | 272 ms | 678 ms |
-| Esta version (ONNX int8) | 271 ms | 118 ms |
+Rendimiento medido en un Apple M4 Max, por salto de 320 ms (p90): 271 ms en 1 hilo y 118 ms en 4 hilos, frente a 272 ms y 678 ms del original. En la CPU de un iPhone 17 Pro el modelo se queda por detrás en ambas ejecuciones de 10 minutos.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el conjunto de ficheros ocupa 442 MB en disco y el consumo de memoria en ejecución es del orden de cientos de MB, sin dato exacto publicado.
-- GPU recomendadas: no aplica; el objetivo del repositorio es CPU. El original en fp32 requiere GPU para cumplir tiempo real según el motor `tyger-s2s`.
-- Cabe en cualquier CPU moderna x86-64 o ARM; el autor solo ha medido un Apple M4 Max.
-- Despliegue: ONNX Runtime (ejecución CPU) más numpy; se importa `tyger_onnx.py` desde la carpeta descargada con `huggingface_hub`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Throughput y latencia: 271 ms por hop de 320 ms en 1 hilo y 118 ms en 4 hilos (p90, M4 Max), es decir, margen de tiempo real en ambos casos, mucho mayor con paralelismo. Con 4 hilos la conversión es unas 5,7 veces más rápida que el original en el mismo hardware.
-- Una instancia de `Tyger` por conversación; el estado se mantiene en el objeto.
+- VRAM: no aplica; es una conversión para CPU. Memoria en RAM estimada por debajo de 0,5 GB para los pesos (386 MB + 56 MB) más el estado de la ventana de 8 s.
+- GPU recomendadas: no disponibles en la información; el modelo está pensado para CPU con ONNX Runtime.
+- GPU de consumo: no aplica; no se documenta ejecución en GPU para esta conversión.
+- Despliegue: ONNX Runtime + numpy. Dependencias mínimas (`numpy`, `onnxruntime`); no requiere PyTorch ni transformers.
+- Latencia: 271 ms por salto de 320 ms en 1 hilo y 118 ms en 4 hilos en Apple M4 Max (p90). No se garantiza tiempo real en CPU de iPhone 17 Pro.
+- Alternativa móvil: `matthiastl/tyger-coreml` para iPhone.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Ejecucion | Licencia | Disponibilidad |
+| Modelo | Formato y tamaño | Ejecución | Turn-taking | Transcripción | Licencia |
 |---|---|---|---|---|---|
-| matthiastl/tyger-onnx (esta ficha) | no disponible (442 MB int8+fp32) | ventana de 8 s por flujo, hop 320 ms | CPU, ONNX Runtime | openmdw-1.1 | Hugging Face |
-| nineninesix/tyger (original) | no disponible (2,6 GB fp32) | ventana de 8 s por flujo, hop 320 ms | GPU, PyTorch + transformers >= 5.13 | openmdw-1.1 | Hugging Face |
-| tyger-s2s (motor completo) | incluye Nemotron de 24 capas y decodificador | no disponible | GPU | Apache-2.0 (reglas de turno) | GitHub |
+| `matthiastl/tyger-onnx` (este) | ONNX int8, 442 MB | CPU, ONNX Runtime + numpy | Sí, equivalencia ≥ 99,6 % con el original | No | OpenMDW-1.1 |
+| `nineninesix/tyger` (original) | safetensors fp32, 2,6 GB | GPU (PyTorch, transformers ≥ 5.13) | Sí | Sí (Nemotron completo, 24 capas + decoder) | no disponible en la información |
+| `matthiastl/tyger-coreml` | CoreML | CPU de iPhone | Sí (conversión del mismo subconjunto) | No | no disponible en la información |
 
-No se dispone de información sobre otros modelos comparables de detección de turnos en la documentación proporcionada.
+No se dispone de datos sobre otros modelos de turn-taking comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No transcribe: solo contiene las 15 primeras capas de Nemotron; la transcripción debe hacerse con un ASR externo sobre el audio de cada evento ENDPOINT.
-- La validación es de equivalencia frente al original, no frente a la verdad humana; la calidad absoluta de las decisiones debe consultarse en la model card de TYGER.
-- Solo inglés (`en`); no se documenta soporte multilingüe.
-- La medición de velocidad procede de un único equipo (Apple M4 Max); el rendimiento en otras CPU puede diferir sustancialmente.
-- Conversión no oficial: no está hecha ni respaldada por NineNineSix ni por NVIDIA; posibles errores de conversión no cubiertos por la validación publicada.
-- Licencia OpenMDW-1.1: conviene revisar `LICENSE.md` y `NOTICE.md` antes de uso comercial, junto con las condiciones del modelo base.
-- Riesgo de falsos positivos y negativos en los tres detectores; los umbrales por defecto están pensados para el motor `tyger-s2s` y pueden requerir ajuste según el dominio (telefonía, VoIP, micrófono de sala).
-- Dependencia de la calidad del audio: la validación se hizo con llamadas de CallHome, con ambos interlocutores en un solo canal; otros canales o ruidos pueden degradar las decisiones.
-- No se han publicado datos de sesgo en la información disponible.
+- Conversión no oficial: no está hecha ni respaldada por NineNineSix ni por NVIDIA.
+- No transcribe: solo contiene las 15 primeras capas del encoder; la transcripción debe hacerse con un ASR externo sobre el audio de cada evento `ENDPOINT`.
+- Solo inglés; no se documenta soporte multilingüe.
+- La validación es de equivalencia con el original, no de calidad absoluta: mide cuánto se parece al modelo de referencia, no si las decisiones son correctas en términos absolutos.
+- Desviaciones en eventos: 6 de los 91 eventos de fin de turno se disparan con 160 a 400 ms de diferencia respecto al original.
+- Rendimiento insuficiente en CPU de iPhone 17 Pro según la propia model card; para iOS se recomienda la conversión CoreML.
+- Licencia OpenMDW-1.1: conviene revisar `LICENSE.md` y `NOTICE.md` antes de uso comercial, ya que se trata de un modelo derivado con componentes de terceros (reglas de `tyger-s2s` bajo Apache-2.0).
+- Riesgo de falsos positivos o negativos en endpoint y barge-in según el umbral elegido; los umbrales son configurables y deben ajustarse al dominio de despliegue.
+- No se publican datos de sesgo, robustez ante ruido o acentos distintos del corpus de validación (CallHome English).
 
 ## Enlaces
 
-- Repositorio de esta conversión: https://huggingface.co/matthiastl/tyger-onnx
+- Repositorio Hugging Face: https://huggingface.co/matthiastl/tyger-onnx
 - Modelo base: https://huggingface.co/nineninesix/tyger
-- Motor de referencia: https://github.com/nineninesix-ai/tyger-s2s
+- Conversión CoreML para iPhone: https://huggingface.co/matthiastl/tyger-coreml
+- Repositorio tyger-s2s: https://github.com/nineninesix-ai/tyger-s2s

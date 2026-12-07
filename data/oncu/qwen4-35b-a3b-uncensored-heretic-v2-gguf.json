@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "oncu/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF",
+  "slug": "oncu-qwen4-35b-a3b-uncensored-heretic-v2-gguf",
+  "author": "oncu",
+  "url": "https://huggingface.co/oncu/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF",
+  "created_at": "2026-12-07T18:02:38.000Z",
+  "updated_at": "2026-12-07T19:14:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en",
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "image-text-to-text",
+    "en",
+    "ja",
+    "base_model:OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2",
+    "base_model:quantized:OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 446571248,
+  "parameters_human": "446.6M",
+  "storage_bytes": 899283136,
+  "storage_human": "899 MB",
+  "context_length": null,
+  "base_model": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

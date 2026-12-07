@@ -2,109 +2,99 @@
 
 ## Resumen
 
-Fiszka 0.3 es una red neuronal pequeña de clasificación multietiqueta de temas de inteligencia artificial, desarrollada por el laboratorio unipersonal aipoc-lab (Creative AI Driven PM). El modelo recibe el título y el resumen de un artículo científico o una noticia sobre IA y devuelve entre cero y tres temas principales de un conjunto cerrado de 17 categorías (modelos de lenguaje, agentes, seguridad, robótica, negocio, política y regulación, entre otros). No es un modelo generativo: es una cabeza de clasificación construida sobre los embeddings de EmbeddingGemma 2.
+Fiszka 0.3 es una red neuronal de clasificación multi-etiqueta de temas de inteligencia artificial, desarrollada por aipoc-lab (Creative AI Driven PM), un laboratorio unipersonal. El modelo recibe el título y el abstract de un artículo de arXiv o una noticia sobre IA y devuelve entre cero y tres temas principales de un total de 17 categorías (modelos de lenguaje, agentes, seguridad, robótica, negocio, política y regulación, entre otros). No es un modelo generativo: es una cabeza de clasificación que opera sobre los embeddings de 768 dimensiones producidos por EmbeddingGemma 2 (270M).
 
-Técnicamente, Fiszka es una red de 252.194 pesos que opera sobre vectores de 768 dimensiones producidos por EmbeddingGemma 2 (270 millones de parámetros). La red en sí se ejecuta en microsegundos en CPU; el coste computacional dominante es el cálculo del embedding. La arquitectura combina una torre MLP (768 → 256 → 128 → 64 → 17 con ReLU) con una ruta lineal directa 768 → 17, y aplica una sigmoide por tema con umbral de decisión de 0,5 y un máximo de tres etiquetas por texto.
+Su relevancia radica en su tamaño extremo y su eficiencia: la red tiene solo 252.194 pesos y requiere únicamente numpy y la biblioteca estándar de Python para inferir, con un coste de microsegundos por texto en CPU una vez calculado el embedding. El modelo se publica con licencia Apache 2.0, con el dataset de entrenamiento completo disponible y con un script que reproduce los pesos de forma exacta. Desde el 7 de noviembre de 2026 etiqueta todos los textos nuevos del pipeline del laboratorio.
 
-Su relevancia radica en que es un ejemplo reproducible de destilación de etiquetas desde modelos docentes abiertos (DeepSeek V4.1 Flash 1017 y NVIDIA Nemotron 3.5 Lightning) hacia un clasificador minúsculo, con dataset de entrenamiento público, script de entrenamiento reproducible y licencia Apache 2.0. El autor reporta que el modelo iguala el F1 de sus propios docentes en el conjunto de evaluación, lo que sugiere que el cuello de botella es la calidad de las etiquetas y no el tamaño de la red.
+La arquitectura es un perceptrón multicapa (768 → 256 → 128 → 64 → 17) con activaciones ReLU y una ruta lineal directa de 768 → 17, con salida sigmoide por tema. Está entrenado sobre 9.968 textos recogidos entre agosto y octubre de 2026, con etiquetas generadas por dos modelos docentes de pesos abiertos y consenso estricto entre ambos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MLP sobre embeddings de EmbeddingGemma 2 (768 → 256 → 128 → 64 → 17 con ReLU, más ruta lineal directa 768 → 17; sigmoide por etiqueta) |
-| Parámetros totales | 252.194 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como ventana de tokens; el texto de entrada se trunca a los primeros 4.000 caracteres |
-| Tipos de cuantización | no disponible (pesos en safetensors, presumiblemente fp32/fp16; el autor no documenta cuantizaciones) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | MLP sobre embeddings (768 → 256 → 128 → 64 → 17, ReLU) con ruta lineal directa 768 → 17 y salida sigmoide |
+| Parametros totales | 252.194 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como ventana del modelo; el texto de entrada se trunca a los primeros 4.000 caracteres tras el título |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; la inferencia de referencia es en numpy) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (disposición `torch.nn.Linear`, `out_features × in_features`) |
+| Formato de pesos | safetensors (disposicion `out_features × in_features`, compatible con `torch.nn.Linear`); script de inferencia en Python puro |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red feed-forward de cuatro capas sobre vectores de 768 dimensiones generados por EmbeddingGemma 2. La torre oculta (768 → 256 → 128 → 64 → 17) usa activación ReLU, y se añade una conexión lineal directa de 768 a 17 que actúa como una regresión logística interna que las capas ocultas corrigen. La salida es una probabilidad independiente por tema mediante sigmoide; se seleccionan los temas con probabilidad ≥ 0,5, limitados a los tres más confiados. El preprocesado elimina la cabecera de anuncio de arXiv y el HTML, construye la entrada como `title: {title} | text: {primeros 4.000 caracteres}` y descarta textos de menos de 200 caracteres.
+Fiszka 0.3 no es un transformer: es una red feed-forward pequeña que consume vectores de 768 dimensiones generados por EmbeddingGemma 2 (etiqueta `embeddinggemma-2:270m` en Ollama). La red tiene cuatro capas ocultas con ReLU (768 → 256 → 128 → 64 → 17) más una conexión lineal directa de 768 a 17 que actúa como regresión logística interna, corregida por las capas ocultas. La salida aplica una sigmoide independiente por cada uno de los 17 temas, lo que permite clasificación multi-etiqueta. La decisión final selecciona los temas con probabilidad ≥ 0,5, con un máximo de los tres más confiables. El preprocesado elimina la cabecera de anuncio de arXiv y el HTML, y construye la entrada como `title: {title} | text: {primeros 4.000 caracteres}`; los textos de menos de 200 caracteres no reciben temas.
 
-El entrenamiento usó 9.968 textos recogidos entre agosto y octubre de 2026: 8.241 resúmenes de arXiv cs.AI y 1.727 entradas de blogs corporativos y noticias de IA. Las etiquetas provienen de dos modelos docentes abiertos, DeepSeek V4.1 Flash 1017 (licencia MIT) y NVIDIA Nemotron 3.5 Lightning (licencia OpenMDW 1.1); un tema solo se considera etiqueta si ambos docentes lo asignaron. Se emplearon pesos de clase para temas raros, y la parada temprana y el umbral se seleccionaron sobre el 20 % más reciente de los datos (1.994 textos). El dataset completo y el script `train.py` (numpy + PyTorch, CPU) son públicos y reproducen exactamente los pesos publicados. Una variante 0.4 con lectura directa de 5.000 palabras (337.211 pesos) no superó a la 0.3 de forma consistente y fue descartada.
+El entrenamiento usa 9.968 textos (8.241 abstracts de arXiv cs.AI y 1.727 posts de blogs de empresas de IA y noticias) recogidos entre agosto y octubre de 2026. Las etiquetas provienen de dos modelos docentes de pesos abiertos, DeepSeek V4.1 Flash 1017 (MIT) y NVIDIA Nemotron 3.5 Lightning (OpenMDW 1.1), y un tema solo se considera etiqueta cuando ambos lo asignan; no se usaron etiquetas de modelos cerrados. Se aplicaron pesos de clase para temas raros, y la parada temprana y el umbral se eligieron sobre el 20 % de datos más recientes (1.994 textos). El dataset completo es público y el script `train.py` (numpy + PyTorch, CPU) reproduce los pesos de forma exacta. Una variante 0.4 con lectura directa de 5.000 palabras (337.211 pesos) no superó a la 0.3 de forma consistente y fue descartada.
 
 ## Capacidades
 
-- Clasificación multietiqueta de temas de IA: asigna de cero a tres temas entre 17 posibles (`llm`, `ml`, `evaluation`, `agents`, `multimodal`, `security`, `reinforcement-learning`, `rag`, `robotics`, `hardware`, `tooling`, `healthcare`, `business`, `automation`, `policy`, `open-source`, `education`).
-- Salida de probabilidad por cada uno de los 17 temas, no solo la etiqueta elegida.
-- Procesamiento por lotes: acepta líneas JSON `{"title": ..., "text": ...}` por stdin y devuelve una línea JSON por texto.
-- Entrada alternativa mediante vectores precalculados de 768 dimensiones (`--vectors file.npy`), lo que permite omitir Ollama si ya se dispone de los embeddings.
-- Distinción entre tema principal y herramienta mencionada: un artículo que usa ChatGPT para corregir ensayos se etiqueta como `education`, no como `llm`.
-- Capacidades multilingües: no disponibles; el modelo está entrenado y evaluado únicamente en inglés.
-- No soporta tool calling, agentes, generación de texto, razonamiento multi-paso ni modalidades distintas de texto.
+- Clasificación multi-etiqueta de temas de IA en 17 categorías: modelos de lenguaje, machine learning, evaluación, agentes, multimodal, seguridad, aprendizaje por refuerzo, RAG y recuperación, robótica, hardware, tooling, sanidad, negocio, automatización, política y regulación, código abierto y educación.
+- Asignación de hasta tres temas por texto, solo cuando son el asunto principal y no una herramienta secundaria (un artículo que usa ChatGPT para corregir ensayos se etiqueta como `education`, no como `llm`).
+- Salida de probabilidad por cada uno de los 17 temas, además de la selección final, lo que permite umbrales personalizados.
+- Procesamiento por lotes mediante líneas JSON en stdin (`{"title": ..., "text": ...}`).
+- Aceptación de vectores precalculados de 768 dimensiones (`--vectors file.npy`), eliminando la dependencia de Ollama.
+- Inferencia en CPU con solo numpy y la biblioteca estándar de Python para la red; el coste dominante es el cálculo del embedding.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Etiquetado automático de resúmenes de arXiv: el modelo clasifica abstracts cs.AI en temas como `agents`, `rag` o `reinforcement-learning`, útil para construir índices temáticos o sistemas de recomendación de papers. El autor reporta un recall de 0,803 frente a las categorías oficiales de arXiv en 2.522 papers.
-- Curación de boletines y agregadores de noticias de IA: dado el título y el cuerpo de una noticia, devuelve los temas principales para enrutarla a la sección correspondiente (negocio, política, investigación) sin intervención manual.
-- Enriquecimiento de pipelines internos de documentación: integrado como paso de clasificación tras la extracción de texto, añade metadatos temáticos a artículos y entradas de blog para búsqueda facetada.
-- Filtrado de fuentes en sistemas de vigilancia tecnológica: clasificar flujos continuos de publicaciones para detectar automáticamente contenido sobre `security`, `policy` o `healthcare` y priorizar su revisión.
-- Clasificación de bajo coste en CPU: al requerir solo numpy y la biblioteca estándar para la red (y Ollama únicamente para el embedding), puede desplegarse en entornos sin GPU o en el borde, siempre que se acepte el coste del embedding de EmbeddingGemma 2.
-- Etiquetado de grandes volúmenes por lotes: el modo de entrada por líneas JSON permite procesar miles de textos en una sola ejecución, con la posibilidad de precalcular los embeddings una vez y reutilizarlos con `--vectors`.
-- Base para experimentos de destilación de etiquetas: al ser el dataset y el script de entrenamiento públicos, sirve como referencia reproducible para estudiar cómo un clasificador minúsculo aproxima las etiquetas de modelos docentes mayores.
+- Etiquetado automático de feeds de arXiv: el modelo clasifica abstracts de cs.AI en las 17 categorías para construir un lector personalizado o un sistema de alertas; la recall de 0,803 frente a las categorías oficiales de arXiv lo hace adecuado para filtrado por tema.
+- Curación de boletines y resúmenes de noticias de IA: dado un conjunto de titulares y artículos de blogs de empresas, Fiszka asigna temas para agrupar y priorizar el contenido antes de la revisión humana.
+- Enrutamiento en pipelines de datos: como clasificador de microsegundos en CPU, puede insertarse en un pipeline que ya calcula embeddings de EmbeddingGemma 2 para separar textos de política, negocio o robótica hacia colas o revisores distintos.
+- Construcción de datasets etiquetados: al ser reproducible y de pesos abiertos, sirve como etiquetador base para generar conjuntos de entrenamiento o para comparar con etiquetados de modelos docentes.
+- Demo interactiva en navegador: el modelo se recalcula en el cliente sobre textos seleccionados, lo que permite integrarlo en herramientas educativas o de exploración de corpus sin backend de inferencia.
+- Investigación sobre clasificación con embeddings: al publicarse el dataset, los vectores y el script de entrenamiento, es una referencia reproducible para estudiar cabezas de clasificación sobre embeddings con etiquetas generadas por LLM.
+- Filtrado de seguridad y política en flujos de monitorización: la categoría `policy` y `security` permiten separar textos regulatorios o de seguridad para su revisión específica.
 
 ## Benchmarks y rendimiento
 
-Evaluación contra etiquetas asignadas manualmente por el autor sobre textos no vistos durante el entrenamiento:
+Evaluación contra temas asignados manualmente por el autor del laboratorio, sobre textos no vistos durante el entrenamiento.
 
-| Conjunto de prueba | Textos | Precisión | Recall | F1 |
+| Conjunto de prueba | Textos | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|
 | Conjunto etiquetado a mano 1 | 75 | 0,458 | 0,575 | 0,510 |
 | Conjunto etiquetado a mano 2 (textos más recientes) | 83 | 0,538 | 0,571 | 0,554 |
-| Papers de arXiv frente a categorías oficiales de arXiv | 2.522 | no disponible | 0,803 | no disponible |
+| Artículos de arXiv frente a sus categorías oficiales | 2.522 | no disponible | 0,803 | no disponible |
 
-Comparaciones reportadas por el autor:
-
-| Sistema | Conjunto | F1 |
-|---|---|---:|
-| Docentes (ambos, DeepSeek V4.1 Flash 1017 + Nemotron 3.5 Lightning) | Conjunto 2 | 0,508 |
-| DeepSeek V4.1 Flash 1017 en solitario | Conjunto 2 | 0,559 |
-| Gemini 3.5 Flash Lite (etiquetado interno previo, 13 temas) | Conjunto 1 | 0,342 |
-| Fiszka 0.3 | Conjunto 1 | 0,510 |
-| Fiszka 0.4 (variante descartada, 337.211 pesos) | Conjunto 1 / 2 | 0,486 / 0,580 |
-
-El autor advierte que los conjuntos de prueba son pequeños (75 y 83 textos) y que diferencias por debajo de 0,03 de F1 son ruido. La comparación con Gemini no es concluyente porque sus etiquetas se generaron con un prompt propio y una lista anterior de 13 temas sin `business` ni `policy`.
+Para contextualizar, en el conjunto 2 las etiquetas de los propios docentes obtuvieron F1 0,508 (ambos docentes) y 0,559 (solo DeepSeek). La comparación con Gemini 3.5 Flash Lite en el conjunto 1 arrojó F1 0,342 (precision 0,295, recall 0,407) frente a 0,510 de Fiszka, aunque el autor advierte que las etiquetas de Gemini provienen de un prompt propio y de una lista anterior de 13 temas sin `business` ni `policy`, por lo que parte de la diferencia se debe a temas que Gemini nunca recibió. La versión 0.4 obtuvo 0,486 en el conjunto 1 y 0,580 en el conjunto 2, un empate global.
 
 ## Requisitos de hardware
 
-- VRAM para la red: insignificante; 252.194 pesos ocupan aproximadamente 1 MB en fp32. La red se ejecuta en microsegundos en CPU.
-- VRAM para el embedding: el coste real lo determina EmbeddingGemma 2 (270 millones de parámetros). En fp16 requiere del orden de 0,5 GB solo para pesos, más memoria para activaciones y el tokenizador; cabe holgadamente en cualquier GPU de consumo con 4 GB o más.
-- GPU recomendadas: no disponibles datos específicos del autor; por tamaño del embedding, una RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo. La ejecución en CPU es viable, con el embedding como cuello de botella.
-- Cabe en GPU de consumo: sí, cualquier GPU con memoria suficiente para EmbeddingGemma 2; también funciona enteramente en CPU.
-- Opciones de despliegue: Ollama (`ollama pull embeddinggemma-2:270m`) para el embedding, más `fiszka.py` con numpy y la biblioteca estándar de Python. Los pesos también se cargan con la librería `safetensors`. No se documentan integraciones con vLLM, TGI o llama.cpp.
-- Latencia y throughput: no disponibles cifras concretas; el autor indica que la red tarda microsegundos por texto en CPU y que el cálculo del embedding es la parte lenta.
+- La red de 252.194 pesos ocupa aproximadamente 1 MB en float32, por lo que la inferencia de la cabeza no requiere GPU.
+- El coste computacional dominante es el embedding de EmbeddingGemma 2 (270M), que puede ejecutarse en CPU mediante Ollama o en GPU para mayor throughput.
+- No se especifican GPU recomendadas; el modelo está diseñado para CPU y para entornos sin acelerador.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU, siempre que se disponga del modelo de embeddings.
+- Opciones de despliegue: script `fiszka.py` con numpy y la biblioteca estándar, Ollama para el embedding (`embeddinggemma-2:270m`), o vectores precalculados en `.npy` para evitar el modelo de embeddings.
+- Latencia: microsegundos por texto en la red; el embedding es la parte lenta. No se publican cifras de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento reportado |
-|---|---|---|---|---|---|---|
-| Fiszka 0.3 | Clasificador multietiqueta sobre embeddings | 252.194 (red) + EmbeddingGemma 2 (270 M) | Truncado a 4.000 caracteres | en | Apache 2.0 | F1 0,510 / 0,554 en conjuntos manuales |
-| DeepSeek V4.1 Flash 1017 (docente) | LLM generativo usado como etiquetador | no disponible | no disponible | no disponible | MIT | F1 0,559 en conjunto 2 como etiquetador |
-| NVIDIA Nemotron 3.5 Lightning (docente) | LLM generativo usado como etiquetador | no disponible | no disponible | no disponible | OpenMDW 1.1 | F1 0,508 en conjunto 2 junto a DeepSeek |
-| Gemini 3.5 Flash Lite (referencia interna) | LLM generativo usado como etiquetador | no disponible | no disponible | no disponible | propietaria | F1 0,342 en conjunto 1 con 13 temas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fiszka 0.3 | 252.194 (cabeza) + EmbeddingGemma 2 270M | texto truncado a 4.000 caracteres | Clasificación multi-etiqueta de temas de IA | Apache 2.0 | Hugging Face, demo web |
+| Gemini 3.5 Flash Lite (referencia del autor) | no disponible | no disponible | LLM generativo usado para etiquetado | propietaria | API de Google |
+| DeepSeek V4.1 Flash 1017 (docente) | no disponible | no disponible | LLM generativo usado como docente | MIT | pesos abiertos |
+| NVIDIA Nemotron 3.5 Lightning (docente) | no disponible | no disponible | LLM generativo usado como docente | OpenMDW 1.1 | pesos abiertos |
 
-No se dispone de comparación con clasificadores dedicados de temas de IA de tamaño similar; el autor solo compara contra los modelos docentes y contra su flujo previo con Gemini.
+No se dispone de datos de benchmarks comparables de otros clasificadores de temas de IA de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Un solo anotador etiquetó los conjuntos de prueba; su consistencia interna es baja en los temas `llm`, `evaluation`, `agents` y `open-source`, lo que limita la fiabilidad de las métricas en esas categorías.
-- Los conjuntos de prueba son pequeños (75 y 83 textos); diferencias inferiores a 0,03 de F1 son ruido estadístico.
-- El tema `llm` se detecta por debajo de lo deseable: el segundo docente rara vez lo asignó, por lo que el modelo hereda ese sesgo.
-- El modelo solo admite inglés; no hay evidencia de comportamiento en otros idiomas.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación, con precisión y recall en torno a 0,46-0,58 en los conjuntos manuales.
-- La entrada se trunca a los primeros 4.000 caracteres y los textos de menos de 200 caracteres no reciben temas, lo que puede dejar sin clasificar notas breves.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo depende de EmbeddingGemma 2, cuyas condiciones de uso deben verificarse por separado.
-- El modelo se publicó con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por terceros.
-- El autor documenta que el límite de calidad está en las etiquetas de los docentes, no en el tamaño de la red; mejoras adicionales requerirían mejor supervisión.
+- Un solo annotador etiquetó los conjuntos de prueba, con baja consistencia propia en los temas `llm`, `evaluation`, `agents` y `open-source`.
+- Los conjuntos de prueba son pequeños (75 y 83 textos), por lo que las diferencias inferiores a aproximadamente 0,05 en F1 no son significativas.
+- El modelo solo soporta inglés; los textos en otros idiomas no están cubiertos.
+- La calidad está limitada por la de las etiquetas docentes: el autor indica que el techo es la calidad de las etiquetas, no el tamaño de la red.
+- Los textos de menos de 200 caracteres no reciben ningún tema, y la entrada se trunca a 4.000 caracteres, por lo que se pierde información en documentos largos.
+- Riesgo de alucinación de temas: al ser un clasificador, puede asignar temas con probabilidad ≥ 0,5 que no sean el asunto principal; la precision medida (0,458–0,538) refleja falsos positivos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo de embeddings subyacente (EmbeddingGemma 2) tiene sus propias condiciones que deben verificarse por separado.
+- La fecha de creación del repositorio (2026) y las referencias a modelos como DeepSeek V4.1 Flash o Nemotron 3.5 deben tratarse con cautela; no se dispone de verificación independiente de estos datos en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aipoc-lab/fiszka
 - Dataset de entrenamiento: https://huggingface.co/datasets/aipoc-lab/fiszka-dataset
 - Demo en vivo: https://aipoclab.creativeaidrivenpm.com/en/fiszka
-- Página del laboratorio: https://aipoclab.creativeaidrivenpm.com/
-- Creative AI Driven PM: https://creativeaidrivenpm.com/
+- Página del proyecto: https://ch3sh1r3xx11.github.io/fiszka/
+- Laboratorio: https://aipoclab.creativeaidrivenpm.com/
+- Web del autor: https://creativeaidrivenpm.com/

@@ -2,98 +2,97 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-mixed-NVFP4-FP8 es una compilación cuantizada del modelo openbmb/MiniCPM5-15B-A2.5B, publicada por primitive-ai. Se trata de un transformer MoE (mixture of experts) de 15.000 millones de parámetros totales y 2.500 millones activos, con 28 capas, atención con gated attention (32 cabezas de consulta y 2 de clave-valor), una primera capa densa y 27 capas MoE con 160 expertos enrutados (top 16) más un experto compartido por capa. La compilación reduce el peso de 30,01 GB en BF16 a 9,61 GB mediante cuantización mixta NVFP4/FP8.
+MiniCPM5-15B-A2.5B-mixed-NVFP4-FP8 es una cuantizacion mixta del modelo openbmb/MiniCPM5-15B-A2.5B, publicada por primitive-ai. Se trata de un transformer MoE de 15B parametros totales y 2.5B activos, con 28 capas, atencion con 32 cabezas de consulta y 2 de clave/valor, una primera capa densa y 27 capas MoE con 160 expertos enrutados (top-16) mas un experto compartido. El build reduce el peso de 30,01 GB en BF16 a 9,61 GB, lo que permite servir el modelo en una sola GPU de 96 GB con un pool KV mucho mayor.
 
-El problema que resuelve es el coste de servir un MoE de 15B en producción: los expertos enrutados (las proyecciones gate, up y down de las 27 capas MoE) se almacenan en NVFP4 (E2M1, con una escala E4M3 por cada 16 valores y una escala global FP32) y sus activaciones también en NVFP4, mientras que las proyecciones de atención, los expertos compartidos y la MLP densa de la capa 0 se guardan en FP8 (pesos por canal, activaciones dinámicas por token). Routers, normas, embeddings y LM head permanecen en BF16, idénticos byte a byte a la versión original.
+La innovacion del build es la mezcla de precisiones: los expertos enrutados se almacenan en NVFP4 (E2M1 con escala E4M3 por cada 16 valores y escala global FP32) con activaciones tambien NVFP4, mientras que las proyecciones de atencion, los expertos compartidos y la capa densa 0 usan FP8 (pesos por canal, activaciones dinamicas por token). Routers, normas, embeddings y LM head se mantienen en BF16, byte a byte identicos al release original.
 
-Es relevante porque permite ejecutar el modelo en una única GPU de 96 GB (RTX PRO 6000 Blackwell) con un checkpoint de menos de 10 GB y porque el soporte de MiniCPM5 aterrizó en vLLM main el 29 y 30 de noviembre de 2026 (PRs #69127 y #69128). El modelo está pensado para generación de texto conversacional con modo thinking, tool calling y despliegue vía vLLM.
+Es relevante ahora porque permite desplegar un MoE de 15B en hardware consumer de gama alta o en una sola GPU profesional, con un drift medido de +49,06e-3 nats por token respecto a BF16 y una tasa de coincidencia top-1 del 92,9 %, a cambio de casi triplicar el throughput en concurrencia (1461 tok/s frente a 884 del BF16). El checkpoint usa el formato compressed-tensors y esta pensado para vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (minicpm5_moe) con gated attention |
-| Parametros totales | 15B (8.207.784.160 según safetensors del checkpoint cuantizado) |
-| Parametros activos | 2,5B |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de servicio con `--max-model-len 32768`) |
-| Tipos de cuantizacion | Mixta: NVFP4 W4A4 en expertos enrutados, FP8 W8A8 en atención, expertos compartidos y capa densa, BF16 en routers, normas, embeddings y LM head |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer MoE (minicpm5_moe): 28 capas, atencion con 32 cabezas Q y 2 KV, primera capa densa, 27 capas MoE con 160 expertos enrutados (top-16) y 1 experto compartido |
+| Parametros totales | 15B (8.207.784.160 segun safetensors del repo cuantizado) |
+| Parametros activos | 2.5B |
+| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de despliegue) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, W4A4), FP8 (atencion, expertos compartidos, capa densa 0), BF16 (routers, normas, embeddings, LM head) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), repositorio de 9,6 GB |
+| Formato de pesos | safetensors con compressed-tensors (quantization_config en config.json) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 28 capas con gated attention (32 cabezas de consulta, 2 cabezas KV), una capa densa inicial y 27 capas MoE con 160 expertos enrutados (top 16) y un experto compartido por capa. Esta compilación no reentrena ni modifica los pesos en BF16: aplica cuantización post-entrenamiento sobre el release de openbmb. Los expertos enrutados usan NVFP4 con formato E2M1, una escala E4M3 por cada 16 valores y una escala global FP32, con activaciones también en NVFP4; las proyecciones de atención, los expertos compartidos y la MLP densa de la capa 0 usan FP8 con pesos por canal y activaciones dinámicas por token.
+El modelo base es un transformer MoE con atencion con puerta (gated attention), 32 cabezas de consulta y 2 de clave/valor, una capa inicial densa seguida de 27 capas MoE. Cada capa MoE contiene 160 expertos enrutados con activacion top-16 mas un experto compartido. Los parametros totales son 15B y los activos 2.5B, lo que reduce el coste computacional por token manteniendo la capacidad del modelo.
 
-La innovación técnica principal es la política de cuantización mixta: los módulos más sensibles (routers, normas, embeddings, LM head) se mantienen en BF16 sin alteración, y las proyecciones gate y up de cada experto comparten una única escala global porque vLLM las fusiona en tiempo de ejecución. El checkpoint usa el formato compressed-tensors, con `quantization_config` en `config.json`. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base en la información proporcionada.
+Este repositorio no entrena el modelo: es una cuantizacion post-entrenamiento del release openbmb. Los expertos enrutados se convierten a NVFP4 con pesos E2M1, escala E4M3 por cada 16 valores y una escala global FP32; las proyecciones de atencion, los expertos compartidos y la capa densa 0 pasan a FP8 con pesos por canal y activaciones dinamicas por token. Los routers, normas, embeddings y LM head se conservan en BF16 sin modificar. Cada experto comparte una escala global entre las proyecciones gate y up porque vLLM fusiona ambas. El soporte de MiniCPM5-15B-A2.5B se incorporo a vLLM main el 29 y 30 de noviembre de 2026 (PRs #69127 y #69128). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF/DPO en el material proporcionado.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Modo thinking (razonamiento explícito) activable mediante `chat_template_kwargs: {"enable_thinking": true/false}`; las trazas usan etiquetas think.
-- Tool calling y function calling: el ejemplo de vLLM usa `--tool-call-parser minicpm5 --enable-auto-tool-choice`.
-- Razonamiento multi-paso y uso en agentes, con un presupuesto de 16.384 tokens documentado en las mediciones.
-- Capacidad de abstención (métrica "abstain" en la suite de evaluación del autor).
-- No se documentan capacidades de visión ni audio en la información disponible.
-- No se documentan capacidades de código o matemáticas de forma explícita en la model card.
+- Generacion de texto y conversacion multi-turno en ingles y chino.
+- Modo de razonamiento (thinking mode) activable mediante `chat_template_kwargs: {"enable_thinking": true}`; el parser de razonamiento recomendado en vLLM es `qwen3`.
+- Tool calling / function calling, con parser dedicado `minicpm5` y soporte de `--enable-auto-tool-choice` en vLLM.
+- Razonamiento multi-paso y uso como agente, segun la suite de tool-calling medida (200 items).
+- Capacidad de abstenerse cuando no sabe (metrica "abstain" de 58,3 en la suite de evaluacion).
+- Capacidades multilingues limitadas a ingles y chino.
+- No se documentan capacidades de vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Servicio conversacional de bajo coste: el checkpoint de 9,61 GB permite desplegar un MoE de 15B con 2,5B activos en una sola GPU de 96 GB, reduciendo el coste por token frente al release BF16 de 30,01 GB.
-- Agentes con tool calling: el parser `minicpm5` y `--enable-auto-tool-choice` de vLLM permiten integrar el modelo en flujos de agentes que invocan APIs externas, con presupuesto de razonamiento de 16.384 tokens.
-- Asistentes bilingües inglés-chino: el modelo soporta ambos idiomas de forma nativa, adecuado para atención al cliente o documentación en entornos con esos dos idiomas.
-- Razonamiento con modo thinking en producción: útil para tareas que requieren trazas de razonamiento verificables, con temperatura 1.0 y top_p 0.95 recomendados por openbmb.
-- Generación de texto sin modo thinking para baja latencia: con temperatura 0.7, top_p 0.8, top_k 20 y presence_penalty 1.5, orientado a respuestas rápidas en chat.
-- Despliegue en infraestructura con una sola RTX PRO 6000 Blackwell: el autor valida el checkpoint en esa GPU con `--gpu-memory-utilization 0.92`, lo que facilita entornos de desarrollo y staging con hardware consumer/prosumer de gama alta.
-- Evaluación de la pérdida de calidad por cuantización: el repositorio incluye métricas de drift y top-1 agreement frente al BF16, útil para equipos que comparan builds cuantizados antes de adoptarlos.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 32.768 tokens de contexto; en una GPU de 96 GB el pool KV de este build admite 2.850.816 tokens, lo que permite muchas sesiones concurrentes en un solo servidor.
+- Agentes con tool calling en produccion: el parser `minicpm5` y `--enable-auto-tool-choice` de vLLM permiten integrar el modelo en pipelines de agentes que invocan APIs externas, con una puntuacion de tool calls de 75,0 en la suite de 200 items.
+- Generacion de codigo y razonamiento asistido: el modo thinking con presupuesto de 16.384 tokens y temperatura 1,0 / top_p 0,95 es adecuado para tareas de razonamiento paso a paso.
+- Despliegue en una sola GPU profesional: con 9,61 GB de pesos cabe en una RTX PRO 6000 Blackwell (96 GB) o en GPUs consumer de 24 GB o mas, dejando espacio para el pool KV y el resto del stack.
+- Servicio de alto throughput: 1461 tok/s a concurrencia 32 y 218,2 tok/s en un solo stream en una RTX PRO 6000 Blackwell, adecuado para backends de chat con muchas peticiones simultaneas.
+- Clasificacion y extraccion de informacion con contexto largo: la ventana de 32.768 tokens permite procesar documentos extensos en una sola pasada sin trocear.
+- Evaluacion de modelos cuantizados: el build sirve como referencia para comparar drift y throughput frente a BF16 y FP8 en pipelines de investigacion.
 
 ## Benchmarks y rendimiento
 
-La model card publica una tabla de medición con celdas marcadas como pendientes; no hay resultados numéricos de precisión ni throughput disponibles todavía.
+Resultados medidos por el autor en una RTX PRO 6000 Blackwell (96 GB), con thinking activado, temperatura 0,6 / top_p 0,95 / top_k 20, presupuesto de 16.384 tokens y concurrencia 32. La precision procede de una suite de conocimiento de 1.170 items y una suite de tool calling de 200 items. El drift es el exceso de log-verosimilitud negativa por token sobre 400 trazas de razonamiento generadas por el BF16.
 
-| Build | Formato | Tamano | Drift (x10^-3 nats/token) | Top-1 agreement | Knowledge | Call | Abstain | Finished | tok/s @1 | tok/s @32 |
+| Build | Formato | Tamano | Drift (x10^-3 nats/token) | Coincidencia top-1 | Conocimiento | Tool calls | Abstain | Finished | tok/s @1 | tok/s @32 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B BF16 (openbmb) | BF16 | 30,01 GB | 0 (referencia) | 100% | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente |
-| FP8 | FP8 W8A8 | 15,60 GB | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente |
-| Este repositorio | NVFP4 W4A4 + FP8 | 9,61 GB | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente |
+| MiniCPM5-15B-A2.5B BF16 (openbmb) | BF16 | 30,01 GB | 0 (referencia) | 100 % | 84,8 | 73,8 | 56,7 | 98,6 % | 159,3 | 884 |
+| MiniCPM5-15B-A2.5B-FP8 | FP8 W8A8 | 15,60 GB | +20,90 | 94,8 % | 84,7 | 76,0 | 60,0 | 98,5 % | 216,2 | 1215 |
+| Este repo | NVFP4 W4A4 expertos + FP8 resto | 9,61 GB | +49,06 | 92,9 % | 85,3 | 75,0 | 58,3 | 98,0 % | 218,2 | 1461 |
 
-La metodología declarada usa una suite de conocimiento de 1.170 ítems y una suite de tool calling de 200 ítems, a temperatura 0.6, top_p 0.95, top_k 20, con thinking activado, presupuesto de 16.384 tokens y concurrencia 32, con corrección automática sin juez LLM. El drift se mide sobre 400 trazas de razonamiento generadas por el release BF16. El throughput se mide con 8K de entrada y 512 de salida en una sola tarjeta, sin prefix cache y dos semillas por celda. No se han publicado resultados de benchmarks en la información disponible.
+El error estandar del drift sobre trazas es de 1,35 para este build. La medicion de tool calling es la media de tres ejecuciones por build; ejecuciones individuales del mismo build pueden diferir hasta 2,5 puntos en la puntuacion agrupada. La metrica de conocimiento es una sola ejecucion por build.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 9,61 GB en disco; con overhead de KV cache y activaciones, el autor ejecuta con `--gpu-memory-utilization 0.92` en una GPU de 96 GB y contexto de 32.768 tokens.
-- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB), validada por el autor. No se documentan pruebas en A100, H100 ni RTX 4090 en la información disponible.
-- GPU consumer: no hay confirmación de que quepa en GPUs consumer de 24 GB o 48 GB; el tamaño del checkpoint (9,61 GB) lo haría teóricamente posible, pero no está verificado en la model card.
-- Opciones de despliegue: vLLM (nightly posterior al 30 de noviembre de 2026, imagen `vllm/vllm-openai:nightly-3d7020db2ea8e435eee38150c48bb758d9e34749`). No se documenta soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; las celdas de tok/s @1 y tok/s @32 están pendientes en la tabla del autor.
+- VRAM estimada para inferencia: 9,61 GB de pesos; con contexto de 32.768 tokens y `--gpu-memory-utilization 0.92` en una GPU de 96 GB el pool KV admite 2.850.816 tokens.
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB, hardware de referencia del autor); cualquier GPU con soporte de FP8 y NVFP4 en vLLM.
+- Cabe en GPU consumer: si, en tarjetas con 24 GB o mas (por ejemplo RTX 4090/5090), aunque el throughput y el pool KV seran menores que en la tarjeta de 96 GB.
+- Opciones de despliegue: vLLM (nightly posterior al 30 de noviembre de 2026, imprescindible para el soporte de MiniCPM5 y compressed-tensors); no se documenta soporte en llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 218,2 tok/s en un solo stream y 1461 tok/s a concurrencia 32 en una RTX PRO 6000 Blackwell, con 8K de entrada y 512 de salida, sin prefix cache y dos semillas por celda.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Formato y tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este repositorio (primitive-ai) | 15B / 2,5B | 32.768 | NVFP4 + FP8, 9,61 GB | Apache-2.0 | Hugging Face, vLLM nightly |
-| openbmb/MiniCPM5-15B-A2.5B (BF16) | 15B / 2,5B | no disponible | BF16, 30,01 GB | Apache-2.0 | Hugging Face |
-| primitive-ai/MiniCPM5-15B-A2.5B-FP8 | 15B / 2,5B | no disponible | FP8 W8A8, 15,60 GB | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Activos | Contexto | Tamano de pesos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este repo (NVFP4/FP8) | 15B | 2,5B | 32.768 | 9,61 GB | Apache-2.0 | Hugging Face, vLLM nightly |
+| MiniCPM5-15B-A2.5B BF16 | 15B | 2,5B | 32.768 | 30,01 GB | Apache-2.0 | Hugging Face |
+| MiniCPM5-15B-A2.5B-FP8 | 15B | 2,5B | 32.768 | 15,60 GB | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparado (benchmarks) entre estas builds en la información proporcionada; las tres comparten la misma arquitectura y licencia, y difieren únicamente en el esquema de cuantización y el tamaño del checkpoint.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y chino de forma declarada; el rendimiento en otros idiomas no está documentado.
-- No hay resultados de benchmarks publicados: las métricas de precisión, drift, top-1 agreement y throughput están pendientes, por lo que no se puede cuantificar la pérdida de calidad frente al BF16.
-- La cuantización NVFP4 en expertos enrutados y FP8 en atención puede degradar tareas sensibles a precisión numérica; el autor no publica aún la comparación.
-- Requiere una versión nightly de vLLM posterior al 30 de noviembre de 2026; no funciona con builds estables anteriores.
-- El contexto máximo documentado en el ejemplo es de 32.768 tokens; no se confirma una ventana mayor.
-- Riesgo de alucinación inherente a los modelos generativos; el autor incluye una métrica de abstención, pero su valor está pendiente.
-- Licencia Apache-2.0 permite uso comercial, pero al ser una versión modificada del modelo base, conviene revisar los términos del release original de openbmb.
-- El checkpoint está pensado para vLLM; no hay soporte documentado en llama.cpp, Ollama u otros runners.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- El drift respecto a BF16 es de +49,06e-3 nats por token y la coincidencia top-1 es del 92,9 %, por lo que un 7,1 % de las predicciones de siguiente token difieren del release original.
+- Solo soporta ingles y chino; no se documentan otros idiomas.
+- Riesgo de alucinacion inherente al modelo base; la metrica de abstencion es de 58,3, lo que indica que no siempre reconoce cuando no sabe.
+- Requiere una version nightly de vLLM posterior al 30 de noviembre de 2026; versiones anteriores no cargaran el checkpoint.
+- El soporte de NVFP4 depende del hardware; en GPUs sin esa capacidad el rendimiento puede degradarse o no estar disponible.
+- Licencia Apache-2.0, que permite uso comercial, pero al ser una version modificada del modelo base conviene revisar los terminos del release original de openbmb.
+- El checkpoint usa compressed-tensors; herramientas que no lean ese formato (llama.cpp, Ollama) no podran cargarlo directamente.
+- Las metricas de tool calling tienen variabilidad de hasta 2,5 puntos entre ejecuciones del mismo build.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/primitive-ai/MiniCPM5-15B-A2.5B-mixed-NVFP4-FP8
+- Repositorio Hugging Face: https://huggingface.co/primitive-ai/MiniCPM5-15B-A2.5B-mixed-NVFP4-FP8
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
 - Build FP8 del mismo autor: https://huggingface.co/primitive-ai/MiniCPM5-15B-A2.5B-FP8
-- Perfil del autor: https://huggingface.co/primitive-ai
 - Web del autor: https://primitive.com
-- PR de soporte en vLLM: #69127 y #69128 (vLLM main, 29 y 30 de noviembre de 2026)
+- Mas modelos del autor: https://huggingface.co/primitive-ai
+- PRs de soporte en vLLM: #69127 y #69128 (vLLM main, 29 y 30 de noviembre de 2026)

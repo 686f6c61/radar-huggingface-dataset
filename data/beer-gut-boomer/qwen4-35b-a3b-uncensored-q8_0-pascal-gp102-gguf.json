@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "Beer-Gut-Boomer/Qwen4-35B-A3B-Uncensored-Q8_0-Pascal-GP102-GGUF",
+  "slug": "beer-gut-boomer-qwen4-35b-a3b-uncensored-q8_0-pascal-gp102-gguf",
+  "author": "Beer-Gut-Boomer",
+  "url": "https://huggingface.co/Beer-Gut-Boomer/Qwen4-35B-A3B-Uncensored-Q8_0-Pascal-GP102-GGUF",
+  "created_at": "2026-12-07T19:29:49.000Z",
+  "updated_at": "2026-12-07T19:37:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "q8_0",
+    "pascal",
+    "sm_61",
+    "gp102",
+    "quadro-p6000",
+    "tesla-p40",
+    "gtx-1080-ti",
+    "sfnx",
+    "dflash2",
+    "moe",
+    "qwen4",
+    "ivy-bridge",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 395158784,
+  "parameters_human": "395.2M",
+  "storage_bytes": 61352540992,
+  "storage_human": "61.4 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "LiveCodeBench v5_v6 (N=30 stratified)",
+      "metric": "Pass@1 (22/30)",
+      "value": 73.3
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "LiveCodeBench v5_v6 (N=30 stratified)",
+      "metric": "Final Verified Pass (27/30; 10/10 Easy, 10/10 Med, 7/10 Hard)",
+      "value": 90
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "AIME 2024 (N=10)",
+      "metric": "AIME 2024 Accuracy (9/10)",
+      "value": 90
+    },
+    {
+      "task": "Local Coding Suite",
+      "dataset": "coding_eval_v1 (N=20, T=0.6)",
+      "metric": "coding_eval_v1 Pass Rate (15/20; all 20/20 solvable across seeds)",
+      "value": 75
+    }
+  ],
+  "sources": []
+}

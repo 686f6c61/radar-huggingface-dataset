@@ -2,110 +2,101 @@
 
 ## Resumen
 
-fs-severity-bert es un modelo de clasificación de texto basado en bert-base-uncased, ajustado por el autor khushnuddurdana para asignar un grado de severidad (Low, Medium o High) a fragmentos de aproximadamente 200 palabras extraídos de presentaciones financieras (SEC filings) previamente marcadas como sospechosas. Forma parte del proyecto "AI-Based Financial Statement Integrity Checker", donde actúa como segunda etapa tras un clasificador de riesgo a nivel de compañía.
+fs-severity-bert es un modelo de clasificación de texto en inglés obtenido mediante fine-tuning de `google-bert/bert-base-uncased` sobre fragmentos de memorias anuales (SEC filings) de empresas implicadas en fraudes financieros. Lo desarrolla el usuario de Hugging Face khushnuddurdana y su función es asignar a cada fragmento previamente marcado por un detector de fraude (denominado F1 en la model card) una etiqueta de gravedad: 0 = baja, 1 = media o 2 = alta. Se trata de la segunda pieza de una cadena de detección de fraude en dos etapas, donde este modelo solo debe ejecutarse sobre los fragmentos que el primer clasificador ha señalado como sospechosos.
 
-El modelo resuelve una tarea de triaje: dado un chunk de una empresa señalada como posible fraude, estima si su contenido contiene indicios de gravedad baja, media o alta. Su relevancia es limitada y muy específica: no es un detector de fraude general ni un modelo validado por auditores, sino un clasificador que reproduce reglas de palabras clave definidas manualmente por el autor.
+El modelo tiene 109.484.547 parámetros (BERT-base, encoder transformer de 12 capas) y una ventana de contexto de 512 tokens, la estándar de la familia BERT. El repositorio ocupa 0,4 GB y los pesos están en formato safetensors. La licencia es MIT, lo que permite uso comercial sin restricciones relevantes, y el único idioma declarado es el inglés.
 
-Con 109.484.547 parámetros, arquitectura transformer encoder (BERT base) y una ventana de 512 tokens, el modelo está entrenado únicamente en inglés y se distribuye bajo licencia MIT en formato safetensors. Su utilidad práctica debe entenderse en el contexto de un pipeline de revisión documental, no como un sistema autónomo de decisión.
+Su relevancia es acotada pero ilustrativa: demuestra un pipeline de clasificación jerárquica en el dominio financiero con métricas de validación cruzada altas (exactitud 0,971 y macro-F1 0,946 sobre 480 fragmentos reservados), pero el propio autor advierte que el modelo reproduce en gran medida reglas de palabras clave, no un juicio experto de gravedad. Es, por tanto, una pieza útil como filtro de triaje, no como sistema de decisión autónomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base, google-bert/bert-base-uncased) |
+| Arquitectura | Transformer encoder (BERT-base, 12 capas) |
 | Parametros totales | 109.484.547 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens (max_length de entrenamiento) |
-| Tipos de cuantizacion | No disponible (el repo solo publica safetensors en fp32/fp16; no se documentan GGUF ni otras variantes) |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 512 tokens (límite estándar de BERT) |
+| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tarea | Clasificacion de texto multietiqueta de 3 clases (Low=0, Medium=1, High=2) |
-| Tamano del repositorio | 0.4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de bert-base-uncased y añade una cabeza de clasificación de secuencia con 3 etiquetas. Se entrenó con max_length de 512 tokens, 3 épocas, learning rate 2e-5, warmup de 100 pasos, batch size 16 y precisión fp16, seleccionando el mejor checkpoint según macro-F1. El entrenamiento consistió en una única ejecución (baseline), sin búsqueda de hiperparámetros documentada.
+El modelo parte de `bert-base-uncased`, un encoder transformer bidireccional de 12 capas y 768 dimensiones de representación oculta, y se ajusta como clasificador de secuencias con tres clases de salida. El entrenamiento se realizó durante 3 épocas con tasa de aprendizaje 2e-5 y 100 pasos de warmup sobre fragmentos extraídos exclusivamente de empresas fraudulentas, con la misma partición por compañía que el clasificador de la etapa anterior (F1). El conjunto de entrenamiento contiene 3.539 fragmentos (2.105 de gravedad baja, 1.147 media y 287 alta) y el de evaluación 1.020 (615, 315 y 90 respectivamente). No se aplicó ningún ciclo de corrección adicional porque la comprobación de fallos no detectó sobreajuste, desequilibrio ni colapso de clases.
 
-Los datos provienen exclusivamente de chunks de compañías etiquetadas como fraudulentas en el dataset amitkedia/Financial-Fraud-Dataset, con el mismo split a nivel de compañía 70/20/10 que el Risk Scorer del mismo proyecto: 3.539 chunks de entrenamiento (2.105 Low, 1.147 Medium, 287 High), 1.020 de evaluación y 480 de verificación. Las etiquetas no son anotaciones humanas: se derivan de reglas de palabras clave (por ejemplo, "going concern", "restatement", "material weakness" para High; "related party", "impairment", "litigation" para Medium). El autor documenta comprobaciones de fuga: sin solapamiento de compañías entre splits, 0 chunks duplicados exactos y 1 casi duplicado según los primeros 200 caracteres.
-
-La innovación técnica es nula en términos de arquitectura; el valor del trabajo está en la documentación transparente de las comprobaciones de fuga y, sobre todo, en el test de enmascaramiento de palabras clave que revela la naturaleza real del modelo.
+La innovación técnica es escasa: no hay RLHF, DPO ni decodificación especulativa, y las etiquetas no provienen de anotación humana sino de reglas de palabras clave. La clase alta se asigna cuando aparecen términos como *going concern*, *restatement*, *material weakness*, *subpoena*, *fraud* o *bankruptcy*; la media con *related party*, *covenant*, *impairment*, *litigation* y similares; el resto se etiqueta como baja. Esta elección de diseño condiciona todo el comportamiento del modelo y explica sus limitaciones.
 
 ## Capacidades
 
-- Clasificación de fragmentos de texto financiero en tres niveles de severidad: Low, Medium y High.
-- Detección implícita de vocabulario asociado a eventos contables y regulatorios graves (going concern, restatement, material weakness, Wells notice, Chapter 11, etc.).
-- Procesamiento de chunks de hasta 512 tokens, suficiente para fragmentos de aproximadamente 200 palabras con margen.
-- Salida de logits por clase, lo que permite umbralizar o combinar con otras señales en un pipeline.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agente.
-- No tiene modo thinking ni capacidades de visión o audio.
-- Multilingüe: no; solo inglés.
+- Clasificación de texto en tres niveles de gravedad (baja, media, alta) sobre fragmentos de documentos financieros en inglés.
+- Detección implícita de vocabulario de riesgo financiero: continuidad de negocio, reexpresiones contables, debilidades materiales de control interno, citaciones judiciales, fraude y quiebra.
+- Reconocimiento de términos de riesgo moderado: partes relacionadas, covenants, deterioros de valor y litigios.
+- Integración en pipelines de dos etapas: está pensado para consumir únicamente fragmentos que un clasificador previo haya marcado como sospechosos.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento. Es un clasificador puro, sin generación de texto libre.
+- Capacidad multilingüe nula: solo inglés.
 
 ## Casos de uso
 
-- Triaje de documentos en auditoría interna: dado un filing marcado como sospechoso por un clasificador de riesgo previo, el modelo prioriza qué chunks revisar primero, ordenando por severidad predicha y reduciendo el volumen de lectura manual.
-- Enrutamiento en pipelines de compliance: los chunks clasificados como High pueden dirigirse a revisión humana inmediata, mientras que los Low se archivan con muestreo aleatorio posterior.
-- Generación de alertas tempranas en herramientas de análisis financiero: integrado como segunda etapa tras un detector de fraude a nivel de compañía, aporta granularidad sobre qué parte del documento concentra las señales de alarma.
-- Etiquetado asistido para construcción de datasets: los logits del modelo pueden usarse como señal débil para preetiquetar nuevos chunks antes de una revisión humana, siempre que se documente el origen de la etiqueta.
-- Investigación académica sobre weak supervision: el modelo sirve como caso de estudio reproducible de hasta qué punto un transformer aprende reglas de palabras clave en lugar de patrones semánticos, gracias al experimento de enmascaramiento publicado.
-- Filtrado de ruido en extracción de información: descartar chunks sin indicios de gravedad antes de pasarlos a modelos más costosos de análisis semántico o de extracción de entidades.
+- Triaje de alertas en auditoría interna: el modelo recibe los fragmentos que un detector de fraude ha marcado y los ordena por gravedad, de modo que el equipo humano revisa primero los de etiqueta alta. Es adecuado porque reduce el volumen de revisión manual con un coste de inferencia mínimo.
+- Priorización de expedientes en departamentos de cumplimiento normativo: sobre memorias anuales y comunicaciones a la SEC, permite clasificar cientos de fragmentos por nivel de riesgo y asignar recursos de investigación en consecuencia.
+- Filtro previo en herramientas de due diligence para inversores: al analizar el histórico documental de una compañía, el modelo señala los pasajes con lenguaje de riesgo severo (quiebra, fraude, reexpresión) para que el analista los lea con detalle.
+- Monitorización continua de carteras: ejecutado periódicamente sobre los filings nuevos de las empresas en cartera, genera alertas cuando aparece vocabulario de gravedad alta, aprovechando su bajo coste computacional y su latencia reducida en CPU.
+- Generación de features para modelos posteriores: la probabilidad de cada clase puede alimentar un modelo de scoring de riesgo de crédito o de fraude como variable adicional, dado que el modelo expone logits de tres clases.
+- Investigación académica sobre sesgos en NLP financiero: sirve como caso de estudio de clasificadores que aprenden reglas de palabras clave en lugar de juicio semántico, útil para diseñar experimentos de enmascaramiento de términos y comparar con baselines TF-IDF.
+- Prototipado rápido en entornos con recursos limitados: con 109 millones de parámetros y 0,4 GB de pesos, cabe en cualquier portátil y permite validar una idea de producto de clasificación de riesgo en horas, no en semanas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card:
-
-| Split | n | Accuracy | Macro-F1 |
-|---|---|---|---|
-| Eval | 1.020 | 0.965 | 0.942 |
-| Verification | 480 | 0.971 | 0.946 |
-
-Recall en verificación: Low 0.99, Medium 0.99, High 0.80 (sobre 54 chunks High).
-
-Matriz de confusión en verificación (filas reales, columnas predichas; Low, Medium, High): `[[276,1,1],[1,147,0],[6,5,43]]`.
-
-Comprobaciones de sanidad sobre el split de evaluación:
-
-| Condición | Accuracy | Macro-F1 |
+| Conjunto | Metrica | Resultado |
 |---|---|---|
-| Palabras clave visibles | 0.965 | 0.942 |
-| Palabras clave enmascaradas | 0.627 | 0.402 |
-| TF-IDF + regresión logística | 0.802 | 0.745 |
+| Evaluación interna (1.020 fragmentos) | Exactitud | 0,967 |
+| Evaluación interna (1.020 fragmentos) | Macro-F1 | 0,944 |
+| Evaluación interna | Recall clase baja | 0,98 |
+| Evaluación interna | Recall clase media | 0,97 |
+| Evaluación interna | Recall clase alta | 0,86 |
+| Verificación reservada (480 fragmentos marcados) | Exactitud | 0,971 |
+| Verificación reservada (480 fragmentos marcados) | Macro-F1 | 0,946 |
+| Cadena completa (122 fragmentos que pasaron F1) | Exactitud | 0,951 |
+| Cadena completa (122 fragmentos que pasaron F1) | Macro-F1 | 0,917 |
+| Evaluación con palabras clave enmascaradas | Macro-F1 | 0,41 |
+| Baseline TF-IDF + regresión logística | Macro-F1 | 0,75 |
 
-La caída de macro-F1 de 0.942 a 0.402 al enmascarar las palabras clave indica que el modelo aprende principalmente a recuperar la regla léxica, no una noción semántica de severidad. No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados en benchmarks estándar (MMLU, GLUE, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,5 GB en fp32 para los pesos (109M parámetros); menos de 1 GB incluyendo activaciones para batches pequeños.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100 o RTX 4090 son sobredimensionadas para este modelo.
-- Cabe en cualquier GPU de consumo, incluidas GTX 1650, RTX 3050 y superiores; también funciona en CPU con latencia aceptable para clasificación por lotes.
-- Opciones de despliegue: transformers con PyTorch, TGI (Text Generation Inference no es aplicable por ser clasificación; usar Text Embeddings Inference o un servidor FastAPI propio), ONNX Runtime, o exportación a GGUF para llama.cpp si se convierte manualmente (no se publica variante GGUF).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, en una GPU moderna se espera procesamiento de cientos a miles de chunks por segundo en batch, pero no hay medición publicada.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB de pesos más activaciones; en la práctica, menos de 2 GB para lotes pequeños.
+- VRAM estimada en fp16: alrededor de 0,25 GB de pesos; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada. Funciona en CPU con latencia de milisegundos por fragmento; para alto throughput, una T4, L4 o RTX 3060 en adelante son más que suficientes. A100 y H100 solo tendrían sentido para procesar volúmenes masivos en paralelo.
+- Cabe en cualquier GPU consumer, incluida una GTX 1650 o una iGPU moderna con al menos 2 GB de memoria disponible.
+- Opciones de despliegue: Hugging Face Transformers con PyTorch, Text Embedding Inference (TEI), ONNX Runtime, o exportación a llama.cpp no aplica (no es un modelo generativo). vLLM y TGI no están orientados a clasificadores BERT, aunque pueden servirlo con adaptaciones.
+- Latencia y throughput estimados: no disponibles de forma oficial; por el tamaño del modelo, se espera un throughput de varios cientos de fragmentos por segundo en GPU consumer y decenas por segundo en CPU, sin que el autor publique cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fs-severity-bert | 109M | 512 tokens | Clasificación de severidad en 3 clases sobre chunks financieros | MIT | Hugging Face |
-| bert-base-uncased | 110M | 512 tokens | Modelo base sin ajuste; requiere fine-tuning para esta tarea | Apache 2.0 | Hugging Face |
-| TF-IDF + regresión logística (baseline del autor) | No aplica | No aplica | Clasificación de severidad con las mismas etiquetas débiles | No disponible | Referencia interna del proyecto |
+| fs-severity-bert | 109,5 M | 512 | Clasificación de gravedad (3 clases) | MIT | Hugging Face |
+| bert-base-uncased (base) | 110 M | 512 | Modelo de lenguaje enmascarado | Apache 2.0 | Hugging Face |
+| FinBERT | ~110 M | 512 | Análisis de sentimiento financiero | Apache 2.0 | Hugging Face |
+| TF-IDF + regresión logística (baseline del autor) | no aplica | no aplica | Clasificación de gravedad | no aplica | Implementación propia |
 
-No se dispone de comparaciones con modelos financieros especializados de terceros en la información proporcionada. El baseline TF-IDF alcanza 0.802 de accuracy y 0.745 de macro-F1 en evaluación, por debajo del BERT ajustado con palabras clave visibles, pero muy por encima del BERT con palabras clave enmascaradas (0.627 / 0.402), lo que sugiere que parte de la ventaja del transformer depende de la coincidencia léxica.
+La comparación con FinBERT es la más directa por dominio y tamaño, pero FinBERT resuelve sentimiento y no gravedad de fraude; no se dispone de métricas comparables entre ambos en la información proporcionada. El baseline TF-IDF del propio autor alcanza un macro-F1 de 0,75 frente al 0,94 del modelo, lo que indica que la red aporta valor sobre las reglas puras, aunque el experimento de enmascaramiento sugiere que buena parte de esa ventaja proviene de aprender combinaciones de palabras clave.
 
 ## Limitaciones y advertencias
 
-- Las métricas miden principalmente la capacidad de recuperar una regla de palabras clave: al enmascarar los términos disparadores, el macro-F1 cae de 0.942 a 0.402.
-- Las etiquetas nunca fueron revisadas por un auditor; son weak labels derivadas de reglas definidas por el autor.
-- La clase High tiene pocos ejemplos (90 en evaluación, 54 en verificación) y proviene de un número reducido de compañías, lo que limita la fiabilidad de las predicciones en esa clase.
-- El modelo solo se ha evaluado sobre chunks previamente marcados por el Risk Scorer; su comportamiento sobre texto no señalado es desconocido.
-- Entrenado únicamente en inglés y sobre filings de empresas estadounidenses; no se ha validado en otros idiomas ni en otros marcos regulatorios.
-- Riesgo de alucinación en sentido estricto bajo (es un clasificador), pero riesgo alto de falsos positivos y negativos por dependencia léxica: textos con vocabulario grave pero sin contexto real de fraude pueden clasificarse como High.
-- No debe usarse como medida validada de severidad del mundo real ni como base para decisiones legales o de inversión sin revisión humana.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción ni sobre la calidad de las etiquetas.
-- El repositorio tiene un número muy bajo de descargas (29) y ningún "like", lo que indica ausencia de validación por parte de la comunidad.
+- El modelo reproduce en gran medida la regla de palabras clave con la que se etiquetaron los datos: al enmascarar los términos clave, el macro-F1 cae de 0,94 a 0,41. No debe interpretarse como juicio experto de gravedad.
+- El recall de la clase alta es el más débil (0,86) y los errores se concentran en palabras clave poco frecuentes, como «subpoena».
+- Nunca se entrenó con texto limpio: sobre un fragmento marcado erróneamente por el detector previo, su salida no es fiable y puede producir falsos positivos de gravedad.
+- Solo procesa inglés y documentos del dominio de memorias anuales de empresas estadounidenses; el rendimiento fuera de ese dominio no está caracterizado.
+- Riesgo de alucinación bajo en el sentido generativo (no produce texto libre), pero riesgo de sobreconfianza alto: las probabilidades reflejan la presencia de términos, no una evaluación semántica del riesgo real.
+- Sesgos potenciales derivados de la composición del dataset: solo empresas fraudulentas, desequilibrio de clases (287 ejemplos de gravedad alta frente a 2.105 de baja) y etiquetado automático sin revisión humana.
+- La licencia MIT permite uso comercial sin restricciones, pero el autor no ofrece garantías sobre la idoneidad del modelo para decisiones financieras o legales; no debe usarse como única fuente en decisiones de crédito, auditoría o cumplimiento.
+- El modelo tiene 58 descargas y 0 likes en el momento de la consulta, sin validación externa por parte de la comunidad; trátese como un experimento reproducible más que como un componente listo para producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/khushnuddurdana/fs-severity-bert
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
-- Dataset utilizado: https://huggingface.co/datasets/amitkedia/Financial-Fraud-Dataset
+- Dataset de entrenamiento: https://huggingface.co/datasets/amitkedia/Financial-Fraud-Dataset

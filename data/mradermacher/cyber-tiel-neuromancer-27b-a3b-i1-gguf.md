@@ -2,79 +2,94 @@
 
 ## Resumen
 
-Cyber-Tiel-Neuromancer-27B-A3B-i1-GGUF es una distribucion de cuantizaciones GGUF generada por mradermacher a partir del modelo base Cyber-Tiel-Neuromancer-27B-A3B, publicado por ManniX-ITA. No se trata de un modelo entrenado desde cero por mradermacher, sino de una conversion a formato GGUF con cuantizaciones ponderadas mediante imatrix, pensada para ejecucion en CPU y GPUs de consumo a traves de llama.cpp y herramientas compatibles.
+Cyber-Tiel-Neuromancer-27B-A3B-i1-GGUF es la colección de cuantizaciones GGUF con calibración imatrix del modelo base ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B, publicada por mradermacher. El modelo original es un transformer de arquitectura MoE (mezcla de expertos) con 26.213.016.704 parámetros totales, derivado de la familia Qwen3.5-MoE y sometido a un proceso de poda de expertos (expert pruning). Está orientado a tareas de ciberseguridad, coding agéntico y uso conversacional sin restricciones de alineación (abliterated/uncensored).
 
-El modelo base tiene 26.213.016.704 parametros totales (aproximadamente 26,2 mil millones) segun los tensores safetensors, y el sufijo "A3B" del nombre sugiere una arquitectura de mezcla de expertos (MoE) con alrededor de 3 mil millones de parametros activos por token, aunque la model card no confirma explicitamente esta arquitectura. El repositorio ocupa 10,1 GB y contiene un conjunto amplio de cuantizaciones que van desde IQ1_S hasta Q6_K.
+La relevancia de esta ficha radica en que el repositorio de mradermacher no contiene el modelo en precisión completa, sino un conjunto de cuantizaciones de 10,0 GB a 21,7 GB que permiten ejecutar un MoE de ~26B parámetros en hardware de consumo. La licencia MIT del modelo base facilita su uso comercial, aunque las implicaciones de la variante abliterated requieren cautela en producción.
 
-La relevancia de esta ficha es practica: permite a desarrolladores e investigadores disponer de una version ejecutable localmente de un modelo conversacional de gran tamano, con opciones de cuantizacion que abarcan desde configuraciones muy agresivas (para hardware limitado) hasta configuraciones de alta fidelidad. La informacion publica disponible es escasa, por lo que muchos campos tecnicos se marcan como no disponibles.
+El modelo soporta inglés y chino, incluye capacidades multimodales (visión, según la model card del cuantizador) y está etiquetado para flujos agénticos de programación y análisis de seguridad. Esta ficha describe tanto la arquitectura del modelo base como las particularidades de las cuantizaciones i1 publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE con ~3B activos, sin confirmar) |
-| Parametros totales | 26.213.016.704 (~26,2 B) |
-| Parametros activos | no disponible (~3 B segun el sufijo A3B, sin confirmar) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con poda de expertos, derivado de la familia Qwen3.5-MoE |
+| Parametros totales | 26.213.016.704 (~26,2B) |
+| Parametros activos | no disponible (etiqueta A3B sugiere ~3B activos, sin confirmación oficial) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones ponderadas con imatrix) |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (calibradas con imatrix) |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (cuantizaciones i1); safetensors en el modelo base |
+| Tamano del repo | 206,8 GB (incluye todas las cuantizaciones) |
+| Modelo base | ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B |
+| Etiquetas destacadas | moe, pruned, expert-pruning, abliterated, uncensored, agentic-coding, cybersecurity |
 
 ## Arquitectura y entrenamiento
 
-La model card de este repositorio no describe la arquitectura del modelo base ni su proceso de entrenamiento. Se trata de una publicacion de cuantizaciones: el autor indica que son cuantizaciones ponderadas con imatrix del modelo ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B, y los metadatos internos confirman un proceso de conversion desde pesos Hugging Face (convert_type: hf) con quantize_version 2 y tensor de salida cuantizado.
+El modelo base emplea una arquitectura de mezcla de expertos (MoE) con 26,2 mil millones de parámetros totales y un subconjunto activo por token (la nomenclatura A3B apunta a unos 3B activos, aunque no se confirma en la información disponible). La etiqueta "pruned" y "expert-pruning" indica que se han eliminado expertos del modelo original de la familia Qwen3.5-MoE para reducir el cómputo y el tamaño manteniendo parte de la capacidad. La variante "abliterated" implica que se ha eliminado o reducido la capa de rechazo alineado, de ahí la etiqueta "uncensored".
 
-El sufijo "27B-A3B" del nombre del modelo base sugiere una arquitectura de mezcla de expertos con aproximadamente 27 mil millones de parametros totales y 3 mil millones activos, pero no hay documentacion publica en la informacion proporcionada que confirme la composicion del dataset, el numero de tokens de entrenamiento, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card del cuantizador no aporta detalles de entrenamiento; únicamente documenta el proceso de cuantización con imatrix (fichero de calibración de 0,4 GB) y la lista de cuantizaciones generadas. La innovación técnica principal de este repositorio es precisamente la cuantización i1 con imatrix, que mejora la perplejidad frente a cuantizaciones estáticas de igual tamaño.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repositorio indica que el modelo base esta orientado a dialogos multi-turno.
-- Razonamiento y generacion de texto general: capacidades esperables en un modelo de ~27B, aunque no documentadas en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se especifican idiomas.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Ejecucion local en CPU y GPU de consumo: garantizada por el formato GGUF y el amplio rango de cuantizaciones.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento y coding agéntico (etiqueta agentic-coding): soporte para flujos multi-paso.
+- Ciberseguridad: análisis de vulnerabilidades, interpretación de tráfico y asistencia en tareas de seguridad ofensiva/defensiva.
+- Capacidades multimodales: la model card del cuantizador indica que es un modelo de visión y remite los ficheros mmproj al repositorio estático.
+- Uso sin restricciones de alineación (abliterated/uncensored): responde a peticiones que modelos alineados rechazarían.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que facilita su despliegue en infraestructuras tipo TGI o vLLM compatibles.
+- No se confirma soporte explícito de tool calling o function calling en la información disponible.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo sin GPU dedicada: las cuantizaciones bajas (IQ1_S a Q2_K) permiten cargar el modelo en RAM de sistema con llama.cpp, util para pruebas de concepto y desarrollo offline.
-- Prototipado de asistentes conversacionales: la orientacion conversacional del modelo base lo hace adecuado para construir chatbots de prueba con contexto multi-turno, aunque la ventana de contexto no este documentada.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye mas de 20 variantes, lo que permite medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo base.
-- Investigacion sobre modelos MoE: si se confirma la arquitectura de mezcla de expertos con ~3B activos, sirve para estudiar el equilibrio entre coste de inferencia y calidad en hardware modesto.
-- Integracion en pipelines con Ollama o llama.cpp: al ser GGUF, se puede servir mediante herramientas estandar para aplicaciones de escritorio o entornos sin infraestructura de GPU profesional.
-- Generacion de texto asistida en entornos con requisitos de privacidad: la inferencia totalmente local evita enviar datos a servicios externos, adecuado para prototipos en entornos sensibles.
-- Fine-tuning o experimentation posterior: las cuantizaciones Q4_K_M y Q5_K_M sirven como base para evaluar el modelo antes de invertir en la version completa en safetensors.
+- Análisis de seguridad ofensiva en laboratorio: el modelo puede asistir en la redacción de exploits, revisión de configuraciones y análisis de vulnerabilidades en entornos controlados, gracias a su orientación a ciberseguridad y ausencia de rechazo.
+- Auditoría de código en pipelines CI/CD: con la cuantización i1-Q4_K_M (16,2 GB) puede integrarse en un runner con GPU para revisar pull requests y detectar patrones inseguros, aprovechando su perfil de coding agéntico.
+- Asistente de programación local sin censura: útil para desarrolladores que necesitan respuestas sobre técnicas dual-use (fuzzing, reversing, criptografía) que modelos alineados bloquean.
+- Despliegue en estaciones de trabajo con una sola GPU de 24 GB: la cuantización i1-IQ4_XS (14,3 GB) o i1-Q4_K_S (15,2 GB) cabe en una RTX 4090 y permite inferencia local de un MoE de 26B.
+- Investigación en alineación y seguridad: la variante abliterated sirve como referencia para estudiar el comportamiento de modelos sin capa de rechazo y comparar con versiones alineadas.
+- Procesamiento de documentación técnica bilingüe inglés-chino: traducción y resumen de manuales de seguridad o código comentado en ambos idiomas.
+- Experimentación con cuantizaciones: el fichero imatrix (0,4 GB) permite a investigadores generar sus propias cuantizaciones calibradas para dominios específicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: depende de la cuantizacion. Como referencia aproximada para ~26,2 B parametros: IQ1_S ~6-7 GB, Q2_K ~9-10 GB, Q3_K_M ~12-13 GB, Q4_K_M ~16-17 GB, Q5_K_M ~19-20 GB, Q6_K ~22-23 GB. Estas cifras son estimaciones por tamano de pesos y no estan confirmadas en la informacion proporcionada.
-- GPU recomendadas: para Q4_K_M en adelante se recomienda una GPU con 24 GB de VRAM (RTX 3090, RTX 4090) o superior; para cuantizaciones altas en produccion, A100 40/80 GB o H100.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 12-16 GB solo con cuantizaciones IQ2/IQ3 o mediante offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este formato.
-- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion elegida.
+- VRAM estimada según cuantización: desde ~10 GB (i1-Q2_K) hasta ~22 GB (i1-Q6_K) para los pesos; añadir overhead de contexto KV cache (no cuantificado en la información disponible).
+- GPU recomendadas: RTX 4090 (24 GB) para i1-IQ4_XS, i1-Q4_K_S, i1-Q4_K_M e i1-Q5_K_S; A100 40/80 GB o H100 para cuantizaciones altas y contextos largos.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con cuantizaciones Q4 y Q5; en GPUs de 16 GB solo las cuantizaciones Q3 (11,6-13,8 GB) con contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; para servidores, vLLM o TGI si soportan el formato GGUF del modelo (no confirmado).
+- Latencia y throughput: no disponible. Al ser un MoE con ~3B activos (según nomenclatura), se espera un throughput superior al de un denso de 26B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni modelos comparables, y no se dispone de benchmarks publicados del modelo base que permitan una comparacion rigurosa.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Cyber-Tiel-Neuromancer-27B-A3B (este) | 26,2B totales, ~3B activos (no confirmado) | no disponible | MIT | GGUF i1, safetensors | MoE podado, abliterated, orientado a ciberseguridad |
+| Qwen3.5-MoE (familia base) | no disponible | no disponible | no disponible | safetensors | Modelo original del que deriva, alineado |
+| Modelos densos de ~27B (p. ej. Gemma 2 27B) | 27B | no disponible | no disponible | safetensors, GGUF | Denso, sin poda de expertos; mayor coste por token |
+
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a características estructurales.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta especificada en la informacion disponible; antes de cualquier uso comercial debe verificarse la licencia del modelo base (ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B).
-- No se documentan idiomas soportados; el rendimiento en castellano es desconocido.
-- No se documenta la longitud de contexto; planificar aplicaciones con ventanas largas es arriesgado sin verificacion previa.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
-- Las cuantizaciones agresivas (IQ1, IQ2) degradan la calidad de forma notable; para produccion se recomienda Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
-- Al ser una conversion de terceros, pueden existir diferencias respecto al modelo base original; conviene contrastar resultados con los pesos safetensors.
-- No hay informacion sobre sesgos conocidos del modelo base.
+- Modelo abliterated/uncensored: no aplica filtros de seguridad, por lo que puede generar contenido dañino, ilegal o éticamente problemático. No apto para aplicaciones de cara al público sin moderación externa.
+- Riesgo elevado de alucinación en tareas de ciberseguridad: las respuestas sobre vulnerabilidades o exploits pueden ser plausibles pero incorrectas; requieren validación manual.
+- La poda de expertos puede degradar capacidades respecto al modelo base original; no hay benchmarks que cuantifiquen esta pérdida.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado.
+- Longitud de contexto no documentada; no se debe asumir una ventana larga sin verificación empírica.
+- Licencia MIT permite uso comercial, pero el despliegue de un modelo sin alineación conlleva responsabilidad legal y reputacional para el operador.
+- El repositorio incluye todas las cuantizaciones (206,8 GB); descargar solo el fichero necesario para evitar consumo excesivo de disco.
+- La fecha de creación del repositorio (2026-12-04) es futura respecto a la información habitual; verificar la integridad de los ficheros antes de usarlos en producción.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Cyber-Tiel-Neuromancer-27B-A3B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Cyber-Tiel-Neuromancer-27B-A3B-i1-GGUF
 - Modelo base: https://huggingface.co/ManniX-ITA/Cyber-Tiel-Neuromancer-27B-A3B
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Cyber-Tiel-Neuromancer-27B-A3B-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Cyber-Tiel-Neuromancer-27B-A3B-i1-GGUF
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Guía de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

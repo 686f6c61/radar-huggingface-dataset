@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Qwen4-35B-A3B TokenWing es un reempaquetado del modelo Qwen4-35B-A3B de Qwen (Alibaba) en formato GGUF, preparado por el usuario RandumbPerson para su uso con el motor de inferencia TokenWing y su modo de streaming de expertos. No se trata de una nueva cuantizacion: los pesos conservan los bytes originales de la cuantizacion UD-Q4_K_XL de Unsloth, y el trabajo del autor consiste en convertir y reorganizar los tensores de expertos para que TokenWing pueda transmitirlos bajo demanda desde disco en lugar de cargarlos completos en memoria.
+Qwen4-35B-A3B TokenWing es un reempaquetado del modelo Qwen4-35B-A3B de Alibaba Qwen, preparado por el usuario RandumbPerson para el motor de inferencia TokenWing, que implementa streaming de expertos MoE desde disco. No se trata de una nueva cuantización: los pesos son los bytes originales de la cuantización UD-Q4_K_XL de Unsloth, y TokenWing se limita a reconvertir y reorganizar los tensores de los expertos y a anadir ficheros auxiliares opcionales (sidecars) para correccion de router, asignacion de expertos a VRAM y orden de capas.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 40 capas y 256 expertos por capa (top-8 activos por token), identificado con la arquitectura `qwen4exp`. El paquete incluye un shard separado de tipo engram (una tabla de embeddings por capa, `per_layer_token_embd.weight`) cuantizado en iq4_nl, que se lee de forma perezosa mediante mmap. El repositorio ocupa 36,3 GB repartidos en dos shards y varios ficheros auxiliares opcionales.
+El modelo base es un transformer MoE de 40 capas completamente MoE, con 256 expertos por capa y top-8 activos por token, bajo la arquitectura denominada `qwen4exp`. Incluye un shard separado tipo "engram" (`per_layer_token_embd.weight`) en cuantizacion `iq4_nl` con forma `[128,160003584]`, que se lee de forma perezosa mediante mmap en lugar de cargarse en RAM. El repositorio ocupa 36,3 GB repartidos en dos shards.
 
-Su relevancia radica en que permite ejecutar un modelo MoE grande en hardware con VRAM limitada, ya que los expertos enrutados se transmiten desde el GGUF en lugar de residir en memoria, y funciona tambien en CPU. Es un artefacto experimental, sin descargas ni valoraciones en el momento de la consulta, y requiere una compilacion especifica de TokenWing con soporte para Qwen4 (PR #96).
+La relevancia de este paquete es practica: permite ejecutar un modelo MoE grande en hardware modesto descargando solo los expertos enrutados en cada token, en lugar de mantener todos los pesos residentes. Requiere una compilacion de TokenWing que incluya el soporte de Qwen4 (PR #96), ya que llama.cpp estandar falla con el error `unknown pre-tokenizer type: 'qwen4'`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen4exp`), 40 capas, todos los bloques MoE |
+| Arquitectura | Transformer MoE (`qwen4exp`), 40 capas, all-MoE |
 | Parametros totales | 35B (segun denominacion del modelo base) |
-| Parametros activos | A3B (aproximadamente 3B activos, segun denominacion) |
+| Parametros activos | 3B (segun denominacion A3B del modelo base) |
 | Longitud de contexto | no disponible (los ejemplos de uso emplean `-c 4096`) |
-| Tipos de cuantizacion | UD-Q4_K_XL (expertos y tensores del modelo); iq4_nl (engram) |
+| Tipos de cuantizacion | UD-Q4_K_XL (shard 1, expertos y tensores); `iq4_nl` (shard 2, engram) |
 | Idiomas soportados | no disponible |
-| Licencia | other (hereda la del modelo base Qwen4-35B-A3B; el motor TokenWing es MIT) |
-| Formato de pesos | GGUF (dos shards, con sidecars JSON y binarios opcionales) |
+| Licencia | other (sigue la licencia del modelo base Qwen4-35B-A3B; el motor TokenWing es MIT) |
+| Formato de pesos | GGUF (dos shards TokenWing) + sidecars `.correction.bin`, `.vram-experts.json`, `.layer-order.json` |
+| Expertos por capa | 256, top-8 por token |
+| Tamano del repositorio | 36,3 GB (shard 1: 24,7 GB; shard 2: ~10,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas, 256 expertos por capa y enrutamiento top-8 por token. La arquitectura interna se denomina `qwen4exp` e incorpora un componente adicional llamado engram: una tabla de embeddings por capa (`per_layer_token_embd.weight`) de forma `[128, 160003584]`, empaquetada en un shard independiente. El autor no documenta el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO), por lo que esos datos no estan disponibles en la informacion proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas, todas ellas MoE, con 256 expertos por capa y enrutamiento top-8 por token. La arquitectura interna se identifica como `qwen4exp`. El paquete TokenWing conserva los pesos de la cuantizacion UD-Q4_K_XL de Unsloth sin recuantizar; el proceso de TokenWing consiste en convertir y reempaquetar los tensores de los expertos para permitir su streaming desde disco, ademas de generar opcionalmente un fichero de correccion del router (`correction.bin`, entrenado a partir de `correction-kinds.json` y `correction-train.txt`), una lista de expertos a mantener en VRAM (`vram-experts.json`) y un orden de capas (`layer-order.json`).
 
-La innovacion de este paquete no esta en el modelo sino en el formato de despliegue. TokenWing convierte los expertos enrutados para poder transmitirlos bajo demanda desde el fichero GGUF (`--moe-stream model`), con sidecars opcionales para correccion de router (`--moe-stream-correction`), lista de expertos en VRAM (`--moe-stream-vram-experts-file`), orden de capas (`--moe-stream-layer-order`) y prediccion de expertos compartidos (`--moe-stream-pred-shared`). El engram no se carga en RAM: solo se leen las filas utilizadas. Los pesos no se recuantizan, aunque el autor advierte de posibles diferencias de redondeo entre rutas de ejecucion.
+Una particularidad estructural es el "engram": un tensor de embedding por capa (`per_layer_token_embd.weight`) en `iq4_nl` con forma `[128,160003584]`, empaquetado en un segundo shard independiente que no debe fusionarse con el primero ni procesarse con el exportador de TokenWing. Este shard se lee de forma perezosa mediante mmap, de modo que solo se cargan las filas efectivamente utilizadas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
 - Generacion de texto y razonamiento conversacional mediante la plantilla de chat `Qwen4-35B-A3B.jinja`.
-- Modo de razonamiento configurable: `reasoning_effort="off"` o `"none"` desactiva el pensamiento; el modelo usa etiquetas think compactas cuando esta activo.
-- Tool calling y function calling al estilo Qwen3-Coder, segun la model card.
-- Capacidades de codigo y matematicas: no detalladas en la informacion disponible, aunque el modelo base pertenece a la familia Qwen4.
-- Capacidades multilingues: no disponibles.
-- Capacidades de vision o audio: no disponibles.
-- Ejecucion en CPU (`-ngl 0`, `--moe-stream-gpu-layers 0`) y en GPU con streaming de expertos.
+- Modo de razonamiento configurable: `reasoning_effort="off"` o `"none"` desactiva el pensamiento; el modelo usa etiquetas think compactas.
+- Tool calling / function calling con un formato de llamadas estilo Qwen3-Coder.
+- Streaming de expertos MoE desde disco, con soporte opcional de correccion de router, lista de expertos en VRAM y orden de capas.
+- Ejecucion en CPU (`-ngl 0`, `--moe-stream-gpu-layers 0`) o con aceleracion GPU parcial.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision y audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 35B en estaciones de trabajo con VRAM limitada: el streaming de expertos permite mantener en memoria solo los expertos activos y leer el resto desde disco, haciendo viable un modelo de esta escala en una sola GPU consumer.
-- Inferencia en CPU sin GPU: con `-ngl 0` y `--moe-stream-gpu-layers 0`, el modelo funciona integramente en CPU, util para entornos sin acelerador dedicado.
-- Servicio de chat con `llama-server`: el binario de TokenWing expone una API compatible con el servidor de llama.cpp, adecuada para prototipos de asistentes conversacionales multi-turno.
-- Agentes con tool calling: la plantilla de chat y el soporte de llamadas a herramientas al estilo Qwen3-Coder permiten integrar el modelo en flujos de agente que invocan funciones externas.
-- Experimentacion con enrutamiento MoE: los sidecars de correccion de router y estadisticas de uso (`usage.json`, `usage-seed.json`) permiten analizar y ajustar el comportamiento del enrutamiento en cargas reales.
-- Evaluacion comparativa de tecnicas de streaming: sirve como banco de pruebas para medir el impacto del streaming de expertos en latencia y calidad frente a la carga completa del modelo.
-- Razonamiento con modo de pensamiento desactivable: util en pipelines donde se requiere baja latencia y no se necesita cadena de pensamiento, activando `reasoning_effort="off"`.
+- Despliegue de un MoE de 35B en estaciones de trabajo con VRAM limitada: el streaming de expertos permite mantener en memoria solo los expertos enrutados por token, reduciendo la huella frente a cargar los 35B completos.
+- Servicio de chat en CPU: con `-ngl 0` y `--moe-stream-gpu-layers 0` el modelo funciona sin GPU, adecuado para entornos de desarrollo o servidores sin acelerador.
+- Asistentes con tool calling: el formato de llamadas estilo Qwen3-Coder permite integrar el modelo en pipelines que invocan APIs o funciones externas.
+- Razonamiento con control de coste: desactivar el pensamiento con `reasoning_effort="off"` reduce tokens generados en tareas simples, mientras que activarlo sirve para problemas de varios pasos.
+- Prototipado de agentes multi-paso: la ventana de contexto configurable (los ejemplos usan 4096 tokens) y el soporte de herramientas permiten cadenas de razonamiento con llamadas a funciones.
+- Investigacion sobre inferencia MoE eficiente: los sidecars de estadisticas de uso (`usage.json`, `usage-seed.json`) y la lista de expertos en VRAM permiten experimentar con politicas de cache y ordenacion de capas.
+- Evaluacion comparativa de cuantizaciones: al conservar los bytes originales de UD-Q4_K_XL, sirve para medir el impacto del streaming frente a la ejecucion con todos los pesos residentes.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible. La mo
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El shard 1 (expertos y tensores) ocupa 24,7 GB y el shard 2 (engram) 10,7 GB; el streaming reduce la VRAM necesaria al no cargar todos los expertos.
-- GPU recomendadas: no especificadas en la informacion disponible.
-- Cabe en GPU consumer: no confirmado; el diseno de streaming de expertos esta pensado precisamente para reducir los requisitos de VRAM, pero no se detallan modelos concretos.
-- Opciones de despliegue: TokenWing `llama-server` con soporte para Qwen4 (PR #96). llama.cpp estandar falla con `unknown pre-tokenizer type: 'qwen4'`. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles; dependen del hardware y de los flags de streaming.
+- VRAM estimada: no disponible de forma exacta; el shard 1 ocupa 24,7 GB y el shard 2 unos 10,7 GB, pero el streaming de expertos reduce la residencia en VRAM a los expertos seleccionados mas los tensores no expertos.
+- El flag `--moe-stream-vram-experts 8` del ejemplo sugiere mantener 8 expertos en VRAM, aunque el numero optimo depende del hardware.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el modelo puede ejecutarse integramente en CPU.
+- Cabe en GPU de consumo: no confirmado; depende de cuantos expertos se mantengan en VRAM y del contexto.
+- Opciones de despliegue: TokenWing `llama-server` con soporte de Qwen4 (PR #96). llama.cpp estandar falla con `unknown pre-tokenizer type: 'qwen4'`. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card no ofrece cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B TokenWing (este) | 35B totales, ~3B activos | no disponible | other (hereda del base) | GGUF (2 shards) | Streaming de expertos, requiere TokenWing con PR #96 |
-| Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible | other (Qwen) | safetensors / GGUF | Modelo original de Qwen; requiere carga completa o cuantizacion estandar |
-| Qwen4-35B-A3B UD-Q4_K_XL (Unsloth) | 35B totales, ~3B activos | no disponible | other (Qwen) | GGUF (2 shards) | Cuantizacion de origen de la que deriva este paquete; sin streaming de expertos |
+| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B TokenWing (este) | 35B | 3B | no disponible | UD-Q4_K_XL + iq4_nl | other (base) | Reempaquetado para streaming de expertos en TokenWing |
+| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | multiple | licencia del base | Modelo original de Alibaba Qwen |
+| Qwen4-35B-A3B UD-Q4_K_XL (Unsloth) | 35B | 3B | no disponible | UD-Q4_K_XL | licencia del base | Cuantizacion origen de este paquete |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere una compilacion de TokenWing con soporte para Qwen4 (PR #96); llama.cpp estandar no puede cargar el tokenizador `qwen4`.
-- No es un paquete de velocidad: el autor no ofrece ninguna garantia de rendimiento y advierte que la memoria y la velocidad dependen del hardware y de los flags.
-- Los shards no deben fusionarse: el shard 2 es exclusivamente el engram y debe mantenerse junto al shard 1 con el nombre exacto.
-- No se admite el intercambio externo de engram (`--ple`) en esta compilacion.
-- Posibles diferencias de redondeo entre rutas de ejecucion que pueden alterar la salida greedy sin dejar de ser coherente.
-- Licencia "other" heredada del modelo base: es necesario verificar la licencia vigente de Qwen4-35B-A3B antes de redistribuir o usar comercialmente.
-- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion disponible.
+- Requiere una compilacion de TokenWing con el PR #96; llama.cpp estandar no es compatible.
+- No es un paquete de velocidad: no hay afirmaciones de rendimiento y este depende del hardware, la cuantizacion, el contexto y los flags.
+- Los shards no deben fusionarse; el shard 2 es solo engram y debe mantenerse junto al shard 1 con el nombre exacto.
+- El exportador de TokenWing debe ejecutarse solo sobre el shard 1.
+- No hay soporte de intercambio externo de engram (`--ple`) en esta build.
+- Pequenas diferencias de redondeo entre rutas de ejecucion pueden alterar la salida greedy; la validacion se hace con comprobaciones de texto fijo/identidad, no de cambios del modelo.
+- La licencia sigue la del modelo base y debe verificarse antes de redistribuir; la licencia MIT del motor TokenWing no modifica la del modelo.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada.
 - Idiomas soportados: no disponibles.
-- Repositorio sin descargas ni valoraciones en el momento de la consulta; madurez y soporte comunitario no verificables.
+- El repositorio no incluye scripts de lanzamiento (`run.bat` / `run-optimized.cmd` excluidos); hay que ajustar rutas y flags manualmente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/RandumbPerson/qwen4-35b-tokenwing
-- Motor TokenWing: https://github.com/runmyai/tokenwing
-- PR #96 de TokenWing (soporte Qwen4): https://github.com/runmyai/tokenwing/pull/96
+- Modelo en Hugging Face: https://huggingface.co/RandumbPerson/qwen4-35b-tokenwing
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio del motor TokenWing: https://github.com/runmyai/tokenwing
+- PR #96 de TokenWing (soporte Qwen4): https://github.com/runmyai/tokenwing/pull/96

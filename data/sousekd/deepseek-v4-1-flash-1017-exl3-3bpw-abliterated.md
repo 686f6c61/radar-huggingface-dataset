@@ -2,91 +2,88 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-EXL3-3bpw-abliterated es una cuantizacion de 3 bits en formato EXL3 de un checkpoint de DeepSeek V4.1 Flash, publicada por el usuario sousekd. El modelo base inmediato es la cuantizacion EXL3 de 3 bits de Diffbot, pensada para ejecutarse en dos GPU RTX PRO 6000, y sobre ella se ha aplicado una "abliteracion": la sustitucion byte a byte de 132 tensores de pesos y escalas en FP8 correspondientes a `attn.wo_b` y `ffn.shared_experts.w2` en las capas 4 a 36, tomados del modelo WARMIND-1017 v1.1 (`orth4c`) de jcartu. El resto de tensores conserva los bytes originales de Diffbot.
+DeepSeek-V4.1-Flash-1017-EXL3-3bpw-abliterated es una publicacion derivada (un merge con modificacion de pesos) creada por el usuario sousekd a partir de dos checkpoints con licencia MIT: el EXL3 de 3 bits de Diffbot (DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000) y el modelo WARMIND-1017 v1.1 de jcartu. No es un modelo entrenado desde cero, sino una recombinacion quirurgica de tensores: se sustituyen 132 tensores de pesos y escalas FP8 correspondientes a `attn.wo_b` y `ffn.shared_experts.w2` en las capas 4 a 36 por los equivalentes de WARMIND-1017, manteniendo el resto de bytes de Diffbot intactos.
 
-El resultado es un modelo de generacion de texto de aproximadamente 218.700 millones de parametros (segun los safetensors del repositorio), con licencia MIT y un repositorio de 520 GB. La abliteracion busca reducir los rechazos del modelo ante peticiones que el alineamiento original bloquearia, manteniendo el resto de capacidades intactas segun el autor. Es relevante para quienes necesitan desplegar un modelo grande cuantizado a 3 bits en hardware profesional con poca memoria por GPU, y para quienes investigan los efectos de la abliteracion sobre modelos de gran tamano.
+El objetivo declarado es aplicar una "abliteracion" (eliminacion de la direccion de rechazo en el espacio de activaciones) sobre un checkpoint DeepSeek V4.1 Flash ya cuantizado en EXL3 a 3 bits por peso, pensado para servirse en vLLM sobre GPUs con arquitectura SM120 (Blackwell, familia RTX PRO 6000). El modelo pesa aproximadamente 218.700 millones de parametros y ocupa 520 GB en el repositorio, lo que refleja el empaquetado EXL3 de baja precision.
 
-Conviene senalar que la model card es extremadamente escueta: no documenta arquitectura detallada, datos de entrenamiento, idiomas ni resultados de evaluacion. La mayor parte de la informacion tecnica de esta ficha procede de los metadatos del repositorio y de la model card del modelo base, y varios campos quedan como "no disponible".
+Es relevante para quienes necesitan desplegar un modelo de gran tamano con requisitos de VRAM muy reducidos frente a FP16, en entornos de dos GPUs de 96 GB, y para quienes estudian tecnicas de abliteracion aplicadas a checkpoints cuantizados. La ficha se limita a los datos publicados; muchos detalles de entrenamiento del modelo original no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base DeepSeek V4.1 Flash; pesos en formato EXL3) |
-| Parametros totales | 218.691.507.682 (~218,7 mil millones) |
+| Arquitectura | Transformer tipo DeepSeek V4.1 Flash (arquitectura `deepseek_v41`), pesos cuantizados con EXL3 |
+| Parametros totales | 218.691.507.682 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 3 bits por peso (3 bpw); tensores FP8 en `attn.wo_b` y `ffn.shared_experts.w2` de capas 4-36 |
+| Tipos de cuantizacion | EXL3 a 3 bits por peso (3 bpw); tensores FP8 en las capas modificadas |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato EXL3, pensado para vLLM) |
+| Formato de pesos | safetensors (empaquetado EXL3) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base DeepSeek V4.1 Flash en la documentacion proporcionada. Los metadatos indican que el checkpoint esta en formato EXL3, un esquema de cuantizacion de 3 bits por peso que empaqueta los pesos para su carga en vLLM, y que el modelo base de Diffbot esta optimizado para ejecutarse en dos GPU RTX PRO 6000 (arquitectura SM120). Los tensores de `attn.wo_b` (proyeccion de salida de atencion) y `ffn.shared_experts.w2` (segunda proyeccion de los expertos compartidos de la capa FFN) de las capas 4 a 36 se conservan en FP8, lo que sugiere la presencia de expertos compartidos en la FFN, aunque no se confirma si el modelo es un MoE.
+La arquitectura subyacente es la del modelo DeepSeek V4.1 Flash, identificada en los tags como `deepseek_v41`. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni si emplea mezcla de expertos; el dato de parametros activos no esta disponible. Lo que si se documenta es el proceso de construccion: el checkpoint parte del EXL3 de 3 bits de Diffbot y sustituye 132 tensores FP8 (pesos y escalas) de `attn.wo_b` y `ffn.shared_experts.w2` en las capas 4 a 36 por los de WARMIND-1017 v1.1 (variante `orth4c`). El resto de tensores conserva los bytes originales de Diffbot.
 
-El proceso de abliteracion consistio en reemplazar esos 132 tensores por los equivalentes del modelo WARMIND-1017 v1.1 de jcartu, sin reentrenamiento adicional. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
+La innovacion tecnica principal es la abliteracion aplicada sobre un modelo ya cuantizado: en lugar de reentrenar o modificar el modelo en precision completa, se trasplantan pesos de una variante "abliterada" (WARMIND-1017) a las proyecciones de salida de atencion y a los expertos compartidos de la capa FFN, que son los puntos donde suele residir la direccion de rechazo. Existen dos revisiones: v1.0.0 con el trasplante original `s3.0` y v1.1.0 con el trasplante `orth4c` de WARMIND-1017 v1.1. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation.
-- Razonamiento y generacion de codigo: no documentado en la model card, pero esperable en un modelo de esta familia; no confirmado.
-- Tool calling / function calling: no disponible.
+- Generacion de texto: el pipeline declarado es `text-generation`; el modelo esta pensado para completar y generar texto.
+- Razonamiento y codigo: no se documentan capacidades especificas en la informacion disponible mas alla de las del modelo base DeepSeek V4.1 Flash.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta relleno).
-- Modo thinking: no disponible.
-- Vision o audio: no disponible.
-- Abliteracion: el modelo reduce los rechazos ante peticiones que el modelo alineado original bloquearia, segun la intencion declarada del autor.
+- Capacidades multilingues: los idiomas no estan declarados en la model card.
+- Capacidad especial: abliteracion, es decir, reduccion deliberada de las respuestas de rechazo mediante la modificacion de pesos en las capas 4 a 36.
+- Servicio optimizado para vLLM sobre SM120 (Blackwell), con empaquetado EXL3 de 3 bits.
 
 ## Casos de uso
 
-- Investigacion sobre abliteracion: comparar el comportamiento del modelo abliterado frente al checkpoint original de Diffbot para medir el efecto de sustituir los tensores de atencion y FFN en las capas 4-36 sobre las tasas de rechazo y la calidad general.
-- Despliegue en hardware de gama profesional: el formato EXL3 a 3 bpw y la guia de Diffbot para dos RTX PRO 6000 permiten servir un modelo de ~219.000 millones de parametros en un nodo de dos GPU, algo inviable en precision completa.
-- Generacion de texto a gran escala con licencia permisiva: la licencia MIT facilita su uso en productos comerciales sin las restricciones de otras licencias de modelos abiertos.
-- Evaluacion de cuantizacion extrema: servir como referencia para estudiar la degradacion de calidad de un modelo grande cuantizado a 3 bits frente a versiones de mayor precision.
-- Fine-tuning o destilacion sobre una base cuantizada: usar los pesos EXL3 como punto de partida para experimentos de adaptacion con recursos limitados.
-- Pruebas de robustez y seguridad: analizar como responde un modelo abliterado ante prompts adversarios, util para equipos de red teaming que necesitan un modelo sin filtros de rechazo para evaluar defensas.
+- Despliegue en dos RTX PRO 6000: el checkpoint esta empaquetado para servirse en configuracion de dos GPUs de 96 GB con vLLM, lo que permite ejecutar un modelo de ~218.700 millones de parametros en hardware de workstation profesional en lugar de exigir un cluster de A100/H100.
+- Investigacion sobre abliteracion: util para estudiar como el trasplante de pesos en `attn.wo_b` y `ffn.shared_experts.w2` afecta al comportamiento de rechazo, comparando las revisiones v1.0.0 (`s3.0`) y v1.1.0 (`orth4c`).
+- Evaluacion de cuantizacion EXL3 a 3 bpw: sirve como banco de pruebas para medir la perdida de calidad de un checkpoint de 3 bits frente a FP8 o FP16 en tareas de generacion.
+- Generacion de texto a gran escala con presupuesto de VRAM ajustado: al ocupar 520 GB en repositorio y requerir dos GPUs de 96 GB, encaja en entornos donde no se dispone de nodos de 8xH100.
+- Experimentacion con modelos derivados: la licencia MIT de las fuentes permite reutilizar y recombinar los pesos en proyectos de investigacion y productos internos.
+- Reproduccion de pipelines de merge: los scripts y notas de construccion (BUILD.md) permiten replicar el proceso de trasplante de tensores sobre otros checkpoints EXL3.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un archivo `BENCHMARKS.md`, pero su contenido no forma parte de los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a un archivo BENCHMARKS.md, pero sus cifras no se han proporcionado en esta ficha y no deben inferirse.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 520 GB, por lo que la inferencia requiere al menos ese orden de magnitud de memoria agregada; a 3 bpw, los ~218.700 millones de parametros ocupan aproximadamente 82 GB solo en pesos, mas overhead de escalas, cache KV y activaciones.
-- GPU recomendadas: el modelo base de Diffbot esta disenado para dos RTX PRO 6000 (SM120); tambien es plausible su uso en A100 80 GB o H100 80 GB en configuraciones multi-GPU, aunque no esta documentado.
-- GPU de consumo: no cabe en una GPU de consumo individual; se necesitarian varias unidades de 24 GB o mas en configuracion multi-GPU, sin confirmacion del autor.
-- Opciones de despliegue: vLLM (formato EXL3), siguiendo la guia de inicio rapido de Diffbot y el directorio `recipe/` incluido en la descarga.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el checkpoint esta disenado para dos GPUs con 96 GB cada una (2x RTX PRO 6000), segun el nombre del modelo base de Diffbot.
+- GPU recomendadas: RTX PRO 6000 (arquitectura SM120/Blackwell); el tag `sm120` indica kernels compilados para esa arquitectura.
+- Cabe en consumer GPU: no, un modelo de ~218.700 millones de parametros y 520 GB de repositorio no cabe en GPUs de consumo como RTX 4090 (24 GB).
+- Opciones de despliegue: vLLM (soporte declarado), con el directorio `recipe/` incluido en la descarga y la guia Quick start de Diffbot.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-abliterated | ~218,7 mil millones | no disponible | EXL3 3 bpw | MIT | Abliterado sobre base Diffbot |
-| diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000 | no disponible | no disponible | EXL3 3 bpw | MIT | Modelo base, sin abliterar |
-| jcartu/WARMIND-1017 (v1.1, orth4c) | no disponible | no disponible | no disponible | MIT | Fuente de los tensores de abliteracion |
+| sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-abliterated | 218.691.507.682 | no disponible | EXL3 3 bpw | MIT | Merge abliterado de Diffbot + WARMIND-1017 |
+| diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000 | no disponible en esta ficha | no disponible | EXL3 3 bpw | MIT | Checkpoint base sin abliterar |
+| jcartu/WARMIND-1017 | no disponible en esta ficha | no disponible | no disponible | MIT | Fuente de los tensores trasplantados (v1.1 `orth4c`) |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa entre estos modelos.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina parte de los mecanismos de rechazo del modelo, lo que puede aumentar la probabilidad de generar contenido danino, ofensivo o inseguro; no es adecuado para aplicaciones orientadas al publico sin filtros adicionales.
-- La cuantizacion a 3 bits puede degradar la calidad respecto al modelo original en tareas de razonamiento complejo, matematicas o codigo; no hay evaluaciones publicadas que lo cuantifiquen.
-- La model card no documenta sesgos conocidos, idiomas soportados ni limites de contexto, por lo que no se pueden evaluar riesgos especificos de sesgo o cobertura linguistica.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay datos especificos para este checkpoint.
-- El modelo es una combinacion de dos trabajos ajenos (Diffbot y jcartu); el autor original solo combina sus bytes, sin entrenamiento adicional.
-- El repositorio es muy grande (520 GB) y su descarga y despliegue requieren infraestructura significativa.
-- La licencia MIT se hereda de los modelos base, pero conviene verificar el archivo `LICENSING.md` del repositorio para confirmar las condiciones exactas.
+- La abliteracion elimina o reduce la direccion de rechazo, lo que puede aumentar la probabilidad de generar contenido danino, sesgado o inapropiado; requiere filtros y moderacion adicionales en produccion.
+- Al ser un merge de pesos sin reentrenamiento, puede degradar la coherencia o la calidad en tareas que dependian de los pesos originales de Diffbot en las capas modificadas (4 a 36).
+- La cuantizacion EXL3 a 3 bits introduce perdida de precision adicional frente al modelo en FP16; no se han publicado evaluaciones de esa perdida.
+- No se declaran idiomas soportados ni longitud de contexto, lo que dificulta planificar su uso en produccion multilingue o con contextos largos.
+- El modelo esta atado a hardware SM120 y a vLLM; no hay garantia de funcionamiento en otras arquitecturas o backends.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- La licencia MIT permite uso comercial, pero el autor pide atribuir a Diffbot y jcartu; conviene revisar LICENSING.md para los terminos exactos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-abliterated
-- Modelo base (Diffbot): https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000
-- Guia de inicio rapido de Diffbot: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000/blob/df0e545faadd14f8becaee09334b40870a8de141/README.md#quick-start
-- Modelo WARMIND-1017 de jcartu (revision orth4c): https://huggingface.co/jcartu/WARMIND-1017/tree/a6382f222da49b7109586eecbe1e53a10a4e0637
 - Revision v1.1.0: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-abliterated/tree/v1.1.0
 - Revision v1.0.0: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-abliterated/tree/v1.0.0
-- Benchmarks del repositorio: BENCHMARKS.md (incluido en el repositorio)
-- Notas de construccion: BUILD.md (incluido en el repositorio)
-- Licencias: LICENSING.md (incluido en el repositorio)
+- Modelo base Diffbot: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000
+- Guia Quick start de Diffbot: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000/blob/df0e545faadd14f8becaee09334b40870a8de141/README.md#quick-start
+- Modelo WARMIND-1017: https://huggingface.co/jcartu/WARMIND-1017/tree/a6382f222da49b7109586eecbe1e53a10a4e0637
+- Paquete WARMIND DUO para HyperFlare: https://huggingface.co/sousekd/DeepSeek-V4.1-Flash-1017-EXL3-3bpw-WARMIND-DUO-HyperFlare-GB202-TP2

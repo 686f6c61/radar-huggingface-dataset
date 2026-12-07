@@ -2,107 +2,102 @@
 
 ## Resumen
 
-Hopper (G) es un adaptador LoRA desarrollado por HopitAI sobre el modelo base Qwen/Qwen3.5-4B (revision 851bf6e). No es un modelo generativo convencional: responde preguntas de decision tipadas en un unico forward pass, leyendo la probabilidad asignada a la letra de cada opcion, y aplica despues un mapa de calibracion especifico por tipo de pregunta. Se distribuye como adaptador PEFT de rango 16 y alpha 32 sobre 12 modulos, con un peso de repositorio de 0,1 GB.
+Hopper (G) es un adaptador LoRA sobre el modelo Qwen3.5-4B desarrollado por HopitAI, diseñado para responder preguntas de decisión tipadas en un único pase forward. En lugar de generar texto razonado, el adaptador lee la probabilidad asignada a cada letra de opción y aplica un mapa de calibración específico por tipo de decisión. Es la variante de propósito general de Hopper, un proyecto que sirve el adaptador junto con código propio alojado en GitHub.
 
-Es la version de proposito general de la familia Hopper. El autor la describe como una continuacion del adaptador de Hopper 1.0, entrenada a dosis de mantenimiento sobre las tareas de decision originales y ampliada con fuentes de proposito general: uniones de registros tabulares, intenciones de CLINC150 y aritmetica de GSM8K, junto con replay de datos publicos de entrenamiento. Se impone una restriccion de retencion fija frente a Hopper 1.0 medida sobre un banco de replay reservado, de modo que la ampliacion de cobertura no degrade el comportamiento previo.
+La versión actual es Hopper (G) 1.3 (revisión `8b4cd7c`, etiqueta `g-1.3.0`), publicada el 28 de septiembre de 2026. Se entrenó continuando desde Hopper (G) 1.2 con 6.400 nuevos ítems de decisión generados por código, cubriendo aritmética con fechas, políticas largas con excepciones y precedencia, búsquedas en múltiples tablas, ambigüedad, probabilidad, listas de verificación de seguridad y juicio, y trampas de instrucciones inyectadas.
 
-Su interes es acotado y muy concreto: sirve para clasificacion con opciones multiples, calibrada y barata en computo (una sola pasada, sin cadena de razonamiento), no para asistencia conversacional. La licencia es research-and-demo, limitada a investigacion y demostracion, con prohibicion explicita de uso comercial.
+El modelo es relevante porque aborda una tarea concreta —clasificación de decisiones con calibración— con un enfoque de un solo pase, sin cadena de razonamiento generada. Su licencia es exclusivamente de investigación y demostración, lo que limita su uso en producción comercial. El tamaño del repositorio es de 0,3 GB y acumula 45 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-4B; arquitectura interna del modelo base no detallada en la informacion disponible |
-| Parametros totales | 4B en el modelo base; recuento de parametros del adaptador no disponible (rango 16, alpha 32, 12 modulos) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA sobre transformer decoder (base Qwen3.5-4B) |
+| Parametros totales | 4B (modelo base); adaptador LoRA de tamaño no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no especificados por el autor; adaptador entregado en safetensors con r=16 y alpha=32 |
-| Idiomas soportados | ingles (unico idioma declarado en las limitaciones) |
-| Licencia | research-and-demo (license: other); uso comercial no permitido |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés |
+| Licencia | research-and-demo (other) |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 y alpha 32 aplicado sobre 12 modulos de Qwen/Qwen3.5-4B, revision 851bf6e. No introduce un cabezal generativo nuevo ni un decodificador adicional: la inferencia consiste en un unico forward pass sobre la pregunta y sus opciones, del que se extrae la probabilidad relativa de la letra de cada opcion. Sobre esa probabilidad se aplica un mapa de calibracion por tipo de pregunta. Para menus con mas de 26 opciones, el sistema de serving responde en dos etapas divulgadas mediante un shortlist previo.
+El adaptador se aplica sobre Qwen3.5-4B, un transformer decoder de 4.000 millones de parámetros. La innovación principal no está en la arquitectura del modelo base, sino en la estrategia de inferencia: Hopper lee la probabilidad de cada letra de opción en un único pase forward y aplica un mapa de calibración por tipo de decisión. No genera razonamiento intermedio ni cadenas de pensamiento; su salida es una distribución de probabilidad sobre las opciones presentadas.
 
-El entrenamiento parte del adaptador de Hopper 1.0 y continua con tres bloques de datos: tareas de decision propias de Hopper a dosis de mantenimiento, fuentes de proposito general (uniones de registros tabulares, intenciones CLINC150 y aritmetica de GSM8K) y replay de datos publicos de entrenamiento. Se aplica una restriccion de retencion fija frente a Hopper 1.0 evaluada sobre un banco de replay reservado. El autor indica que los datos de entrenamiento originales incluian pasajes de RACE (solo para investigacion no comercial) y material generado con LLM, motivo por el que la licencia restringe el uso comercial. No se documentan en la informacion disponible el numero total de tokens, la composicion exacta del dataset ni si hubo fases de RLHF o DPO.
+El entrenamiento de la versión 1.3 partió del adaptador de Hopper (G) 1.2 y añadió 6.400 ítems de decisión generados por código, con cada respuesta calculada y verificada programáticamente. Los datos cubren aritmética con fechas, políticas largas con excepciones y precedencia, búsquedas en múltiples tablas, ambigüedad, probabilidad, listas de verificación de seguridad y juicio, compensaciones, pares de paráfrasis y trampas de instrucciones inyectadas. Se mantuvieron datos de entrenamiento anteriores bajo la misma restricción de retención que en 1.2. El autor indica que los datos de entrenamiento de Hopper 1.0 incluían pasajes de RACE (solo investigación no comercial) y material generado con LLM.
 
 ## Capacidades
 
-- Respuesta a preguntas de decision tipadas en un solo forward pass, seleccionando entre opciones etiquetadas con letras.
-- Clasificacion con calibracion por tipo de pregunta, apoyada en un mapa de calibracion heredado de Hopper 1.1.1.
-- Manejo de menus largos: mas de 26 opciones resueltas en dos etapas mediante un shortlist divulgado.
-- Clasificacion de intenciones: CLINC150 forma parte de las fuentes de entrenamiento declaradas.
-- Decision sobre registros tabulares, incluidas operaciones de union (joins) entre tablas.
-- Seleccion de respuesta aritmetica: GSM8K se uso como fuente de entrenamiento y aparece en la evaluacion reportada.
-- Retencion de las tareas de decision de Hopper 1.0, verificada con una restriccion de retencion sobre banco de replay.
-- No genera cadenas de razonamiento: lee opciones, no razona por escrito.
-- Sin soporte declarado de tool calling, function calling, agentes, vision ni audio.
-- Solo en ingles.
+- Clasificación de decisiones tipadas: responde preguntas de opción múltiple leyendo la probabilidad de cada letra de opción en un solo pase forward.
+- Calibración por tipo de decisión: aplica un mapa de calibración específico para cada familia de decisión.
+- Aritmética con fechas y cálculos verificables.
+- Lectura de políticas largas con excepciones y reglas de precedencia.
+- Búsquedas en múltiples tablas y resolución de consultas estructuradas.
+- Manejo de ambigüedad y pares de paráfrasis.
+- Evaluación de probabilidad y compensaciones (trade-offs).
+- Listas de verificación de seguridad y juicio.
+- Detección de trampas de instrucciones inyectadas.
+- No soporta tool calling ni function calling (no documentado).
+- No soporta agentes ni razonamiento multi-paso generativo.
+- Capacidades multilingües limitadas al inglés.
 
 ## Casos de uso
 
-- Clasificacion de intenciones en asistentes: dado un turno de usuario y un conjunto cerrado de intenciones (estilo CLINC150), el adaptador devuelve la intencion mas probable en una sola pasada, lo que abarata el enrutado previo a un LLM generativo.
-- Enrutado de tickets y colas de soporte: con un menu corto y fijo de categorias, se obtiene la etiqueta calibrada por tipo de consulta, util para priorizar y derivar sin invocar un modelo mayor.
-- Decisiones sobre datos tabulares: operaciones de union y comparacion de registros que el adaptador aprendio como tarea de decision, aplicables a validacion de correspondencias entre tablas o deduplicacion asistida.
-- Verificacion de respuestas aritmeticas: seleccion de la opcion correcta en problemas tipo GSM8K, util como componente de evaluacion o de filtrado en pipelines de generacion matematica.
-- Menus de opciones extensos: en configuraciones con mas de 26 alternativas (catalogos, taxonomias, listas de productos), el shortlist en dos etapas permite resolver la eleccion sin evaluar todas las opciones de una vez.
-- Investigacion sobre calibracion de adaptadores: el modelo permite medir como se comporta un mapa de calibracion fijado para unos pesos previos cuando se aplica a un adaptador reentrenado, un escenario poco documentado.
-- Pruebas de retencion y olvido catastrofico: la restriccion de retencion frente a Hopper 1.0 lo convierte en un banco de pruebas controlado para estudiar continuacion de entrenamiento en adaptadores LoRA pequenos.
-- Demostraciones y prototipos academicos: al ser una licencia research-and-demo, encaja en cuadernos de evaluacion y demos internas, no en servicios en produccion comercial.
+- Clasificación de tickets de soporte: el modelo puede asignar una categoría o prioridad a un ticket leyendo las opciones predefinidas y devolviendo la probabilidad calibrada de cada una, lo que permite umbrales de confianza ajustados por tipo de incidencia.
+- Enrutamiento de consultas en sistemas de atención al cliente: dado un conjunto de destinos posibles, Hopper selecciona el más probable en un solo pase, adecuado para pipelines de baja latencia que no requieren generación de texto.
+- Verificación de políticas internas: el modelo lee políticas largas con excepciones y precedencia y responde si una acción concreta está permitida, denegada o requiere revisión, usando la calibración para marcar casos ambiguos.
+- Evaluación de seguridad y cumplimiento: con listas de verificación de seguridad, el adaptador clasifica si una solicitud o contenido cumple los criterios establecidos, útil como filtro previo en pipelines de moderación.
+- Resolución de consultas sobre tablas de datos: el modelo puede responder preguntas de búsqueda en múltiples tablas seleccionando la opción correcta entre candidatos, adecuado para asistentes de consulta estructurada.
+- Detección de instrucciones inyectadas: entrenado con trampas de instrucciones, puede clasificar si un texto contiene un intento de manipulación, como capa de defensa en sistemas expuestos a entradas de usuario.
+- Puntuación de opciones en encuestas y estudios: la lectura de probabilidades por opción permite obtener distribuciones calibradas en lugar de respuestas categóricas, útil para análisis de preferencias.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en su ejecucion local de Decision Index 0.2 (40 benchmarks, GPU A10G, mismo codigo de serving y distinto adaptador):
-
-| Suite o tarea | Hopper 1.1.1 | Hopper (G) 1.2 | Notas |
-|---|---:|---:|---|
-| Decision Index 0.2, balanced raw | 52,74 | 53,50 | 40 benchmarks; no son puntuaciones oficiales |
-| Decision Index 0.2, balanced skill | 37,10 | 38,07 | misma ejecucion |
-| GSM8K | 0,318 | 0,480 | tarea aritmetica incluida en el entrenamiento |
-| Diferencia balanced raw (bootstrap pareado) | — | +0,76 | intervalo del 95 %: +0,55 a +0,98 |
-| Semilla 1 (entrenamiento independiente) | 52,74 | 53,44 (+0,70) | todas las areas del Index iguales o superiores a Hopper 1.1.1 |
-
-El autor indica que Hopper (G) no esta ajustado para JevBench y no formula ninguna afirmacion sobre esa suite. No se han publicado otros resultados de benchmarks (MMLU, HumanEval u otros) en la informacion disponible.
+| Benchmark | Resultado | Contexto |
+|---|---|---|
+| Jev Decision Index (edición 0.2.1, 27 sep 2026) | 40,77 (#16 de 68) | Hopper (G) 1.2; el mejor de los modelos de 4B (Decider 4B: 40,70) |
+| JevBench | no medido | Solicitada medición de 1.3 como fila separada (issue #112); Hopper 1.0 obtuvo 59,43 (v1.4.2.2) |
+| Conjunto privado de decisión (2.700 ítems, 9 familias) | +1,7 puntos sobre 1.2 (IC 95% bootstrap: +0,5 a +2,9) | Evaluación propia del autor, no oficial; por debajo del umbral preregistrado de +3,0 |
+| Comprobaciones de regresión frente a Hopper 1.0 | +2,3 puntos agrupados (cota inferior unilateral 95%: +1,9) | Lectura de documentos, numérico, paráfrasis, abstención, enrutamiento, calibración y conocimiento general; supera todos los mínimos registrados |
+| Calibración en nivel difícil | 83,5 | Bajo el mapa de calibración publicado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimacion a partir del modelo base de 4B, no publicada por el autor): en bf16/fp16 en torno a 8-9 GB contando overhead; en int8 en torno a 5-6 GB; en 4 bits en torno a 3-4 GB.
-- El adaptador LoRA en si ocupa 0,1 GB de repositorio, por lo que su coste de memoria es despreciable frente al modelo base.
-- GPU empleada por el autor en la evaluacion: A10G (24 GB).
-- Cabe en GPU de consumo: si, con cuantizacion de 4 u 8 bits en tarjetas de 8-12 GB o mas (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090). En bf16 conviene disponer de 12-16 GB o mas.
-- Opciones de despliegue: PEFT con transformers, vLLM con soporte de adaptadores LoRA, o fusion del adaptador con el modelo base y conversion posterior a GGUF para llama.cpp u Ollama.
-- Latencia y throughput: no hay cifras publicadas. El coste por consulta es el de un unico forward pass sobre pregunta y opciones, sin decodificacion autoregresiva, por lo que es estructuralmente inferior al de un modelo generativo del mismo tamano. Los menus con mas de 26 opciones requieren dos etapas y, por tanto, dos pasadas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 4B en precisión completa requiere del orden de 8-10 GB, y en cuantización de 4 bits alrededor de 3-4 GB, aunque el adaptador LoRA añade una sobrecarga mínima.
+- GPU recomendadas: no disponible. Por tamaño del modelo base, cabría esperar funcionamiento en GPUs consumer con suficiente VRAM, pero el autor no publica requisitos.
+- Compatibilidad con GPU consumer: no confirmada por el autor; el tamaño del modelo base (4B) sugiere que podría caber en GPUs consumer de gama alta, pero no hay datos oficiales.
+- Opciones de despliegue: el autor sirve el modelo con el código de Hopper en https://github.com/hopit-ai/hopper. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El diseño de un solo pase forward sugiere baja latencia comparado con modelos que generan razonamiento, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hopper (G) 1.2 | 4B (base) + LoRA r=16 | no disponible | balanced raw 53,50; balanced skill 38,07; GSM8K 0,480 | research-and-demo | Hugging Face, repo 0,1 GB |
-| Hopper 1.1.1 | 4B (base) + LoRA | no disponible | balanced raw 52,74; balanced skill 37,10; GSM8K 0,318 | research-and-demo (no confirmado en la informacion disponible) | Hugging Face |
-| Hopper 1.0 | 4B (base) + LoRA | no disponible | no disponible | research-and-demo (no confirmado en la informacion disponible) | Hugging Face |
-| Qwen/Qwen3.5-4B (modelo base) | 4B | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face, revision 851bf6e |
+| Hopper (G) 1.2 | 4B (base) + LoRA | no disponible | Jev Decision Index: 40,77 (#16/68) | research-and-demo | Hugging Face |
+| Decider 4B | 4B | no disponible | Jev Decision Index: 40,70 | no disponible | no disponible |
+| Hopper 1.0 | 4B (base) + LoRA | no disponible | JevBench: 59,43 (v1.4.2.2) | no disponible | Hugging Face |
 
-Las alternativas comparables mas cercanas son las versiones anteriores del propio adaptador, ya que la tarea (decision tipada con calibracion) es especifica y no coincide con la de un LLM generativo generalista del mismo tamano. No se dispone de datos de otros adaptadores de decision comparables.
+No se dispone de datos de otros modelos comparables de la misma categoría (clasificación de decisiones con calibración) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ingles y 4B de parametros: el alcance linguistico y de conocimiento queda acotado por el modelo base.
-- Lee opciones, no genera razonamiento. No sirve para tareas que requieran justificar o desarrollar una respuesta.
-- El mapa de calibracion empleado es el de Hopper 1.1.1, ajustado originalmente para el adaptador de Hopper 1.0 y no reajustado para estos pesos. Las probabilidades calibradas pueden desviarse.
-- Riesgo de error de clasificacion y de sobreconfianza en la opcion elegida; al no generar texto, el modo de fallo tipico no es la alucinacion textual sino la seleccion incorrecta con probabilidad alta.
-- Los sesgos no estan documentados en la informacion disponible; al heredar el modelo base, arrastra los suyos.
-- Restriccion de licencia: research-and-demo. El entrenamiento incluyo pasajes de RACE, de uso exclusivamente no comercial, y material generado con LLM. El uso comercial esta prohibido de forma explicita.
-- Los menus de mas de 26 opciones exigen un shortlist en dos etapas, lo que anade una pasada adicional y una dependencia del codigo de serving.
-- Los resultados de Decision Index 0.2 son ejecuciones locales del autor, no puntuaciones oficiales, y la comparacion se establece contra sus propias versiones previas.
-- El modelo no esta ajustado para JevBench, segun declara el autor.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente por parte de terceros.
-- La fecha de creacion del repositorio (2026-09-26) y la referencia al modelo base Qwen3.5-4B no permiten verificar la disponibilidad ni las caracteristicas de este ultimo con la documentacion aportada.
+- Solo inglés: el modelo está entrenado y evaluado en inglés, sin soporte multilingüe documentado.
+- No genera razonamiento: lee opciones y devuelve probabilidades; no produce cadenas de pensamiento ni explicaciones.
+- Dificultad con registros incompletos: rara vez concluye "sin coincidencia" o "no se puede determinar" cuando un registro explícitamente incompleto deja una búsqueda multi-paso sin resolver; la versión 1.3 no corrigió este problema.
+- Licencia restrictiva: uso exclusivamente de investigación y demostración; no se permite uso comercial. Los datos de entrenamiento incluyen pasajes de RACE (solo investigación no comercial) y material generado con LLM.
+- Rendimiento por debajo del umbral propio: la mejora de 1.3 sobre 1.2 (+1,7) queda por debajo del +3,0 preregistrado por el autor, y una ejecución con un cuarto de los datos nuevos obtuvo un resultado similar (+2,1), lo que sugiere rendimientos decrecientes.
+- Sin medición en JevBench: la versión 1.3 no ha sido evaluada en JevBench, por lo que no hay predicción de su resultado en ese benchmark.
+- Riesgo de alucinación: no documentado explícitamente, pero al tratarse de un modelo de clasificación calibrada, la salida es una distribución de probabilidad y no una respuesta verificada; la calibración en nivel difícil es de 83,5, lo que implica un margen de error no despreciable.
+- Sesgos: no documentados en la información disponible.
+- Contexto: la longitud de contexto del modelo base no se especifica en la ficha del adaptador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HopitAI/hopper-g
-- Adaptador Hopper (version 1.0): https://huggingface.co/HopitAI/hopper
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B (revision 851bf6e)
-- Codigo de serving: https://github.com/hopit-ai/hopper (etiqueta g-1.2.0)
-- Resultados de la busqueda web: no se ha encontrado ningun enlace relevante sobre este modelo. Las busquedas realizadas devolvieron unicamente contenido no relacionado con IA ni con el modelo, por lo que no se incluye.
+- Hugging Face: https://huggingface.co/HopitAI/hopper-g
+- Modelo Hopper original: https://huggingface.co/HopitAI/hopper
+- Repositorio de código: https://github.com/hopit-ai/hopper
+- Jev Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Resultados del Decision Index: https://huggingface.co/datasets/HopitAI/hopper-g-decision-index-results
+- JevBench: https://benchmarkheaven.com/jev-models
+- Issue de JevBench para Hopper (G) 1.3: https://github.com/fstandhartinger/jevbench/issues/112

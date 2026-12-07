@@ -57,52 +57,26 @@
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50 (test split)",
-      "value": 10.79
+      "value": 27.8
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50-95 (test split)",
-      "value": 6.42
+      "value": 15.34
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Precision (test split)",
-      "value": 18.61
+      "value": 35.42
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Recall (test split)",
-      "value": 24.58
+      "value": 33.61
     }
   ],
-  "sources": [
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.de/maps?hl%3Dde%26tab%3Dwl",
-      "snippet": "Hier sollte eine Beschreibung angezeigt werden, diese Seite lässt dies jedoch nicht zu."
-    },
-    {
-      "title": "Google Earth",
-      "url": "https://maps.google.de/intl/de/earth/",
-      "snippet": "Google Earth ist eine fotorealistische und digitale Version unseres Planeten. Woher kommen die Bilder? Wie sind sie …"
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.de/mapfiles/home3.html",
-      "snippet": "Explore the world with Google Maps, find locations, get directions, and access real-time traffic updates."
-    },
-    {
-      "title": "Datenschutz – Street View – Google Maps",
-      "url": "https://maps.google.de/intl/de/help/maps/streetview/privacy.html",
-      "snippet": "Google Maps mit Street View bietet Ihnen die Möglichkeit, Orte auf der ganzen Welt in einer 360-Grad-Panoramaansicht auf …"
-    },
-    {
-      "title": "Google Earth",
-      "url": "https://maps.google.de/intl/de/earth/download/ge/",
-      "snippet": "Jun 4, 2025 · Mit Google Earth können Sie nicht nur um die Welt fliegen und sich Satellitenbilder, Karten, Geländeformationen und …"
-    }
-  ]
+  "sources": []
 }

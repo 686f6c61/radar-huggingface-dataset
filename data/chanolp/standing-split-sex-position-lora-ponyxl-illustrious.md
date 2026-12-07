@@ -2,50 +2,49 @@
 
 ## Resumen
 
-LoRA (Low-Rank Adaptation) para generación de imágenes text-to-image, entrenado por el usuario Chanolp sobre el modelo base `cocktailpeanut/pony-diffusion-v6-xl`, una variante de Stable Diffusion XL orientada a ilustración estilo anime. El adaptador está pensado para inyectar en el modelo base una posición sexual concreta ("standing split") y un conjunto de palabras de activación asociadas. El repositorio es de tipo diffusers, con un tamaño de 0,2 GB, lo que corresponde a un adaptador LoRA estándar y no a un modelo completo.
+Standing-split-sex-position-lora-ponyxl-illustrious es un adaptador LoRA (Low-Rank Adaptation) para generación de imágenes mediante texto, desarrollado por el usuario Chanolp y publicado en Hugging Face. Se trata de un LoRA de estilo y concepto entrenado sobre el modelo base cocktailpeanut/pony-diffusion-v6-xl, una variante de Stable Diffusion XL orientada a ilustración. Su función es incorporar a la generación un concepto concreto (la palabra de activación "standing split") sobre las arquitecturas PonyXL e Illustrious.
 
-El modelo se publica bajo licencia openrail++ y se distribuye con el pipeline `text-to-image`. No se han publicado resultados de benchmarks, datos de entrenamiento, número de pasos ni configuración de entrenamiento en la información disponible. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 2026-11-14.
+El modelo resuelve un problema acotado: añadir un concepto específico a un modelo base SDXL sin reentrenar los pesos completos, gracias a la técnica LoRA, que entrena matrices de baja dimensión inyectadas en las capas de atención. El resultado es un fichero ligero (el repositorio ocupa 0,2 GB) que se carga junto al modelo base en pipelines de diffusers.
 
-La relevancia de esta ficha es acotada: se trata de un adaptador de nicho para un modelo base de ilustración, no de un modelo fundacional. Su interés técnico reside en el formato de distribución (LoRA sobre SDXL/Pony), la integración vía diffusers y la API de terceros (MUAPI) que el autor documenta como vía de uso.
+Por su naturaleza, es un adaptador de nicho para contenido para adultos dentro del ecosistema Pony/Illustrious, no un modelo de propósito general. Su relevancia es limitada y muy específica: sirve a quien ya trabaja con el modelo base Pony y necesita este concepto concreto. No dispone de métricas de rendimiento publicadas ni de documentación técnica más allá de la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre un modelo base de difusión SDXL/Pony (no se detalla el rango ni las capas adaptadas) |
-| Parametros totales | no disponible (adaptador de 0,2 GB; el modelo base no se incluye en el repo) |
+| Arquitectura | LoRA sobre Stable Diffusion XL (UNet transformer con atención cruzada) |
+| Parametros totales | no disponible (adaptador LoRA; los pesos del modelo base no se incluyen) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; resolución de generación típica 1024x1024 según el ejemplo del autor) |
-| Tipos de cuantizacion | no disponible (los LoRA se aplican sobre los pesos del base; el base admite las cuantizaciones habituales de SDXL, no documentadas aquí) |
-| Idiomas soportados | no disponible (los prompts del ejemplo están en inglés) |
+| Longitud de contexto | no aplica (modelo de imagen; resolución de entrenamiento no especificada, uso típico 1024x1024) |
+| Tipos de cuantizacion | no disponible (el LoRA se distribuye en precisión nativa; admite carga junto a bases cuantizadas en bf16/fp16) |
+| Idiomas soportados | no disponible (las indicaciones de texto dependen del codificador de texto CLIP del modelo base) |
 | Licencia | openrail++ |
-| Formato de pesos | safetensors vía diffusers (repo de 0,2 GB; no se listan los ficheros concretos) |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA aplicable a un modelo de difusión del linaje Stable Diffusion XL, en concreto la variante Pony (`cocktailpeanut/pony-diffusion-v6-xl`), orientada a ilustración anime. Un LoRA introduce matrices de bajo rango en capas seleccionadas del modelo base para modificar su comportamiento sin reentrenar los pesos completos; el resultado se carga junto al base mediante `diffusers` o en pipelines compatibles con SDXL.
+El adaptador emplea la técnica LoRA sobre el UNet de Stable Diffusion XL. En lugar de ajustar todos los pesos del modelo base, se entrenan matrices de bajo rango que se suman a las proyecciones de las capas de atención, lo que reduce drásticamente el coste de entrenamiento y el tamaño del artefacto resultante. El repositorio ocupa 0,2 GB, coherente con un LoRA de rango moderado sobre SDXL.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de imágenes, los pasos de entrenamiento, la tasa de aprendizaje, el rango del LoRA ni las capas adaptadas. Tampoco se documenta si hubo regularización o captioning específico. Las palabras de activación declaradas por el autor son: `standing split`, `sex`, `vaginal`, `penis`, `one leg up`, `full body`. El autor documenta el uso mediante una API de terceros (MUAPI) con un endpoint `sdxl-lora-image` y un parámetro `lora_strength` (ejemplo con valor 1.0), además del prompt de calidad `masterpiece, best quality`.
+El modelo base es cocktailpeanut/pony-diffusion-v6-xl, una variante de SDXL afinada para ilustración estilo anime. La model card indica la palabra de activación "standing split" como disparador del concepto. No se especifican en la información disponible el número de pasos de entrenamiento, el tamaño del dataset, la resolución de entrenamiento ni si se aplicaron técnicas de regularización o captions automáticos. Tampoco hay datos sobre el rango de las matrices LoRA ni sobre la composición del conjunto de imágenes de entrenamiento.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image condicionada por el LoRA, sobre el modelo base Pony SDXL.
-- Inyección de un concepto/posición concreta mediante las palabras de activación indicadas por el autor.
-- Compatibilidad con el ecosistema `diffusers` y con pipelines SDXL que acepten LoRA.
-- Uso mediante API externa (MUAPI) con parámetros de prompt, dimensiones (ejemplo 1024x1024), número de imágenes y fuerza del LoRA.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking (no aplica a un modelo de imagen de este tipo).
-- Capacidades multilingües: no documentadas; el ejemplo de prompt está en inglés.
+- Generación de imágenes a partir de texto (text-to-image) mediante la integración del LoRA en un pipeline de diffusers.
+- Incorporación de un concepto concreto activado por la palabra "standing split".
+- Compatibilidad declarada con las arquitecturas PonyXL e Illustrious, según el título de la model card.
+- Funciona como adaptador complementario: hereda las capacidades del modelo base Pony (estilo ilustración, prompt negativo, control de CFG y steps).
+- Soporte de integración vía API externa (muapi.ai) según el ejemplo de la model card, además del uso local con diffusers.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente; no es un modelo de lenguaje.
+- Capacidades multilingües: no documentadas; dependen del codificador de texto CLIP del modelo base.
 
 ## Casos de uso
 
-- Ilustración de personajes en proyectos creativos: aplicar el LoRA sobre el base Pony para generar una pose concreta en ilustraciones de estilo anime, controlando la fuerza del adaptador (`lora_strength`) para modular el efecto.
-- Prototipado rápido vía API: usar el endpoint documentado por el autor (MUAPI) para generar imágenes sin montar infraestructura local, útil para pruebas de concepto.
-- Integración en pipelines `diffusers`: cargar el LoRA junto al base `cocktailpeanut/pony-diffusion-v6-xl` en un script Python para generación por lotes en local.
-- Experimentación con composición de LoRAs: combinar este adaptador con otros LoRA de estilo o personaje sobre el mismo base, ajustando pesos relativos, en flujos de trabajo de ilustración.
-- Generación de material de referencia para artistas: producir variaciones de pose para estudio anatómico o de composición en entornos controlados y con las salvaguardas oportunas.
-- Evaluación técnica de adaptadores LoRA: usar el repo como ejemplo de estructura mínima de un LoRA sobre Pony SDXL para estudiar empaquetado, palabras de activación y despliegue.
-
-Advertencia: el contenido del adaptador es de naturaleza sexual explícita; su uso debe restringirse a contextos adultos, legales y con las salvaguardas y filtros adecuados según la jurisdicción y la plataforma.
+- Ilustración de contenido para adultos: el LoRA permite generar escenas con el concepto "standing split" dentro de un flujo de trabajo con Pony, adecuado para creadores que ya usan ese modelo base.
+- Prototipado rápido de conceptos: al ser un adaptador ligero de 0,2 GB, se puede cargar y descargar rápidamente para probar variaciones de estilo sin reentrenar el modelo completo.
+- Integración en pipelines de generación por API: la model card documenta el uso mediante el endpoint de muapi.ai, útil para servicios que ya consumen esa API.
+- Composición con otros LoRA: al ser un adaptador de bajo rango, puede combinarse con otros LoRA de estilo sobre el mismo modelo base, ajustando el peso de cada uno.
+- Investigación sobre adaptadores: sirve como ejemplo práctico de cómo un LoRA de nicho modifica el comportamiento de un modelo SDXL sin alterar los pesos originales.
+- Automatización de lotes de imágenes: mediante scripts con diffusers se pueden generar variaciones de prompt manteniendo el concepto activado, útil para producción de catálogos de ilustración.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base SDXL/Pony, no del LoRA (0,2 GB adicionales). Un SDXL en fp16 requiere en torno a 8-10 GB de VRAM para 1024x1024, aunque no se documenta en la información proporcionada.
-- GPU recomendadas: no disponible en la información; por el tipo de base (SDXL) serían aplicables GPUs con 8 GB o más, sin confirmación del autor.
-- ¿Cabe en GPU de consumo? No confirmado en la información; el tamaño del adaptador (0,2 GB) es ligero, pero el base condiciona el requisito.
-- Opciones de despliegue: `diffusers` (librería declarada), API de MUAPI documentada por el autor; otros runners compatibles con SDXL/LoRA no se mencionan.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el LoRA en sí ocupa muy poco (0,2 GB), pero requiere cargar el modelo base SDXL completo, que en bf16 ronda los 6-7 GB de VRAM para inferencia.
+- GPU recomendadas: RTX 3090, RTX 4090, A100 o H100 para generación a 1024x1024 con margen; tarjetas con 8-12 GB pueden funcionar con optimizaciones (attention slicing, VAE tiling, fp16).
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores, con la configuración adecuada.
+- Opciones de despliegue: diffusers (local), ComfyUI, Automatic1111/Forge, o la API de muapi.ai documentada en la model card.
+- Latencia y throughput: no disponibles; dependen de la GPU, del número de steps y de la resolución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto/resolución | Licencia | Disponibilidad |
+| Modelo | Tipo | Modelo base | Contexto/resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chanolp/standing-split-sex-position-lora-ponyxl-illustrious | LoRA sobre SDXL/Pony | cocktailpeanut/pony-diffusion-v6-xl | 1024x1024 (ejemplo) | openrail++ | Hugging Face, 0 descargas |
-| LoRA genéricos sobre Pony SDXL | LoRA sobre SDXL/Pony | Pony Diffusion V6 XL y variantes | 1024x1024 típico | variable (a menudo openrail++) | Amplia en Hugging Face |
-| Modelos base SDXL/Pony completos | Modelo de difusión completo | — | 1024x1024 | variable | Hugging Face |
+| Chanolp/standing-split-sex-position-lora-ponyxl-illustrious | LoRA SDXL | pony-diffusion-v6-xl | 1024x1024 (uso típico) | openrail++ | Hugging Face, 55 descargas |
+| LoRA de concepto genéricos sobre SDXL | LoRA SDXL | SDXL 1.0 | 1024x1024 | variable (openrail++ o similar) | Hugging Face, Civitai |
+| Adaptadores de estilo Pony | LoRA SDXL | pony-diffusion-v6-xl | 1024x1024 | variable | Hugging Face, Civitai |
 
-No se dispone de datos de rendimiento comparativo ni de métricas objetivas para este adaptador; la comparación se limita a tipo de artefacto, base y licencia.
+No se dispone de datos de rendimiento comparativo entre estos adaptadores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido sexual explícito: el adaptador está entrenado para generar contenido adulto; requiere control de acceso, verificación de edad y cumplimiento legal en la jurisdicción de uso.
-- Licencia openrail++: incluye restricciones de uso; conviene revisar los términos completos antes de cualquier uso comercial o redistribución.
-- Sin datos de entrenamiento ni evaluación: no hay información sobre dataset, pasos, rango del LoRA ni calidad objetiva; el comportamiento real puede variar.
-- Dependencia del modelo base: solo funciona correctamente sobre `cocktailpeanut/pony-diffusion-v6-xl` o bases compatibles; su efecto sobre otros modelos no está garantizado.
-- Riesgo de sobreajuste y artefactos: los LoRA de nicho pueden producir anatomía incorrecta, artefactos o rigidez en la pose si se usa una fuerza alta; el autor sugiere `lora_strength` 1.0 como ejemplo, no como valor óptimo universal.
-- Idiomas: no se documenta soporte multilingüe; los prompts de ejemplo están en inglés.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin señales de validación por la comunidad.
-- Sesgos: no documentados; los modelos de ilustración anime pueden reproducir sesgos de estilo, cuerpo y representación del dataset original.
+- Contenido para adultos: el modelo está orientado a la generación de imágenes sexualmente explícitas; su uso debe restringirse a contextos legales y con verificación de edad.
+- Sesgos: al entrenarse sobre un modelo base de ilustración anime, puede heredar sesgos de representación de ese dataset (composición corporal, etnia, género).
+- Alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta, artefactos en manos y extremidades, o composiciones incoherentes, especialmente con conceptos de pose complejos.
+- Dependencia del modelo base: sin cargar pony-diffusion-v6-xl, el LoRA no funciona; no es un modelo autónomo.
+- Licencia openrail++: permite uso comercial con condiciones; conviene revisar las cláusulas de uso aceptable antes de desplegarlo en producción.
+- Documentación escasa: no hay información sobre el dataset de entrenamiento, lo que dificulta evaluar sesgos y calidad.
+- Sin métricas: no hay benchmarks ni evaluaciones publicadas que permitan comparar su calidad frente a otros adaptadores.
+- Idiomas: no documentados; los prompts deben formularse en inglés para maximizar la compatibilidad con el codificador CLIP del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Chanolp/standing-split-sex-position-lora-ponyxl-illustrious
 - Modelo base: https://huggingface.co/cocktailpeanut/pony-diffusion-v6-xl
-- API de terceros citada por el autor: https://muapi.ai/access-keys
-- Documentación de diffusers: https://huggingface.co/docs/diffusers
+- API de ejemplo (muapi.ai): https://muapi.ai/access-keys

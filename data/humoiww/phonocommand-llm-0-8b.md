@@ -1,108 +1,105 @@
 # humoiww/PhonoCommand-LLM-0.8B
 
-# PhonoCommand-LLM-0.8B
-
 ## Resumen
 
-PhonoCommand-LLM-0.8B es un adaptador LoRA (rango 16) más una cabeza de clasificación aprendida (`head.safetensors`) entrenados sobre el modelo base Qwen/Qwen3.5-0.8B. Lo publica el usuario humoiww en Hugging Face bajo licencia Apache-2.0. No es un modelo generativo ni un chat: en un único forward del backbone resuelve dos tareas acotadas de parseo de comandos, clasificar si una entrada es un comando válido (Y/N) y ordenar una lista de candidatos I/T/P proporcionada por el llamante.
+PhonoCommand-LLM-0.8B es un adaptador LoRA (rango 16) más una cabeza de clasificación aprendida, construido sobre el modelo base Qwen/Qwen3.5-0.8B y publicado por el usuario humoiww. No es un modelo conversacional autónomo: su función concreta es doble. En un único paso forward por el backbone, clasifica si una expresión del usuario constituye un comando válido (sí/no) y ordena una lista de candidatos ya proporcionada por el sistema anfitrión, estructurada en los roles I/T/P. Está pensado para integrarse en un motor de voz y comandos nativo en Windows, donde el reconocimiento de voz produce texto ruidoso y el sistema necesita decidir qué intención ejecutar.
 
-El interés práctico está en su planteamiento como componente de enrutamiento lingüístico para aplicaciones de escritorio, con integración nativa en Windows documentada por el autor y un parser de referencia incluido. Frente a un LLM generativo, sustituye la decodificación autoregresiva por una pasada única con una cabeza de decisión, lo que reduce coste por inferencia y elimina variabilidad en la salida, a cambio de una tarea mucho más estrecha y de un máximo de 512 tokens de entrada.
+El modelo se distribuye como pesos de adaptador PEFT en safetensors junto con un fichero head.safetensors; el modelo base oficial debe descargarse por separado y fijarse al commit exacto indicado en upstream_lock.json. El repositorio ocupa 0,1 GB y la licencia es Apache-2.0. Los idiomas declarados son inglés, chino mandarín y cantonés, lo que encaja con el caso de uso de comandos dictados en entornos multilingües.
 
-El modelo cubre inglés, chino mandarín y cantonés, e incluye métricas de selección de checkpoint sobre enunciados no vistos (1651/1653), cantonés natural (318/320), mixto (1193/1200) y mixto reordenado (1195/1200). El propio autor advierte que son métricas de selección de checkpoint y no un test independiente en Windows ni en robot.
+Su relevancia actual es acotada pero clara: demuestra un patrón de despliegue de modelos pequeños y especializados (0,8B de parámetros) para tareas de enrutamiento y desambiguación de comandos en local, con latencia baja y sin dependencia de la nube. La model card insiste en que no debe usarse como generador autoregresivo genérico ni cargarse en Ollama, y que la ventana máxima de trabajo es de 512 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r16) sobre el backbone transformer Qwen/Qwen3.5-0.8B, más una cabeza de candidatos aprendida; los detalles internos del backbone no se especifican en la información disponible |
-| Parametros totales | Aproximadamente 0,8 mil millones en el modelo base, más los pesos del adaptador LoRA r16 y de `head.safetensors` (no se publica el recuento exacto del adaptador) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | Máximo 512 tokens |
-| Tipos de cuantizacion | No disponible; el repositorio distribuye pesos en safetensors sin variantes cuantizadas |
-| Idiomas soportados | en (inglés), zh (chino mandarín), yue (cantonés) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-0.8B) con adaptador LoRA r16 y cabeza de clasificación/ranking aprendida |
+| Parametros totales | No disponible (el adaptador y la cabeza se suman a los 0,8B del modelo base; el total exacto no se publica) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens máximo |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos safetensors del adaptador; no se documentan cuantizaciones del conjunto) |
+| Idiomas soportados | en, zh, yue |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors: pesos del adaptador LoRA (PEFT) y `head.safetensors`; el base se descarga por separado desde el repositorio oficial |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) + head.safetensors |
+| Modelo base | Qwen/Qwen3.5-0.8B (commit fijado en upstream_lock.json) |
+| Libreria | peft |
+| Pipeline declarado | text-classification |
+| Tamano del repositorio | 0,1 GB |
+| Descargas / likes | 53 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un backbone preentrenado Qwen/Qwen3.5-0.8B con un adaptador LoRA de rango 16 fusionado en una única pasada forward. Sobre la representación del backbone se aplica una cabeza de decisión entrenada que realiza dos operaciones simultáneas: clasificación binaria comando sí/no y ordenación de una lista de candidatos I/T/P suministrada por el llamante en un orden concreto. Una salida interna `None` sin resolver es distinta de la cadena de negocio `'none'`, un detalle semántico que el integrador debe respetar. No se añade system prompt adicional, ni correcciones de cadena, ni guarda de confianza sobre la salida.
+La arquitectura es un transformer decoder-only de 0,8B parámetros (Qwen3.5-0.8B) sobre el que se aplica un único adaptador LoRA de rango 16. Sobre la representación del backbone se monta una cabeza aprendida que resuelve dos tareas en un solo forward: clasificación binaria de comando (Y/N) y ranking de candidatos I/T/P suministrados en orden por el sistema anfitrión. La model card describe un diseño de layout de tokens y cabeza de decisión documentado en ALGORITHM.txt, e insiste en que el orden de los candidatos y su tokenización deben mantenerse inalterados.
 
-No se publican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO; el autor indica explícitamente que no se incluyen filas de dataset ni audio humano en el repositorio. Sí se documentan detalles operativos: el checkpoint de exportación es el "Web default" actual y no el experimento separado step700; el paso de continuación step0 hereda el entrenamiento de step4400 y no está sin entrenar. Los pesos no cambian en la exportación, solo se normalizan metadatos de rutas privadas. La integración requiere fijar el commit exacto del base en `upstream_lock.json`, fusionar un único adaptador y cargar después la cabeza.
+No se publican detalles sobre el volumen de datos de entrenamiento, su composición ni si hubo RLHF o DPO; la información disponible solo menciona métricas de selección de checkpoint sobre conjuntos de validación. El checkpoint liberado es el step4400 (hereda el paso de continuación step0) y se distingue explícitamente del experimento step700. Existe además un checkpoint opcional de aclaración híbrida (step 1392) que usa la interfaz StreamingCommand H1 con candidatos híbridos incluidos. Una innovación destacable es el tratamiento interno de un valor "None" no resuelto, distinto de la cadena de negocio "none", lo que permite al sistema distinguir entre ausencia de decisión y un comando literal llamado none. También se documenta el uso de warm_lengths=() para SDPA en modo eager y las CUDA graphs como optimización opcional.
 
 ## Capacidades
 
-- Clasificación binaria comando sí/no sobre una entrada de hasta 512 tokens en una sola pasada forward.
-- Ordenación (ranking) de candidatos I/T/P suministrados por el llamante, respetando estrictamente el orden y la tokenización originales.
-- Cobertura trilingüe: inglés, chino mandarín y cantonés, incluidos enunciados mixtos entre idiomas.
-- Manejo de enunciados mixtos reordenados, según las métricas de selección publicadas.
-- Integración nativa en Windows documentada en `WINDOWS_HANDOFF.txt`, con parser de referencia en `reference_code.zip`.
-- Inferencia determinista de una sola pasada, sin decodificación autoregresiva ni sampling.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni modo "thinking".
-- No procesa visión ni audio: el modelo no incluye audio humano, por lo que la transcripción debe venir de un ASR externo.
-- No es un modelo de chat ni de generación de texto libre.
+- Clasificación binaria de comando: decide si una expresión del usuario es un comando válido (Y/N) en un único forward.
+- Ranking de candidatos: ordena una lista ordenada de candidatos I/T/P proporcionada por la aplicación anfitriona.
+- Distinción entre None interno no resuelto y la cadena de negocio "none".
+- Procesamiento multilingüe en inglés, chino mandarín y cantonés, incluido cantonés natural y expresiones mixtas.
+- Robustez ante reordenaciones de candidatos mixtos, según las métricas de validación reportadas.
+- Integración nativa en Windows mediante el handoff documentado en WINDOWS_HANDOFF.txt.
+- Modo de aclaración híbrida opcional mediante el checkpoint step 1392 y la interfaz StreamingCommand H1.
+- No soporta generación de texto libre, tool calling genérico ni razonamiento multi-paso; la model card lo prohíbe explícitamente como modelo generativo.
 
 ## Casos de uso
 
-- Enrutamiento de comandos de voz en aplicaciones de escritorio Windows: el modelo recibe la transcripción del ASR y decide si es un comando válido, integrándose mediante el handoff nativo documentado por el autor.
-- Desambiguación de transcripciones ASR: dado un conjunto de candidatos generados por el reconocedor, el modelo los reordena para escoger la interpretación más probable antes de ejecutar la acción.
-- Asistentes con mezcla de idiomas: usuarios que alternan inglés, mandarín y cantonés en la misma frase pueden enviar el enunciado mixto sin normalización previa, aprovechando las métricas publicadas sobre conjunto mixto y mixto reordenado.
-- Control de aplicaciones por voz en entornos con requisitos de privacidad: al ser un modelo de 0,8B con adaptador, puede ejecutarse en local sin enviar las transcripciones a un servicio externo.
-- Filtro previo en pipelines de comandos: clasificar Y/N antes de invocar un LLM generativo más costoso evita llamadas innecesarias en entradas que no son comandos.
-- Integración en sistemas embebidos o robótica con recursos limitados: la pasada única sobre 512 tokens y el tamaño reducido permiten desplegarlo donde un modelo generativo no cabría, aunque el autor advierte que la validación no se hizo en robot.
-- Automatización de flujos internos con taxonomía propia: el autor recomienda sustituir las listas de candidatos del proyecto web original por la taxonomía real de la aplicación destino.
+- Enrutamiento de comandos por voz en Windows: el motor de reconocimiento de voz transcribe una frase y el modelo decide si es un comando y cuál de los candidatos de la taxonomía de la aplicación debe ejecutarse, con un solo forward y ventana de 512 tokens.
+- Desambiguación de intenciones en asistentes de escritorio: ante una frase ambigua, el modelo ordena los candidatos I/T/P suministrados por la app, permitiendo al sistema elegir la mejor coincidencia sin invocar un LLM generativo mayor.
+- Dictado de comandos en cantonés e inglés mezclados: gracias a sus métricas en cantonés natural (318/320) y expresiones mixtas (1193/1200), es adecuado para usuarios bilingües en entornos de productividad.
+- Filtro de falsos positivos en pipelines de voz: la clasificación Y/N evita ejecutar acciones cuando la transcripción no corresponde a un comando, reduciendo activaciones erróneas en producción.
+- Integración en aplicaciones de accesibilidad: permite controlar software de escritorio mediante voz con latencia baja en hardware consumer, al ser un adaptador de 0,1 GB sobre un base de 0,8B.
+- Aclaración interactiva de comandos: con el checkpoint híbrido opcional, el sistema puede pedir confirmación o reformulación cuando el ranking no es concluyente, usando la interfaz StreamingCommand H1.
+- Prototipado de taxonomías de comandos propias: el equipo puede sustituir las listas de candidatos del proyecto web original por la taxonomía real de su aplicación, manteniendo el orden y la tokenización.
 
 ## Benchmarks y rendimiento
 
-Métricas de selección de checkpoint publicadas por el autor (no son un test independiente en Windows ni en robot):
+| Metrica | Resultado |
+|---|---|
+| Expresiones no vistas | 1651/1653 |
+| Cantonés natural | 318/320 |
+| Expresiones mixtas | 1193/1200 |
+| Expresiones mixtas reordenadas | 1195/1200 |
 
-| Conjunto de evaluacion | Aciertos | Total | Porcentaje |
-|---|---|---|---|
-| Enunciados no vistos | 1651 | 1653 | 99,88 % |
-| Cantonés natural | 318 | 320 | 99,38 % |
-| Mixto | 1193 | 1200 | 99,42 % |
-| Mixto reordenado | 1195 | 1200 | 99,58 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor no reclama una puntuación perfecta.
+Estas cifras son métricas de selección de checkpoint, no una prueba independiente en Windows ni en robot, y el autor no reclama una puntuación perfecta. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (cálculo a partir de los 0,8B del base, no medida publicada): en fp16 alrededor de 1,6 GB de pesos más adaptador y cabeza, con pico estimado de 2-3 GB para batch 1 y 512 tokens de contexto; en int8 en torno a 1 GB; en int4 en torno a 0,6 GB. Son estimaciones, no cifras oficiales.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente en la práctica; RTX 3060 12 GB, RTX 4060 y RTX 4090 quedan holgadas. A100 y H100 son innecesarias para este tamaño y solo tendrían sentido para servir muchos lotes en paralelo.
-- Cabe en GPU consumer y también en inferencia por CPU, aunque no se publican cifras de latencia en CPU.
-- Opciones de despliegue: PyTorch con PEFT, fusionando el adaptador sobre el base fijado en `upstream_lock.json` y cargando después `head.safetensors`; el parser de `reference_code.zip` debe apuntar explícitamente al directorio local del base. Para SDPA en modo eager se usa `warm_lengths=()`; las CUDA graphs son una optimización opcional.
-- No es desplegable como modelo generativo en Ollama, llama.cpp, vLLM o TGI en su forma actual: la cabeza personalizada y la salida no autoregresiva requieren el código de referencia.
-- Latencia y throughput: no disponible (no se publican mediciones).
+- VRAM estimada: no disponible de forma oficial; al tratarse de un base de 0,8B más un adaptador LoRA y una cabeza, la inferencia en fp16 requiere aproximadamente 2 GB de VRAM, y en cuantización de 8 bits alrededor de 1 GB (estimación orientativa, no publicada por el autor).
+- GPU recomendadas: no disponibles en la documentación; por tamaño, cualquier GPU consumer con 4 GB o más debería ser suficiente para el base en fp16.
+- Cabe en GPU consumer: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores, aunque el autor no lo confirma.
+- Opciones de despliegue: carga mediante PEFT con el parser de reference_code.zip; se documenta SDPA en modo eager con warm_lengths=() y CUDA graphs como optimización opcional. No debe usarse con Ollama ni como generación autoregresiva.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PhonoCommand-LLM-0.8B | ~0,8B + LoRA r16 + cabeza | 512 tokens | Clasificación Y/N y ranking de candidatos | Apache-2.0 | Adaptador y cabeza en Hugging Face; base aparte |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8B | No disponible en la información proporcionada | Generación de texto general | No disponible en la información proporcionada | Hugging Face |
-| Clasificadores de intenciones dedicados (p. ej. fine-tuning de encoders pequeños) | No disponible | No disponible | Clasificación de intención | No disponible | No disponible |
+| PhonoCommand-LLM-0.8B | ~0,8B + LoRA r16 | 512 tokens | Clasificación y ranking de comandos | Apache-2.0 | Hugging Face (adaptador) |
+| Qwen3.5-0.8B (base) | 0,8B | No disponible | Generación general | No disponible en la información | Hugging Face |
+| Modelos de clasificación de intenciones tipo BERT | ~0,1-0,3B | 512 tokens | Clasificación de intención | Variable | Hugging Face |
 
-No se dispone en la información proporcionada de resultados comparativos frente a alternativas publicadas de la misma categoría (parseo de comandos o ranking de candidatos), por lo que la comparación cuantitativa figura como no disponible.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada; la comparativa se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo independiente de chat ni de generación: el autor prohíbe explícitamente su uso como modelo autoregresivo genérico o en Ollama.
-- Ventana máxima de 512 tokens, insuficiente para diálogos largos o documentos extensos.
-- No emite puntuaciones de confianza ni guardas de confianza; el integrador debe aportar su propia lógica de rechazo.
-- El orden de los candidatos y la tokenización deben mantenerse intactos: cualquier reordenación o normalización previa altera el resultado.
-- La distinción entre `None` interno sin resolver y la cadena de negocio `'none'` puede provocar errores silenciosos si el integrador los trata como equivalentes.
-- Exige fijar el commit exacto del base indicado en `upstream_lock.json`; usar otra revisión invalida el adaptador.
-- Cobertura lingüística limitada a inglés, chino mandarín y cantonés; el resto de idiomas no está soportado ni evaluado.
-- Las métricas publicadas son de selección de checkpoint, no una validación independiente en Windows ni en robótica; no hay garantía de generalización al dominio destino.
-- No se documentan sesgos conocidos, y el repositorio no incluye filas de dataset ni audio, lo que impide auditar la distribución de entrenamiento.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí riesgo de clasificación errónea en entradas fuera de distribución o con ruido de ASR.
-- Licencia Apache-2.0: permite uso comercial y modificación, con obligación de conservar avisos de licencia y de atribución, y sin garantías por parte de los autores.
+- No es un modelo conversacional ni generativo: la model card prohíbe explícitamente su uso como generación autoregresiva genérica o en Ollama.
+- Ventana máxima de 512 tokens, lo que limita la longitud de las expresiones y del contexto de candidatos.
+- Requiere el commit exacto del modelo base indicado en upstream_lock.json; usar otra versión puede invalidar el adaptador.
+- El orden y la tokenización de los candidatos deben mantenerse sin cambios; alterarlos degrada el ranking.
+- No debe copiarse la taxonomía de comandos del proyecto web original: hay que suministrar la taxonomía real de la aplicación destino.
+- Las métricas publicadas son de selección de checkpoint, no una validación independiente en Windows o robótica; no hay garantía de generalización fuera del dominio evaluado.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de clasificaciones erróneas en expresiones fuera de distribución o con ruido de reconocimiento de voz.
+- Sesgos conocidos: no documentados por el autor.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado.
+- No se incluyen filas de dataset ni audio humano en el repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/humoiww/PhonoCommand-LLM-0.8B
+- Hugging Face: https://huggingface.co/humoiww/PhonoCommand-LLM-0.8B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Documentación del algoritmo y del layout de tokens: https://huggingface.co/humoiww/PhonoCommand-LLM-0.8B/blob/main/ALGORITHM.txt
-- Integración nativa en Windows: https://huggingface.co/humoiww/PhonoCommand-LLM-0.8B/blob/main/WINDOWS_HANDOFF.txt
-- Código de referencia (parser y ejemplo): https://huggingface.co/humoiww/PhonoCommand-LLM-0.8B/blob/main/reference_code.zip
-- Fijado del commit del base: https://huggingface.co/humoiww/PhonoCommand-LLM-0.8B/blob/main/upstream_lock.json
+- ALGORITHM.txt (en el repositorio): https://huggingface.co/humoiww/PhonoCommand-LLM-0.8B/blob/main/ALGORITHM.txt
+- WINDOWS_HANDOFF.txt (en el repositorio): https://huggingface.co/humoiww/PhonoCommand-LLM-0.8B/blob/main/WINDOWS_HANDOFF.txt
+- reference_code.zip (en el repositorio): https://huggingface.co/humoiww/PhonoCommand-LLM-0.8B/blob/main/reference_code.zip
+- Checkpoint híbrido de aclaración: https://huggingface.co/humoiww/PhonoCommand-LLM-0.8B/tree/main/clarification-hybrid

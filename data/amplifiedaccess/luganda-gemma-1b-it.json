@@ -59,13 +59,13 @@
   "benchmarks": [
     {
       "task": "Translation English and Luganda (both directions)",
-      "dataset": "SALT held-out test sample (100 examples)",
+      "dataset": "Held-out test sample, SALT + Kimera corpus (100 examples)",
       "metric": "BLEU",
       "value": 13.85
     },
     {
       "task": "Translation English and Luganda (both directions)",
-      "dataset": "SALT held-out test sample (100 examples)",
+      "dataset": "Held-out test sample, SALT + Kimera corpus (100 examples)",
       "metric": "chrF++",
       "value": 46.59
     }

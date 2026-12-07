@@ -51,31 +51,5 @@
   "renamed_to": "sigmanih/Qwen-Qwen3-0.6B-GGUF-Q4_K_S",
   "renamed_at": "2026-11-11T07:31:34.362Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "unsloth/Qwen3-0.6B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Qwen/Qwen3-0.6B-GGUF · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen3: Qwen3 is the large language model series ...",
-      "url": "https://github.com/QwenLM/Qwen3",
-      "snippet": "Qwen3-Instruct-2507 is the updated version of the previous Qwen3 non-thinking mode, featuring the following key enhancements: Significant improvements in general capabilities, including instruction following, logical reasoning, text comprehension, mathematics, science, coding and tool usage."
-    },
-    {
-      "title": "Qwen3 Complete Guide: Every Model from 0.6B to 235B",
-      "url": "https://insiderllm.com/guides/qwen3-complete-guide/",
-      "snippet": "Qwen3 is the best open model family for budget local AI. Dense models from 0.6B to 32B, MoE models that punch above their weight, and a /think toggle no one else has."
-    },
-    {
-      "title": "Qwen3 Technical Report - arXiv.org",
-      "url": "https://arxiv.org/html/2505.09388v1",
-      "snippet": "The Qwen3 series includes models of both dense and Mixture-of-Expert (MoE) architectures, with parameter scales ranging from 0.6 to 235 billion. A key innovation in Qwen3 is the integration of thinking mode (for complex, multi-step reasoning) and non-thinking mode (for rapid, context-driven responses) into a unified framework."
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,121 @@
+{
+  "schema": 2,
+  "id": "eschatialabs/Deixis-0.8B-Games",
+  "slug": "eschatialabs-deixis-0-8b-games",
+  "author": "eschatialabs",
+  "url": "https://huggingface.co/eschatialabs/Deixis-0.8B-Games",
+  "created_at": "2026-12-07T18:04:31.000Z",
+  "updated_at": "2026-12-07T18:53:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "tr",
+    "de",
+    "ja",
+    "ko",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "gui-grounding",
+    "screen-grounding",
+    "computer-use",
+    "gui-agent",
+    "pointing",
+    "refusal",
+    "multilingual",
+    "vision-language",
+    "games",
+    "conversational",
+    "en",
+    "tr",
+    "de",
+    "ja",
+    "ko",
+    "zh",
+    "dataset:eschatialabs/DeixisBench",
+    "base_model:eschatialabs/Deixis-0.8B",
+    "base_model:finetune:eschatialabs/Deixis-0.8B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1726019867,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "eschatialabs/Deixis-0.8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "GUI grounding",
+      "dataset": "DeixisBench test v2",
+      "metric": "Click accuracy (refusal prompt)",
+      "value": 36.6
+    },
+    {
+      "task": "GUI grounding",
+      "dataset": "DeixisBench test v2",
+      "metric": "Box IoU50",
+      "value": 31.8
+    },
+    {
+      "task": "GUI grounding",
+      "dataset": "DeixisBench test v2",
+      "metric": "Drag accuracy",
+      "value": 31.7
+    },
+    {
+      "task": "GUI grounding",
+      "dataset": "DeixisBench test v2",
+      "metric": "Absent targets refused",
+      "value": 83.9
+    },
+    {
+      "task": "GUI grounding",
+      "dataset": "DeixisBench test v2",
+      "metric": "Present targets refused (lower is better)",
+      "value": 20
+    },
+    {
+      "task": "Game board grounding",
+      "dataset": "DeixisBench games track",
+      "metric": "Point accuracy",
+      "value": 83
+    },
+    {
+      "task": "Game board grounding",
+      "dataset": "DeixisBench games track",
+      "metric": "Box IoU50",
+      "value": 41.3
+    },
+    {
+      "task": "Game board grounding",
+      "dataset": "DeixisBench games track",
+      "metric": "Absent targets refused",
+      "value": 91.7
+    }
+  ],
+  "sources": []
+}

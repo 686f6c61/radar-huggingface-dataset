@@ -2,87 +2,82 @@
 
 ## Resumen
 
-Cosmos3-Nano-vllm-mic es un artefacto de prueba publicado por la organizacion huggingface-mic-temp. No es un modelo entrenado ni utilizable: se trata de un "fixture" reducido construido a partir de nvidia/Cosmos3-Nano para validar integraciones de frameworks (en concreto vLLM y Transformers) contra la arquitectura real del modelo original. El repositorio contiene pesos con la misma estructura de tensores que el checkpoint de referencia, pero con una configuracion encogida y pesos aleatorios.
+Cosmos3-Nano-vllm-mic es un artefacto de prueba publicado por el usuario `huggingface-mic-temp` en Hugging Face. No es un modelo entrenado ni utilizable para inferencia real: se trata de un *fixture* reducido del modelo `nvidia/Cosmos3-Nano`, generado automáticamente por el proyecto `transformers-mic` para verificar la integración de la arquitectura Cosmos3OmniForConditionalGeneration con el backend Transformers de vLLM. El repositorio contiene pesos "slim" con la misma estructura de tensores que el checkpoint original pero con solo 20,2 millones de parámetros y pesos aleatorios (semilla 17).
 
-El fixture conserva la clase de arquitectura `Cosmos3OmniForConditionalGeneration` del modelo base, con solo 2 capas ocultas en la torre de texto y 20.165.376 parametros totales. Los ficheros de procesador (tokenizer, configuraciones de preprocesado de imagen y video, plantilla de chat) se copian byte a byte desde nvidia/Cosmos3-Nano, de modo que las pruebas de integracion ejercitan el mismo pipeline de entrada que el modelo real.
+El propósito del artefacto es servir como contrato ejecutable: permite validar que las expectativas de vLLM sobre entradas, salidas y procesadores del modelo se cumplen, sin necesidad de descargar ni ejecutar el modelo completo. La model card lo etiqueta explícitamente como `test-artifact` para excluirlo de búsquedas de modelos candidatos.
 
-Su relevancia es exclusivamente de ingenieria: permite a desarrolladores de frameworks comprobar carga, forward, backward y sensibilidad de entradas sin descargar ni ejecutar el modelo completo. El propio autor lo etiqueta como `test-artifact` para excluirlo de busquedas de modelos candidatos. No debe emplearse para inferencia real ni para evaluacion de capacidades.
+Por tanto, esta ficha documenta un artefacto de test, no un modelo de producción. Cualquier evaluación de capacidades, benchmarks o rendimiento debe referirse al modelo base `nvidia/Cosmos3-Nano`, del cual no se proporcionan datos técnicos en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cosmos3OmniForConditionalGeneration (multimodal, torre de texto reducida a 2 capas) |
+| Arquitectura | Cosmos3OmniForConditionalGeneration (transformer multimodal, variante reducida) |
 | Parametros totales | 20.165.376 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos guardados en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El fixture replica la arquitectura del modelo base nvidia/Cosmos3-Nano mediante la clase `Cosmos3OmniForConditionalGeneration`, que combina procesamiento multimodal (texto, imagen y video, segun los ficheros `preprocessor_config.json` y `video_preprocessor_config.json` copiados) con una torre de lenguaje. La unica modificacion estructural es la reduccion del numero de capas ocultas de texto a 2, aplicada con la regla generica de `sweep.py` del proyecto transformers-mic.
+El fixture conserva la clase de arquitectura `Cosmos3OmniForConditionalGeneration` del modelo base `nvidia/Cosmos3-Nano`, pero con la configuración reducida mediante la regla genérica de `sweep.py`: el bloque de texto queda con `num_hidden_layers = 2`. Los nombres de tensores coinciden con los del checkpoint real, de modo que el artefacto puede cargarse con el mismo código que el modelo original.
 
-No hubo entrenamiento. Los pesos son aleatorios con semilla 17 y superaron una puerta de sensibilidad a entradas: cada perturbacion de las entradas del contrato movio los logits al menos 0.001 (el caso mas debil, `pixel_values:halve`, produjo 0.0769). Los tensores conservan los mismos nombres que el checkpoint real y el modelo es finito en float32, bfloat16 y float16 tanto en forward como en loss y gradientes. El fichero `build.json` registra fuentes fijadas, resultados de la puerta y hashes de archivos.
+No hubo entrenamiento. Los pesos son aleatorios (semilla 17) y se validaron con una puerta de sensibilidad a entradas: cada perturbación de las entradas del contrato movió los logits al menos 0,001 (el caso más débil, `pixel_values:halve`, produjo 0,0769). Los ficheros de procesador (`tokenizer.json`, `preprocessor_config.json`, `video_preprocessor_config.json`, `chat_template.json`, `generation_config.json`, entre otros) se copiaron byte a byte desde `nvidia/Cosmos3-Nano`. El modelo es finito en float32, bfloat16 y float16 tanto en forward como en loss y gradientes.
 
 ## Capacidades
 
-- No es un modelo funcional: no genera texto, codigo ni razonamiento con sentido.
-- Conserva la interfaz multimodal de Cosmos3-Nano (entradas de texto, imagen y video) a efectos de prueba de integracion.
-- Permite validar carga de pesos, forward, loss y gradientes en frameworks compatibles.
-- Sirve para comprobar que un pipeline de preprocesado (tokenizer, image processor, video processor) funciona con la configuracion real del modelo base.
-- No dispone de tool calling, capacidades de agente ni modo thinking utilizables.
-- No tiene capacidades multilingues evaluables.
+- No es un modelo funcional: los pesos son aleatorios y no producen salidas semánticamente válidas.
+- Sirve como contrato ejecutable para validar la integración de vLLM con el backend Transformers para la arquitectura Cosmos3Omni.
+- Permite comprobar la sensibilidad de las entradas declaradas en el contrato (por ejemplo, `pixel_values`) mediante perturbaciones controladas.
+- Conserva la interfaz de procesadores del modelo base (tokenizer, preprocesador de vídeo, chat template), por lo que valida el pipeline de preprocesado multimodal.
+- No dispone de tool calling, razonamiento, agentes ni capacidades multilingües reales; cualquier capacidad de ese tipo pertenece al modelo base, no a este artefacto.
 
 ## Casos de uso
 
-- Pruebas de integracion en vLLM: cargar el fixture para verificar que el parser de configuracion y el mapeo de tensores aceptan la arquitectura `Cosmos3OmniForConditionalGeneration` sin descargar el checkpoint completo.
-- Validacion de pipelines de Transformers: ejecutar forward y backward sobre el fixture para comprobar compatibilidad de la clase con la version del framework en CI.
-- Pruebas de preprocesado multimodal: usar los ficheros de procesador copiados byte a byte para verificar que imagen y video se transforman igual que en nvidia/Cosmos3-Nano.
-- Test de sensibilidad de entradas en CI: reproducir la puerta del autor (perturbar entradas y comprobar que los logits cambian por encima de un umbral) como test de regresion.
-- Desarrollo de herramientas de inspeccion de checkpoints: validar utilidades que leen nombres de tensores y configuraciones contra un repositorio pequeno y rapido de descargar.
-- Pruebas de serializacion y dtype: comprobar comportamiento en float32, bfloat16 y float16 sin coste de memoria del modelo real.
-- Banco de pruebas de empaquetado: verificar flujos de subida, hashes y manifiestos (`integration.json`, `build.json`) en el hub.
+- Pruebas de integración de vLLM: cargar el fixture en el backend Transformers de vLLM para verificar que la arquitectura Cosmos3Omni se resuelve correctamente antes de desplegar el modelo real.
+- Validación de contratos de entrada: ejecutar perturbaciones sobre `pixel_values`, texto y demás entradas declaradas para comprobar que los logits responden, tal como exige la puerta de sensibilidad.
+- CI/CD de transformers-mic: incluir el fixture en pipelines de integración continua para detectar regresiones en el cargador de modelos multimodales sin coste de descarga.
+- Verificación de compatibilidad de procesadores: comprobar que `tokenizer.json`, `preprocessor_config.json` y `video_preprocessor_config.json` copiados del modelo base se cargan sin errores en el stack de Transformers.
+- Reproducibilidad de fixtures: reconstruir el artefacto con `python example/build_fixtures.py --fixture Cosmos3-Nano-vllm-mic` y comparar hashes registrados en `build.json`.
+- Desarrollo de herramientas de inspección de modelos: usar los nombres de tensores idénticos al checkpoint real para probar utilidades de análisis de pesos, cuantización o sharding sin manejar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de prueba con pesos aleatorios, cualquier metrica de calidad carece de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. El artefacto es un fixture de test con pesos aleatorios; cualquier métrica de calidad sería irrelevante.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con los 20,2 M de parametros en bfloat16 (unos 40 MB de pesos); el consumo real dependera del pipeline de preprocesado y del framework.
-- GPU recomendadas: cualquier GPU con soporte de bfloat16 o float16; tambien es viable en CPU para pruebas.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
-- Opciones de despliegue: Transformers y vLLM segun el contrato del repositorio; no se documentan otras.
-- Latencia y throughput: no disponibles; al ser un fixture de 2 capas no son representativos del modelo base.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (20,2 M de parámetros), aunque el tamaño real del repo figura como 0,0 GB por redondeo.
+- GPU recomendadas: cualquier GPU con soporte bfloat16; el fixture cabe en GPUs de consumo muy modestas e incluso en CPU.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) y en entornos sin GPU.
+- Opciones de despliegue: vLLM con backend Transformers (objetivo del contrato), y carga directa con Transformers.
+- Latencia y throughput: no disponibles; al ser un modelo de 2 capas de texto con pesos aleatorios, las cifras no serían representativas del modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Cosmos3-Nano-vllm-mic | 20,2 M (fixture) | no disponible | Pruebas de integracion | no disponible | Hugging Face (test-artifact) |
-| nvidia/Cosmos3-Nano | no disponible en la informacion | no disponible | Modelo multimodal real | no disponible | Hugging Face |
-| Otros fixtures de transformers-mic | variable | no disponible | Pruebas de integracion | no disponible | Hugging Face |
-
-No se dispone de datos de rendimiento para establecer una comparativa funcional con alternativas de la misma categoria.
+No disponible. No se conocen fixtures comparables en la información proporcionada, y la comparación con el modelo base `nvidia/Cosmos3-Nano` no es posible porque no se aportan sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: las salidas no tienen significado; no usar para inferencia, evaluacion ni produccion.
-- Etiquetado como `test-artifact`: excluido deliberadamente de busquedas de modelos candidatos.
-- Licencia no especificada en la informacion disponible; verificar antes de cualquier redistribucion.
-- Configuracion encogida (2 capas de texto): no reproduce el comportamiento numerico del modelo base.
-- Solo cubre checkpoints con ficheros de procesador identicos y configuracion coincidente tras el encogido (clave de fixture `248335337deb`).
-- El repositorio no incluye todos los ficheros de uso; algunos deben regenerarse con `example/build_fixtures.py`.
-- No hay informacion sobre sesgos, alucinacion o limitaciones idiomaticas porque el modelo no es funcional.
+- No es un modelo utilizable: los pesos son aleatorios y las salidas carecen de significado.
+- Etiquetado como `test-artifact`; no debe incluirse en búsquedas de modelos candidatos ni en evaluaciones de calidad.
+- La licencia no está declarada en la información disponible; verificar la licencia del modelo base `nvidia/Cosmos3-Nano` antes de cualquier uso derivado.
+- El fixture solo cubre checkpoints con ficheros de procesador byte-idénticos y configuración coincidente tras el shrink (clave de fixture `248335337deb`); no representa otras variantes del modelo base.
+- Los ficheros de procesador se copiaron del modelo base, por lo que heredan cualquier restricción de uso, sesgo o limitación documentada en `SAFETY.md`, `BIAS.md`, `PRIVACY.md` y `EXPLAINABILITY.md` del repositorio original.
+- No se debe usar para producción, evaluación de capacidades ni generación de contenido.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/huggingface-mic-temp/Cosmos3-Nano-vllm-mic
+- Repositorio del fixture: https://huggingface.co/huggingface-mic-temp/Cosmos3-Nano-vllm-mic
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Nano
-- Como se encogio el fixture: https://huggingface-mic-mic-coverage.static.hf.space/shrink/Cosmos3-Nano-vllm-mic.html
+- Contrato de integración (integration.json): https://huggingface.co/huggingface-mic-temp/Cosmos3-Nano-vllm-mic/blob/main/integration.json
+- Uso de vLLM con backend Transformers: https://huggingface.co/huggingface-mic-temp/Cosmos3-Nano-vllm-mic/blob/main/integrations/vllm/transformers/usage.md
+- Expectativas de vLLM: https://huggingface.co/huggingface-mic-temp/Cosmos3-Nano-vllm-mic/tree/main/integrations/vllm/transformers/expectations
+- Procedencia del fixture (build.json): https://huggingface.co/huggingface-mic-temp/Cosmos3-Nano-vllm-mic/blob/main/build.json
+- Explicación del shrink: https://huggingface-mic-mic-coverage.static.hf.space/shrink/Cosmos3-Nano-vllm-mic.html
 - Repositorio transformers-mic: https://github.com/huggingface/transformers-mic
-- Script de barrido: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
-- Script de construccion de fixtures: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Script de barrido (sweep.py): https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Script de construcción (build_fixtures.py): https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py

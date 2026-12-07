@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "scianek/gec-bert-base-cased",
+  "slug": "scianek-gec-bert-base-cased",
+  "author": "scianek",
+  "url": "https://huggingface.co/scianek/gec-bert-base-cased",
+  "created_at": "2026-12-07T17:57:53.000Z",
+  "updated_at": "2026-12-07T17:59:09.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gec_tagger",
+    "grammatical-error-correction",
+    "gec",
+    "sequence-tagging",
+    "gector",
+    "clang-8",
+    "gec-tagger",
+    "en",
+    "base_model:google-bert/bert-base-cased",
+    "base_model:finetune:google-bert/bert-base-cased",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 111568524,
+  "parameters_human": "111.6M",
+  "storage_bytes": 446297624,
+  "storage_human": "446 MB",
+  "context_length": null,
+  "base_model": "google-bert/bert-base-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

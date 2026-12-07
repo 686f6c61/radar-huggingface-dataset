@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "iluvrei/SubagentVL-7B-Fine-Chart-80-Q4_K_M-GGUF",
+  "slug": "iluvrei-subagentvl-7b-fine-chart-80-q4_k_m-gguf",
+  "author": "iluvrei",
+  "url": "https://huggingface.co/iluvrei/SubagentVL-7B-Fine-Chart-80-Q4_K_M-GGUF",
+  "created_at": "2026-12-07T15:29:01.000Z",
+  "updated_at": "2026-12-07T15:29:23.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "llama-cpp",
+    "gguf-my-repo",
+    "image-text-to-text",
+    "en",
+    "base_model:ywenxi/SubagentVL-7B-Fine-Chart-80",
+    "base_model:quantized:ywenxi/SubagentVL-7B-Fine-Chart-80",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 4683072224,
+  "storage_human": "4.7 GB",
+  "context_length": 128000,
+  "base_model": "ywenxi/SubagentVL-7B-Fine-Chart-80",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

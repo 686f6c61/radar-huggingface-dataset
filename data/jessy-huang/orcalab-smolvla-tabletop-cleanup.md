@@ -2,89 +2,98 @@
 
 ## Resumen
 
-OrcaLab SmolVLA Tabletop Cleanup es una política robótica de imitación desarrollada por Jessy-Huang para el proyecto OrcaLab de un robot de servicio bimanual. El modelo recibe tres flujos de imagen RGB, el estado del robot y una instrucción textual de tarea (por ejemplo, `pick the medbox`), y predice la pose objetivo del brazo activo junto con el comando de pinza. Está construido sobre la arquitectura SmolVLA de LeRobot, con el backbone visión-lenguaje SmolVLM2-500M-Video-Instruct de HuggingFaceTB.
+OrcaLab SmolVLA Tabletop Cleanup es una política de control robótico entrenada mediante imitación para el proyecto OrcaLab de un robot de servicio bimanual dedicado a tareas de recogida y ordenación sobre una mesa. Lo desarrolla Jessy-Huang y se publica bajo licencia MIT en Hugging Face. No es un modelo de lenguaje generalista: es un checkpoint de política (policy) que consume tres cámaras RGB, el estado del robot y una instrucción textual corta, y emite comandos de pose y pinza para el brazo activo.
 
-El checkpoint publicado corresponde al paso 50.000 de entrenamiento y se entrenó sobre un dataset propio de 50 episodios y 52.542 fotogramas de demostraciones en simulación para tareas de recogida de objetos en una mesa. No es un modelo de lenguaje general ni un asistente conversacional: es un componente de control dentro de un pipeline mayor que incluye parseo de instrucciones en chino, navegación por ruta fija, calibración de coordenadas y control en simulación.
+El modelo se construye sobre SmolVLA, la arquitectura de visión-lenguaje-acción de LeRobot, con el backbone visual-lingüístico SmolVLM2-500M-Video-Instruct. El artefacto publicado contiene unos 450 millones de parámetros en tensores (mezcla de BF16 y FP32) y corresponde a la instantánea de entrenamiento en el paso 50.000, sobre un conjunto de 50 episodios y 52.542 fotogramas de demostraciones en simulación. El repositorio incluye además un segundo checkpoint afinado 15.000 pasos adicionales en `checkpoints/015000/`.
 
-Su relevancia es acotada pero clara para quien trabaje en manipulación de mesa con VLA pequeños: demuestra un flujo completo de imitación con un backbone de 500M de parámetros, licencia MIT y artefactos de preprocesado completos. La model card advierte explícitamente de que no hay validación independiente ni métricas de éxito publicadas, por lo que debe tratarse como un snapshot reproducible más que como un modelo listo para producción.
+Su relevancia es acotada pero concreta: sirve como ejemplo reproducible de un pipeline completo de manipulación de escritorio (percepción multicámara, instrucción en chino, selección de brazo, calibración de coordenadas y ejecución en simulación), y como referencia práctica para quien quiera adaptar SmolVLA a un robot bimanual con espacio de estados de 44 dimensiones. No está pensado como modelo de inferencia genérica ni como servicio online.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | SmolVLA (política de imitación) con backbone visión-lenguaje SmolVLM2-500M-Video-Instruct |
-| Parámetros totales | 450.076.896 elementos tensoriales (mezcla de BF16 y FP32) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo procesa tres imágenes de cámara, estado y texto de tarea; no se documenta ventana de contexto) |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors con tensores BF16 y FP32) |
-| Idiomas soportados | en, zh (etiquetas de idioma del repo; la instrucción de tarea en la demo es `pick the medbox`) |
+| Arquitectura | SmolVLA (visión-lenguaje-acción), backbone SmolVLM2-500M-Video-Instruct |
+| Parámetros totales | 450.076.896 (tensores del checkpoint; mezcla BF16 y FP32) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de contexto textual; ventana de observación definida por la política) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors BF16/FP32; no se documentan variantes GGUF ni INT8) |
+| Idiomas soportados | en, zh (instrucciones de tarea; el parseo de chino lo realiza el código acompañante, no la política) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`) más JSON de configuración y procesadores; tokenizer incluido en el repo |
-
-Otros datos relevantes: dimensión de estado real de 44 (con `max_state_dim=64` y padding interno), acción de 8 dimensiones (xyz 3 + cuaternión xyzw 4 + pinza 1), snapshot de entrenamiento `050000`, batch size 8, seed 1000, tamaño de repo 0,9 GB, y backbone externo de aproximadamente 1,9 GiB que no se redistribuye.
+| Formato de pesos | safetensors (`model.safetensors`), más procesadores y normalizadores en safetensors/JSON |
+| Snapshot de entrenamiento | paso 050000 (raíz) y checkpoint afinado 015000 en `checkpoints/015000/` |
+| Entradas | 3 cámaras RGB (left→camera1, right→camera2, head→camera3), estado del robot, texto de tarea |
+| Salidas | acción de 8 dimensiones: xyz (3) + cuaternión xyzw (4) + comando de pinza (1) |
+| Dimensión de estado | 44 en datos y runner; feature declarada como [6] con padding interno a max_state_dim=64 |
+| Dataset de entrenamiento | `Jessy-Huang/orcalab-tabletop-cleanup`, 50 episodios, 52.542 fotogramas |
+| Tamaño del repositorio | 2,2 GB (sin el backbone externo de ~1,9 GiB) |
+| Librería | lerobot |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-La política sigue el diseño SmolVLA de LeRobot: un backbone visión-lenguaje SmolVLM2-500M-Video-Instruct que codifica las tres vistas de cámara (left→camera1, right→camera2, head→camera3) junto con el texto de la tarea, y una cabeza de acción que produce un vector de 8 dimensiones (posición xyz, orientación en cuaternión xyzw y apertura de pinza). El estado del robot se inyecta con dimensión real de 44 y se rellena hasta `max_state_dim=64` antes de entrar en la política. El repo incluye preprocesador, postprocesador, normalizador y desnormalizador como safetensors separados, además del tokenizer de la instrucción de tarea.
+SmolVLA combina un backbone visión-lenguaje (SmolVLM2-500M-Video-Instruct) con una cabeza de política que transforma la representación multimodal y el estado del robot en una acción continua de 8 dimensiones. El modelo procesa tres flujos de imagen simultáneos con un mapeo fijo de cámaras (izquierda, derecha y cabeza), un vector de estado que en la práctica es de 44 dimensiones y una instrucción textual breve del tipo `pick the medbox`. Internamente el estado se rellena (padding) hasta `max_state_dim=64`; conviene notar que la configuración y los metadatos del processor siguen declarando `state shape=[6]` mientras que el normalizador opera en 44 dimensiones, una inconsistencia que el autor conserva deliberadamente para no alterar los pesos ni los estadísticos originales.
 
-El entrenamiento es de imitación supervisada sobre el dataset `Jessy-Huang/orcalab-tabletop-cleanup`, con 50 episodios y 52.542 fotogramas de demostraciones en simulación. La configuración registrada indica 50.000 pasos, batch size 8, seed 1000 y reanudación desde un snapshot `010000` que no se incluye en el repo. No hay partición de validación ni de test, no se publican curvas de entrenamiento, estados del optimizador ni del RNG, y la model card indica explícitamente que no es posible reproducir el proceso de entrenamiento exacto a partir de los ficheros publicados. Tampoco se documenta RLHF, DPO ni ninguna fase de ajuste por preferencias.
+El entrenamiento es por imitación supervisada sobre 50 episodios y 52.542 fotogramas de demostraciones en simulación. Los parámetros registrados en la configuración son `steps=50000`, `batch_size=8`, `seed=1000`, `resume=true`, con referencia a una instantánea 010000 que no se incluye en el repositorio. No se documenta uso de RLHF, DPO ni un pipeline de refuerzo; tampoco se publican el optimizador, el estado del generador aleatorio ni los registros completos de entrenamiento, por lo que no es posible reanudar el proceso exacto desde los ficheros liberados. La versión de `checkpoints/015000/` se inicializa desde la política de 50.000 pasos y se afina 15.000 pasos más; no es una instantánea temprana del entrenamiento original.
+
+El repositorio no redistribuye el backbone VLM (aproximadamente 1,9 GiB); en `BACKBONE.json` se documenta la versión emparejada y los hashes de 11 ficheros, verificados contra el commit `7b375e1b73b11138ff12fe22c8f2822d8fe03467` del modelo upstream. La inferencia requiere el directorio completo: pesos, `policy_preprocessor.json`, `policy_postprocessor.json`, los safetensors de normalización y el tokenizador.
 
 ## Capacidades
 
-- Predicción de acciones de manipulación de mesa: pose del brazo activo en xyz más cuaternión xyzw y comando de pinza, en un vector de 8 dimensiones.
-- Percepción multimodal con tres cámaras RGB simultáneas (izquierda, derecha y cabeza), con un mapeo de canales fijo que no debe alterarse.
-- Condicionamiento por instrucción textual de tarea, con ejemplos del tipo `pick the medbox`; el parseo de instrucciones en chino lo realiza el código acompañante, no el modelo.
-- Selección implícita del brazo activo dentro del flujo de control bimanual definido por el proyecto.
-- Integración con el stack LeRobot para carga de políticas y ejecución de rollouts en simulación.
-- No dispone de tool calling, function calling, razonamiento multi-paso explícito, modo thinking, visión general, audio ni generación de texto libre.
+- Predicción de acciones de manipulación de escritorio: pose objetivo (xyz + cuaternión) y apertura/cierre de pinza para el brazo activo.
+- Percepción multimodal con tres cámaras RGB simultáneas, con orden de canales fijo y sensible a cambios.
+- Condicionamiento por instrucción textual corta en inglés y chino (por ejemplo, `pick the medbox`), con el parseo de chino delegado al código acompañante.
+- Control de robot bimanual: la política predice para el brazo activo, mientras que la selección de brazo la resuelve el runner.
+- Integración con flujos de imitación de LeRobot: carga de política, preprocesador, posprocesador y normalizadores.
+- Ejecución en simulación OrcaLab/OrcaGym 26.9.1, con scripts de rollout (`scripts/train/rollout_smolvla.py`).
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes conversacionales ni generación de texto libre; no es un modelo de chat.
 
 ## Casos de uso
 
-- Investigación en imitación visomotora con VLA pequeños: sirve como referencia reproducible de un pipeline SmolVLA completo, con procesadores, normalizadores y tokenizer incluidos, para estudiar cómo se comporta una política de 450M de parámetros en tareas de recogida.
-- Prototipado de recogida de objetos en simulación: el modelo predice la pose y la pinza para llevar un objeto concreto a una cesta dentro de una escena de mesa controlada, lo que permite iterar sobre el controlador sin entrenar desde cero.
-- Evaluación de backbones visión-lenguaje en robótica: al estar construido sobre SmolVLM2-500M, permite comparar el efecto del backbone en la calidad de las políticas de imitación manteniendo el resto del pipeline.
-- Docencia y demostraciones de VLA: el repo incluye consola web, registro de tareas y utilidades de captura de datos, lo que facilita montar una demo de extremo a extremo en un laboratorio con OrcaLab/OrcaGym.
-- Base para fine-tuning en dominios de mesa similares: al ser MIT y estar en LeRobot, se puede reentrenar con un dataset propio de pocas decenas de episodios para nuevas categorías de objetos, siempre que se mantenga el esquema de tres cámaras y el formato de acción.
-- Replicación de experimentos de simulación a real: el flujo de calibración de coordenadas y el puente de estado de 44 dimensiones documentados en el código sirven de plantilla para trasladar la política a un robot físico con la misma configuración de sensores, aunque el autor no declara resultados en hardware real.
-- Análisis de robustez y calibración: útil para estudiar cómo afectan cambios en la normalización, el padding de estado o el orden de cámaras a las predicciones, dado que la model card documenta estas dependencias de forma explícita.
+- Investigación en imitación visuomotora: reproducir un pipeline completo de SmolVLA sobre un robot bimanual con estado de 44 dimensiones, útil para estudiar el desajuste entre la feature declarada y el normalizador real.
+- Recolección y reutilización de demostraciones: el par modelo+dataset (`orcalab-tabletop-cleanup`, 50 episodios, 52.542 fotogramas) sirve como base para añadir episodios y reentrenar con LeRobot.
+- Evaluación de manipulación de escritorio en simulación: recogida de objetos tipo `medbox` y depósito en cesta, con validación de la cadena percepción-acción antes de transferir a hardware.
+- Comparación de checkpoints: la coexistencia del snapshot 50k y del afinado 15k permite estudiar el efecto del ajuste fino adicional sobre la calidad de las demostraciones, aunque sin evaluación condicionada unificada.
+- Base para adaptación a otros objetos o escenas: al ser una política condicionada por texto, puede reentrenarse sobre nuevas instrucciones y configuraciones de cámara manteniendo el backbone SmolVLM2.
+- Docencia y divulgación técnica: ejemplo tangible de VLA pequeño (450 M de parámetros de política más un VLM de 500 M) ejecutable en un entorno de simulación con assets propios.
+- Integración en un stack de robot de servicio: el modelo encaja como módulo de manipulación dentro de un flujo mayor (navegación por ruta fija, calibración de coordenadas, control de simulación) que aporta el repositorio de código.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que el conjunto de entrenamiento no tiene partición de validación ni de test y que esta versión no declara tasas de éxito, comportamiento en robot real ni generalización a escenas no vistas. El único control de integridad mencionado es que los tensores son legibles y no contienen NaN ni Inf, lo cual no equivale a una validación funcional de la tarea.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el conjunto de entrenamiento carece de partición independiente de validación o test, y que esta publicación no declara tasas de éxito revalidadas, rendimiento en robot real ni generalización a escenas no vistas. Que los pesos se lean correctamente y no contengan NaN ni Inf no equivale a una validación funcional de la tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 0,9 GB y el backbone externo unos 1,9 GiB; en BF16/FP16 se puede estimar en torno a 2-3 GB para pesos, más el coste de activaciones de tres cámaras y del codificador visual, no cuantificado en la documentación.
-- GPU recomendadas: no disponible en la información proporcionada; la configuración de preprocesado está fijada a CUDA, por lo que se asume una GPU NVIDIA como entorno previsto.
-- GPU de consumo: no confirmado. Por tamaño de pesos, una RTX 3060 de 12 GB o superior debería albergar el modelo, pero el autor no publica requisitos ni pruebas en consumer.
-- Despliegue: el proyecto usa LeRobot y su runner `scripts/train/rollout_smolvla.py`, además de las entradas web y de línea de comandos del repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la model card advierte que los ejemplos genéricos de LeRobot/SO-101 de Hugging Face no aplican a este flujo bimanual.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, el checkpoint de política ocupa 2,2 GB en el repositorio y el backbone externo ronda 1,9 GiB; la inferencia completa requiere cargar ambos más los tensores de normalización.
+- GPU recomendadas: no documentadas por el autor. El preprocesador está fijado a CUDA, por lo que se asume una GPU NVIDIA con CUDA operativo; ejecutar solo con `--device cpu` no garantiza eliminar la dependencia de CUDA.
+- GPU de consumo: no confirmado. Por tamaño, una GPU con 8-12 GB de VRAM podría albergar política y backbone, pero no hay cifras publicadas ni pruebas reportadas.
+- Despliegue: no es compatible con servidores de inferencia genéricos (vLLM, TGI, Ollama, llama.cpp). La vía prevista es el runner del proyecto (`scripts/train/rollout_smolvla.py`), la consola web o la línea de comandos del repositorio, con LeRobot y OrcaLab/OrcaGym 26.9.1.
+- Requisitos de entorno: Windows, Python 3.12, escena y assets de OrcaLab, dataset de entrenamiento para calibración de coordenadas y muestras de replay de `examples/`.
 - Latencia y throughput: no disponibles.
-- Nota de compatibilidad: ejecutar en CPU requiere resolver la dependencia CUDA del preprocesador; pasar `--device cpu` no garantiza eliminar esa dependencia según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OrcaLab SmolVLA Tabletop Cleanup | 450.076.896 elementos tensoriales | no disponible | Manipulación de mesa bimanual en simulación | MIT | Hugging Face y ModelScope |
-| SmolVLA (LeRobot, referencia genérica) | no disponible en la información proporcionada | no disponible | Políticas VLA de imitación | no disponible | LeRobot |
-| SmolVLM2-500M-Video-Instruct | backbone de 500M (aprox.) | no disponible | Comprensión visión-lenguaje-vídeo | no disponible | Hugging Face (HuggingFaceTB) |
-| Políticas de imitación específicas por tarea (genéricas) | variable | no disponible | Manipulación de mesa | variable | variable |
+| OrcaLab SmolVLA Tabletop Cleanup | 450 M (política) + backbone SmolVLM2-500M | 3 cámaras + estado 44D + texto | Manipulación de escritorio bimanual en simulación | MIT | Hugging Face, ModelScope, GitHub/Gitee |
+| SmolVLA (LeRobot, referencia genérica) | ~450 M | Configuración estándar de LeRobot | Manipulación general con VLA pequeño | no disponible en la información proporcionada | LeRobot |
+| SmolVLM2-500M-Video-Instruct | ~500 M | Video/imagen + texto | VLM base, sin cabeza de acción | no disponible en la información proporcionada | Hugging Face (HuggingFaceTB) |
+| Políticas tipo ACT / Diffusion Policy | no disponible | Estado + imágenes | Imitación robótica | no disponible | LeRobot |
 
-La comparación cuantitativa con alternativas no está disponible: no hay benchmarks publicados de este checkpoint ni métricas equivalentes de los modelos de referencia en la información proporcionada. La comparación más informativa es estructural: este modelo es un fine-tuning de política sobre SmolVLM2-500M, no un modelo de propósito general, por lo que su comparación natural son otras políticas de imitación entrenadas con LeRobot sobre datasets de decenas de episodios.
+La comparación cuantitativa con alternativas no está disponible: no hay benchmarks publicados para este checkpoint ni métricas de éxito que permitan situarlo frente a otras políticas de manipulación.
 
 ## Limitaciones y advertencias
 
-- No hay partición de validación ni de test, ni tasas de éxito publicadas; el autor no declara rendimiento en robot real ni generalización a escenas no vistas.
-- Dependencia fuerte del entorno: el modelo asume una escena fija, un puente de coordenadas concreto y el código de control del proyecto; no incluye navegación genérica, comprensión de lenguaje natural en chino ni estrategia de transporte de cesta entre mesas.
-- El preprocesador está fijado a CUDA; el despliegue en CPU no está resuelto de forma garantizada.
-- Inconsistencia documentada entre la metadata de features del procesador (`state shape=[6]`) y el normalizador real de 44 dimensiones, con padding interno a 64; modificar el orden de cámaras o las estadísticas de normalización invalida el comportamiento esperado.
-- Parte de las desviaciones estándar del dataset no coinciden con un recálculo completo; cambiar las estadísticas exige revalidar el modelo.
-- No se incluyen el snapshot inicial `010000`, el optimizador, el estado del RNG ni los registros completos de entrenamiento, por lo que no se puede reanudar el entrenamiento de forma exacta.
-- Riesgo de alucinación en el sentido de predicciones de acción no válidas fuera de la distribución de entrenamiento; no hay mecanismo de abstención ni de detección de fallo.
-- Sesgos: no evaluados ni documentados; al entrenarse solo con demostraciones en simulación, puede heredar sesgos de la escena, de las posiciones de objeto y del estilo de teleoperación.
-- Licencia MIT permite uso comercial del modelo y del código, pero los assets de simulación no se incluyen y mantienen sus licencias originales; el backbone SmolVLM2 conserva su propia licencia.
-- El repo no redistribuye el backbone de aproximadamente 1,9 GiB; hay que descargarlo por separado y verificar los hashes de `BACKBONE.json`.
-- La model card señala problemas conocidos de configuración, instalación de assets y versiones de dependencias, documentados en `docs/CONFIG_REVIEW_20261103.md`.
+- Sin partición de validación o test: no se declaran tasas de éxito, rendimiento en robot real ni generalización a escenas desconocidas.
+- Inconsistencia de dimensión de estado: la configuración y los metadatos del processor declaran `state shape=[6]` mientras que el normalizador usa 44 dimensiones; alterar los estadísticos exige revalidar todo el pipeline.
+- Dependencia fuerte del entorno: el modelo requiere escena, calibración de coordenadas, puente de coordenadas y código de control concretos; no incluye navegación general, comprensión lingüística en chino ni estrategia de transporte de cesta entre mesas.
+- Dependencia de CUDA en el preprocesador: `--device cpu` no garantiza ejecución sin CUDA.
+- Orden de cámaras crítico: modificar el mapeo left/right/head cambia el significado de las entradas y degrada la política.
+- No reproducible desde cero: faltan el snapshot 010000, el optimizador, el estado RNG y los registros completos de entrenamiento.
+- Backbone no incluido: hay que descargar SmolVLM2-500M-Video-Instruct por separado y conservar el nombre de directorio; el runner lo relocaliza mediante `models_root`.
+- Descarga: usar `ignore_patterns=["checkpoints/**"]` si solo se desea el snapshot 50k y evitar arrastrar el checkpoint afinado y su estado de entrenamiento.
+- Sesgos y alucinación: no hay evaluación de sesgos; en políticas de imitación el fallo típico es la ejecución de acciones fuera de distribución ante objetos o iluminación no vistos, no la alucinación textual.
+- Licencia MIT para el modelo y el código, pero los assets de simulación, el backbone y el código de terceros mantienen sus licencias originales; los assets de simulación no se incluyen en el repositorio.
+- El ejemplo genérico de LeRobot/SO-101 que genera Hugging Face no es aplicable a este flujo bimanual de OrcaLab.
 
 ## Enlaces
 
@@ -96,4 +105,4 @@ La comparación cuantitativa con alternativas no está disponible: no hay benchm
 - Código en Gitee: https://gitee.com/jessy-huang/orcalab-service-robot
 - Registro de configuración y compatibilidad: https://github.com/Jessy-Huang/orcalab-service-robot/blob/main/docs/CONFIG_REVIEW_20261103.md
 - Backbone SmolVLM2-500M-Video-Instruct: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
-- OrcaLab / Orca3D (松应科技): https://www.orca3d.cn/
+- OrcaLab (松应科技): https://www.orca3d.cn/

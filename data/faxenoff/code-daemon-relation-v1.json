@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "faxenoff/code-daemon-summary-v1 · Hugging Face",
-      "url": "https://huggingface.co/faxenoff/code-daemon-summary-v1",
-      "snippet": "The model powers the long-output documentation stages of a code-intelligence daemon; it is a purpose-built component, not a general assistant — outside this task distribution its behaviour is undefined."
-    },
-    {
-      "title": "faxenoff (Fedor Aksenov) - Hugging Face",
-      "url": "https://huggingface.co/faxenoff/models",
-      "snippet": "faxenoff&#x27;s models2 Sort: Recently updated faxenoff/code-daemon-reranker-v1 Updated about 10 hours ago"
-    },
-    {
-      "title": "Hub repository · TrendSpikes",
-      "url": "https://www.trendspikes.com/app/hugging-face/repositories/6a01d6e1-c255-434b-a3bb-e893858e5802",
-      "snippet": "Public Hugging Face Hub repository metadata. No weights, dataset rows or Space files are ever downloaded. ← All formation phrases modeltext-classificationtensorrt open on the Hub ↗ faxenoff Namespace 2026-07-07 Created 2026-08-03 Last modified 1 Likes 75 Downloads blank = unknown — Trending score provider signal"
-    },
-    {
-      "title": "faxenoff (Fedor Aksenov) / Repositories · GitHub",
-      "url": "https://github.com/faxenoff?tab=repositories",
-      "snippet": "Ultra-fast MCP server enabling AI agents to comprehensively work with C# solutions: instant structural search, code modification with automatic linting/formatting/fixes, static debugging and backwa…"
-    },
-    {
-      "title": "GitHub - odysseus-dev/odysseus: Self-hosted AI workspace.",
-      "url": "https://github.com/odysseus-dev/odysseus",
-      "snippet": "Self-hosted AI workspace. . Contribute to odysseus-dev/odysseus development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

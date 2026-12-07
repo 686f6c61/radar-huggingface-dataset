@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ExclusiveMoviesOfficial/GLM-4.5-Air",
+  "slug": "exclusivemoviesofficial-glm-4-5-air",
+  "author": "ExclusiveMoviesOfficial",
+  "url": "https://huggingface.co/ExclusiveMoviesOfficial/GLM-4.5-Air",
+  "created_at": "2026-12-07T13:31:54.000Z",
+  "updated_at": "2026-12-07T13:58:44.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "glm4_moe",
+    "text-generation",
+    "conversational",
+    "en",
+    "zh",
+    "arxiv:2508.06471",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110468824832,
+  "parameters_human": "110.47B",
+  "storage_bytes": 220959914155,
+  "storage_human": "221.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

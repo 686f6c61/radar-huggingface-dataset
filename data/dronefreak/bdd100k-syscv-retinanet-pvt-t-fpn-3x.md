@@ -2,11 +2,11 @@
 
 ## Resumen
 
-RetinaNet con backbone Pyramid Vision Transformer Tiny (PVT-T) y cuello FPN, entrenado sobre el conjunto de datos BDD100K para deteccion de objetos en escenas de conduccion. El modelo original procede del zoo de modelos de SysCV (ETH Zurich) y esta publicado en Hugging Face como espejo por el usuario `dronefreak`, ante la caida del servidor `dl.cv.ethz.ch` del que se distribuian originalmente los pesos. Los pesos se recuperaron de una captura de Wayback Machine de febrero de 2025 y se verificaron por MD5 contra el fichero publicado por SysCV.
+RetinaNet PVT-T-FPN 3x es un detector de objetos de una etapa (single-stage) entrenado sobre el conjunto de datos BDD100K para deteccion en escenas de conduccion. Lo desarrolla originalmente SysCV (grupo de investigacion de ETH Zurich) como parte de su zoo de modelos para BDD100K, y esta ficha corresponde a un espejo (mirror) publicado por el usuario dronefreak en Hugging Face, ya que el host original `dl.cv.ethz.ch` de SysCV esta fuera de linea. El modelo combina el backbone Pyramid Vision Transformer Tiny (PVT-T) con un cuello Feature Pyramid Network (FPN) y una cabeza de deteccion RetinaNet.
 
-Se trata de un detector denso de una sola etapa con 21.512.062 parametros, pensado para inferencia sobre imagenes de 1280x720 (resolucion nativa de BDD100K, sin reescalado). Detecta diez clases de trafico: peatones, ciclistas, coches, camiones, autobuses, trenes, motocicletas, bicicletas, semaforos y senales de trafico. El repositorio anade un entorno fijado (torch 2.0.1, mmcv-full 1.7.2, mmdetection 2.28.2) y un script de inferencia para imagen, carpeta, video o webcam.
+Resuelve el problema de deteccion de objetos en 10 clases relevantes para conduccion autonoma (peatones, ciclistas, coches, camiones, autobuses, trenes, motocicletas, bicicletas, semaforos y senales de trafico) sobre imagenes de dashcam a resolucion nativa 1280x720. Es relevante porque ofrece un checkpoint verificado byte a byte contra las predicciones originales de SysCV, con un entorno reproducible y un script de inferencia que funciona en imagen, video y webcam.
 
-Su relevancia actual es practica: recupera un checkpoint de referencia para BDD100K que ya no estaba accesible en su origen, con verificacion de reproduccion exacta de las predicciones publicadas por SysCV (mismos 1997 boxes y scores sobre 20 imagenes de validacion) y con un pipeline listo para ejecutar en CPU o GPU.
+Con 21,5 millones de parametros, es un modelo compacto y ligero pensado para inferencia rapida (0,05 s/imagen en una RTX 4070 SUPER), lo que lo hace adecuado para prototipado y despliegue en entornos con recursos limitados. No es un modelo de lenguaje ni un modelo generativo: es un detector de objetos puramente visual.
 
 ## Especificaciones tecnicas
 
@@ -14,54 +14,54 @@ Su relevancia actual es practica: recupera un checkpoint de referencia para BDD1
 |---|---|
 | Arquitectura | RetinaNet (one-stage detector) con backbone Pyramid Vision Transformer Tiny (PVT-T) y cuello FPN |
 | Parametros totales | 21.512.062 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; entrada 1280x720) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precision completa; el autor no documenta variantes cuantizadas) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | bdd100k (uso educativo, investigacion y sin animo de lucro); la config de SysCV es Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), equivalente al `.pth` original; config en `config.json` y `original_config.py` |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 1280x720) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y .pth; sin variantes GGUF/ONNX publicadas) |
+| Idiomas soportados | no disponible (modelo visual, sin procesamiento de lenguaje) |
+| Licencia | bdd100k (uso educativo, de investigacion y sin animo de lucro); config de SysCV bajo Apache-2.0 |
+| Formato de pesos | safetensors (model.safetensors) y .pth original; config.json y original_config.py |
 
 ## Arquitectura y entrenamiento
 
-RetinaNet clasico: backbone PVT-T (Pyramid Vision Transformer, ICCV 2021) que sustituye la CNN habitual por un transformer jerarquico con atencion espacial reducida, seguido de un FPN que fusiona las piramides de caracteristicas y de las cabezas de clasificacion y regresion de cajas ancladas. La entrada es RGB a 1280x720 con normalizacion ImageNet (media y desviacion estandar). En test se aplica umbral de score 0.05, NMS con IoU 0.5 y un maximo de 100 cajas por imagen.
+El modelo sigue la arquitectura RetinaNet: un detector de una etapa con cabeza de clasificacion y regresion de cajas ancladas, funcion de perdida focal para el desbalanceo de clases y supresion de no maximos (NMS) en post-procesado. El backbone es PVT-T (Pyramid Vision Transformer Tiny), un transformer con atencion global por etapas espaciales que produce mapas de caracteristicas piramidales sin convoluciones, descrito en el paper "Pyramid Vision Transformer: A Versatile Backbone for Dense Prediction without Convolutions" (ICCV 2021, arXiv:2102.12122). Sobre el backbone se aplica un FPN para fusionar caracteristicas multi-escala.
 
-El entrenamiento usa el split train de BDD100K (70.000 imagenes) durante 36 epocas (schedule 3x), con AdamW, learning rate 0.0001, weight decay 0.0001, decaimiento del LR en las epocas 24 y 33, batch de 32 (8 GPUs x 2 imagenes) y entrenamiento multi-escala con 6 escalas entre (1280, 600) y (1280, 720). El backbone se inicializa con pesos ImageNet de PVT-T publicados por el autor original (`pvt_tiny.pth`). No se documenta RLHF, DPO ni tecnicas de decodificacion especulativa; es un detector supervisado de forma estandar sobre anotaciones de cajas de BDD100K.
+El entrenamiento se realizo sobre el split de entrenamiento de BDD100K (70.000 imagenes) durante 36 epocas (esquema 3x), con optimizador AdamW, learning rate 0,0001, weight decay 0,0001, decaimiento en las epocas 24 y 33, batch de 32 (8 GPUs x 2) y aumento de datos multi-escala con 6 escalas entre (1280, 600) y (1280, 720). El backbone se inicializo con pesos de ImageNet (`pvt_tiny.pth`). La entrada se mantiene a la resolucion nativa de BDD100K (1280x720, sin redimensionado), con normalizacion media y desviacion estandar de ImageNet. En test se aplica umbral de puntuacion 0,05, NMS con IoU 0,5 y un maximo de 100 cajas por imagen.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de escenas de conduccion con diez clases: pedestrian, rider, car, truck, bus, train, motorcycle, bicycle, traffic light y traffic sign.
-- Inferencia sobre imagen individual, carpeta de imagenes, fichero de video o webcam (flags `--show`, `--max-frames`).
-- Exportacion de detecciones en formato BDD100K mediante `--json out.json`.
-- Umbral de score configurable (`--score-thr`, por defecto 0.3 en el script de inferencia).
-- Ejecucion en CPU (entorno `requirements-cpu.txt`) y en GPU CUDA 11.8 (`requirements-cu118.txt`); el script desactiva TF32 para reproducir exactamente las predicciones de SysCV.
-- Carga de pesos con `torch.load(weights_only=True)`.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision-lenguaje ni audio: es exclusivamente un detector de objetos.
+- Deteccion de objetos en imagenes de escenas de conduccion en 10 clases: pedestrian, rider, car, truck, bus, train, motorcycle, bicycle, traffic light y traffic sign.
+- Inferencia sobre imagen individual, carpeta de imagenes, archivo de video y webcam (via `infer.py`).
+- Salida en formato BDD100K mediante `--json`, con umbral de puntuacion configurable (`--score-thr`, por defecto 0,3).
+- Procesamiento a resolucion nativa 1280x720 sin redimensionado, lo que preserva objetos pequenos.
+- Verificacion de reproducibilidad: mismos 1.997 boxes y puntuaciones que las predicciones de validacion de SysCV en 20 imagenes aleatorias, tanto en GPU como en CPU.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un detector visual.
+- No dispone de modo thinking, vision generativa, audio ni otras capacidades multimodales mas alla de la deteccion sobre imagen.
 
 ## Casos de uso
 
-- Deteccion de peatones y ciclistas en video de trafico: el modelo procesa fotogramas a 1280x720 nativos y devuelve cajas con score, adecuado para analisis de seguridad vial o conteo de usuarios vulnerables en grabaciones de dashcam.
-- Etiquetado asistido de nuevos datasets de conduccion: usar las detecciones con umbral bajo (0.05-0.3) como preanotaciones para acelerar el etiquetado humano de imagenes de trafico, exportando el resultado en formato BDD100K con `--json`.
-- Baseline de referencia para investigacion en deteccion sobre BDD100K: al reproducir exactamente las predicciones de SysCV (mismos 1997 boxes en 20 imagenes de validacion), sirve como punto de comparacion controlado para nuevos backbones o tecnicas de aumento de datos.
-- Analisis de escenas nocturnas y diurnas: el checkpoint incluye demos sobre clips de dia y de noche de BDD100K, util para estudiar la degradacion del detector segun iluminacion.
-- Prototipado en CPU sin GPU dedicada: con 1,4 s/imagen en 8 hilos de CPU, permite validar pipelines de deteccion en entornos sin acelerador antes de escalar a GPU.
-- Monitorizacion de trafico en tiempo casi real sobre GPU de gama media: a 0,05 s/imagen en una RTX 4070 SUPER, admite procesar video a unas 20 fps con el preprocesado incluido.
-- Docencia y demostraciones de deteccion one-stage: el repositorio incluye entorno fijado y script de inferencia, lo que reduce la friccion para reproducir un detector transformer en clase o en un taller.
+- Prototipado de percepcion para conduccion autonoma: el modelo detecta las 10 clases de BDD100K a resolucion nativa 1280x720, lo que permite construir rapidamente un pipeline de percepcion base y comparar con detectores mas pesados.
+- Analisis de video de dashcam: `infer.py` acepta archivos de video y procesa fotograma a fotograma (0,05 s/imagen en RTX 4070 SUPER), util para etiquetado asistido o auditoria de grabaciones.
+- Etiquetado asistido y pre-anotacion: la salida en formato BDD100K (`--json`) permite generar pre-anotaciones que luego se revisan manualmente, reduciendo el coste de crear nuevos datasets de conduccion.
+- Demostraciones en tiempo real con webcam: el modo `infer.py 0 --show` permite visualizar detecciones en directo, adecuado para demos y validacion cualitativa del modelo.
+- Investigacion en detectores de una etapa: al ser un checkpoint verificado contra las predicciones de SysCV, sirve como linea base reproducible para experimentos con RetinaNet, PVT o FPN en BDD100K.
+- Despliegue en entornos con recursos limitados: con 21,5 M de parametros y 0,05 s/imagen en GPU, cabe en estaciones de trabajo modestas e incluso en CPU (1,4 s/imagen con 8 hilos) para procesamiento por lotes no critico.
+- Analisis de escenas nocturnas y diurnas: el banner de demostracion incluye clips de dia y de noche, lo que permite evaluar el comportamiento del detector en condiciones de iluminacion variables.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por SysCV en la model card (Box AP estilo COCO, %, sobre BDD100K, split validation; `verified: false` en el model-index):
+Resultados declarados por SysCV (Box AP en BDD100K, split de validacion; AP de test de la tabla del zoo de SysCV):
 
 | Metrica | Valor |
 |---|---|
-| AP | 30,45 |
-| AP50 | 55,7 |
-| AP75 | 28,2 |
-| APs | 12,9 |
-| APm | 35,7 |
-| APl | 51,8 |
-| AP test | 29,9 |
+| AP (val) | 30,4 |
+| AP50 (val) | 55,7 |
+| AP75 (val) | 28,2 |
+| APs (val) | 12,9 |
+| APm (val) | 35,7 |
+| APl (val) | 51,8 |
+| AP (test) | 29,9 |
 
-AP por clase en validation:
+AP por clase en validacion:
 
 | Clase | AP |
 |---|---|
@@ -76,44 +76,42 @@ AP por clase en validation:
 | traffic light | 24,3 |
 | traffic sign | 37,7 |
 
-Rendimiento de inferencia medido por el autor del espejo: 0,05 s/imagen en una RTX 4070 SUPER y 1,4 s/imagen en 8 hilos de CPU.
+Rendimiento de inferencia declarado: 0,05 s/imagen en una RTX 4070 SUPER y 1,4 s/imagen en 8 hilos de CPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no documentada explicitamente; con 21,5 M de parametros y entrada 1280x720, el peso de los pesos es minimo (repo de 0,9 GB, mayoritariamente assets y predicciones archivadas) y el consumo dominante es el de las activaciones a resolucion completa. Cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: cualquier GPU con CUDA 11.8 compatible; el autor verifico en una RTX 4070 SUPER. Para mayor throughput, A100 o H100 no aportan ventaja significativa por el tamano del modelo, pero permiten mayor paralelismo de batch.
-- Cabe en GPU consumer: si, incluidas RTX 4070 SUPER y similares; tambien funciona en CPU (1,4 s/imagen con 8 hilos).
-- Opciones de despliegue: mmdetection 2.28.2 con mmcv-full 1.7.2 sobre torch 2.0.1 y Python 3.10 (entorno fijado en `env/requirements-cu118.txt` y `env/requirements-cpu.txt`); script `infer.py` incluido para imagen, video y webcam. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de vision).
-- Latencia y throughput: 0,05 s/imagen en RTX 4070 SUPER; 1,4 s/imagen en 8 hilos de CPU; maximo 100 cajas por imagen tras NMS.
+- VRAM estimada: no disponible de forma explicita; con 21,5 M de parametros y entrada 1280x720, la huella es muy reducida y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: el autor verifica en una RTX 4070 SUPER (0,05 s/imagen); cualquier GPU con CUDA 11.8 compatible deberia funcionar. Tambien es viable en CPU (1,4 s/imagen con 8 hilos).
+- Cabe en GPU de consumo: si, incluidas RTX 4070 SUPER y modelos de gama similar o inferior.
+- Opciones de despliegue: mmdetection 2.28.2 con mmcv-full 1.7.2 y torch 2.0.1 (Python 3.10), segun el entorno fijado en el repositorio. No se documentan variantes para vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
+- Latencia y throughput: 0,05 s/imagen en RTX 4070 SUPER (TF32 desactivado); 1,4 s/imagen en 8 hilos de CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | AP en BDD100K val | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RetinaNet PVT-T-FPN 3x (este) | 21,5 M | 1280x720 | 30,45 | bdd100k (uso no comercial) | Hugging Face (espejo) |
-| Otros detectores del zoo SysCV BDD100K | no disponible | no disponible | no disponible | bdd100k / Apache-2.0 segun config | Parcial (host original caido) |
-| Detectores COCO genericos (p. ej. RetinaNet ResNet-50) | no disponible en la informacion | no disponible | no evaluado en BDD100K en la informacion | variable | Amplia |
+No se dispone de datos de otros detectores comparables en la informacion proporcionada (no se incluyen resultados de alternativas como Faster R-CNN, YOLO u otros backbones sobre BDD100K). Por tanto, la comparativa se limita a lo siguiente:
 
-No se dispone en la informacion proporcionada de resultados de modelos alternativos evaluados sobre BDD100K, por lo que la comparativa cuantitativa con alternativas concretas queda como no disponible.
+| Modelo | Parametros | Contexto/entrada | AP (BDD100K val) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RetinaNet PVT-T-FPN 3x (este) | 21,5 M | 1280x720 | 30,4 | bdd100k (uso educativo/investigacion) | Hugging Face (espejo) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia BDD100K: restringida a uso educativo, de investigacion y sin animo de lucro; el uso comercial de los pesos no esta permitido por la licencia del dataset de entrenamiento.
-- Clase `train` con AP 0,0 en validation: el modelo no detecta trenes de forma util, probablemente por escasez de ejemplos; no debe usarse para esa clase en produccion.
-- Rendimiento modesto en objetos pequenos (APs 12,9) y en clases minoritarias (motorcycle 23,0, bicycle 24,2, rider 23,6); inadecuado para aplicaciones que dependan de deteccion fiable de estos objetos a distancia.
-- AP global de 30,45 en validation y 29,9 en test: por debajo de detectores modernos; util como baseline, no como solucion de maxima precision.
-- Riesgo de falsos positivos y negativos en condiciones de baja iluminacion, occlusion o climatologia adversa, no cuantificado en la informacion disponible.
-- Dependencia de un stack antiguo (mmdetection 2.x, mmcv-full 1.7.2, torch 2.0.1): incompatible con versiones recientes de mmdetection; requiere entorno virtual aislado.
-- El checkpoint es un espejo no oficial recuperado de Wayback Machine; aunque la verificacion por MD5 y la reproduccion exacta de predicciones estan documentadas, la procedencia original es un host caido.
-- No procesa lenguaje ni audio; no es un modelo multimodal pese a estar alojado en Hugging Face con pipeline `object-detection`.
-- No se documentan sesgos demograficos ni geograficos especificos, pero al entrenarse solo con BDD100K (escenas de conduccion, principalmente entornos urbanos de EE. UU.) su generalizacion a otras regiones o dominios no esta validada.
+- Licencia restrictiva: la licencia BDD100K limita el uso a fines educativos, de investigacion y sin animo de lucro; el uso comercial requiere revisar los terminos del archivo `LICENSE.txt`.
+- Clase "train" con AP 0,0 en validacion: el modelo no detecta trenes de forma fiable, probablemente por escasez de ejemplos en el dataset.
+- Rendimiento modesto en objetos pequenos (APs 12,9) y en clases minoritarias como rider, motorcycle y bicycle (AP entre 23 y 24), lo que limita su uso en escenarios con muchos objetos pequenos o poco frecuentes.
+- Sesgos del dataset: BDD100K esta sesgado hacia escenas de conduccion en determinadas regiones y condiciones; el rendimiento puede degradarse en entornos no representados.
+- Riesgo de falsos positivos y negativos: al ser un detector de una etapa con umbral bajo (0,05 en test), la salida cruda contiene muchas cajas; en produccion conviene ajustar el umbral y aplicar NMS adecuadamente.
+- Dependencia de un stack antiguo: requiere mmdetection 2.28.2, mmcv-full 1.7.2 y torch 2.0.1, lo que puede complicar la integracion en entornos modernos.
+- Es un espejo no oficial: el host original de SysCV esta fuera de linea; la procedencia de los pesos se verifica por MD5 y predicciones, pero el mantenimiento depende del autor del espejo.
+- No procesa lenguaje ni texto: no es adecuado para tareas de NLP, razonamiento o generacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-syscv-retinanet-pvt-t-fpn-3x
-- Licencia del modelo: https://huggingface.co/dronefreak/bdd100k-syscv-retinanet-pvt-t-fpn-3x/blob/main/LICENSE.txt
-- Zoo de modelos SysCV BDD100K (ETH Zurich): https://github.com/SysCV/bdd100k-models/tree/main/det
-- Config de SysCV usada: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/det/configs/det/retinanet_pvt-t_fpn_3x_det_bdd100k.py
-- Paper de Pyramid Vision Transformer (ICCV 2021): https://arxiv.org/abs/2102.12122
-- Pesos ImageNet del backbone PVT-T: https://github.com/whai362/PVT/releases/download/v2/pvt_tiny.pth
+- Licencia BDD100K: https://huggingface.co/dronefreak/bdd100k-syscv-retinanet-pvt-t-fpn-3x/blob/main/LICENSE.txt
+- Repositorio SysCV BDD100K models: https://github.com/SysCV/bdd100k-models/tree/main/det
+- Config original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/det/configs/det/retinanet_pvt-t_fpn_3x_det_bdd100k.py
+- Paper PVT (arXiv:2102.12122): https://arxiv.org/abs/2102.12122
+- Pesos ImageNet del backbone PVT: https://github.com/whai362/PVT/releases/download/v2/pvt_tiny.pth
 - Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K

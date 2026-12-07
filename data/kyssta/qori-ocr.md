@@ -2,115 +2,103 @@
 
 ## Resumen
 
-Qori-OCR es un reconocedor de texto óptico (OCR) a nivel de carácter desarrollado por Hadal Research (publicado en Hugging Face bajo el usuario `kyssta`). Se trata de un modelo pequeño, de 3,13 millones de parámetros, diseñado específicamente para el reconocimiento de palabras y líneas cortas en inglés sobre recortes ya detectados (no realiza detección de texto). Su arquitectura combina un backbone depthwise MetaFormer con mezcladores RepDW y cuatro bloques de atención tardíos, un cuello BiGRU y una cabeza CTC.
+Qori-OCR es un reconocedor de texto de escena (scene-text line recogniser) compacto y orientado a líneas completas, desarrollado por el autor kyssta bajo el sello Hadal. Se trata de un checkpoint de investigación publicado en formato ONNX con 4.492.032 parámetros, diseñado para transcribir recortes de una sola línea de texto en inglés mediante decodificación CTC greedy, sin léxico ni modelo de lenguaje auxiliar.
 
-El modelo se entrenó desde cero con 300.000 recortes sintéticos de MJSynth y 6.106 recortes reales de escenas (ICDAR-2015, SVT e IIIT-5K), y se distribuye en formato ONNX cuantizado para inferencia en CPU sin dependencias de PyTorch ni Paddle. Su relevancia no radica en la precisión —el propio autor reconoce que no es competitivo frente a reconocedores compactos consolidados— sino en servir como línea base reproducible de un pipeline de entrenamiento con pocos datos, con resultados de benchmark publicados de forma transparente, incluidas las comparativas en las que pierde.
+El modelo emplea una arquitectura MetaFormer con mezcladores de tokens reparameterizados (depthwise), cuello BiGRU y cabeza CTC de 96 clases que cubren el ASCII imprimible de 0x20 a 0x7E preservando mayúsculas y minúsculas, más el token blank en el índice 0. La entrada es una imagen única de 3×48×W píxeles, con 8 píxeles por paso CTC, lo que limita la salida a unas 40 posiciones (aproximadamente 40 caracteres por línea cuando W=320).
 
-La ficha del modelo es explícita: en el mismo conjunto de 5.722 recortes, PP-OCRv6_tiny (1,11 M de parámetros, 4,46 MB) supera a Qori-OCR en 8,3 puntos de exactitud y es 2,2 veces más rápido. Por tanto, debe interpretarse como una referencia metodológica y no como un sustituto de soluciones de OCR en producción.
+Su relevancia actual es doble: por un lado, ofrece un reconocedor ONNX sin dependencias pesadas y con tres variantes de cuantización (fp32, int8 dinámica y QDQ int8 estática) que caben en 18,02, 11,66 y 5,82 MB respectivamente; por otro, el autor publica deliberadamente un resultado negativo: en su benchmark propio de 5.722 recortes queda 3,0 puntos por detrás de PP-OCRv6 tiny, un modelo cuatro veces más pequeño. Es, por tanto, una pieza útil como socio de destilación o ensemble y como referencia documentada de modos de fallo, no como sustituto de producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Depthwise MetaFormer (mezcladores RepDW, 4 bloques de atención tardíos) + cuello BiGRU + cabeza CTC |
-| Parametros totales | 3.126.864 (4.492.032 antes de una poda estructurada del 30,4 %) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; entrada de imagen RGB 3×48×320, salida de hasta 40 caracteres |
-| Tipos de cuantizacion | FP32, int8 dinámica (dynint8), int8 estática (QOperator) |
-| Idiomas soportados | Inglés (conjunto de 96 clases: 95 caracteres ASCII imprimibles, sensible a mayúsculas) |
-| Licencia | Solo uso de investigación (research-use) |
-| Formato de pesos | ONNX (`.fp32.onnx`, `.dynint8.onnx`, `.qoperator.onnx`) + `charset.json` |
+| Arquitectura | MetaFormer con mezcladores de tokens depthwise reparameterizados, cuello BiGRU y cabeza CTC |
+| Parámetros totales | 4.492.032 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada 3×48×W con W hasta 320 px, equivalente a 40 pasos CTC (~40 caracteres por línea) |
+| Tipos de cuantización | fp32, int8 dinámica (solo pesos), int8 estática QDQ con calibración por percentiles |
+| Idiomas soportados | inglés (en) |
+| Licencia | research-use |
+| Formato de pesos | ONNX (fp32, dynint8, qdqint8) |
+| Tamaño de los grafos | 18,02 MB (fp32), 11,66 MB (dynint8), 5,82 MB (qdqint8) |
+| Clases de salida | 96: blank CTC en índice 0 + ASCII imprimible 0x20-0x7E (index = ord(ch) - 31) |
+| Runtime | onnxruntime |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura híbrida: un backbone MetaFormer con mezcladores RepDW (convoluciones depthwise reparametrizables) y cuatro bloques de atención situados en las etapas finales, seguido de un cuello BiGRU y una cabeza CTC. La entrada es una imagen RGB de 3×48×320 con preservación de relación de aspecto y relleno derecho hasta un múltiplo de 8; la salida se decodifica de forma voraz (greedy CTC) sobre `width // 8` fotogramas, sin léxico ni búsqueda por haces. El modelo se podó de forma estructurada un 30,4 %, reduciendo parámetros de 4,49 M a 3,13 M.
+La red es un reconocedor de líneas puramente convolucional y recurrente: un backbone MetaFormer con mezcladores de tokens depthwise que se pliegan (reparameterización) en el grafo fp32 final, seguido de un cuello BiGRU que modela la secuencia horizontal y una cabeza lineal CTC de 96 clases. La imagen se normaliza con media 0,5 y desviación 0,5, se redimensiona a altura 48 y anchura variable (mínimo 16, máximo 320 px), y produce log-probabilidades por paso temporal que se decodifican con argmax greedy, sin beam search ni corrección léxica.
 
-El entrenamiento se realizó en dos etapas. La etapa A utilizó 82.854 pasos con AdamW (weight decay 0,05, grad clip 5, EMA 0,999), tasa de aprendizaje de 7e-4 a 6e-4 con decaimiento coseno, AMP fp16 en una única T4 y batch 64 con acumulación de gradiente 8. La etapa B consistió en 8 épocas solo sobre recortes reales con tasa 2e-4 y aumento de datos orientado a escenas difíciles (perspectiva, desenfoque, JPEG). El corpus total fue de 306.106 recortes: 300.000 de MJSynth y 6.106 reales (ICDAR-2015 4.046, IIIT-5K 1.827, SVT 233). La validación usó 615 recortes reales separados por hash, con un CER mínimo de 0,1789 y 65,5 % de exactitud.
+El entrenamiento usó 8.137.431 recortes únicos (6,93 M de MJSynth, 1,20 M de SynthText y 6.106 recortes reales), durante 140.000 pasos con batch 128, lo que suma 17,92 M de muestras vistas. Optimizador AdamW con tasa 1,1e-3 y schedule coseno, EMA 0,999 y aumentación de escena (perspectiva 0,10, desenfoque, compresión JPEG entre 60 y 95). El cómputo se repartió entre una Tesla T4 y una A100-40GB, con un coste aproximado de 10,7 dólares. La CER de validación sobre 615 recortes reales retenidos fue 0,2179.
 
 ## Capacidades
 
-- Reconocimiento de texto a nivel de palabra y línea corta en inglés sobre recortes de imagen ya detectados.
-- Salida de hasta 40 caracteres de un conjunto de 96 clases (ASCII imprimible, sensible a mayúsculas).
-- Decodificación CTC voraz sin léxico ni beam search, lo que simplifica el despliegue.
-- Inferencia en CPU pura mediante ONNX Runtime, numpy y pillow, sin PyTorch ni Paddle.
-- Procesamiento por lotes (`recognize_batch`) para múltiples recortes.
-- No realiza detección de texto; requiere recortes previos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modalidades de audio o visión general.
-- Capacidad multilingüe limitada al inglés.
+- Reconocimiento de texto de escena en inglés sobre recortes de una sola línea, preservando el rango ASCII imprimible completo (símbolos, dígitos y letras).
+- Salida de caracteres con distinción de mayúsculas en el charset, aunque la precisión de caja es limitada (ver limitaciones).
+- Inferencia ONNX pura con onnxruntime, sin dependencias de frameworks de deep learning.
+- Tres niveles de cuantización para ajustar tamaño y precisión, incluida int8 dinámica descrita como sin pérdida dentro del ruido.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking: es exclusivamente un reconocedor OCR de líneas.
+- No incluye léxico, beam search, modelo de lenguaje ni rectificación de perspectiva; la salida es CTC argmax crudo.
 
 ## Casos de uso
 
-- Línea base reproducible para investigación en OCR: sirve para comparar pipelines de entrenamiento con pocos datos frente a reconocedores consolidados, gracias a que el autor publica protocolo, análisis de errores y resultados completos en `BENCHMARK_REPORT.pdf`.
-- Reconocimiento de texto en dispositivos de borde sin GPU: con 4,05 MB en int8 estática y 11,4 ms por recorte en un núcleo x86, puede integrarse en sistemas embebidos o contenedores ligeros donde no hay acelerador disponible.
-- Preprocesado de documentos escaneados en pipelines por lotes: al ejecutarse solo con ONNX Runtime, numpy y pillow, se integra fácilmente en servicios de extracción de texto de bajo coste computacional.
-- Prototipado rápido de aplicaciones de OCR: la API mínima (`Recognizer` con `recognize` y `recognize_batch`) permite validar flujos de lectura de palabras en cuestión de minutos.
-- Evaluación comparativa de cuantización: los tres formatos ONNX (fp32, dynint8, qoperator) permiten medir el impacto de la cuantización en precisión y latencia en distintas plataformas, algo útil para ingeniería de despliegue.
-- Docencia y experimentación académica: modelo pequeño, con arquitectura documentada y entrenamiento reproducible en una sola T4, adecuado para estudiar el efecto de la poda estructurada y la cuantización en reconocedores CTC.
-- Filtrado de texto en imágenes de escenas controladas: para entornos donde la precisión exigida es moderada y el coste de infraestructura es la restricción principal.
+- Digitalización de etiquetas y rótulos en imágenes controladas: al aceptar recortes de línea ya segmentados, encaja en pipelines donde un detector previo aísla la caja de texto y Qori-OCR transcribe cada línea con un grafo de 11,66 MB en CPU.
+- Socio de destilación o ensemble: el autor lo propone explícitamente como compañero de destilación o de ensemble junto a reconocedores más fuertes como PP-OCRv6 tiny, aprovechando que sus modos de fallo están documentados en el informe V3.
+- Procesamiento embebido o de borde: la variante QDQ int8 de 5,82 MB permite ejecutar OCR en dispositivos con memoria muy limitada usando onnxruntime con CPUExecutionProvider.
+- Verificación de OCR en investigación: útil como baseline reproducible en experimentos académicos, ya que el protocolo de 5.722 recortes, los tests de McNemar y el análisis de errores están publicados.
+- Extracción de texto en documentos escaneados con tipografía limpia: aunque está entrenado para escena, el rendimiento en IIIT-5K (84,67 % de precisión por palabra) sugiere utilidad en texto impreso bien recortado.
+- Preprocesado de datasets de OCR: para etiquetar o filtrar grandes volúmenes de recortes con un modelo ligero antes de una revisión humana o de un modelo mayor.
+- Prototipado rápido de aplicaciones OCR: el snippet de uso con onnxruntime y PIL permite integrar el modelo en un script de pocas líneas sin instalar PyTorch ni PaddlePaddle.
 
 ## Benchmarks y rendimiento
 
-Medidos por Hadal Research sobre 5.722 recortes retenidos (IIIT-5K 3.000, SVT 647, ICDAR-2015 2.075), greedy CTC sin léxico, exactitud tras minúsculas y eliminación de no alfanuméricos. Latencia p50 en un núcleo x86 con ONNX Runtime 1.23.2, batch 1.
+Resultados publicados en la model card sobre un benchmark propio de 5.722 recortes no rectificados, con un único protocolo:
 
-| Versión | Disco | IIIT-5K | SVT | IC15 | Global | x86 1 hilo |
-|---|---|---|---|---|---|---|
-| fp32, 4,49 M (entrenado) | 17,19 MB | 81,8 | 77,7 | 57,1 | 72,4 | 16,8 ms |
-| fp32, podado | 11,99 MB | 79,7 | 77,3 | 53,2 | 69,8 | 11,6 ms |
-| int8 dinámica (esta release) | 7,69 MB | 79,7 | 77,3 | 53,3 | 69,9 | 9,9 ms |
-| int8 estática / QOperator | 4,05 MB | 79,5 | 76,8 | 52,7 | 69,5* | 11,4 ms |
+| Métrica | Qori-OCR v3 | PP-OCRv6 tiny | Diferencia |
+|---|---|---|---|
+| Precisión por palabra (global) | 75,18 % | 78,19 % | −3,0 pts |
+| IIIT-5K | 84,67 % | 88,47 % (implícito) | −3,8 pts |
+| SVT | 82,53 % | 81,14 % | +1,4 pts |
+| ICDAR-2015 | 59,18 % | 62,38 % (implícito) | −3,2 pts |
+| CER insensible a mayúsculas | 10,59 % | no disponible | — |
+| Exact match sensible a mayúsculas | 45,72 % | no disponible | — |
+| CER en ICDAR-2015 | 19,87 % | no disponible | — |
+| CER en IIIT-5K | 4,94 % | no disponible | — |
 
-\*La int8 estática depende de la plataforma: el mismo grafo de 4,05 MB mide 69,5–69,8 % en aarch64 y 63,9 % en el contenedor x86 usado para el informe de entrenamiento.
-
-Comparativa con reconocedores similares (mismos recortes, mismo protocolo y decodificación):
-
-| Reconocedor | Params | Disco | IIIT-5K | SVT | IC15 | Global | x86 1 hilo |
-|---|---|---|---|---|---|---|---|
-| Qori-OCR (int8) | 3,13 M | 7,69 MB | 79,7 | 77,3 | 53,3 | 69,9 | 9,9 ms |
-| PP-OCRv6_tiny | 1,11 M | 4,46 MB | 88,5 | 81,1 | 62,4 | 78,2 | 5,1 ms |
-| PP-OCRv4_mobile_en | 1,90 M | 7,65 MB | 94,4 | 88,4 | 73,3 | 86,1 | 19,0 ms |
-| PP-OCRv5_mobile_en | 1,94 M | 7,87 MB | 95,3 | 89,8 | 75,6 | 87,5 | 19,2 ms |
-| PP-OCRv4_mobile_multi | 2,69 M | 10,86 MB | 92,0 | 85,9 | 67,7 | 82,5 | 20,9 ms |
-| PP-OCRv5_mobile_multi | 4,11 M | 16,63 MB | 88,6 | 81,5 | 62,4 | 78,3 | 21,3 ms |
-| PP-OCRv6_small | 5,27 M | 21,16 MB | 96,5 | 92,1 | 78,4 | 89,4 | 25,4 ms |
-| EasyOCR english_g2 | 3,78 M | 15,0 MB | 70,4 | 56,4 | 34,2 | 55,7 | — |
-
-Emparejado por recortes individuales, Qori-OCR gana en 243 y pierde en 718 frente a PP-OCRv6_tiny (McNemar exacto, p < 1e-6).
+La versión anterior (v2, podada a 3,13 M de parámetros y 4,05 MB) obtiene IIIT-5K 79,70, SVT 77,28 e IC15 53,30, con un 69,87 % global. El modelo PP-OCRv6 tiny tiene 1,11 M de parámetros, pesa 4,46 MB y tarda 5,1 ms por recorte según la comparación del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo está pensado para inferencia en CPU. En GPU, el consumo es mínimo (menos de 1 GB en cualquier formato por el tamaño de los pesos).
-- GPU recomendadas: no aplica; el autor mide latencia en CPU x86. Cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero no aporta ventaja significativa por el tamaño reducido.
-- Cabe en cualquier GPU de consumo e incluso en CPU de un solo núcleo; el modelo int8 estática ocupa 4,05 MB en disco.
-- Opciones de despliegue: ONNX Runtime (probado con la versión 1.23.2), con dependencias de numpy y pillow. No requiere PyTorch, Paddle ni vLLM.
-- Latencia y throughput: p50 de 9,9 ms por recorte en un núcleo x86 para int8 dinámica; 11,4 ms para int8 estática; 16,8 ms para fp32 sin podar. El procesamiento por lotes está soportado mediante `recognize_batch`.
+- VRAM estimada: no requiere GPU; los grafos son de 18,02 MB (fp32), 11,66 MB (dynint8) y 5,82 MB (qdqint8), por lo que la inferencia en CPU es el escenario natural.
+- GPU recomendadas: cualquiera con soporte de onnxruntime (CUDA o TensorRT); el autor no publica latencias por GPU.
+- Cabe holgadamente en cualquier GPU de consumo e incluso en dispositivos de borde; no se necesita una RTX 4090 ni aceleradores de datacenter.
+- Despliegue: onnxruntime con CPUExecutionProvider (recomendado en la model card), o proveedores CUDA/TensorRT de onnxruntime. No hay soporte nativo documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponible para este modelo; el autor solo cita 5,1 ms para PP-OCRv6 tiny en su comparación, no para Qori-OCR.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto/entrada | Global (benchmark) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tamaño | Precisión global (protocolo del autor) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qori-OCR | 3,13 M | 3×48×320, hasta 40 caracteres | 69,9 | Solo investigación | ONNX en Hugging Face |
-| PP-OCRv6_tiny | 1,11 M | No disponible | 78,2 | No disponible | No disponible en la información |
-| PP-OCRv4_mobile_en | 1,90 M | No disponible | 86,1 | No disponible | No disponible en la información |
-| PP-OCRv5_mobile_en | 1,94 M | No disponible | 87,5 | No disponible | No disponible en la información |
-| EasyOCR english_g2 | 3,78 M | No disponible | 55,7 | No disponible | No disponible en la información |
+| Qori-OCR v3 | 4,49 M | 11,66 MB (dynint8) | 75,18 % | research-use | ONNX |
+| Qori-OCR v2 | 3,13 M | 4,05 MB | 69,87 % | research-use | ONNX |
+| PP-OCRv6 tiny | 1,11 M | 4,46 MB | 78,19 % | no disponible en la información | no disponible |
 
-Qori-OCR es más preciso que EasyOCR english_g2 en el benchmark del autor, pero queda por detrás de todas las variantes PP-OCR comparadas, incluida PP-OCRv6_tiny con menos parámetros y menor tamaño en disco.
+La comparación se limita a estas tres entradas porque la información proporcionada solo documenta esos modelos bajo el mismo protocolo. Cualquier otro reconocedor OCR comparable (por ejemplo, variantes de PaddleOCR o TrOCR) no cuenta con resultados medidos en este benchmark en la documentación disponible.
 
 ## Limitaciones y advertencias
 
-- Precisión no competitiva: en el benchmark del propio autor, PP-OCRv6_tiny lo supera en 8,3 puntos y es 2,2 veces más rápido. No debe usarse como sustituto de PP-OCR en producción.
-- Solo inglés: el conjunto de caracteres es ASCII imprimible; no cubre otros alfabetos ni caracteres acentuados.
-- Sin detección de texto: requiere recortes previos; no localiza regiones en una imagen completa.
-- Decodificación voraz sin léxico ni beam search: limita la corrección de errores en palabras ambiguas.
-- La cuantización int8 estática es dependiente de plataforma: el mismo grafo mide 69,5–69,8 % en aarch64 y 63,9 % en el contenedor x86 del informe. Debe medirse antes de desplegar.
-- Riesgo de alucinación: como todo modelo generativo CTC, puede producir secuencias plausibles pero incorrectas en recortes de baja calidad o con ruido.
-- Sesgos: entrenado mayoritariamente con MJSynth sintético y solo 6.106 recortes reales, lo que puede infrarepresentar tipografías, iluminaciones y dominios no vistos.
-- Licencia de solo investigación: no está permitido el uso comercial sin autorización; ver el enlace de licencia del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria independiente.
+- La caja de las letras es poco fiable: el charset preserva mayúsculas, pero el modelo emite Title Case ante referencias en mayúsculas, de modo que el exact match sensible a caja cae al 45,72 % frente al 75,18 % insensible. Conviene comparar en minúsculas.
+- El texto de escena es su punto débil: CER insensible a mayúsculas del 19,87 % en ICDAR-2015 frente al 4,94 % en IIIT-5K.
+- No incorpora rectificación de perspectiva, léxico, beam search ni modelo de lenguaje; la salida es CTC argmax puro y cualquier corrección debe añadirse fuera del modelo.
+- Licencia research-use: restringe el uso comercial; es imprescindible revisar los términos antes de integrarlo en un producto.
+- Entrenado con corpus de uso investigador (MJSynth, SynthText, ICDAR-2015, SVT, IIIT-5K) y el autor advierte que las etiquetas espejo no fueron auditadas manualmente, por lo que puede arrastrar sesgos y errores de anotación de esos datasets.
+- Solo inglés y solo ASCII imprimible: no cubre acentos, cirílico, CJK ni otros alfabetos.
+- Longitud máxima de línea de unos 40 caracteres con W=320; textos más largos requieren segmentación previa.
+- El propio autor desaconseja su uso para OCR de producción de texto de escena incidental, dado que un modelo cuatro veces menor (PP-OCRv6 tiny) lo supera en precisión global.
+- Riesgo de alucinación inherente a CTC sin léxico: puede producir cadenas plausibles pero incorrectas en recortes de baja calidad o con desenfoque.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kyssta/Qori-OCR
-- Licencia y página del modelo en Hadal: https://hadal.run/models/qori-ocr
-- Informe de benchmark: `BENCHMARK_REPORT.pdf` (referenciado en la model card del repositorio)
-- Ejemplo de inferencia: `ocr_infer.py` (incluido en el repositorio)
+- Página del autor: https://hadal.run/models/qori-ocr
+- Informe técnico V3 (V3_REPORT.pdf): incluido en el repositorio de Hugging Face del modelo

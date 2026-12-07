@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-XeBit3.6m es una cuantización mixta de precisión del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario SergiioB el 4 de diciembre de 2026. Se trata de un checkpoint optimizado específicamente para GPUs Intel Arc Xe2 (Battlemage), empaquetado en un formato propietario denominado XeBit y diseñado para ser ejecutado de forma nativa por el runtime xe-serve del mismo autor. El objetivo es reducir la huella de VRAM del modelo base lo suficiente como para que un MoE de 35B parámetros totales con 3B activos quepa en tarjetas Intel Arc de 24–32 GB.
+Qwen4-35B-A3B-XeBit3.6m es una cuantización mixta de precisión del modelo Qwen4-35B-A3B, publicada por el usuario SergiioB (no por el equipo oficial de Qwen). El objetivo no es otro que hacer viable la inferencia del modelo base en GPUs Intel Arc Xe2 (arquitectura Battlemage, tarjetas B580, B60, B65 y B70), empleando un formato propietario de cuantización denominado XeBit, junto con el runtime xe-serve desarrollado por el mismo autor. El checkpoint reduce el peso en VRAM a 17,49 GiB en safetensors, frente a los 20,08 GiB de la variante XeBit4, manteniendo el modelo completo.
 
-El modelo base emplea una arquitectura híbrida de 40 capas que combina Gated DeltaNet (30 capas de atención lineal) con QSA Sparse Attention (10 capas de atención completa cada cuarta capa), un MoE de 256 expertos con top-8, Hyper-Connections de 4 flujos y una cabeza MTP nativa para decodificación especulativa. La cuantización XeBit3.6m mantiene en 4 bits los pesos densos, atención, expertos compartidos y `down_proj` del MoE, mientras comprime a 3 bits los `gate_up_proj` enrutados y los pesos MoE del cabezal MTP.
+El modelo base es un MoE híbrido de 40 capas que combina 30 capas de atención lineal Gated DeltaNet con 10 capas de QSA Sparse Attention, más una mezcla de 256 expertos con top-8 de activación y un cabezal MTP (Multi-Token Prediction) nativo de una capa. Aunque la etiqueta de Hugging Face muestra 5.678.572.707 parámetros, se trata de un artefacto del empaquetado de pesos de bajo bit en int32; el modelo lógico completo corresponde a la nomenclatura 35B-A3B del modelo base.
 
-La relevancia de este checkpoint es doble: por un lado demuestra la viabilidad de ejecutar modelos MoE de gran tamaño en hardware Intel Arc consumer y profesional; por otro, introduce una tabla n-gram PLE de 20,80 GB que reside en RAM del host, manteniendo el uso de VRAM en el rango de 10–18 GiB. Es un lanzamiento día-cero con optimización activa en curso.
+La relevancia de esta ficha es doble: por un lado documenta una ruta de despliegue concreta para hardware Intel Arc, históricamente mal atendido por el ecosistema de inferencia; por otro, ilustra las técnicas de cuantización mixta (4 bits en capas densas y down_proj, 3 bits en gate_up_proj) que permiten ajustar el modelo a presupuestos de VRAM de 24 GB. El autor ha marcado este checkpoint como sustituido por XeBit4.3 para xe-serve v0.5.0 en adelante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: Gated DeltaNet (30 capas atención lineal) + QSA Sparse Attention (10 capas atención completa) + MoE top-8 |
-| Parametros totales | 35B (modelo base); 5.678.572.707 elementos safetensors empaquetados |
-| Parametros activos | 3B (MoE, top-8 de 256 expertos) |
-| Longitud de contexto | Hasta 128K (soporte nativo del modelo base; curvas 0K–128K en optimización) |
-| Tipos de cuantizacion | XeBit3.6m mixta: XeBit4 (dense, QSA, shared, MoE down_proj, hc=16) + XeBit3 (MoE gate_up_proj, MTP MoE); GPTQ-G16 group_size=16; runtime INT8 VNNI para hc y lm_head |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (5 shards, 17.49 GiB) + tabla n-gram `ngram_int8_row128.bin` en RAM host (19.37 GiB) |
+| Arquitectura | Transformer MoE híbrido: 40 capas (30 Gated DeltaNet de atención lineal + 10 QSA Sparse Attention), 256 expertos top-8, Hyper-Connections de 4 flujos, cabezal MTP de 1 capa |
+| Parametros totales | 35B lógicos (etiqueta HF: 5.678.572.707 por empaquetado int32 de pesos de bajo bit) |
+| Parametros activos | A3B (aproximadamente 3B activos por token, top-8 de 256 expertos) |
+| Longitud de contexto | No disponible en la información proporcionada (el autor reporta NIAH verificado a 80K en xe-serve v0.3.1) |
+| Tipos de cuantizacion | XeBit mixto: XeBit4 (4 bits) en Gated DeltaNet, QSA, shared expert y MoE down_proj; XeBit3 (3 bits) en MoE gate_up_proj y MTP MoE; GPTQ-G16 con group_size=16; HC en 16 bits |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (5 shards) + tabla PLE n-gram en INT8 (ngram_int8_row128.bin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B (revisión `849378c8db0d4537b7c6731738147378729d8920`) presenta una arquitectura híbrida de 40 capas: 30 capas de Gated DeltaNet con atención lineal y 10 capas de QSA Sparse Attention (atención completa cada cuarta capa). El componente MoE consta de 256 expertos con activación top-8, `moe_intermediate_size=512` y `shared_expert_intermediate_size=512`. Incorpora además Hyper-Connections de 4 flujos (`hc_count=4`, `hc_lowrank=256`), una tabla PLE n-gram en la capa 1 y una cabeza MTP híbrida de 1 capa con convención `grouped_2048: true, pos_shift: 1`.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida de 40 capas: 30 capas de Gated DeltaNet con atención lineal y 10 capas de QSA Sparse Attention (una de cada cuatro capas es de atención completa). La capa MoE contiene 256 expertos con activación top-8, con moe_intermediate_size=512 y shared_expert_intermediate_size=512. Incorpora además Hyper-Connections de 4 flujos (hc_count=4, hc_lowrank=256), una tabla PLE (n-gram) en la capa 1 y un cabezal MTP nativo de una capa con convención grouped_2048 y pos_shift=1.
 
-La cuantización aplicada por SergiioB usa GPTQ-G16 (`quant_method: hf_int4_g16`, `group_size=16`) con rotación Hadamard `HadAutoNoPerm` (`had_block=128`, `had_seed=101`) y verificación fail-closed de `hadamard_sign_sha256` sobre K ∈ {256, 512, 2048, 4096, 8192}. La asignación mixta de bits es: `dense_bits` gdn=4, qsa=4, shared=4, hc=16; `moe_bits` gate_up=3, down=4; `mtp_moe_bits=3`. Incluye una cabeza `lm_head_draft` sombra en 4 bits para decodificación especulativa multi-token. La integridad se verifica mediante `tensor_sha256_manifest.json` (SHA-256 `d7118266fc304a5fc46fe935da3fe562fcd0f54ed0a8cf610ebda481090837dd`) que cubre 1.702 tensores. En tiempo de carga, xe-serve cuantiza a INT8 VNNI por filas las proyecciones Hyper-Connection y `lm_head`.
+La cuantización aplicada por SergiioB usa GPTQ-G16 (quant_method hf_int4_g16, group_size=16) con rotación HadAutoNoPerm (had_block=128, had_seed=101) y verificación fail-closed de hadamard_sign_sha256 para K en {256, 512, 2048, 4096, 8192}. La asignación de bits es mixta: dense_bits con gdn=4, qsa=4, shared=4 y hc=16; moe_bits con gate_up=3 y down=4; mtp_moe_bits=3. Se incluye un cabezal lm_head_draft en 4 bits para decodificación especulativa MTP (--mtp-k 1..2). En tiempo de carga, xe-serve cuantiza a INT8 VNNI las proyecciones Hyper-Connection y lm_head, con posibilidad de forzar BF16 mediante variables de entorno. El manifiesto tensor_sha256_manifest.json cubre los 1.702 tensores del checkpoint.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, heredados del modelo base Qwen4-35B-A3B.
-- Generación de código y matemáticas (el modelo base reporta PPL de código de 2.1167 en BF16).
-- Decodificación especulativa nativa mediante cabeza MTP (`--mtp-k 1` o `2`), con cabeza draft en 4 bits.
-- Servido compatible con OpenAI con batching continuo (`--serve --max-concurrent 8`).
-- Ejecución multi-GPU con tensor parallelism (`--tp 2`).
-- Contexto largo de hasta 128K tokens (curvas de rendimiento en evaluación).
+- Generación de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
+- Generación de código, con evaluación específica reportada por el autor (Code PPL = 2,1167 frente a la referencia BF16).
+- Decodificación especulativa nativa mediante el cabezal MTP de una capa, con --mtp-k configurable entre 1 y 2.
+- Soporte de contexto largo: el autor verifica NIAH de 3 códigos a 80K con xe-serve v0.3.1 (3/3).
+- Muestreo top-K sobre vocabulario completo en el runtime xe-serve.
+- Servicio concurrente mediante grafos grabados por slot.
+- Capacidad de visión: no incluida en este checkpoint; el autor la incorpora en la variante XeBit4.3.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Capacidades de audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia de un MoE de 35B en GPUs Intel Arc de 24–32 GB: el checkpoint reduce los pesos en VRAM a 17,49 GiB y mantiene la tabla n-gram en RAM host, permitiendo ejecutar el modelo completo en una sola Arc Pro B70 o en dos con `--tp 2`.
-- Servicio de API compatible con OpenAI en producción: xe-serve expone batching continuo con hasta 8 peticiones concurrentes, adecuado para desplegar un endpoint de chat o generación sobre hardware Intel.
-- Generación de código en pipelines de CI/CD: el modelo base muestra PPL de código baja (2.1167 en BF16, 2.3081 en esta cuantización) y la decodificación MTP acelera la generación de parches y revisiones automáticas.
-- Asistentes conversacionales de contexto largo: la ventana de hasta 128K tokens permite mantener historiales extensos o procesar documentos completos en una sola pasada.
-- Evaluación de cuantizaciones en hardware Intel: sirve como referencia intermedia entre XeBit4 (máxima fidelidad) y XeBit3 (mínima huella) para medir el impacto de la compresión en KL y perplejidad.
-- Prototipado de agentes multi-paso: la combinación de razonamiento del modelo base y decodificación especulativa reduce la latencia en cadenas de razonamiento largas.
-- Investigación sobre atención lineal híbrida: al conservar Gated DeltaNet y QSA en 4 bits, permite estudiar el comportamiento de arquitecturas híbridas cuantizadas en tareas de lenguaje y código.
+- Despliegue en GPUs Intel Arc de 24 GB: el checkpoint ocupa 17,49 GiB en VRAM, lo que deja margen para caché KV en tarjetas B580 o B60. Es el escenario principal para el que se publicó esta cuantización.
+- Servicio de inferencia concurrente en una sola tarjeta: xe-serve v0.3.1 permite grafos grabados por slot, de modo que varios usuarios pueden compartir el modelo con contextos independientes sin recargar pesos.
+- Procesamiento de documentos largos: la ventana verificada de 80K tokens en NIAH permite resumir contratos, informes o expedientes extensos en una sola pasada, siempre que la VRAM restante admita la caché KV correspondiente.
+- Estaciones de trabajo con poca RAM de sistema: la tabla PLE de 19,37 GiB se puede transmitir por NVMe con O_DIRECT y una caché de filas acotada, manteniendo un RSS de host de aproximadamente 4,15 GiB en equipos de 8 a 16 GB de RAM.
+- Generación de código asistida en entornos con hardware Intel: el modelo base rinde bien en perplejidad de código y el runtime soporta muestreo top-K completo, lo que resulta adecuado para autocompletado y revisión de parches en pipelines internos.
+- Evaluación comparativa de cuantizaciones: al existir tres niveles XeBit (XeBit4, XeBit3.6m y XeBit3) con la misma tabla PLE compartida, sirve para medir el impacto de la precisión mixta en tareas de razonamiento antes de fijar una configuración de producción.
+- Investigación sobre decodificación especulativa: el cabezal MTP de sombra en 4 bits permite experimentar con aceptación de draft tokens en hardware Intel sin depender de un modelo draft separado.
 
 ## Benchmarks y rendimiento
 
-Evaluación held-out de 40 capas frente a la referencia BF16 (`WT2 PPL = 7.3107`, `Code PPL = 2.1167`):
+El autor publica una evaluación de retención de calidad a 40 capas frente a la referencia BF16 de Qwen/Qwen4-35B-A3B, con WT2 PPL = 7,3107 y Code PPL = 2,1167 para el modelo sin cuantizar. La tabla de la model card incluye métricas de divergencia KL, perplejidad WT2 y top-1 para cada nivel, medidas con el runtime por defecto de xe-serve (INT8 HC e INT8 lm_head). Los valores numéricos completos de esta tabla no están disponibles en la información proporcionada, por lo que no se reproducen aquí.
 
-| Tier | Safetensors | WT2 Mean KL ↓ | WT2 PPL ↓ | WT2 Top-1 ↑ | Code Mean KL ↓ | Code PPL ↓ | Code Top-1 ↑ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 (referencia) | — | — | 7.3107 | 100% | — | 2.1167 | 100% |
-| XeBit4 | 20.08 GiB | 0.0708 | 7.3060 | 88.65% | 0.1375 | 2.2096 | 91.54% |
-| XeBit3.6m (este repo) | 17.49 GiB | 0.1225 | 7.3968 | 86.74% | 0.2036 | 2.3081 | 89.92% |
-| XeBit3 | 16.24 GiB | 0.1525 | 7.4219 | 84.69% | 0.2573 | 2.4182 | 89.53% |
-
-Rendimiento en vivo (Intel Arc Pro B70, 32 GB, 230 W, sampling T=1.0/top_p=0.95/top_k=20, prompt de código de 256 tokens, prefill frío 8K con `--prefill-chunk 2048`): **208,1 tok/s** en `2× B70 (--tp 2)` con `--mtp-k 2`, y **5.921 tok/s** de prefill frío a 8K (dato truncado en la información disponible).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~10–18 GiB para los pesos en GPU; la tabla n-gram de 20,80 GB reside en RAM host.
-- RAM del host: recomendado ≥ 32 GB, cómodo con 64 GB.
-- GPU objetivo: Intel Arc Xe2 / Battlemage, incluida Arc Pro B70 de 32 GB; funciona también en tarjetas de 24 GB.
-- Multi-GPU: soporte de tensor parallelism con `--tp 2` sobre dos Arc Pro B70.
-- No está pensado para GPUs NVIDIA o AMD: requiere el runtime xe-serve y kernels Xe2 nativos.
-- Opciones de despliegue: xe-serve (servidor compatible con OpenAI, batching continuo, MTP especulativo). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Throughput medido: 208,1 tok/s de decodificación en 2× B70 con MTP-k=2; prefill frío 8K de 5.921 tok/s.
-- Latencia y curvas completas 0K–128K: en optimización activa, no disponibles todavía.
+- VRAM para pesos: 17,49 GiB (18,78 GB) en safetensors, más la caché KV y buffers del runtime. La variante XeBit4 requiere 20,08 GiB y la XeBit3, 16,24 GiB.
+- Almacenamiento: 36,87 GiB totales en disco (39,59 GB), incluyendo la tabla PLE INT8 de 19,37 GiB. La tabla LM4 opcional de 9,54 GiB reduce el espacio en 9,83 GiB.
+- GPUs objetivo: Intel Arc Xe2 Battlemage, en concreto B580, B60, B65 y B70. El autor indica configuraciones de 1× B60 con 224K de contexto, 2× B580 con 128K y --no-mtp, y 1× B65/B70 con 448K.
+- Cabe en GPU de consumo: sí, en tarjetas Intel Arc de 24 GB o más. No hay soporte documentado para GPUs NVIDIA o AMD en esta ficha.
+- RAM de sistema: la tabla PLE se mantiene en RAM de host cuando hay espacio libre (--ngram-residency auto); en equipos de 8 a 16 GB se transmite por NVMe con un RSS de aproximadamente 4,15 GiB.
+- Despliegue: exclusivamente mediante xe-serve (v0.3.1, commit c39b59e). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada. El autor remite a los repositorios xe-serve e intel-arc-pro-b70-inference-cookbook para recetas y mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-XeBit3.6m | 35B totales / 3B activos | hasta 128K | XeBit3.6m mixta | apache-2.0 | Intel Arc Xe2 |
-| Qwen4-35B-A3B-XeBit4 | 35B totales / 3B activos | hasta 128K | XeBit4 | apache-2.0 | Intel Arc Xe2 |
-| Qwen4-35B-A3B-XeBit3 | 35B totales / 3B activos | hasta 128K | XeBit3 | apache-2.0 | Intel Arc Xe2 |
-| Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | hasta 128K | BF16 | apache-2.0 | GPU de datacenter |
+| Qwen4-35B-A3B-XeBit3.6m | 35B (3B activos) | 80K verificado en NIAH | XeBit mixto 3/4 bits | Apache 2.0 | Intel Arc Xe2 |
+| Qwen4-35B-A3B-XeBit4 | 35B (3B activos) | No disponible | XeBit4 (4 bits) | Apache 2.0 | Intel Arc Xe2 |
+| Qwen4-35B-A3B-XeBit3 | 35B (3B activos) | No disponible | XeBit3 (3 bits) | Apache 2.0 | Intel Arc Xe2 |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B (3B activos) | No disponible | BF16 | Apache 2.0 | GPU con VRAM suficiente |
 
-Frente a XeBit4, este checkpoint sacrifica 0,0517 de KL en WT2 y 0,0661 en código a cambio de ahorrar 2,59 GiB de VRAM. Frente a XeBit3, gana 0,0300 de KL en WT2 y 0,0537 en código con 1,25 GiB adicionales. Es el punto intermedio de la familia y el de mayor throughput en TP=2 según las mediciones iniciales.
+Las tres variantes XeBit comparten la misma tabla PLE y el mismo runtime, por lo que la elección entre ellas depende del presupuesto de VRAM y del contexto deseado. La comparación con cuantizaciones estándar (GGUF, AWQ, GPTQ para CUDA) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Lanzamiento día-cero: la optimización de kernels Xe2, el escalado multi-GPU y los benchmarks completos de contexto 0K–128K siguen en curso; el rendimiento puede cambiar.
-- Requiere hardware Intel Arc Xe2 y el runtime xe-serve; no es portable a otras plataformas sin conversión.
-- La tabla n-gram PLE de 20,80 GB debe residir en RAM host, lo que impone un mínimo práctico de 32 GB de RAM.
-- La cuantización mixta introduce pérdida medible: KL de 0,1225 en WT2 y 0,2036 en código frente a BF16, con Top-1 del 86,74% y 89,92% respectivamente.
-- El badge de tamaño de Hugging Face muestra 5.678.572.707 elementos porque los pesos de 3 y 4 bits se empaquetan en int32; el conteo lógico real es de 35B.
-- Idiomas soportados, sesgos y tasas de alucinación no están documentados en la información disponible.
-- Sin descargas ni likes en el momento de la ficha; proyecto de un único autor, sin validación comunitaria.
-- Licencia apache-2.0 permite uso comercial, pero la dependencia de xe-serve condiciona el despliegue en producción.
+- Checkpoint sustituido: el autor recomienda XeBit4.3 para xe-serve v0.5.0 en adelante. Este repositorio se mantiene intacto pero no recibe actualizaciones.
+- Dependencia de runtime propietario: solo funciona con xe-serve, lo que limita la portabilidad frente a formatos como GGUF o safetensors estándar.
+- Hardware restringido: los kernels Xe2 Wave 4 y la compatibilidad con ocloc 26.05 y 26.44+ implican que no se ejecuta en GPUs NVIDIA, AMD ni en Arc de generaciones anteriores sin verificación adicional.
+- La etiqueta de parámetros de Hugging Face (5.678.572.707) no refleja el tamaño lógico del modelo; conviene no usarla para estimar requisitos de cómputo.
+- La cuantización a 3 bits en gate_up_proj puede degradar tareas sensibles a la precisión numérica; el autor publica métricas de retención, pero no se dispone de evaluaciones en benchmarks estándar.
+- Sin visión en este checkpoint: la capacidad de imagen solo está disponible en XeBit4.3.
+- Sin datos sobre sesgos, tasas de alucinación ni comportamiento multilingüe en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar por su cuenta el cumplimiento de la licencia del modelo base y de las dependencias del runtime.
+- La gestión de la tabla PLE añade complejidad operativa: requiere decidir entre residencia en RAM, streaming por NVMe o la variante LM4 de menor precisión (SNR de 20,09 dB).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3.6m
+- Modelo en Hugging Face: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3.6m
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante recomendada XeBit4.3: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4.3
+- Variante XeBit4.9: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4.9
 - Variante XeBit4: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4
 - Variante XeBit3: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3
-- Runtime xe-serve: https://github.com/SergiioB/xe-serve
-- Cookbook de inferencia Intel Arc Pro B70: https://github.com/SergiioB/intel-arc-pro-b70-inference-cookbook
+- Tabla PLE compartida: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE
+- Tabla PLE LM4 de media precision: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE-Table
+- Coleccion xe-serve para Qwen4-35B-A3B: https://huggingface.co/collections/SergiioB/xe-serve-qwen4-35b-a3b-intel-arc-battlemage-6b13db5dbb20ee56eb44363f
+- Repositorio xe-serve: https://github.com/SergiioB/xe-serve
+- Cookbook de inferencia en Intel Arc Pro B70: https://github.com/SergiioB/intel-arc-pro-b70-inference-cookbook

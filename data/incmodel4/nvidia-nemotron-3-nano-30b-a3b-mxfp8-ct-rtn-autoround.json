@@ -56,31 +56,5 @@
   "renamed_to": "intel-ai/NVIDIA-Nemotron-3-Nano-30B-A3B-MXFP8-CT-AutoRound",
   "renamed_at": "2026-11-11T02:55:44.316Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Nemotron AI Models | NVIDIA Developer",
-      "url": "https://developer.nvidia.com/topics/ai/nemotron",
-      "snippet": "NVIDIA Nemotron is a family of open-source models with open weights, training data, and recipes, delivering leading efficiency and accuracy for building specialized AI agents with reasoning."
-    },
-    {
-      "title": "NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 - Hugging Face",
-      "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
-      "snippet": "Nemotron 3 Nano: Open, Efficient Mixture-of-Experts Hybrid Mamba-Transformer Model for Agentic Reasoning ... Accelerating Transformers Fine-Tuning with NVIDIA NeMo AutoModel ... Scaling Real-Time Voice Agents with Cache-Aware Streaming ASR ... The Open Evaluation Standard: Benchmarking NVIDIA Nemotron 3 Nano with NeMo Evaluator"
-    },
-    {
-      "title": "nemotron-3-nano-30b-a3b Model by NVIDIA | NVIDIA NIM",
-      "url": "https://build.nvidia.com/nvidia/nemotron-3-nano-30b-a3b",
-      "snippet": "Open, efficient MoE model with 1M context, excelling in coding, reasoning, instruction following, tool calling, and more"
-    },
-    {
-      "title": "NVIDIA-Nemotron-3-Nano-30B-A3B-FP8 - Hugging Face",
-      "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8",
-      "snippet": "nvidia/Nemotron-CC-Math-v1 ... Inference Optimized Checkpoints (with Model Optimizer) ... NVIDIA Nemotron v3 ... NVIDIA Nemotron 3: Efficient and Open Intelligence ... Nemotron 3 Nano: Open, Efficient Mixture-of-Experts Hybrid Mamba-Transformer Model for Agentic Reasoning ... Nemotron 3 Nano &#92;- A new Standard for Efficient, Open, and ..."
-    },
-    {
-      "title": "NVIDIA Nemotron 3 Family of Models",
-      "url": "https://research.nvidia.com/labs/nemotron/Nemotron-3/",
-      "snippet": "Hybrid MoE: Nemotron 3 family of models utilize a hybrid Mamba-Transformer MoE architecture to provide best-in-class throughput while having better or on-par accuracy than standard Transformers."
-    }
-  ]
+  "sources": []
 }

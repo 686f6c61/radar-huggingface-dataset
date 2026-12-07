@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Supertonic 3 (int8, sherpa-onnx) es una distribución cuantizada del modelo de síntesis de voz Supertonic 3 desarrollado por Supertone Inc. Este repositorio, publicado por SayedShaun, contiene los pesos en formato ONNX con cuantización int8 dispuestos en la estructura que espera `OfflineTtsSupertonicModelConfig` de sherpa-onnx, de modo que puedan cargarse directamente en el runtime de k2-fsa sin conversiones adicionales. El paquete original procede de la release `sherpa-onnx-supertonic-3-tts-int8-2026-05-11` publicada por k2-fsa; la cuantización y la conversión de formato son obra de k2-fsa, mientras que el modelo base es de Supertone.
+Supertonic 3 es un modelo de síntesis de voz (text-to-speech) desarrollado por Supertone Inc. que funciona íntegramente en el dispositivo, sin necesidad de GPU ni de llamadas a la nube. Esta ficha concreta, publicada por SayedShaun, es una copia lista para ejecutar del paquete oficial de k2-fsa para sherpa-onnx, con los pesos cuantizados a int8 y el diseño de ficheros que espera dicha librería. El resultado es un conjunto de aproximadamente 145 MB que genera audio a 44,1 kHz mono en 31 idiomas con 10 voces predefinidas.
 
-El modelo resuelve el problema de la síntesis de voz multilingüe en dispositivo: con un tamaño total de repositorio de 0,1 GB y pesos que suman aproximadamente 144 MB en int8, está pensado para ejecutarse en teléfonos y equipos de gama baja sin depender de la nube. Soporta 31 idiomas y ofrece 10 voces predefinidas (F1 a F5 y M1 a M5). Su relevancia actual radica en que permite integrar TTS neuronal de calidad en aplicaciones móviles de código abierto, como demuestra su uso en Audiops.
+El modelo resuelve el problema de incorporar TTS de calidad en aplicaciones móviles y de escritorio con recursos limitados: al estar cuantizado a int8 y empaquetado en ONNX, se ejecuta en CPU con un rendimiento declarado de unas 4 veces más rápido que el tiempo real en un escritorio con 4 hilos. La selección de idioma se hace por frase mediante un código, de modo que los mismos ficheros sirven para todas las lenguas soportadas.
 
-La arquitectura subyacente se organiza en cuatro componentes ONNX separados (predictor de duración, codificador de texto, estimador vectorial y vocoder), un diseño por etapas típico de los sistemas TTS neuronales modernos. La licencia es BigScience OpenRAIL-M, que permite uso comercial pero impone restricciones de uso que deben propagarse a los destinatarios del modelo.
+Es relevante ahora porque permite integrar voz sintética en apps Android, herramientas de accesibilidad o asistentes offline sin depender de servicios externos ni de hardware especializado, con un despliegue de pocas líneas de código mediante sherpa-onnx 1.13.8 o superior.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neuronal por etapas en cuatro componentes ONNX: `duration_predictor`, `text_encoder`, `vector_estimator` y `vocoder` |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 (única variante publicada en este repositorio) |
+| Arquitectura | no disponible (modelo TTS con componentes separados: duration_predictor, text_encoder, vector_estimator y vocoder, en formato ONNX) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (síntesis por frase; se recomienda procesar el texto en fragmentos de una o dos frases) |
+| Tipos de cuantizacion | int8 |
 | Idiomas soportados | 31: en, ko, ja, ar, bg, cs, da, de, el, es, et, fi, fr, hi, hr, hu, id, it, lt, lv, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi |
-| Licencia | BigScience OpenRAIL-M (pesos); código de Supertone bajo MIT |
-| Formato de pesos | ONNX int8 (`duration_predictor.int8.onnx`, `text_encoder.int8.onnx`, `vector_estimator.int8.onnx`, `vocoder.int8.onnx`) más `tts.json`, `unicode_indexer.bin` y `voice.bin` |
-| Tamaño de los pesos | 3,7 MB + 36,4 MB + 78,4 MB + 26,0 MB (aprox. 144,5 MB en total) |
-| Voces | 10 predefinidas (F1-F5, M1-M5) |
-| Runtime objetivo | sherpa-onnx (`OfflineTtsSupertonicModelConfig`) |
-| Tamaño del repositorio | 0,1 GB |
+| Licencia | openrail |
+| Formato de pesos | ONNX (int8) más ficheros auxiliares `tts.json`, `unicode_indexer.bin` y `voice.bin` |
+| Frecuencia de muestreo de salida | 44.1 kHz, mono |
+| Voces predefinidas | 10 (sid 0-4 femeninas F1-F5, sid 5-9 masculinas M1-M5) |
+| Tamano del repositorio | 0.1 GB (unos 145 MB en total) |
+| Pasos de denoising | configurable (5 por defecto; menos es más rápido, más es algo más limpio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de síntesis de voz por etapas, dividida en cuatro grafos ONNX independientes. El `duration_predictor` (3,7 MB) estima la duración de cada unidad de texto; el `text_encoder` (36,4 MB) convierte la secuencia de texto en representaciones latentes; el `vector_estimator` (78,4 MB) es el componente de mayor tamaño y genera la representación acústica; y el `vocoder` (26,0 MB) transforma esa representación en la forma de onda final. El mapeo de caracteres a índices se resuelve con `unicode_indexer.bin`, y las identidades de voz se almacenan en `voice.bin`, lo que permite seleccionar entre las 10 voces predefinidas sin cargar pesos adicionales.
+La información disponible no detalla la arquitectura interna del modelo base Supertone/supertonic-3 ni los datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF o DPO). Lo que sí se documenta es el pipeline de inferencia empaquetado para sherpa-onnx, que se compone de cuatro redes ONNX: un predictor de duración, un codificador de texto, un estimador de vectores y un vocoder, acompañados de un indexador Unicode y un fichero de estilos de voz.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus, el uso de RLHF/DPO ni innovaciones técnicas específicas del entrenamiento original en la documentación proporcionada. La contribución de este repositorio es exclusivamente de cuantización y empaquetado: los pesos son los publicados por k2-fsa en el paquete `sherpa-onnx-supertonic-3-tts-int8-2026-05-11`, sin modificaciones respecto al original, y el modelo base es Supertonic 3 de Supertone (revisión `3cadd1ee6394adea1bd021217a0e650ede09a323`).
+La innovación práctica de este paquete es la cuantización int8 realizada por k2-fsa y la conversión a `.bin`, que reducen el modelo a unos 145 MB y permiten ejecución en CPU. El proceso de síntesis es iterativo: el parámetro `num_steps` controla los pasos de denoising, de forma que se puede intercambiar velocidad por limpieza del audio. La velocidad del habla y la voz se seleccionan en tiempo de generación mediante `speed` y `sid`.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) neuronal en 31 idiomas, incluyendo español, inglés, coreano, japonés, árabe, hindi y la mayoría de lenguas europeas.
-- Selección entre 10 voces predefinidas: cinco femeninas (F1-F5) y cinco masculinas (M1-M5).
-- Predicción explícita de duración por unidad de texto, lo que permite controlar el ritmo de la locución.
-- Ejecución completamente en dispositivo (on-device), sin llamadas a servicios externos.
-- Integración nativa con el runtime sherpa-onnx mediante `OfflineTtsSupertonicModelConfig`.
-- No se documentan capacidades de clonación de voz, control de emoción, tool calling ni razonamiento multi-paso; es un modelo especializado exclusivamente en TTS.
+- Síntesis de voz multilingüe en 31 idiomas, con selección de idioma por frase mediante el código `lang`.
+- Diez voces predefinidas: cinco femeninas (F1-F5, tono típico de 160 a 200 Hz) y cinco masculinas (M1-M5, de 90 a 120 Hz).
+- Control de velocidad del habla mediante el parámetro `speed`.
+- Control de calidad/velocidad mediante el número de pasos de denoising (`num_steps`).
+- Ejecución totalmente en el dispositivo, sin GPU y sin conexión a internet.
+- Salida de audio a 44,1 kHz mono en formato de muestras float en el rango -1 a 1.
+- Integración con Python mediante sherpa-onnx y con Android mediante la librería Kotlin de sherpa-onnx.
+- No se documentan capacidades de clonación de voz, control emocional, tool calling ni razonamiento; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- **Aplicaciones móviles de accesibilidad**: lectura en voz alta de texto para personas con discapacidad visual. El tamaño de 144 MB en int8 y la ejecución on-device permiten incluirlo en la app sin depender de conectividad, y los 31 idiomas cubren usuarios de prácticamente toda Europa y buena parte de Asia.
-- **Audiops y reproductores de audio de código abierto**: descarga única del modelo y ejecución local en el teléfono, que es exactamente el escenario para el que se publicó este repositorio. El formato sherpa-onnx elimina la necesidad de escribir un cargador propio.
-- **Lectura de notificaciones y mensajes en asistentes personales**: la predicción de duración y las voces predefinidas permiten locuciones naturales de frases cortas con baja latencia, adecuadas para interrumpir y reanudar la reproducción.
-- **Sistemas de navegación y avisos por voz embebidos**: en dispositivos con recursos limitados (Raspberry Pi, wearables), los 144 MB en int8 y la ausencia de GPU dedicada hacen viable la síntesis local de instrucciones en múltiples idiomas.
-- **Generación de audiolibros y contenido educativo multilingüe por lotes**: el soporte de 31 idiomas y 10 voces permite producir narraciones en varios idiomas desde un mismo pipeline, seleccionando la voz por idioma o por tipo de contenido.
-- **Aplicaciones de aprendizaje de idiomas**: la pronunciación sintetizada en 31 lenguas sirve para generar ejercicios de escucha y repetición sin depender de grabaciones humanas, con la ventaja de que el modelo se ejecuta en el propio dispositivo del estudiante.
-- **Integración en asistentes de voz para domótica o automoción**: la inferencia local evita enviar texto del usuario a la nube, lo que simplifica el cumplimiento de privacidad en entornos domésticos y vehículos.
+- Lectura por voz en aplicaciones Android: integrando la librería sherpa-onnx y los ficheros del repositorio, la app puede narrar contenido sin conexión y sin coste de API, con un modelo de 145 MB que cabe en el almacenamiento del dispositivo.
+- Accesibilidad para personas con discapacidad visual: lectura de pantalla y de documentos en 31 idiomas en un portátil o teléfono sin GPU, manteniendo la privacidad al no enviar texto a la nube.
+- Asistentes de voz offline: un asistente local puede convertir sus respuestas en audio en tiempo real (unas 4 veces más rápido que el tiempo real en CPU de escritorio con 4 hilos) sin depender de servicios externos.
+- Audiolibros y podcasts automatizados: procesando el texto frase a frase se puede generar narración con progreso y cancelación, seleccionando voz y velocidad según el contenido.
+- Aprendizaje de idiomas: pronunciación de frases en cualquiera de los 31 idiomas con una voz concreta, útil para apps de vocabulario y práctica auditiva.
+- Sistemas de anuncios y señalización: generación de mensajes hablados en kioscos, transporte o domótica con hardware de bajo coste, ya que no requiere GPU.
+- Prototipado rápido de interfaces de voz: el ejemplo de Python permite validar una idea de TTS en pocas líneas antes de invertir en infraestructura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento aportado por el autor es una medición propia: en CPU de escritorio con 4 hilos, la generación de voz en inglés es aproximadamente 4 veces más rápida que el tiempo real; la velocidad en teléfono depende del dispositivo.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada**: los pesos int8 suman aproximadamente 144,5 MB; con overhead de runtime, la inferencia cabe holgadamente en menos de 500 MB de memoria, aunque no se dispone de cifras oficiales de consumo pico.
-- **GPU recomendadas**: no se especifican; el modelo está diseñado para ejecución en CPU on-device (teléfonos, SBCs). Cualquier GPU con soporte ONNX Runtime puede acelerar la inferencia, pero no hay requisitos publicados.
-- **Compatibilidad con GPU de consumo**: sí, cualquier GPU de consumo puede ejecutarlo dado su tamaño reducido; el caso de uso principal es, de hecho, CPU móvil.
-- **Opciones de despliegue**: sherpa-onnx es el runtime de referencia (`OfflineTtsSupertonicModelConfig`). Al ser ONNX, también puede cargarse con ONNX Runtime directamente, aunque la disposición de ficheros (`unicode_indexer.bin`, `voice.bin`) está pensada para sherpa-onnx.
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM: no requiere GPU; la inferencia se ejecuta en CPU.
+- Almacenamiento: unos 145 MB para el conjunto completo de ficheros.
+- GPU recomendadas: no aplica; el proveedor configurado en el ejemplo de Android es `"cpu"`.
+- Cabe en cualquier dispositivo con CPU moderna, incluidos teléfonos Android y portátiles de gama baja.
+- Opciones de despliegue: sherpa-onnx (Python y Android/Kotlin, versión 1.13.8 o superior). No se documentan otros runtimes en la información disponible.
+- Latencia y throughput: aproximadamente 4 veces más rápido que el tiempo real en escritorio con 4 hilos (medición del autor); el rendimiento en móvil no está cuantificado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Supertonic 3 int8 (sherpa-onnx, este repo) | TTS por etapas, 4 componentes ONNX | ~144,5 MB int8 | 31 | OpenRAIL-M | ONNX int8 | Empaquetado para sherpa-onnx, 10 voces |
-| Supertonic 3 (original, Supertone) | TTS por etapas | no disponible | 31 (según este derivado) | OpenRAIL-M | no disponible | Modelo base sin cuantizar |
-| Alternativas TTS open source de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+No se dispone en la información proporcionada de datos de otros modelos TTS comparables (parámetros, contexto, rendimiento o licencia), por lo que la comparativa se limita a los datos de esta ficha.
 
-No se dispone de información suficiente para comparar con alternativas concretas (Piper, Coqui TTS, Kokoro, etc.) sin inventar datos; la comparación se limita al modelo base y a la variante cuantizada de este repositorio.
+| Modelo | Tipo | Idiomas | Voces | Tamano | Licencia | Ejecucion |
+|---|---|---|---|---|---|---|
+| Supertonic 3 int8 (esta ficha) | TTS ONNX int8 | 31 | 10 predefinidas | ~145 MB | openrail | CPU, on-device |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Licencia OpenRAIL-M con restricciones de uso**: el uso comercial está permitido, pero la licencia incluye restricciones del Anexo A que deben transmitirse a cualquier tercero que reciba el modelo. Es obligatorio revisar dichas restricciones antes de distribuirlo embebido en un producto.
-- **Sin datos de evaluación**: no hay benchmarks publicados en la información disponible, por lo que la calidad de síntesis por idioma y voz no puede verificarse a priori; conviene evaluarla con muestras propias antes de producción.
-- **Cuantización int8**: la cuantización puede degradar la naturalidad o la prosodia respecto al modelo original en punto flotante; no se documenta el impacto medido de la cuantización.
-- **Idiomas sin cobertura verificada**: aunque se listan 31 idiomas, no se especifica el nivel de calidad por idioma; es probable que los idiomas con menos datos de entrenamiento rindan peor, pero no hay datos que lo confirmen.
-- **Sin control de emoción ni clonación**: las 10 voces son fijas; no se documentan capacidades de estilo, emoción o clonación de hablante.
-- **Dependencia del runtime sherpa-onnx**: la disposición de ficheros está acoplada a `OfflineTtsSupertonicModelConfig`; usar otro runtime requiere adaptar la carga de `unicode_indexer.bin` y `voice.bin`.
-- **Riesgo de alucinación en TTS**: como todo sistema neuronal de síntesis, puede producir pronunciaciones incorrectas en palabras poco frecuentes, nombres propios o texto no normalizado; se recomienda normalización previa del texto.
-- **Repositorio con 0 descargas y 0 likes en el momento de la consulta**: es un empaquetado reciente y poco validado por la comunidad; para producción conviene considerar directamente el paquete oficial de k2-fsa del que deriva.
+- No se documentan sesgos conocidos del modelo base; al ser un sistema TTS, puede reproducir sesgos presentes en los datos de entrenamiento de Supertone, que no se detallan.
+- Riesgo de pronunciación incorrecta en textos con mezcla de idiomas, ya que el idioma se selecciona por frase y se recomienda mantener el texto en el idioma indicado.
+- El texto largo debe sintetizarse en fragmentos de una o dos frases para poder mostrar progreso y permitir cancelación; no hay una ventana de contexto definida.
+- La licencia openrail impone condiciones para uso comercial; conviene revisar sus términos antes de desplegar en producción.
+- Este repositorio es una copia no modificada del paquete de k2-fsa; la cuantización y conversión son responsabilidad de dicho proyecto y el modelo base es de Supertone.
+- El fichero `config.json` es solo un stub para que Hugging Face cuente descargas; no debe usarse como configuración real.
+- El motor mantiene los modelos en memoria, por lo que en Android debe liberarse con `release()` cuando no se use y ejecutarse fuera del hilo principal.
+- No se dispone de información sobre latencia en dispositivos móviles ni sobre límites máximos de longitud de texto por llamada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SayedShaun/supertonic-3-sherpa-onnx-int8
-- Modelo base Supertonic 3 (Supertone): https://huggingface.co/Supertone/supertonic-3
-- Código fuente de Supertone: https://github.com/supertone-inc/supertonic
-- Runtime sherpa-onnx (k2-fsa): https://github.com/k2-fsa/sherpa-onnx
-- Aplicación Audiops: https://github.com/sayedshaun/audiops
+- Repositorio en Hugging Face: https://huggingface.co/SayedShaun/supertonic-3-sherpa-onnx-int8
+- Modelo base: https://huggingface.co/Supertone/supertonic-3
+- sherpa-onnx (GitHub): https://github.com/k2-fsa/sherpa-onnx

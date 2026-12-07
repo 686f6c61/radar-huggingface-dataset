@@ -5,7 +5,7 @@
   "author": "utter-project",
   "url": "https://huggingface.co/utter-project/EuroLLM-9B-2512",
   "created_at": "2025-06-07T15:35:44.000Z",
-  "updated_at": "2026-11-06T11:45:59.000Z",
+  "updated_at": "2026-12-06T19:58:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -94,7 +94,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 2484,
+  "downloads_30d": 1819,
   "trending_score": 0,
   "parameters": 9152319488,
   "parameters_human": "9.15B",
@@ -106,7 +106,7 @@
     "safetensors"
   ],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,
@@ -114,16 +114,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "utter-project/EuroLLM-9B-2512 · Hugging Face",
-      "url": "https://huggingface.co/utter-project/EuroLLM-9B-2512",
-      "snippet": "This is the model card for EuroLLM-9B-2512, an improved version of utter-project/EuroLLM-9B. In comparison with the previous version, this version includes the long-context extension phase from utter-project/EuroLLM-22B."
-    },
-    {
-      "title": "utter-project/EuroLLM-9B-Instruct-2512 · Hugging Face",
-      "url": "https://huggingface.co/utter-project/EuroLLM-9B-Instruct-2512",
-      "snippet": "EuroLLM-9B has not been aligned to human preferences, so the model may generate problematic outputs (e.g., hallucinations, harmful content, or false statements)."
-    }
-  ]
+  "sources": []
 }

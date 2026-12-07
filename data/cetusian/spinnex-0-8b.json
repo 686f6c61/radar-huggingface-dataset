@@ -52,6 +52,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "structured extraction",
+      "dataset": "LiquidAI/structured-extraction test (500 documents)",
+      "metric": "fields right",
+      "value": 87.8
+    }
+  ],
   "sources": []
 }

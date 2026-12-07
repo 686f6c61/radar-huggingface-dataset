@@ -2,108 +2,116 @@
 
 ## Resumen
 
-MusicWiki-LM 33M es un modelo de lenguaje de 33,3 millones de parámetros entrenado desde cero por el desarrollador independiente asharrm sobre un corpus de 375.000 artículos de Wikipedia en inglés centrados en música (artistas, grupos, álbumes, canciones y géneros). Se trata de un modelo de investigación y aficionado, no de una referencia factual, y su propio autor advierte que inventa hechos con seguridad. Su relevancia no reside en el rendimiento absoluto, sino en el ejercicio de ingeniería: se entrenó íntegramente en una única APU de PlayStation 5 (AMD Oberon, gfx1013) bajo Linux con una pila ROCm/PyTorch portada a mano, en una sola noche.
+MusicWiki-LM 33M es un modelo de lenguaje de 33,3 millones de parámetros entrenado desde cero por el desarrollador independiente asharrm sobre 375.000 artículos de Wikipedia en inglés dedicados a la música (artistas, grupos, álbumes, canciones y géneros). Se trata de un experimento de investigación y afición cuyo interés principal no es su calidad como generador de texto, sino la demostración de que es posible entrenar un transformer completo en hardware no convencional: una APU de PlayStation 5 (AMD Oberon, gfx1013) con 16 GB de memoria compartida y una pila ROCm/PyTorch portada a mano.
 
-Arquitectura Llama clásica (`LlamaForCausalLM`) con RMSNorm, RoPE, SwiGLU y embeddings atados, 8 capas, anchura 512 y 4 cabezas de atención (dimensión de cabeza 128). El contexto es de 1024 tokens y el tokenizador es un BPE a nivel de byte de 16.384 tokens entrenado sobre el mismo corpus. El modelo está especializado en generar documentos con el formato de los artículos de Wikipedia musical: un título `# Title`, líneas de infobox `clave: valor` y prosa posterior.
+El modelo sigue una arquitectura Llama clásica (RMSNorm, RoPE, SwiGLU y embeddings atados), con 8 capas, anchura 512, 4 cabezas de atención y una ventana de contexto de 1024 tokens. Usa un tokenizador BPE a nivel de byte de 16.384 tokens entrenado específicamente sobre el corpus musical. El entrenamiento totalizó 665 millones de tokens en dos rondas y alcanzó una pérdida final en validación de 2,810 (perplejidad 16,6).
 
-El modelo se publica bajo licencia CC BY-SA 4.0, la misma que el texto de Wikipedia del que deriva, y solo soporta inglés. Es útil como banco de pruebas para entrenamiento de bajo coste, para estudiar el comportamiento de modelos pequeños en dominios cerrados y para experimentos de formato estructurado, no como asistente de propósito general.
+Es relevante ahora como caso de estudio de entrenamiento de bajo presupuesto y como ejemplo de modelo de dominio muy estrecho: escribe artículos con formato de Wikipedia musical e infoboxes, pero no debe usarse como fuente factual, ya que inventa datos con seguridad. Su licencia CC BY-SA 4.0 deriva directamente de la licencia del corpus de Wikipedia del que se alimentó.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (RMSNorm, RoPE, SwiGLU, embeddings atados), `LlamaForCausalLM` |
-| Parámetros totales | 33.300.992 (33,3M; 8,4M corresponden al embedding atado) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Llama (`LlamaForCausalLM`): RMSNorm, RoPE, SwiGLU, embeddings atados |
+| Parametros totales | 33.300.992 (8,4 M en embeddings, atados) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantización | no disponible (el autor no documenta cuantizaciones publicadas; los pesos se distribuyen en safetensors en fp32) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (el autor solo documenta entrenamiento e inferencia en fp32) |
+| Idiomas soportados | inglés |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (repo de 0,1 GB) |
-| Capas / anchura / cabezas | 8 / 512 / 4 (dimensión de cabeza 128) |
-| FFN | 1344 |
-| Tokenizador | BPE a nivel de byte, 16.384 tokens, entrenado sobre el corpus |
-| Precisión de entrenamiento | fp32 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Llama estándar sin modificaciones estructurales: 8 capas transformer con normalización RMSNorm, embeddings posicionales rotatorios (RoPE), activación SwiGLU en la FFN de dimensión 1344 y embeddings de entrada/salida atados. Con 33,3M de parámetros totales y 8,4M en el embedding, el cuerpo del transformer es muy compacto, lo que explica su velocidad de entrenamiento incluso en hardware limitado.
+La arquitectura es un transformer decoder-only estilo Llama con 8 capas, dimensión de modelo 512, 4 cabezas de atención de dimensión 128 y FFN de 1344. Los embeddings de entrada y salida están atados, lo que explica que 8,4 M de los 33,3 M de parámetros correspondan a la matriz de vocabulario. El tokenizador es un BPE a nivel de byte de 16.384 tokens entrenado sobre el propio corpus, en lugar de reutilizar uno preexistente.
 
-El corpus de entrenamiento procede del volcado de Wikipedia en inglés del 8 de octubre de 2026, filtrado a artículos musicales mediante Wikidata (canciones y sencillos, álbumes, grupos, músicos y géneros): 375.000 artículos tras limpieza, con el marcado eliminado y el infobox conservado como líneas `clave: valor`. El total es de 272M tokens de entrenamiento, con un 0,5% de artículos reservados por hash de título como conjunto de validación (1,38M tokens). El entrenamiento se ejecutó en una APU de PlayStation 5 (AMD Oberon, gfx1013, 36 CUs, 16 GB de memoria compartida) bajo Linux 7.1 con PyTorch 2.9.1 compilado para gfx1013, en fp32 porque las rutas fp16/bf16 de esa GPU resultaban unas 7 veces más lentas. Se realizaron 4.658 pasos de 65.536 tokens (305M tokens, 1,12 épocas) con AdamW (β 0,9/0,95, weight decay 0,1, clip 1,0) y un schedule warmup-stable-decay: 200 pasos de warmup, learning rate 0,002 y decaimiento 1-sqrt en los últimos 800 pasos. El throughput fue de unos 13,8k tokens/s con una temperatura máxima de la die de 91 °C, y el entrenamiento completo ocupó una noche (de 23:45:45 a 06:47:12 IST, con una pausa de unos 40 minutos en el paso 3.275).
+El corpus procede del dump de Wikipedia en inglés del 8 de octubre de 2026, filtrado mediante Wikidata a artículos musicales: 375.000 artículos tras limpiar el marcado y conservar las infoboxes como líneas `clave: valor`. Suma 272 M de tokens de entrenamiento, con un 0,5 % de artículos reservados por hash de título (1,38 M de tokens) para validación. El entrenamiento se hizo en fp32 (las rutas fp16/bf16 resultaban unas 7 veces más lentas en esa GPU) con AdamW (β 0,9/0,95, weight decay 0,1, clipping 1,0) y un schedule warmup-stable-decay ejecutado dos veces: una primera ronda de 4.658 pasos y una segunda que reanudó desde el checkpoint final hasta los 10.150 pasos, con 65.536 tokens por paso. El rendimiento fue de unos 13.800 tokens/s, con una temperatura máxima de die en 91 °C. No se documenta RLHF, DPO ni ajuste por instrucciones: es un modelo base de continuación de texto.
 
 ## Capacidades
 
-- Generación de texto en inglés con el formato específico de Wikipedia musical: título, líneas de infobox y prosa de artículo.
-- Generación de líneas de infobox (`artist:`, `genre:`, `label:`, `origin:`, `released:`, etc.) a partir de un encabezado parcial.
-- Recuerdo parcial de hechos sobre artistas vistos en entrenamiento (19,0% de acierto exacto en el primer ítem de un campo de infobox frente a un 6,8% de baseline en artículos vistos).
-- Inferencia limitada de campos a partir del contexto del propio artículo (11,5% en artículos no vistos frente a 8,3% de baseline).
-- Cierre de documentos con el token especial `<|eos|>`.
+- Generación de texto en inglés con formato de artículo de Wikipedia musical: título en `# Titulo`, líneas de infobox (`kind:`, `artist:`, `genre:`, `label:`, `origin:`, `released:`...) y prosa posterior.
+- Continuación de documentos a partir de un encabezado parcial, que es el modo de uso previsto.
+- Recuerdo parcial de hechos sobre artistas vistos en entrenamiento (aciertos exactos del 19,8 % en artículos vistos y 17,1 % en no vistos, frente a una línea base del 6,8 % y 8,3 % respectivamente).
+- Inferencia contextual limitada: parte de los aciertos en artículos no vistos provienen de deducir, por ejemplo, el género de un álbum a partir de su artista.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión, audio ni otras modalidades.
-- Multilingüismo: únicamente inglés; no se documenta soporte de otros idiomas.
+- No soporta razonamiento multi-paso ni modo de pensamiento (no hay etiquetas think).
+- No tiene capacidades multimodales (ni visión ni audio).
+- Multilingüismo: únicamente inglés.
 
 ## Casos de uso
 
-- Generación de borradores de artículos musicales de estilo Wikipedia: dado un título y unos pocos campos de infobox, el modelo continúa el documento con prosa y campos coherentes con el formato, útil como generador de plantillas o datos sintéticos con formato controlado.
-- Aumento de datos para experimentos de formato estructurado: se pueden producir pares `clave: valor` + prosa para probar parsers, pipelines de extracción de infobox o sistemas de validación de esquemas, aceptando que el contenido factual será inventado.
-- Banco de pruebas de entrenamiento de bajo coste: sirve como referencia reproducible para validar pilas ROCm/PyTorch en hardware no convencional (APU de PS5) y para comparar curvas de pérdida en modelos de menos de 50M de parámetros.
-- Estudio académico de alucinación en modelos pequeños: su tendencia documentada a inventar nombres, fechas y reseñas (por ejemplo, atribuir `Kind of Blue` a Bill Evans con fecha de 2009) lo convierte en un caso útil para analizar cómo la perplejidad baja no garantiza fidelidad factual.
-- Experimentos de continuación de texto con contexto corto: con 1024 tokens de ventana, encaja en pruebas de generación de documentos cortos y de evaluación de decodificación (temperature, top-k, repetition penalty) en entornos con recursos mínimos.
-- Demostraciones educativas de arquitectura Llama: al ser un modelo de 8 capas y 33M de parámetros, se puede inspeccionar, modificar y reentrenar fácilmente en una sola GPU consumer para ilustrar el funcionamiento de RoPE, SwiGLU o el entrenamiento con warmup-stable-decay.
+- Generación de datos sintéticos de estilo Wikipedia musical para pruebas: útil para poblar entornos de desarrollo o tests de pipelines de extracción de infoboxes con texto con el formato exacto esperado, sin depender de datos reales.
+- Prototipado de sistemas de extracción de entidades: al producir líneas `clave: valor` consistentes, sirve para validar parsers de infoboxes y esquemas de metadatos musicales antes de conectarlos a fuentes reales.
+- Demostración educativa de entrenamiento desde cero: el modelo y su curva de pérdida documentada permiten ilustrar en un curso o taller el ciclo completo (tokenizador, corpus, schedule, evaluación en held-out) con un coste de hardware mínimo.
+- Investigación sobre modelos de dominio estrecho: como referencia para estudiar cómo se comporta un modelo pequeño cuando el corpus es homogéneo y de formato muy regular, y para comparar curvas de pérdida entre rondas de entrenamiento.
+- Pruebas de despliegue en hardware modesto: con 33 M de parámetros y pesos en fp32 de aproximadamente 133 MB, es adecuado para validar integraciones con transformers, text-generation-inference o endpoints compatibles en máquinas sin GPU dedicada.
+- Generación de texto creativo de temática musical con fines lúdicos: el modelo produce biografías y fichas de álbumes inventados con estilo verosímil, aprovechable en juegos o ejercicios de escritura donde la veracidad no es un requisito.
+- Benchmark de portabilidad de ROCm: sirve como carga de trabajo reproducible para probar pilas ROCm/PyTorch en GPUs no soportadas oficialmente, como la APU de PS5.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks estándar (MMLU, HumanEval, GSM8K). Los datos disponibles son pérdida y perplejidad en validación, además de una evaluación de recuerdo factual.
+El autor no publica benchmarks estándar (MMLU, HumanEval, GSM8K). Los únicos datos son pérdida en validación y una prueba propia de recuerdo factual.
 
-| Métrica | Resultado |
-|---|---|
-| Pérdida de validación final (paso 4658, 305M tokens) | 2,912 |
-| Perplejidad de validación final | 18,4 |
-| Pérdida de validación en el paso 250 (16M tokens) | 4,548 (ppl 94,4) |
-| Pérdida de validación en el paso 2250 (147M tokens) | 3,189 (ppl 24,3) |
-| Recuerdo factual, artículos vistos (400 artículos) | 19,0% (baseline 6,8%) |
-| Recuerdo factual, artículos no vistos (217 artículos) | 11,5% (baseline 8,3%) |
+| Metrica | Ronda 2 (final) | Ronda 1 | Baseline |
+|---|---|---|---|
+| Pérdida en held-out | 2,810 | 2,912 | no aplica |
+| Perplejidad en held-out | 16,6 | 18,4 | no aplica |
+| Recuerdo exacto, artículos vistos (400) | 19,8 % | 19,0 % | 6,8 % |
+| Recuerdo exacto, artículos no vistos (217) | 17,1 % | 11,5 % | 8,3 % |
 
-Desglose de recuerdo por campo (vistos / no vistos): artist 31/112 y 9/40; genre 37/132 y 15/86; label 6/135 y 1/73; origin 2/21 y 0/18.
+Desglose por campo en held-out: artist 9/40, genre 24/86, label 3/73, origin 1/18. En artículos vistos: artist 32/112, genre 37/132, label 8/135, origin 2/21.
+
+Evolución de la pérdida de validación durante el entrenamiento:
+
+| Paso | Tokens | Pérdida | Perplejidad |
+|---|---|---|---|
+| 250 | 16 M | 4,548 | 94,4 |
+| 1250 | 82 M | 3,357 | 28,7 |
+| 2250 | 147 M | 3,189 | 24,3 |
+| 3250 | 213 M | 3,108 | 22,4 |
+| 4000 | 262 M | 3,017 | 20,4 |
+| 4658 | 305 M | 2,912 | 18,4 |
+| 5750 | 377 M | 3,029 | 20,7 |
+| 7750 | 508 M | 2,985 | 19,8 |
+| 9750 | 639 M | 2,839 | 17,1 |
+| 10150 | 665 M | 2,810 | 16,6 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo en fp32 ocupa aproximadamente 0,13 GB (33,3M parámetros × 4 bytes), por lo que cabe holgadamente en cualquier GPU consumer; en fp16 serían unos 0,07 GB.
-- GPU recomendadas: cualquier GPU con soporte de PyTorch, incluidas GTX 1060, RTX 3060, RTX 4090, A100 o H100; el modelo es demasiado pequeño para aprovechar GPUs de datacenter.
-- Cabe en GPU consumer: sí, en todas las GPU consumer modernas e incluso en CPU; también se entrenó en una APU de PlayStation 5 con 16 GB de memoria compartida.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` (soporte nativo documentado), text-generation-inference (etiqueta `text-generation-inference` en el repo) y endpoints compatibles; no se documenta soporte explícito de llama.cpp, Ollama, vLLM ni TGI más allá de las etiquetas del repo.
-- Latencia y throughput: no se publican cifras de inferencia; el único dato de rendimiento es el del entrenamiento (unos 13,8k tokens/s en la APU de PS5 en fp32).
+- VRAM estimada para inferencia: unos 133 MB en fp32 (33,3 M de parámetros × 4 bytes), más el espacio de activaciones y caché KV, que con contexto de 1024 tokens es despreciable. Cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: ninguna en particular; funciona en CPU, en iGPU y en cualquier GPU con al menos 1 GB de memoria libre. El autor lo entrenó en una APU de PlayStation 5 (AMD Oberon, gfx1013, 36 CUs).
+- Cabe en cualquier GPU consumer, incluidas GTX 1050, RTX 3050 o iGPU integradas; también en Raspberry Pi si se convierte a un formato adecuado.
+- Opciones de despliegue: transformers (vía documentada por el autor), text-generation-inference y endpoints compatibles según los tags del repositorio. Para llama.cpp u Ollama sería necesario convertir los pesos a GGUF, algo que el autor no documenta.
+- Latencia y throughput: no se publican cifras de inferencia. Como referencia, el entrenamiento corrió a unos 13.800 tokens/s en la APU de PS5 en fp32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| MusicWiki-LM 33M | 33,3M | 1024 | CC BY-SA 4.0 | Dominio musical, entrenado desde cero, formato Wikipedia |
-| TinyLlama 1.1B | 1,1B | 2048 | Apache 2.0 | Propósito general, inglés, entrenado desde cero |
-| SmolLM2 135M | 135M | 8192 | Apache 2.0 | Propósito general, multilingüe, entrenado desde cero |
-| GPT-2 small | 124M | 1024 | MIT | Propósito general, inglés, preentrenado en web |
+| MusicWiki-LM 33M | 33,3 M | 1024 | CC BY-SA 4.0 | Dominio musical, entrenado desde cero |
+| TinyLlama 1.1B | 1.100 M | 2048 | Apache 2.0 | Propósito general, destilado/entrenado sobre corpus amplio |
+| SmolLM2 135M | 135 M | 8192 | Apache 2.0 | Propósito general, instrucciones |
+| GPT-2 small | 124 M | 1024 | MIT | Propósito general, base histórica |
 
-La comparación es orientativa: no se han publicado resultados de benchmarks comunes entre MusicWiki-LM y estos modelos, por lo que no es posible comparar rendimiento de forma directa. MusicWiki-LM es aproximadamente 4 veces menor que GPT-2 small y 33 veces menor que TinyLlama, y su ventana de contexto es la más corta del grupo.
+No hay benchmarks comunes publicados entre MusicWiki-LM y estas alternativas, por lo que la comparación numérica de rendimiento no está disponible. La diferencia principal es de propósito: MusicWiki-LM es un modelo de dominio muy estrecho y sin ajuste por instrucciones, mientras que las alternativas citadas son modelos generalistas con contextos mayores.
 
 ## Limitaciones y advertencias
 
-- Alucinación factual severa: el propio autor advierte que el modelo inventa hechos con seguridad; en las muestras publicadas atribuye `Kind of Blue` a Bill Evans con fecha de 2009 y genera miembros y discográficas inexistentes para Radiohead.
-- Recuerdo factual muy bajo: 19,0% en artículos vistos y 11,5% en no vistos, solo ligeramente por encima del baseline de responder el valor más común.
-- Contexto muy limitado: 1024 tokens, insuficiente para conversaciones multi-turno o documentos largos.
-- Solo inglés: no hay soporte documentado de otros idiomas, y el corpus es exclusivamente Wikipedia en inglés.
-- Sesgos: al derivar de Wikipedia, hereda los sesgos de cobertura y redacción de sus contribuyentes; no se documenta ninguna mitigación.
-- Sin alineación: no se documenta RLHF, DPO ni ajuste por instrucciones; el modelo es un preentrenamiento base, no un asistente.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribución y a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
-- No apto para producción como fuente de datos: cualquier salida debe tratarse como texto sintético no verificado.
-- Sin cuantizaciones publicadas ni soporte documentado en runtimes de inferencia populares más allá de `transformers` y TGI.
+- Alucinación factual severa: el propio autor advierte que el modelo inventa hechos con seguridad. En los ejemplos publicados atribuye «Kind of Blue» a Bill Evans y le asigna un sello y una fecha incorrectos.
+- Recuerdo factual bajo: solo acierta el 17,1 % de los campos de infobox en artículos no vistos y el 19,8 % en vistos, con un rendimiento especialmente pobre en `label` (3/73) y `origin` (1/18).
+- Ventana de contexto muy corta (1024 tokens), insuficiente para artículos largos o conversaciones multi-turno.
+- Solo inglés; no hay soporte multilingüe.
+- No está ajustado por instrucciones ni alineado: no responde a preguntas ni sigue órdenes, solo continúa texto con el formato de entrenamiento.
+- Sesgos: al derivar de Wikipedia en inglés, hereda los sesgos de cobertura y redacción de esa fuente, además de los del filtrado por Wikidata.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
+- No apto para producción como fuente de información; su uso razonable es experimental, educativo o lúdico.
+- El entrenamiento se realizó en hardware no soportado oficialmente con una pila ROCm portada a mano; la reproducibilidad exacta no está garantizada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/asharrm/musicwiki-lm
-- Curva de pérdida publicada en el repo: loss_curve.svg (referenciada en la model card)
-- Wikipedia en inglés (origen del corpus): https://en.wikipedia.org
-- Wikidata (filtrado del corpus): https://www.wikidata.org
-- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- Revisión ronda 1: https://huggingface.co/asharrm/musicwiki-lm/tree/round1
+- Wikipedia (fuente del corpus, CC BY-SA 4.0): https://www.wikipedia.org
+- Wikidata (filtrado de artículos musicales): https://www.wikidata.org
+- ROCm (pila utilizada): https://github.com/ROCm/ROCm
 - PyTorch: https://pytorch.org
-- ROCm: https://rocm.docs.amd.com

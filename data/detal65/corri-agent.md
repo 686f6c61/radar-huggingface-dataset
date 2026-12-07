@@ -2,94 +2,92 @@
 
 ## Resumen
 
-`detal65/corri-agent` es una redistribución del modelo `google/gemma-4-E2B-it` de Google, publicada en formato `.litertlm` para su uso con el framework LiteRT-LM. Se trata, por tanto, de una cuantización del modelo base Gemma 4 E2B orientada al despliegue en dispositivos (Android, iOS, escritorio, IoT y web) más que de un modelo entrenado desde cero. El autor original de los pesos es Google; el repositorio aquí descrito se limita a empaquetar y distribuir la variante LiteRT-LM bajo licencia Apache 2.0.
+Corri-agent es un modelo derivado de google/gemma-4-E2B-it, publicado por el usuario detal65 en Hugging Face. Se trata de una cuantizacion del modelo base de Google empaquetada en formato `.litertlm` para su uso con LiteRT-LM, la capa de orquestacion de Google construida sobre LiteRT (con aceleracion XNNPack para CPU y ML Drift para GPU). El autor indica en la model card que el modelo ha sido entrenado para tareas especificas de running y fitness, aunque no aporta detalles sobre el proceso de ajuste ni sobre los datos empleados.
 
-La relevancia de este formato radica en su esquema de cuantización móvil de Gemma 4, que combina pesos de 2, 4 y 8 bits. Según la model card heredada, el peso en memoria para casos de uso solo de texto puede reducirse hasta 0,8 GB, con 1,12 GB adicionales de parámetros de embedding gestionados mediante mapeo de memoria. Los módulos de visión y audio se cargan bajo demanda, lo que reduce aún más el consumo en reposo.
+El modelo hereda las capacidades del Gemma 4 E2B original: un modelo pequeno disenado para inferencia en dispositivo (Android, iOS, escritorio, IoT y web), con soporte multimodal de vision y audio cargados bajo demanda. La cuantizacion mixta de 2, 4 y 8 bits reduce la huella de pesos a aproximadamente 0,8 GB en casos de solo texto, con 1,12 GB de parametros de embedding gestionados mediante memory mapping.
 
-El repositorio tiene un tamaño de 26,8 GB, lo que refleja el empaquetado completo con todos los componentes (texto, visión y audio). No registra descargas en el momento de la consulta y cuenta con un único "like". La información pública disponible es escasa: no se detallan parámetros totales, longitud de contexto completa ni idiomas soportados más allá de lo que se indica en la model card del modelo base.
+La relevancia actual del modelo reside en su enfoque de despliegue local sin conexion y en la privacidad que ello implica, si bien la ausencia de documentacion sobre el ajuste fitness y de resultados de benchmarks limita seriamente su evaluacion objetiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, variante E2B); detalles completos no disponibles |
+| Arquitectura | Transformer (Gemma 4), cuantizacion mixta 2/4/8 bits |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible con precisión; los benchmarks se ejecutaron con contexto de 2048 tokens y la model card indica que el modelo soporta "hasta" un valor que queda truncado en la información disponible |
-| Tipos de cuantizacion | Esquema de cuantización móvil Gemma 4 con mezcla de pesos de 2, 4 y 8 bits; formato `.litertlm` |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Mixta de 2, 4 y 8 bits (esquema de cuantizacion de Gemma 4 mobile) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); no se distribuyen safetensors ni GGUF en este repo |
+| Formato de pesos | .litertlm (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `google/gemma-4-E2B-it`, un modelo de la familia Gemma 4 de Google construida con la misma investigación y tecnología que los modelos Gemini, según la model card. La variante E2B está diseñada específicamente para uso en dispositivo ("on-device"), con un tamaño reducido que permite inferencia local sin conexión a internet. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+El modelo parte de google/gemma-4-E2B-it, un transformer de la familia Gemma 4 de Google orientado a inferencia en dispositivo. La version publicada por detal65 es una cuantizacion del modelo base, no un ajuste fino documentado: la model card indica que el modelo fue "entrenado para cosas especificas de running y fitness", pero no especifica numero de tokens de entrenamiento, composicion del dataset, ni si se emplearon tecnicas como RLHF o DPO.
 
-La innovación técnica principal de esta distribución es el stack LiteRT-LM: una capa de orquestación sobre LiteRT (el runtime multiplataforma de Google) que añade gestión de caché KV, plantillas de prompt y soporte de function calling, apoyándose en XNNPack para aceleración de CPU y ML Drift para GPU. El esquema de cuantización móvil de Gemma 4 combina precisiones de 2, 4 y 8 bits, y la carga bajo demanda de los módulos de visión y audio permite reducir el consumo de memoria en plataformas con recursos limitados.
+La innovacion tecnica principal es el esquema de cuantizacion aware training de Gemma 4 mobile, que combina pesos de 2, 4 y 8 bits. Segun la model card, esto permite una huella de pesos de tan solo 0,8 GB para casos de solo texto, mientras que los 1,12 GB de parametros de embedding se gestionan mediante memory mapping. Ademas, los modulos de vision y audio se cargan bajo demanda para reducir el consumo de memoria. El runtime LiteRT-LM aporta gestion de KV-cache, plantillas de prompt y soporte de function calling sobre la aceleracion de hardware de LiteRT.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en formato instruct (`-it`).
-- Procesamiento de visión: el repositorio incluye módulos de visión que se cargan bajo demanda.
-- Procesamiento de audio: incluye módulos de audio cargados bajo demanda.
-- Soporte de function calling / tool calling a través de las APIs de LiteRT-LM.
-- Plantillas de prompt y gestión de caché KV integradas en el runtime LiteRT-LM.
-- Ejecución totalmente local y sin conexión, lo que habilita casos de uso con privacidad de datos.
-- Capacidades multilingües: no se detallan idiomas concretos en la información disponible.
+- Generacion de texto y razonamiento conversacional heredados de Gemma 4 E2B.
+- Procesamiento de vision, con carga bajo demanda del modulo correspondiente.
+- Procesamiento de audio, tambien con carga bajo demanda.
+- Soporte de function calling a traves de LiteRT-LM.
+- Ejecucion local sin conexion a internet, con privacidad de datos.
+- Despliegue en Android, iOS, escritorio, IoT y web mediante LiteRT-LM.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en aplicaciones móviles: el modelo puede ejecutarse íntegramente en el dispositivo con LiteRT-LM, de modo que las conversaciones no salen del teléfono y funcionan sin conexión, algo adecuado para apps de productividad o atención al usuario con requisitos de privacidad.
-- Procesamiento de documentos con OCR y comprensión visual en el dispositivo: los módulos de visión cargados bajo demanda permiten analizar imágenes o capturas sin enviar datos a la nube, útil en apps de escaneo o accesibilidad.
-- Transcripción y análisis de audio local: los módulos de audio permiten construir funciones de dictado o resumen de reuniones que operan sin conexión, con el ahorro de memoria que supone su carga bajo demanda.
-- Automatización de flujos con tool calling en apps de escritorio: la integración de function calling en LiteRT-LM permite que el modelo invoque APIs locales (calendario, ficheros, sistema) en asistentes de escritorio.
-- Despliegue en IoT y dispositivos embebidos: el peso en memoria de 0,8 GB para texto y el mapeo de memoria de los embeddings lo hacen viable en hardware con recursos limitados donde no cabe un modelo de mayor tamaño.
-- Demos web interactivas: la existencia de un Space de Hugging Face y el soporte de LiteRT-LM para web permiten prototipar aplicaciones de IA generativa en el navegador sin backend de inferencia.
-- Aplicaciones de campo sin conectividad: en entornos industriales, sanitarios o rurales sin red, el modelo ofrece generación de texto y comprensión multimodal local.
+- Aplicaciones moviles de fitness sin conexion: el modelo puede integrarse en apps Android o iOS para ofrecer recomendaciones de entrenamiento y respuestas conversacionales en el dispositivo, sin enviar datos de salud del usuario a servidores externos.
+- Asistentes personales de running: dado el supuesto ajuste en running y fitness, podria emplearse para generar planes de entrenamiento o responder preguntas sobre ritmos y recuperacion, aunque la falta de documentacion del ajuste impide verificar su calidad en este dominio.
+- Procesamiento de imagenes en dispositivo: gracias al modulo de vision cargado bajo demanda, podria analizar capturas de pantalla de relojes deportivos o fotografias de material deportivo en el propio telefono.
+- Interfaces de voz en dispositivos IoT: el soporte de audio y el bajo consumo de memoria permiten integrarlo en dispositivos con recursos limitados para comandos por voz.
+- Prototipado rapido de agentes locales: el soporte de function calling de LiteRT-LM facilita construir agentes que invoquen APIs locales o funciones del sistema operativo en demos y pruebas de concepto.
+- Demostraciones web interactivas: el formato .litertlm y el soporte de LiteRT-LM permiten desplegar el modelo en el navegador mediante espacios de Hugging Face u otras plataformas web, util para demos de inferencia local.
+- Educacion y experimentacion: investigadores pueden usar este paquete para estudiar el rendimiento de la cuantizacion mixta de Gemma 4 en hardware de consumo, comparando la huella de memoria frente al modelo original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las mediciones de rendimiento en LiteRT-LM se realizaron con 1024 tokens de prefill y 256 tokens de decode sobre un contexto de 2048 tokens, pero los valores numéricos concretos no aparecen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las pruebas se realizaron con 1024 tokens de prefill, pero no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para texto: aproximadamente 0,8 GB de pesos en memoria según la model card, más 1,12 GB de embeddings gestionados por mapeo de memoria.
-- Memoria adicional para visión y audio: se cargan bajo demanda, por lo que el pico de memoria aumenta solo cuando se usan esas modalidades.
-- Tamaño del repositorio: 26,8 GB, correspondiente al empaquetado completo de todos los componentes.
-- GPU recomendadas: no disponible. El runtime LiteRT-LM está orientado a aceleración en CPU (XNNPack) y GPU (ML Drift) en plataformas móviles y de borde.
-- Compatibilidad con GPU de consumo: no se detalla; el enfoque del formato es el despliegue en dispositivo (Android, iOS, escritorio, IoT, web) más que en servidores con GPU dedicada.
-- Opciones de despliegue: LiteRT-LM (CLI de escritorio, apps Android/iOS mediante Google AI Edge Gallery, Space web). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato `.litertlm` es específico de LiteRT-LM.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: aproximadamente 0,8 GB para pesos en casos de solo texto, mas 1,12 GB de embeddings gestionados por memory mapping; los modulos de vision y audio anaden consumo adicional bajo demanda.
+- GPU recomendadas: no se especifican modelos concretos; LiteRT-LM usa XNNPack para CPU y ML Drift para GPU en plataformas moviles y de escritorio.
+- GPU de consumo: el modelo esta disenado para ejecutarse en dispositivos moviles y de borde, por lo que cabe en hardware de consumo, aunque no se detallan requisitos minimos.
+- Opciones de despliegue: LiteRT-LM (CLI de escritorio, apps de Android e iOS como Google AI Edge Gallery, y espacios web).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| detal65/corri-agent (Gemma 4 E2B LiteRT-LM) | no disponible | no disponible (benchmarks a 2048) | `.litertlm` | Apache 2.0 | On-device, multimodal |
-| google/gemma-4-E2B-it (modelo base) | no disponible | no disponible | safetensors (presumible) | Apache 2.0 (según este repo) | On-device, multimodal |
-| Otras variantes LiteRT-LM de Gemma 4 | no disponible | no disponible | `.litertlm` | Apache 2.0 | On-device |
+| detal65/corri-agent | no disponible | no disponible | Apache 2.0 | .litertlm | Hugging Face, 54 descargas |
+| google/gemma-4-E2B-it | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| litert-community/gemma-4-E2B-it-litert-lm | no disponible | no disponible | no disponible | .litertlm | Hugging Face (referencia citada en la model card) |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La información pública del repositorio es muy escasa: no se detallan parámetros totales, contexto máximo exacto, idiomas ni datos de entrenamiento.
-- Al ser una cuantización de 2/4/8 bits, es esperable una pérdida de precisión frente al modelo base en tareas exigentes, aunque no se cuantifica en la información disponible.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas en este repositorio.
-- Sesgos: no se documentan sesgos conocidos en la información proporcionada; se heredan los del modelo base Gemma 4 E2B, no detallados aquí.
-- El formato `.litertlm` limita el despliegue a LiteRT-LM; no es directamente utilizable con vLLM, llama.cpp, Ollama u otros runners habituales.
-- Aunque la licencia indicada es Apache 2.0, conviene verificar los términos del modelo base `google/gemma-4-E2B-it` antes de un uso comercial, ya que las condiciones de Gemma pueden incluir cláusulas adicionales.
-- El repositorio no registra descargas ni validación comunitaria, por lo que su fiabilidad como artefacto de producción no está contrastada.
-- El tamaño del repo (26,8 GB) puede dificultar su descarga e integración en pipelines con almacenamiento limitado.
+- La model card no documenta el proceso de ajuste para running y fitness: se desconoce el dataset, el numero de pasos y los criterios de evaluacion, por lo que no es posible verificar la calidad del ajuste.
+- Riesgo de alucinacion inherente a los modelos de lenguaje pequenos, especialmente en dominios especializados como el entrenamiento deportivo, donde una recomendacion erronea podria tener consecuencias para la salud del usuario.
+- No se especifican los idiomas soportados; el rendimiento en castellano no esta verificado.
+- No se dispone de la longitud de contexto, lo que impide planificar casos de uso que requieran ventanas largas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 puede estar sujeto a terminos adicionales de Google que no se detallan en la informacion disponible; conviene revisar la licencia del modelo base antes de un despliegue en produccion.
+- El formato .litertlm esta ligado al ecosistema LiteRT-LM, lo que limita la portabilidad a otros runtimes como vLLM, llama.cpp u Ollama.
+- El repositorio tiene 26,8 GB, un tamano considerable para un modelo disenado para dispositivo, lo que puede deberse a la inclusion de multiples variantes o modulos.
+- El modelo tiene un numero muy bajo de descargas (54) y un solo like, lo que sugiere una validacion comunitaria practicamente nula.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/detal65/corri-agent
+- Modelo en Hugging Face: https://huggingface.co/detal65/corri-agent
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Model card de referencia LiteRT-LM: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm
-- Documentación de LiteRT-LM: https://ai.google.dev/edge/litert-lm/overview
+- Modelo de referencia LiteRT-LM: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm
+- Blog de cuantizacion aware training de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/quantization-aware-training-gemma-4/
+- Documentacion de LiteRT-LM: https://ai.google.dev/edge/litert-lm/overview
 - CLI de LiteRT-LM: https://ai.google.dev/edge/litert-lm/cli
-- Blog sobre cuantización de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/quantization-aware-training-gemma-4/
 - Google AI Edge Gallery (Android): https://play.google.com/store/apps/details?id=com.google.ai.edge.gallery
 - Google AI Edge Gallery (iOS): https://apps.apple.com/us/app/google-ai-edge-gallery/id6749645337
 - Demo web en Hugging Face Spaces: https://huggingface.co/spaces/tylermullen/Gemma4

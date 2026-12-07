@@ -53,32 +53,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Ganesh — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Ganesh",
-      "snippet": "Dans le sud de l'Inde et au Sri Lanka, Ganesh tient parfois un fruit dans sa main, une mangue ou un citron. On connaît, …"
+      "task": "Sonar Object Detection & Instance Segmentation",
+      "dataset": "SIH26057 Validation Set",
+      "metric": "mean Average Precision (IoU 0.5)",
+      "value": 0.691
     },
     {
-      "title": "Qui est Ganesh ? Le dieu à tête d'éléphant expliqué - oeilderudra",
-      "url": "https://www.oeilderudra.com/qui-est-le-dieu-ganesh/",
-      "snippet": "Sep 13, 2025 · Ganesh (ou Ganesha) est le dieu hindou à tête d’éléphant, fils de Shiva et de Parvati. C’est l’une des divinités les …"
+      "task": "Sonar Object Detection & Instance Segmentation",
+      "dataset": "SIH26057 Validation Set",
+      "metric": "Precision",
+      "value": 0.721
     },
     {
-      "title": "Mythologie hindoue : Ganesh",
-      "url": "https://mythologica.fr/hindou/ganesh.htm",
-      "snippet": "Ganesh ou Ganesha, le dieu à tête d'éléphant, est le fils de Shiva et de Parvati. C'est sans doute la divinité la plus populaire de …"
-    },
-    {
-      "title": "Ganesha - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Ganesha",
-      "snippet": "Ganesha, or Ganesh (Sanskrit: गणेश, IAST: Gaṇeśa, IPA: [ɡɐˈɳeːɕɐ]), also known as Ganapati, Vinayaka and Pillaiyar, is one of the …"
-    },
-    {
-      "title": "Ganesh : Signification et mythologie de ce dieu éléphant",
-      "url": "https://chakras-shop.com/spiritualite/ganesh-signification-mythologie/",
-      "snippet": "Dans cet article, nous allons explorer la signification et la mythologie fascinantes qui entourent Ganesh, une divinité hindoue vénérée …"
+      "task": "Sonar Object Detection & Instance Segmentation",
+      "dataset": "SIH26057 Validation Set",
+      "metric": "Recall",
+      "value": 0.649
     }
-  ]
+  ],
+  "sources": []
 }

@@ -2,54 +2,48 @@
 
 ## Resumen
 
-`dduraceii/HH-Asistan-1.7B-LoRA` es un repositorio publicado en Hugging Face por el usuario dduraceii que, por su denominación, contiene un adaptador LoRA (o un modelo ajustado mediante LoRA) de approximately 1.700 millones de parámetros y con propósito declarado de asistente conversacional ("Asistan" en turco). No existe información publicada que permita confirmar arquitectura, modelo base, datos de entrenamiento, idiomas o licencia: la model card es la plantilla genérica autogenerada por Hugging Face y todos los campos relevantes aparecen como "[More Information Needed]".
+HH-Asistan-1.7B-LoRA es un adaptador LoRA (entrenado con QLoRA) publicado por el usuario dduraceii sobre el modelo base Qwen/Qwen3-1.7B. Se trata de un ajuste fino de bajo rango con r=16 y alpha=32, empaquetado en formato PEFT y distribuido en safetensors. El adaptador está orientado al idioma turco (etiqueta `language: tr`) y, segun la propia model card, es una demostracion de bootcamp y no el asistente oficial de la marca Hatay Handmade.
 
-En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y el tamaño declarado es de 0.0 GB, lo que sugiere que los pesos pueden no estar efectivamente subidos o que el contenido es mínimo (por ejemplo, solo configuración o un adaptador de muy pequeño tamaño). La librería declarada es `transformers` y el único tag técnico relevante es `safetensors`; el tag `arxiv:1910.09700` corresponde a la referencia bibliográfica del calculador de impacto medioambiental incluida en la plantilla de model card, no a un artículo sobre el modelo.
+El modelo no es un modelo completo, sino un conjunto de pesos delta que requiere cargar el modelo base Qwen3-1.7B para funcionar. Su relevancia es limitada: con 46 descargas y 0 likes en el momento de la consulta, es un artefacto de experimentacion mas que una herramienta de produccion. Resulta util como ejemplo de flujo QLoRA sobre un modelo pequeno de la familia Qwen3, pero no aporta innovaciones arquitectonicas propias.
 
-Por tanto, esta ficha debe leerse como una evaluación de disponibilidad y no de capacidades: no hay evidencia pública que permita recomendar el modelo para producción. Su relevancia actual es limitada y radica en el interés de la categoría (asistentes pequeños de ~1,7B ajustables con LoRA y desplegables en hardware de consumo), no en este artefacto concreto.
+La informacion disponible es escasa: no hay pipeline declarado, no se detallan idiomas mas alla del turco, no se publican benchmarks ni datos de entrenamiento. Todo lo que sigue se basa en los metadatos del repositorio y en la model card del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card no la declara; por el nombre y la librería se infiere una familia transformer, sin confirmar) |
-| Parametros totales | ~1,7B según el identificador del repositorio (no confirmado por el autor ni verificable con los archivos publicados) |
-| Parametros activos | No aplica: no hay indicios de arquitectura MoE en la información disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (no se publican pesos GGUF ni variantes cuantizadas; el tag `safetensors` sugiere pesos en formato nativo) |
-| Idiomas soportados | No disponible (la model card no declara idiomas; el término "Asistan" es turco, pero no se confirma el soporte de ese idioma) |
-| Licencia | No disponible |
-| Formato de pesos | `safetensors` (según tags del Hub); tamaño del repositorio declarado: 0.0 GB, contenido efectivo no verificable |
-
-Otros metadatos del Hub: pipeline no disponible, 0 descargas, 0 likes, creado el 19 de octubre de 2026 y actualizado el mismo día (fechas declaradas en el Hub, posiblemente erróneas).
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3-1.7B) |
+| Parametros totales | No disponible (el adaptador LoRA tiene r=16, alpha=32; el modelo base tiene 1.7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-1.7B; no confirmada en la informacion) |
+| Tipos de cuantizacion | QLoRA durante el entrenamiento; el adaptador se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | Turco (según la model card); el resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura. La model card no especifica si se trata de un transformer decoder-only, un modelo híbrido o cualquier otra variante, ni indica el modelo base sobre el que se aplicaría el adaptador LoRA. El identificador sugiere un ajuste LoRA sobre una base de ~1,7B, pero ni el nombre del modelo base ni el rango, alpha o módulos objetivo del adaptador están documentados.
+El adaptador se entrena con QLoRA sobre Qwen3-1.7B, un transformer decoder-only de la familia Qwen3. Los hiperparametros declarados son r=16 y alpha=32, lo que implica una actualizacion de bajo rango sobre las capas del modelo base. No se especifica que modulos se adaptan (q_proj, v_proj, etc.), ni el numero de tokens de entrenamiento, ni la composicion del dataset.
 
-Tampoco se documentan datos de entrenamiento: no se indica el número de tokens, la composición del corpus, si hubo fases de instrucción supervisada, RLHF o DPO, ni hiperparámetros de entrenamiento (la sección "Training Hyperparameters" de la model card está vacía). No se declaran innovaciones técnicas de ningún tipo (atención lineal, decodificación especulativa, modos de razonamiento, etc.). Cualquier afirmación sobre el proceso de entrenamiento sería especulativa.
+La model card no documenta si hubo RLHF, DPO ni ninguna fase de alineamiento posterior. Tampoco se describen innovaciones tecnicas propias del adaptador. El unico dato adicional es que se trata de una demo de bootcamp y que existe un repositorio hermano (dduraceii/HH-Asistan-1.7B) con el informe del proyecto, las mediciones y las limitaciones, que no forma parte de la informacion proporcionada.
 
 ## Capacidades
 
-No se ha publicado ninguna capacidad verificada. A partir exclusivamente de la información disponible:
-
-- No hay evidencia documentada de generación de texto, razonamiento, código, matemáticas o visión.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingües ni un conjunto de idiomas evaluado.
-- No se declara ningún modo especial (thinking mode, audio, visión u otros).
-- El propósito inferido del nombre ("Asistan", asistente) es una expectativa del autor, no una capacidad demostrada.
+- Generacion de texto en turco, presumiblemente ajustada al dominio del proyecto HH (Hatay Handmade), aunque no se detalla.
+- Razonamiento y codigo: heredados del modelo base Qwen3-1.7B, sin garantias de mejora por el adaptador.
+- Tool calling / function calling: no documentado para el adaptador; depende de lo que soporte el modelo base.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: la model card solo declara turco; el comportamiento en otros idiomas no esta verificado.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipotéticos y solo tendrían sentido si se confirma que el repositorio contiene pesos funcionales sobre una base de ~1,7B con licencia compatible. Se incluyen como marco de evaluación, no como recomendación:
-
-- Asistente conversacional ligero en local: un modelo de ~1,7B puede ejecutarse en una GPU de consumo con 4-8 GB de VRAM, lo que permitiría prototipar un chat multi-turno en una estación de trabajo sin depender de la nube; requeriría confirmar primero la tokenizer y el modelo base.
-- Experimentación académica con LoRA: el artefacto podría servir para estudiar adaptadores de bajo rango sobre modelos pequeños (comparación de rango, alpha y módulos objetivo), siempre que se documenten los hiperparámetros, hoy ausentes.
-- Clasificación y extracción de información en texto corto: tareas de baja complejidad (etiquetado, extracción de entidades simples) son viables para modelos de esta escala, pero exigirían una evaluación propia, ya que no hay benchmarks publicados.
-- Generación de textos auxiliares con revisión humana: borradores de correos, resúmenes de fragmentos cortos o reformulación, con validación posterior, dado el riesgo de alucinación inherente a modelos pequeños sin evaluación.
-- Base para ajuste fino específico de dominio: si el adaptador LoRA es válido y su licencia lo permite, podría reajustarse para un dominio concreto (por ejemplo, atención interna) con un coste de cómputo bajo.
-- Despliegue en entornos con requisitos de privacidad: la inferencia local sobre un modelo de ~1,7B mantiene los datos dentro de la infraestructura propia, lo que resulta atractivo para prototipos en sanidad o administración pública; la falta de licencia clara es, en este caso, un bloqueante.
+- Prototipado de asistentes en turco: el adaptador puede cargarse sobre Qwen3-1.7B para experimentar con respuestas ajustadas a un dominio concreto sin reentrenar el modelo completo.
+- Demostracion educativa de QLoRA: sirve como ejemplo reproducible de como aplicar un adaptador de bajo rango sobre un modelo de 1.7B en un entorno con recursos limitados.
+- Pruebas de concepto de marca o comercio electronico: el nombre sugiere un asistente para Hatay Handmade, por lo que podria usarse como base para un chatbot de atencion al cliente, siempre que se valide su calidad.
+- Investigacion sobre ajuste fino eficiente: util para comparar el efecto de r=16 y alpha=32 frente a otros rangos en tareas de dominio.
+- Evaluacion de la familia Qwen3 pequena: permite medir como responde un adaptador LoRA sobre un modelo de 1.7B en tareas de generacion de texto.
+- Integracion en pipelines de PEFT: el formato safetensors y la libreria peft facilitan su carga en entornos de experimentacion con Hugging Face Transformers.
 
 ## Benchmarks y rendimiento
 
@@ -57,46 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas únicamente del recuento de ~1,7B parámetros indicado en el nombre del repositorio; no han sido verificadas por el autor ni con los pesos reales (el repositorio declara 0.0 GB).
-
-- VRAM para inferencia en FP16/BF16: aproximadamente 3,4 GB solo de pesos, más caché KV y activaciones; en la práctica, 5-6 GB para contextos moderados.
-- VRAM en cuantización de 8 bits: aproximadamente 1,8-2,5 GB de pesos.
-- VRAM en cuantización de 4 bits: aproximadamente 1,0-1,5 GB de pesos; cabría en GPUs de 4 GB en adelante con contexto corto.
-- GPU de consumo compatibles (estimación): RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, e incluso GPUs de 6-8 GB con cuantización.
-- GPU de centro de datos: A100, H100 o L40S resultan sobredimensionadas para este tamaño; tendrían sentido solo para servir muchas réplicas en paralelo.
-- Opciones de despliegue: `transformers` (librería declarada); para servirlo con throughput alto sería necesario convertir a vLLM o TGI, y a GGUF para llama.cpp u Ollama. No hay artefactos de ninguno de estos formatos publicados.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: el adaptador en si ocupa unos 0.3 GB en disco; el modelo base Qwen3-1.7B requiere aproximadamente 3.4 GB en fp16 y alrededor de 1-1.5 GB en cuantizacion de 4 bits.
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM puede ejecutar el modelo base en cuantizacion; una RTX 3060, RTX 4060 o superior es suficiente. Para fp16 sin cuantizar se recomienda al menos 8 GB.
+- Cabe en GPU consumer: si, en la mayoria de GPUs modernas con al menos 6 GB de VRAM.
+- Opciones de despliegue: Transformers con PEFT para cargar el adaptador; llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF; vLLM si se fusiona y se sirve el modelo completo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparación se establece con modelos pequeños de ~1-2B ampliamente documentados; los datos de las alternativas provienen de su documentación pública, mientras que los de este repositorio son desconocidos.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Evaluacion publica |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| dduraceii/HH-Asistan-1.7B-LoRA | ~1,7B (según nombre, no confirmado) | No disponible | No disponible | 0 descargas, repo de 0.0 GB | No disponible |
-| Qwen3-1.7B | 1,7B | 32.768 tokens nativos (extensible) | Apache 2.0 | Pesos y GGUF publicados | Sí, publicada por el desarrollador |
-| SmolLM2-1.7B | 1,7B | 8.192 tokens | Apache 2.0 | Pesos y GGUF publicados | Sí, publicada por el desarrollador |
-| Llama 3.2 1B | 1,2B | 128.000 tokens | Licencia comunitaria Llama 3.2 | Pesos publicados, requiere aceptación | Sí, publicada por el desarrollador |
-| Gemma 3 1B | ~1B | 32.000 tokens | Licencia Gemma | Pesos publicados, requiere aceptación | Sí, publicada por el desarrollador |
+| HH-Asistan-1.7B-LoRA | Adaptador sobre 1.7B | No disponible | Apache 2.0 | Safetensors (PEFT) | Demo de bootcamp, solo turco declarado |
+| Qwen3-1.7B (base) | 1.7B | No disponible en la informacion | Apache 2.0 | Safetensors | Modelo completo, multilingue |
+| Otros adaptadores LoRA sobre Qwen3-1.7B | Variable | Depende del base | Variable | Safetensors | No disponible comparativa concreta |
 
-No se dispone de información para comparar rendimiento real, ya que el modelo evaluado no presenta métricas públicas.
+No se dispone de datos de rendimiento para comparar de forma cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card es una plantilla autogenerada; no identifica modelo base, datos, hiperparámetros ni evaluación.
-- Licencia no declarada: sin licencia explícita no se puede asumir permiso de uso comercial, redistribución ni modificación; en la práctica, el uso en producción queda bloqueado.
-- Contenido del repositorio dudoso: 0.0 GB y 0 descargas sugieren que los pesos pueden no estar subidos o que el artefacto es un adaptador mínimo; conviene inspeccionar la lista de archivos antes de cualquier uso.
-- Riesgo de alucinación: no evaluado; en modelos de ~1,7B sin ajuste verificado, la tasa de afirmaciones incorrectas suele ser alta, especialmente en dominios factuales.
-- Sesgos desconocidos: no se documenta la composición del corpus ni filtros aplicados, por lo que no es posible caracterizar sesgos de género, idioma o dominio.
-- Idiomas no declarados: no se puede asumir soporte de castellano, turco ni de ningún otro idioma; sería necesario evaluarlo empíricamente.
-- Contexto desconocido: sin ventana declarada, no se pueden diseñar pipelines que dependan de conversaciones largas o de documentación extensa.
-- Metadatos poco fiables: las fechas de creación y actualización (19 de octubre de 2026) y el tamaño de 0.0 GB apuntan a un repositorio de prueba o generado automáticamente.
-- Reproducibilidad: sin semilla, dataset ni configuración de entrenamiento publicados, los resultados no son reproducibles.
-- Recomendación: no emplear este repositorio en entornos de producción ni como base de decisiones automatizadas sin una validación exhaustiva y una licencia clara.
+- Es un adaptador, no un modelo autonomo: requiere cargar Qwen/Qwen3-1.7B para funcionar.
+- La model card indica explicitamente que es una demo de bootcamp y no el asistente oficial de Hatay Handmade.
+- Solo se declara soporte de turco; el rendimiento en castellano u otros idiomas no esta verificado.
+- No hay benchmarks ni mediciones publicadas en la informacion disponible, por lo que no se puede evaluar su calidad frente al modelo base.
+- Riesgo de alucinacion inherente a un modelo de 1.7B, probablemente acentuado por un ajuste fino de dominio limitado.
+- Sesgos desconocidos: no se documenta la composicion del dataset de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un adaptador sobre Qwen3-1.7B conviene revisar tambien la licencia del modelo base.
+- Para produccion se recomienda validar el adaptador frente al modelo base sin ajustar y considerar la fusion de pesos antes de desplegar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dduraceii/HH-Asistan-1.7B-LoRA
-- Referencia citada en la plantilla de la model card (calculador de impacto medioambiental): Lacoste et al. (2019), https://arxiv.org/abs/1910.09700
-- Calculador de impacto ML: https://mlco2.github.io/impact
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados al modelo en la información disponible.
+- Repositorio del adaptador: https://huggingface.co/dduraceii/HH-Asistan-1.7B-LoRA
+- Repositorio del proyecto (informe y mediciones): https://huggingface.co/dduraceii/HH-Asistan-1.7B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B

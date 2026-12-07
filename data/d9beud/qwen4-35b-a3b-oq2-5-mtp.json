@@ -47,5 +47,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "LICENSE · d9beuD/Qwen4-35B-A3B-oQ2.5-mtp at main - Hugging Face",
+      "url": "https://huggingface.co/d9beuD/Qwen4-35B-A3B-oQ2.5-mtp/blob/main/LICENSE",
+      "snippet": "Run this model with HF Jobs Run d9beuD/Qwen4-35B-A3B-oQ2.5-mtp on Hugging Face's managed compute, monitor its …Read more"
+    },
+    {
+      "title": "qwen4-35b-a3b - QwenCloud",
+      "url": "https://docs.qwencloud.com/models/qwen4-35b-a3b",
+      "snippet": "Qwen4-35B-A3B is the open-source version of the flagship Tongyi Qianwen series, released in December 2026. It uses a sparse …Read more"
+    },
+    {
+      "title": "Qwen4-35B-A3B vs Qwen3.8-27B: 2026 Comparison | is4.ai",
+      "url": "https://is4.ai/blog/our-blog-1/qwen4-35b-a3b-vs-qwen3-8-27b-706",
+      "snippet": "2 days ago · Qwen4-35B-A3B vs Qwen3.8-27B: we compare architecture, context, benchmarks, hardware and pricing to help you …Read more"
+    }
+  ]
 }

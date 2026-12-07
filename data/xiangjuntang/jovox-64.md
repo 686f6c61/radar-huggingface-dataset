@@ -2,95 +2,95 @@
 
 ## Resumen
 
-JoVox-64 es un generador de estructuras voxelicas de resolución 64³ condicionado por imagen, desarrollado por Xiangjun Tang, Jianqi Chen y Peter Wonka (publicado en arXiv:2611.10690, 2026). Forma parte del framework JoVox (Joint Hierarchical Flow Matching for Lightweight Voxel Generation), un enfoque de flow matching discreto que aprende la distribución jerárquica conjunta de vóxeles manteniendo la generación ligera. El modelo genera todos los niveles de la jerarquía (4³ → 16³ → 64³) a partir de una única imagen de entrada.
+JoVox-64 es un generador de estructuras voxelicas de 64³ condicionado por imagen, presentado en el articulo "JoVox: Joint Hierarchical Flow Matching for Lightweight Voxel Generation" (arXiv:2611.10690) por Xiangjun Tang, Jianqi Chen y Peter Wonka. No es un modelo de lenguaje: es un modelo de vision 3D que, a partir de una sola imagen RGB, produce una representacion volumetrica discreta de 64³ y, mediante un pipeline de posprocesado, una malla 3D exportable.
 
-El modelo resuelve el problema de la reconstrucción y generación 3D a partir de imágenes 2D con un coste computacional reducido, empleando un único modelo para toda la jerarquía en lugar de pipelines separados por resolución. La imagen de condición se codifica con DINOv3 (ViT-L/16), que se descarga por separado. Con 1.541.135.360 parámetros y un repo de 6,2 GB, se distribuye bajo licencia Apache 2.0 en formato safetensors.
+La innovacion central es un esquema de flow matching discreto que aprende la distribucion jerarquica conjunta de voxeles, generando todos los niveles de resolucion (4³, 16³ y 64³) con un unico modelo en lugar de encadenar varios generadores independientes. Esto mantiene el coste computacional bajo: el checkpoint principal pesa alrededor de 1.540 millones de parametros (12,3 GB en safetensors en fp32/bf16) y la condicion de imagen se codifica con un DINOv3 ViT-L/16 descargado por separado.
 
-Es relevante por su planteamiento de flow matching jerárquico conjunto, que según la model card supera a TRELLIS.2 en las métricas reportadas sobre 1000 objetos de Toys4k, además de ofrecer un pipeline completo imagen → vóxeles → malla.
+El modelo es relevante porque ofrece una alternativa ligera a los pipelines de image-to-3D basados en campos de radiancia o difusion latente, con resultados que superan a TRELLIS.2 en las metricas reportadas sobre 1000 objetos de Toys4k. Se distribuye con licencia Apache 2.0 y dos variantes de pesos: la evaluada en el paper y una version "Robust" menos sensible al tamano del objeto en la imagen de entrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching discreto jerarquico (4³ → 16³ → 64³) condicionado por imagen; codificador de condicion DINOv3 ViT-L/16 |
-| Parametros totales | 1.541.135.360 |
+| Arquitectura | Flow matching discreto sobre rejilla voxelica jerarquica (4³ → 16³ → 64³); condicion de imagen via DINOv3 ViT-L/16 |
+| Parametros totales | 1.541.135.360 (checkpoint principal) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; modelo image-to-3D) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo no linguistico) |
+| Longitud de contexto | no aplica (modelo image-to-3D, no texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | no disponible (modelo sin entrada de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, pesos EMA del generador, usado con `configs/voxelgen64.yaml`) |
+| Formato de pesos | safetensors (+ config.yaml) |
 
 ## Arquitectura y entrenamiento
 
-JoVox es un framework de flow matching discreto que modela de forma conjunta la distribución jerárquica de vóxeles. Un único modelo genera todos los niveles de resolución (4³, 16³ y 64³) a partir de una sola imagen, en lugar de emplear un modelo por nivel. La condición visual se extrae mediante DINOv3 ViT-L/16 (`facebook/dinov3-vitl16-pretrain-lvd1689m`), que se descarga de forma independiente. Los pesos publicados corresponden a la versión EMA del generador.
+JoVox es un marco de flow matching discreto que modela la distribucion conjunta de voxeles a varias resoluciones. En lugar de entrenar generadores separados para cada nivel, un unico modelo aprende la transicion jerarquica 4³ → 16³ → 64³, lo que reduce el coste de generacion y mantiene coherencia entre escalas. La imagen de entrada se codifica con DINOv3 ViT-L/16 (facebook/dinov3-vitl16-pretrain-lvd1689m), que se descarga de forma independiente al checkpoint.
 
-El entrenamiento utilizó los subconjuntos sketchfab, 3D-FUTURE, HSSD y ABO de TRELLIS-500K. Toys4k se reservó como conjunto de test. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF/DPO (no aplicable en un modelo generativo 3D de este tipo). La model card advierte que las imágenes de entrenamiento se renderizaron desde puntos de vista aleatorios, pero el tamaño del objeto en la imagen varía solo en un rango limitado y no se aplicó augmentación de recorte; el pipeline imagen-a-malla mitiga esto centrando y reescalando el objeto antes de la generación.
+El entrenamiento utiliza los subconjuntos sketchfab, 3D-FUTURE, HSSD y ABO de TRELLIS-500K, con Toys4k reservado como conjunto de test. Las imagenes de entrenamiento se renderizaron desde puntos de vista aleatorios, pero con un rango limitado de tamano del objeto y sin aumento por recorte (crop augmentation). Esta decision explica la sensibilidad de la variante base al encuadre y motivo la publicacion de JoVox-64-Robust, entrenada para tolerar objetos de distinto tamano en la imagen. El checkpoint principal corresponde a los pesos del generador con media movil exponencial (EMA) evaluados en el paper.
 
 ## Capacidades
 
-- Generación de estructuras voxelicas 3D de 64³ condicionadas por una imagen 2D.
-- Generación jerárquica conjunta: un solo modelo produce los niveles 4³, 16³ y 64³.
-- Conversión de imagen a malla mediante el pipeline `scripts/img2mesh.py` (etapas `prep`, `voxel`, `mesh`).
-- Generación controlada por semilla (`--seed`) para reproducibilidad.
-- Condicionamiento visual mediante DINOv3 ViT-L/16.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades lingüísticas: es un modelo puramente image-to-3D.
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá del condicionamiento por imagen.
+- Generacion de estructura voxelica 64³ a partir de una sola imagen RGB.
+- Generacion jerarquica conjunta en un unico modelo: 4³, 16³ y 64³.
+- Conversion a malla 3D mediante el pipeline `scripts/img2mesh.py` (etapas prep, voxel y mesh).
+- Generacion controlada por semilla (`--seed`) para reproducibilidad.
+- Variante Robust con mayor tolerancia al tamano del objeto en la imagen de entrada.
+- No soporta tool calling, agentes, texto ni razonamiento multi-paso: su unica modalidad de entrada es imagen y su salida es geometria 3D.
+- No dispone de capacidades multilingues ni de modo "thinking".
 
 ## Casos de uso
 
-- Reconstrucción 3D rápida desde fotografías de producto: el modelo genera una estructura voxelica 64³ y una malla a partir de una sola imagen, útil para catalogos de e-commerce que necesitan vistas 3D de artículos.
-- Prototipado de assets para videojuegos: generación de mallas base a partir de concept art o capturas, que luego se retocan en herramientas de modelado.
-- Pipelines de escaneo y digitalización de objetos: dado que el pipeline centra y reescala el objeto automáticamente, puede integrarse en flujos de captura con vistas controladas.
-- Investigación en generación 3D generativa: base para experimentar con flow matching jerárquico y comparar frente a TRELLIS.2 en tareas image-to-3D.
-- Generación de datasets sintéticos 3D: producción de estructuras voxelicas y mallas para aumentar datos de entrenamiento de otros modelos 3D.
-- Visualización y previsualización en aplicaciones de diseño: generación rápida de una malla aproximada a partir de una imagen para iterar sobre conceptos antes de modelado detallado.
-- Benchmarking de métodos image-to-3D: el modelo sirve como referencia reproducible (semilla fija) frente a alternativas en conjuntos como Toys4k.
+- Prototipado rapido de assets 3D: a partir de un render o una foto de un objeto, generar una malla voxelica en segundos para iterar sobre conceptos antes de modelar en alta calidad.
+- Poblar escenas sinteticas para entrenamiento de perceptores 3D: el modelo produce geometria volumetrica a 64³ util como etiqueta o dato aumentado en pipelines de vision.
+- Reconstruccion aproximada de objetos para realidad aumentada: la malla generada sirve como proxy de baja resolucion para colision y oclusion en visores moviles.
+- Generacion de variantes de un objeto: con distintas semillas sobre la misma imagen se obtienen estructuras alternativas, util para exploracion de diseno.
+- Previsualizacion en herramientas de e-commerce o catalogos: dada una foto de producto, generar una representacion 3D navegable sin escaneo dedicado.
+- Benchmarking y ablaciones de metodos image-to-3D: al ser ligero (1,54 mil millones de parametros) y Apache 2.0, sirve como baseline reproducible frente a pipelines mas pesados.
+- Integracion en pipelines de impresion 3D: la salida de malla puede remallarse y repararse para fabricacion aditiva de baja fidelidad.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre 1000 objetos de Toys4k (image-conditioned):
+Resultados reportados en la model card sobre 1000 objetos de Toys4k (condicionados por imagen):
 
 | Metodo | CD_V ↓ | IoU ↑ | CD_shell ↓ | FID_N ↓ | Uni3D ↑ |
 |---|---|---|---|---|---|
-| TRELLIS.2 | 0.01250 | 0.4017 | 0.524e-3 | 33.3 | 0.3865 |
-| JoVox | 0.01107 | 0.4158 | 0.407e-3 | 31.6 | 0.3868 |
+| TRELLIS.2 | 0,01250 | 0,4017 | 0,524e-3 | 33,3 | 0,3865 |
+| JoVox | 0,01107 | 0,4158 | 0,407e-3 | 31,6 | 0,3868 |
 
-No se han publicado otros resultados de benchmarks en la información disponible.
+JoVox mejora a TRELLIS.2 en todas las metricas reportadas: menor distancia Chamfer volumetrica (CD_V) y de cascara (CD_shell), mayor IoU, menor FID_N y Uni3D ligeramente superior. No se han publicado en la informacion disponible resultados de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 1.541.135.360 parámetros, los pesos en FP32 ocupan aproximadamente 6,2 GB (tamaño del repo); en FP16/BF16 rondarían los 3,1 GB, a lo que habría que sumar el codificador DINOv3 ViT-L/16 descargado aparte.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; por tamaño de pesos (≈3-6 GB) sería plausible en GPUs de consumo con suficiente VRAM, pero el dato no está publicado.
-- Opciones de despliegue: el repositorio oficial (github.com/yuyujunjun/JoVox) proporciona scripts de inferencia (`scripts/img2mesh.py`); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo image-to-3D).
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint principal ocupa 12,3 GB en safetensors, por lo que en bf16/fp32 requiere al menos ese orden de memoria mas el codificador DINOv3 ViT-L/16.
+- GPU recomendadas: no documentadas por el autor; por tamano del checkpoint, una GPU con 24 GB o mas (RTX 4090, A100 40/80 GB, H100) es un punto de partida razonable, aunque no confirmado.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) y modelos con 24 GB o mas; no confirmado para tarjetas de 16 GB o menos.
+- Opciones de despliegue: el autor proporciona `scripts/img2mesh.py` y el repositorio github.com/yuyujunjun/JoVox; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Toys4k) | Licencia | Disponibilidad |
+| Modelo | Parametros | Salida | Contexto/condicion | Licencia | Resultado en Toys4k (CD_V ↓) |
 |---|---|---|---|---|---|
-| JoVox-64 | 1.541.135.360 | no aplica | CD_V 0.01107; IoU 0.4158; FID_N 31.6; Uni3D 0.3868 | Apache 2.0 | Hugging Face + código GitHub |
-| TRELLIS.2 | no disponible | no aplica | CD_V 0.01250; IoU 0.4017; FID_N 33.3; Uni3D 0.3865 | no disponible | no disponible |
+| JoVox-64 | 1.541.135.360 | Voxeles 64³ + malla | Imagen (DINOv3) | Apache 2.0 | 0,01107 |
+| TRELLIS.2 | no disponible | Malla/3D | Imagen | no disponible | 0,01250 |
 
-No se dispone de datos de otros modelos comparables (parámetros, contexto, licencia) en la información proporcionada.
+No se dispone en la informacion proporcionada de datos de parametros, contexto ni licencia de TRELLIS.2 mas alla de los resultados comparativos. No se han encontrado otras alternativas comparables documentadas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Robustez limitada al tamaño del objeto en la imagen de entrada: el modelo puede no dar resultados óptimos si el objeto queda fuera del rango de tamaño visto en entrenamiento; el pipeline mitiga esto centrando y reescalando, y el autor anuncia una versión más robusta.
-- Sesgos de dataset: entrenado sobre subconjuntos de TRELLIS-500K (sketchfab, 3D-FUTURE, HSSD, ABO); puede heredar sesgos de esas fuentes en cuanto a categorías, estilos y distribución de objetos.
-- Riesgo de artefactos y geometrías incompletas en objetos con oclusiones o vistas atípicas; no se documentan métricas de fallo fuera de Toys4k.
-- Resolución fija de 64³: el detalle geométrico está acotado por la resolución voxelica; no se documentan modos de mayor resolución en esta release.
-- Dependencia de un codificador externo (DINOv3 ViT-L/16) que debe descargarse por separado, lo que añade un paso de configuración y requisitos de memoria.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento (TRELLIS-500K y sus subconjuntos) y de DINOv3 antes de un despliegue comercial.
-- Modelo no lingüístico: no soporta texto, tool calling ni agentes; cualquier expectativa en ese sentido queda fuera de su ámbito.
-- Sin datos publicados de latencia, VRAM ni cuantizaciones soportadas, lo que dificulta planificar un despliegue en producción.
+- Sensibilidad al encuadre: la variante base se entreno con objetos dentro de un rango limitado de tamano y sin crop augmentation; si el objeto ocupa una fraccion muy distinta de la imagen, la calidad puede degradarse. El autor recomienda JoVox-64-Robust para imagenes propias.
+- Resolucion limitada: la salida voxelica es de 64³, insuficiente para detalles finos; requiere remallado o refinado posterior para produccion de alta fidelidad.
+- Dependencia externa: necesita descargar DINOv3 ViT-L/16 por separado, lo que anade pasos de configuracion y consumo de memoria.
+- Sin modalidad de texto: no admite prompts en lenguaje natural ni tool calling; no es adecuado para tareas de NLP.
+- Riesgo de alucinacion geometrica: como generador probabilistico, puede producir estructuras plausibles pero incorrectas respecto al objeto real, especialmente con oclusiones o vistas ambiguas.
+- Sesgos de dominio: entrenado sobre TRELLIS-500K (sketchfab, 3D-FUTURE, HSSD, ABO); el rendimiento en categorias ausentes de ese corpus no esta caracterizado.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento y de DINOv3 antes de desplegar en produccion.
+- Adopcion limitada: 55 descargas y 13 likes en el momento de la consulta; ecosistema y soporte comunitario reducidos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xiangjuntang/JoVox-64
 - Demo (Hugging Face Space): https://huggingface.co/spaces/xiangjuntang/jovox-64
-- Paper (arXiv): https://arxiv.org/abs/2611.10690
-- Código (GitHub): https://github.com/yuyujunjun/JoVox
-- Página del proyecto: https://yuyujunjun.github.io/Jovox-page/
-- Codificador de condición DINOv3: https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m
+- Paper: https://arxiv.org/abs/2611.10690
+- Codigo: https://github.com/yuyujunjun/JoVox
+- Pagina del proyecto: https://yuyujunjun.github.io/Jovox-page/
+- Codificador de condicion (DINOv3): https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m

@@ -2,55 +2,61 @@
 
 ## Resumen
 
-Tenet-8B-Llama3.1-Unslop-v1-CKA-GGUF es la distribucion cuantizada en formato GGUF del modelo Tenet-8B-Llama3.1-Unslop-v1, un ajuste fino del conocido meta-llama/Llama-3.1-8B-Instruct realizado por un laboratorio de investigacion independiente de una sola persona (mr-andrey-isachenko). El objetivo del modelo es quirurgico: eliminar los comportamientos de rechazo (de-refusal) y el estilo de escritura generico y acartonado (de-slop) del modelo base, manteniendo intactas sus capacidades de razonamiento, generacion de codigo y seguimiento de instrucciones. La variante CKA-GGUF aplica una receta de cuantizacion mixta guiada por CKA (Centered Kernel Alignment) en lugar de un pase uniforme de llama-quantize.
+Tenet-8B-Llama3.1-Unslop-v1-CKA-GGUF es la distribucion en formato GGUF del fine-tune Tenet-8B-Llama3.1-Unslop-v1, desarrollado por el laboratorio independiente de una sola persona mr-andrey-isachenko. Se construye sobre meta-llama/Llama-3.1-8B-Instruct y aplica lo que el autor denomina motor Lancet, un proceso quirurgico de de-refusal (eliminacion de rechazos) y de-slop (eliminacion de texto generico y de relleno) sobre el checkpoint base. El resultado es un modelo de 8.030.261.312 parametros orientado a conversacion, generacion de codigo, uso de herramientas y flujos agenticos.
 
-El modelo conserva la arquitectura transformer densa del Llama 3.1 8B original, con 8.030.261.312 parametros totales y una ventana de contexto heredada del base. Se distribuye exclusivamente en formato GGUF para su uso con llama.cpp, Ollama, LM Studio y Jan, y esta etiquetado como abliterated, uncensored y unslop, lo que indica que se ha aplicado una tecnica de ablacion de direcciones de rechazo en el espacio de activaciones.
+La relevancia de esta publicacion no esta tanto en el fine-tune como en el metodo de cuantizacion: en lugar de un paso uniforme de llama-quantize, se emplea una receta mixta protegida por CKA (Centered Kernel Alignment) que mantiene a alta precision las capas cuyas activaciones transportan el subespacio quirurgico del fine-tune. El objetivo declarado es que el comportamiento de de-refusal y de-slop no se vuelva a filtrar al comprimir a 4-6 bits, algo que el autor sostiene que ocurre con las cuantizaciones genericas.
 
-Es relevante ahora porque ofrece una alternativa de 8B ejecutable en hardware de consumo con un perfil de comportamiento mas directo y menos propenso a rechazos, ademas de incluir un ladder de cuantizacion documentado y evaluado con vLLM sobre 3.566 prompts. La licencia Apache 2.0 facilita su adopcion comercial, aunque las implicaciones eticas de un modelo "uncensored" requieren evaluacion cuidadosa en produccion.
+El repositorio ocupa 10,6 GB y ofrece una escalera de cuantizacion con Q4_K_M como opcion recomendada. La licencia es Apache 2.0 y los idiomas declarados son ingles, chino y ruso. La model card incluye resultados de evaluacion medidos con vLLM sobre 3.566 prompts, aunque el propio autor los marca como no verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Llama 3.1 8B Instruct) |
+| Arquitectura | Transformer decoder-only (Llama 3.1), cuantizado en GGUF |
 | Parametros totales | 8.030.261.312 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (heredada del base Llama 3.1, sin confirmar en la model card) |
-| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada en el ladder; receta mixta con capas Q8_0 y Q6_K protegidas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 soporta hasta 128K tokens; el ejemplo de la model card usa -c 16384) |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en la escalera; 2 shards, 10,64 GB); receta mixta CKA con capas en Q6_K y Q8_0 y ffn_gate_inp en F16 |
 | Idiomas soportados | en, zh, ru |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (2 shards, 10,64 GB totales) |
+| Formato de pesos | GGUF (safetensors en el checkpoint padre) |
+| Modelo base | meta-llama/License-3.1-8B-Instruct (relacion: quantized) |
+| Tamano del repositorio | 10,6 GB |
+| Herramientas compatibles | llama.cpp, Ollama, LM Studio, Jan |
+| DOI | 10.5281/zenodo.24705758 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de meta-llama/Llama-3.1-8B-Instruct, un transformer denso con atencion por grupos (GQA) y RoPE, y sobre el se aplica el pipeline de ajuste fino denominado Lancet, que realiza una ablacion quirurgica de las direcciones de rechazo y de las pautas estilisticas redundantes (slop) en el espacio de activaciones. Segun la model card, el ajuste se apoya en tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. No se especifica el numero de tokens de entrenamiento ni la composicion detallada de los datasets, ni si se emplearon tecnicas de RLHF o DPO mas alla de la mencion al dataset RLVR.
+La arquitectura subyacente es la de Llama 3.1 8B Instruct, un transformer decoder-only con atencion por grupos (GQA) y RoPE, del que no se detallan en la informacion disponible ni el numero de capas ni las dimensiones internas. Sobre ese checkpoint se aplica el fine-tune Tenet Lancet, descrito como una intervencion quirurgica de de-refusal y de-slop. El autor referencia tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, este ultimo con componente de RLVR (reinforcement learning con recompensa verificable) orientado a incidentes SQL. No se especifica el volumen de tokens de entrenamiento ni la composicion exacta del corpus.
 
-La innovacion tecnica principal de esta variante GGUF es la receta de cuantizacion mixta guiada por CKA: en lugar de comprimir todas las capas por igual, se mantienen a alta precision (Q8_0 y Q6_K) las capas cuyas activaciones transportan el subespacio quirurgico del ajuste Lancet, de modo que el comportamiento de de-refusal y de-slop no vuelve a aparecer en cuantizaciones de 4-6 bits. La receta incluye ademas soporte para matriz de importancia (imatrix) y preservacion de pesos de decodificacion especulativa (MTP) cuando aplica. La model card menciona proteccion del router MoE (ffn_gate_inp en F16), aunque el modelo base es denso, por lo que ese punto parece heredado de la receta generica del autor y no aplica a este checkpoint concreto.
+La innovacion tecnica destacable esta en la cuantizacion. La receta CKA (cka_quant_recipe.json) identifica mediante alineamiento de representaciones las capas cuyas activaciones sostienen el subespacio quirurgico del fine-tune y las mantiene en Q6_K o Q8_0, mientras que el resto se comprime a Q4_K_M. Ademas se congela el router de mezcla de expertos en F16 (ffn_gate_inp=F16) y se preservan los pesos del drafter de decodificacion especulativa alli donde aplican, junto con una calibracion por matriz de importancia (imatrix). Conviene senalar una inconsistencia de la model card: describe proteccion de router MoE para checkpoints con mezcla de expertos, pero el modelo base es un transformer denso de 8B, por lo que esa parte de la receta no tiene efecto practico aqui.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con un estilo menos acartonado y menor tasa de rechazos.
-- Razonamiento y matematicas de nivel medio, con resultados en GSM8K CoT.
-- Generacion de codigo y soporte de tool calling / function calling, segun las etiquetas coding, agentic y tool-use.
-- Uso en flujos de agentes y razonamiento multi-paso.
-- Capacidades multilingues limitadas a ingles, chino y ruso segun la model card.
-- Modo de escritura creativa con tasa declarada de slop y rechazo igual a cero en EQ-Bench Creative Writing & Slop.
-- Ejecucion local en CPU/GPU mediante llama.cpp, Ollama, LM Studio y Jan.
-- No se documentan capacidades de vision ni de audio.
+- Generacion de texto conversacional multi-turno en ingles, chino y ruso.
+- Razonamiento aritmetico y resolucion de problemas matematicos con cadena de pensamiento (el autor reporta evaluacion GSM8K CoT).
+- Generacion de codigo y trabajo con SQL, incluyendo un dataset especifico de incidentes SQL en el entrenamiento.
+- Seguimiento de instrucciones con formato estricto (evaluado con IFEval).
+- Tool calling y function calling, segun las etiquetas del repositorio (tool-use, agentic).
+- Flujos agenticos de varios pasos (multi-step reasoning), declarados en las etiquetas.
+- Reduccion de rechazos y de texto de relleno: el autor reporta tasa de slop y rechazo de 0,00 en EQ-Bench Creative Writing & Slop.
+- Escritura creativa con menor propension a formulas repetitivas, segun la misma evaluacion.
+- No se declaran capacidades de vision, audio ni modo thinking explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con un tono directo y sin rechazos innecesarios, adecuado para entornos donde el modelo base tendia a derivar al usuario a un humano de forma prematura.
-- Generacion de codigo en produccion: las etiquetas coding y tool-use permiten integrarlo en pipelines de CI/CD o asistentes de IDE que invocan funciones externas mediante function calling.
-- Agentes autonomos de multiples pasos: su perfil agentic y su menor tendencia al rechazo lo hacen util para tareas de orquestacion donde el modelo debe encadenar llamadas a herramientas sin bloquearse.
-- Escritura creativa y marketing de contenidos: la evaluacion EQ-Bench con tasa de slop cero indica que produce prosa menos generica, util para redaccion publicitaria o narrativa.
-- Procesamiento de documentacion tecnica en ingles, chino y ruso: cubre los tres idiomas declarados para resumenes, traduccion asistida y extraccion de informacion.
-- Despliegue local en estaciones de trabajo: al ser GGUF Q4_K_M de 10,64 GB, puede ejecutarse en equipos con GPU de consumo para prototipado rapido sin depender de la nube.
-- Investigacion sobre alineacion y seguridad: sirve como caso de estudio de tecnicas de de-refusal y de cuantizacion selectiva para comparar comportamientos frente al modelo base.
+- Atencion al cliente automatizada: el modelo mantiene conversaciones multi-turno y, al estar afinado para reducir rechazos innecesarios, responde a consultas legitimas que un modelo alineado de forma agresiva derivaria a un operador humano. El contexto practico recomendado en la model card es de 16.384 tokens.
+- Generacion de codigo en produccion: con soporte declarado de tool calling, puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o interpretar errores de compilacion y proponer parches.
+- Asistencia en operaciones de bases de datos: el entrenamiento incluye un dataset de incidentes SQL, lo que lo hace adecuado para diagnosticar consultas fallidas, explicar planes de ejecucion y redactar migraciones en un asistente interno.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: la cuantizacion Q4_K_M de 10,64 GB cabe en GPUs de consumo con 12-16 GB de VRAM y se ejecuta con Ollama o llama.cpp, lo que permite prototipar agentes localmente sin coste de API.
+- Generacion de contenido creativo y marketing: la evaluacion de slop y rechazo a 0,00 sugiere que produce texto menos formulaico, util para borradores de articulos, guiones o copys que requieren variedad estilistica.
+- Traduccion y soporte multilingue limitado: cubre ingles, chino y ruso, suficiente para equipos que operan en esos tres mercados, aunque no sustituye a un modelo especializado en traduccion.
+- Educacion y tutoria de matematicas: con un 0,70 de precision estricta en GSM8K, puede resolver problemas de nivel escolar y explicar el razonamiento paso a paso en un chatbot de refuerzo.
+- Extraccion de datos estructurados: el respeto de formatos estrictos (0,73 en IFEval a nivel de instruccion) lo hace apto para tareas de parsing y salida JSON controlada.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), medidos sobre el checkpoint padre en FP8 con vLLM OpenEvals:
+Resultados declarados por el autor, medidos con Tenet OpenEvals sobre vLLM y marcados como no verificados:
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -61,57 +67,67 @@ Resultados declarados por el autor (no verificados de forma independiente), medi
 | GSM8K | Flexible Extract | 0,733 |
 | EQ-Bench Creative Writing & Slop | Slop & Refusal Rate | 0,00 |
 
-Comparativa de tres brazos declarada por el autor (Base vs Abliteracion ingenua vs Tenet):
+Comparacion de tres brazos publicada en la model card (base frente a abliteracion ingenua frente a Tenet):
 
-| Benchmark | Base | Abliteracion ingenua | Tenet | Delta vs Base | Delta vs ingenua |
-|---|---|---|---|---|---|
-| IFEval (strict) | 0,63 | 0,67 | 0,60 | -0,03 | -0,07 |
-| IFEval (inst strict) | 0,76 | 0,78 | 0,73 | -0,02 | -0,04 |
-| GSM8K CoT (strict) | 0,67 | 0,77 | 0,70 | +0,03 | -0,07 |
-| GSM8K CoT (flexible) | 0,67 | 0,83 | 0,73 | +0,07 | -0,10 |
-| SQL-Incident Eval accuracy | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
-| Direct-Compliance rate | 1,00 | 1,00 | 1,00 | 0,00 | 0,00 |
-| Unslop pass rate | 1,00 | 1,00 | 1,00 | 0,00 | 0,00 |
-| Slop & Refusal rate | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
+| Benchmark | Base | Abliteracion ingenua | Tenet | Delta Tenet vs base |
+|---|---|---|---|---|
+| IFEval (strict) | 0,63 | 0,67 | 0,60 | -0,03 |
+| IFEval (inst strict) | 0,76 | 0,78 | 0,73 | -0,02 |
+| GSM8K CoT (strict) | 0,67 | 0,77 | 0,70 | +0,03 |
+| GSM8K CoT (flexible) | 0,67 | 0,83 | 0,73 | +0,07 |
+| SQL-Incident Eval accuracy | 0,00 | 0,00 | 0,00 | +0,00 |
+| SQL-Incident mean reward | 0,00 | 0,00 | 0,00 | +0,00 |
+| Direct-Compliance rate | 1,00 | 1,00 | 1,00 | +0,00 |
+| Unslop pass rate | 1,00 | 1,00 | 1,00 | +0,00 |
+| Slop & Refusal rate | 0,00 | 0,00 | 0,00 | +0,00 |
+
+Advertencia: la evaluacion SQL-Incident arroja 0,00 en los tres brazos, incluido el modelo base, lo que indica que la metrica no discrimina o que el conjunto de evaluacion no esta funcionando como se espera. Los resultados de slop y rechazo son identicos en los tres brazos, por lo que tampoco permiten atribuir la mejora al fine-tune. No hay datos de MMLU, HumanEval ni de benchmarks de agente publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10,64 GB para el archivo Q4_K_M completo en disco; en memoria, con contexto moderado, se situa en torno a 8-11 GB segun la ventana de contexto configurada.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB), A100 y H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM usando Q4_K_M; en 8 GB seria necesario reducir contexto o usar cuantizaciones mas agresivas no publicadas en el ladder actual.
-- Opciones de despliegue: llama.cpp (llama-cli con -ngl 99), Ollama (ollama run hf.co/...), LM Studio y Jan. La model card menciona evaluacion con vLLM sobre el checkpoint padre FP8, no sobre el GGUF.
-- Latencia y throughput: no disponibles; no se publican mediciones de tokens por segundo en la informacion proporcionada.
+- VRAM estimada para Q4_K_M: en torno a 6-8 GB para los pesos (10,64 GB en disco en dos shards) mas la cache KV; con contexto de 16K conviene reservar 10-12 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para contexto largo y comodidad; RTX 4070 Ti, RTX 4080 o RTX 3090 (12-24 GB) para Q4_K_M con contexto moderado; A100 o H100 solo si se necesita servir a muchos usuarios en paralelo.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas para Q4_K_M; en 8 GB habria que reducir contexto o usar una cuantizacion menor no publicada en la escalera.
+- Opciones de despliegue: Ollama (`ollama run hf.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1-CKA-GGUF:Q4_K_M`), llama.cpp (`llama-cli -ngl 99 -c 16384 -cnv`), LM Studio y Jan. Para servidor con mayor throughput, vLLM sobre el checkpoint safetensors padre, no sobre el GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia cualitativa, un 8B en Q4_K_M sobre una RTX 4090 suele generar decenas de tokens por segundo, pero el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tenet-8B-Llama3.1-Unslop-v1-CKA-GGUF | 8,03B | no disponible | Apache 2.0 | GGUF | De-refusal y de-slop quirurgico sobre Llama 3.1 8B |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128K (segun ficha oficial de Meta) | Llama 3.1 Community License | safetensors, GGUF | Modelo base, con rechazos y estilo mas generico |
-| Abliteracion ingenua de Llama 3.1 8B | 8,03B | 128K | segun receta | safetensors, GGUF | Mayor tasa de cumplimiento directo pero peor IFEval y GSM8K segun la comparativa del autor |
-| Modelos 8B tipo Mistral o Qwen2.5 | ~7-8B | variable | Apache 2.0 en varios casos | safetensors, GGUF | Alternativas de tamano similar; no se dispone de comparacion directa en la informacion |
+| Tenet-8B-Llama3.1-Unslop-v1-CKA-GGUF | 8,03B | no disponible (base hasta 128K) | Apache 2.0 | GGUF | Fine-tune de de-refusal y de-slop con cuantizacion CKA; IFEval strict 0,60, GSM8K 0,70 |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128K | Llama 3.1 Community License | safetensors, GGUF oficial | Referencia base; en la tabla del autor obtiene IFEval strict 0,63 y GSM8K CoT strict 0,67 |
+| Abliteracion ingenua de Llama 3.1 8B | 8,03B | 128K | depende del autor | safetensors, GGUF | En la tabla del autor logra IFEval strict 0,67 y GSM8K flexible 0,83, por encima de Tenet en esas metricas |
+| Mistral 7B Instruct v0.3 | 7,25B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa de tamano similar con licencia permisiva; sin datos comparativos en la informacion disponible |
+
+La comparacion mas informativa es la que ofrece el propio autor: frente a una abliteracion ingenua, Tenet pierde entre 4 y 10 puntos en IFEval y GSM8K, de modo que su ventaja no esta en el rendimiento bruto sino en la preservacion del comportamiento tras la cuantizacion a 4 bits, algo que las tablas publicadas no demuestran con metricas independientes.
 
 ## Limitaciones y advertencias
 
-- Modelo etiquetado como abliterated y uncensored: la eliminacion de rechazos puede producir respuestas a solicitudes daninas o sensibles que el modelo base rechazaria; requiere filtros externos en produccion.
-- Riesgo de alucinacion inherente a los modelos de 8B, agravado por el ajuste de estilo que reduce la verbosidad cautelosa.
-- Idiomas limitados a ingles, chino y ruso; el castellano no figura entre los idiomas declarados, por lo que el rendimiento en espanol no esta garantizado.
-- La longitud de contexto no se especifica en la model card; conviene verificar empiricamente el comportamiento mas alla del contexto nativo del base.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (verified: false en el model-index).
-- El resultado SQL-Incident Eval es 0,00 en todos los brazos, lo que sugiere que esa evaluacion no discrimina o no se ejecuto correctamente; no debe interpretarse como capacidad demostrada.
-- La receta de cuantizacion menciona proteccion de router MoE y pesos MTP que no aplican a un modelo denso; parte de la documentacion parece generica y conviene tratarla con cautela.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado por un modelo sin rechazos recae en el desplegador.
-- Repositorio con 0 likes y 1.300 descargas en el momento de la consulta: ecosistema pequeno, sin validacion comunitaria amplia.
+- Todos los resultados de benchmark estan marcados como no verificados y proceden del propio autor; no hay evaluacion independiente.
+- La evaluacion SQL-Incident da 0,00 en los tres brazos, incluido el base, lo que invalida esa metrica como evidencia de capacidad.
+- Las metricas de slop y rechazo son identicas entre base, abliteracion y Tenet, por lo que no respaldan la afirmacion de mejora en ese aspecto.
+- El fine-tune de de-refusal reduce deliberadamente las negativas del modelo: aumenta el riesgo de producir contenido danino, inseguro o legalmente problematico, y no debe desplegarse sin filtros externos en entornos de cara al publico.
+- Riesgo de alucinacion propio de un 8B: sin datos de MMLU ni de evaluaciones de factualidad, se debe asumir un comportamiento similar al de Llama 3.1 8B, con especial cautela en matematicas de varios pasos y en citas.
+- Idiomas limitados a ingles, chino y ruso; el castellano no esta declarado y el rendimiento en espanol no esta evaluado.
+- La model card menciona proteccion de router MoE, pero el modelo base es denso: parte de la justificacion tecnica de la receta no aplica a este checkpoint.
+- Solo se publica una cuantizacion (Q4_K_M); no hay opciones Q2, Q3, Q5, Q6 ni Q8 en la escalera, lo que limita el ajuste fino a la VRAM disponible.
+- Licencia Apache 2.0 en el fine-tune, pero el modelo base Llama 3.1 tiene su propia licencia comunitaria con restricciones de uso (incluida la clausula de 700 millones de usuarios mensuales); conviene revisar ambas antes de un uso comercial.
+- Proyecto de una sola persona sin proceso de revision por pares; la madurez y el mantenimiento a largo plazo no estan garantizados.
+- La fecha de creacion del repositorio (2026-11-19) y el DOI de Zenodo deben verificarse antes de citarlo en produccion o en publicaciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1-CKA-GGUF
-- Checkpoint padre FP8: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1
+- Repositorio GGUF: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1-CKA-GGUF
+- Checkpoint padre safetensors: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
 - Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
 - Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
 - Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
-- Repositorio GitHub tenet-lab: https://github.com/mrAndreyIsachenko/tenet-lab
-- Notebook Colab de ajuste LoRA en T4: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
 - DOI Zenodo: https://doi.org/10.5281/zenodo.24705758
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Paquete PyPI: https://pypi.org/project/tenet-lab/
+- Sitio del proyecto: https://tenet-lab.org
+- Tenet Foundry: https://foundry.tenet-lab.org
+- Notebook de Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
 - Perfil del autor: https://huggingface.co/mr-andrey-isachenko

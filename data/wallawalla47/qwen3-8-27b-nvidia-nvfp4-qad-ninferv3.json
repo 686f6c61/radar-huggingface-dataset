@@ -5,7 +5,7 @@
   "author": "wallawalla47",
   "url": "https://huggingface.co/wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-NInferV3",
   "created_at": "2026-11-19T13:02:34.000Z",
-  "updated_at": "2026-11-27T01:14:41.000Z",
+  "updated_at": "2026-12-07T01:00:53.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -46,8 +46,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 20943081216,
-  "storage_human": "20.9 GB",
+  "storage_bytes": 21194571102,
+  "storage_human": "21.2 GB",
   "context_length": null,
   "base_model": "nvidia/Qwen3.8-27B-NVFP4-QAD",
   "formats": [],
@@ -60,11 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-NInferV3",
-      "url": "https://huggingface.co/wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-NInferV3",
-      "snippet": "04.11.2026 ... nvidia/Qwen3.8-27B-NVFP4-QAD (revision 8158ac56 , Model Optimizer 0.46 mixed NVFP4/FP8): the dominant source. NVFP4 projections ( ..."
-    }
-  ]
+  "sources": []
 }

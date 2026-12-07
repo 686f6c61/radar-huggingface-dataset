@@ -2,100 +2,109 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-VQ-5.4bpw es una cuantización vectorial (vector quantization, VQ) del modelo Qwen3.6-35B-A3B, un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Alibaba Qwen. Esta versión concreta ha sido creada por el usuario TheDrainFlorist y está optimizada para ejecutarse en Apple Silicon mediante la librería MLX, sin necesidad de parches adicionales. El modelo base cuenta con 35 mil millones de parámetros totales y 3 mil millones activos, y está diseñado para tareas de codificación agéntica, superando a su predecesor Qwen3.5-35B según el blog oficial de Qwen.
+Qwen3.6-35B-A3B-VQ-5.4bpw es una cuantizacion vectorial (vector quantization, VQ) del modelo Qwen3.6-35B-A3B de Alibaba Qwen, publicada por el usuario TheDrainFlorist para su ejecucion en Apple Silicon mediante MLX. El objetivo no es otro que comprimir un modelo MoE multimodal de gran tamano hasta 22,2 GiB manteniendo la mayor fidelidad posible respecto al teacher en bf16, algo que consigue situandose entre las cuantizaciones afines de 8 y 4 bits de mlx-community en la metrica de divergencia KL.
 
-La cuantización aplica una técnica de VQ uniforme sobre los expertos del MoE, con subvectores de dimensión 2 y codebooks de 1024 entradas, mientras que los tensores no expertos se cuantizan a 8 bits. El resultado es un checkpoint de 22.2 GiB que se sitúa entre las cuantizaciones de 8 bits y 4 bits de la comunidad MLX, con una divergencia KL de 28.1 millinats respecto al modelo bf16, frente a los 7.4 del 8-bit y los 78.6 del 4-bit. Esta versión está pensada para equipos con 32 GB de memoria unificada, ofreciendo un equilibrio entre tamaño y fidelidad al modelo original.
+El checkpoint incluye el runtime VQ empaquetado como `model.py` dentro del propio repositorio, de modo que funciona con `mlx-lm` estandar sin parches, y anade un cabezal de decodificacion especulativa MTP (`mtp-head-q6.safetensors`, 0,70 GiB) extraido de la release bf16 del modelo base. La licencia es Apache 2.0, heredada del modelo original.
 
-La relevancia de este modelo radica en que permite ejecutar un MoE de 35B en hardware de consumo de Apple, algo que normalmente requeriría GPUs de gama alta. Al estar basado en Qwen3.6, hereda las capacidades de razonamiento y generación de código del modelo original, aunque esta cuantización específica no ha sido evaluada en benchmarks de tareas estándar, solo en métricas de fidelidad frente al modelo bf16.
+Es relevante ahora porque demuestra que la cuantizacion vectorial con codebooks puede superar a la cuantizacion afin escalar en la misma huella de memoria: en 22,2 GiB este build mide 28,1 millinats de KL frente a los 38,7 que predice la frontera afin interpolada a ese tamano, un factor de 1,4 por debajo de la linea. El dato de parametros en safetensors (8.431.654.256) corresponde a los pesos efectivamente almacenados en el repo, no al total del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con atencion hibrida, cuantizacion vectorial de expertos |
-| Parametros totales | 35B (modelo base), 3B activos |
-| Parametros activos | 3B |
+| Arquitectura | MoE transformer multimodal (qwen3_5_moe en MLX), con torre de vision en bf16 |
+| Parametros totales | 35B (modelo base); 8.431.654.256 en safetensors del repo cuantizado |
+| Parametros activos | A3B (aproximadamente 3B activos, segun nomenclatura del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | VQ 5.4 bpw (expertos con d=2, K=1024, codebooks fp16; no-expertos en 8-bit) |
-| Idiomas soportados | ingles (declarado) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (MLX), incluye runtime VQ en model.py |
+| Tipos de cuantizacion | Vector quantization (VQ) a 5,4 bits por peso, con codebooks; cabezal MTP a 6 bits, grupo 32 |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), con `model.py` empaquetado y sidecar `mtp-head-q6.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-35B-A3B es un MoE con 35B parametros totales y 3B activos, que emplea una arquitectura de atencion hibrida heredada de la serie Qwen3.5. Esta combinacion permite un equilibrio entre capacidad y eficiencia computacional, activando solo una fraccion de los expertos por token. La cuantizacion VQ aplicada por TheDrainFlorist no modifica la arquitectura subyacente, sino que comprime los pesos de los expertos mediante k-means en el espacio de pesos, sin utilizar calibracion ni estadisticas de activaciones. Cada subvector de 2 pesos se codifica con un indice de 10 bits en un codebook de 1024 entradas, con una escala fp16 por fila de 64 pesos. Los tensores no expertos se cuantizan a 8 bits, y el router del MoE se mantiene en bf16, lo que introduce una asimetria no medida en el rendimiento.
+El modelo base Qwen3.6-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidades multimodales, ya que todas las builds de esta familia conservan la torre de vision en bf16. Esta release no reentrena el modelo: aplica cuantizacion vectorial sobre los pesos del release bf16, sustituyendo la cuantizacion afin escalar habitual por codebooks vectoriales, y empaqueta el kernel de inferencia correspondiente en `model.py`. Se distribuye ademas un cabezal de prediccion multi-token (MTP) de 0,70 GiB, correspondiente a la capa `mtp.*` del release bf16, cuantizado a 6 bits con grupo 32.
 
-El entrenamiento del modelo base no se detalla en la informacion disponible, pero se sabe que Qwen3.6-35B-A3B esta optimizado para tareas de codificacion agente, con soporte para razonamiento multi-paso y uso de herramientas. La cuantizacion no requiere reentrenamiento, solo el ajuste de los codebooks mediante k-means no supervisado.
+El trabajo de validacion es inusualmente detallado para una cuantizacion: se reportan dos ajustes independientes de la misma receta (28,141 y 27,927 millinats), con una dispersion de 0,214 millinats que el autor identifica como el suelo de ruido entre ajustes. La evaluacion se realiza sobre logits cacheados del teacher (top-64) en 12288 tokens y tres corpus (prosa, codigo publico y literario), con una pasada en streaming validada contra un forward completo del modelo. Las actualizaciones de runtime de septiembre de 2026 incluyen kernels de expertos MoE con cargas de codebook en uint32, un kernel de codebook en dispositivo para geometrias de codebook grande (hasta 1,46x en prefill), una relajacion de subvectores irregulares (hasta 1,34x) y una memoizacion de routing (aproximadamente 2%), con equivalencia bit a bit o a 1 ULP en la salida.
 
 ## Capacidades
 
-- Generacion de texto y conversacion: el modelo base es capaz de mantener dialogos multi-turno y generar respuestas coherentes.
-- Razonamiento y resolucion de problemas: al ser un modelo de la familia Qwen3.6, se espera un buen rendimiento en tareas de logica y matematicas, aunque no hay benchmarks especificos para esta cuantizacion.
-- Generacion de codigo: el modelo base esta especialmente orientado a codificacion agente, por lo que puede escribir, revisar y depurar codigo en multiples lenguajes.
-- Soporte de tool calling y agentes: el modelo base incluye capacidades de llamada a funciones y ejecucion de tareas agente, aunque no se ha verificado su funcionamiento en esta version cuantizada.
-- Multilingue: la model card declara solo ingles, aunque el modelo base de Qwen suele soportar mas idiomas; esta cuantizacion no lo especifica.
-- Ejecucion en Apple Silicon: gracias a la cuantizacion VQ y al runtime MLX integrado, el modelo puede ejecutarse en Mac con 32 GB de RAM sin parches adicionales.
+- Generacion de texto conversacional y continuacion de texto, con pipeline declarado `text-generation`.
+- Capacidades multimodales heredadas del modelo base, con torre de vision en bf16 incluida en el checkpoint.
+- Razonamiento multi-paso y decodificacion especulativa mediante el cabezal MTP incluido, que acelera la generacion al proponer varios tokens por paso.
+- Ejecucion nativa en Apple Silicon a traves de MLX, con `mlx-lm` y `mlx_vlm`.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: la model card declara unicamente `en`; no se documentan otros idiomas.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programacion local: un desarrollador puede ejecutar este modelo en su Mac para obtener sugerencias de codigo, explicaciones y refactorizaciones sin depender de servicios en la nube. Su tamano reducido (22.2 GiB) permite cargarlo en memoria en equipos con 32 GB.
-- Generacion de documentacion tecnica: el modelo puede redactar comentarios, docstrings y documentacion de API a partir de fragmentos de codigo, aprovechando su capacidad de comprension contextual.
-- Chatbot de soporte tecnico: al ser un modelo conversacional, puede integrarse en aplicaciones de atencion al cliente para responder consultas frecuentes sobre productos o servicios, con la ventaja de ejecutarse en local para preservar la privacidad.
-- Prototipado rapido de agentes: dado que el modelo base soporta tool calling, se puede utilizar para construir prototipos de agentes que interactuen con APIs o ejecuten comandos, aunque se recomienda verificar el comportamiento en esta cuantizacion.
-- Educacion y formacion en programacion: el modelo puede actuar como tutor virtual, explicando conceptos de programacion y resolviendo ejercicios paso a paso, gracias a su capacidad de razonamiento.
-- Procesamiento de texto en entornos sin GPU: en equipos con Apple Silicon, este modelo permite tareas de resumen, extraccion de informacion o generacion de contenido sin necesidad de hardware especializado.
+- Inferencia local en Mac con memoria unificada alta: el build ocupa 22,2 GiB, de modo que un Mac Studio o un MacBook Pro con 32 GB o mas puede cargarlo en MLX sin cuantizacion adicional, algo inviable con el release bf16 de 65,4 GiB.
+- Sustitucion de cuantizaciones de 4 bits en produccion local: con 92,22% de acuerdo top-1 y 28,1 millinats de KL frente al 85,61% y 78,6 millinats de la build de 4 bits, es la opcion preferible cuando se necesita fidelidad cercana a 8 bits pero no se dispone de 35 GiB de memoria.
+- Prototipado de asistentes conversacionales con entrada de imagenes: la torre de vision en bf16 permite describir capturas, diagramas o documentos escaneados sin cambiar de modelo.
+- Generacion asistida de codigo en local: el corpus de codigo es el que muestra mayor KL absoluto en todos los escalones (345,1 millinats en este build), por lo que conviene usarlo con revision humana y tests automatizados antes de integrar salida en un repositorio.
+- Aceleracion de generacion interactiva con MTP: en escenarios de un solo usuario, el cabezal MTP reduce el numero de pasos de decodificacion; el autor advierte que con MTP activo el servido es secuencial, por lo que no sirve para cargas concurrentes.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio publica la escalera completa de builds VQ sobre el mismo instrumento de KL, lo que lo convierte en un banco de pruebas util para investigar cuantizacion vectorial frente a afin.
+- Experimentacion docente o de investigacion en hardware de consumo Apple: al no requerir GPU NVIDIA ni parches de runtime, reduce la barrera de entrada para estudiar modelos MoE multimodales de 35B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K, etc.) para esta cuantizacion. La model card proporciona metricas de fidelidad frente al modelo bf16, medidas sobre un corpus de referencia con ventanas de 2048 tokens:
+Divergencia KL respecto al teacher bf16 de la propia familia (top-64 cacheado, 12288 tokens, tres corpus; millinats por token, menor es mejor):
+
+| Build | GiB | Prosa | Codigo | Literario | Media | Top-1 |
+|---|---|---|---|---|---|---|
+| VQ-3.4bpw | 13,8 | 73,3 | 520,2 | 207,5 | 267,0 | 89,4% |
+| VQ-3.8bpw | 15,7 | 44,5 | 423,6 | 101,4 | 189,8 | 91,4% |
+| VQ-4.6bpw | 18,7 | 33,7 | 409,2 | 58,3 | 167,1 | 92,7% |
+| VQ-5.4bpw (este) | 22,2 | 21,6 | 345,1 | 33,5 | 133,4 | 94,0% |
+
+Comparativa con cuantizaciones afines (corpus de arbitraje, ventanas de 2048 tokens, `mlx-lm` sin modificar):
 
 | Build | Tamano | KL a bf16 (mnats/tok) | Acuerdo top-1 |
 |---|---|---|---|
-| bf16 | 65.4 GiB | 0 | 100% |
-| mlx-community 8-bit | 35.1 GiB | 7.4 | 96.18% |
-| **Este modelo (VQ 5.4bpw)** | **22.2 GiB** | **28.1** | **92.22%** |
-| mlx-community 4-bit | 19.0 GiB | 78.6 | 85.61% |
+| bf16 | 65,4 GiB | 0 | 100% |
+| mlx-community 8-bit | 35,1 GiB | 7,4 | 96,18% |
+| Este modelo (VQ-5.4bpw) | 22,2 GiB | 28,1 | 92,22% |
+| mlx-community 4-bit | 19,0 GiB | 78,6 | 85,61% |
 
-Estos datos indican que esta cuantizacion se acerca mas al 8-bit que al 4-bit en terminos de fidelidad, con una mejora de 1.4 veces sobre la linea interpolada entre 4-bit y 6-bit. No se midieron perplexity ni throughput en este artefacto.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor advierte explicitamente de que la perplejidad no es monotona en calidad en esta familia y que la clasificacion debe hacerse por KL.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 22.2 GiB, por lo que se recomienda al menos 32 GB de memoria unificada en Apple Silicon. La model card indica que es comodo en una maquina de 32 GB.
-- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No se menciona soporte para GPUs NVIDIA o AMD.
-- Compatibilidad con hardware de consumo: si, en Mac con 32 GB de RAM o superior. No se recomienda para equipos con menos memoria.
-- Opciones de despliegue: se utiliza con `mlx-lm` (pip install mlx-lm) y el comando `python -m mlx_lm generate`. Tambien se puede integrar en proyectos que usen la libreria MLX. Para despliegue en clusteres exo, se requiere un parche especifico para replicar codebooks (PR #2268).
-- Latencia y throughput: no medidos en este artefacto. La model card no proporciona datos de velocidad de decodificacion.
+- VRAM o memoria unificada estimada: 22,2 GiB para los pesos, mas overhead de contexto y activaciones; en la practica se recomienda un minimo de 32 GB de memoria unificada.
+- Hardware objetivo: Apple Silicon (M1 Pro/Max/Ultra en adelante); el runtime es MLX y no se distribuyen pesos GGUF ni safetensors para CUDA.
+- GPU NVIDIA: no soportado por esta build; para A100, H100 o RTX 4090 habria que recurrir al modelo base o a otras cuantizaciones.
+- Cabe en GPU de consumo Apple: si, en configuraciones con 32 GB o mas de memoria unificada; en Mac de 16 GB no es viable.
+- Opciones de despliegue: `mlx-lm` y `mlx_vlm` con el `model.py` empaquetado; servido mediante Knurlogic segun la model card; la ruta anterior con exo y `--mtp` queda explicitamente obsoleta en la revision de octubre de 2026.
+- Latencia y throughput: no disponibles como cifras absolutas; se documentan mejoras relativas de prefill de hasta 1,46x y 1,34x en las geometrias afectadas por los nuevos kernels, sin que el autor reclame una aceleracion general del lineup.
 
 ## Comparativa con modelos similares
 
-La siguiente tabla compara esta cuantizacion con otras versiones del mismo modelo base y con cuantizaciones alternativas de la comunidad:
+| Modelo | Parametros | Contexto | Tamano en disco | KL / calidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.6-35B-A3B-VQ-5.4bpw | 35B (3B activos) | no disponible | 22,2 GiB (MLX) | 28,1 mnats, 92,22% top-1 | Apache 2.0 | Hugging Face, MLX |
+| Qwen3.6-35B-A3B mlx-community 8-bit | 35B (3B activos) | no disponible | 35,1 GiB (MLX) | 7,4 mnats, 96,18% top-1 | Apache 2.0 | Hugging Face, MLX |
+| Qwen3.6-35B-A3B mlx-community 4-bit | 35B (3B activos) | no disponible | 19,0 GiB (MLX) | 78,6 mnats, 85,61% top-1 | Apache 2.0 | Hugging Face, MLX |
+| Qwen3.6-35B-A3B bf16 | 35B (3B activos) | no disponible | 65,4 GiB (MLX) | referencia, 100% top-1 | Apache 2.0 | Hugging Face, MLX |
 
-| Modelo | Tamano | Parametros | Contexto | Licencia | Fidelidad (KL) |
-|---|---|---|---|---|---|
-| Qwen3.6-35B-A3B (bf16) | 65.4 GiB | 35B totales, 3B activos | no disponible | Apache-2.0 | 0 |
-| mlx-community 8-bit | 35.1 GiB | 35B totales, 3B activos | no disponible | Apache-2.0 | 7.4 |
-| **Este modelo (VQ 5.4bpw)** | **22.2 GiB** | **35B totales, 3B activos** | **no disponible** | **Apache-2.0** | **28.1** |
-| mlx-community 4-bit | 19.0 GiB | 35B totales, 3B activos | no disponible | Apache-2.0 | 78.6 |
-| TheDrainFlorist VQ 4.6bpw | no disponible | 35B totales, 3B activos | no disponible | Apache-2.0 | no disponible |
-| TheDrainFlorist VQ 3.4bpw | no disponible | 35B totales, 3B activos | no disponible | Apache-2.0 | no disponible |
-
-No se dispone de datos de rendimiento en tareas para ninguna de estas versiones, solo metricas de fidelidad. El modelo base Qwen3.6-35B-A3B es el punto de referencia, y esta cuantizacion ofrece un equilibrio entre tamano y calidad.
+Las tres alternativas comparten arquitectura y modelo base, por lo que la comparacion se reduce a la relacion entre huella de memoria y fidelidad. Frente a la build de 4 bits, este modelo ocupa 3,2 GiB mas y reduce el KL en un factor de 2,8; frente a la de 8 bits, ahorra 12,9 GiB a cambio de multiplicar el KL por 3,8.
 
 ## Limitaciones y advertencias
 
-- No es una cuantizacion sin perdidas: la divergencia KL de 28.1 millinats indica una degradacion medible respecto al bf16, aunque menor que la del 4-bit.
-- No se han medido perplexity, throughput ni resultados en benchmarks de tareas para este artefacto concreto. Las cifras de rendimiento en codificacion o razonamiento del modelo base no estan verificadas en esta version.
-- El router del MoE se mantiene en bf16, lo que introduce una asimetria no cuantificada. Aunque el impacto en bytes es minimo, el router alimenta un argmax sobre expertos, por lo que el efecto podria ser mayor de lo esperado.
-- La model card declara solo ingles como idioma soportado. Aunque el modelo base puede manejar otros idiomas, no hay garantia de calidad en esta cuantizacion.
-- Para despliegue en clusteres exo, es necesario aplicar el PR #2268 o usar la imagen `noahzelezny/exo:vq-codebook-replicate`, ya que el tensor parallelism estandar de exo corta los codebooks y el runtime falla de forma controlada.
-- No se ha evaluado el comportamiento en produccion (latencia, estabilidad, consumo de memoria en largas sesiones). Se recomienda realizar pruebas exhaustivas antes de usarlo en entornos criticos.
+- Solo declara soporte de ingles (`en`); el rendimiento en castellano no esta documentado y no deberia asumirse.
+- La longitud de contexto no se especifica en la informacion disponible; conviene consultar la model card del modelo base antes de disenar flujos con ventanas largas.
+- El corpus de codigo presenta la mayor divergencia en todos los escalones (345,1 millinats en este build), por lo que la generacion de codigo es el area mas degradada respecto a bf16.
+- Riesgo de alucinacion inherente al modelo base; la cuantizacion anade una degradacion medible de 5,8 puntos de acuerdo top-1 respecto a bf16, con el consiguiente aumento de salidas divergentes.
+- El autor advierte de que la perplejidad no es una metrica fiable en esta familia y que modelos mas danados pueden puntuar mejor en muestras finitas; cualquier evaluacion propia deberia usar KL contra logits del teacher o tareas aguas abajo.
+- Con decodificacion especulativa MTP activada, el servido es secuencial: no es apto para cargas concurrentes ni para multiples agentes en paralelo.
+- Dependencia de un `model.py` empaquetado en el repositorio: actualizar `mlx-lm` por encima de la version validada puede romper la compatibilidad, y la revision concreta debe fijarse por hash de commit.
+- Solo 55 descargas y 0 likes en el momento de la consulta: es un artefacto de un autor individual, sin el respaldo de un equipo de mantenimiento, lo que implica riesgo de abandono.
+- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3.6-35B-A3B, que conviene verificar por separado.
+- El numero de parametros reportado en safetensors (8.431.654.256) no coincide con la nomenclatura 35B del modelo base; es un reflejo del almacenamiento cuantizado y no debe usarse para estimar requisitos de computo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheDrainFlorist/Qwen3.6-35B-A3B-VQ-5.4bpw
-- Modelo base Qwen3.6-35B-A3B: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Blog oficial de Qwen sobre Qwen3.6-35B-A3B: https://qwen.ai/blog?id=qwen3.6-35b-a3b
-- Guia de Qwen 3.6 (insiderllm): https://insiderllm.com/guides/qwen-3-6-local-ai-guide/
-- Repositorio exo: https://github.com/exo-explore/exo
-- PR #2268 de exo: https://github.com/exo-explore/exo/pull/2268
-- Rama de exo con replicacion de codebooks: https://github.com/noahzelezny/exo/tree/vq-codebook-replicate
+- Repositorio Hugging Face: https://huggingface.co/TheDrainFlorist/Qwen3.6-35B-A3B-VQ-5.4bpw
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Runtime de servido Knurlogic: https://github.com/noahzelezny/Knurlogic
+- Fork de exo con soporte MTP (ruta obsoleta segun la model card): https://github.com/noahzelezny/exo

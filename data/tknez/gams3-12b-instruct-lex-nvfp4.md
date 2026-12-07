@@ -2,51 +2,48 @@
 
 ## Resumen
 
-GaMS3-12B-Instruct-Lex-NVFP4 es una versión cuantizada del modelo cjvt/GaMS3-12B-Instruct-Lex, un modelo de lenguaje de tipo Gemma 3 (arquitectura `Gemma3ForCausalLM`) con 12.772.912.896 parámetros totales. El autor de la cuantización es el usuario de Hugging Face tknez, mientras que el modelo original procede del proyecto GaMS3 del instituto esloveno CJVT. El modelo está especializado en esloveno e inglés y orientado a generación de texto conversacional.
+GaMS3-12B-Instruct-Lex-NVFP4 es una versión cuantizada del modelo cjvt/GaMS3-12B-Instruct-Lex, un modelo de lenguaje de la familia Gemma 3 (arquitectura Gemma3ForCausalLM) afinado por el grupo CJVT (Centro de Tecnologías del Lenguaje del Instituto Jožef Stefan) para el esloveno y el inglés. El autor de esta variante, tknez, aplica una cuantización NVFP4 calibrada con llm-compressor para reducir el peso del modelo a aproximadamente 9,39 GB frente a los ~20 GB en precisión original.
 
-La aportación principal de esta ficha es la cuantización a formato NVFP4 (pesos de 4 bits con formato E2M1, block_size de 16 y escalado por bloque en FP8 E4M3), realizada con NVIDIA ModelOpt. Esto reduce el tamaño del modelo de aproximadamente 25,5 GB en BF16 a unos 9,39 GB, lo que supone una compresión de unas 3,5 veces. El resultado es un modelo pensado para inferencia de baja latencia y alta eficiencia en GPUs con arquitectura NVIDIA Blackwell (B200 y posteriores).
+La cuantización NVFP4 (W4A4, formato FP4 E2M1 con escalas globales de activación calibradas y group_size=16) es especialmente relevante porque permite servir un modelo de 12B con pesos de 4 bits y activaciones de 4 bits, reduciendo de forma drástica los requisitos de memoria frente a BF16 o FP8. El modelo conserva las capacidades conversacionales e instructivas del modelo base, con soporte nativo para esloveno e inglés.
 
-Es relevante ahora porque permite desplegar un modelo de 12B en hardware de gama alta con requisitos de memoria muy reducidos, manteniendo compatibilidad con vLLM y TensorRT-LLM. No obstante, la cuantización FP4 limita su ejecución a GPUs Blackwell, por lo que no es utilizable en generaciones anteriores como Ampere o Hopper.
+Aunque la ficha del modelo indica "12B" en el nombre, el recuento real de parámetros en safetensors es de 8.066.118.048 (~8,07 mil millones), lo que conviene tener en cuenta al planificar el despliegue. La licencia es Gemma, con las restricciones de uso que ello implica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Gemma3ForCausalLM (transformer decoder-only) |
-| Parametros totales | 12.772.912.896 |
+| Parametros totales | 8.066.118.048 (segun safetensors); el nombre comercial indica 12B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de servicio usa `--max-model-len 16384`) |
-| Tipos de cuantizacion | NVFP4 (W4A4, FP4 E2M1, block_size=16, escalado por bloque FP8 E4M3) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de servicio usa --max-model-len 16384 |
+| Tipos de cuantizacion | NVFP4 (W4A4, FP4 E2M1, nvfp4-pack-quantized, group_size=16, lm_head excluido) |
 | Idiomas soportados | esloveno (sl), ingles (en) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (cuantizados NVFP4) |
+| Licencia | gemma |
+| Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only de la familia Gemma 3, identificado en la model card con la clase `Gemma3ForCausalLM`. Sobre esa base, el autor aplica una cuantización post-entrenamiento con NVIDIA ModelOpt al formato NVFP4: pesos de 4 bits en formato FP4 E2M1 agrupados en bloques de 16 elementos, con un factor de escala por bloque en FP8 E4M3. Esta combinación de pesos y activaciones de 4 bits (W4A4) es la que permite la compresión de ~25,5 GB a ~9,39 GB.
+El modelo base es un transformer decoder-only de la familia Gemma 3 (Gemma3ForCausalLM), afinado por CJVT para tareas instructivas y conversacionales en esloveno e inglés. Esta variante no modifica la arquitectura: aplica una cuantización post-entrenamiento con llm-compressor usando el esquema compressed-tensors nvfp4-pack-quantized, con cuantización de pesos y activaciones a 4 bits (W4A4) en formato FP4 E2M1, escalas globales de activación calibradas y tamaño de grupo 16. La capa lm_head se mantiene sin cuantizar.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo original empleó RLHF, DPO u otras técnicas de alineación. Tampoco se detallan innovaciones arquitectónicas adicionales más allá de las propias de Gemma 3. La model card solo documenta el proceso de cuantización y el despliegue con vLLM, sin entrar en detalles del entrenamiento del modelo base.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset de afinado ni si se emplearon técnicas de RLHF o DPO en el modelo base. La innovación principal de esta ficha es la propia cuantización NVFP4 calibrada, orientada a reducir el coste de memoria y habilitar el despliegue en GPUs con soporte de FP4 (por ejemplo, arquitecturas Blackwell) mediante vLLM.
 
 ## Capacidades
 
-- Generación de texto conversacional en esloveno e inglés.
-- Instrucciones y diálogo multi-turno (el nombre "Instruct" del modelo base sugiere ajuste por instrucciones, aunque no se detalla el método).
-- Razonamiento y generación de texto general, heredado del modelo Gemma 3 base.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües limitadas a los idiomas declarados (sl, en).
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
-- Inferencia eficiente en GPUs Blackwell gracias al formato NVFP4.
+- Generación de texto conversacional e instructiva en esloveno e inglés.
+- Razonamiento y respuesta multi-turno (modelo etiquetado como conversational).
+- Generación de texto de propósito general (pipeline text-generation).
+- Soporte de despliegue en vLLM con el formato compressed-tensors NVFP4.
+- Capacidades multilingües limitadas a los idiomas declarados: esloveno e inglés.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistencia conversacional en esloveno: el modelo está especializado en esloveno e inglés, por lo que es adecuado para chatbots y asistentes dirigidos al mercado esloveno, donde la oferta de modelos abiertos es escasa.
-- Despliegue de bajo coste en GPUs Blackwell: gracias a su tamaño de ~9,39 GB en NVFP4, se puede servir con vLLM en una sola GPU Blackwell con requisitos de memoria muy inferiores a los del modelo en BF16.
-- Generación de contenido en esloveno: redacción de textos, resúmenes y respuestas para aplicaciones editoriales o administrativas en esloveno.
-- Traducción asistida esloveno-inglés: al cubrir ambos idiomas, puede emplearse en pipelines de traducción o posedición dentro de flujos de trabajo bilingües.
-- Prototipado rápido de aplicaciones LLM: el formato NVFP4 y la compatibilidad con vLLM y TensorRT-LLM facilitan el despliegue en entornos de experimentación con GPUs Blackwell.
-- Investigación en cuantización: sirve como referencia para estudiar el impacto de NVFP4 en la calidad de un modelo de 12B, comparándolo con su versión BF16.
-- Inferencia de baja latencia: el formato FP4 reduce el ancho de banda de memoria, lo que resulta útil en servicios que requieren tiempos de respuesta ajustados.
+- Asistencia conversacional en esloveno: el modelo puede gestionar diálogos multi-turno en esloveno gracias a su afinado específico por CJVT, adecuado para asistentes de atención al usuario en ese idioma.
+- Despliegue con memoria reducida: al ocupar ~9,39 GB en NVFP4, permite servir un modelo instructivo de ~8B en GPUs con menos VRAM que la versión BF16, útil en entornos con presupuesto de memoria ajustado.
+- Procesamiento de documentación bilingüe esloveno-inglés: traducción asistida y resumen de textos en ambos idiomas en pipelines de back-office.
+- Generación de contenido en esloveno: redacción de borradores, correos y textos corporativos con un modelo entrenado para ese idioma en lugar de uno multilingüe genérico.
+- Prototipado e investigación: evaluación de técnicas de cuantización NVFP4 en cargas de trabajo conversacionales reales con vLLM.
+- Servicio de inferencia de bajo coste: integración en vLLM con `--max-model-len 16384` para aplicaciones que requieran contexto moderado y throughput alto en hardware con soporte FP4.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 9,39 GB solo para los pesos en NVFP4; hay que añadir la memoria para el contexto KV y los buffers de ejecución.
-- GPU recomendadas: NVIDIA Blackwell (B200 y posteriores), única arquitectura compatible con NVFP4 según la model card.
-- No cabe en GPUs consumer de generaciones anteriores (Ampere, Hopper) ni en GPUs sin soporte FP4; la model card no menciona compatibilidad con RTX 50xx.
-- Opciones de despliegue: vLLM (`vllm serve tknez/GaMS3-12B-Instruct-Lex-NVFP4 --dtype bfloat16 --max-model-len 16384`) y TensorRT-LLM.
+- VRAM estimada para inferencia: el repositorio ocupa ~9,39 GB en NVFP4, por lo que se necesita al menos esa cantidad de memoria para los pesos, más overhead de activaciones y caché KV.
+- GPU recomendadas: GPUs con soporte nativo de FP4 (arquitecturas Blackwell, como B200) para aprovechar el formato NVFP4; el ejemplo oficial usa vLLM.
+- Cabe en GPU consumer: no confirmado; dependería del soporte de NVFP4 en la GPU concreta. No se dispone de datos verificados para RTX 4090 u otras consumer.
+- Opciones de despliegue: vLLM (soporte documentado en la model card con `vllm serve ... --dtype bfloat16 --max-model-len 16384`). No se documenta soporte para llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GaMS3-12B-Instruct-Lex-NVFP4 | 12,77B | no disponible (ejemplo a 16K) | NVFP4 | gemma | GPU Blackwell |
-| cjvt/GaMS3-12B-Instruct-Lex (base) | 12,77B | no disponible | BF16 | gemma | GPU genericas |
-| Gemma 3 12B (referencia de familia) | ~12B | no disponible | BF16, int8, etc. | gemma | GPU genericas |
+| GaMS3-12B-Instruct-Lex-NVFP4 (este) | ~8,07B (segun safetensors) | no disponible (ejemplo con 16384) | NVFP4 W4A4 | gemma | Hugging Face, vLLM |
+| cjvt/GaMS3-12B-Instruct-Lex (base) | no disponible | no disponible | BF16 (presumiblemente) | gemma | Hugging Face |
+| Gemma 3 (familia original) | no disponible en esta informacion | no disponible | multiples | gemma | Hugging Face |
 
-La comparativa se limita al modelo base y a la familia Gemma 3, ya que no se dispone de datos de rendimiento ni de otros modelos cuantizados en NVFP4 con los que contrastar. El principal diferencial frente al modelo base es el tamaño (~9,39 GB frente a ~25,5 GB) y la necesidad de hardware Blackwell.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información proporcionada; al heredar el comportamiento de Gemma 3, es previsible que arrastre sesgos del modelo base.
-- Riesgo de alucinación: no cuantificado; la cuantización a 4 bits puede degradar la fidelidad respecto al modelo en BF16.
-- Limitaciones de idioma: solo se declaran esloveno e inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Restricciones de licencia: la licencia "gemma" (Gemma Terms of Use) impone condiciones de uso comercial y de redistribución que deben revisarse antes de un despliegue en producción.
-- Compatibilidad de hardware: NVFP4 requiere GPUs Blackwell; no es ejecutable en Ampere, Hopper ni en GPUs consumer sin soporte FP4.
-- Longitud de contexto: no documentada; el ejemplo de servicio con `--max-model-len 16384` sugiere un límite práctico de 16K, pero no se confirma el máximo del modelo.
-- Escasa adopción: 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria conocida.
-- No hay información sobre tool calling ni capacidades de agente, lo que limita su uso en pipelines automatizados complejos.
+- La cuantización NVFP4 W4A4 puede degradar la calidad respecto al modelo base en BF16; no se aportan métricas de degradación en la model card.
+- Idiomas soportados limitados a esloveno e inglés; el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
+- Licencia Gemma: el uso comercial está sujeto a los términos de la licencia Gemma de Google, que impone restricciones y obligaciones adicionales.
+- El soporte de NVFP4 depende del hardware y de la versión de vLLM; no se garantiza funcionamiento en GPUs sin soporte FP4.
+- El nombre del modelo indica 12B pero el recuento real de parámetros es de ~8,07B; conviene verificar requisitos de memoria con el dato real.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tknez/GaMS3-12B-Instruct-Lex-NVFP4
 - Modelo base: https://huggingface.co/cjvt/GaMS3-12B-Instruct-Lex
-- NVIDIA ModelOpt: no disponible en la información proporcionada
-- vLLM: no disponible en la información proporcionada
-- TensorRT-LLM: no disponible en la información proporcionada

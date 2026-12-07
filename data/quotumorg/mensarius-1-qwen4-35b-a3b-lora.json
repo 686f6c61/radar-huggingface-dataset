@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "quotumorg/Mensarius-1-Qwen4-35B-A3B-LoRA",
+  "slug": "quotumorg-mensarius-1-qwen4-35b-a3b-lora",
+  "author": "quotumorg",
+  "url": "https://huggingface.co/quotumorg/Mensarius-1-Qwen4-35B-A3B-LoRA",
+  "created_at": "2026-12-07T12:38:47.000Z",
+  "updated_at": "2026-12-07T15:46:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "lora",
+    "qlora",
+    "onchain",
+    "rag",
+    "citations",
+    "grounding",
+    "text-generation",
+    "en",
+    "ru",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 61356672,
+  "parameters_human": "61.4M",
+  "storage_bytes": 564389910,
+  "storage_human": "564 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "grounded answers from a source pack",
+      "dataset": "mensarius held-out test (60 items, unseen addresses)",
+      "metric": "checker pass rate (llama.cpp, LoRA in GGUF on Qwen 4 35B A3B, temperature 0)",
+      "value": 93.3
+    }
+  ],
+  "sources": []
+}

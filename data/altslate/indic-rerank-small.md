@@ -2,99 +2,103 @@
 
 ## Resumen
 
-indic-rerank-small es un modelo de reranking (cross-encoder) de 140 millones de parámetros desarrollado por altslate, especializado en búsqueda en lenguas indias. Su particularidad es que acepta consultas escritas en alfabeto latino (romanizadas, del estilo "bharat mein kitne rajya hain") contra pasajes en escritura nativa, algo que los rerankers multilingües convencionales no resuelven bien. Se construye mediante destilación de BAAI/bge-reranker-v2-m3 (568M) sobre el encoder jhu-clsp/mmBERT-small.
+indic-rerank-small es un modelo de reranking (cross-encoder) de 140 millones de parametros desarrollado por altslate, disenado especificamente para busqueda en lenguas indias. Su particularidad principal es que maneja consultas escritas en alfabeto latino (romanizado, estilo hinglish) contra pasajes en escritura nativa, algo que los rerankers multilingues convencionales no resuelven bien. Se obtiene por destilacion de BAAI/bge-reranker-v2-m3 (568M) sobre la arquitectura jhu-clsp/mmBERT-small, lo que reduce el coste de inferencia a menos de la cuarta parte de parametros.
 
-El modelo está entrenado y evaluado en hindi, bengalí y telugu, las lenguas indias presentes en MIRACL, además de mantener un rendimiento aceptable en inglés. Recibe pares (consulta, pasaje) procedentes de un retriever de primera etapa (BM25 o un modelo de embeddings como altslate/indic-embed-small) y devuelve una puntuación de relevancia por par, lo que permite reordenar los candidatos antes de presentarlos al usuario.
+El modelo resuelve la segunda etapa de un pipeline de recuperacion de informacion: recibe una consulta y un conjunto de pasajes candidatos de un retriever de primera fase (BM25 o un modelo de embeddings como altslate/indic-embed-small) y devuelve una puntuacion de relevancia por par. Esta entrenado y evaluado en hindi, bengali y telugu (las lenguas indias presentes en MIRACL) ademas de ingles, con una ventana de 384 tokens por par consulta-pasaje.
 
-Es relevante para desarrolladores que construyen buscadores o sistemas RAG sobre corpus en lenguas indias donde los usuarios escriben con teclado latino (hinglish, transliteración informal). El modelo se distribuye con licencia Apache 2.0, pesos safetensors y exportaciones ONNX fp32 y fp16 para su uso en el navegador con transformers.js.
+La version v2, publicada el 26 de noviembre de 2026, incorpora datos de entrenamiento en ingles y mejora tanto el rendimiento en ingles (nDCG@10 de 0,645 a 0,693) como ligeramente en las tres lenguas indias. Es relevante ahora porque cubre un hueco practico en busqueda para el mercado indio, donde las consultas se teclean frecuentemente en caracteres latinos aunque el corpus este en escritura devanagari, bengali o telugu.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-small) como cross-encoder de clasificación por pares |
+| Arquitectura | Transformer encoder (ModernBERT, mmBERT-small) como cross-encoder de clasificacion de pares |
 | Parametros totales | 140.641.921 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 384 tokens por par (truncación `only_second`, `max_length=384`) |
-| Tipos de cuantizacion | fp32 y fp16 en ONNX; sin int8 (el autor descartó int8 por pérdida de calidad) |
-| Idiomas soportados | hi, bn, te, en |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 384 tokens por par (truncacion solo en el pasaje) |
+| Tipos de cuantizacion | fp32 y fp16 en ONNX; no hay int8 (la cuantizacion dinamica degradaba demasiado el rendimiento romanizado) |
+| Idiomas soportados | hindi (hi), bengali (bn), telugu (te), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (`onnx/model.onnx` fp32 563 MB, `onnx/model_fp16.onnx` 282 MB) |
+| Formato de pesos | safetensors (PyTorch), ONNX (fp32 y fp16), compatible con transformers.js |
+| Modelo base | jhu-clsp/mmBERT-small |
+| Funcion de salida | logits con sigmoide aplicado (rango 0-1) |
+| Libreria | sentence-transformers (probado con 5.1.2 y 6.3.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en jhu-clsp/mmBERT-small, un encoder ModernBERT multilingüe de aproximadamente 140M de parámetros. Cada par (consulta, pasaje) se codifica conjuntamente con el tokenizador aplicando truncación solo al segundo segmento y una longitud máxima de 384 tokens; la salida de clasificación se pasa por una sigmoide para obtener una puntuación entre 0 y 1. La cabeza de clasificación produce un único logit de relevancia por par (`logits[:, 0]`).
+Se trata de un cross-encoder basado en mmBERT-small, un encoder tipo ModernBERT de 140M de parametros. El modelo recibe pares (consulta, pasaje) concatenados y produce un unico logit de relevancia por par, al que se aplica una sigmoide para obtener una puntuacion entre 0 y 1. La tokenizacion usa `truncation="only_second"` con `max_length=384`, de modo que la consulta nunca se trunca y el recorte afecta solo al pasaje.
 
-El entrenamiento consiste en una destilación de BAAI/bge-reranker-v2-m3 (568M) hacia mmBERT-small. El profesor no maneja consultas romanizadas (según el autor, en su prueba no reordena mejor que dejar los candidatos en su orden original), por lo que el modelo se entrenó para asignar a una consulta romanizada las puntuaciones que el profesor asigna a la consulta en escritura nativa. Los datos de entrenamiento son pasajes de Wikipedia y consultas romanizadas mediante un romanizador basado en diccionario y reglas; no se usaron consultas romanizadas escritas por personas. Todos los pares de entrenamiento son del mismo idioma.
+El entrenamiento es una destilacion de BAAI/bge-reranker-v2-m3 (568M) sobre la arquitectura pequena. El profesor no sabe manejar consultas romanizadas, por lo que el proceso de destilacion ensena explicitamente al alumno a asignar a una consulta romanizada las mismas puntuaciones que el profesor daria a la consulta en escritura nativa. Los datos de entrenamiento son pares del mismo idioma (consulta y pasaje en la misma lengua), y las consultas romanizadas se generan con un romanizador basado en diccionario y reglas. La version v2 anade datos en ingles. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion completa del dataset, ni si se empleo RLHF o DPO (no aplicable en un reranker).
 
 ## Capacidades
 
-- Reranking de pares (consulta, pasaje) con puntuación de relevancia en el rango 0–1 tras aplicar sigmoide.
-- Manejo de consultas en alfabeto latino (romanizadas, hinglish) contra pasajes en escritura nativa del mismo idioma.
-- Soporte de hindi, bengalí y telugu como lenguas principales, con rendimiento aceptable en inglés.
-- Integración con sentence-transformers (`CrossEncoder`, método `rank`).
-- Exportación ONNX para ejecución en navegador o Node mediante transformers.js.
-- Compatibilidad con text-embeddings-inference y endpoints según los tags del repositorio.
-- No dispone de tool calling, capacidades de agente, visión ni audio: es un modelo de clasificación de pares, no generativo.
+- Reranking de pasajes para busqueda: asigna una puntuacion de relevancia (0-1) a cada par consulta-pasaje.
+- Manejo de consultas romanizadas: acepta consultas en alfabeto latino (hinglish, transliteracion) contra pasajes en escritura nativa del mismo idioma.
+- Multilingue en cuatro lenguas: hindi, bengali, telugu e ingles.
+- Integracion con sentence-transformers mediante `CrossEncoder` y el metodo `rank`.
+- Inferencia en navegador y Node.js via transformers.js y ONNX (fp32 y fp16).
+- Compatible con Text Embeddings Inference (TEI) y endpoints de Hugging Face (tag `endpoints_compatible`).
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento: es un clasificador de pares puro.
 
 ## Casos de uso
 
-- Búsqueda web o documental en hindi, bengalí y telugu: se recuperan candidatos con BM25 o un embedder de primera etapa y se reordenan con el modelo; la ventana de 384 tokens es suficiente para pasajes de Wikipedia y fragmentos de documento.
-- Búsqueda con teclado latino (hinglish): usuarios que escriben "bharat mein kitne rajya hain" obtienen resultados relevantes sobre pasajes en devanagari, gracias al entrenamiento específico sobre consultas romanizadas.
-- RAG sobre corpus en lenguas indias: reordenar los fragmentos recuperados antes de pasarlos al generador reduce el ruido contextual; funciona bien con pasajes de tipo enciclopédico.
-- Búsqueda en el navegador sin backend: la exportación ONNX fp16 (282 MB) permite ejecutar el reranker del lado del cliente con transformers.js, útil para aplicaciones con requisitos de privacidad o sin infraestructura GPU.
-- Filtrado de duplicados o selección de contexto en pipelines de datos: puntuar pares consulta-pasaje para descartar candidatos irrelevantes antes de etapas costosas.
-- Evaluación y ajuste de retrievers de primera etapa: el modelo sirve como juez de relevancia para medir la calidad de un índice BM25 o de embeddings en lenguas indias.
-- Atención al cliente en India con consultas mixtas: reordenar artículos de ayuda cuando el usuario escribe en transliteración latina y la base de conocimiento está en escritura nativa.
+- Busqueda web en hindi con teclado latino: un usuario teclea "bharat mein kitne rajya hain" y el sistema recupera pasajes en devanagari; el reranker puntua la relevancia aunque la consulta no este en escritura nativa, algo que el profesor bge-reranker-v2-m3 no resuelve (0,560 frente a 0,772 en nDCG@10 romanizado).
+- Segunda fase de un pipeline RAG en lenguas indias: tras un retriever denso como indic-embed-small o BM25, el cross-encoder reordena los 50-100 candidatos antes de pasarlos al generador, mejorando la precision del contexto inyectado.
+- Atencion al cliente en India: consultas frecuentes escritas en hinglish contra una base de conocimiento en hindi o bengali; el modelo puntua respuestas candidatas y permite seleccionar la mas relevante para el agente o el bot.
+- Busqueda en comercio electronico: consultas transliteradas ("sasta mobile phone") contra catalogos en escritura nativa, reordenando los resultados del motor de busqueda interno.
+- Moderacion y clasificacion de pares consulta-documento: el modelo puede reutilizarse como clasificador binario de relevancia en tareas de curacion de datos o filtrado de FAQ.
+- Despliegue en el navegador: gracias al ONNX fp16 (282 MB) y transformers.js, se puede ejecutar reranking en cliente sin enviar consultas a un servidor, util para aplicaciones de privacidad.
+- Evaluacion de sistemas de recuperacion: como referencia para medir la calidad de un retriever de primera fase sobre MIRACL en hindi, bengali y telugu.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre mteb/MIRACLReranking con las consultas de dev (350 por idioma, 100 candidatos por consulta, etiquetas humanas), métrica nDCG@10. No se usaron consultas de dev en entrenamiento.
+Resultados sobre mteb/MIRACLReranking (consultas dev de MIRACL, 350 por idioma, 100 candidatos por consulta, metrica nDCG@10):
 
-| Modelo | Params | Nativas (hi / bn / te) | Romanizadas (hi / bn / te) | Inglés |
+| Modelo | Parametros | Nativo (hi / bn / te) | Romanizado (hi / bn / te) | Ingles |
 |---|---|---|---|---|
-| altslate/indic-rerank-small | 140M | 0.806 (0.693 / 0.811 / 0.914) | 0.756 (0.614 / 0.763 / 0.892) | 0.645 |
-| BAAI/bge-reranker-v2-m3 (profesor) | 568M | 0.857 (0.754 / 0.859 / 0.958) | 0.560 (0.483 / 0.503 / 0.695) | 0.746 |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | 118M | 0.774 (0.676 / 0.754 / 0.892) | 0.264 (0.175 / 0.189 / 0.429) | 0.680 |
-| Sin reranking (orden original) | – | 0.565 | 0.565 | 0.420 |
+| altslate/indic-rerank-small (v2) | 140M | 0,813 (0,696 / 0,819 / 0,924) | 0,772 (0,624 / 0,777 / 0,914) | 0,693 |
+| version anterior (v1) | 140M | 0,806 (0,693 / 0,811 / 0,914) | 0,756 (0,614 / 0,763 / 0,892) | 0,645 |
+| BAAI/bge-reranker-v2-m3 (profesor) | 568M | 0,857 (0,754 / 0,859 / 0,958) | 0,560 (0,483 / 0,503 / 0,695) | 0,746 |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | 118M | 0,774 (0,676 / 0,754 / 0,892) | 0,264 (0,175 / 0,189 / 0,429) | 0,680 |
+| sin reranking (orden original) | - | 0,565 | 0,565 | 0,420 |
 
-Las consultas romanizadas del test se generaron con el mismo romanizador por reglas y diccionario usado en entrenamiento (con otra semilla), lo que favorece al modelo; no hay consultas romanizadas escritas por humanos en la evaluación. En ONNX fp16, el nDCG@10 se mantiene dentro de ±0.015 respecto a PyTorch sobre 15 consultas de dev por idioma.
+Notas: las consultas romanizadas se generaron con el mismo romanizador usado en entrenamiento (semilla distinta), lo que favorece al modelo; no hay consultas romanizadas humanas para evaluar. En telugu la perdida por romanizacion es minima (0,914 frente a 0,924); en hindi es la mayor (0,624 frente a 0,696). En ingles queda ligeramente por encima de mMiniLM (0,693 frente a 0,680) y por debajo del profesor (0,746).
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 1 GB en fp32 para inferencia (140M parámetros); en fp16 aproximadamente 300 MB de pesos.
-- Cabe en cualquier GPU consumer, incluidas GTX 1650, RTX 3060, RTX 4090, y también en CPU para volúmenes moderados.
-- GPU recomendadas para producción de alto throughput: A100, H100 o L4 con vLLM/TEI; el modelo es pequeño y el cuello de botella suele ser el número de pares a puntuar, no la memoria.
-- Despliegue: sentence-transformers, transformers (`AutoModelForSequenceClassification`), ONNX Runtime, transformers.js en navegador o Node, y text-embeddings-inference según los tags del repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada. La puntuación requiere una pasada por cada par, por lo que el coste escala linealmente con el número de candidatos.
+- VRAM estimada: menos de 1 GB en fp16 para inferencia (140M parametros); en fp32, alrededor de 600 MB de pesos mas activaciones.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien funciona en CPU con latencia aceptable para lotes pequenos.
+- Cabe holgadamente en GPU consumer y en entornos con poca memoria; el ONNX fp16 de 282 MB permite ejecucion en navegador.
+- Opciones de despliegue: sentence-transformers, transformers (AutoModelForSequenceClassification), ONNX Runtime, transformers.js, Text Embeddings Inference (TEI) y endpoints de Hugging Face.
+- Throughput: no se han publicado cifras de latencia o throughput en la informacion disponible; para referencia, el tamano del modelo y la ventana de 384 tokens sugieren un coste por par muy inferior al del profesor de 568M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | Romanizado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Romanizado (hi) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| altslate/indic-rerank-small | 140M | 384 tokens | Sí (hi/bn/te) | Apache 2.0 | Hugging Face, ONNX |
-| BAAI/bge-reranker-v2-m3 | 568M | 8192 tokens (según modelo base) | No (0.560 en el test) | Apache 2.0 | Hugging Face |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | 118M | 384 tokens | Muy limitado (0.264) | Apache 2.0 | Hugging Face |
+| altslate/indic-rerank-small | 140M | 384 | 0,624 | Apache 2.0 | Hugging Face, ONNX, transformers.js |
+| BAAI/bge-reranker-v2-m3 | 568M | 8192 (tipico) | 0,483 | MIT (no confirmado en la informacion) | Hugging Face |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | 118M | 512 | 0,175 | Apache 2.0 (no confirmado en la informacion) | Hugging Face |
 
-Frente al profesor, indic-rerank-small pierde 0.051 puntos de nDCG@10 en consultas nativas pero gana 0.196 en romanizadas con una cuarta parte de los parámetros. Frente a mMiniLM, gana en nativas (0.806 vs 0.774) y de forma muy amplia en romanizadas. En inglés puro, tanto el profesor como mMiniLM superan a este modelo.
+El modelo destaca por su manejo del romanizado (0,624 en hindi frente a 0,483 del profesor y 0,175 de mMiniLM) y por su reducido tamano. Frente al profesor pierde entre 3 y 6 puntos de nDCG@10 en escritura nativa (0,813 frente a 0,857 global), pero gana mas de 20 puntos en consultas romanizadas. Frente a mMiniLM gana en todas las metricas reportadas con solo 22M de parametros mas.
 
 ## Limitaciones y advertencias
 
-- Consulta y pasaje deben estar en el mismo idioma; los pares entre idiomas puntúan cerca de cero aunque el pasaje sea una traducción exacta.
-- Solo se entrenó con consultas en hindi, bengalí y telugu; otras lenguas indias no están probadas y la calidad esperada es menor.
-- Por debajo del profesor en consultas en escritura nativa (0.806 frente a 0.857).
-- Los pasajes de entrenamiento son párrafos de Wikipedia; el texto conversacional o de búsqueda de producto no está probado.
-- Las consultas romanizadas se generaron por reglas y diccionario, no por personas; abreviaturas intensas o grafías inusuales están peor cubiertas.
-- En inglés no se entrenó y es inferior a alternativas específicas; para búsqueda solo en inglés conviene otro reranker.
-- El truncado a 384 tokens puede perder información en pasajes largos.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero las puntuaciones pueden ser poco calibradas fuera de la distribución de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas.
+- Consulta y pasaje deben estar en el mismo idioma: los pares entre lenguas distintas puntuan cerca de cero aunque el pasaje sea traduccion exacta de la respuesta. Para busqueda cross-lingue hay que usar los scores de un embedder multilingue como indic-embed-small.
+- La evaluacion en romanizado usa un romanizador automatico, no consultas humanas; el rendimiento real con transliteraciones humanas puede diferir.
+- En hindi la perdida por romanizacion es notable (0,624 frente a 0,696 nativo), por lo que conviene validar con datos propios.
+- Solo cubre hindi, bengali, telugu e ingles; no hay soporte declarado para otras lenguas indias (tamil, marathi, gujarati, etc.).
+- Ventana de 384 tokens por par: pasajes largos se truncan, lo que puede perder informacion relevante al final del documento.
+- No hay cuantizacion int8 disponible; la version dinamica degradaba el rendimiento romanizado en hindi de 0,694 a 0,546.
+- Riesgo de alucinacion no aplica directamente (no genera texto), pero si puede asignar puntuaciones altas a pasajes superficialmente similares; conviene calibrar el umbral de relevancia con datos propios.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero se recomienda verificar la licencia del modelo base mmBERT-small para cumplimiento completo.
+- El modelo se evaluo sobre MIRACL dev y se selecciono la mejor de dos versiones sobre ese conjunto, por lo que las cifras no son completamente limpias de sesgo de seleccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/indic-rerank-small
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Profesor de destilación: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Modelo de embeddings complementario: https://huggingface.co/altslate/indic-embed-small
-- Comparativa mMiniLM: https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
-- Dataset de evaluación: https://huggingface.co/datasets/mteb/MIRACLReranking
+- Profesor de destilacion: https://huggingface.co/BAAI/bge-reranker-v2-m3
+- Embedder complementario: https://huggingface.co/altslate/indic-embed-small
+- Baseline mMiniLM: https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+- Dataset de evaluacion: https://huggingface.co/datasets/mteb/MIRACLReranking

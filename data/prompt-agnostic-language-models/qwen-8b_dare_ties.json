@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "prompt-agnostic-language-models/Qwen-8B_dare_ties",
+  "slug": "prompt-agnostic-language-models-qwen-8b_dare_ties",
+  "author": "prompt-agnostic-language-models",
+  "url": "https://huggingface.co/prompt-agnostic-language-models/Qwen-8B_dare_ties",
+  "created_at": "2026-06-13T23:11:56.000Z",
+  "updated_at": "2026-12-07T12:46:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "conversational",
+    "dataset:prompt-agnostic-language-models/pal-results",
+    "arxiv:2610.37683",
+    "arxiv:2505.09388",
+    "base_model:Qwen/Qwen3-8B-Base",
+    "base_model:finetune:Qwen/Qwen3-8B-Base",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 16544501327,
+  "storage_human": "16.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "prompt-agnostic-language-models/Qwen-8B_dare_ties · Hugging Face",
+      "url": "https://huggingface.co/prompt-agnostic-language-models/Qwen-8B_dare_ties",
+      "snippet": "Expanded Higher-Quality Pre-training Corpus: Qwen3 is pre-trained on 36 trillion tokens across 119 languages — tripling the …"
+    },
+    {
+      "title": "Prompt-agnostic Language Models - arXiv.org",
+      "url": "https://arxiv.org/pdf/2610.37683",
+      "snippet": "We propose Prompt-TIES and Prompt-DARE, which resolve this interference online by bringing model-merging operators to per …"
+    },
+    {
+      "title": "Qwen-8B_dare_ties API & Inference Endpoint | FriendliAI",
+      "url": "https://friendli.ai/models/prompt-agnostic-language-models/Qwen-8B_dare_ties",
+      "snippet": "Run this model inference on single tenant GPU with unmatched speed and reliability at scale."
+    },
+    {
+      "title": "Qwen-8B_ties API & Inference Endpoint | FriendliAI",
+      "url": "https://friendli.ai/models/prompt-agnostic-language-models/Qwen-8B_ties",
+      "snippet": "Run Qwen-8B_ties with FriendliAI inference. This model accompanies the paper Prompt-agnostic Language Models …"
+    },
+    {
+      "title": "prompt-agnostic-language-models - Hugging Face",
+      "url": "https://huggingface.co/prompt-agnostic-language-models",
+      "snippet": "Org profile for prompt-agnostic-language-models on Hugging Face, the AI community building the future."
+    }
+  ]
+}

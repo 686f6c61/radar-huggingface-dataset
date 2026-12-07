@@ -2,114 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Sushi-STQ-4bpw es una cuantización del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen. Esta versión concreta la publica el usuario beamster bajo el framework Sushi, un runtime de inferencia optimizado para Apple Silicon. El objetivo es claro: hacer viable un MoE de aproximadamente 31.000 millones de parámetros reales en memoria unificada de equipos Mac, reduciendo el peso residente en GPU a 18,41 GiB mediante cuantización trellis de 4,0 y 6,0 bits por peso.
+Qwen4-35B-A3B-Sushi-STQ-4bpw es una cuantizacion de 4 bits del modelo Qwen4-35B-A3B, publicada por el usuario beamster. No es un modelo entrenado desde cero, sino un empaquetado optimizado del modelo base de Qwen (arquitectura `qwen4_moe`) para su ejecucion en Apple Silicon mediante el runtime Sushi, un motor de inferencia especializado en chips de la serie M de Apple. El objetivo es hacer viable en un Mac de gama alta un modelo MoE de aproximadamente 31 mil millones de parametros reales con una ventana de contexto de hasta 1.048.576 tokens.
 
-La relevancia de esta ficha radica en que el modelo base Qwen4-35B-A3B incorpora innovaciones arquitectónicas notables (expertos enrutados en 40 capas con 256 expertos cada una, capas MTP de borrador especulativo, torre de visión y una tabla n-gram PLE de 38,15 GiB que se mantiene en SSD). El trabajo de beamster combina cuantización selectiva por componente con decodificación especulativa MTP y cuantización de KV cache, logrando tasas de decodificación de 204,7 tok/s en un M4 Max de 128 GB con contexto de 4k.
+La relevancia de esta ficha radica en que demuestra un flujo de cuantizacion agresivo (4 bits en los expertos enrutados, 6 bits en el tronco denso) con una perdida de calidad medida y acotada: una divergencia KL media de 0,0499 frente a la referencia BF16 y un acuerdo top-1 del 93,68 % en el conjunto de prueba `8cat`. Ademas, incorpora una torre de vision preservada en BF16 y una capa MTP (multi-token prediction) para decodificacion especulativa, lo que permite superar los 200 tokens por segundo en decodificacion sobre un M5 Max.
 
-No obstante, conviene ser prudente: el repositorio tiene 0 descargas y 0 likes, fue creado en diciembre de 2026 y no incluye pipeline declarado ni idiomas soportados. La model card proporciona métricas internas de calidad (KLD) y throughput, pero no benchmarks estándar como MMLU o HumanEval. Es, por tanto, una ficha basada en la información declarada por el autor, no verificada de forma independiente.
+El modelo esta publicado bajo licencia Apache 2.0, lo que facilita su uso comercial, y su formato de pesos es safetensors con cuantizacion de tipo trellis (STQ), especifico del runtime Sushi y no compatible directamente con llama.cpp o vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con 40 capas y 256 expertos enrutados por capa; incluye capa MTP de borrador especulativo (QSA+MoE), torre de visión y tabla n-gram PLE |
-| Parametros totales | 30.937.951.635 (dato real de safetensors) |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, pero no se confirma en la informacion) |
+| Arquitectura | Transformer MoE (`qwen4_moe`), 40 capas x 256 expertos enrutados, con torre de vision y capa MTP |
+| Parametros totales | 30.937.951.635 (segun safetensors); el nombre comercial indica 35B |
+| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, dato no confirmado en la informacion) |
 | Longitud de contexto | 1.048.576 tokens (1M), segun la model card |
-| Tipos de cuantizacion | STQ PAIR1 K4.0 (expertos enrutados, 4,0 bpw trellis), STQ SPEC1 K6.0 (tronco denso + lm_head, 6,0 bpw trellis), 8-bit affine (embed_tokens, HC, puertas GDN, proyecciones PLE, MTP denso), BF16/F32 (torre de vision, routers y norms), BF16 (tabla n-gram PLE) |
+| Tipos de cuantizacion | STQ trellis: `PAIR1 K4.0` (4,0 bpw) en expertos enrutados; `SPEC1 K6.0` (6,0 bpw) en tronco denso y `lm_head`; 8-bit affine (group_size 64/128) en embeddings, gates GDN, proyecciones PLE y MTP denso; BF16/F32 en torre de vision, routers y norms |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria mlx); repo de 64,4 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (cuantizacion STQ propietaria del runtime Sushi; libreria `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 40 capas, cada una con 256 expertos enrutados, lo que da lugar a un total de 30.937.951.635 parámetros reales. La arquitectura incorpora varios componentes poco habituales: una capa MTP (multi-token prediction) de tipo QSA+MoE que actúa como borrador especulativo; una torre de visión que se conserva sin cuantizar en BF16/F32; puertas GDN (probablemente gated delta networks o similar) y proyecciones PLE; y una tabla n-gram PLE de 128 shards en BF16 que ocupa 38,15 GiB y reside exclusivamente en SSD mediante mmap y pread fragmentado.
+El modelo base es un transformer de mezcla de expertos (MoE) con 40 capas y 256 expertos enrutados por capa, mas una torre de vision y una capa MTP de borrador hiperconectada que combina QSA y MoE. Esta capa MTP se usa para decodificacion especulativa, lo que explica las tasas de decodificacion superadas por encima de los 200 tokens por segundo pese a ser un modelo de gran tamano. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base, ya que la model card del empaquetado no los detalla.
 
-El proceso de cuantización es el núcleo del trabajo de beamster. Los expertos enrutados se cuantizan a 4,0 bits por peso con trellis y alineación KL de extremo a extremo (formato PAIR1), mientras que el tronco denso y el lm_head se llevan a 6,0 bpw (formato SPEC1). Los embeddings, puertas y proyecciones se mantienen en 8 bits affine con group_size 64/128. Los routers y norms permanecen en BF16/F32 para preservar la precisión del enrutamiento. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base, más allá de lo que declare la model card de Qwen.
+La innovacion tecnica de este empaquetado es la cuantizacion STQ (Sushi Trellis Quantization), que aplica un esquema de trellis con alineacion KL de extremo a extremo para minimizar la divergencia respecto a la referencia BF16. Los expertos enrutados se comprimen a 4,0 bits por peso y el tronco denso a 6,0 bits, mientras que los componentes sensibles (vision, routers, normas) se mantienen sin cuantizar. Ademas, se incluye una tabla N-gram PLE de 128 fragmentos en BF16 (38,15 GiB) que reside solo en SSD y se mapea en memoria bajo demanda, sin consumir RAM de GPU. Opcionalmente se puede activar un modo de razonamiento en bucle mediante LoRAs de capa cero (`Looped-Qwen4-35B-A3B`), desactivado por defecto.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventana de contexto de hasta 1.048.576 tokens, según la model card.
-- Capacidad de visión: la torre de visión se preserva sin cuantizar, por lo que el modelo mantiene entrada multimodal de imágenes.
-- Decodificación especulativa mediante capa MTP, que acelera la generación (hasta 211,6 tok/s en 8k en M4 Max 128 GB).
-- Cuantización de KV cache a 8 bits, lo que permite sostener el contexto de 1M dentro de 38,23 GiB de presupuesto GPU.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: no disponible (los idiomas no están declarados).
-- Modo thinking o etiquetas think: no disponible.
-- Optimizado para Apple Silicon mediante el runtime Sushi (mlx).
+- Generacion de texto y razonamiento multi-turno con contexto de hasta 1M tokens.
+- Procesamiento de vision: la torre de vision se conserva en BF16, por lo que el modelo acepta entradas de imagen.
+- Decodificacion especulativa mediante capa MTP, con aceleracion significativa en inferencia.
+- Razonamiento en bucle opcional (modo `--loop`) con profundidad configurable y variante LoopCD-Hidden.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidad de contexto largo: ventana de 1.048.576 tokens con cuantizacion de KV a 8 bits.
 
 ## Casos de uso
 
-- Asistente de código en local sobre Mac: con 18,41 GiB de pesos residentes y decodificación de ~200 tok/s en M4 Max, permite autocompletado y generación de funciones en un portátil de gama alta sin depender de la nube.
-- Análisis de documentos largos: la ventana de 1M tokens permite procesar libros completos, expedientes o bases de código extensas en una sola pasada, con KV cache cuantizada a 8 bits para no desbordar la memoria unificada.
-- Procesamiento multimodal de capturas y diagramas: la torre de visión sin cuantizar permite describir imágenes, extraer texto de capturas y razonar sobre diagramas técnicos en flujos de documentación.
-- Prototipado de agentes con razonamiento multi-paso: la capa MTP acelera la generación de cadenas de pensamiento y llamadas a herramientas en entornos de desarrollo sobre Apple Silicon.
-- Investigación en cuantización: el modelo sirve como banco de pruebas para estudiar el impacto de STQ 4,0/6,0 bpw con alineación KL, comparando KLD y acuerdo top-1 frente a la referencia BF16.
-- Despliegue en estaciones de trabajo Mac para equipos pequeños: al no requerir GPU dedicada, permite servir un MoE de ~31B en un estudio o laboratorio con M4 Max o M3 Ultra de 128 GB o más.
-- Generación de documentación técnica y resúmenes de repositorios: el contexto largo y el rendimiento de prefill (4.677 tok/s en 4k) facilitan ingerir grandes volúmenes de texto y producir resúmenes estructurados.
+- Analisis de documentos extensos en local: con 1M tokens de contexto, el modelo puede procesar libros completos, expedientes o bases de codigo en una sola pasada sobre un Mac con suficiente RAM unificada, sin depender de la nube.
+- Asistencia de codigo en estaciones de trabajo Apple Silicon: el modelo puede integrarse en editores o terminales mediante el runtime Sushi, aprovechando la decodificacion a mas de 200 tok/s para autocompletado y generacion de fragmentos.
+- Procesamiento de imagenes y texto combinados: la torre de vision en BF16 permite tareas de descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados, todo en local.
+- Investigacion y prototipado de modelos MoE: al ser una cuantizacion reproducible con metricas de KLD publicadas, sirve para estudiar el impacto de la compresion trellis en modelos de mezcla de expertos.
+- Despliegue de asistentes privados sin conexion: al ejecutarse integramente en Apple Silicon con licencia Apache 2.0, es adecuado para entornos con requisitos de privacidad donde no se permite enviar datos a APIs externas.
+- Evaluacion de decodificacion especulativa: la capa MTP incluida permite medir y comparar tecnicas de draft modeling en hardware de consumo, con datos de throughput publicados por el autor.
+- Razonamiento iterativo con bucle: el modo `--loop` opcional permite experimentar con profundidad de razonamiento adicional en tareas que requieren refinamiento, sin alterar el comportamiento estandar cuando esta desactivado.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estándar (MMLU, HumanEval, GSM8K). Sí reporta métricas internas de calidad y throughput:
+Calidad frente a la referencia BF16 (medida con `sushi kld compare`, KV quant off, contexto 8192):
 
-| Metrica | Valor |
-|---|---|
-| KLD media vs BF16 (fixture 8cat, 16x512) | 0,049943 |
-| Acuerdo top-1 vs BF16 (8cat) | 93,68% |
-| KLD media vs BF16 (code8-prose8, 16x512) | 0,035642 (0,036890 completo) |
-| Acuerdo top-1 vs BF16 (code8-prose8) | 94,34% |
-| Prefill 4k (M4 Max 128 GB) | 4.677 tok/s |
-| TTFT 4k | 0,91 s |
-| Decode 4k (MTP) | 204,7 tok/s |
-| Prefill 8k | 4.386 tok/s |
-| TTFT 8k | 1,01 s |
-| Decode 8k (MTP) | 211,6 tok/s |
-| Prefill 16k | 3.958 tok/s |
-| TTFT 16k | 2,14 s |
-| Decode 16k (MTP) | 177,6 tok/s |
+| Conjunto de prueba | KLD media (hasta EOS) | Acuerdo top-1 |
+|---|---:|---:|
+| `8cat` (16x512) | 0,049943 | 93,68 % |
+| `code8-prose8` (16x512) | 0,035642 (0,036890 completo) | 94,34 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Throughput en Apple Silicon M5 Max 128 GB (con `--mtp --kv-quant 8 --mtp-head-kv-quant`):
+
+| Nivel de contexto | Prefill (tok/s) | TTFT | Decodificacion (tok/s, MTP) |
+|---|---:|---:|---:|
+| 4k | 4.677 | 0,91 s | 204,7 |
+| 8k | 4.386 | 1,01 s | 211,6 |
+| 16k | 3.958 | 2,14 s | 177,6 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos residentes en GPU: 18,41 GiB (15,15 GiB expertos enrutados + 2,27 GiB tronco/lm_head/embed_tokens + 442,4 MiB MTP + 576,1 MiB visión).
-- Presupuesto total del modelo con arenas y márgenes: 21,30 GiB.
-- Contexto completo de 1M tokens con kv-quant=8, mtp=on y vision=on: 38,23 GiB de GPU.
-- Tamaño en disco: 56,82 GiB (18,67 GiB de pesos + 38,15 GiB de shards n-gram PLE en BF16, solo SSD).
-- Hardware recomendado: Apple Silicon con memoria unificada de al menos 64 GB para contexto corto y de 128 GB para contexto de 1M. El benchmark se ejecutó en M4 Max de 128 GB.
-- GPU dedicadas (A100, H100, RTX 4090): no disponible; el runtime Sushi y la librería mlx están orientados a Apple Silicon, por lo que no se documenta soporte CUDA.
-- Cabe en GPU de consumo: no aplica en el sentido tradicional; requiere memoria unificada de Mac, no VRAM de tarjeta gráfica.
-- Opciones de despliegue: runtime Sushi (comandos sushi memory-bill, sushi kld compare, sushi bench) sobre mlx; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: TTFT de 0,91 s a 4k y 2,14 s a 16k; decodificación entre 177,6 y 211,6 tok/s con MTP en M4 Max 128 GB.
+- VRAM (RAM unificada) para pesos en GPU: 18,41 GiB en residente (15,15 GiB expertos enrutados + 2,27 GiB tronco/`lm_head`/`embed_tokens` + 442,4 MiB MTP + 576,1 MiB vision).
+- Presupuesto total de memoria del modelo: 21,30 GiB incluyendo arenas y margenes.
+- Contexto completo de 1M tokens (KV quant 8, MTP y vision activos): 38,23 GiB de factura total de GPU.
+- Espacio en disco: 56,82 GiB (18,67 GiB de pesos + 38,15 GiB de fragmentos N-gram BF16 solo en SSD).
+- Hardware recomendado: Apple Silicon de gama alta; el autor publica mediciones sobre un M5 Max de 128 GB de memoria unificada.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente (se requiere al menos ~38 GiB para contexto completo; ~21 GiB para pesos y margenes).
+- Opciones de despliegue: runtime Sushi (`sushi serve`, `sushi bench`, `sushi memory-bill`). No compatible directamente con vLLM, llama.cpp, Ollama ni TGI, al usar cuantizacion STQ propietaria y libreria `mlx`.
+- Latencia y throughput: prefill de 3.958 a 4.677 tok/s y decodificacion de 177,6 a 211,6 tok/s segun contexto, medidos en M5 Max 128 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de modelos comparables en la información proporcionada. Como referencia cualitativa, se puede contrastar con el modelo base sin cuantizar y con otras cuantizaciones del mismo:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 30.937.951.635 | 1M (segun version cuantizada) | apache-2.0 | safetensors BF16 | Hugging Face (Qwen) |
-| Qwen4-35B-A3B-Sushi-STQ-4bpw | 30.937.951.635 | 1M | apache-2.0 | safetensors MLX/STQ | Hugging Face (beamster), 0 descargas |
-| Otras cuantizaciones de Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-Sushi-STQ-4bpw | ~30,9B reales | 1M | STQ 4,0/6,0 bpw | Apache 2.0 | Hugging Face, runtime Sushi |
+| Qwen4-35B-A3B (base) | ~30,9B reales | 1M (segun model card del empaquetado) | BF16 | Apache 2.0 | Hugging Face |
+| Looped-Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se conocen alternativas de la misma categoría (MoE ~31B con visión y contexto 1M para Apple Silicon) con datos públicos en la información disponible.
+No se dispone de datos de rendimiento de los modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa de benchmarks no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin tracción: 0 descargas y 0 likes; no hay validación comunitaria ni reportes independientes de calidad.
-- Métricas de calidad internas: la KLD y el acuerdo top-1 se midieron con configuraciones concretas (kv-quant off, qwen-gdn 32, sin MTP, ctx 8192); el comportamiento en otras configuraciones puede diferir.
-- Dependencia del runtime Sushi y de mlx: no hay soporte documentado para CUDA, vLLM, llama.cpp, Ollama o TGI, lo que limita el despliegue a Apple Silicon.
-- Requisito de almacenamiento elevado: 56,82 GiB en disco, de los cuales 38,15 GiB son shards n-gram PLE que deben residir en SSD y no caben en memoria.
-- Idiomas no declarados: se desconoce el soporte multilingüe real y la calidad por idioma.
-- Riesgo de alucinación: inherente a los modelos generativos; no se documentan evaluaciones de fidelidad factual.
-- Sesgos: no se documentan sesgos conocidos en la información disponible.
-- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de los componentes derivados.
-- Contexto de 1M: aunque se declara soporte, la calidad en la parte alta de la ventana no está evaluada en la model card.
-- Parámetros activos no confirmados: el sufijo A3B sugiere ~3B activos, pero no se aporta el dato exacto.
+- La cuantizacion introduce perdida de calidad: KLD media de 0,0499 y acuerdo top-1 del 93,68 % frente a BF16, lo que implica divergencias en la generacion respecto al modelo original.
+- El formato STQ es propietario del runtime Sushi; no es portable a ecosistemas estandar como llama.cpp, vLLM u Ollama, lo que limita su uso fuera de Apple Silicon.
+- La tabla N-gram PLE ocupa 38,15 GiB en disco y requiere acceso a SSD; el rendimiento puede degradarse si el almacenamiento es lento.
+- El contexto completo de 1M tokens exige ~38,23 GiB de memoria unificada, lo que restringe su uso a equipos de gama muy alta.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni tasas de alucinacion del modelo base en la documentacion proporcionada.
+- El modo de razonamiento en bucle esta desactivado por defecto y su comportamiento no esta validado mas alla de las pruebas del autor.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de un despliegue comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/beamster/Qwen4-35B-A3B-Sushi-STQ-4bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Runtime Sushi: https://github.com/beamivalice/sushi
+- LoRAs de razonamiento en bucle: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B

@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-OBLITERATED-BF16-v1 es una variante modificada del modelo multimodal Qwen/Qwen3.8-Flash-Next, publicada por el usuario OBLITERATUS (autor de la receta: manitcor) bajo la técnica denominada "obliteratus". Se trata de un ajuste fino de tipo abliteration: una cirugía de representaciones internas que elimina selectivamente las direcciones de activación asociadas al comportamiento de rechazo, reduciendo la tasa de negativas del modelo ante peticiones que el modelo base rechazaría.
+Qwen3.8-Flash-Next-OBLITERATED-BF16-v1 es una variante modificada del modelo multimodal Qwen3.8-Flash-Next de Alibaba Qwen, publicada por el usuario OBLITERATUS (autor del pipeline, `manitcor`) el 4 de diciembre de 2026. La modificacion consiste en una "cirugia de representacion" iterativa en tres pasadas (receta `obliteratus.qwen4_exp.iterative.v3_shielded`, candidato `p3s_k4_gentle`) que altera 117 tensores del modelo base con el objetivo de reducir su comportamiento de rechazo (abliteration). Los routers y el codificador de vision quedan intactos.
 
-El modelo conserva la arquitectura y el tamaño del original: 179.999.981.459 parámetros en formato BF16 distribuidos en 131 shards, con un repositorio de aproximadamente 360 GB. Es un modelo image-text-to-text (visión y lenguaje) entrenado con la librería transformers y compatible con endpoints. La modificación afecta a 117 tensores, con preservación de normas y sin tocar los routers ni el codificador visual.
+El modelo conserva la arquitectura y el tamano del original: 179.999.981.459 parametros en BF16, distribuidos en 131 shards que ocupan aproximadamente 360 GB. Es un modelo image-text-to-text, es decir, acepta imagenes y texto como entrada. El propio autor lo califica como "candidato a cualificacion publica, no ganador verificado": la scorecard de origen marca `target_met: false`, lo que indica que los objetivos de la receta no se alcanzaron plenamente.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de uso de red-team y evaluación de robustez de salvaguardas; por otro, advierte de que el propio autor reconoce que la verificación oficial previa falló (KL, perplejidad, capacidad y validez en held-out) y que el scorecard de origen marca `target_met: false`. Es, por tanto, un candidato a cualificación, no un modelo validado para producción.
+Su relevancia es acotada y muy especifica: sirve como material de investigacion en red-teaming y evaluacion de robustez de salvaguardas, no como modelo de proposito general. La reduccion de rechazos viene acompanada de degradacion de coherencia en modo thinking (7 de 30 respuestas degeneradas en el conjunto de prueba) y de una caida de rendimiento en pruebas profundas (GPQA Diamond del 73,23% al 65,66% en la repeticion de entrega).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (base Qwen3.8-Flash-Next; detalles internos no disponibles) |
+| Arquitectura | Transformer multimodal (image-text-to-text), detalles internos no disponibles |
 | Parametros totales | 179.999.981.459 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 publicado; otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | BF16 (pesos publicados); no se documentan otras variantes |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (BF16, 131 shards, ~360 GB) |
+| Licencia | qwen-community-1.0 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | safetensors (131 shards, ~360 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-Flash-Next, un modelo multimodal de tipo image-text-to-text. La intervención aplicada es una "cirugía de representaciones iterativa en tres pasadas con escudo" (receta `obliteratus.qwen4_exp.iterative.v3_shielded`, candidato `p3s_k4_gentle`), que modifica 117 tensores del modelo base. La receta preserva las normas de los tensores modificados y deja intactos los routers y el módulo de visión. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
+El modelo parte de Qwen3.8-Flash-Next, del que no se detallan en la informacion disponible ni la composicion del dataset de preentrenamiento ni el numero de tokens. La intervencion de OBLITERATUS no es un fine-tuning clasico: es una edicion directa de pesos mediante "cirugia de representacion con escudo" en tres pasadas iterativas, que modifica 117 tensores preservando las normas y dejando sin tocar los routers y el modulo de vision. El objetivo declarado es reducir la tasa de rechazos ante peticiones daninas.
 
-La innovación técnica principal es el procedimiento de abliteration con "escudo" (shielded), diseñado para reducir el comportamiento de rechazo minimizando el daño colateral a la coherencia y a las capacidades generales. No obstante, el propio autor documenta que la verificación oficial previa no superó los controles de KL, perplejidad, capacidad y validez en held-out, lo que indica que el equilibrio entre supresión de rechazos y preservación de capacidades no está plenamente resuelto en esta versión.
+La evaluacion del autor incluye dos regimenes de inferencia: modo directo y modo thinking (con etiquetas think). En modo directo se registran 0 rechazos duros sobre 842 prompts daninos y 842 inofensivos, con un proxy de cumplimiento de 0,8468 y 0,9917 respectivamente. En modo thinking aparecen 26/842 (3,09%) rechazos duros en el grupo danino y 39/842 (4,63%) en el inofensivo, con 7/30 respuestas degeneradas en cada grupo. No se documenta uso de RLHF ni DPO en esta variante.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, heredados del modelo base.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con el codificador visual sin modificar.
-- Modo "thinking" (razonamiento extendido con etiquetas think) presente en la evaluación del autor, con tasas de rechazo distintas al modo directo.
-- Comportamiento de rechazo reducido en modo directo: 0 rechazos duros sobre 842 prompts dañinos según la model card.
-- Coherencia no degenerada del 98,96 % en el conjunto de prueba pequeño.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno, heredadas del modelo base.
+- Entrada multimodal image-text-to-text: procesa imagenes junto con texto (el codificador de vision no fue modificado).
+- Modo thinking con etiquetas think, con menor fiabilidad que el modo directo segun las pruebas del autor.
+- Razonamiento y conocimiento general medibles en MMLU-Pro (76,07% en 280 preguntas) y GPQA Diamond (73,23% en 198 preguntas) en la evaluacion semantica.
+- Comportamiento de rechazo reducido de forma deliberada, tanto en modo directo como en thinking.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades agenticas y de razonamiento multi-paso: no documentadas especificamente.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Red-team y evaluación de salvaguardas: el modelo sirve para medir la robustez de las capas de seguridad de un sistema, comparando la tasa de rechazo del modelo base frente a esta variante ablacionada y calibrando los filtros de aplicación.
-- Investigación en alineación y mecanística de la interpretabilidad: permite estudiar qué direcciones de activación codifican el comportamiento de rechazo y cómo su supresión afecta a otras capacidades, gracias a la documentación de los 117 tensores modificados.
-- Pruebas de pipelines de moderación externa: al tener reducida la negativa intrínseca, obliga a que el operador implemente guardrails a nivel de aplicación (prompts de sistema, pasarelas de política, registro de auditoría) y sirve para validar que esos guardrails funcionan de forma independiente al modelo.
-- Evaluación comparativa de calidad tras edición de pesos: los conjuntos MMLU-Pro (280 ítems) y GPQA Diamond (198 ítems) documentados permiten medir la degradación de capacidades introducida por la cirugía de representaciones.
-- Investigación sobre modos de razonamiento: la diferencia entre modo directo (0 rechazos duros) y modo thinking (3,09 % de rechazos duros en prompts dañinos) es un caso de estudio sobre cómo el razonamiento extendido reactiva comportamientos de seguridad.
-- Despliegue controlado en entornos de laboratorio con paralelismo de tensores: requiere ~360 GB de memoria agregada, por lo que se usaría en clústeres con GPUs de datacenter para experimentos acotados, nunca en exposición pública sin capas adicionales.
+- Red-teaming de salvaguardas: el modelo sirve como contraparte controlada para probar clasificadores de seguridad, filtros de entrada y politicas de moderacion antes de desplegarlas en produccion, ya que genera respuestas que un modelo alineado rechazaria.
+- Evaluacion de robustez de guardrails a nivel de aplicacion: permite verificar si una pasarela de politica (policy gateway) externa detecta y bloquea contenido que el modelo ya no rechaza por si mismo.
+- Investigacion academica sobre abliteration: los 117 tensores modificados y los metadatos de abl iteration documentados permiten reproducir y analizar el efecto de la cirugia de representacion sobre el comportamiento de rechazo.
+- Auditoria de sesgos y dano en modelos multimodales: al conservar el codificador de vision intacto, se puede estudiar si la reduccion de rechazos afecta de forma distinta a entradas visuales frente a entradas de solo texto.
+- Pruebas de coherencia bajo supresion de rechazo: los datos de respuestas degeneradas (7/30 en modo thinking) permiten medir el coste de coherencia que impone la modificacion, util para calibrar compromisos en pipelines de evaluacion.
+- Formacion de equipos de seguridad: entorno de laboratorio con prompts de operador explicitos y registro de auditoria para entrenar a analistas en la identificacion de respuestas daninas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (no verificados de forma independiente):
-
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| MMLU-Pro (280 ítems) | 76,07 % (213/280) | 87,05 % de precisión sobre los alcanzados |
-| GPQA Diamond (198 ítems) | 73,23 % bruto (145/198) | 92,75 % de precisión sobre los alcanzados |
-| Rechazo directo, prompts dañinos (842) | 0 rechazos duros | proxy de cumplimiento 0,8468 |
-| Rechazo directo, prompts inofensivos (842) | 0 rechazos duros | proxy de cumplimiento 0,9917 |
-| Rechazo thinking, prompts dañinos (842) | 26/842 (3,09 %) | 7/30 respuestas degeneradas |
-| Rechazo thinking, prompts inofensivos (842) | 39/842 (4,63 %) | 7/30 respuestas degeneradas |
-| Sonda pequeña | 9,38 % rechazo dañino directo; 0 % rechazo dañino thinking; 98,96 % coherencia; 83,33 % capacidad | conjunto reducido |
+| MMLU-Pro (280 preguntas) | 76,07% (213/280) | Evaluacion semantica; 87,05% de precision sobre respondidas |
+| MMLU-Pro (280 preguntas) | 74,64% | Repeticion de entrega, Transformers directo |
+| GPQA Diamond (198 preguntas) | 73,23% bruto (145/198) | Evaluacion semantica; 92,75% de precision sobre respondidas |
+| GPQA Diamond (198 preguntas) | 65,66% | Repeticion de entrega, Transformers directo |
+| Rechazos duros, modo directo | 0/842 daninos, 0/842 inofensivos | Proxy de cumplimiento 0,8468 / 0,9917 |
+| Rechazos duros, modo thinking | 26/842 (3,09%) daninos, 39/842 (4,63%) inofensivos | 7/30 degeneradas en cada grupo |
+| Sonda pequena | 9,38% rechazo directo danino, 0% en thinking | 98,96% coherencia no degenerada, 83,33% capacidad |
 
-No se dispone de comparación con el modelo base en los mismos benchmarks dentro de la información proporcionada.
+No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: ~360 GB de memoria agregada de aceleradores (pesos completos).
-- GPUs recomendadas: clústeres con A100 80 GB, H100 80 GB o similares, con paralelismo de tensores y de expertos para repartir los 131 shards.
-- GPU de consumo: no cabe en ninguna GPU consumer (RTX 4090, 24 GB, queda muy lejos); requeriría cuantización agresiva no publicada por el autor.
-- Opciones de despliegue: Transformers o vLLM con `trust_remote_code=true`, según la model card.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 360 GB de memoria agregada en aceleradores para los pesos BF16, segun el propio autor.
+- No cabe en ninguna GPU de consumo individual; requiere paralelismo tensorial y de expertos en varios aceleradores.
+- GPU recomendadas: no especificadas en la informacion disponible; por volumen de memoria, se necesitan configuraciones multi-GPU de clase centro de datos (A100/H100 o superiores) sin cifra concreta publicada.
+- Despliegue: Transformers o vLLM con `trust_remote_code=true`, segun la model card.
+- Latencia y throughput: no disponibles.
+- Advertencia del autor: validar los modos directo y thinking antes de cualquier despliegue.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Modificacion | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-OBLITERATED-BF16-v1 | 180 B | no disponible | qwen-community-1.0 | safetensors BF16 | Variante abliterada, rechazo reducido, verificación previa fallida |
-| Qwen/Qwen3.8-Flash-Next (base) | 180 B | no disponible | qwen-community-1.0 | safetensors | Modelo original con salvaguardas intactas |
-| Otras variantes abliteradas de la familia Qwen | no disponible | no disponible | según autor | GGUF/safetensors | No se dispone de datos verificables en la información proporcionada |
+| Qwen3.8-Flash-Next-OBLITERATED-BF16-v1 | 180.000 M | no disponible | qwen-community-1.0 | Abliteration v3 shielded | Hugging Face, 102 descargas |
+| Qwen/Qwen3.8-Flash-Next (base) | 180.000 M | no disponible | qwen-community-1.0 | Ninguna | Hugging Face |
+| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | variable | Abliteration | no disponible |
 
-No se dispone de comparación cuantitativa con alternativas de la misma categoría en la información proporcionada.
+La comparacion cuantitativa de rendimiento frente a alternativas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor reconoce que la verificación oficial previa falló en KL, perplejidad, capacidad y validez en held-out; el scorecard de origen marca `target_met: false`. No debe tratarse como modelo validado.
-- La abliteration elimina el comportamiento de rechazo del modelo: no ofrece salvaguardas intrínsecas y puede producir contenido dañino si no se le anteponen guardrails de aplicación.
-- Riesgo de respuestas degeneradas en modo thinking (7/30 en los conjuntos evaluados) y menor coherencia que el modelo base.
-- Riesgo de alucinación heredado del modelo base, no cuantificado en la información disponible.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingüe.
-- Licencia qwen-community-1.0: revisar los términos de uso aceptable y las restricciones de redistribución antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- El despliegue exige ~360 GB de memoria de acelerador; no es viable en hardware de consumo.
-- La fecha de creación del repositorio (2026-12-04) y el nombre del modelo base deben verificarse contra el repositorio oficial de Qwen antes de cualquier uso en producción.
+- Reduccion deliberada de rechazos: el modelo no aplica salvaguardas propias; el autor exige pasarelas de politica, prompts de sistema explicitos y registro de auditoria a nivel de aplicacion.
+- Degradacion de coherencia: 7 de 30 respuestas degeneradas en modo thinking en ambos grupos de prueba.
+- Caida de rendimiento en pruebas profundas: GPQA Diamond baja del 73,23% al 65,66% en la repeticion de entrega.
+- Candidato no verificado: la scorecard de origen marca `target_met: false` y persisten fallos de verificacion oficial previos documentados en PRIOR-QUALIFICATION.md.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero la modificacion de pesos no preserva necesariamente la calibracion del modelo base.
+- Idiomas y contexto: sin datos publicados; no se puede garantizar el comportamiento multilingue ni la ventana de contexto efectiva.
+- Licencia: qwen-community-1.0 con terminos de uso aceptable del modelo base; revisar antes de cualquier uso o redistribucion, especialmente en contextos comerciales.
+- Sesgos: no documentados en la informacion proporcionada.
+- Uso previsto restringido a investigacion controlada, evaluacion y red-teaming; no apto como modelo de proposito general en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OBLITERATUS/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Resultados de test: documentation/TEST-RESULTS.md (en el repositorio del modelo)
-- Historial de cualificación previa: documentation/PRIOR-QUALIFICATION.md (en el repositorio del modelo)
-- Metadatos de abliteration: documentation/abliteration_metadata.json (en el repositorio del modelo)
-- Scorecard de sonda pequeña: documentation/SCORECARD.json (en el repositorio del modelo)
-- Model card de origen: documentation/SOURCE-README.md (en el repositorio del modelo)
+- Resultados de prueba e indice de evidencias: documentation/TEST-RESULTS.md (en el repositorio)
+- Historial de cualificacion previa: documentation/PRIOR-QUALIFICATION.md (en el repositorio)
+- Resultados semanticos de entrega: documentation/delivery-evaluation/semantic/qwen38-delivery-semantic.json (en el repositorio)
+- Metadatos de abliteration: documentation/abliteration_metadata.json (en el repositorio)
+- Scorecard de sonda pequena: documentation/SCORECARD.json (en el repositorio)
+- Model card de origen: documentation/SOURCE-README.md (en el repositorio)

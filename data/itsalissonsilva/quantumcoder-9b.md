@@ -2,100 +2,102 @@
 
 ## Resumen
 
-QuantumCoder-9B es un adaptador LoRA de rango 16 publicado por el usuario itsalissonsilva sobre el modelo base Qwen/Qwen3.5-9B. Su tarea es la traduccion de circuitos cuanticos sinteticos completamente especificados a codigo Python ejecutable en uno de tres frameworks: Qiskit, PennyLane o Cirq. El adaptador se entrena con datos sinteticos generados por el propio autor y evalua la correccion del estado cuantico resultante mediante un ejecutor restringido.
+QuantumCoder-9B es un adaptador LoRA publicado por el desarrollador independiente itsalissonsilva sobre el modelo base Qwen3.5-9B. Su tarea es muy concreta: traducir una especificación explícita de circuito cuántico (framework, número de qubits y lista ordenada de puertas) a código Python ejecutable en Qiskit, Cirq o PennyLane. No es un modelo de propósito general, sino un adaptador especializado en una tarea de traducción de representación entre APIs de computación cuántica.
 
-El interes del modelo reside en su evaluacion cuantitativa: el adaptador pasa 288/288 casos de validacion cruzada retenidos y 282/288 casos de estres mas grandes, frente a 36/288 y 47/288 del modelo base. Los intervalos de confianza bootstrap al 95% para la diferencia adaptador-base son de [83,33; 91,32] puntos porcentuales en el split retenido y [77,78; 85,42] en el de estres. El autor advierte explicitamente que un renderizador determinista ya resuelve esta tarea perfectamente, por lo que el valor del modelo es academico y de investigacion, no de produccion.
+El adaptador se distribuye como pesos PEFT (rank 16, alpha 32) sobre las proyecciones q_proj, v_proj e in_proj_qkv, con licencia Apache 2.0. El repositorio ocupa aproximadamente 0,1 GB, ya que solo contiene los pesos del adaptador y los artefactos de evaluación, no los pesos completos del modelo base de 9B parámetros.
 
-La relevancia actual es limitada: se trata de un adaptador pequeno (0,1 GB de repositorio, pesos LoRA) con 13 descargas y 0 likes en el momento de la ficha, orientado a un nicho muy concreto (traduccion de circuitos a codigo) y con un modelo base de 9B parametros que no esta documentado en la informacion disponible.
+La relevancia de este modelo es metodológica más que práctica: el autor documenta con rigor un estudio negativo previo, un currículo sintético nuevo y una evaluación con ejecutor aislado que compara base frente a adaptador. El adaptador pasa 288/288 casos held-out y 282/288 casos de estrés en su ejecutor restringido, frente a 36/288 y 47/288 del modelo base. El propio autor advierte que un renderizador determinista ya resuelve la tarea completamente especificada y que estos resultados no demuestran descubrimiento de algoritmos ni reparación de programas cuánticos arbitrarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rank 16, alpha 32) sobre transformer Qwen/Qwen3.5-9B |
-| Parametros totales | 9B en el modelo base; el adaptador no declara recuento propio |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens maximos de entrenamiento; prompts superiores se rechazan, no se truncan |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene pesos del adaptador en safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (adaptador y pesos derivados del base; atribucion al base retenida) |
-| Formato de pesos | safetensors (adaptador PEFT); el modelo base debe descargarse por separado |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3.5-9B; rank 16, alpha 32 en q_proj/v_proj/in_proj_qkv |
+| Parametros totales | No disponible para el adaptador; modelo base de 9B parámetros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens (límite de entrenamiento; los prompts que lo superan se rechazan, no se truncan) |
+| Tipos de cuantizacion | No disponible (el repositorio solo contiene pesos del adaptador en safetensors) |
+| Idiomas soportados | No disponible (la model card no declara idiomas; la tarea es generación de código) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base Qwen/Qwen3.5-9B, revisión c202236235762e1c871ad0ccb60c8ee5ba337b9a |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA de rango 16 con alpha 32 sobre las proyecciones q_proj, v_proj e in_proj_qkv del modelo base Qwen3.5-9B (revision c202236235762e1c871ad0ccb60c8ee5ba337b9a). El entrenamiento consiste en una unica epoca fija sobre 648 ejemplos, con optimizador AdamW, learning rate 2e-5, acumulacion de gradiente 8, semilla 20261101 y longitud maxima de secuencia 2.048. No se realiza seleccion de checkpoint sobre el test.
+El adaptador se aplica sobre Qwen3.5-9B mediante LoRA con rank 16 y alpha 32 en las proyecciones q_proj, v_proj e in_proj_qkv. El entrenamiento consistió en una única época fija sobre 648 ejemplos (216 grupos de circuitos con tres vistas de framework cada uno), con AdamW a learning rate 2e-5, acumulación de gradiente 8, semilla 20261101 y secuencia máxima de 2.048 tokens. No hubo selección de checkpoint sobre el conjunto de test.
 
-Los datos son circuitos sinteticos originales con vectores de estado exactos, organizados en un curriculum de 456 grupos de circuitos y 1.368 vistas por framework: 216/648 para entrenamiento, 48/144 para validacion y 96/288 en cada split de test. Los circuitos de entrenamiento usan 2-4 qubits, CNOTs adyacentes y 6-13 puertas; el split de estres usa 5-6 qubits, CNOTs no locales y 16-24 puertas. Las puertas cubiertas son H, X, Z, RY, RZ y CX. Los identificadores de grupo, conjuntos de angulos de rotacion y hashes de entrada son disjuntos entre particiones, y una auditoria independiente no encuentra duplicados exactos de estado de entrada cero entre entrenamiento y holdouts de la misma dimension con tolerancia de fidelidad 1e-8. Los 2.000 grupos del estudio original fueron excluidos.
+El currículo sintético (curriculum_v2) contiene 456 grupos de circuitos y 1.368 vistas de framework: 216/648 para entrenamiento, 48/144 para validación y 96/288 en cada uno de los dos splits de test. Los circuitos de entrenamiento usan 2-4 qubits, CNOTs adyacentes y 6-13 puertas; el split de estrés usa 5-6 qubits, CNOTs no locales y 16-24 puertas. Las puertas cubiertas son H, X, Z, RY, RZ y CX. Los datos son circuitos sintéticos originales con vectores de estado exactos, no mediciones experimentales. El autor documenta que los 2.000 grupos del estudio original quedaron excluidos y que una auditoría independiente no encuentra duplicados exactos de estado de entrada entre entrenamiento y holdouts con tolerancia de fidelidad 1e-8.
 
-Una innovacion metodologica destacable es el ejecutor restringido y aislado (sandbox con UID/GID 65534, denegacion de red, ficheros y ejecucion de procesos, limites de recursos y cribado de un subconjunto acotado de Python) que valida cada programa generado contra el estado cuantico de referencia con fidelidad invariante a fase global mayor que 1-1e-6. El autor documenta tambien un estudio negativo previo (hf_pilot) en el que un adaptador entrenado solo con Qiskit/PennyLane paso 0/128 casos de Cirq frente a 3/128 del base, lo que motivo el diseno del nuevo curriculum con los tres frameworks.
+La innovación metodológica principal es el ejecutor aislado de evaluación: los workers limpian su entorno, deniegan aperturas de ficheros, red y ejecución de procesos, aplican límites de recursos y tiempo y filtran un subconjunto acotado de Python. Un programa se considera correcto si importa el framework solicitado, ejecuta en Python soportado, tiene norma unitaria y alcanza fidelidad de estado con entrada cero mayor que 1-1e-6, invariante a fase global. El propio autor señala que la presencia del import es un proxy de cumplimiento, no una prueba formal de flujo de datos.
 
 ## Capacidades
 
-- Traduccion de circuitos cuanticos especificados (qubits, operaciones y angulos) a codigo Python para Qiskit, PennyLane o Cirq.
-- Generacion de programas con importaciones correctas del framework solicitado y convenciones de estado little-endian.
-- Manejo de puertas H, X, Z, RY, RZ y CX, incluidas CNOTs no locales en el split de estres.
-- Generacion determinista en modo greedy con limite de 768 tokens generados y thinking desactivado.
-- El helper de inferencia devuelve codigo fuente falible y nunca lo ejecuta.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso mas alla de la generacion directa del programa.
-- No tiene capacidades de vision, audio ni modo thinking (se desactiva explicitamente en la evaluacion).
-- Capacidades multilingues: no disponible; la tarea es eminentemente de codigo.
+- Traducción de especificaciones de circuito cuántico a código Python para Qiskit, Cirq y PennyLane.
+- Generación de código con ordenación correcta de cables y puertas según el framework solicitado.
+- Manejo de circuitos de 2 a 6 qubits y hasta 24 puertas en el protocolo medido.
+- Soporte de puertas H, X, Z, RY, RZ y CX, con ángulos de rotación en radianes y cero para puertas no rotacionales.
+- Generación en modo greedy congelado con límite de 768 tokens generados y thinking desactivado.
+- No ejecuta el código generado: el helper de inferencia devuelve texto fuente falible que debe inspeccionarse antes de pasarlo al evaluador aislado.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo general.
 
 ## Casos de uso
 
-- Generacion de esqueletos de circuitos en Qiskit para prototipado: dado un circuito pequeno especificado en JSON (2-4 qubits, hasta 13 puertas), el modelo produce un script Python con las importaciones y la construccion del circuito, util para arrancar notebooks de experimentacion sin escribir boilerplate.
-- Traduccion entre frameworks: un mismo circuito puede solicitarse en Qiskit, PennyLane y Cirq, lo que permite migrar prototipos entre ecosistemas con una sola especificacion de entrada y validar la equivalencia con el ejecutor incluido.
-- Generacion de datos de test para proyectos de computacion cuantica: el modelo puede producir programas de referencia para circuitos sinteticos con estado exacto conocido, que sirven como casos de prueba en CI de librerias cuanticas.
-- Docencia y material didactico: para circuitos de 2-4 qubits con puertas basicas, el modelo genera codigo legible en el framework que el alumno este usando, reduciendo la friccion de sintaxis en cursos introductorios.
-- Investigacion sobre adaptacion LoRA en dominios estructurados: el repositorio incluye codigo de entrenamiento, programas originales, salidas del modelo, auditorias y un reproductor publico (reproduce_execution.py), lo que lo convierte en un caso de estudio reproducible para medir el efecto de LoRA sobre tareas de traduccion de codigo.
-- Benchmarking de ejecutores y sandboxes: el harness restringido y sus hashes congelados pueden reutilizarse para evaluar otros modelos generadores de codigo cuantico bajo criterios de fidelidad de estado.
+- Cuaderno de enseñanza de programación cuántica: el modelo traduce un mismo circuito a tres APIs para que el alumno compare cómo cada framework expresa las puertas y el orden de cables, con la ventaja de que el resultado se puede verificar contra un statevector de referencia.
+- Benchmark de traducción entre frameworks: sirve para medir la capacidad de un modelo de mapear una representación abstracta de circuito a Qiskit, Cirq y PennyLane, usando el ejecutor aislado como criterio objetivo de corrección de estado.
+- Generación de código de ejemplo en documentación técnica: para tutoriales que necesitan el mismo circuito en varias APIs, el adaptador produce snippets verificables antes de publicarse.
+- Pruebas de regresión de pipelines cuánticos: los programas generados pueden compararse contra implementaciones de referencia en CI, ya que el protocolo exige fidelidad mayor que 1-1e-6 con entrada cero.
+- Estudio de metodología de evaluación: el repositorio incluye el estudio negativo original, el currículo, las salidas del modelo y las auditorías, lo que lo convierte en material para investigar cómo evaluar adaptadores en tareas restringidas con ejecutores aislados.
+- Generación de circuitos pequeños para prototipado: circuitos de 2-4 qubits con 6-13 puertas y CNOTs adyacentes, útiles como punto de partida en notebooks de experimentación antes de escalar a hardware real.
+- Reproducción de experimentos: el script reproduce_execution.py re-puntúa los 1.440 programas base/adaptados y comprueba los recuentos publicados, lo que permite auditar los resultados en un entorno Linux aislado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con una muestra greedy, limite de 768 tokens generados y thinking desactivado. Un caso se considera aprobado si el programa importa el framework solicitado, ejecuta en Python soportado, tiene norma unitaria y fidelidad de estado de entrada cero invariante a fase global mayor que 1-1e-6.
+Protocolo: una muestra greedy, límite de 768 tokens generados, thinking desactivado. Un programa pasa si importa el framework solicitado, ejecuta en Python soportado, tiene norma unitaria y fidelidad de estado con entrada cero mayor que 1-1e-6.
 
-| Split | Grupos de circuito | Casos por framework | Base (aprobados) | Adaptador (aprobados) |
+| Split | Grupos de circuitos | Casos de framework | Pasa base | Pasa adaptador |
 |---|---:|---:|---:|---:|
-| Validacion | 48 | 144 | 16 (11,11%) | 144 (100%) |
-| Circuitos/angulos retenidos | 96 | 288 | 36 (12,50%) | 288 (100%) |
-| Estres (mayores/no locales/mas profundos) | 96 | 288 | 47 (16,32%) | 282 (97,92%) |
+| Validación | 48 | 144 | 16 (11,11 %) | 144 (100 %) |
+| Circuitos/ángulos held-out | 96 | 288 | 36 (12,50 %) | 288 (100 %) |
+| Estrés (mayor/no local/más profundo) | 96 | 288 | 47 (16,32 %) | 282 (97,92 %) |
 
-Cada circuito aparece en los tres frameworks, por lo que no son 288 circuitos independientes. Los intervalos bootstrap al 95% por grupo de circuito para la diferencia adaptador-base en Pass@1 son [83,33; 91,32] puntos porcentuales en el split retenido y [77,78; 85,42] en estres, con las seis fallas de estres incluidas. El modelo base ejecuto 130/288 programas retenidos y 114/288 de estres, de los cuales 36 y 47 respectivamente tenian estados correctos; el adaptador ejecuto los 288 en cada split. La presencia de importaciones se usa como proxy de cumplimiento, no como prueba formal de flujo de datos. Los resultados por framework y todos los programas puntuados estan en v2_execution/.
+Cada circuito aparece en los tres frameworks, por lo que no son 288 circuitos independientes. Los intervalos bootstrap del 95 % por grupos de circuitos para la diferencia adaptador menos base en Pass@1 son [83,33; 91,32] puntos porcentuales en held-out y [77,78; 85,42] en estrés. Se mantienen incluidos los seis fallos de estrés. El modelo base ejecutó 130/288 programas held-out y 114/288 de estrés; 36 y 47 respectivamente tenían estados correctos. El adaptador ejecutó los 288 en cada split. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el autor indica que se necesita memoria suficiente para los pesos de 9B y que la configuracion verificada uso una A100.
-- GPU recomendadas: A100 (configuracion verificada por el autor); H100 y RTX 4090 no estan documentadas en la informacion disponible.
-- Cabe en consumer GPU: no disponible; con cuantizacion del base a 4 bits cabria en GPUs de 24 GB, pero el autor no publica pesos cuantizados ni mediciones al respecto.
-- Opciones de despliegue: el repositorio proporciona un helper propio (`from quantum import QuantumCoder`) que carga el adaptador PEFT sobre el base; requiere `requirements-inference.txt` y un entorno CUDA. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; la generacion se realiza en lotes de ocho con el protocolo greedy congelado de 768 tokens.
+- VRAM estimada para inferencia: no disponible de forma explícita; el autor indica que se necesita una GPU CUDA con memoria suficiente para los pesos de 9B, y la configuración comprobada usó una A100.
+- GPU recomendadas: A100 (configuración verificada por el autor); para 9B en precisión completa se requiere al menos 40-80 GB según precisión y lote.
+- GPU de consumo: no confirmado por el autor; un modelo de 9B en cuantización de 4 bits podría caber en GPUs de 24 GB, pero no se documenta en la model card.
+- Opciones de despliegue: el repositorio incluye un helper de inferencia propio (quantum.QuantumCoder) con requirements-inference.txt; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el protocolo de generación usa lotes de ocho con 768 tokens greedy.
+- Entorno de evaluación: Linux aislado con Python 3.11, libseccomp2 y requirements-evaluation.txt; el proceso padre debe ejecutarse como root para que los workers bajen a UID/GID 65534.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos sobre modelos comparables de traduccion de circuitos cuanticos a codigo en la informacion proporcionada. La comparacion mas directa disponible es contra el propio modelo base sin adaptador:
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QuantumCoder-9B (este) | Adaptador sobre 9B | 2.048 tokens | Traducción circuito-a-código en Qiskit/Cirq/PennyLane | Apache 2.0 | Hugging Face, 34 descargas |
+| Qwen3.5-9B (base) | 9B | No disponible en la información | Modelo generalista | No disponible en la información | Hugging Face |
+| Alternativas especializadas en código cuántico | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Pass@1 retenido | Pass@1 estres | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| QuantumCoder-9B (adaptador) | 9B (base) + LoRA r16 | 2.048 | 100% (288/288) | 97,92% (282/288) | Apache 2.0 | Hugging Face, 13 descargas |
-| Qwen3.5-9B (base) | 9B | no disponible | 12,50% (36/288) | 16,32% (47/288) | no disponible en la ficha | Hugging Face |
+No se dispone de información sobre otros adaptadores o modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La tarea esta acotada a circuitos sinteticos completamente especificados; no es descubrimiento de algoritmos cuanticos, programacion cuantica general ni verificacion unitaria completa, y no hay resultados en hardware cuantico real.
-- Un renderizador determinista ya resuelve esta tarea perfectamente, segun el propio autor; el modelo no aporta ventaja practica sobre una solucion programatica para el mismo problema.
-- El ejecutor de evaluacion es deliberadamente restringido y puede rechazar otras implementaciones validas de Python/API; los porcentajes miden cumplimiento del subconjunto soportado mas correccion de estado, no habilidad de programacion irrestricta.
-- La separacion de datos no establece equivalencia de proceso completa; solo se audito la ausencia de duplicados exactos de estado de entrada cero con tolerancia 1e-8.
-- El estudio negativo previo muestra que el adaptador anterior fallaba por completo en Cirq (0/128); el exito actual depende de entrenar explicitamente los tres frameworks y no constituye un resultado zero-shot.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el helper devuelve codigo fuente falible y nunca lo ejecuta, por lo que la validacion corre por cuenta del usuario.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: prompts de mas de 2.048 tokens se rechazan en lugar de truncarse; no se declaran idiomas soportados.
-- Restricciones de licencia: Apache 2.0 en adaptador y pesos derivados, con atribucion al modelo base retenida; conviene verificar la licencia del base Qwen3.5-9B por separado, ya que no se detalla en la ficha.
-- Para produccion: el harness es un evaluador para estos programas concretos, no un servicio de sandbox de codigo arbitrario; no se debe sustituir la ejecucion en host por el runner proporcionado.
+- La tarea está restringida a circuitos de 2-6 qubits y hasta 24 puertas; los prompts de más de 2.048 tokens se rechazan en lugar de truncarse.
+- El ejecutor de evaluación es deliberadamente restrictivo y puede rechazar otras implementaciones válidas de Python o de las APIs; los porcentajes miden cumplimiento de programas soportados más corrección de estado, no capacidad de programación sin restricciones.
+- Un renderizador determinista ya resuelve la tarea completamente especificada; los resultados no demuestran descubrimiento de algoritmos ni reparación de programas cuánticos arbitrarios.
+- El adaptador no ejecuta el código generado; el helper devuelve texto fuente falible que debe inspeccionarse antes de usarlo.
+- La presencia del import del framework es un proxy de cumplimiento, no una prueba formal de flujo de datos.
+- La separación de equivalencia de procesos entre entrenamiento y holdouts no está completamente establecida, aunque la auditoría no encuentra duplicados exactos de estado de entrada con tolerancia 1e-8.
+- El modelo base debe descargarse por separado en la revisión exacta indicada; el adaptador por sí solo no es funcional.
+- No se documentan sesgos, comportamiento multilingüe ni riesgos de alucinación en texto general, porque el alcance es generación de código en un dominio restringido.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la corrección del código generado en producción.
+- El sandbox del evaluador es un arnés de evaluación para estos programas concretos, no un servicio general de ejecución arbitraria de código.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/itsalissonsilva/QuantumCoder-9B
 - Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Resultados por framework y programas puntuados: carpeta v2_execution/ del repositorio
-- Paridad del helper de inferencia: carpeta helper_verification/ del repositorio
-- Estudio negativo original y evaluador: carpetas execution/ y executor_preflight/ del repositorio
-- Reproduccion de la evaluacion: script reproduce_execution.py del repositorio
+- Repositorio de evaluación v2_execution: incluido en el repositorio del modelo
+- Verificación del helper: carpeta helper_verification del repositorio
+- Currículo sintético: carpeta curriculum_v2 del repositorio
+- Script de reproducción: reproduce_execution.py en el repositorio del modelo

@@ -2,99 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Basalt-sm86-3060-12gb es un paquete de inferencia preconvertido del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen. El paquete lo publica el usuario ildargiv y no es un modelo nuevo ni un ajuste fino: es un artefacto `.basalt` de 33,65 GiB que empaqueta los pesos del modelo base en cuantizacion UD-Q4_K_M junto con un drafter MTP (multi-token prediction) de 31 tensores BF16 extraidos del checkpoint original de Qwen.
+Qwen4-35B-A3B-Basalt-sm86-3060-12gb es un artefacto de inferencia empaquetado en formato `.basalt` para el motor Basalt, derivado del modelo Qwen4-35B-A3B de Alibaba Qwen. No se trata de un modelo entrenado desde cero, sino de una conversion del GGUF `UD-Q4_K_M` publicado por unsloth, a la que se han anadido los tensores MTP (multi-token prediction) extraidos del repositorio original en BF16. El autor, ildargiv, lo publica como un pack listo para ejecutar en una unica GPU consumer NVIDIA RTX 3060 de 12 GB (arquitectura Ampere, `sm_86`) bajo Windows.
 
-El objetivo es permitir la ejecucion local del modelo en una unica GPU de consumo, concretamente una NVIDIA RTX 3060 de 12 GB (arquitectura Ampere, `sm_86`), con 32 GB de RAM y Windows. Para ello utiliza el motor Basalt (fork `sm_86` de ildargiv), que reparte los expertos MoE entre VRAM, RAM y SSD. En la maquina de referencia, el reparto en decodificacion es de 7,4 GiB en VRAM (39%), 11,4 GiB en RAM (61%) y 0% en SSD.
+El modelo subyacente es un transformer de tipo mixture-of-experts con 35 000 millones de parametros totales y 3000 millones activos por token (denominacion A3B), lo que permite un regimen de computo por token relativamente bajo a pesar del tamano total del modelo. El pack incorpora un drafter MTP que habilita decodificacion especulativa, con la que el autor reporta ganancias de throughput de entre el 20 % y el 60 % segun el tipo de salida.
 
-Su relevancia es practica: demuestra que un modelo MoE de 35B parametros totales puede servirse a velocidades de entre 44 y 84 tok/s en decodificacion sobre hardware de gama media, gracias a la decodificacion especulativa con MTP y a la cuantizacion agresiva. No obstante, es un artefacto autoconvertido, no una release oficial, y esta atado a un motor y una build concretos.
+Su relevancia practica es que demuestra que un MoE de 35B en cuantizacion Q4_K_M puede servirse en una GPU de 12 GB repartiendo expertos entre VRAM y RAM del sistema, con velocidades de decodificacion superiores a 50 tok/s en hardware modesto. Es un artefacto de conveniencia, no una release oficial de Qwen ni de Basalt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con drafter MTP para decodificacion especulativa |
-| Parametros totales | 35B (segun el nombre del modelo; no se detalla el desglose en la informacion disponible) |
-| Parametros activos | 3B (segun el sufijo A3B del nombre; no confirmado en la model card) |
-| Longitud de contexto | No disponible como cifra oficial; la model card reporta prefill estable de 16K tokens en 32 GB de RAM y advierte de que 32K puede activar el guard de RAM del motor |
-| Tipos de cuantizacion | UD-Q4_K_M (unica incluida en el repo); KV cache en int8 |
-| Idiomas soportados | No disponible |
-| Licencia | Qwen license (license: other, license_name: qwen); motor Basalt bajo licencia MIT |
-| Formato de pesos | `.basalt` (artefacto del motor Basalt); el modelo base de origen esta en GGUF (UD-Q4_K_M) |
+| Arquitectura | Transformer mixture-of-experts (MoE) con drafter MTP para decodificacion especulativa |
+| Parametros totales | 35 000 millones (35B) |
+| Parametros activos | 3000 millones (3B) por token |
+| Longitud de contexto | 16K estable en el host de referencia; 32K puede activar el guard de RAM del motor |
+| Tipos de cuantizacion | UD-Q4_K_M (unica incluida en el pack) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (pesos); motor y herramientas MIT |
+| Formato de pesos | `.basalt` (pack propietario del motor Basalt, 33.65 GiB, 15 secciones) |
+| Tamano del repo | 36.1 GB |
+| Modelo base | unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_M) + tensores MTP de Qwen/Qwen4-35B-A3B |
+| Motor de inferencia | Basalt 0.6.2, fork `sm_86` de ildargiv |
+| Plataforma de referencia | Windows 10 19045, CUDA 13.0.48, driver 616.92 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parametros totales y aproximadamente 3B activos por token (deducido del sufijo A3B del nombre; la model card no aporta el desglose oficial). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del paquete no documenta el entrenamiento del modelo base.
+El modelo subyacente Qwen4-35B-A3B es un transformer con capas de mezcla de expertos: 35B parametros totales de los que solo 3B se activan por token, lo que reduce el coste computacional por token a un orden comparable a un modelo denso de 3B, manteniendo la capacidad representacional de un modelo mucho mayor. El pack no modifica los pesos del modelo base: parte del GGUF `UD-Q4_K_M` de unsloth y le anade 31 tensores MTP en BF16 procedentes del repositorio oficial de Qwen, que actuan como drafter para decodificacion especulativa.
 
-La innovacion tecnica de este paquete reside en la capa de inferencia, no en el modelo. Se incorpora un drafter MTP (31 tensores BF16 extraidos de `Qwen/Qwen4-35B-A3B`) que habilita decodificacion especulativa: el drafter propone varios tokens y el modelo principal los verifica en paralelo. La model card reporta un barrido de profundidad especulativa (spec 1, 2, 3, 4 y 8) y concluye que spec 2 es el punto optimo en el host de referencia, mientras que spec 4 sobregenera en conversacion. Ademas, el motor Basalt reparte los expertos MoE entre VRAM y RAM del sistema, lo que permite ejecutar un modelo de 35B en una GPU de 12 GB.
+La conversion se realizo con la herramienta `tools/convert/convert.py` del motor Basalt, con las opciones `--no-vision --no-draft --mtp-source <dir> --compat-bf16`, generando un artefacto de 15 secciones. El autor advierte que los packs autoconvertidos son mas lentos que los oficiales de Basalt. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO, ya que la model card del pack no los documenta y se remite al modelo base.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacion, prosa y salida estructurada (JSON), con velocidades medidas distintas para cada tipo de tarea.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen4-35B-A3B; la model card no las detalla ni las cuantifica.
-- Decodificacion especulativa mediante drafter MTP, con ganancia de throughput de hasta un 61% en JSON (83,6 tok/s frente a 51,9 tok/s en baseline).
-- Soporte de salida estructurada: el modo struct (JSON) es el que mayor rendimiento alcanza en las mediciones.
+- Generacion de texto en modo conversacional, prosa y salida estructurada (JSON), con rendimiento medido distinto para cada regimen.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B; el pack no altera estas capacidades, solo el formato y el motor de ejecucion.
+- Decodificacion especulativa mediante drafter MTP, configurable con el parametro `--spec` (valores 0 a 8; el autor recomienda 2).
+- Soporte de KV cache en int8 (`--kv int8`), que reduce el consumo de memoria de contexto.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, function calling y razonamiento multi-paso: no documentados en la model card de este paquete; deben asumirse los del modelo base, sin confirmacion.
-- Vision: el conversor se ejecuto con la bandera `--no-vision`, por lo que este paquete no incluye capacidades multimodales.
+- Soporte de vision: deshabilitado explicitamente en la conversion (`--no-vision`).
+- Tool calling y function calling: no documentado en la model card del pack.
+- Modo thinking o etiquetas think: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente local en estacion de trabajo con GPU de 12 GB: el reparto de expertos entre VRAM (7,4 GiB) y RAM (11,4 GiB) permite mantener un modelo de 35B en marcha en una RTX 3060, adecuado para prototipado y uso personal sin depender de la nube.
-- Generacion de JSON estructurado en pipelines: con 83,6 tok/s en modo struct (spec 2), el modelo es util para extraccion de datos, rellenado de formularios o generacion de respuestas API con esquema fijo.
-- Chat multi-turno con contexto moderado: el prefill de 16K tokens es estable en 32 GB de RAM (2183 tok/s), lo que permite conversaciones con historial largo en entornos con memoria limitada.
-- Redaccion y generacion de prosa: 61,3 tok/s en modo prosa con spec 2, suficiente para tareas de redaccion asistida interactiva.
-- Experimentacion con decodificacion especulativa: el paquete y el fork del motor permiten reproducir el barrido de spec depths y estudiar el equilibrio entre velocidad y calidad en hardware Ampere.
-- Evaluacion de modelos MoE en hardware de consumo: sirve como banco de pruebas para medir latencia, throughput y reparto de memoria de un MoE de 35B sin acceso a GPUs de datacenter.
-- Despliegue offline o en entornos aislados: al ser un artefacto local con pesos empaquetados, puede ejecutarse sin conexion una vez descargados el motor y el runtime CUDA.
+- Inferencia local en GPU consumer de 12 GB: el pack esta disenado para ejecutarse en una RTX 3060 con 32 GB de RAM, repartiendo expertos entre VRAM (7.4 GiB, 39 %) y RAM (11.4 GiB, 61 %) durante la decodificacion. Es adecuado para desarrolladores que quieren probar un MoE de 35B sin acceso a GPUs de datacenter.
+- Generacion de JSON y salidas estructuradas: el regimen `decode struct` alcanza 83.6 tok/s con `spec 2`, lo que lo hace util para pipelines que producen respuestas parseables (extraccion de campos, clasificacion con esquema, generacion de configuraciones).
+- Asistentes conversacionales locales: con 56.1 tok/s en conversacion y KV cache int8, permite mantener dialogos multi-turno en una maquina de escritorio con contexto de hasta 16K tokens.
+- Prototipado y evaluacion de modelos Qwen4 sin infraestructura cloud: al ser un artefacto listo para ejecutar con `basalt.exe serve`, sirve para validar prompts y flujos antes de escalar a despliegues mayores.
+- Prefill de contextos largos: el motor reporta 2183 tok/s en prefill de 16K, adecuado para tareas de resumen o analisis de documentos de hasta esa longitud en hardware modesto.
+- Pruebas de decodificacion especulativa: el pack incluye barrido de `spec` (1, 2, 3, 4, 8) con resultados medidos, lo que lo convierte en un banco de pruebas para estudiar el equilibrio entre draft y aceptacion en GPUs Ampere consumer.
+- Despliegue en Windows sin contenedores: el zip portable incluye motor, `serve/`, `configs/` y `scripts/`, lo que simplifica entornos de desarrollo Windows donde Docker o WSL no estan disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo incluye mediciones de rendimiento del motor en la maquina de referencia (Basalt 0.6.2, fork `sm_86`, RTX 3060 12 GB, Xeon E5-2673 v3, 32 GB DDR4, Windows 10, CUDA 13.0.48, `kv int8`, `--ram-reserve-mib 512`, n=1 por celda):
+Mediciones del autor con Basalt 0.6.2 (fork `sm_86`), n=1 por celda, sobre RTX 3060 12 GB + Xeon E5-2673 v3 + 32 GB DDR4, Windows 10, CUDA 13.0.48, `kv int8`, `--ram-reserve-mib 512`:
 
-| Prueba | spec 2 (recomendado) | spec 0 (baseline) |
+| Test | spec 2 (recomendado) | spec 0 (baseline) |
 |---|---:|---:|
-| Decodificacion conversacion | 56,1 tok/s | 43,9 tok/s |
-| Decodificacion struct (JSON) | 83,6 tok/s | 51,9 tok/s |
-| Decodificacion prosa | 61,3 tok/s | 51,5 tok/s |
+| Decode conversacional | 56.1 tok/s | 43.9 tok/s |
+| Decode estructurado (JSON) | 83.6 tok/s | 51.9 tok/s |
+| Decode prosa | 61.3 tok/s | 51.5 tok/s |
 | Prefill 16K (motor) | 2183 tok/s | 2165 tok/s |
 
-Barrido de profundidad especulativa (conv/struct/prosa, tok/s): spec 1 = 48,5/53,7/51,8; spec 2 = 56,1/83,6/61,3; spec 3 = 54,2/84,7/61,0; spec 4 = 32,3/79,2/57,6; spec 8 = 57,3/79,2/59,0. Reparto de expertos en decodificacion: VRAM 7,4 GiB (39%), RAM 11,4 GiB (61%), SSD 0%.
+Barrido de `spec` (conversacional / estructurado / prosa, tok/s):
+
+| spec | Conv | Struct | Prosa |
+|---:|---:|---:|---:|
+| 1 | 48.5 | 53.7 | 51.8 |
+| 2 | 56.1 | 83.6 | 61.3 |
+| 3 | 54.2 | 84.7 | 61.0 |
+| 4 | 32.3 | 79.2 | 57.6 |
+| 8 | 57.3 | 79.2 | 59.0 |
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son mediciones de throughput del motor, no de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 7,4 GiB ocupados en decodificacion con el reparto medido; el resto de expertos (11,4 GiB) reside en RAM del sistema.
-- RAM del sistema: 32 GB recomendados; el prefill de 16K es estable con esa cifra, mientras que 32K puede activar el guard de RAM del motor.
-- GPU recomendadas: RTX 3060 12 GB (Ampere, `sm_86`) es el objetivo de esta build; no se documenta compatibilidad con otras arquitecturas en la informacion disponible.
-- Cabe en GPU de consumo: si, en una RTX 3060 de 12 GB, con el reparto VRAM/RAM descrito.
-- Opciones de despliegue: motor Basalt (fork `sm_86` de ildargiv, binarios `v0.6.2-sm86-win64`), con configuracion `configs\one-3060-32gb-mtp.json` o linea de comandos con `--kv int8 --spec 2 --ram-reserve-mib 512`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este paquete.
-- Latencia y throughput estimados: 43,9 a 83,6 tok/s en decodificacion segun modo y spec depth; 2183 tok/s en prefill de 16K. Mediciones n=1, a tratar como observaciones y no como garantias.
-- Nota: el build `sm_86` tiene fallbacks sin fusionar en la cola MoE y mid_chain (limitacion del fork).
+- VRAM: 7.4 GiB ocupados durante la decodificacion en el reparto medido (39 % de los expertos); el resto de expertos (11.4 GiB, 61 %) reside en RAM del sistema. El pack completo ocupa 33.65 GiB en disco.
+- RAM del sistema: 32 GB recomendados; el autor indica que 16K de prefill es estable con 32 GB y que 32K puede activar el guard de RAM del motor.
+- GPU de referencia: NVIDIA RTX 3060 12 GB (GA106, Ampere, `sm_86`). El build esta compilado especificamente para `sm_86`, por lo que otras arquitecturas requeririan recompilar el motor.
+- CPU: el pool de expertos en RAM se ejecuta en AVX2; el Xeon E5-2673 v3 no dispone de AVX-512 y el autor lo senala como limitacion del host.
+- Cabe en GPU consumer: si, en RTX 3060 12 GB y presumiblemente en GPUs Ampere con >=12 GB; no se documentan pruebas en otras GPUs.
+- Opciones de despliegue: exclusivamente el motor Basalt (fork `sm_86`), con `basalt.exe serve` y configuracion `configs/one-3060-32gb-mtp.json`. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI con este artefacto `.basalt`.
+- Latencia y throughput: ver tabla de benchmarks; 56.1 tok/s en conversacion y 2183 tok/s en prefill de 16K con `spec 2`.
+- Dependencias de runtime: CUDA 13 (`cublas64_13.dll`, `cublasLt64_13.dll`) y VC++ 2015-2022 x64.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de otros modelos comparables (parametros, contexto, rendimiento o licencia) que permitan una comparacion rigurosa. Como referencia interna, el propio paquete se compara consigo mismo en modo baseline (spec 0) frente a decodificacion especulativa (spec 2), con las cifras de la tabla de benchmarks.
+| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Basalt-sm86-3060-12gb (este pack) | 35B | 3B | 16K estable | `.basalt` | Apache-2.0 | Optimizado para RTX 3060 12 GB con motor Basalt |
+| unsloth/Qwen4-35B-A3B-GGUF (base del pack) | 35B | 3B | no disponible | GGUF | Apache-2.0 | Mismo modelo en cuantizacion UD-Q4_K_M; requiere motor compatible con GGUF (llama.cpp, etc.) |
+| Qwen/Qwen4-35B-A3B (original) | 35B | 3B | no disponible | safetensors (BF16) | Apache-2.0 | Pesos completos; requiere hardware de mayor capacidad |
+
+No se dispone de datos de rendimiento comparables entre estos tres artefactos en la informacion proporcionada, ya que las mediciones del pack corresponden exclusivamente al motor Basalt sobre RTX 3060.
 
 ## Limitaciones y advertencias
 
-- Artefacto autoconvertido: el conversor de Basalt advierte de que los paquetes autoconvertidos son mas lentos que los `.basalt` oficiales.
-- Mediciones n=1: los numeros de rendimiento son observaciones de una sola ejecucion, no garantias reproducibles.
-- Limitacion de contexto: 16K de prefill estable en 32 GB de RAM; 32K puede activar el guard de RAM del motor, requiriendo ajustar `--ram-reserve-mib` o usar `--mmap-experts`.
-- Sin AVX-512: el pool de expertos en CPU corre sobre AVX2 en el Xeon E5 v3 de referencia, lo que limita el rendimiento en hosts con esa CPU.
-- Limitaciones del fork: el build `sm_86` incluye fallbacks sin fusionar en la cola MoE y mid_chain.
-- Sin vision: el conversor se ejecuto con `--no-vision`, por lo que no hay capacidades multimodales.
-- Licencia: los pesos siguen la Qwen license; el uso comercial esta sujeto a los terminos del modelo base. El motor Basalt es MIT, pero este repositorio no es una release oficial de Qwen ni de Basalt.
-- Idiomas soportados no documentados: no se puede garantizar cobertura multilingue especifica.
-- Riesgo de alucinacion y sesgos: no documentados en la model card de este paquete; deben evaluarse sobre el modelo base.
-- Dependencia de plataforma: la build proporcionada es para Windows x64 con runtime CUDA 13 y VC++ 2015-2022; no se documenta soporte para Linux u otras GPUs.
+- Artefacto no oficial: el autor indica explicitamente que no es una release oficial de Qwen ni de Basalt; los packs autoconvertidos son mas lentos que los oficiales del motor.
+- Mediciones n=1 por celda: los numeros de throughput son observaciones puntuales, no garantias; no hay repeticiones ni intervalos de confianza.
+- Contexto limitado en la practica: 16K estable con 32 GB de RAM; 32K puede fallar por el guard de memoria del motor salvo que se reduzca `--ram-reserve-mib` o se use `--mmap-experts`.
+- Dependencia de plataforma: build `sm_86` especifico de Ampere; no funcionara en GPUs de otras arquitecturas sin recompilar. El host de referencia es Windows 10, sin documentacion de otros sistemas.
+- Limitaciones del fork: el autor senala fallbacks sin fusionar en la cola MoE y `mid_chain` del build `sm_86`, que afectan al rendimiento.
+- Vision deshabilitada: la conversion se hizo con `--no-vision`, por lo que el pack no procesa imagenes aunque el modelo base pudiera tener esa capacidad.
+- Idiomas no documentados: no hay informacion sobre cobertura linguistica en la model card del pack; conviene remitirse al modelo base.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al ser un artefacto de cuantizacion Q4_K_M, puede presentar degradacion adicional respecto al modelo en BF16.
+- Licencia: Apache-2.0 permite uso comercial de los pesos, pero el motor Basalt y el fork se distribuyen bajo MIT con sus propios terminos; verificar el repositorio del fork antes de un despliegue en produccion.
+- Sin soporte de tool calling ni modo thinking documentado en este pack; no asumir estas capacidades sin validacion previa.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/ildargiv/Qwen4-35B-A3B-Basalt-sm86-3060-12gb
-- Modelo base (GGUF): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Pack en Hugging Face: https://huggingface.co/ildargiv/Qwen4-35B-A3B-Basalt-sm86-3060-12gb
+- Modelo base GGUF: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia Qwen (referenciada): https://huggingface.co/Qwen/Qwen3.5-35B-A3B/blob/main/LICENSE
-- Motor Basalt (fork `sm_86`): https://github.com/ildargiv/basalt-3060-12gb
+- Fork del motor Basalt para sm_86: https://github.com/ildargiv/basalt-3060-12gb
 - Motor Basalt original: https://github.com/jesdga95/basalt
-- Binarios v0.6.2-sm86-win64: https://github.com/ildargiv/basalt-3060-12gb/releases/tag/v0.6.2-sm86-win64
+- Release del motor (v0.6.2-sm86-win64-r2): https://github.com/ildargiv/basalt-3060-12gb/releases/tag/v0.6.2-sm86-win64-r2
 - Sitio del proyecto: https://ildargiv.github.io/basalt-3060-12gb/
-- Registro de benchmarks: https://github.com/ildargiv/rtx3060-strata-tuning/blob/main/journal/entries/010.md
+- Benchmark flight log: https://github.com/ildargiv/rtx3060-strata-tuning/blob/main/journal/entries/010.md

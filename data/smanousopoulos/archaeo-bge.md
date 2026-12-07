@@ -2,88 +2,93 @@
 
 ## Resumen
 
-Archaeo-BGE es un modelo de recuperación densa (dense retrieval) especializado en textos arqueológicos, desarrollado por el usuario de Hugging Face smanousopoulos. Se trata de un fine-tuning del modelo BAAI/bge-large-en-v1.5, un bi-encoder basado en arquitectura BERT que genera embeddings de frases y pasajes para búsqueda semántica. El modelo está diseñado para recuperar descripciones arqueológicas a partir de consultas que pueden implicar relaciones tipológicas, cronológicas o contextuales implícitas, un escenario donde los modelos de recuperación de propósito general rinden peor por falta de vocabulario de dominio.
+Archaeo-BGE es un modelo de recuperación densa (dense retrieval) adaptado al dominio de la arqueología, desarrollado por Stelios Manousopoulos y James Herbst en la American School of Classical Studies at Athens (ASCSA). Se trata de un fine-tuning supervisado del codificador `BAAI/bge-large-en-v1.5` orientado a la búsqueda semántica sobre descripciones de objetos y registros arqueológicos, incluyendo consultas que implican relaciones tipológicas, cronológicas, funcionales y contextuales implícitas.
 
-Con 335.141.888 parámetros (aproximadamente 335 millones), se sitúa en la categoría de modelos de embeddings "large", con un coste de inferencia moderado y una huella en disco de 8 GB en el repositorio. Solo soporta inglés y su licencia Apache 2.0 permite uso comercial sin restricciones adicionales. Es relevante para equipos de humanidades digitales y proyectos de arqueología que necesiten construir sistemas de búsqueda semántica sobre corpus especializados, aunque su adopción actual es muy baja (42 descargas y 0 likes en el momento de la consulta).
+El modelo resuelve el problema de la brecha terminológica entre las consultas en lenguaje natural y el vocabulario especializado de la documentación arqueológica: un bi-encoder denso que proyecta consultas y documentos en un espacio vectorial de 1.024 dimensiones, con similitud coseno y una longitud máxima de secuencia de 512 tokens. Al ser un bi-encoder, permite precalcular los embeddings de los documentos e indexarlos, lo que habilita recuperación eficiente sobre catálogos de gran tamaño.
 
-La información pública disponible es escasa: la model card es muy breve y no documenta el proceso de entrenamiento, los datos utilizados ni resultados de evaluación. Esta ficha refleja exclusivamente lo que el autor ha publicado y lo que puede inferirse de los metadatos del repositorio, marcando como "no disponible" todo aquello que no se ha hecho público.
+Es relevante ahora porque acompaña a una publicación de investigación sobre búsqueda semántica en datos arqueológicos y porque ejemplifica la adaptación de dominio de encoders BERT de gran tamaño sobre corpus científicos especializados, un patrón cada vez más habitual para sistemas RAG en humanidades digitales. El modelo es monolingüe (inglés) y se distribuye con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (bi-encoder denso, base BGE) |
+| Arquitectura | Bi-encoder denso basado en BERT (fine-tuning de `BAAI/bge-large-en-v1.5`) |
 | Parametros totales | 335.141.888 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base BGE-large-en-v1.5 admite 512 tokens, pero el autor no lo especifica) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; al ser BERT es compatible con cuantizacion a int8/fp16 mediante herramientas estandar, aunque no esta documentado por el autor) |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | 512 tokens (longitud maxima de secuencia) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en el repo; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria sentence-transformers) |
+| Dimensiones del embedding | 1.024 |
+| Funcion de similitud | Similitud coseno |
+| Objetivo de entrenamiento | Multiple Negatives Ranking Loss (MNRL) |
+| Tamano del repositorio | 10,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder denso derivado de BAAI/bge-large-en-v1.5, que a su vez se basa en la familia BERT con 24 capas, 1024 dimensiones de hidden state y 16 cabezas de atencion (configuracion estandar de BGE-large). La funcion del bi-encoder es proyectar consultas y documentos a un espacio vectorial comun donde la similitud coseno aproxima la relevancia semantica, lo que permite indexar corpus completos con FAISS, Milvus o pgvector y realizar busquedas por vecino mas cercano a escala.
+Archaeo-BGE es un bi-encoder denso: codifica consultas y documentos de forma independiente en vectores de 1.024 dimensiones, de modo que los embeddings de los documentos pueden precalcularse e indexarse para recuperación eficiente. Parte del encoder `BAAI/bge-large-en-v1.5` y se adapta mediante fine-tuning contrastivo supervisado con Multiple Negatives Ranking Loss (MNRL).
 
-El autor no documenta el proceso de fine-tuning: no se especifican el numero de tokens de entrenamiento, la composicion del dataset arqueologico, la funcion de perdida (probablemente contrastiva con negativos en batch, habitual en la familia BGE), ni si se aplicaron tecnicas como hard negative mining o destilacion. Tampoco se indica si hubo evaluacion con metricas de recuperacion (Recall@k, nDCG, MRR). Toda esta informacion debe considerarse no disponible.
+El entrenamiento se realizó en dos etapas consecutivas: primero con pares consulta-pasaje derivados de informes arqueológicos y publicaciones académicas (8.413 pares), para exponer al modelo al lenguaje arqueológico especializado y a sus relaciones conceptuales; después con pares consulta-documento derivados de los registros de la base de datos de las Excavaciones de Corinto (4.268 pares), dirigidos a relaciones implícitas entre terminología arqueológica especializada y conceptos cronológicos, tipológicos y funcionales más amplios. En total, 12.681 pares. Los pares se generaron con Mistral 7B Instruct v0.3 y se sometieron a curación manual posterior. El material de entrenamiento es documentación arqueológica en inglés asociada a las Excavaciones de Corinto del ASCSA; los pares derivados de publicaciones académicas con derechos de autor quedan excluidos de la publicación pública.
 
 ## Capacidades
 
-- Generacion de embeddings densos para busqueda semantica en ingles sobre textos arqueologicos.
-- Recuperacion de pasajes ante consultas con relaciones tipologicas, cronologicas o contextuales implicitas (segun declara el autor).
-- Indexacion de corpus para motores de recuperacion vectorial (FAISS, Milvus, Qdrant, pgvector).
-- Uso como retriever en pipelines RAG (retrieval-augmented generation) sobre documentacion arqueologica.
-- Similitud semantica entre fragmentos de texto para tareas de deduplicacion o clustering.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un modelo de embeddings.
-- Capacidad multilingue limitada al ingles; no se documenta soporte de otros idiomas.
+- Recuperación semántica de descripciones arqueológicas a partir de consultas en lenguaje natural.
+- Manejo de relaciones implícitas tipológicas, cronológicas, funcionales y contextuales (por ejemplo, consultas genéricas como "vaso para beber prehistórico" frente a descripciones técnicas como "kylix del Heládico Tardío").
+- Generación de embeddings de frases y pasajes normalizados para búsqueda por similitud coseno.
+- Precalculo e indexación de embeddings de documentos para recuperación a gran escala.
+- Recuperación de primer nivel en sistemas de búsqueda multi-etapa.
+- Recuperación para generación aumentada por recuperación (RAG) en investigación arqueológica.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido; es exclusivamente un encoder de recuperación.
 
 ## Casos de uso
 
-- Busqueda semantica en archivos arqueologicos: indexar informes de excavacion, catalogos de materiales y fichas de yacimientos para que los investigadores recuperen registros mediante consultas en lenguaje natural, aprovechando el ajuste de dominio frente a BGE generico.
-- Sistemas RAG para asistentes de investigacion: usar el modelo como retriever en un pipeline que alimente a un LLM generativo con pasajes arqueologicos relevantes, reduciendo alucinaciones al fundamentar las respuestas en corpus verificados.
-- Deduplicacion de registros de catalogacion: generar embeddings de fichas de piezas y agrupar por similitud coseno para detectar entradas duplicadas o casi duplicadas en bases de datos museisticas.
-- Motor de descubrimiento en repositorios de humanidades digitales: permitir busquedas por concepto ("ceramica de barniz negro campaniense") aunque el documento use terminologia distinta, gracias a la adaptacion al vocabulario arqueologico.
-- Clasificacion y clustering tematico de corpus: agrupar automaticamente miles de abstracts o descripciones por periodos, culturas o tipologias para estudios bibliometricos.
-- Recomendacion de literatura cientifica: sugerir articulos o informes similares a uno dado comparando embeddings de resumenes dentro de una biblioteca especializada.
-- Enriquecimiento de metadatos: asignar palabras clave o categorias a documentos no etiquetados comparando sus embeddings con los de un conjunto de referencia anotado.
+- Búsqueda semántica en catálogos de museos y bases de datos de excavación: se indexan previamente los embeddings de las fichas de objetos y se consulta con lenguaje natural; el modelo es adecuado porque ha sido ajustado sobre registros reales de excavación y vocabulario cerámico y numismático.
+- Descubrimiento conceptual de evidencia arqueológica: permite localizar objetos por función o contexto ("recipiente para servir vino") aunque la ficha use terminología tipológica específica ("kantharos"), gracias a la etapa de entrenamiento con pares de la base de datos de Corinto.
+- Recuperación de primer nivel en sistemas multi-etapa: se usa como retriever inicial para reducir un corpus amplio a un conjunto candidato que luego se reordena con un cross-encoder; su naturaleza de bi-encoder permite precalcular índices y mantener baja la latencia.
+- RAG para investigación arqueológica: los pasajes recuperados se inyectan como contexto en un modelo generativo para responder preguntas sobre conjuntos documentales, con la ventaja de que el retriever está adaptado al dominio y reduce el ruido terminológico.
+- Asistencia a la catalogación: dado un texto descriptivo nuevo, recuperar fichas similares ya catalogadas para sugerir tipologías, cronologías o paralelos, apoyando la asignación manual por parte de especialistas.
+- Búsqueda en archivos de informes de excavación: indexar informes y publicaciones en acceso abierto y permitir consultas transversales por período, material o función, aprovechando la ventana de 512 tokens para pasajes de informe.
+- Exploración de colecciones para humanidades digitales: construir interfaces de descubrimiento sobre corpus arqueológicos en inglés donde el usuario no conoce la terminología técnica exacta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de recuperacion (Recall@k, nDCG, MRR) ni comparaciones con el modelo base BAAI/bge-large-en-v1.5, por lo que no es posible verificar cuantitativamente la mejora que aporta el fine-tuning.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de recuperación (nDCG, Recall@k, MRR) ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,3 GB solo para pesos, mas activaciones; en la practica 2-3 GB con batch pequeno.
-- VRAM estimada en fp16: aproximadamente 0,7 GB para pesos; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090); para indexacion a gran escala se recomienda A100 o H100 por throughput.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas, e incluso puede ejecutarse en CPU con latencia aceptable para lotes pequenos.
-- Opciones de despliegue: sentence-transformers (recomendado para este tipo de modelo), Hugging Face Transformers, Text Embeddings Inference (TEI), FastAPI con ONNX Runtime; no es compatible con vLLM ni llama.cpp en su uso habitual, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles; no se han publicado mediciones por parte del autor.
+- VRAM estimada para inferencia: aproximadamente 1,3-1,4 GB en fp32 para los 335 millones de parámetros; en fp16 alrededor de 0,7 GB. El repositorio ocupa 10,7 GB, probablemente por incluir múltiples artefactos de entrenamiento además de los pesos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para inferencia en fp16; A100, H100 o L4 para indexación por lotes a gran escala.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y superiores, e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: `sentence-transformers` (referencia), Text Embeddings Inference (TEI) —el modelo está marcado como compatible con endpoints—, y exportación a ONNX para servir en CPU.
+- Latencia y throughput estimados: no disponible en la información proporcionada; al ser un encoder BERT-large con secuencias de hasta 512 tokens, el coste por lote es moderado y el cuello de botella habitual es la indexación inicial del corpus.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
-|---|---|---|---|---|---|
-| smanousopoulos/archaeo-bge | 335 M | no disponible (base: 512) | en | Apache 2.0 | Fine-tuning de dominio arqueologico; sin benchmarks publicados |
-| BAAI/bge-large-en-v1.5 | 335 M | 512 tokens | en | MIT | Modelo base; benchmarks publicos en MTEB; uso general |
-| intfloat/e5-large-v2 | 335 M | 512 tokens | en | MIT | Alternativa de recuperacion densa con buen rendimiento en MTEB |
-| BAAI/bge-m3 | 568 M | 8192 tokens | multilingue | MIT | Contexto largo y multilingue; mayor coste de inferencia |
+| Modelo | Parametros | Contexto | Dimensiones | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Archaeo-BGE | 335 M | 512 tokens | 1.024 | Arqueologia (ingles) | Apache 2.0 | Hugging Face |
+| BAAI/bge-large-en-v1.5 | 335 M | 512 tokens | 1.024 | General (ingles) | MIT | Hugging Face |
+| BAAI/bge-base-en-v1.5 | 109 M | 512 tokens | 768 | General (ingles) | MIT | Hugging Face |
+| Modelos de recuperación arqueológica especializados | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion cuantitativa de rendimiento no es posible porque Archaeo-BGE no publica metricas. Frente al modelo base, la ventaja esperada es una mejor recuperacion en vocabulario arqueologico, pero sin evaluacion publica esta afirmacion no puede verificarse.
+La comparación relevante es frente a su modelo base: Archaeo-BGE conserva la arquitectura y dimensionalidad de `bge-large-en-v1.5` pero sustituye el entrenamiento general por un ajuste contrastivo sobre 12.681 pares arqueológicos, a costa de perder generalidad fuera del dominio. No se dispone de métricas publicadas que cuantifiquen la mejora frente al modelo base.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que el fine-tuning mejore al modelo base en el dominio objetivo.
-- Model card minima: no se documentan datos de entrenamiento, hiperparametros ni proceso de evaluacion, lo que dificulta la reproducibilidad.
-- Solo ingles: no apto para corpus en castellano u otros idiomas sin un fine-tuning adicional.
-- Longitud de contexto limitada (heredada del modelo base, 512 tokens): los pasajes largos deben trocearse, con el riesgo de perder contexto.
-- Riesgo de sesgo de dominio: al entrenarse sobre un corpus arqueologico concreto (no especificado), puede sobrerrepresentar ciertas tradiciones academicas o regiones geograficas.
-- Adopcion muy baja (42 descargas, 0 likes): no hay comunidad que haya validado el modelo en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Al ser un modelo de embeddings, no genera texto: cualquier expectativa de respuesta generativa requiere combinarlo con un LLM.
+- El ajuste se realizó únicamente con documentación arqueológica en inglés asociada a las Excavaciones de Corinto; su eficacia en otras colecciones, regiones geográficas e idiomas está por establecer.
+- Las consultas con negación o con múltiples restricciones semánticas pueden seguir siendo problemáticas.
+- La similitud semántica no garantiza que se cumplan todos los requisitos de la consulta; las puntuaciones no deben interpretarse como probabilidades de relevancia.
+- El modelo no resuelve la incertidumbre inherente a la documentación o interpretación arqueológica; los documentos recuperados deben examinarse en su contexto por especialistas.
+- Riesgo de alucinación: no aplica directamente al ser un encoder, pero en pipelines RAG los pasajes recuperados condicionan la respuesta del generador y pueden introducir errores si la recuperación es deficiente.
+- Sesgos conocidos: no documentados en la información disponible; cabe esperar el sesgo del corpus de entrenamiento (una única excavación, sesgo hacia la cerámica y numismática griega y romana).
+- Licencia Apache 2.0 permite uso comercial del modelo, pero los textos arqueológicos de terceros y los datasets asociados mantienen sus propias licencias y restricciones de copyright.
+- Los pares de entrenamiento derivados de publicaciones con derechos de autor no se publican, lo que limita la reproducibilidad completa del ajuste.
+- El modelo es monolingüe en inglés; no debe esperarse un rendimiento fiable en consultas en castellano u otros idiomas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/smanousopoulos/archaeo-bge
-- Repositorio del proyecto: https://github.com/smanousopoulos/archaeo-retrieval
+- Repositorio GitHub (código, datos de entrenamiento y materiales de investigación): https://github.com/smanousopoulos/archaeo-retrieval
+- Archivo de investigación Zenodo: https://doi.org/10.5281/zenodo.23670935
 - Modelo base: https://huggingface.co/BAAI/bge-large-en-v1.5

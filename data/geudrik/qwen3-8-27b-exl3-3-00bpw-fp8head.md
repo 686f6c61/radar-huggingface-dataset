@@ -2,109 +2,103 @@
 
 ## Resumen
 
-`geudrik/Qwen3.8-27B-EXL3-3.00bpw-fp8head` es una cuantización de 3 bits del modelo `Qwen/Qwen3.8-27B` de Alibaba, publicada por el usuario geudrik. El objetivo es reducir el peso del modelo base a aproximadamente 3 bits por peso (bpw) manteniendo una divergencia KL baja respecto al maestro en BF16, de modo que el modelo pueda servirse en GPUs de consumo con VRAM limitada sin degradar en exceso la calidad de generación.
+Qwen3.8-27B-EXL3-3.00bpw-fp8head es una cuantización de 3 bits del modelo Qwen3.8-27B publicada por el usuario geudrik en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversión directa de los pesos BF16 del modelo base de Qwen a un trunk EXL3 de 2.9998 bits por peso, con un lm_head en FP8 y embeddings de 4 bits. El objetivo es reducir el peso en disco y en VRAM hasta unos 10,6 GiB de pesos de lenguaje y MTP, manteniendo una fidelidad alta respecto al profesor original medida en KL divergence.
 
-La cuantización emplea el formato EXL3 (ExLlamaV3) para el tronco del transformer, un `lm_head` en FP8 hardware (`float8_e4m3fn`) y embeddings de tokens en 4 bits simétricos con grupo 64 (`q4_g64_sym`). Se carga en vLLM mediante el plugin `vllm-exl3-dense` v0.3.3 y está pensada para GPUs Blackwell (SM120). El autor reporta una KL media de 0.12630 sobre un conjunto de evaluación de 60.433 tokens, inferior a la de otras cuantizaciones de 3 bpw comparadas.
+La relevancia de esta ficha está en que documenta una técnica de cuantización agresiva (3 bits) con evaluación controlada contra el modelo original, algo poco habitual en el ecosistema. El autor reporta una KL media de 0,12220 sobre un conjunto de 60.433 tokens en seis estratos, frente a 0,15029 de la cuantización upstream SCP_3.00bpw y 0,19662 de NariQ 3.0bpw. Está pensada para servir el modelo en vLLM sobre GPUs Blackwell (SM120) con el plugin vllm-exl3-dense.
 
-El modelo base Qwen3.8-27B es un transformer híbrido con arquitectura Gated DeltaNet (48 capas) más atención clásica (16 capas), con decodificación especulativa MTP. Esta ficha describe únicamente los datos publicados en la model card del autor; los detalles del modelo base no incluidos en ella se marcan como no disponibles.
+El modelo base Qwen3.8-27B es, según la información disponible, un transformer con capas Gated DeltaNet (atención recurrente híbrida), visión y Multi-Token Prediction (MTP). El checkpoint cuantizado conserva esas capacidades pero las empaqueta en un formato específico que requiere el plugin mencionado, no es un GGUF ni un safetensors estándar cargable por transformers sin más.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (48 capas Gated DeltaNet + 16 capas de atención) sobre Qwen3.8-27B; cuantización EXL3 del tronco |
-| Parametros totales | 7.088.355.056 (según safetensors del repo cuantizado) |
+| Arquitectura | Transformer híbrido con Gated DeltaNet (atención recurrente) y MTP; cuantización EXL3 dense |
+| Parametros totales | 6.855.333.760 (según safetensors del repo cuantizado); el modelo base se denomina 27B |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 128k tokens (evaluado en el estrato `s3_long_ctx` a 128k; contexto nativo del base no disponible) |
-| Tipos de cuantizacion | EXL3 3.00 bpw (tronco), FP8 `float8_e4m3fn` (`lm_head`), `q4_g64_sym` 4 bits grupo 64 (embeddings de tokens); existe build compañera de 2.50 bpw |
-| Idiomas soportados | no disponible (la evaluación incluye un estrato `s2_rare_facts_cjk`, lo que sugiere cobertura de CJK, pero no se detalla la lista) |
+| Longitud de contexto | hasta 128k (evaluado en el estrato s3_long_ctx a 128k); contexto activo probado a 26,8k en la variante 2.50bpw |
+| Tipos de cuantizacion | EXL3 3.00 bpw (2.9998) en trunk; lm_head FP8 e4m3fn per-row; embeddings q4_g64_sym; pesos de visión 4-bit; A_log en F32 |
+| Idiomas soportados | no disponible (la model card no los enumera) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (11.43 GiB en disco; 10.60 GiB de pesos de lenguaje y MTP en VRAM) |
+| Formato de pesos | safetensors (requiere plugin vllm-exl3-dense v0.3.4 para vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura híbrida compuesta por 48 capas Gated DeltaNet (atención lineal con estado recurrente) y 16 capas de atención clásica, con decodificación especulativa mediante MTP (multi-token prediction). La cuantización parte de los pesos BF16 originales, preservando los parámetros de decaimiento `A_log` en FP32 exacto, y aplica EXL3 con `--scaled_hessian` de exllamav3 v1.6.8 sobre un conjunto de calibración con estado de 720.896 tokens: 288 filas de 2.048 tokens de código, matemáticas, herramientas y multilingüe, más 8 filas de 16.384 tokens de contexto largo.
+El checkpoint es una cuantización, no un entrenamiento. El autor parte de los pesos BF16 de Qwen/Qwen3.8-27B (commit 37561816e66b5b9153b1b64c10968c18c1e6f4a0) y los convierte a un trunk EXL3 de 2.9998 bits por peso con 400 matrices de trunk que coinciden con la receta recipe_3.00bpw.yaml. El lm_head se guarda en float8_e4m3fn por fila, los embeddings de tokens en 4 bits simétrico grupo 64 (q4_g64_sym), los pesos de visión en 4 bits y los 48 tensores A_log de Gated DeltaNet en F32 exacto.
 
-La asignación de bits por tensor es idéntica en todos los brazos de 3.00 bpw evaluados (receta `recipe_3.00bpw.yaml`), lo que permite aislar el efecto del encoder, los datos de calibración, las matrices Hessian y el formato del `lm_head`. El autor justifica el uso de FP8 para el `lm_head` (proyección de vocabulario de 248.320 x 5.120) frente a EXL3 de 8 bits: ocupan la misma memoria (1.185 GiB), añaden una KL despreciable (0.00077 frente a 0.00015 nats) y empatan en decodificación monoflujo (0.86 ms), pero a tamaño de lote 256 el `cutlass_scaled_mm` de vLLM ejecuta en 1.43 ms frente a 4.79 ms de EXL3 de 8 bits (3.35x más rápido). El plugin deduplica además el `lm_head` FP8 entre el modelo base y `Qwen3_5MTP` (1.185 GiB ahorrados) y los embeddings `q4_g64_sym` (1.739 GiB ahorrados). No se detallan en la información disponible los datos de entrenamiento del modelo base ni si hubo RLHF o DPO.
+La innovación técnica principal es el proceso de calibración y evaluación. El autor sustituye el conjunto cal_trace de 444k tokens y 2.048 de longitud por una mezcla stateful de 720.896 tokens con longitudes 2k y 16k, y usa exllamav3 v1.6.8 con --scaled_hessian. Compara varias alternativas (arm1 a arm4, incluyendo variantes YAQA de una y dos caras) y elige la que minimiza la KL. Además, justifica el uso de FP8 en el lm_head frente a EXL3 de 4 y 8 bits con mediciones de latencia en SM120: FP8 logra 0,00077 nats de delta KL, 0,86 ms en decode M=1 y 1,43 ms en prefill M=256, frente a 4,79 ms del EXL3 de 8 bits. El plugin vllm-exl3-dense v0.3.4 deduplica el lm_head FP8 y los embeddings entre el modelo base y el módulo MTP, ahorrando 1,185 GiB y 0,629 GiB respectivamente.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y matemáticas: evaluado en el estrato `s1_math_physics` con KL de 0.12728 en el agregado de texto.
-- Código y uso de herramientas: evaluado en el estrato `s0_code_tools` (KL 0.18878), lo que implica soporte de tool calling en el modelo base.
-- Contexto largo: evaluado a 128k tokens (`s3_long_ctx`, KL 0.08496) con seguimiento de aguja verificado en 22.788 tokens de prefill.
-- Decodificación especulativa MTP (`MTP=k3`): paridad funcional con `MTP=off` verificada (30/32 rollouts greedy bit-exactos, 2/32 casi-empates estrictos).
-- Multilingüe: el conjunto de evaluación incluye hechos raros en CJK (`s2_rare_facts_cjk`); lista completa de idiomas no disponible.
-- Capacidades multimodales del base: el conjunto de evaluación incluye un estrato `s4_multimodal`, aunque no se detalla el alcance.
+- Generación de texto y conversación multi-turno, según el pipeline text-generation y la etiqueta conversational.
+- Razonamiento, código y matemáticas: el modelo base Qwen3.8-27B está evaluado en estratos s0_code_tools y s1_math_physics, y la cuantización preserva esas capacidades con KL de 0,19411 en código y herramientas.
+- Capacidades multimodales: el checkpoint incluye pesos de visión en 4 bits y se evalúa en el estrato s4_multimodal.
+- Contexto largo: evaluado hasta 128k tokens (estrato s3_long_ctx) con deriva de estado recurrente Gated DeltaNet de 0,1567.
+- Tool calling y function calling: el estrato s0_code_tools sugiere soporte de herramientas; el autor menciona explícitamente "structured tool calls" como motivo para no usar 4 bits en el lm_head.
+- Decodificación especulativa mediante MTP (Multi-Token Prediction), con el módulo Qwen3_5MTP incluido y deduplicado en VRAM.
+- Soporte multilingüe: no disponible en detalle; el estrato s2_rare_facts_cjk indica cobertura de chino, japonés y coreano en la evaluación.
+- Modo thinking: no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo con 16-24 GiB: el build de 3.00 bpw ocupa 11.43 GiB en disco y 10.60 GiB de pesos en VRAM, por lo que cabe en tarjetas como RTX 4090 o RTX 5090 dejando espacio para caché KV FP8 y estado Gated DeltaNet.
-- Asistente de código en local: el soporte de tool calling y el bajo KL en el estrato `s0_code_tools` (0.18878) permiten integrarlo en pipelines de CI/CD o en editores sin depender de API externa.
-- Procesamiento de documentos largos: con contexto de hasta 128k tokens y KL de 0.08496 en ese régimen, es adecuado para resumen y extracción sobre contratos, informes o bases de código extensas.
-- Servicio de inferencia con vLLM: el plugin `vllm-exl3-dense` v0.3.3 y el `lm_head` FP8 acelerado con `cutlass_scaled_mm` (1.43 ms a lote 256) lo hacen viable para servir varios usuarios concurrentes en una sola GPU Blackwell.
-- Razonamiento matemático y físico asistido: útil en entornos educativos o de investigación donde se requiere privacidad y no se puede enviar datos a la nube.
-- Experimentación con cuantización de bajo bitrate: sirve como referencia reproducible (receta YAML, evaluación KL sobre 60.433 tokens) para investigadores que estudien el régimen de 2-3 bpw.
-- Atención al cliente automatizada en local: conversaciones multi-turno con contexto largo y latencia de decodificación de 110,45 tok/s medida en el test de estrés con 26.788 tokens.
+- Despliegue en GPUs de 16 GiB con contexto amplio: el autor indica que esta variante de 3.00 bpw ocupa 10,60 GiB de pesos de lenguaje y MTP en VRAM, dejando espacio para KV cache; para 16 GiB con más margen recomienda la variante 2.50bpw (13,69 GiB activos a 26,8k de contexto).
+- Servicio de chat multi-turno en vLLM: con el plugin vllm-exl3-dense y el módulo MTP se puede activar decodificación especulativa, lo que reduce la latencia de generación en cargas conversacionales.
+- Generación de código asistida: el modelo conserva tool calling y un lm_head FP8 que preserva los logits de tokens raros de herramientas e identificadores, adecuado para asistentes de código integrados en IDE o CI/CD.
+- Procesamiento de documentos largos: la ventana de 128k permite resumir o extraer información de contratos, informes o expedientes sin trocear, con deriva recurrente controlada (0,1567 en el estrato de 128k).
+- Análisis multimodal de capturas o documentos escaneados: los pesos de visión en 4 bits permiten tareas de image-to-text dentro del mismo checkpoint.
+- Evaluación e investigación de cuantización: al incluir la receta, el conjunto de calibración y las métricas KL por estrato, sirve como referencia reproducible para estudiar el impacto de 3 bits en modelos híbridos con DeltaNet.
+- Inferencia en estaciones Blackwell (RTX PRO 6000, SM120): el checkpoint está cualificado en esa arquitectura con el contenedor indicado, lo que facilita el despliegue en entornos de workstation profesional.
 
 ## Benchmarks y rendimiento
 
-Evaluación de divergencia KL contra el maestro BF16 de `Qwen/Qwen3.8-27B` sobre 60.433 tokens en seis estratos, más deriva del estado recurrente Gated DeltaNet a 128k:
+Los datos disponibles son métricas de fidelidad de cuantización (KL divergence), no benchmarks de tareas estándar como MMLU o HumanEval.
 
-| Checkpoint | KL global (6 estratos) | KL texto (5 estratos) | `s0` Código/Herramientas | `s3` contexto 128k | Deriva GDN 128k |
+| Checkpoint | KL global (6 estratos) | KL texto (5 estratos) | s0 código/herramientas | s3 contexto 128k | Deriva GDN 128k |
 |---|---|---|---|---|---|
-| Este modelo (3.00bpw-fp8head) | 0.12630 | 0.12728 | 0.18878 | 0.08496 | 0.1608 |
-| `arm2` (EXL3 4 bits, mismo encoder) | 0.12574 | 0.12665 | 0.18739 | 0.08576 | 0.1610 |
-| `arm3` (YAQA 1-sided) | 0.13471 | 0.13634 | 0.19703 | 0.10100 | 0.1763 |
-| `arm1` (`cal_trace`) | 0.14338 | 0.14563 | 0.24497 | 0.08402 | 0.1633 |
-| `SCP_3.00bpw` (upstream) | 0.15029 | 0.15186 | 0.25640 | 0.07980 | 0.1527 |
-| `arm4` (YAQA 2-sided) | 0.16289 | 0.16459 | 0.22848 | 0.12829 | 0.2082 |
-| `NariQ 3.0bpw` (GGUF) | 0.19662 | 0.20097 | 0.25639 | 0.14691 | 0.2133 |
+| Este modelo (3.00bpw-fp8head v2) | 0,12220 | 0,12344 | 0,19411 | 0,08895 | 0,1567 |
+| arm2 (4-bit EXL3 head) | 0,12574 | 0,12665 | 0,18739 | 0,08576 | 0,1610 |
+| arm3 (YAQA 1 cara) | 0,13471 | 0,13634 | 0,19703 | 0,10100 | 0,1763 |
+| arm1 (cal_trace control) | 0,14460 | 0,14563 | 0,25200 | 0,08275 | 0,1633 |
+| Upstream SCP_3.00bpw | 0,15029 | 0,15186 | 0,25640 | 0,07980 | 0,1527 |
+| arm4 (YAQA 2 caras) | 0,16289 | 0,16459 | 0,22848 | 0,12829 | 0,2082 |
+| NariQ 3.0bpw (GGUF) | 0,19662 | 0,20097 | 0,25639 | 0,14691 | 0,2133 |
 
-Cualificación en vLLM en vivo (plugin v0.3.3):
-
-| Prueba | Resultado |
-|---|---|
-| KL estricta `short4` | 0.12546 nats (0.786x de `SCP_3.00bpw` en 0.15961; 0.830x de `QUASAR-NVFP4` 4 bits en 0.15108) |
-| Tasa de cambio de top-1 | 4.87% (frente a 5.75% de `NVFP4`) |
-| Paridad `MTP=k3` vs `MTP=off` | 30/32 rollouts bit-exactos, 2/32 casi-empates (≤0.5 nats); 1.539/1.540 tokens teacher-forced coinciden en top-1 |
-| Estrés con tope de VRAM 16.5 GiB | 26.788 tokens totales recordados con precisión a 110,45 tok/s |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+Además, el autor reporta una KL live en vLLM short4 de 0,12297, un 23,0% inferior a SCP_3.00bpw (0,15961) y un 18,6% inferior a QUASAR-NVFP4 de 4 bits (0,15108). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 10.60 GiB de pesos de lenguaje y MTP; 11.43 GiB totales en disco. En el test con tope de 16.5 GiB se midieron 15.65 GiB de proceso con 2.05 GiB de caché KV FP8 y caché Gated DeltaNet en FP16.
-- GPU recomendadas: Blackwell SM120 (el tag `blackwell`/`sm120` indica que el plugin está optimizado para esa generación); el build compañero de 2.50 bpw está pensado para tarjetas de 16 GiB.
-- GPU de consumo: cabe en tarjetas de 16 GiB o más (el build de 2.50 bpw reporta 14.30 GiB de proceso a 26.8k de contexto); el de 3.00 bpw requiere margen adicional para caché KV.
-- Opciones de despliegue: vLLM con el plugin `vllm-exl3-dense` v0.3.3 (Apache-2.0). No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- Rendimiento medido: 110,45 tok/s en decodificación tras un prefill de 22.788 tokens; 0.86 ms por paso en decodificación monoflujo con `MTP=k3`; 1.43 ms en `cutlass_scaled_mm` a M=256.
+- VRAM estimada: 10,60 GiB para pesos de lenguaje y MTP; 10,99 GiB en disco. El lm_head FP8 ocupa 1,185 GiB y los embeddings q4 0,629 GiB, ambos deduplicados con MTP.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (SM120) es la plataforma cualificada; también tarjetas Blackwell de 16 GiB según el autor, aunque para 16 GiB recomienda la variante 2.50bpw.
+- Cabe en GPU consumer: sí, en GPUs con al menos 16 GiB (RTX 4080/4090/5080, RTX PRO 6000). No cabe en GPUs de 8 o 12 GiB con contexto largo.
+- Opciones de despliegue: vLLM con el plugin vllm-exl3-dense v0.3.4 (requerido); no es compatible con llama.cpp, Ollama ni TGI según el formato EXL3 y las etiquetas del repo.
+- Latencia y throughput: el autor mide 0,86 ms en decode M=1 y 1,43 ms en prefill M=256 solo para el lm_head FP8; no se publican cifras globales de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | KL global | Licencia | Formato |
+| Modelo | Parámetros | Contexto | KL global (6 estratos) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Este modelo (3.00bpw-fp8head) | 7,09B (cuantizado) | 128k | 0.12630 | Apache-2.0 | safetensors EXL3 + FP8 |
-| `SCP_3.00bpw` (upstream) | no disponible | no disponible | 0.15029 | no disponible | EXL3 |
-| `NariQ 3.0bpw` (GGUF) | no disponible | no disponible | 0.19662 | no disponible | GGUF (9.43 GiB texto) |
-| `QUASAR-NVFP4` (4 bits) | no disponible | no disponible | 0.15108 (KL `short4` en vivo) | no disponible | NVFP4 |
-| Build compañera 2.50 bpw | no disponible | 26.8k medido | 0.20775 | Apache-2.0 | safetensors EXL3 + FP8 |
+| Este modelo (EXL3 3.00bpw fp8head) | 6,86B en safetensors (base 27B) | 128k | 0,12220 | apache-2.0 | safetensors + plugin vLLM |
+| Upstream SCP_3.00bpw | base 27B | 128k | 0,15029 | apache-2.0 | EXL3 |
+| NariQ 3.0bpw | base 27B | no disponible | 0,19662 | no disponible | GGUF |
+| QUASAR-NVFP4 4 bits | base 27B | no disponible | 0,15108 (short4) | no disponible | NVFP4 |
+
+No se dispone de comparación con otros modelos de la misma categoría (por ejemplo, Qwen3.8-27B en BF16 o cuantizaciones de 4 bits de otros autores) más allá de las métricas KL reportadas.
 
 ## Limitaciones y advertencias
 
-- Cuantización de 3 bits: la KL de 0.12630 implica una divergencia no nula respecto al maestro BF16; la tasa de cambio de top-1 es del 4.87%, relevante en tareas de alta precisión.
-- Dependencia de hardware: los tags `blackwell` y `sm120` y el uso de `cutlass_scaled_mm` sugieren que el rendimiento óptimo requiere GPUs Blackwell; en generaciones anteriores el plugin puede no funcionar o degradar.
-- Dependencia de software: requiere vLLM con el plugin `vllm-exl3-dense` v0.3.3; no hay soporte documentado para llama.cpp, Ollama u otros runtimes.
-- Idiomas: la lista de idiomas soportados no está publicada; la evaluación solo cubre un estrato CJK parcial.
-- Sesgos y alucinaciones: no se documentan en la información disponible; al ser una cuantización del base, hereda los del modelo original, que tampoco se detallan.
-- Licencia Apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base `Qwen/Qwen3.8-27B` para producción.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente de los resultados reportados por el autor.
-- El repositorio no incluye datos de benchmarks de tareas estándar, solo métricas de divergencia KL.
+- Es una cuantización de 3 bits: aunque la KL sea baja, hay pérdida de fidelidad respecto al BF16, especialmente en tokens raros, herramientas y símbolos; el autor lo reconoce al justificar el lm_head FP8.
+- Requiere el plugin vllm-exl3-dense v0.3.4 y una versión concreta de vLLM; no funciona con transformers estándar, llama.cpp ni Ollama.
+- Cualificado únicamente en NVIDIA Blackwell SM120; el rendimiento en otras arquitecturas (Ampere, Hopper, Ada) no está documentado.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de sesgos en la información disponible.
+- Idiomas soportados no documentados; la evaluación incluye CJK pero no se detalla cobertura multilingüe.
+- La licencia apache-2.0 del checkpoint no exime de verificar la licencia del modelo base Qwen/Qwen3.8-27B, que puede tener condiciones adicionales.
+- El número de parámetros en safetensors (6,86B) no coincide con la denominación 27B del modelo base; conviene validar el conteo real antes de dimensionar despliegues.
+- El checkpoint es reciente (diciembre de 2026) y tiene muy pocas descargas (54) y cero likes, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/geudrik/Qwen3.8-27B-EXL3-3.00bpw-fp8head
-- Build compañera de 2.50 bpw: https://huggingface.co/geudrik/Qwen3.8-27B-EXL3-2.50bpw-fp8head
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Receta de cuantización: `recipe_3.00bpw.yaml` (incluida en el repositorio)
-- Resumen de cualificación: `qualification_summary.json` (incluido en el repositorio)
+- Variante 2.50bpw: https://huggingface.co/geudrik/Qwen3.8-27B-EXL3-2.50bpw-fp8head
+- Receta de cuantización: recipe_3.00bpw.yaml (incluida en el repo)
+- Resumen de cualificación: qualification_summary.json (incluido en el repo)
+- Contenedor vLLM usado: ghcr.io/local-inference-lab/vllm:karmic-kraken-beta-20261020 (referenciado en la model card)

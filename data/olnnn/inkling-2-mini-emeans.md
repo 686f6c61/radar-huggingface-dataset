@@ -2,113 +2,99 @@
 
 ## Resumen
 
-Inkling-2-Mini-EMEANS es una cuantización experimental de bajos bits del modelo Inkling-2-Mini, desarrollada por el usuario olnnn. El modelo base, de thinkingmachines, es un transformer de tipo mezcla de expertos (MoE) con 26.200 millones de parámetros totales y 5.400 millones de parámetros activos por token, orientado a tareas de imagen-texto-a-texto. Esta versión empaqueta los pesos en un formato propietario `.emns` que emplea cuantización de precisión mixta basada en codebooks vectoriales (e-means), permitiendo ejecutar el modelo completo dentro de GPUs de consumo de 12 GB o incluso 8 GB.
+Inkling-2-Mini-EMEANS es una familia de cuantizaciones experimentales de precisión mixta en formato propietario `.emns` sobre el modelo base thinkingmachines/Inkling-2-Mini, un transformer de tipo mixture-of-experts (MoE) con 26.400 millones de parámetros totales y 5.400 millones activos por token. El autor, el usuario de Hugging Face olnnn, publica cuatro builds que van desde 5,89 GiB (2,27 bits por peso) hasta 9,20 GiB (3,04 bpw), todas diseñadas para ejecutarse íntegramente en una GPU de 12 GB sin derramar pesos a memoria del sistema.
 
-La relevancia de esta ficha radica en que demuestra una vía para desplegar un MoE multimodal de más de 26.000 millones de parámetros en hardware asequible, sin recurrir a offloading a RAM. El build recomendado de 3,04 bits por peso ocupa 9,20 GiB de VRAM y alcanza 47,6 tok/s en una RX 6700 XT de 12 GB, con ventanas de contexto de entre 52.000 y 72.000 tokens. El build experimental de 2,27 bits reduce la huella a 6,88 GiB para GPUs de 8 GB.
+La propuesta técnica es el códec de cuantización denominado e-means, que combina rotación Hadamard (WHT) por grupo de 128 elementos, codebooks `EM2D_K8_G128` y `EM2D_K16_G128`, y planos de reasignación de expertos calculados en la propia GPU. Las variantes EM-Q2_XXS y EM-Q2_S podan los expertos de 128 a 104 y los reasignan en tiempo de carga, mientras que EM-Q2_L y EM-Q3 conservan los 128 expertos completos. Todas incorporan un LoRA de recuperación de bucle entrenado con GRPO (`inkling2_grpo_v1`).
 
-El modelo conserva las capacidades multimodales del original (pipeline image-text-to-text) e incorpora un LoRA de recuperación GRPO fusionado en los pesos. No obstante, requiere un loader modificado de llama.cpp y no es compatible con LM Studio, Ollama ni llama.cpp estándar, lo que limita su adopción a usuarios dispuestos a compilar o descargar binarios específicos.
+El modelo es relevante ahora porque demuestra que un MoE de 26B con capacidades de imagen y texto puede servirse a unos 47-48 tokens por segundo en tarjetas de gama media como la RX 6700 XT, algo imposible con cuantizaciones GGUF convencionales de 4 bits. El coste es la dependencia de un fork de llama.cpp (`llama.cpp-emeans`, versión `v0.2.0-emeans` o superior) y de un formato que ni LM Studio ni Ollama ni el llama.cpp oficial pueden leer de forma nativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con núcleo recurrente (capas L6-L17 ejecutadas 3 veces por token) |
-| Parametros totales | 26.200 millones (26,2B) |
+| Arquitectura | Transformer mixture-of-experts (MoE), modelo base Inkling-2-Mini |
+| Parametros totales | 26.400 millones (26,4B) |
 | Parametros activos | 5.400 millones (5,4B) por token |
-| Longitud de contexto | 52K-72K (build 3,04 bpw en 12 GB); 8K-32K (build 2,27 bpw en 8 GB) |
-| Tipos de cuantizacion | Precisión mixta: 4,0 bits (densas, atención, embeddings, lm_head), 3,0 bits (expertos MoE del núcleo recurrente), 2,5 bits (expertos MoE externos) en 3,04 bpw; 4,0/2,0/2,0 bits en 2,27 bpw; routers, norms y sconv en FP32 |
+| Longitud de contexto | 32.768 tokens (valor usado en los comandos de ejemplo de la model card) |
+| Tipos de cuantizacion | EM-Q2_XXS (2,27 bpw), EM-Q2_S (2,52 bpw), EM-Q2_L (2,50 bpw), EM-Q3 (3,04 bpw); mmproj-Q4 para vision (4,0 bpw) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.emns` (formato propietario de bajos bits) + stub GGUF de metadatos y tokenizer; visión en `mmproj` `.emns` |
+| Formato de pesos | `.emns` (formato propietario de e-means) + stub GGUF de metadatos + mmproj opcional |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer MoE con una peculiaridad estructural: las 12 capas centrales (L6 a L17) se ejecutan tres veces por cada token generado, lo que amplifica el coste computacional y la acumulación de error de cuantización en esa región. La cuantización E-MEANS responde a esta característica asignando 3,0 bits a los expertos de ese núcleo recurrente en el build de 3,04 bpw, frente a 2,0 bits en el build de 2,27 bpw, mientras que los expertos externos (ejecutados una sola vez) se comprimen más agresivamente mediante codebooks vectoriales 2D. Las capas densas, de atención, embeddings y `lm_head` se mantienen a 4,0 bits por su mayor sensibilidad.
+El modelo base es un MoE con 26,4B parámetros totales y 5,4B activos, lo que sitúa su coste computacional por token en el rango de un modelo denso de 5-6B. La model card no detalla la composición del dataset de entrenamiento del modelo base ni el número de tokens, y tampoco describe el proceso de alineación (RLHF/DPO) original de thinkingmachines. Lo que sí documenta el autor de la cuantización es la incorporación de un LoRA de recuperación de bucle entrenado con GRPO (identificado como `inkling2_grpo_v1`), que se fusiona en las cuatro builds publicadas; según la model card, recupera el bucle completo de 120 de 120 tareas en su suite interna.
 
-El proceso de cuantización fusiona los 120 adaptadores LoRA de recuperación GRPO (presentes en 120 de 120 tensores) antes del empaquetado, de modo que los pesos resultantes ya incorporan el ajuste por refuerzo del modelo original. Los routers, las normas y las convoluciones `sconv` se conservan en FP32 por su reducido tamaño y su impacto en la estabilidad del enrutamiento. El formato `.emns` no es compatible con llama.cpp estándar: requiere el loader `llama.cpp-emeans` (versión v0.1.1-emeans), que añade kernels HIP/CUDA con WMMA para descomprimir los codebooks e-means en GPU. El parche de referencia aplica limpiamente sobre el commit `b2236cb39` de llama.cpp.
+La innovación técnica está en el códec e-means: rotación Hadamard (WHT) de la entrada por grupos de 128, codebooks bidimensionales de 8 y 16 bits con granularidad de grupo 128, y planos de reasignación de expertos que se resuelven en la GPU. Las variantes XXS y S podan el enrutado de 128 a 104 expertos y reasignan índices en el dispositivo; L y Q3 mantienen los 128. Los kernels HIP/CUDA se distribuyen como parche sobre el commit `b2236cb39` de llama.cpp y usan instrucciones WMMA. La decodificación se apoya en cuantización de caché KV (`-ctk q4_0 -ctv q4_0`) y flash attention.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto largo (hasta 72K tokens en el build de 12 GB).
-- Procesamiento de imagen y texto de entrada (pipeline image-text-to-text) mediante el codificador visual opcional `mmproj-Inkling-2-Mini-Q4.emns`.
-- Razonamiento con modo de esfuerzo de pensamiento configurable (etiquetas think), con niveles `low` y presumiblemente superiores; el nivel `low` resolvió 7 de 8 tareas de código en 9,5 s de media.
-- Generación de código y tareas de programación, evaluado en el conjunto `ab_bench` de 13 tareas.
-- Capacidades de agente y razonamiento multi-paso, heredadas del modelo base y del ajuste GRPO.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Servidor compatible con la API de OpenAI (`/v1`) a través del loader, integrable en Open WebUI, OpenCode, Cline, SillyTavern o clientes Python.
+- Generación de texto conversacional multi-turno con contexto de hasta 32.768 tokens.
+- Procesamiento de imagen y texto (`image-text-to-text`): acepta entradas visuales mediante el codificador mmproj-Q4 opcional.
+- Razonamiento de varios pasos y modo de pensamiento del modelo base (etiquetas think), aunque la model card no detalla su comportamiento tras la cuantización.
+- Generación de código y matemáticas, presumiblemente heredadas del modelo base; no hay evaluación externa publicada que lo confirme.
+- Servicio mediante API compatible con OpenAI (`/v1`) a través del `llama-server` parcheado, lo que habilita tool calling en la medida en que el cliente y la plantilla del modelo lo soporten.
+- Integración con clientes de agentes y asistentes (Open WebUI, OpenCode, Cline, SillyTavern) mediante el endpoint estándar.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistencia de código en estación de trabajo local: con 9,20 GiB de VRAM y 47,6 tok/s en una GPU de 12 GB, el modelo puede ejecutarse junto a un IDE o un agente tipo Cline para autocompletado, refactorización y explicación de código sin depender de la nube.
-- Agente de programación autónomo en hardware de consumo: el conjunto `ab_bench` muestra 10 de 13 tareas superadas con 12.240 tokens totales, lo que lo hace viable para pipelines de resolución de incidencias en repositorios pequeños o medianos.
-- Procesamiento de documentos con imagen y texto: el codificador visual de 4 bits permite extraer información de capturas, diagramas o formularios y combinarla con el contexto largo para resumir expedientes completos.
-- Chat multi-turno con contexto extenso: la ventana de 52K-72K tokens permite mantener conversaciones largas o analizar contratos, manuales técnicos o hilos de soporte sin truncar.
-- Despliegue en estaciones de trabajo con GPU de 8 GB: el build de 2,27 bpw (6,88 GiB) posibilita prototipos y pruebas de concepto en portátiles con RTX 3060/4060 o similares, aceptando menor contexto (8K-16K en escritorio).
-- Servicio interno compatible con OpenAI: el loader expone un endpoint `/v1` que permite conectar herramientas existentes (Open WebUI, SillyTavern, scripts Python) sin reescribir integraciones.
-- Evaluación e investigación de cuantización extrema: útil para estudiar la degradación de perplexity y KLD en MoE con núcleo recurrente, con datos de referencia publicados (Wiki PPL 7,023 frente a 6,609 del original).
+- Asistente conversacional local en GPU de 12 GB: con EM-Q2_S (6,51 GiB) o EM-Q2_L (7,59 GiB) cabe entero en una RTX 3060 de 12 GB o RX 6700 XT, permitiendo un chatbot privado sin coste de API y con contexto de 32K para conversaciones largas.
+- Análisis de documentos con imágenes en estación de trabajo: el mmproj-Q4 (0,16 GiB) añade entrada visual, útil para extraer información de capturas, diagramas o PDF escaneados sin enviar datos a la nube.
+- Copiloto de código en IDE mediante Cline u OpenCode: el servidor expone API compatible con OpenAI en `http://127.0.0.1:<puerto>/v1`, de modo que el agente puede invocar el modelo para autocompletado, refactorización y explicación de código con latencia local.
+- Prototipado de agentes multi-paso: la ventana de 32K y el soporte de tool calling permiten encadenar llamadas a funciones en flujos de automatización sin depender de proveedores externos.
+- Evaluación de técnicas de cuantización extrema: investigadores pueden comparar las cuatro builds (2,27 a 3,04 bpw) sobre el mismo modelo base para estudiar la degradación por poda de expertos (104 frente a 128) y el efecto de los codebooks.
+- Despliegue en hardware AMD consumer: los binarios ROCm/HIP permiten servir el modelo en tarjetas gfx1031 como la RX 6700 XT, un nicho poco cubierto por los runtimes de inferencia habituales.
+- Inferencia por lotes de bajo coste en una sola GPU: con 47-48 tok/s de decodificación y sin derrame de pesos, es viable procesar colas de resúmenes o clasificaciones en un servidor modesto.
 
 ## Benchmarks y rendimiento
 
-Resultados del build 3,04 bpw en `ab_bench` (13 tareas, contexto 32K, RX 6700 XT 12 GB, noviembre de 2026):
+La model card solo publica suites internas de sanity check ejecutadas por el autor (una sola pasada en RX 6700 XT), no comparables entre filas ni con benchmarks estándar. Los benchmarks externos (HumanEval+, MBPP+ y KLD post-GRPO) están anunciados como pendientes.
 
-| Modelo | Bits | Tamano | Superadas | Tareas dificiles | Tok/s | Tokens totales | Tiempo total | Atascadas |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Unsloth UD-Q2_K_XL | mixto ~2-3 | 9,14 GB | 8/13 | 4/8 | 51,3 | 22.202 | 444,9 s | 4 |
-| Este build (3,04 bpw) | mixto 2,5-4 | 9,20 GiB | 10/13 | 6/8 | 47,6 | 12.240 | 264,9 s | 1 |
+| Build | bpw | Tamano (GiB) | Suite interna | Decodificacion |
+|---|---|---:|---|---:|
+| EM-Q2_XXS | 2,27 | 5,89 | 7/12 (suite de 12 tareas) | 48,5 tok/s |
+| EM-Q2_S | 2,52 | 6,51 | 10/12 (suite de 12 tareas) | 48,1 tok/s |
+| EM-Q2_L | 2,50 | 7,59 | 11/12 (suite de 12 tareas) | 48,3 tok/s |
+| EM-Q3 | 3,04 | 9,20 | 10/13 (`ab_bench`, 13 tareas) | 47,6 tok/s |
+| mmproj-Q4 | 4,0 | 0,16 | coseno 0,995 frente a F16 | — |
 
-Perplexity y divergencia KL frente al checkpoint original (pre-GRPO):
-
-| Variante | Tamano | Wiki PPL | Code PPL | KLD vs original |
-|---|---:|---:|---:|---:|
-| Original (NVFP4/MXFP8/BF16) | ~20 GB | 6,609 | 1,573 | 0,000 (ref.) |
-| 3,04 bpw (pre-GRPO) | 9,20 GiB | 7,023 | 1,595 | 0,083 |
-
-Esfuerzo de pensamiento (8 tareas de código en RX 6700 XT):
-
-| Esfuerzo | Superadas | Tiempo medio/tarea | Tokens totales |
-|---|---:|---:|---:|
-| low (recomendado) | 7/8 | 9,5 s | 3.418 |
-
-El build de 2,27 bpw no tiene benchmarks publicados; el autor indica que las pruebas en vivo están pendientes.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 9,20 GiB (build 3,04 bpw, sin spill a RAM) y 6,88 GiB (build 2,27 bpw).
-- GPU recomendadas: RX 6700 XT 12 GB (medido), RTX 3060 12 GB, RTX 4070/4070 Ti 12 GB, RTX 4080/4090 16-24 GB para mayor contexto; RTX 3060 Ti/4060 de 8 GB para el build de 2,27 bpw.
-- Cabe en GPU de consumo: sí, en 12 GB con el build recomendado y en 8 GB con el experimental.
-- Opciones de despliegue: exclusivamente `llama.cpp-emeans` (binarios de GitHub Actions o compilación propia); servidor con API compatible OpenAI en el puerto elegido; `llama-cli` para terminal. No funciona en LM Studio, Ollama ni llama.cpp estándar.
-- Codificador visual: `mmproj-Inkling-2-Mini-Q4.emns` (167,7 MiB), ejecutable en CPU sin consumo de VRAM o con doble de velocidad en GPU.
-- Latencia y throughput: 47,6 tok/s de decodificación en RX 6700 XT con 3,04 bpw; 51,3 tok/s en la comparativa Unsloth sobre el mismo hardware.
-- Soporte de ROCm y CUDA mediante kernels HIP/CUDA con WMMA incluidos en el loader.
+- VRAM para inferencia: entre 5,89 GiB (EM-Q2_XXS) y 9,20 GiB (EM-Q3) de pesos, más el stub de metadatos (0,011 GiB) y, opcionalmente, 0,16 GiB del mmproj-Q4. La caché KV cuantizada a q4_0 añade consumo según el contexto configurado.
+- GPU recomendadas: cualquier NVIDIA con soporte CUDA 12.4/12.8 (RTX 20/30/40/50, T4, L4, A100, H100) o AMD con ROCm/HIP (probado en RX 6700 XT, gfx1031).
+- Cabe en GPU consumer de 12 GB (RTX 3060 12 GB, RX 6700 XT) y, según las etiquetas del repositorio, también en configuraciones de 8 GB para las builds más pequeñas.
+- Despliegue: exclusivamente mediante `llama.cpp-emeans` (binarios `v0.5.0-emeans` para Windows/Linux con CUDA o ROCm, o compilación desde la rama `emeans-hip-cuda-v1`). No es compatible con LM Studio, Ollama ni llama.cpp oficial.
+- Throughput medido: 47,6-48,5 tok/s de decodificación en RX 6700 XT con las cuatro builds, sin derrame de pesos.
+- Latencia de prefill: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-EMEANS 3,04 bpw | 26,2B (5,4B activos) | 52K-72K | Apache 2.0 | `.emns` | Hugging Face, loader propio |
-| Unsloth UD-Q2_K_XL de Inkling-2-Mini | 26,2B (5,4B activos) | 32K (medido) | Apache 2.0 | GGUF | Hugging Face, llama.cpp estándar |
-| Inkling-2-Mini original | 26,2B (5,4B activos) | no disponible | Apache 2.0 | NVFP4/MXFP8/BF16 (~20 GB) | Hugging Face |
+| Inkling-2-Mini-EMEANS | 26,4B totales / 5,4B activos | 32.768 | `.emns` 2,27-3,04 bpw | Apache 2.0 | HF + fork llama.cpp-emeans |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B totales / 5,4B activos | no disponible | pesos originales | Apache 2.0 | HF |
+| Cuantizaciones GGUF convencionales del mismo base | 26,4B totales / 5,4B activos | segun runtime | Q2-Q4 GGUF | Apache 2.0 | llama.cpp oficial, Ollama, LM Studio |
 
-Frente al GGUF de Unsloth, el build E-MEANS supera 2 tareas más en `ab_bench` (10/13 frente a 8/13) con un 45% menos de tokens generados y 1,68 veces menos tiempo total, a costa de una velocidad de decodificación ligeramente inferior (47,6 frente a 51,3 tok/s) y de requerir un loader no estándar. Frente al checkpoint original, la pérdida de calidad es moderada (KLD 0,083; Wiki PPL 7,023 frente a 6,609) con una reducción de tamaño superior al 50%.
+La ventaja diferencial frente a GGUF de 2-3 bits es el tamano (5,89-9,20 GiB) con velocidad sostenida y sin derrame, a cambio de atarse a un runtime no estándar. No se dispone de datos de benchmarks para comparar calidad frente a las alternativas.
 
 ## Limitaciones y advertencias
 
-- El formato `.emns` no es un GGUF estándar: no se puede abrir en LM Studio, Ollama ni llama.cpp sin el loader `llama.cpp-emeans`, lo que añade fricción operativa y dependencia de un binario de terceros.
-- El build de 2,27 bpw está marcado como experimental: la generación en vivo y los benchmarks están pendientes, por lo que no se recomienda en producción.
-- La cuantización a 3,0 y 2,0 bits en los expertos MoE introduce degradación medible: Wiki PPL sube de 6,609 a 7,023 y KLD de 0 a 0,083 respecto al original.
-- El núcleo recurrente ejecutado tres veces por token amplifica el error de cuantización; por eso el build de 8 GB rebaja a 2,0 bits esa región y puede degradar más la calidad.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de modelos generativos.
-- Idiomas soportados: no disponible; no se puede garantizar un rendimiento multilingüe homogéneo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los pesos derivados.
-- El contexto máximo depende del hardware y del KV cache: 52K-72K en escritorio/headless con 12 GB, y 8K-16K con 8 GB usando KV `q4_0`.
-- El repositorio tiene 869 descargas y 0 likes en el momento de la consulta, con un único autor; no hay validación independiente de los resultados publicados.
+- Formato propietario: `.emns` no lo lee LM Studio, Ollama ni llama.cpp oficial; requiere el fork `llama.cpp-emeans` en versión `v0.2.0-emeans` o superior (las builds Q2 no abren con `v0.1.1-emeans`).
+- Las suites de evaluación son internas, de 12-13 tareas, con una sola pasada y no comparables entre builds; no hay validación con benchmarks estándar ni medición de KLD tras el GRPO.
+- La poda de expertos de 128 a 104 en EM-Q2_XXS y EM-Q2_S introduce degradación estructural adicional a la cuantización; la propia model card reconoce 7/12 y 10/12 en su suite.
+- Riesgo de alucinación y sesgos del modelo base: no documentados en la información disponible, pero esperables y potencialmente amplificados por la cuantización de 2 bits.
+- Idiomas soportados no declarados; el rendimiento fuera del inglés es incierto.
+- La licencia Apache 2.0 permite uso comercial, pero la dependencia de un fork no auditado externamente y de kernels personalizados implica revisar el parche antes de producción.
+- El contexto máximo verificado en los comandos de ejemplo es 32.768 tokens con caché KV q4_0; ventanas mayores no están documentadas.
+- No hay garantía de soporte a largo plazo del runtime ni de compatibilidad futura con versiones de llama.cpp.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/olnnn/Inkling-2-Mini-EMEANS
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Loader llama.cpp-emeans (releases): https://github.com/olsn-bit/llama.cpp-emeans/releases/latest
-- Repositorio del loader: https://github.com/olsn-bit/llama.cpp-emeans
-- Parche de kernels HIP/CUDA: `patches/0001-ggml-cuda-add-e-means-.emns-HIP-CUDA-kernels-WMMA-pr.patch` (en el repositorio del modelo)
+- Fork de llama.cpp con soporte e-means: https://github.com/olsn-bit/llama.cpp-emeans
+- Releases del runtime (v0.5.0-emeans): https://github.com/olsn-bit/llama.cpp-emeans/releases/latest
+- Parche de kernels HIP/CUDA: `patches/0001-ggml-cuda-add-e-means-.emns-HIP-CUDA-kernels-WMMA-pr.patch` (incluido en el repositorio del fork)

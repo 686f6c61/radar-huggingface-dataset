@@ -2,99 +2,97 @@
 
 ## Resumen
 
-clean-chat-analyze-classifier (identificador interno `kcelectra-base-ft-0.5`) es un clasificador de texto multietiqueta desarrollado por el usuario seeyouspace0 para detectar expresiones tóxicas en el chat del videojuego League of Legends. El modelo parte de beomi/KcELECTRA-base, un encoder ELECTRA preentrenado en coreano, y se ha ajustado fino para emitir seis puntuaciones independientes (sigmoide) sobre una única frase de entrada: `profanity`, `family_insult`, `sexual_harassment`, `blame`, `instigation` y `threat`. No es un modelo generativo: es un cabezal de clasificación de 109 millones de parámetros con una ventana de 64 tokens.
+clean-chat-analyze-classifier es un clasificador de texto multietiqueta en coreano, ajustado a partir de beomi/KcELECTRA-base, que detecta seis tipos de expresiones maliciosas en una unica frase de chat del videojuego League of Legends: profanity (lenguaje soez), family_insult (insulto a familiares), sexual_harassment (acoso sexual), blame (culpar), instigation (instigacion) y threat (amenaza). Lo desarrolla el usuario seeyouspace0 como modulo `analyze` de la aplicacion de demostracion Clean Chat, donde se combina con reglas lexicas para asignar un nivel de gravedad L0-L3.
 
-Su relevancia es acotada pero concreta. Forma parte del módulo `analyze` de la aplicación de demostración Clean Chat, donde se combina con reglas léxicas para asignar un nivel de gravedad (L0-L3) a cada mensaje en tiempo real. El autor lo presenta explícitamente como un modelo de demostración de dos semanas, entrenado exclusivamente con 2.371 frases sintéticas generadas por IA, y desaconseja su uso para sancionar o denunciar usuarios de forma automática.
+El modelo no esta pensado para funcionar de forma autonoma: la model card indica explicitamente que debe integrarse con un sistema de reglas que determine la calificacion final. Su relevancia practica esta en el contexto de moderacion de comunidades de videojuegos en coreano, un dominio con jerga muy especifica y con tecnicas de evasion como el uso de consonantes iniciales (choseong), que el modelo asume ya normalizadas en una etapa previa.
 
-La ficha se basa únicamente en la model card y los metadatos publicados en Hugging Face. No hay información sobre licencia, benchmarks estándar ni detalles del proceso de entrenamiento más allá de lo indicado por el autor.
+Se trata de un fine-tuning de un encoder ELECTRA de 109 millones de parametros con una ventana de entrada de 64 tokens. El entrenamiento se hizo exclusivamente con 2.370 frases sinteticas generadas por IA, sin corpus publicos ni chats reales, y el autor lo describe como un modelo para una demo de dos semanas, no para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ELECTRA (encoder transformer discriminativo), ajustado desde beomi/KcELECTRA-base |
+| Arquitectura | ELECTRA (encoder transformer discriminativo), base KcELECTRA |
 | Parametros totales | 109.085.958 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 64 tokens de entrada (limite indicado por el autor) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/ONNX) |
-| Idiomas soportados | coreano (ko) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tarea | clasificacion de texto multietiqueta (6 etiquetas, activacion sigmoide) |
-| Tamano del repositorio | 0,4 GB |
-| Modelo base | beomi/KcELECTRA-base (licencia MIT segun el autor) |
-| Token de pooling | token 0 (no `[CLS]`, segun la configuracion del tokenizador KcELECTRA) |
+| Longitud de contexto | 64 tokens de entrada |
+| Tipos de cuantizacion | ONNX y safetensors disponibles; no se documentan variantes GGUF ni cuantizaciones de 4/8 bits |
+| Idiomas soportados | Coreano (ko) |
+| Licencia | no disponible (el modelo base KcELECTRA-base es MIT) |
+| Formato de pesos | safetensors, ONNX |
+| Tarea | Clasificacion de texto multietiqueta (6 etiquetas, activacion sigmoide) |
+| Token de pooling | Token indice 0 (no [CLS]), segun configuracion del tokenizador KcELECTRA |
+| Tamano del repositorio | 0,9 GB |
+| Fecha de creacion | 2026-11-27 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ELECTRA base con cabezal de clasificación multietiqueta. ELECTRA sustituye el objetivo de modelado de lenguaje enmascarado por detección de tokens reemplazados, lo que produce representaciones densas y eficientes para tareas discriminativas con presupuestos de cómputo moderados. El ajuste fino aplica seis salidas independientes con activación sigmoide, de modo que una misma frase puede recibir varias etiquetas simultáneamente. El vector de frase se extrae del token 0, siguiendo la configuración del tokenizador de KcELECTRA en lugar de usar el `[CLS]` convencional.
+El modelo es un ELECTRA en configuracion base, con 109 millones de parametros, heredado de beomi/KcELECTRA-base, un checkpoint preentrenado especificamente sobre texto coreano. La cabeza de clasificacion es multietiqueta: produce seis logits independientes que se pasan por una sigmoide, de modo que una misma frase puede activar varias categorias a la vez (por ejemplo, insulto a familiares y amenaza). La representacion de la frase se extrae del token de indice 0 en lugar del token [CLS], siguiendo la configuracion del tokenizador de KcELECTRA con la que se entreno.
 
-El entrenamiento se realizó exclusivamente con datos sintéticos: 2.371 frases en coreano escritas por Claude bajo especificación (2.014 de entrenamiento y 356 de validación), sin corpus públicos ni chats reales de usuarios. El autor indica que el modelo asume que las evasiones ortográficas (por ejemplo, insultos escritos con consonantes iniciales) ya han sido normalizadas en una etapa previa del pipeline. No se documentan hiperparámetros, número de épocas, técnica de regularización ni si hubo calibración de umbrales. La evaluación se hizo sobre un conjunto sellado de 200 frases redactadas por un autor independiente, también generadas por IA, combinando la salida del modelo con reglas léxicas.
+El ajuste fino se realizo sobre 2.370 frases sinteticas escritas por Claude bajo especificacion (2.014 de entrenamiento y 356 de validacion), sin uso de corpus publicos ni de chats reales de usuarios. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa; al ser un encoder de clasificacion, no genera texto. La innovacion principal del sistema no esta en el modelo sino en su integracion: el clasificador se combina con reglas lexicas y con un paso previo de normalizacion que restaura las formas originales de las evasiones con consonantes iniciales.
 
 ## Capacidades
 
-- Clasificación multietiqueta de toxicidad en frases coreanas con seis categorías: profanidad, insulto familiar, acoso sexual, culpabilización, instigación y amenaza.
-- Detección de múltiples tipos de agresión en una misma frase gracias a la activación sigmoide independiente por etiqueta.
-- Integración con sistemas de reglas léxicas para derivar niveles de gravedad (L0-L3) en un filtro en tiempo real.
-- Procesamiento de entradas cortas (hasta 64 tokens), adecuado para mensajes de chat de una sola línea.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento.
-- Capacidad multilingüe limitada al coreano; no se documenta rendimiento en otros idiomas.
-- No es un modelo generativo: no produce texto, solo puntuaciones por etiqueta.
+- Clasificacion multietiqueta de una sola frase coreana en seis categorias de toxicidad: profanity, family_insult, sexual_harassment, blame, instigation y threat.
+- Deteccion simultanea de varias categorias en la misma frase gracias a la activacion sigmoide independiente por etiqueta.
+- Asignacion de niveles de gravedad L0-L3 cuando se combina con el sistema de reglas de Clean Chat.
+- Procesamiento de entradas de hasta 64 tokens, suficiente para una linea de chat de videojuego.
+- Especializacion en el registro linguistico del chat de League of Legends en coreano.
+- Exportacion a ONNX para inferencia ligera.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Moderación en tiempo real de chat de videojuegos: el modelo clasifica cada línea del chat de League of Legends en las seis categorías de toxicidad y, combinado con reglas, asigna un nivel L0-L3 que puede disparar avisos o silenciamientos temporales en partidas.
-- Filtro previo en herramientas de comunidad: en servidores de Discord o foros de habla coreana centrados en esports, el clasificador puede marcar mensajes para revisión humana antes de su publicación.
-- Análisis de toxicidad en postpartida: procesar el histórico de chat de una partida para generar informes agregados de comportamiento por jugador, útil en sistemas de reputación.
-- Etiquetado asistido de datasets: usar las seis salidas como preetiquetado de mensajes coreanos para construir corpus de moderación revisados posteriormente por anotadores humanos.
-- Investigación sobre toxicidad en videojuegos: servir como línea base reproducible para comparar enfoques de detección multietiqueta en coreano coloquial.
-- Componente de un pipeline híbrido: integrarse como segunda etapa tras un normalizador ortográfico que restaure evasiones (consonantes iniciales, sustituciones de caracteres) antes de la clasificación.
-- Demo educativa de moderación: el repositorio Clean Chat lo emplea como ejemplo funcional de combinación de reglas y modelo en una aplicación de dos semanas.
+- Moderacion en tiempo real de chat de videojuegos: el modelo clasifica cada linea del chat de una partida y, combinado con las reglas del sistema Clean Chat, asigna un nivel L0-L3 que permite filtrar o marcar mensajes antes de que lleguen al resto de jugadores.
+- Filtro previo en herramientas de comunidad: integrado como primera capa de un pipeline de moderacion en Discord o foros de habla coreana, reduce el volumen de mensajes que un moderador humano debe revisar.
+- Investigacion sobre toxicidad en videojuegos: sirve como baseline para estudiar la distribucion de tipos de agresion verbal en corpus de chat de League of Legends en coreano.
+- Prototipado de sistemas de moderacion: su tamano reducido (109 millones de parametros) y su exportacion a ONNX permiten desplegarlo en entornos con recursos limitados para validar una arquitectura de moderacion antes de invertir en un modelo mayor.
+- Educacion y concienciacion: una demo que muestre al jugador que tipo de expresion ha escrito y por que se considera toxica, con las seis categorias como explicacion granular.
+- Anotacion asistida de corpus: como preetiquetador para acelerar el etiquetado humano de conversaciones coreanas, revisando despues las predicciones del modelo.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación sobre un conjunto sellado de 200 frases generadas por IA, comparando el sistema de reglas solo frente a reglas más el modelo:
+La model card reporta una evaluacion sobre un conjunto sellado de 200 frases escritas por un autor independiente que no vio los datos de entrenamiento, combinando el modelo con las reglas:
 
-| Metrica | Reglas solo | Reglas + modelo |
+| Metrica | Solo reglas | Reglas + modelo |
 |---|---|---|
 | Precision de nivel (L0-L3) | 56,0 % | 89,5 % |
 | Recall de frases maliciosas | 40,4 % | 91,2 % |
 | Tasa de falsos positivos en frases normales | 8,3 % | 14,6 % |
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las frases de evaluacion tambien fueron generadas por IA, por lo que el autor advierte que el rendimiento sobre chat humano real sera previsiblemente inferior.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (109 M de parámetros, aproximadamente 0,44 GB de pesos); en fp16 alrededor de 0,22 GB más overhead de activaciones.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe holgadamente en tarjetas de consumo como GTX 1650, RTX 3050, RTX 4060 o superiores.
-- Cabe en GPU de consumo y también en CPU para cargas moderadas, dado el reducido tamaño y la ventana de 64 tokens.
-- Opciones de despliegue: Hugging Face Transformers con PyTorch, pipeline `text-classification`; también es viable exportarlo a ONNX o TorchScript para servir con mayor eficiencia. No se documentan integraciones con vLLM, TGI o llama.cpp (este último no aplica a un encoder de clasificación).
-- Latencia y throughput: no disponibles en la información proporcionada; con 64 tokens de entrada y 109 M de parámetros se espera un throughput alto en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB solo para los pesos (109 millones de parametros); en fp16, unos 0,22 GB.
+- Cabe holgadamente en cualquier GPU de consumo, incluidas GTX 1060, RTX 3060, RTX 4060 o superiores, e incluso en CPU para cargas moderadas.
+- Despliegue recomendado mediante ONNX Runtime o Transformers con PyTorch; tambien es viable con Text Embeddings Inference o un servidor HTTP ligero.
+- No se documentan latencias ni throughput medidos. Dado el tamano y la ventana de 64 tokens, la inferencia por frase es del orden de milisegundos en GPU moderna y de decenas de milisegundos en CPU.
+- No requiere vLLM ni llama.cpp, al no ser un modelo generativo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Tarea | Licencia |
+| Modelo | Parametros | Contexto | Idiomas | Tarea | Licencia |
 |---|---|---|---|---|---|
-| clean-chat-analyze-classifier | 109 M | 64 tokens | Coreano | Clasificacion multietiqueta de toxicidad (6 clases) | no disponible |
-| beomi/KcELECTRA-base | ~110 M | 512 tokens (tipico en ELECTRA base) | Coreano | Encoder preentrenado, ajustable a multiples tareas | MIT (segun el autor) |
-| beomi/KcBERT-base | ~110 M | 512 tokens (tipico en BERT base) | Coreano | Encoder preentrenado | no disponible en esta ficha |
+| clean-chat-analyze-classifier | 109 M | 64 tokens | Coreano | Toxicidad multietiqueta (6 clases) | no disponible |
+| beomi/KcELECTRA-base | 109 M | 512 tokens | Coreano | Encoder preentrenado, sin cabeza de clasificacion | MIT |
+| Monolingues coreanos de toxicidad en Hugging Face | no disponible | no disponible | Coreano | Clasificacion binaria o multietiqueta | variable |
 
-La comparación con KcELECTRA-base y KcBERT-base es la más directa por tamaño y dominio lingüístico, pero no se dispone de resultados de benchmarks de toxicidad comparables publicados para esos modelos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros clasificadores de toxicidad coreanos en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado exclusivamente con frases sintéticas generadas por IA; el rendimiento en chat real de personas será previsiblemente inferior, como reconoce el propio autor.
-- Tasa de falsos positivos del 14,6 % en frases normales: aproximadamente uno de cada siete mensajes no tóxicos se marca como malicioso.
-- Pérdida de aproximadamente un tercio de los casos de ironía o sarcasmo encubierto (el autor indica que se escapan 1 de cada 3).
-- Especializado en el registro coloquial del chat de League of Legends; no se recomienda su uso en otros dominios textuales.
-- Ventana de contexto muy corta (64 tokens), insuficiente para mensajes largos o conversaciones multi-turno.
-- Depende de una etapa previa de normalización ortográfica; sin ella, las evasiones con consonantes iniciales u otras sustituciones pueden pasar desapercibidas.
-- Licencia no declarada en la información disponible: es imprescindible verificar los términos antes de cualquier uso comercial o redistribución.
-- El autor desaconseja explícitamente su uso para sancionar o denunciar personas de forma automática; está pensado como modelo de demostración.
-- No se documentan sesgos específicos más allá de los derivados de los datos sintéticos y del dominio del videojuego.
+- El entrenamiento y la evaluacion usan exclusivamente frases sinteticas generadas por IA; el rendimiento sobre chat humano real sera inferior al reportado.
+- La tasa de falsos positivos sobre frases normales es del 14,6 %: aproximadamente una de cada siete frases no toxicas se marca como maliciosa.
+- El modelo falla en aproximadamente uno de cada tres casos de ironia o sarcasmo encubierto.
+- Esta especializado en el registro del chat de League of Legends en coreano y no es adecuado para otros dominios ni para otros idiomas.
+- Asume que las evasiones con consonantes iniciales ya han sido normalizadas por una etapa previa; sin ese preprocesado su rendimiento cae.
+- La licencia no esta declarada en la model card, lo que impide confirmar las condiciones de uso comercial; el modelo base KcELECTRA-base es MIT, pero el fine-tuning no hereda automaticamente esa licencia de forma explicita.
+- El propio autor advierte que es un modelo para una demo de dos semanas y que no debe usarse para sancionar o denunciar personas de forma automatica.
+- No debe usarse como unico criterio de moderacion: la model card lo disena como complemento de un sistema de reglas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/seeyouspace0/clean-chat-analyze-classifier
-- Modelo base KcELECTRA: https://huggingface.co/beomi/KcELECTRA-base
-- Repositorio de la demo Clean Chat: https://github.com/makerspaceSiwoo/clean-chat
+- Modelo base KcELECTRA-base: https://huggingface.co/beomi/KcELECTRA-base
+- Repositorio de la aplicacion Clean Chat: https://github.com/makerspaceSiwoo/clean-chat

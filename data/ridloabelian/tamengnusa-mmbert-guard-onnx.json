@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "ridloabelian/tamengnusa-mmbert-guard-onnx",
+  "slug": "ridloabelian-tamengnusa-mmbert-guard-onnx",
+  "author": "ridloabelian",
+  "url": "https://huggingface.co/ridloabelian/tamengnusa-mmbert-guard-onnx",
+  "created_at": "2026-12-07T15:29:23.000Z",
+  "updated_at": "2026-12-07T15:30:06.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "id",
+    "jv",
+    "su",
+    "en",
+    "multilingual"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "tamengnusa_modernbert_guard",
+    "quint8",
+    "modernbert",
+    "mmbert",
+    "indonesian",
+    "judol",
+    "anti-scam",
+    "phishing",
+    "pinjol",
+    "uu-pdp",
+    "pii-redaction",
+    "guardrail",
+    "text-classification",
+    "custom_code",
+    "id",
+    "jv",
+    "su",
+    "en",
+    "multilingual",
+    "dataset:ridloabelian/tamengnusa-bench",
+    "base_model:jhu-clsp/mmBERT-small",
+    "base_model:quantized:jhu-clsp/mmBERT-small",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 140501781,
+  "parameters_human": "140.5M",
+  "storage_bytes": 457057384,
+  "storage_human": "457 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-small",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Indonesian Digital Threat Classification & UU-PDP PII Redaction",
+      "dataset": "TamengNusa-Bench Held-Out, Adversarial & Hard-Negative Suites",
+      "metric": "Held-Out 6-Class Threat Macro-F1 (QUInt8 ONNX)",
+      "value": 0.9756
+    },
+    {
+      "task": "Indonesian Digital Threat Classification & UU-PDP PII Redaction",
+      "dataset": "TamengNusa-Bench Held-Out, Adversarial & Hard-Negative Suites",
+      "metric": "Held-Out Judol F1 (QUInt8 ONNX)",
+      "value": 1
+    },
+    {
+      "task": "Indonesian Digital Threat Classification & UU-PDP PII Redaction",
+      "dataset": "TamengNusa-Bench Held-Out, Adversarial & Hard-Negative Suites",
+      "metric": "Adversarial Unicode Obfuscated Judol F1 (QUInt8 ONNX)",
+      "value": 0.9061
+    },
+    {
+      "task": "Indonesian Digital Threat Classification & UU-PDP PII Redaction",
+      "dataset": "TamengNusa-Bench Held-Out, Adversarial & Hard-Negative Suites",
+      "metric": "Hard-Negative Benign Trap Specificity (QUInt8 ONNX)",
+      "value": 0.89
+    },
+    {
+      "task": "Indonesian Digital Threat Classification & UU-PDP PII Redaction",
+      "dataset": "TamengNusa-Bench Held-Out, Adversarial & Hard-Negative Suites",
+      "metric": "Held-Out UU-PDP PII Token Micro-F1 (QUInt8 ONNX)",
+      "value": 0.8754
+    }
+  ],
+  "sources": []
+}

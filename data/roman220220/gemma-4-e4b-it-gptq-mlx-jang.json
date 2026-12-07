@@ -49,31 +49,5 @@
   "renamed_to": "roman220220/gemma-4-E4B-it-qat-mlx",
   "renamed_at": "2026-11-11T07:21:20.678Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Philadelphia Semiconductor Index (SOX) - Investing.com Italia",
-      "url": "https://it.investing.com/indices/phlx-semiconductor",
-      "snippet": "L'indice SOX monitora la performance borsistica delle principali azioni che lo compongono, selezionate tra i settori più …"
-    },
-    {
-      "title": "Overview for SOX - Nasdaq",
-      "url": "https://indexes.nasdaqomx.com/Index/Overview/SOX",
-      "snippet": "The PHLX Semiconductor Sector Index TM (SOX TM) is a modified market capitalization-weighted index composed of companies …"
-    },
-    {
-      "title": "PHLX Semiconductor (^SOX) Charts, Data & News - Yahoo Finance",
-      "url": "https://finance.yahoo.com/quote/%5ESOX/",
-      "snippet": "Dec 25, 2024 · Find the latest information on PHLX Semiconductor (^SOX) including data, charts, related news and more from …"
-    },
-    {
-      "title": "Philadelphia Semiconductor Index (SOX) - Investing.com",
-      "url": "https://www.investing.com/indices/phlx-semiconductor",
-      "snippet": "Get detailed information on the Philadelphia Semiconductor Index including charts, technical analysis, components and more."
-    },
-    {
-      "title": "SOX | PHLX Semiconductor Index Overview | MarketWatch",
-      "url": "https://www.marketwatch.com/investing/index/sox",
-      "snippet": "1 day ago · SOX | A complete PHLX Semiconductor Index index overview by MarketWatch. View stock market news, stock market …"
-    }
-  ]
+  "sources": []
 }

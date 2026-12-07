@@ -2,55 +2,56 @@
 
 ## Resumen
 
-qwen3.8-27b-decision-2 es un adaptador LoRA con cabecera de puntero (pointer head) desarrollado por tensorninja2 sobre el modelo base Qwen/Qwen3.8-27B. No es un modelo generativo en sentido estricto: lee un estado de texto y un conjunto de preguntas tipadas, y devuelve una probabilidad calibrada para cada opción sin generar texto. Está disenado como clasificador de decisiones con calibración explícita, orientado a pipelines que necesitan probabilidades fiables en lugar de respuestas en lenguaje natural.
+qwen3.8-27b-decision-2 es un adaptador LoRA y cabezal de puntero ("pointer head") entrenado sobre el modelo base Qwen/Qwen3.8-27B, desarrollado por el usuario tensorninja2. No es un modelo generativo al uso: recibe un estado (texto de entrada) y una serie de preguntas tipadas, y devuelve una probabilidad calibrada para cada opción sin generar texto. Está pensado para tareas de clasificación y decisión binaria o multietiqueta sobre estados de conversación o documentos, con énfasis en la calibración de la confianza.
 
-El adaptador se distribuye en formato propietario `.ninfer` (89,7 MB) y requiere el runtime NInfer-4090 junto con el artefacto NInfer del modelo base. No es cargable con PEFT, Transformers ni llama.cpp/GGUF. Su pipeline declarado es `text-classification` y la licencia es Apache-2.0.
+El adaptador se distribuye como un fichero binario `.ninfer` de 89.716.397 bytes con formato propietario, que solo puede cargarse con el servidor NInfer-4090 (implementación específica para GPU RTX 4090, arquitectura SM89). No es compatible con PEFT, Transformers ni cargadores GGUF, lo que limita drásticamente su portabilidad. El repo ocupa 0,1 GB y acumula 68 descargas y 1 me gusta en el momento de la consulta.
 
-Es relevante ahora porque propone un patrón distinto al de los LLM generativos: separar la decisión (probabilidad calibrada sobre opciones) de la generación. En la evaluación publicada mejora en 11,4 puntos porcentuales la precisión de su predecesor (decision-1) en el panel primario hard-v1 + devtools-v1, aunque incumple dos criterios de calidad declarados por el propio autor (calibración en estados cortos y tasa de alta confianza en registros sin respuesta).
+La relevancia del adaptador radica en su enfoque de "decisión tipada" (typesafe): en lugar de pedir al modelo que genere una respuesta, se le consulta por predicados concretos y se obtiene una probabilidad, lo que permite integrar el modelo en sistemas de enrutamiento, moderación o extracción de intenciones con umbrales de confianza explícitos. Según la model card, mejora en 11,4 puntos porcentuales la precisión de su predecesor (decision-1) en el panel primario de preguntas difíciles y de desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA + cabecera de puntero sobre transformer Qwen3.8-27B (base con atención y Gated DeltaNet) |
-| Parametros totales | 42.205.184 parametros entrenados (adaptador); base no disponible en la informacion |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (configuracion de servicio `--max-context 32768`) |
-| Tipos de cuantizacion | Base NF4 durante entrenamiento; inferencia con KV en BF16 o INT8 (modos rotados como `rk4v4` no cumplen tolerancia) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (adaptador, cabecera y base); los datasets de entrenamiento conservan sus propias licencias |
-| Formato de pesos | `.ninfer` (`qwen3.8-27b-decision-2.lora.ninfer`); no compatible con safetensors, GGUF ni PEFT |
+| Arquitectura | Adaptador LoRA (rank 16, alpha 32) sobre Qwen3.8-27B, más cabezal de puntero de 256 dimensiones |
+| Parametros totales | 42.205.184 parámetros entrenados (adaptador y cabezal); el modelo base Qwen3.8-27B no se distribuye en este repo |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens en la configuración de servicio indicada (`--max-context 32768`) |
+| Tipos de cuantizacion | El adaptador se entrena sobre base NF4; para inferencia se exige KV en BF16 (INT8 KV no cualificado con las activaciones INT8 actuales) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.ninfer` (binario propietario, 89.716.397 bytes, SHA-256 `d4b22d529e5dc6bd0787d21bcb21764a4289049253d897ea676c0feedf575d29`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA de rango 16 y alpha 32 sobre query, output gate, key, value, attention output, Gated DeltaNet output y MLP down projection del modelo base Qwen3.8-27B. Sobre el estado oculto tras la normalizacion final (ancho 5.120) monta una cabecera de puntero con proyecciones query/key de 256 dimensiones que produce una probabilidad por opción. La temperatura de calibracion es 1,866 (IC 90 %: 1,66-2,00).
+El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre las proyecciones query, output gate, key, value, salida de atención, salida de Gated DeltaNet y proyección down del MLP del modelo base Qwen3.8-27B. Sobre el estado oculto final (de anchura 5.120) se añade un cabezal de puntero con proyecciones query y key de 256 dimensiones que produce una probabilidad por opción. La temperatura de calibración es 1,866, con intervalo de confianza del 90 % de 1,66 a 2,00.
 
-El entrenamiento continuo desde los pesos de decision-1 y su cabecera sobre la base Qwen3.8-27B en NF4. Se entrenaron 42.205.184 parametros durante una epoca, 3.318 pasos, learning rate 2e-5, semilla 1. El conjunto de entrenamiento suma 26.539 registros: los splits de entrenamiento documents-v1, hard-v1 y devtools-v1 de kev (ronda 18) mas 10.000 registros de replay de decision-v7. La calibracion se ajusto con 648 preguntas retenidas de ocho fuentes publicas (split transfer-r3) y las filas MMLU-Pro de transfer-v9.
+El entrenamiento continuó desde los pesos LoRA y el cabezal de decision-1 sobre la base Qwen3.8-27B en NF4. Se entrenó durante una época, 3.318 pasos, con tasa de aprendizaje 2e-5 y semilla 1, sobre 26.539 registros que combinan los splits de entrenamiento documents-v1, hard-v1 y devtools-v1 de la ronda 18 de kev, más 10.000 registros de replay de decision-v7. La calibración se ajustó con 648 preguntas reservadas de ocho fuentes públicas del split transfer-r3 y las filas MMLU-Pro de transfer-v9. La innovación principal es el enfoque de decisión sin generación de texto: el modelo no decodifica tokens, sino que emite probabilidades directamente desde el estado oculto, lo que reduce la latencia y permite calibrar la confianza de forma explícita.
 
 ## Capacidades
 
-- Clasificacion de decisiones con probabilidad calibrada por opcion, sin generacion de texto.
-- Preguntas tipadas (por ejemplo, tipo `predicate`) con nombre e instrucciones por pregunta.
-- Interfaz compatible con el endpoint `decisions.create` del SDK de OpenAI (Python 3.26.0 o superior) contra un servidor NInfer local.
-- Integracion con TypeSafe System One mediante `POST /typesafe/v1/systemone` (SDK TypeSafe 0.6 o 0.7).
-- Soporte de multiples adaptadores simultaneos mediante `--lora-dir` y `--lora-slots` (2 slots en el ejemplo de servicio).
-- Acepta imagenes a traves de OpenAI Decisions cuando Vision esta habilitado, aunque sin evaluacion publicada de precision ni calibracion en imagenes.
-- No dispone de detector de rechazo (refusal detector).
+- Clasificación de texto y decisión tipada: devuelve una probabilidad por opción para preguntas de tipo predicado sobre un estado de entrada.
+- Calibración de confianza: incluye temperatura ajustada (1,866) y métricas de calibración (ECE, Brier, NLL) reportadas en la model card.
+- Soporte de preguntas tipadas mediante la API OpenAI Decisions (`client.decisions.create`) con el SDK de OpenAI 3.26.0 o superior.
+- Integración con TypeSafe System One a través de `POST /typesafe/v1/systemone` con TypeSafe SDK 0.6 o 0.7.
+- Acepta imágenes cuando Vision está habilitado en OpenAI Decisions, aunque no hay evaluación publicada de precisión o calibración sobre imágenes.
+- No genera texto: no soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido generativo.
+- Capacidades multilingües: no disponibles (no se especifican idiomas en la model card).
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: clasificar un mensaje entrante con preguntas tipadas ("¿es sobre facturacion?", "¿requiere reembolso?") y obtener probabilidades calibradas para enrutar al equipo adecuado sin generar texto libre.
-- Moderacion y etiquetado de contenido: aplicar predicados booleanos sobre estados cortos y usar el umbral de probabilidad para decidir escalado, apoyandose en la ECE baja observada en documents-v1 (0,010).
-- Validacion en pipelines CI/CD de devtools: el panel devtools-v1 (772 preguntas, accuracy 0,850) sugiere uso en decisiones sobre artefactos de desarrollo, aunque con la advertencia de calibracion en estados cortos.
-- Extraccion de decisiones estructuradas en documentacion: el panel documents-v1 (920 preguntas, accuracy 0,911, Brier 0,128) respalda su uso sobre documentos largos dentro del contexto de 32.768 tokens.
-- Agentes con paso de decision determinista: sustituir una llamada generativa por una consulta de probabilidad cuando el agente solo necesita elegir entre opciones predefinidas, reduciendo coste y latencia.
-- Investigacion sobre calibracion: el adaptador y sus paneles publicados (Brier, NLL, ECE, intervalos bootstrap) sirven como referencia reproducible para estudiar calibracion en modelos de decision.
+- Enrutamiento de tickets de soporte: el adaptador puede clasificar un mensaje entrante con preguntas tipadas como "¿es sobre facturación?" o "¿requiere reembolso?", devolviendo una probabilidad que el sistema usa para asignar el ticket al equipo adecuado. La calibración reportada (ECE de 0,010-0,046 según panel) permite fijar umbrales de derivación a revisión humana.
+- Moderación de contenido con umbral de confianza: dado un estado de conversación, se consultan predicados como "¿contiene lenguaje abusivo?" y se obtiene una probabilidad; el sistema puede actuar solo cuando la confianza supera un umbral, reduciendo falsos positivos.
+- Extracción de intenciones en asistentes conversacionales: en lugar de generar una respuesta, el adaptador identifica la intención del usuario con preguntas tipadas, lo que encaja en pipelines donde el modelo generativo principal se reserva para la respuesta final.
+- Clasificación documental: el panel documents-v1 (920 preguntas, precisión 0,911, ECE 0,010) sugiere uso en categorización de documentos y extracción de campos con preguntas de predicado sobre el texto del documento.
+- Control de calidad en pipelines de datos: el adaptador puede etiquetar registros con probabilidades calibradas y usarse para filtrar o priorizar muestras antes de un entrenamiento o una revisión manual.
+- Evaluación de "incertidumbre" en sistemas de decisión: aunque la model card advierte que la alta confianza no garantiza que el estado contenga la respuesta (25,5 % de respuestas con confianza ≥ 0,9 en registros no respondibles), el adaptador puede integrarse en un sistema de dos etapas donde una segunda consulta o un humano resuelve los casos de alta confianza sospechosa.
+- Servicio local en RTX 4090: al ejecutarse con NInfer-4090 y KV en BF16, es adecuado para despliegues en una única GPU consumer con contexto de hasta 32.768 tokens.
 
 ## Benchmarks y rendimiento
 
-Paneles de desarrollo (evaluacion del 2026-11-23 en RTX 4090 con KV en BF16; cada adaptador con su propia temperatura):
+Resultados reportados en la model card (evaluación del 23 de noviembre de 2026, RTX 4090, KV en BF16, cada adaptador con su propia temperatura):
 
-| Panel | Preguntas | Accuracy | Brier | NLL | ECE | Cambio vs decision-1 (pp) |
+| Panel de desarrollo | Preguntas | Precisión | Brier | NLL | ECE | Cambio en precisión (pp) |
 |---|---:|---:|---:|---:|---:|---:|
 | decision-v7 | 1.264 | 0,881 | 0,181 | 0,343 | 0,026 | +0,8 [−0,2, +1,9] |
 | hard-v1 | 1.083 | 0,862 | 0,184 | 0,342 | 0,027 | +12,5 [+9,7, +15,2] |
@@ -59,54 +60,51 @@ Paneles de desarrollo (evaluacion del 2026-11-23 en RTX 4090 con KV en BF16; cad
 | transfer-v4 short states | 576 | 0,885 | 0,173 | 0,296 | 0,031 | +0,2 [−1,4, +1,7] |
 | breadth-v1 | 2.475 | 0,820 | 0,255 | 0,460 | 0,019 | +0,9 [0,0, +1,9] |
 
-Panel primario (hard-v1 + devtools-v1 combinados): +11,4 pp [+9,6, +13,3].
+La ganancia en el panel primario (hard-v1 y devtools-v1 combinados) fue de +11,4 pp [+9,6, +13,3]. En los tests bloqueados:
 
-Tests bloqueados (una sola lectura por split):
-
-| Split | Adaptador | Preguntas | Accuracy | Brier | NLL | ECE |
+| Split bloqueado | Adaptador | Preguntas | Precisión | Brier | NLL | ECE |
 |---|---|---:|---:|---:|---:|---:|
 | decision-v7 | decision-2 | 1.200 | 0,870 | 0,187 | 0,352 | 0,030 |
 | decision-v7 | decision-1 | 1.200 | 0,856 | 0,190 | 0,355 | 0,020 |
 | breadth-v1 | decision-2 | 2.489 | 0,815 | 0,265 | 0,474 | 0,028 |
 
-En breadth-v1, la diferencia frente a decision-1 fue +0,4 pp [−0,6, +1,3].
+En las mismas preguntas de breadth-v1, la precisión difirió de decision-1 en +0,4 pp [−0,6, +1,3].
 
 ## Requisitos de hardware
 
-- GPU objetivo declarada: RTX 4090 (runtime NInfer-4090, build `sm89`).
-- El adaptador pesa 89,7 MB; el requisito real de VRAM lo determina el modelo base Qwen3.8-27B, cuyo peso en VRAM no se detalla en la informacion disponible.
-- Contexto maximo configurable de 32.768 tokens; el KV en BF16 es el recomendado para reproducir las puntuaciones.
-- Despliegue exclusivamente mediante NInfer (`ninfer-serve`) con `--kv-dtype bf16`, `--lora-dir` y `--lora-slots`.
-- No compatible con vLLM, llama.cpp, Ollama, TGI ni PEFT/Transformers.
-- Latencia y throughput no disponibles.
+- VRAM estimada: no disponible de forma explícita; el adaptador pesa 89,7 MB, pero requiere cargar el modelo base Qwen3.8-27B en NF4 y mantener KV en BF16, lo que condiciona el consumo total.
+- GPU recomendada: RTX 4090 (arquitectura SM89), única GPU soportada por NInfer-4090 según la model card.
+- Cabe en GPU consumer: sí, en RTX 4090, con contexto máximo de 32.768 tokens y KV en BF16.
+- Opciones de despliegue: exclusivamente NInfer-4090 (`ninfer-serve`) con `--kv-dtype bf16`, `--max-context 32768`, `--lora-dir lora` y `--lora-slots 2`. No es compatible con vLLM, llama.cpp, Ollama, TGI, PEFT ni Transformers.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy (panel primario) | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Precisión reportada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3.8-27b-decision-2 | 42,2 M entrenados (adaptador) | 32.768 | 0,862 / 0,850 (hard-v1 / devtools-v1) | Apache-2.0 | `.ninfer` |
-| qwen3.8-27b-decision-1 | no disponible | 32.768 (misma base) | −11,4 pp respecto a decision-2 en panel primario | Apache-2.0 | `.ninfer` |
-| Qwen3.8-27B (base) | no disponible | no disponible | no disponible como clasificador de decisiones | Apache-2.0 | no disponible |
+| qwen3.8-27b-decision-2 | 42,2 M entrenados (adaptador) sobre base 27B | 32.768 | 0,870 en decision-v7 (1.200 preguntas) | Apache 2.0 | Solo NInfer-4090 |
+| qwen3.8-27b-decision-1 | Adaptador sobre base 27B | No disponible | 0,856 en decision-v7 (1.200 preguntas) | No disponible | Solo NInfer-4090 |
+| Qwen3.8-27B (base) | 27B | No disponible | No disponible | No disponible | No disponible en esta información |
 
-No se dispone de datos de otros modelos comparables de la misma categoria (clasificadores de decision calibrados sobre LLM) en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos comparables de la misma categoría (clasificación con cabezal de decisión) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Incumple el limite de calibracion en estados cortos: el Brier de transfer-v4 short states subio 0,008 y el limite superior del IC (0,024) supera el maximo permitido de 0,020.
-- Incumple el limite de registros sin respuesta: el 25,5 % de las respuestas sobre los 110 registros unknowable de transfer-v9 tuvieron confianza ≥ 0,9, frente al limite del 5 %.
-- Alta confianza no implica que el estado contenga una respuesta; el propio autor lo advierte.
-- Sin detector de rechazo; las salidas y la calibracion no reproducen los modelos alojados de OpenAI ni de TypeSafe.
-- Los modos de KV rotados (incluido `rk4v4`) no cumplen la tolerancia por pregunta; usar BF16 (o INT8) para reproducir los resultados.
-- Sin evaluacion de precision ni calibracion en imagenes pese a aceptar entradas visuales con Vision habilitado.
-- Dependencia de un runtime propietario (NInfer-4090) y de un artefacto base especifico; no portable a ecosistemas estandar.
-- Idiomas soportados no documentados.
-- Los datasets de entrenamiento conservan sus propias licencias, independientes de la Apache-2.0 del adaptador.
+- El adaptador solo puede cargarse con NInfer-4090; PEFT, Transformers y los cargadores GGUF no pueden usarlo, lo que ata el despliegue a una implementación concreta y a una GPU concreta (RTX 4090).
+- La alta confianza no garantiza que el estado contenga una respuesta: en 110 registros no respondibles de transfer-v9, el 25,5 % de las respuestas tuvieron confianza ≥ 0,9, frente a un límite del 5 %. decision-1 presentaba la misma tasa.
+- El Brier en estados cortos (transfer-v4 short states) subió 0,008; el límite superior del intervalo de confianza (0,024) superó el incremento permitido de 0,020.
+- Solo el KV en BF16 está cualificado con las activaciones INT8 actuales; los modos rotados, incluido `rk4v4`, no cumplen la tolerancia por pregunta.
+- No hay evaluación de precisión ni calibración sobre imágenes, aunque OpenAI Decisions acepta imágenes con Vision habilitado.
+- El adaptador no tiene detector de rechazo; sus salidas y calibración no reproducen los modelos alojados de OpenAI ni de TypeSafe.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido generativo (no produce texto), pero la calibración sobre registros no respondibles es un riesgo operativo documentado.
+- Restricciones de licencia: Apache 2.0 para el adaptador; el modelo base Qwen3.8-27B se distribuye por separado y su licencia debe verificarse en su propio repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tensorninja2/qwen3.8-27b-decision-2
-- Modelo predecesor: https://huggingface.co/tensorninja2/qwen3.8-27b-decision-1
-- Artefacto base NInfer: https://huggingface.co/tensorninja2/Qwen3.8-27B-NInfer
-- Runtime NInfer-4090: https://github.com/tensorninja/ninfer-4090
-- Documentacion de serving (System One y fidelidad): https://github.com/tensorninja/ninfer-4090/blob/tensorninja/docs/serving.md
-- kev (framework de evaluacion y datasets): https://github.com/jaredpalmer/kev
+- Hugging Face del adaptador: https://huggingface.co/tensorninja2/qwen3.8-27b-decision-2
+- Adaptador predecesor: https://huggingface.co/tensorninja2/qwen3.8-27b-decision-1
+- Artefacto NInfer del modelo base: https://huggingface.co/tensorninja2/Qwen3.8-27B-NInfer
+- Repositorio NInfer-4090: https://github.com/tensorninja/ninfer-4090
+- Documentación de servicio (System One y fidelidad): https://github.com/tensorninja/ninfer-4090/blob/tensorninja/docs/serving.md
+- Repositorio kev: https://github.com/jaredpalmer/kev

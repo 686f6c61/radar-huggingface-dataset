@@ -2,119 +2,98 @@
 
 ## Resumen
 
-Xing4.1-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por FlagRelease dentro de la familia Xingchen Semantic Large Model, orientado a programación de agentes y tareas complejas de horizonte largo. Cuenta con 285 mil millones de parámetros totales (279.902.121.728 según los pesos en safetensors) y aproximadamente 17 mil millones activados por token, con una ventana de contexto nativa de 1 millón de tokens. La arquitectura combina MLA (Multi-head Latent Attention) para la representación comprimida de KV y DSA (DeepSeek Sparse Attention), sobre un backbone Transformer de 45 capas, 42 de las cuales son capas MoE.
+Xing4.1-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por FlagRelease dentro de la familia Xingchen Semantic Large Model, orientado a programación de agentes y tareas complejas de horizonte largo. Cuenta con 285.000 millones de parámetros totales, de los que activa aproximadamente 17.000 millones por token, y soporta de forma nativa una ventana de contexto de 1 millón de tokens. Esta ficha concreta corresponde a la adaptación W8A8 cuantizada a 8 bits para el stack FlagOS sobre hardware Iluvatar, lo que permite desplegar el modelo en GPUs nacionales chinas a través de vLLM con plugins específicos.
 
-La relevancia de esta ficha concreta reside en que no se trata del checkpoint original, sino de una adaptación W8A8 (cuantización INT8 de pesos y activaciones) publicada por FlagRelease para su despliegue sobre la pila FlagOS y aceleradores Iluvatar BI-V150, es decir, hardware de computación doméstico chino. El modelo fue entrenado íntegramente en plataformas de cómputo nacionales, y esta variante amplía las opciones de inferencia fuera del ecosistema NVIDIA.
+La arquitectura emplea MLA (Multi-head Latent Attention) para la representación comprimida del KV cache y DSA (atención dispersa) para reducir el coste computacional en contextos largos. El backbone es un transformer de 45 capas, de las cuales 42 son capas MoE, con 256 expertos enrutados y 1 experto compartido, seleccionando 8 expertos por token. El modelo está pensado para flujos de trabajo ofimáticos multi-paso, investigación profunda, generación de código y escenarios empresariales con alta densidad documental.
 
-El repositorio ocupa 281,5 GB e incluye código personalizado (`custom_code`) y tensores comprimidos en formato `compressed-tensors`. Está pensado para escenarios de flujos de oficina multi-paso, investigación profunda, generación de código y cargas de trabajo intensivas en documentos, con soporte de conmutación de modo de razonamiento (thinking mode), tool calling y salida estructurada.
+La relevancia actual de esta variante radica en su carácter de adaptación a un stack de cómputo no-NVIDIA (Iluvatar BI-V150), con validación de consistencia frente al stack nativo. Es un caso de interés para quienes necesitan desplegar modelos de gran escala en infraestructura alternativa o estudiar el rendimiento de cuantizaciones W8A8 sobre aceleradores no convencionales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MLA y DSA (sparse attention); `model_type=deepseek_v32` |
-| Parámetros totales | 285B (279.902.121.728 en safetensors) |
-| Parámetros activos | ~17B por token |
-| Longitud de contexto | 1M tokens (nativo) |
-| Tipos de cuantización | W8A8 (INT8 pesos y activaciones), formato `compressed-tensors` |
-| Idiomas soportados | Chino (zh), inglés (en) |
+| Arquitectura | Transformer MoE con MLA y DSA (sparse attention), 45 capas (42 MoE) |
+| Parametros totales | 286.548.019.456 (285B) |
+| Parametros activos | ~17B por token |
+| Longitud de contexto | 1.000.000 tokens (nativo) |
+| Tipos de cuantizacion | W8A8 (8 bits en pesos y activaciones), formato compressed-tensors |
+| Idiomas soportados | Chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (8-bit, compressed-tensors) |
-| Capas | 45 (42 MoE) |
-| Hidden size | 4096 |
-| Expertos | 256 enrutados, top-8 + 1 compartido |
-| Vocabulario | 131.072 |
-| MLA kv_lora_rank | 512 |
-| DSA index_topk | 2048 |
-| MTP | No |
-| Tamaño del repo | 281,5 GB (263 GB de pesos, 276 archivos) |
+| Formato de pesos | safetensors (46 shards, 275 GiB / 294.8 GB), custom_code |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un backbone Transformer de 45 capas, de las cuales 42 son capas MoE. En cada token se seleccionan 8 expertos de un total de 256 enrutados, más un experto compartido, lo que da lugar a los ~17B parámetros activos sobre los 285B totales. La atención utiliza MLA con `kv_lora_rank=512`, que comprime la representación de clave-valor para reducir el coste de memoria del KV cache, y DSA con `index_topk=2048`, una atención dispersa que limita el número de posiciones atendidas por token. No incorpora predicción multi-token (MTP). El vocabulario es de 131.072 tokens.
+El modelo sigue una arquitectura transformer de 45 capas, 42 de ellas con capas MoE. Cada token activa 8 de los 256 expertos enrutados más 1 experto compartido, lo que da lugar a los ~17B parámetros activos sobre un total de 285B. La atención utiliza MLA (Multi-head Latent Attention) para comprimir la representación del KV cache y DSA (atención dispersa) para reducir el coste en secuencias largas, lo que resulta coherente con la ventana de 1M tokens. El tipo de modelo declarado en la configuración es `deepseek_v32`, indicativo de que la implementación reutiliza la familia de kernels y convenciones de DeepSeek V3.2.
 
-Según la model card, el modelo se entrenó sobre plataformas de cómputo totalmente domésticas (chinas). No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La variante aquí descrita es una adaptación de despliegue: cuantización W8A8 en formato `compressed-tensors` y empaquetado para la pila FlagOS sobre Iluvatar BI-V150, con un contenedor Docker que integra vLLM 0.32.0, vllm-plugin-FL, FlagGems y el plugin de plataforma correspondiente.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La model card indica que la serie Xing 4 se entrenó íntegramente en plataformas de cómputo domésticas (chinas). Esta variante FlagOS añade una capa de adaptación de inferencia sobre el stack FlagGems y vllm-plugin-FL, con validación de consistencia frente al stack nativo NVIDIA en benchmarks públicos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de horizonte largo, con ventana de contexto nativa de 1M tokens.
-- Conmutación de modo de razonamiento (thinking mode) activable o desactivable.
-- Tool calling y function calling.
-- Salida estructurada (structured output).
-- Razonamiento multi-paso y flujos de agente.
-- Generación de código y tareas de programación de agentes.
-- Capacidades matemáticas (evaluado en MATH-500 en la variante NVIDIA).
-- Procesamiento de documentos intensivos y flujos de oficina multi-paso.
-- Multilingüe limitado a chino e inglés.
+- Generación de texto y razonamiento de propósito general en chino e inglés.
+- Razonamiento matemático y resolución de problemas (evaluado en Math-500 y GPQA Diamond).
+- Generación y comprensión de código, orientada a tareas de programación de agentes.
+- Soporte de tool calling / function calling.
+- Soporte de salida estructurada (structured output).
+- Modo de razonamiento conmutables (thinking mode switching).
+- Capacidad de razonamiento multi-paso para flujos de agentes y tareas de horizonte largo.
+- Contexto largo de 1M tokens para escenarios con documentación extensa.
+- No se documentan capacidades de visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Agentes de automatización de oficina: el modelo puede encadenar varios pasos (leer documento, extraer datos, generar respuesta, llamar a herramientas) manteniendo el estado en una ventana de 1M tokens, adecuado para flujos administrativos largos.
-- Investigación profunda (deep research): con contexto de 1M tokens puede ingerir corpus documentales extensos y razonar sobre ellos sin truncamiento, apoyándose en el modo thinking para tareas analíticas.
-- Generación de código en pipelines: el soporte de tool calling y salida estructurada permite integrarlo en CI/CD para generar parches, tests o revisiones automatizadas con formato verificable.
-- Atención al cliente multi-turno: la ventana de contexto larga permite conservar historiales extensos y documentación de producto en la misma sesión, reduciendo la pérdida de contexto entre turnos.
-- Análisis de contratos y documentación legal: procesamiento de documentos densos en chino e inglés con extracción estructurada de cláusulas y campos.
-- Despliegue en infraestructura no-NVIDIA: esta variante W8A8 sobre Iluvatar BI-V150 permite servir el modelo en clústeres con aceleradores domésticos, útil en entornos con requisitos de soberanía tecnológica.
-- Asistentes de programación con agentes: razonamiento multi-paso sobre repositorios y llamadas a herramientas de build o test.
+- Automatización de flujos ofimáticos multi-paso: el modelo puede encadenar llamadas a herramientas y mantener estado a lo largo de tareas administrativas complejas, apoyándose en su soporte de tool calling y su ventana de 1M tokens.
+- Investigación profunda (deep research): agregación y síntesis de grandes volúmenes de documentos en una sola pasada de contexto, adecuado por la ventana de 1M tokens y el modo de razonamiento conmutable.
+- Generación de código en pipelines de agentes: integrable mediante tool calling y salida estructurada para tareas de refactorización, generación de tests o corrección automática.
+- Procesamiento de documentación empresarial densa: análisis de contratos, informes o expedientes largos donde el contexto extendido evita la fragmentación en trozos.
+- Asistencia en atención al cliente multi-turno: conversaciones largas con historial extenso y necesidad de invocar APIs internas vía function calling.
+- Despliegue en infraestructura no-NVIDIA: esta variante W8A8 para Iluvatar permite ejecutar el modelo en clústeres de GPUs BI-V150 de 32 GB, relevante para organizaciones con stack de cómputo alternativo.
+- Evaluación y benchmarking de cuantización W8A8: útil para estudiar la degradación de precisión frente al modelo original en tareas de matemáticas y razonamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluación publicados en la model card:
-
-| Métrica | Xing4.1-Preview-W8A8-Nvidia-Origin | Xing4.1-Preview-W8A8-Iluvatar-FlagOS |
+| Metrica | Xing4.1-Nvidia-Origin | Xing4.1-Iluvatar-FlagOS |
 |---|---|---|
-| MATH-500 | 95,20 | En evaluación |
-| GPQA-Diamond | En evaluación | En evaluación |
+| Math-500 | 94.19 | 92.80 |
+| GPQA_Diamond | 89.58 | En evaluacion |
 
-La evaluación FlagEval (GPQA-Diamond / MATH-500) se envió el 2026-11-20 a través de la plataforma Auto-Evaluation (`eval_model=xing4.1-preview-tianshu-20261120-2355`, `request_id=3c7b33d8-6bbd-4dc4-9cde-fe97834408e1`, `batch_id=30680`, región `tianshu`). El lote terminó con estado `C` (cancelado) en `0/0` datasets, sin muestras servidas, por lo que no hay cifras disponibles para la variante Iluvatar. El reenvío está pendiente.
-
-Rendimiento de inferencia medido (4k entrada / 1k salida, `vllm bench serve`, 2 rondas de calentamiento + 1 medida, `--ignore-eos`, concurrencia fija 64, `--max-model-len 66560`, `max-num-seqs 64`):
-
-| Configuración | Output tok/s | Total tok/s | TTFT medio | TPOT medio |
-|---|---|---|---|---|
-| TP16 graph (PIECEWISE cap=8), 64 concurrentes | 25,36 | 129,25 | 823,6 s | 1173,1 ms |
-
-- 64/64 peticiones exitosas, 0 fallos; pico de salida de 82 tok/s.
-- El KV cache alberga 172.736 tokens, por lo que con entradas de 4k solo corren ~41 peticiones simultáneas y el resto hace cola; TTFT y E2EL incluyen tiempo de encolamiento.
-- Los puntos de 16k y 32k no se han medido todavía.
+Los datos disponibles solo cubren Math-500 y GPQA Diamond. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el despliegue validado usa 16 GPU Iluvatar BI-V150 de 32 GB (512 GB de VRAM agregada) en un solo nodo con TP16.
-- GPU recomendadas: Iluvatar BI-V150 32GB ×16 (configuración validada). Para la variante NVIDIA original no se detalla la configuración en la información disponible.
-- Memoria de host: ≥ 512 GB.
-- Disco: ≥ 300 GB para los pesos (263 GB, 276 archivos).
-- Sistema operativo: Ubuntu 22.04 (kernel 5.4.0-148-generic).
-- Driver: CoreX 4.5.0, obligatoriamente la build con kmd `iluvatar.ko` sha256 `6fed4040…` y umd `libcuda.so.1` sha256 `492a8447…`. La build `4.5.0.20260509` no soporta captura de CUDA Graph y solo ejecuta en modo eager.
-- No cabe en GPU de consumo: el tamaño (285B, 263 GB de pesos en INT8) requiere un nodo multi-GPU.
-- Opciones de despliegue: contenedor FlagOS con vLLM 0.32.0 + vllm-plugin-FL + FlagGems sobre CoreX 4.5.0; modo graph (PIECEWISE, `CAPTURE_SIZES=8`) recomendado y validado, o modo eager si la build de driver no soporta CUDA Graph.
-- Throughput medido: 25,36 tok/s de salida y 129,25 tok/s totales con 64 concurrentes en TP16; TTFT medio de 823,6 s y TPOT medio de 1173,1 ms en ese escenario (incluye encolamiento).
+- VRAM estimada: el repo pesa 294.8 GB (275 GiB) en 46 shards; el despliegue de referencia usa 16 GPUs Iluvatar BI-V150 de 32 GB (512 GB de VRAM agregada en un solo nodo).
+- GPU recomendadas: Iluvatar BI-V150 (32 GB) en configuración de 16 unidades; el stack nativo de referencia es NVIDIA (modelo original), aunque no se detallan las GPU NVIDIA concretas.
+- No cabe en GPU de consumo: el tamaño de pesos (275 GiB) y los requisitos de memoria host (≥512 GB) lo excluyen de tarjetas consumer.
+- Memoria host: ≥512 GB. Disco: ≥300 GB para pesos.
+- Opciones de despliegue: vLLM 0.32.0 con vllm-plugin-FL 0.5.0-dev, FlagGems 5.3.4, imagen Docker FlagOS-Iluvatar; modo eager (por defecto) o modo graph (PIECEWISE, cap=8).
+- Concurrencia: MAX_NUM_SEQS por defecto 4; se documenta un problema de concurrencia reproducido a conc=8 que se resuelve a conc=4.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xing4.1-Preview-W8A8-Iluvatar-FlagOS | 285B | ~17B | 1M | Apache 2.0 | Variante INT8 para Iluvatar BI-V150; MATH-500 pendiente en esta pila |
-| Xing4.1-Preview-W8A8-Nvidia-Origin | 285B | ~17B | 1M | Apache 2.0 | Misma arquitectura; MATH-500 = 95,20 |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de modelos comparables en la información disponible |
+| Xing4.1-Preview (esta ficha) | 285B | ~17B | 1M | Apache 2.0 | Hugging Face / ModelScope |
+| DeepSeek V3.2 (referencia de arquitectura) | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible |
+| Alternativas MoE de escala similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La información proporcionada no incluye datos suficientes de modelos comparables para una comparativa cuantitativa fiable. El modelo declara compatibilidad de configuración con la familia `deepseek_v32`, lo que sugiere proximidad técnica con DeepSeek V3.2, pero no se aportan cifras de ese modelo en la documentación disponible.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a chino e inglés; no hay soporte declarado para castellano ni otras lenguas.
-- Riesgo de alucinación inherente a modelos de gran escala; no se documentan mitigaciones específicas en la información disponible.
-- Los benchmarks de la variante Iluvatar están pendientes (lote cancelado sin muestras), por lo que no hay validación de calidad publicada para esta pila concreta.
-- El rendimiento medido es bajo en el escenario probado (25,36 tok/s de salida con 64 concurrentes) y el TTFT incluye encolamiento por límite de KV cache; no se han medido contextos de 16k ni 32k.
-- Dependencia estricta de la build de driver CoreX 4.5.0: varias builds comparten el string de versión y solo algunas soportan CUDA Graph; es necesario verificar los sha256 del kmd y umd.
-- El contenedor requiere `--privileged`, montaje de `/dev`, `/sys`, `/lib/modules` y `/usr/src`, y bind-mount del userspace CoreX del host; sin él, `torch.cuda.is_available()` devuelve False y el plugin de plataforma no carga.
-- El directorio de trabajo debe estar fuera de `/workspace` (`-w /`), ya que con instalaciones editables `vllm` se resuelve como namespace package.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y no se ofrece garantía.
-- No incorpora MTP, lo que limita técnicas de decodificación especulativa basadas en predicción multi-token.
+- Idiomas limitados a chino e inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- Riesgo de alucinación inherente a modelos de lenguaje de gran escala; no se documentan mitigaciones específicas.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La cuantización W8A8 introduce una degradación medible: Math-500 baja de 94.19 a 92.80 frente al stack nativo.
+- Problema de concurrencia reproducido a conc=8 en ambos stacks (CI y release); se recomienda operar a conc=4.
+- Requiere hardware específico (Iluvatar BI-V150) y versiones de driver CoreX 4.5.0 con hashes concretos; el userland de CoreX debe montarse por bind-mount.
+- El directorio de trabajo debe mantenerse fuera de `/workspace` para evitar que `vllm` se resuelva como namespace package.
+- Licencia Apache 2.0 permite uso comercial, pero la adaptación FlagOS depende de componentes (vllm-plugin-FL, FlagGems) cuyas licencias conviene verificar por separado.
+- GPQA Diamond aún no está evaluado en la variante Iluvatar en el momento de la publicación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlagRelease/Xing4.1-Preview-W8A8-iluvatar-FlagOS
-- Repositorio de pesos vía ModelScope: `modelscope download --model FlagRelease/Xing4.1-Preview-W8A8-iluvatar-FlagOS`
-- Imagen Docker FlagOS: `harbor.baai.ac.cn/flagrelease-public/hy4-flash-iluvatar-bi-v150-gems5.3.4-pluginfl-27cc489-vllm0.32.0-corex4.5.0:xing4.1-285b-iluvatar-20261120-graph`
-- Documentación de soporte de CUDA Graph: `CUDA_GRAPH_NOT_SUPPORTED.md` (referenciado en la model card)
-- Scripts de inferencia: `/work/vllm_serve` (incluido en la imagen)
-- Paper, blog o demo oficiales: no disponible en la información proporcionada
+- ModelScope (descarga de pesos): `modelscope download --model FlagRelease/Xing4.1-Preview-W8A8-iluvatar-FlagOS`
+- Imagen Docker FlagOS-Iluvatar: `harbor.baai.ac.cn/flagrelease-public/hy4-flash-iluvatar-bi-v150-gems5.3.4-pluginfl-27cc489-vllm0.32.0-corex4.5.0:xing4.1-285b-iluvatar-20261120-graph`
+- Repositorio del plugin: `flagos-day/vllm-plugin-FL` (rama `xing4.1-285b-iluvatar`)
+- No se han encontrado papers, blogs ni demos adicionales en la información disponible.

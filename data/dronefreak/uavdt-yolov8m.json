@@ -57,52 +57,26 @@
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50 (test split)",
-      "value": 12.28
+      "value": 31.42
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50-95 (test split)",
-      "value": 7.05
+      "value": 18.8
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Precision (test split)",
-      "value": 19.73
+      "value": 40.27
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Recall (test split)",
-      "value": 25.33
+      "value": 37.79
     }
   ],
-  "sources": [
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.com/?hl=fr",
-      "snippet": "Le service gratuit de Google traduit des mots, expressions et pages Web entre le français et plus de 100 autres langues …"
-    },
-    {
-      "title": "Google Traduction : un interprète personnel sur votre téléphone ou ...",
-      "url": "https://translate.google.com/intl/fr/about/",
-      "snippet": "Découvrez comment traduire du texte, des conversations, des images, des documents, des sites Web et bien plus avec Google …"
-    },
-    {
-      "title": "Google Traduction : un interprète personnel sur votre téléphone ou ...",
-      "url": "https://translate.google.com/intl/fr-CA/about/",
-      "snippet": "Apprenez à traduire des textes, des discours, des images, des documents, des sites Web et plus encore grâce à Google Traduction."
-    },
-    {
-      "title": "Google Translate - A Personal Interpreter on Your Phone or Computer",
-      "url": "https://translate.google.com/about/",
-      "snippet": "Learn how to translate text, speech, images, documents, websites, and more with Google Translate."
-    },
-    {
-      "title": "Dikanteny Google - Mpandika teny manokana ao amin'ny finday na ny ...",
-      "url": "https://translate.google.com/intl/mg/about/",
-      "snippet": "Fantaro ny tontolonao ary mifaneraserà amin'ny fiteny isan-karazany amin'ny alalan'ny Dikanteny Google. Mandikà lahatsoratra, …"
-    }
-  ]
+  "sources": []
 }

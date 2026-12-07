@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "ruedtim/zh-ratsmanuale-lm-v1",
+  "slug": "ruedtim-zh-ratsmanuale-lm-v1",
+  "author": "ruedtim",
+  "url": "https://huggingface.co/ruedtim/zh-ratsmanuale-lm-v1",
+  "created_at": "2026-11-19T20:41:16.000Z",
+  "updated_at": "2026-12-07T19:01:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "fill-mask",
+    "historical-documents",
+    "de",
+    "base_model:dbmdz/bert-base-historic-multilingual-cased",
+    "base_model:finetune:dbmdz/bert-base-historic-multilingual-cased",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110650880,
+  "parameters_human": "110.7M",
+  "storage_bytes": 442627224,
+  "storage_human": "443 MB",
+  "context_length": null,
+  "base_model": "dbmdz/bert-base-historic-multilingual-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

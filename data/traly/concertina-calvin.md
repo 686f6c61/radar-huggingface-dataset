@@ -2,89 +2,86 @@
 
 ## Resumen
 
-Concertina CALVIN ABC -> D es un checkpoint de política robótica del modelo Concertina, un modelo de visión-lenguaje-acción (VLA) de tipo difusión presentado en el artículo "Concertina: Embodying Manipulation and Cognition in One Diffusion Vision-Language Model" (Wang et al., 2026). Lo publica el usuario Traly en Hugging Face como un directorio de política autocontenido compatible con LeRobot, con tipo de política `concertina`, y se distribuye con licencia MIT.
+Concertina CALVIN es un checkpoint de política robótica del modelo Concertina, presentado por Chengcheng Wang, Wei He, Wenhao Li, Hongguang Li, Kai Han, Jianyuan Guo y Chang Xu en el artículo "Concertina: Embodying Manipulation and Cognition in One Diffusion Vision-Language Model" (arXiv:2611.07513, 2026). Se trata de un modelo visión-lenguaje-acción (VLA) que unifica razonamiento cognitivo y control de manipulación en un único modelo de difusión construido sobre el backbone de un VLM denominado Bard-VL. Esta ficha concreta es el ajuste fino sobre la partición de entrenamiento ABC del benchmark CALVIN, evaluado en la partición D.
 
-El modelo parte de `Traly/concertina-pretrain-90k` y se afina sobre el split de entrenamiento CALVIN ABC -> D, un benchmark estándar de manipulación robótica con instrucciones en lenguaje natural. Su propósito es ejecutar tareas de manipulación guiadas por lenguaje en un entorno de laboratorio simulado o real, combinando percepción visual, comprensión del lenguaje y generación de acciones motoras en un único modelo de difusión.
+El modelo parte del checkpoint preentrenado Traly/concertina-pretrain-90k y se especializa en el escenario de manipulación robótica CALVIN, donde un brazo simulado debe ejecutar cadenas de instrucciones de lenguaje natural en un entorno de escritorio. Su relevancia radica en que combina percepción visual, comprensión del lenguaje y generación de acciones motoras en un solo modelo de 4.450 millones de parámetros, con licencia MIT, lo que facilita su uso tanto académico como comercial.
 
-Con 4.447.963.669 parámetros (aproximadamente 4,45 mil millones) y pesos en bf16, es un modelo de tamaño medio que requiere GPU de datacenter para inferencia cómoda. El backbone lingüístico-visual es Bard-VL, cuyos pesos quedan integrados en `model.safetensors`. La relevancia actual radica en la tendencia hacia modelos VLA unificados que sustituyen pipelines separados de percepción y control por un solo modelo entrenado de extremo a extremo.
+La ficha está pensada para investigadores en robótica y aprendizaje por imitación que necesiten evaluar rápidamente la idoneidad del checkpoint, sus requisitos de hardware y su rendimiento declarado en CALVIN.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) de difusión; backbone Bard-VL con cabezas de acción |
+| Arquitectura | Vision-language-action (VLA) de difusión sobre backbone VLM Bard-VL |
 | Parametros totales | 4.447.963.669 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Tipos de cuantizacion | no disponible (pesos en bf16); no se documentan variantes GGUF/AWQ/GPTQ |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (bf16), estructura de política LeRobot con `config.json`, `model.safetensors`, pre/post-procesadores y `backbone/` |
+| Formato de pesos | safetensors (bf16) empaquetado como directorio de política LeRobot |
 
 ## Arquitectura y entrenamiento
 
-Concertina es un modelo de difusión que unifica manipulación y cognición en un único modelo de visión-lenguaje. La arquitectura combina un backbone visión-lenguaje denominado Bard-VL (con su propio tokenizador y procesador de imágenes, incluidos en el subdirectorio `backbone/`) con cabezas de acción que generan trayectorias motoras mediante un proceso de difusión. El checkpoint se empaqueta como política LeRobot de tipo `concertina`, lo que permite cargarlo directamente con las herramientas del ecosistema LeRobot.
+Concertina es un modelo de difusión visión-lenguaje-acción que integra un backbone VLM (Bard-VL, con su configuración, tokenizador y procesador de imágenes incluidos en el subdirectorio `backbone/`) con cabezas de acción entrenadas para producir comandos motores. El checkpoint se distribuye como un directorio de política LeRobot autocontenido con tipo de política `concertina`: `config.json`, `model.safetensors` en bf16, los preprocesadores y posprocesadores guardados y los ficheros de configuración del backbone. Todos los pesos residen en `model.safetensors`.
 
-El entrenamiento del checkpoint publicado consistió en 5.000 actualizaciones con 1.536 muestras por actualización, distribuidas en 8 GPUs con batch size 192, sobre el dataset `Traly/calvin_abc_d-lerobot`. Durante el ajuste fino se congelaron las cabezas de acción y las capas 0-1 del modelo de lenguaje. La configuración de entrenamiento está en `configs/train/calvin.yaml` y la de evaluación en `configs/eval/calvin_abc_d.yaml`. El artículo reporta un resultado de longitud media de 4,142 sobre las 1.000 secuencias de evaluación de CALVIN, con cuatro workers reclamando secuencias de forma dinámica.
+El ajuste fino se realizó sobre el dataset Traly/calvin_abc_d-lerobot durante 5.000 actualizaciones con 1.536 muestras por actualización (8 GPUs con batch size 192 por GPU). Durante el entrenamiento se congelaron las cabezas de acción y las capas 0-1 del modelo de lenguaje. La configuración de entrenamiento está en `configs/train/calvin.yaml` y la de evaluación en `configs/eval/calvin_abc_d.yaml`. No se detallan en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de acciones de manipulación robótica condicionadas por instrucciones en lenguaje natural e imágenes del entorno.
-- Comprensión visuo-lingüística mediante el backbone Bard-VL, que procesa observaciones visuales y texto de instrucción de forma conjunta.
-- Ejecución de tareas multi-paso en el benchmark CALVIN, que encadena hasta cinco subtareas por secuencia.
-- Control de un brazo robótico simulado en el entorno CALVIN (ABC -> D), con generalización a entornos no vistos del split D.
-- Integración nativa con LeRobot: carga como política, con pre/post-procesadores guardados y configuración reproducible.
-- Evaluación reproducible mediante la herramienta `concertina-eval` con configuración YAML y selección de GPUs.
+- Generación de acciones de manipulación robótica a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Comprensión de lenguaje natural para interpretar cadenas de instrucciones secuenciales en el entorno CALVIN.
+- Percepción visual mediante el backbone Bard-VL (procesador de imágenes incluido en el repositorio).
+- Ejecución de tareas de manipulación de largo horizonte (cadenas de hasta cinco subtareas en CALVIN).
+- Integración nativa con el ecosistema LeRobot para entrenamiento, evaluación y despliegue de políticas.
+- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Evaluación comparativa en CALVIN: usar el checkpoint como referencia para medir la longitud media de secuencia completada en el split D y comparar con otras políticas VLA publicadas, aprovechando la configuración de evaluación incluida.
-- Investigación en modelos VLA de difusión: servir de base para experimentos de ablación sobre el backbone Bard-VL, el congelado de capas o el número de pasos de difusión, al estar el código y las configuraciones documentados.
-- Ajuste fino sobre nuevos datasets de manipulación: al ser una política LeRobot autocontenida con licencia MIT, puede reentrenarse sobre datasets propios en formato LeRobot para adaptar el control a otros brazos o tareas.
-- Prototipado de asistentes robóticos de laboratorio: el modelo traduce instrucciones en lenguaje natural en secuencias de acciones, lo que permite construir demos de manipulación guiada por voz o texto en entornos simulados.
-- Docencia e investigación académica en robótica: su licencia permisiva y su tamaño moderado (4,45 mil millones de parámetros) lo hacen apto para cursos y proyectos de posgrado que requieran un VLA funcional sin coste de licencia.
-- Generación de datos sintéticos de trayectorias: ejecutar la política en simulador para producir rollouts etiquetados que alimenten el entrenamiento de políticas más pequeñas o de modelos de recompensa.
+- Evaluación de referencia en CALVIN: el checkpoint permite reproducir el resultado del artículo (longitud media 4.142 sobre 1.000 secuencias) mediante el comando `concertina-eval`, útil para comparar nuevas propuestas contra una línea base publicada.
+- Investigación en aprendizaje por imitación: sirve como punto de partida para experimentos de ajuste fino sobre otras particiones o entornos, dado que el repositorio incluye configuraciones de entrenamiento y evaluación reproducibles.
+- Desarrollo de políticas de manipulación en simulación: el modelo genera comandos motores directamente desde imágenes e instrucciones, lo que permite prototipar tareas de escritorio en el simulador CALVIN antes de transferir a un entorno real.
+- Benchmarking de modelos VLA: al estar empaquetado como política LeRobot autocontenida, se puede integrar en pipelines de evaluación comparativa junto con otras políticas del ecosistema.
+- Estudio de unificación cognición-manipulación: el artículo propone un único modelo de difusión para razonamiento y control, por lo que el checkpoint es adecuado para analizar el equilibrio entre ambas capacidades.
+- Base para despliegue en robótica con requisitos de licencia permisiva: la licencia MIT permite uso comercial y modificación, lo que facilita su incorporación en productos o servicios que requieran un VLA de código abierto.
 
 ## Benchmarks y rendimiento
 
+El único resultado publicado en la información disponible es la longitud media de secuencia en CALVIN (partición D, 1.000 secuencias de evaluación, cuatro workers reclamando secuencias dinámicamente):
+
 | Benchmark | Metrica | Resultado |
 |---|---|---|
-| CALVIN ABC -> D (1.000 secuencias de evaluación) | Longitud media de secuencia completada | 4,142 |
+| CALVIN ABC -> D | Longitud media de secuencia | 4.142 |
 
-No se han publicado en la información disponible resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros) ni comparaciones numéricas con modelos similares.
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numéricas con otros modelos VLA.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 9-10 GB solo para pesos, más memoria para activaciones y el procesador de imágenes; se recomienda un mínimo de 16-24 GB para operar con comodidad.
-- GPU recomendadas: A100 (40/80 GB) o H100 para entrenamiento y evaluación a escala; RTX 4090 (24 GB) para inferencia en bf16.
-- GPU de consumo: cabe en RTX 4090 y, presumiblemente, en GPUs de 24 GB; no se dispone de datos de cuantización para reducir requisitos por debajo de bf16.
-- Opciones de despliegue: LeRobot con la herramienta `concertina-eval`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, dado que es una política robótica y no un modelo de lenguaje generativo convencional.
-- Latencia y throughput: no disponibles. El entrenamiento de referencia usó 8 GPUs con batch size 192 y 5.000 actualizaciones, pero no se publican cifras de latencia de inferencia.
+- VRAM estimada para inferencia en bf16: aproximadamente 9 GB solo para los pesos (4.450 millones de parámetros x 2 bytes), más overhead de activaciones y del procesador de imágenes; se recomienda al menos 16-24 GB para evaluar con comodidad.
+- GPU recomendadas: A100 o H100 para evaluación por lotes y entrenamiento; RTX 4090 (24 GB) es viable para inferencia en bf16.
+- Cabe en GPU de consumo: sí, en RTX 4090 y modelos con 24 GB o más; en GPUs de 16 GB puede requerir cuantización, aunque no se documentan formatos cuantizados.
+- Opciones de despliegue: el flujo oficial es la herramienta `concertina-eval` del repositorio lose4578/Concertina, integrada con LeRobot. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, dado que es una política robótica y no un modelo de chat.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmark CALVIN | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Concertina CALVIN ABC -> D | 4,45 mil millones | no disponible | Longitud media 4,142 | MIT | Hugging Face (LeRobot) |
-| Alternativas VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de datos de otros modelos VLA comparables (por ejemplo, OpenVLA, RT-2 o pi0) que permitan una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
+No se dispone en la información proporcionada de datos numéricos de modelos comparables de la misma categoría (VLA para CALVIN) que permitan una comparación rigurosa de parámetros, contexto y rendimiento. Se indica, por tanto, "no disponible". Como referencia cualitativa, la familia Concertina incluye el checkpoint preentrenado Traly/concertina-pretrain-90k del que deriva este ajuste, y el artículo original puede contener comparativas con otras políticas VLA, pero esos datos no se incluyen en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint especializado en el benchmark CALVIN ABC -> D; su rendimiento fuera de ese entorno o de brazos con cinemática distinta no está documentado.
-- No se han publicado análisis de sesgos, alucinación o robustez ante instrucciones ambiguas o adversariales.
-- La longitud de contexto y los idiomas soportados no están disponibles, lo que impide garantizar un comportamiento multilingüe fiable.
-- Aunque la licencia MIT permite uso comercial, el modelo depende del backbone Bard-VL y del dataset CALVIN; conviene verificar las condiciones de esos componentes antes de un despliegue comercial.
-- El uso en robots reales requiere validación de seguridad: no hay datos publicados sobre tasas de fallo, límites de par o comportamientos ante situaciones no vistas.
-- El número de descargas (7) y de likes (0) indica que es un checkpoint reciente y poco validado por la comunidad; la reproducibilidad de los resultados depende de las configuraciones incluidas en el repositorio.
-- El resultado de 4,142 corresponde a una configuración de evaluación concreta (cuatro workers reclamando secuencias de forma dinámica); otras configuraciones pueden arrojar cifras distintas.
+- El checkpoint está especializado en el entorno CALVIN (simulación de escritorio); no se garantiza su transferencia a robots reales ni a otros dominios sin ajuste fino adicional.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado sobre un dataset concreto de simulación, puede heredar los sesgos de distribución de dicho dataset.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto libre, pero el modelo puede producir acciones incoherentes fuera de la distribución de entrenamiento.
+- Limitaciones de idioma: no se especifican los idiomas soportados; las instrucciones de CALVIN están en inglés, por lo que el rendimiento en otros idiomas es desconocido.
+- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación con atribución; conviene revisar las licencias del backbone Bard-VL y del dataset subyacente.
+- Para producción: la evaluación declarada se realizó en simulación con workers dinámicos; el rendimiento en despliegues reales puede diferir y requiere validación propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Traly/concertina-calvin
+- Hugging Face: https://huggingface.co/Traly/concertina-calvin
 - Modelo base: https://huggingface.co/Traly/concertina-pretrain-90k
-- Dataset de entrenamiento: https://huggingface.co/datasets/Traly/calvin_abc_d-lerobot
-- LeRobot (librería): https://github.com/huggingface/lerobot
-- Benchmark CALVIN: no disponible en la información proporcionada
-- Artículo (referencia bibliográfica citada): Wang et al., "Concertina: Embodying Manipulation and Cognition in One Diffusion Vision-Language Model", 2026 (sin URL en la información disponible)
+- Dataset: https://huggingface.co/datasets/Traly/calvin_abc_d-lerobot
+- Página del proyecto: https://concertina.traly.org/
+- Artículo arXiv: https://arxiv.org/abs/2611.07513
+- Repositorio GitHub: https://github.com/lose4578/Concertina
+- Colección en Hugging Face: https://huggingface.co/collections/Traly/concertina

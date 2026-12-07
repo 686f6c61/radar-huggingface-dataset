@@ -2,19 +2,19 @@
 
 ## Resumen
 
-`llmkat/hybrid-drafter` es un modelo borrador (*draft model*) diseñado especificamente para decodificacion especulativa junto al modelo `llmkat/hybrid`. Lo publica el usuario `llmkat` bajo licencia MIT y su proposito declarado no es la generacion de texto general, sino servir como banco de pruebas para validar la correccion de motores de inferencia (vLLM, SGLang) cuando aplican decodificacion especulativa. La idea central es que el borrador propone, tras cada puntero, la clave correcta, y tras cualquier otro token propone `<miss>`, de modo que el motor acepta y rechaza borradores en un patron fijo y verificable mientras la salida final no debe cambiar.
+`llmkat/hybrid-drafter` es un modelo borrador (draft model) de una sola capa de arquitectura Llama, con 4.667.787 parámetros totales y pesos en safetensors, publicado por el usuario llmkat bajo licencia MIT. No es un modelo de propósito general: está diseñado específicamente como pieza auxiliar para decodificación especulativa junto a un modelo objetivo de la familia `llmkat/qwen3.5`, compartiendo su tokenizer.
 
-Con apenas 4.667.787 parametros (unos 4,7 millones), es un modelo de tamano minimo, muy alejado de los LLM de proposito general. Su interes es metodologico: al conocer de antemano que token debe aceptarse en cada posicion, cualquier desviacion en la salida delata un fallo del motor (lectura incorrecta de un bloque de KV-cache o de un estado recurrente) y no una diferencia de redondeo. Segun la model card, cada token correcto gana por unos 39 nats, lo que hace la senal de error inequivoca.
+Su función es servir de instrumento de verificación en el arnés de pruebas `llmkat`. El modelo propone el token clave correcto tras cada puntero y la etiqueta `<miss>` tras cualquier otra entrada, de modo que el motor de inferencia acepta y rechaza borradores en un patrón fijo y predecible. Si la salida del sistema bajo prueba cambia respecto a la referencia, el fallo es atribuible a una lectura incorrecta del bloque de caché KV o del estado recurrente, no a una diferencia de redondeo.
 
-Se trata, por tanto, de una herramienta de validacion para desarrolladores de infraestructura de inferencia, no de un modelo para produccion de aplicaciones. La informacion disponible sobre arquitectura interna, datos de entrenamiento e idiomas es muy limitada.
+Es relevante para desarrolladores de motores de inferencia (vLLM, SGLang) que necesiten validar la corrección de sus implementaciones de decodificación especulativa. La separación de márgenes es de aproximadamente 39 nats por token correcto, lo que convierte cualquier discrepancia en una señal inequívoca de error de implementación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como `llama` en los tags; pensado como borrador para decodificacion especulativa) |
+| Arquitectura | Transformer Llama de una sola capa (modelo borrador) |
 | Parametros totales | 4.667.787 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
@@ -23,54 +23,63 @@ Se trata, por tanto, de una herramienta de validacion para desarrolladores de in
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna mas alla de los tags de Hugging Face, que lo etiquetan como `llama` y lo enmarcan en el ecosistema `transformers`. Su funcion es la de un modelo borrador que se ejecuta en paralelo al modelo objetivo `llmkat/hybrid` dentro de un esquema de decodificacion especulativa: propone tokens que el motor verifica contra el modelo grande. El comportamiento descrito en la model card es determinista por diseno: tras cada puntero emite la clave correcta y tras cualquier otro token emite `<miss>`, generando un patron de aceptacion/rechazo fijo.
+El modelo es una implementación de una sola capa de tipo Llama, con el mismo tokenizer que `llmkat/qwen3.5`. No se trata de un modelo entrenado de forma convencional para generación de lenguaje: su comportamiento está definido para emitir el token clave correcto después de cada puntero y la etiqueta `<miss>` en cualquier otro caso. Esta política determinista produce un patrón fijo de aceptación y rechazo en el motor de decodificación especulativa, lo que permite verificar que la salida final no varía independientemente de las decisiones del borrador.
 
-No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. La model card no menciona innovaciones tecnicas adicionales aparte del uso del propio modelo como sonda de correccion para motores de inferencia.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La model card indica que los detalles de funcionamiento, resultados y límites se encuentran en el repositorio `github.com/sansblues/llmkat`.
 
 ## Capacidades
 
-- Generacion de texto limitada a su rol de borrador: propone la clave correcta tras cada puntero y `<miss>` en cualquier otro caso.
-- Decodificacion especulativa: actua como `draft_model` en configuraciones de vLLM mediante `--speculative-config`.
-- Validacion de motores de inferencia: sirve para comprobar que vLLM o SGLang leen correctamente bloques de KV-cache y estados recurrentes.
-- Compatibilidad declarada con vLLM y SGLang segun los tags del repositorio.
-- No se documentan capacidades de razonamiento, codigo, matematicas, vision, audio, tool calling, agentes ni multilingues.
+- Generación de borradores para decodificación especulativa: propone tokens candidatos que el modelo objetivo verifica.
+- Emisión determinista de tokens clave tras punteros y de la etiqueta `<miss>` en el resto de casos, generando un patrón de aceptación/rechazo predecible.
+- Verificación de correctitud de motores de inferencia: detecta lecturas erróneas de bloques de caché KV o de estado recurrente.
+- Integración con vLLM mediante `--speculative-config` con método `draft_model` y `num_speculative_tokens: 3`.
+- Compatibilidad declarada con SGLang según las etiquetas del repositorio.
+- Compartición de tokenizer con el modelo objetivo `llmkat/qwen3.5`.
+- No se documentan capacidades de razonamiento, código, matemáticas, visión, tool calling ni multilingüismo; el modelo no está pensado para ello.
 
 ## Casos de uso
 
-- Validacion de decodificacion especulativa en vLLM: lanzar `vllm serve llmkat/hybrid` con `--speculative-config` apuntando a este borrador y ejecutar `check.py` para verificar que la salida no cambia respecto a la inferencia sin especulacion.
-- Pruebas de regresion en CI de motores de inferencia: integrar el script de comprobacion en pipelines para detectar roturas en la gestion de KV-cache o estados recurrentes tras cambios de codigo.
-- Verificacion de SGLang: usar el mismo patron fijo de aceptacion/rechazo para comprobar la implementacion de decodificacion especulativa en SGLang.
-- Depuracion de discrepancias numericas: como cada token correcto gana por unos 39 nats, cualquier token erroneo indica un fallo de lectura de estado y no un error de redondeo, lo que facilita aislar la causa.
-- Banco de pruebas de cuantizacion o kernels de atencion: comparar el comportamiento del motor bajo distintas configuraciones manteniendo el patron esperado de aceptacion.
-- Formacion y experimentacion: servir como ejemplo minimo para entender como funciona la decodificacion especulativa con un modelo borrador y un modelo objetivo.
+- Validación de implementaciones de decodificación especulativa: se configura como borrador de `llmkat/qwen3.5` en vLLM y se ejecuta `check.py` con la familia `shared` y dos pasadas para comprobar que la salida no cambia.
+- Pruebas de regresión en motores de inferencia: al ser el patrón de aceptación y rechazo fijo, cualquier desviación en la salida final delata un fallo en la gestión de caché KV o estado recurrente.
+- Depuración de kernels de atención y caché: el margen de unos 39 nats por token correcto hace que un token erróneo no pueda atribuirse a diferencias de redondeo en punto flotante.
+- Integración continua en proyectos de servidores de inferencia: el modelo es lo bastante pequeño (4,7 M de parámetros) para ejecutarse en cualquier entorno de CI sin requisitos de GPU significativos.
+- Verificación de compatibilidad entre versiones de vLLM o SGLang: permite comprobar que una actualización del motor no altera el comportamiento de la decodificación especulativa.
+- Pruebas de las banderas propias del servidor: la model card indica que las funcionalidades bajo prueba son los flags del propio servidor, por lo que sirve para validar su correcta propagación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente menciona que cada token correcto gana por unos 39 nats, dato que actúa como margen de verificación y no como métrica de calidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 4,7 millones de parametros en precision completa ocupa aproximadamente 19 MB en pesos (4 bytes por parametro), y menos si se cuantiza.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100 para el borrador en si.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con unos pocos cientos de MB libres, e incluso en CPU.
-- Opciones de despliegue: vLLM (como `draft_model` en `--speculative-config`) y SGLang, segun los tags; tambien `transformers` por la libreria declarada.
-- Latencia y throughput: no disponibles. El rendimiento real dependera del modelo objetivo `llmkat/hybrid` y de la configuracion de `num_speculative_tokens` (el ejemplo usa 3).
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa, dado el tamaño de 4,7 M de parámetros con pesos safetensors.
+- GPU recomendadas: cualquier GPU con suficiente memoria para alojar simultáneamente el modelo objetivo; el borrador en sí no impone requisitos relevantes.
+- Cabe en cualquier GPU de consumo e incluso en CPU para pruebas aisladas.
+- Opciones de despliegue: vLLM con `--speculative-config` (método `draft_model`); SGLang según las etiquetas del repositorio; transformers como librería declarada.
+- Latencia y throughput: no disponibles. El coste computacional del borrador es despreciable frente al del modelo objetivo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables de la misma categoria (borradores para decodificacion especulativa) con datos verificables en la informacion disponible.
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| llmkat/hybrid-drafter | 4,7 M | no disponible | Borrador de verificación para decodificación especulativa | MIT | Hugging Face |
+| llmkat/qwen3.5-draft | no disponible | no disponible | Borrador de decodificación especulativa para qwen3.5 | MIT (según model card) | Hugging Face |
+| Borradores EAGLE / Medusa | variable | no disponible | Decodificación especulativa de propósito general | variable | Repositorios de investigación |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de proposito general: su comportamiento esta disenado para un patron fijo de borradores y no para generar texto util de forma autonoma.
-- Depende del modelo objetivo `llmkat/hybrid`; fuera de ese emparejamiento su utilidad no esta documentada.
-- La model card advierte de que un token erroneo indica un fallo del motor (lectura de KV-cache o estado recurrente), no una diferencia de redondeo; conviene interpretar los resultados con ese marco.
-- No se documentan sesgos, riesgos de alucinacion ni cobertura idiomatica; al ser una herramienta de prueba, estos aspectos no estan caracterizados.
-- Licencia MIT: permite uso comercial y modificacion, pero no se ofrece ninguna garantia sobre su idoneidad para produccion.
-- El repositorio muestra 0 descargas y 0 likes, y un tamano de repo de 0.0 GB, lo que sugiere un proyecto muy reciente o experimental; conviene verificar el estado del codigo en el repositorio de GitHub antes de adoptarlo.
+- No es un modelo de propósito general: no debe emplearse para generación de texto, razonamiento ni tareas de usuario final.
+- Su comportamiento está restringido a un patrón fijo de propuesta de tokens; no generaliza a otros modelos objetivo ni a otros tokenizers.
+- No se documentan sesgos, riesgos de alucinación ni cobertura idiomática, al no ser aplicables a su función de verificación.
+- La licencia MIT permite uso comercial, pero el modelo carece de utilidad comercial fuera del ámbito de pruebas de motores de inferencia.
+- La model card está etiquetada como contenido de testing; conviene tratarla como herramienta de validación y no como artefacto de producción.
+- El repositorio tiene un tamaño de 0,0 GB y 55 descargas, lo que sugiere un artefacto de pruebas de escasa adopción; verificar su vigencia antes de integrarlo en pipelines.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/llmkat/hybrid-drafter
-- Modelo objetivo: https://huggingface.co/llmkat/hybrid
-- Repositorio de codigo y documentacion: https://github.com/sansblues/llmkat
+- Hugging Face: https://huggingface.co/llmkat/hybrid-drafter
+- Modelo objetivo: https://huggingface.co/llmkat/qwen3.5
+- Modelo borrador relacionado: https://huggingface.co/llmkat/qwen3.5-draft
+- Repositorio del arnés de pruebas: https://github.com/sansblues/llmkat

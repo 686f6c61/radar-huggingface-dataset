@@ -2,103 +2,102 @@
 
 ## Resumen
 
-P220-ThaiOCR-9B-NVFP4 es una cuantización NVFP4 del modelo P220-ThaiOCR-9B, un modelo de visión-lenguaje de aproximadamente 9.000 millones de parámetros (6.993.894.640 reales en safetensors) especializado en el reconocimiento y comprensión de documentos tailandeses. Lo desarrolla Porsuk Rungarunsrisuk (usuario PorsukR) mediante un fine-tuning con LoRA sobre Qwen/Qwen3.5-9B (licencia Apache-2.0), con los pesos fusionados posteriormente. Esta variante concreta está pensada para servir el modelo en vLLM sobre GPUs NVIDIA Blackwell, con capas MLP en NVFP4 y atención en FP8, en formato compressed-tensors.
+P220-ThaiOCR-9B-NVFP4 es la variante cuantizada en NVFP4 del modelo vision-lenguaje P220-ThaiOCR-9B, desarrollado por Porsuk Rungarunsrisuk. Se trata de un modelo especializado en OCR y comprensión de documentos tailandeses: texto impreso y manuscrito, tablas, formularios, recibos, PDF gubernamentales y escaneos. El modelo lee páginas completas y las convierte en texto plano, tablas Markdown o HTML, además de responder preguntas sobre el contenido del documento sin necesidad de reglas específicas por plantilla.
 
-El modelo resuelve el problema del OCR y la comprensión documental en tailandés: texto impreso y manuscrito, tablas, formularios, recibos, PDFs gubernamentales y escaneos. Convierte páginas en texto plano, Markdown o tablas HTML, y responde preguntas sobre el contenido de un documento (información clave, clasificación, gráficos, diagramas) sin necesidad de reglas específicas por plantilla. Según el autor, es el modelo abierto con mejor puntuación en ThaiOCRBench, por encima de Qwen3.6-35B-A3B y OpenThai 2.0 27B, y cercano a GPT-6.1 Sol en las tareas de transcripción.
+El modelo se construye mediante fine-tuning con LoRA (posteriormente fusionado) sobre Qwen3.5-9B, un transformer denso de aproximadamente 7.000 millones de parámetros. Esta variante concreta emplea cuantización NVFP4 en las capas MLP y FP8 en la atención, en formato compressed-tensors, y está pensada para servirse con vLLM sobre GPUs NVIDIA Blackwell. La versión v1.1 (24 de noviembre de 2026) introduce pesos reentrenados con un dataset mejorado y una receta de entrenamiento actualizada.
 
-La relevancia de esta ficha concreta radica en que permite desplegar un modelo de OCR tailandés de 9B en GPUs Blackwell con cuantización de 4 bits, reduciendo el coste de VRAM frente a BF16 sin renunciar a la precisión. El autor indica que todos los ficheros cuantizados se calibraron con texto de OCR tailandés y se evaluaron sobre los conjuntos de validación completos, y que incluso el fichero más pequeño (GGUF Q2_K, 3,9 GB) supera en precisión (menor CER) a P110-ThaiOCR-4B en BF16.
+Su relevancia radica en que, según la model card, supera a todos los modelos abiertos evaluados en ThaiOCRBench (incluidos Qwen3.6-35B-A3B y OpenThai 2.0 27B) y alcanza a GPT-6.1 Sol en la media de las cinco tareas de transcripción. El modelo desactiva el modo de razonamiento (thinking off) por defecto y está entrenado y evaluado sin él.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer basado en Qwen3.5-9B (fine-tuning LoRA fusionado); cuantización NVFP4 en MLP y FP8 en atención, formato compressed-tensors |
-| Parámetros totales | 6.993.894.640 (≈7B, denominado comercialmente "9B") |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `--max-model-len 32768` |
-| Tipos de cuantización | NVFP4 (esta variante); el proyecto ofrece además BF16, FP8, W4A16 (INT4 weight-only) y GGUF (BF16, Q8_0, Q4_K_M, Q3_K_M, Q2_K) |
-| Idiomas soportados | tailandés (th), inglés (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Arquitectura | Transformer denso vision-lenguaje (base Qwen3.5-9B), variante cuantizada NVFP4 MLP + FP8 attention con compressed-tensors |
+| Parametros totales | 6.993.894.640 (aproximadamente 7B; el nombre comercial indica 9B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de despliegue con `--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 (esta variante); el proyecto ofrece ademas BF16, FP8, W4A16 (INT4 weight-only) y GGUF (BF16, Q8_0, Q4_K_M, Q3_K_M, Q2_K) |
+| Idiomas soportados | Tailandes (th) e ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors); variantes GGUF disponibles en otro repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal de tipo image-text-to-text, y se ha adaptado mediante fine-tuning con LoRA, con los adaptadores fusionados en los pesos finales. La variante NVFP4 aquí descrita no es un reentrenamiento, sino una cuantización de los pesos BF16 originales: las capas MLP se cuantizan a NVFP4 y la atención se mantiene en FP8, empaquetada en formato compressed-tensors para su uso con vLLM en GPUs Blackwell.
+El modelo parte de Qwen3.5-9B, un transformer denso de tipo vision-lenguaje con pipeline `image-text-to-text`. Sobre esa base se aplicó un fine-tuning con LoRA que posteriormente se fusionó en los pesos finales. La variante NVFP4 cuantiza las capas MLP a 4 bits en formato NVFP4 y mantiene la atención en FP8, empaquetada en formato compressed-tensors para su uso con vLLM en GPUs Blackwell.
 
-El autor indica que la cuantización se calibró con texto de OCR tailandés (imatrix construida a partir de texto OCR en tailandés para los GGUF de 4, 3 y 2 bits, y la misma calibración para W4A16 y NVFP4), con el objetivo explícito de preservar la calidad de OCR en tailandés. FP8 y GGUF Q8_0 no requieren calibración. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset de fine-tuning, ni si se aplicaron técnicas de RLHF o DPO. El modelo se entrenó y evaluó sin modo "thinking", y la plantilla de chat incluida lo desactiva por defecto.
+El entrenamiento se centró en OCR tailandés y comprensión de documentos, con un dataset mejorado en la versión v1.1 que incluye texto impreso, manuscrito, tablas, formularios, recibos y documentos gubernamentales. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, ni menciona explícitamente fases de RLHF o DPO. Una innovación destacable es la calibración específica de las cuantizaciones: los archivos de 4, 3 y 2 bits usan una imatrix construida a partir de texto OCR tailandés, y W4A16 y NVFP4 se calibraron sobre el mismo texto, con el objetivo de preservar la calidad de OCR tras la compresión. El modo thinking está desactivado tanto en entrenamiento como en evaluación, y la plantilla de chat incluida lo desactiva por defecto.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso y manuscrito en tailandés e inglés.
-- Transcripción de páginas completas a texto plano, Markdown o tablas HTML.
-- Comprensión de documentos: extracción de información clave, clasificación de documentos, interpretación de gráficos y diagramas.
-- Procesamiento de tablas, formularios, recibos, PDFs gubernamentales y escaneos.
-- Respuesta a preguntas sobre el contenido de un documento (document QA) sin reglas por plantilla.
-- Soporte de conversación multi-turno (etiqueta "conversational").
-- Compatible con endpoints estilo OpenAI a través de vLLM.
-- Capacidades multilingües limitadas a tailandés e inglés.
-- Modo "thinking" desactivado por diseño (no se entrena ni evalúa con razonamiento extendido).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, audio o decodificación especulativa.
+- Transcripción OCR de texto impreso y manuscrito en tailandés e inglés.
+- Conversión de páginas a texto plano, Markdown o tablas HTML.
+- Comprensión de documentos: extracción de información clave, clasificación, interpretación de gráficos y diagramas.
+- Procesamiento de formularios, recibos, PDF gubernamentales y escaneos sin reglas por plantilla.
+- Respuesta a preguntas sobre el contenido de un documento (document QA).
+- Soporte de conversación multi-turno mediante plantilla de chat compatible con la API de OpenAI.
+- Entrada de imagen más texto (image-text-to-text) con prompts en tailandés o inglés.
+- Modo thinking desactivado por defecto; no se recomienda su uso para esta variante.
+- No se documenta soporte explícito de tool calling ni de razonamiento multi-paso agéntico en la información disponible.
 
 ## Casos de uso
 
-- Digitalización de archivos gubernamentales tailandeses: el modelo convierte PDFs y escaneos en texto plano o Markdown estructurado, adecuado para pipelines de ingesta documental masiva gracias a su especialización en documentos oficiales tailandeses.
-- Procesamiento de recibos y facturas: extracción de importes, fechas y líneas de detalle en formato de tabla, útil en sistemas de contabilidad automatizada para el mercado tailandés.
-- Reconocimiento de manuscritos: transcripción de formularios y notas manuscritas en tailandés, un caso históricamente difícil para OCR genérico y que el modelo cubre explícitamente.
-- Document QA en atención al cliente: responder preguntas sobre el contenido de un documento aportado por el usuario (pólizas, contratos, extractos) en tailandés o inglés, aprovechando la ventana de contexto configurable hasta 32.768 tokens en el ejemplo de despliegue.
-- Extracción de tablas a HTML/Markdown: conversión de tablas complejas de documentos escaneados a formatos estructurados para su posterior carga en bases de datos o sistemas de BI.
-- Clasificación y enrutamiento documental: identificar el tipo de documento y extraer metadatos clave para enrutarlo automáticamente en flujos de back-office.
-- Despliegue en GPUs Blackwell: servir el modelo con vLLM en formato NVFP4 para reducir el coste de VRAM frente a BF16 en entornos de producción con hardware NVIDIA de última generación.
+- Digitalización de archivos gubernamentales tailandeses: el modelo convierte PDF y escaneos en texto estructurado, adecuado por su entrenamiento específico en documentos oficiales y su buen resultado en los tres conjuntos de documentos gubernamentales tailandeses citados.
+- Extracción de datos de recibos y facturas: lectura de importes, fechas y líneas de detalle en texto o tablas Markdown, útil para pipelines contables automatizados.
+- Procesamiento de formularios manuscritos: transcripción de campos rellenados a mano gracias a su entrenamiento específico en handwriting (CER del 16,8% en iapp según la model card).
+- Parsing de tablas para análisis de datos: conversión de tablas de documentos a Markdown o HTML, facilitando su carga en bases de datos o hojas de cálculo.
+- Atención al cliente sobre documentos: responder preguntas sobre el contenido de un contrato o recibo en conversaciones multi-turno, con prompts en tailandés o inglés.
+- Digitalización masiva con vLLM: despliegue en GPUs Blackwell con NVFP4 para alto throughput en la conversión de lotes de páginas, usando la API compatible con OpenAI.
+- Extracción de información de gráficos e infografías: interpretación de ejes, leyendas y valores en documentos técnicos o informes, capacidad evaluada en ThaiOCRBench según la model card.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados en ThaiOCRBench (2.808 ítems, 13 tareas, cuanto más alto mejor). La model card incluye una tabla parcial; los datos numéricos disponibles en la información proporcionada son los siguientes:
+La model card reporta resultados en ThaiOCRBench (13 tareas) y en medidas de CER sobre recortes de texto y páginas PDF. Los datos disponibles son:
 
-| Modelo | Media 13 tareas (ThaiOCRBench) | Media 5 tareas de transcripción |
+| Metrica | P220-ThaiOCR-9B v1.1 | Referencia |
 |---|---|---|
-| P220-ThaiOCR-9B | 0,674 | 0,635 |
-| P110-ThaiOCR-4B | 0,572 | no disponible |
-| Qwen3.6-35B-A3B | 0,589 | no disponible |
-| Qwen3.5-9B (base) | 0,462 | no disponible |
-| GPT-6.1 Sol (cerrado) | 0,738 | 0,652 |
+| ThaiOCRBench handwriting | 0,546 | 0,475 en v1.0 |
+| ThaiOCRBench media 13 tareas | 0,696 | 0,674 en v1.0 |
+| CER handwriting (iapp) | 16,8% | 24,4% en v1.0 |
+| CER texto impreso (ocr_th) | 0,72% | 1,35% en v1.0 |
+| Media 5 tareas de transcripcion ThaiOCRBench | 0,662 | GPT-6.1 Sol: 0,652 |
 
-En las 5 tareas de transcripción, el autor indica que P220 supera a GPT-6.1 Sol en reconocimiento de texto, parsing de tablas y parsing de documentos, y queda por debajo en OCR de página completa y manuscrito (media 0,635 frente a 0,652). También afirma que P220 supera a OpenThai 2.0 27B y a GPT-6 Luna, aunque no se proporcionan las cifras concretas de esos modelos en la información disponible. No se han publicado en la información disponible resultados de MMLU, HumanEval o GSM8K.
+Según la model card, el modelo supera a GPT-6.1 Sol en la media de las cinco tareas de transcripción, en handwriting, reconocimiento de texto, parsing de tablas, parsing de gráficos e infografías, y en los recortes de openthaigpt y los tres conjuntos de documentos gubernamentales tailandeses. También afirma ser el mejor modelo abierto en ThaiOCRBench, por encima de Qwen3.6-35B-A3B y OpenThai 2.0 27B. No se dispone de la tabla completa de resultados por tarea en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para esta variante NVFP4: el repositorio ocupa 10,3 GB, por lo que se requiere una GPU con al menos ~11-12 GB de VRAM libre para cargar los pesos, más el espacio para KV cache y activaciones.
-- GPU recomendadas: NVIDIA Blackwell (por ejemplo, B200) para NVFP4; para otras generaciones el autor recomienda FP8 en Ada/Hopper, W4A16 en Ampere y GGUF en CPU/Mac/Ollama.
-- Cabe en GPU consumer: no confirmado para esta variante NVFP4 (requiere Blackwell); para GPUs consumer el autor dirige a los ficheros GGUF Q4_K_M (y Q3_K_M/Q2_K para menos memoria).
-- Opciones de despliegue: vLLM (probado con vLLM 0.29.0 y transformers 5.17.0), llama.cpp y Ollama mediante los GGUF del proyecto; endpoint compatible con la API de OpenAI.
+- VRAM estimada para inferencia: el repositorio ocupa 10,3 GB en NVFP4; se recomienda una GPU con al menos 16 GB de VRAM para contexto moderado, y 24 GB o más para contextos largos (32.768 tokens).
+- GPU recomendadas: NVIDIA Blackwell (por ejemplo, B200 o RTX 50) para NVFP4; para GPUs Ada/Hopper se indica la variante FP8; para Ampere, la variante W4A16.
+- Cabe en GPU de consumo: sí, en tarjetas Blackwell con 16 GB o más; para GPUs sin soporte NVFP4 se recomienda la variante GGUF Q4_K_M (llama.cpp/Ollama) o W4A16.
+- Opciones de despliegue: vLLM 0.29.0 (recomendado para NVFP4), transformers 5.17.0; para otras variantes, llama.cpp, Ollama y TGI según el formato.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | ThaiOCRBench (13 tareas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| P220-ThaiOCR-9B-NVFP4 | ≈7B (6,99B) | no disponible (ejemplo a 32.768) | 0,674 (versión BF16) | Apache-2.0 | Hugging Face (BF16, FP8, W4A16, NVFP4, GGUF) |
-| P110-ThaiOCR-4B | ≈4B | no disponible | 0,572 | no disponible | Hugging Face |
-| Qwen3.6-35B-A3B | 35B (MoE, activos no disponibles) | no disponible | 0,589 | no disponible | Hugging Face |
-| Qwen3.5-9B (base) | ≈9B | no disponible | 0,462 | Apache-2.0 | Hugging Face |
-| GPT-6.1 Sol (cerrado) | no disponible | no disponible | 0,738 | propietaria | API |
+| P220-ThaiOCR-9B-NVFP4 | ~7B (nombre 9B) | 32.768 | Apache-2.0 | Hugging Face | Mejor modelo abierto en ThaiOCRBench según la model card |
+| Qwen3.5-9B | ~9B | no disponible | Apache-2.0 | Hugging Face | Modelo base del que parte P220 |
+| Qwen3.6-35B-A3B | 35B totales (MoE) | no disponible | no disponible | Hugging Face | Superado por P220 en ThaiOCRBench según la model card |
+| OpenThai 2.0 27B | 27B | no disponible | no disponible | Hugging Face | Superado por P220 en ThaiOCRBench según la model card |
+| GPT-6.1 Sol | no disponible (cerrado) | no disponible | propietaria | API | P220 lo supera en la media de 5 tareas de transcripcion (0,662 vs 0,652) |
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está entrenado para OCR y comprensión documental en tailandés e inglés; su rendimiento en otras tareas de propósito general no está documentado.
-- Idiomas limitados a tailandés e inglés; no se garantiza calidad en otros idiomas.
-- Modo "thinking" desactivado por diseño; no se debe esperar razonamiento extendido.
-- Riesgo de alucinación inherente a los modelos generativos: el autor recomienda `temperature=0` y un `max_tokens` acotado (4096) para evitar repeticiones desbocadas en páginas muy densas.
-- La variante NVFP4 depende de hardware NVIDIA Blackwell y de vLLM con soporte compressed-tensors; en otras GPUs debe usarse otra variante del proyecto.
-- La longitud de contexto no se especifica en la model card; el valor de 32.768 procede únicamente del comando de ejemplo de vLLM.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-9B y de los datos de entrenamiento, no detallados en la información disponible.
-- El modelo tiene muy poca tracción pública (9 descargas, 0 likes en el momento de la consulta); considerar su madurez y soporte antes de usarlo en producción crítica.
+- Sesgos conocidos: no documentados en la información disponible; al estar entrenado principalmente con documentos tailandeses, puede tener un rendimiento inferior en otros dominios o registros.
+- Riesgo de alucinación: la model card menciona un "runaway repeat" poco frecuente y recomienda `max_tokens=4096` para evitarlo; en páginas muy densas puede ser necesario aumentarlo.
+- Limitaciones de idioma: solo tailandés e inglés; no se garantiza calidad en otros idiomas.
+- Limitaciones de contexto: la ventana de 32.768 tokens limita el tamaño de página o el número de páginas procesadas por petición.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se recomienda revisar los términos de los datos de entrenamiento y del modelo base.
+- Caveats para producción: el modo thinking debe permanecer desactivado; la variante NVFP4 requiere GPUs Blackwell y vLLM 0.29.0 o superior; para otras GPUs deben usarse las variantes FP8, W4A16 o GGUF.
+- La cuantización NVFP4 puede degradar ligeramente la precisión respecto a BF16, aunque la model card indica que se calibró específicamente para preservar la calidad de OCR.
 
 ## Enlaces
 
-- Hugging Face (esta variante NVFP4): https://huggingface.co/PorsukR/P220-ThaiOCR-9B-NVFP4
+- Repositorio Hugging Face (NVFP4): https://huggingface.co/PorsukR/P220-ThaiOCR-9B-NVFP4
 - Modelo base BF16: https://huggingface.co/PorsukR/P220-ThaiOCR-9B
 - Variante FP8: https://huggingface.co/PorsukR/P220-ThaiOCR-9B-FP8
 - Variante W4A16: https://huggingface.co/PorsukR/P220-ThaiOCR-9B-W4A16
 - Variante GGUF: https://huggingface.co/PorsukR/P220-ThaiOCR-9B-GGUF
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de evaluación ThaiOCRBench: https://huggingface.co/datasets/typhoon-ai/ThaiOCRBench
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- ThaiOCRBench: referencia citada en la model card, sin URL disponible en la información proporcionada
+- CHANGELOG.md: referenciado en la model card, sin URL disponible en la información proporcionada

@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "ruedtim/zh-ratsmanuale-ner-v1",
+  "slug": "ruedtim-zh-ratsmanuale-ner-v1",
+  "author": "ruedtim",
+  "url": "https://huggingface.co/ruedtim/zh-ratsmanuale-ner-v1",
+  "created_at": "2026-11-19T20:39:13.000Z",
+  "updated_at": "2026-12-07T19:00:55.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "token-classification",
+    "ner",
+    "historical-documents",
+    "de",
+    "dataset:staatsarchiv-zh/image-text_zh-ratsmanuale_xvi-xviii",
+    "base_model:ruedtim/zh-ratsmanuale-lm-v1",
+    "base_model:finetune:ruedtim/zh-ratsmanuale-lm-v1",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110032135,
+  "parameters_human": "110.0M",
+  "storage_bytes": 440151884,
+  "storage_human": "440 MB",
+  "context_length": null,
+  "base_model": "ruedtim/zh-ratsmanuale-lm-v1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "Zürcher Ratsmanuale, test volumes",
+      "metric": "strict entity F1 (micro)",
+      "value": 0.778
+    }
+  ],
+  "sources": []
+}

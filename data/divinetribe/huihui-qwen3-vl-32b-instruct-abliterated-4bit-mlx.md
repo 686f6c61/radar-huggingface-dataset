@@ -2,98 +2,94 @@
 
 ## Resumen
 
-Huihui-Qwen3-VL-32B-Instruct-abliterated-4bit-mlx es una cuantización en 4 bits (MLX, safetensors) del modelo multimodal Qwen3-VL de 32B en su variante Instruct, sometido previamente a un proceso de "abliteration" por parte de huihui-ai. Lo publica el usuario divinetribe (Matt Macosko) y está pensado para ejecutar inferencia visión-lenguaje completamente en local sobre Apple Silicon, sin depender de la nube ni de claves de API. El resultado ocupa unos 17-19,6 GB en disco y está calibrado para funcionar con comodidad en un Mac de 32 GB de memoria unificada.
+Huihui-Qwen3-VL-32B-Instruct-abliterated-4bit-mlx es una cuantizacion en 4 bits con formato MLX del modelo multimodal Qwen3-VL-32B-Instruct, publicado por el usuario divinetribe. El modelo original lo desarrolla el equipo Qwen de Alibaba, y la capa de abliteracion (supresion de la direccion de rechazo) la aplica huihui-ai. Esta version concreta esta pensada para inferencia local de vision-lenguaje en Apple Silicon, sin necesidad de nube ni claves de API.
 
-El modelo original Qwen3-VL es una familia densa de 32B parámetros con capacidad de entrada de texto e imagen y salida de texto, con una ventana de contexto de 262 000 tokens (256K nativos según el autor upstream). La abliteración proyecta fuera del modelo la dirección de rechazo (Arditi et al., 2024) para que no se niegue a responder ante consultas multimodales legítimas pero delicadas, algo relevante en investigación de seguridad, moderación de contenido o OCR de documentos poco convencionales.
+Se trata de un transformer denso de 32B parametros, con un total real de 33.357.390.064 parametros en los pesos safetensors, y una ventana de contexto de 262.000 tokens (256K nativos segun el modelo upstream). Acepta entrada de texto e imagen y produce texto, lo que permite hacer preguntas sobre imagenes, comparar varias imagenes o procesar fotogramas de video.
 
-La relevancia actual radica en que, según el autor, es la primera cuantización en formato MLX de un Qwen3-VL abliterado, cubriendo un hueco que las builds MLX no abliteradas (lmstudio-community, mlx-community) no ofrecían. La licencia es Apache 2.0, heredada del modelo base.
+Su relevancia actual radica en tres factores: es la primera cuantizacion en formato MLX de un Qwen3-VL abliterado, ocupa unos 17 GB en disco (repo de 19,6 GB) y cabe en un Mac de 32 GB de memoria unificada. Esto lo convierte en una opcion practica para flujos de trabajo sensibles a la privacidad, como OCR de documentos confidenciales o revision de contenido, donde enviar imagenes a una API en la nube no es aceptable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-VL densa, transformer multimodal (image-text-to-text) |
-| Parámetros totales | 33 357 390 064 (~33,4B según safetensors) |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 262 000 tokens (256K nativos según upstream) |
-| Tipos de cuantización | 4-bit affine, group size 64 (MLX) |
-| Idiomas soportados | en (inglés, según model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors MLX (mlx-4bit) |
+| Arquitectura | Qwen3-VL (transformer denso, multimodal image-text-to-text) |
+| Parametros totales | 33.357.390.064 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.000 tokens (256K nativos segun upstream) |
+| Tipos de cuantizacion | 4 bits afina, group size 64 (MLX); el modelo base admite otras cuantizaciones no incluidas en este repo |
+| Idiomas soportados | en (segun model card; el Qwen3-VL upstream es multilingue, pero esta ficha declara solo ingles) |
+| Licencia | Apache 2.0 (heredada de Qwen3-VL-32B-Instruct) |
+| Formato de pesos | safetensors en formato MLX (mlx-4bit) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una arquitectura transformer densa de la familia Qwen3-VL, con codificador visual integrado para procesar imágenes y texto de entrada. El modelo base Qwen3-VL-32B-Instruct fue entrenado por el equipo Qwen de Alibaba; la variante aquí publicada es una cuantización 4-bit affine con group size 64 realizada con mlx-vlm 0.4.4 sobre el checkpoint BF16 abliterado de huihui-ai. No se dispone de detalles sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO, ya que la model card no los incluye.
+La arquitectura es un transformer denso de la familia Qwen3-VL, disenado para entrada multimodal de texto e imagen. El modelo upstream incorpora una ventana de contexto de 256K tokens y sustituye el esquema T-RoPE por marcas de tiempo textuales explicitas para el procesamiento de video, lo que permite la comprension de video mediante ingestion fotograma a fotograma. La variante de 32B es la version Instruct, afinada para seguir instrucciones.
 
-La innovación técnica destacable es doble: por un lado, la abliteración mediante proyección de la dirección de rechazo (Arditi et al., 2024), que elimina el sesgo de negativa del modelo sin reentrenarlo; por otro, la cuantización MLX optimizada para Apple Silicon. Qwen3-VL sustituyó el T-RoPE por marcas de tiempo textuales explícitas, lo que permite el procesamiento de vídeo mediante ingesta fotograma a fotograma. La cuantización 4-bit reduce el peso a ~17 GB en disco, manteniendo la ventana de contexto completa.
+Sobre el entrenamiento no se proporcionan detalles en la informacion disponible: no se especifica el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La innovacion tecnica destacable de esta publicacion concreta no es el entrenamiento, sino la combinacion de dos transformaciones: la abliteracion aplicada por huihui-ai, que proyecta fuera la direccion de rechazo siguiendo el metodo de Arditi et al. (2024), y la cuantizacion en 4 bits con MLX realizada por divinetribe usando mlx-vlm 0.4.4. La abliteracion no mejora capacidades generales; solo suprime el sesgo de rechazo ante consultas benignas pero delicadas.
 
 ## Capacidades
 
-- Generación de texto e inferencia multimodal imagen-texto (single-image y multi-image).
-- Comprensión de vídeo mediante ingesta de fotogramas con marcas de tiempo textuales.
-- OCR y extracción de texto de imágenes y documentos.
-- Razonamiento visual: comparación de diagramas, resumen de capturas de pantalla múltiples.
-- Conversación multi-turno con contexto largo (262K tokens).
-- Capacidad de ejecución local en Apple Silicon sin conexión a la nube.
-- Comportamiento "uncensored": no rechaza consultas legítimas pero delicadas gracias a la abliteración.
-- Soporte de servidor local compatible con la API de OpenAI (`/v1/chat/completions`) con formato de mensajes de visión.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado (en).
+- Generacion de texto y razonamiento a partir de imagenes (VQA de imagen unica).
+- Razonamiento multi-imagen: comparacion de diagramas, resumen de capturas de pantalla multiples.
+- Comprension de video mediante ingestion de fotogramas con marcas de tiempo textuales.
+- OCR y extraccion de texto de documentos e imagenes.
+- Conversacion multi-turno con contexto largo (hasta 262K tokens).
+- Inferencia local en Apple Silicon sin conexion a la nube ni telemetria.
+- Servidor local compatible con la API de OpenAI (`/v1/chat/completions`) con formato de mensajes de vision.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Atención al cliente con visión:** el modelo puede gestionar conversaciones multi-turno en las que el usuario adjunta capturas de pantalla o fotos de productos, aprovechando la ventana de 262K tokens para mantener contexto largo de la conversación y el historial de imágenes.
-- **OCR de documentos sensibles:** digitalización y extracción de texto de documentos que no deben salir de la máquina (NDAs, historiales médicos, declaraciones selladas), evitando que las APIs de visión en la nube registren el contenido.
-- **Investigación de seguridad y moderación de contenido:** la abliteración permite probar el modelo con entradas límite sin que el scaffolding de seguridad genere ruido, útil para evaluar clasificadores o sistemas de moderación.
-- **Análisis de diagramas técnicos:** comparación de dos diagramas de arquitectura o esquemas mediante razonamiento multi-imagen, útil en revisión de diseño o documentación técnica.
-- **Comprensión de vídeo local:** ingesta fotograma a fotograma con marcas de tiempo textuales para resumir o analizar contenido audiovisual sin subir el material a servicios externos.
-- **Asistente de desarrollo en local:** integración en el stack claude-code-local para tareas de análisis de capturas de errores, revisión de interfaces o lectura de documentación escaneada, todo en el propio Mac.
-- **Revisión de cumplimiento normativo:** análisis de documentos contractuales o legales con OCR local, manteniendo la confidencialidad y evitando la telemetría de terceros.
+- OCR de documentos confidenciales: el modelo procesa imagenes de contratos, NDAs o expedientes medicos en local, evitando que el contenido salga del dispositivo. Adecuado por su capacidad de vision y su despliegue en Mac sin telemetria.
+- Revision de contenido y pruebas de moderacion: la version abliterada no rechaza consultas benignas pero delicadas, lo que permite testear clasificadores y flujos de moderacion sin que el modelo interfiera con falsos rechazos.
+- Analisis de capturas de pantalla en soporte tecnico: con contexto de 262K tokens puede resumir volcados de varias capturas y responder preguntas sobre ellas en una sola sesion.
+- Comprension de video para monitorizacion: ingestion fotograma a fotograma con marcas de tiempo textuales para resumir secuencias o detectar eventos en clips.
+- Asistente de desarrollo con vision: integrado en el stack claude-code-local, permite adjuntar diagramas de arquitectura o errores en pantalla y obtener explicaciones en local.
+- Comparacion de diagramas tecnicos: razonamiento multi-imagen para contrastar dos esquemas, detectar diferencias o validar cambios de diseno.
+- Despliegue de API local para prototipos: el servidor OpenAI-compatible permite sustituir una API en la nube por un endpoint local en el puerto 8080 durante el desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM/memoria unificada:** ~17 GB en disco; el autor indica que funciona con comodidad en un Mac de 32 GB y con fluidez en 64 GB o más.
-- **GPU recomendadas:** Apple Silicon (M-series) con memoria unificada de 32 GB o superior; óptimo en 64 GB+.
-- **¿Cabe en GPU consumer?** No aplica a GPUs NVIDIA/AMD convencionales: es un formato MLX exclusivo para Apple Silicon. En Mac, sí cabe en modelos de 32 GB.
-- **Opciones de despliegue:** mlx-vlm (Python), CLI `mlx_vlm.generate`, servidor local `mlx_vlm.server` compatible con OpenAI. No soporta vLLM, llama.cpp, Ollama ni TGI por ser formato MLX.
-- **Latencia y throughput:** no disponible en la información proporcionada.
+- VRAM/memoria unificada estimada: unos 17 GB en disco y en memoria para la cuantizacion 4-bit; el autor indica que es comodo en un Mac de 32 GB y mas agil en 64 GB o superior.
+- GPU recomendadas: Apple Silicon con memoria unificada de 32 GB o mas (MacBook Pro, Mac Studio). No esta pensado para GPUs NVIDIA ni CUDA.
+- Cabe en GPU de consumo: si, en Macs de 32 GB o mas; no aplica a GPUs dedicadas tipo RTX 4090 por el formato MLX.
+- Opciones de despliegue: mlx-vlm (Python), CLI de mlx-vlm, servidor local compatible con OpenAI (`python -m mlx_vlm.server`). No soporta vLLM, llama.cpp, Ollama ni TGI por el formato MLX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Modalidad | Disco | Cuantización | Licencia | Notas |
-|---|---|---|---|---|---|
-| Este modelo (Huihui-Qwen3-VL-32B abliterated 4bit MLX) | texto + imagen | ~17 GB | 4-bit MLX | Apache 2.0 | Abliterado, Apple Silicon |
-| Qwen3-VL-32B-Instruct MLX (lmstudio-community / mlx-community) | texto + imagen | 3-bit a 8-bit | MLX | Apache 2.0 | No abliterado |
-| Llama-3.3-70B-Instruct-abliterated-8bit-mlx (divinetribe) | texto | ~75 GB | 8-bit MLX | Llama 3.3 | Solo texto, 96 GB+ Mac |
-| gemma-4-31b-it-abliterated-4bit-mlx (divinetribe) | texto | ~17 GB | 4-bit MLX | Gemma | Solo texto, coding diario |
-| Hermes-4-14B-abliterated-4bit-mlx (divinetribe) | texto | ~8 GB | 4-bit MLX | — | 16 GB Mac, tool use |
-
-La diferencia clave frente a las builds MLX no abliteradas de Qwen3-VL es la ausencia de rechazos; frente a los otros modelos abliterados del mismo autor, la ventaja es la modalidad visión-lenguaje, que ninguno de ellos ofrece.
+| Modelo | Parametros | Contexto | Modalidad | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Huihui-Qwen3-VL-32B-Instruct-abliterated-4bit-mlx (este) | 33,36B | 262K | texto + imagen | MLX 4-bit | Apache 2.0 | Hugging Face, 1.363 descargas |
+| huihui-ai/Huihui-Qwen3-VL-32B-Instruct-abliterated (base) | 32B | 256K | texto + imagen | BF16 safetensors | Apache 2.0 | Hugging Face, ~224.000 descargas/mes segun el autor |
+| Cuantizaciones MLX no abliteradas (lmstudio-community, mlx-community) | 32B | 256K | texto + imagen | MLX 3-8 bits | Apache 2.0 | Hugging Face |
+| gemma-4-31b-it-abliterated-4bit-mlx (del mismo autor) | 31B | no disponible | solo texto | MLX 4-bit | no disponible | Hugging Face, ~17 GB |
 
 ## Limitaciones y advertencias
 
-- **Sesgos:** la abliteración no es una mejora general de capacidades; puede alterar el comportamiento en dominios sensibles y no elimina sesgos subyacentes del modelo base.
-- **Riesgo de alucinación:** como todo modelo generativo, puede inventar contenido, especialmente en OCR de imágenes de baja calidad o documentos ambiguos.
-- **Idioma:** solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- **Licencia:** Apache 2.0 permite uso comercial, pero el usuario sigue sujeto a la licencia upstream de Qwen3-VL. La abliteración no otorga derechos adicionales.
-- **Plataforma:** formato MLX exclusivo para Apple Silicon; no ejecutable en GPUs NVIDIA/AMD ni en entornos Linux/Windows convencionales.
-- **Contexto:** aunque la ventana es de 262K tokens, el rendimiento real con contextos muy largos puede degradarse y el consumo de memoria crece con el contexto.
-- **Producción:** no hay benchmarks publicados que permitan estimar throughput ni latencia; conviene validar en el hardware objetivo antes de desplegar.
-- **Uso responsable:** el carácter "uncensored" exige políticas de uso claras y supervisión humana en aplicaciones expuestas a usuarios finales.
+- La abliteracion suprime la direccion de rechazo: el modelo puede responder a consultas que el modelo original rechazaria. No es una mejora de capacidades y su uso queda bajo responsabilidad del desplegador.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas para esta cuantizacion; la cuantizacion en 4 bits puede degradar ligeramente la precision respecto al BF16.
+- La model card declara solo ingles como idioma soportado, aunque el modelo upstream es multilingue; el rendimiento en castellano no esta verificado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del Qwen3-VL upstream y el aviso de uso responsable del autor.
+- Formato exclusivo MLX: no es desplegable en CUDA, vLLM, llama.cpp ni Ollama; requiere Apple Silicon.
+- Requiere un Mac de 32 GB o mas para funcionar con comodidad; en 16 GB no es viable.
+- La model card incluye afirmaciones de marketing (primera cuantizacion MLX abliterada, cifras de descargas) que no se han verificado de forma independiente.
+- El contexto de 262K tokens es el maximo teorico; el rendimiento real con contextos muy largos no esta documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/divinetribe/Huihui-Qwen3-VL-32B-Instruct-abliterated-4bit-mlx
+- Modelo en Hugging Face: https://huggingface.co/divinetribe/Huihui-Qwen3-VL-32B-Instruct-abliterated-4bit-mlx
 - Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-Qwen3-VL-32B-Instruct-abliterated
-- Equipo Qwen: https://huggingface.co/Qwen
-- huihui-ai: https://huggingface.co/huihui-ai
-- divinetribe: https://huggingface.co/divinetribe
-- Paper de abliteración (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
+- Equipo Qwen (Alibaba): https://huggingface.co/Qwen
+- Autor huihui-ai: https://huggingface.co/huihui-ai
+- Autor divinetribe: https://huggingface.co/divinetribe
 - Repositorio claude-code-local: https://github.com/nicedreamzapp/claude-code-local
-- GitHub del autor: https://github.com/nicedreamzapp
+- Perfil GitHub del autor: https://github.com/nicedreamzapp
+- Paper de abliteracion (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
 - AirGap AI: https://nicedreamzwholesale.com/airgap/

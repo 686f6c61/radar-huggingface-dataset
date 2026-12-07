@@ -1,0 +1,102 @@
+{
+  "schema": 2,
+  "id": "philipjohnbasile/Nonian-1.0",
+  "slug": "philipjohnbasile-nonian-1-0",
+  "author": "philipjohnbasile",
+  "url": "https://huggingface.co/philipjohnbasile/Nonian-1.0",
+  "created_at": "2026-12-07T09:50:23.000Z",
+  "updated_at": "2026-12-07T16:29:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "gguf",
+    "code",
+    "code-editing",
+    "coding-assistant",
+    "speculative-decoding",
+    "eagle3",
+    "mixture-of-experts",
+    "qwen4",
+    "llama.cpp",
+    "apple-silicon",
+    "nonian",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 55518065792,
+  "parameters_human": "55.52B",
+  "storage_bytes": 37757821606,
+  "storage_human": "37.8 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf",
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Frozen Reserve Parity (Standard & Concurrent)",
+      "dataset": "Nonian Private Reserve Corpus (Python-only, reserve redraw, not train-disjoint)",
+      "metric": "Exact Gaps Parity (fill, n=1000)",
+      "value": 100
+    },
+    {
+      "task": "Frozen Reserve Parity (Standard & Concurrent)",
+      "dataset": "Nonian Private Reserve Corpus (Python-only, reserve redraw, not train-disjoint)",
+      "metric": "Long-Prefix Pairs Parity (n=400 pairs, 359 donor-differing)",
+      "value": 100
+    },
+    {
+      "task": "Frozen Reserve Parity (Standard & Concurrent)",
+      "dataset": "Nonian Private Reserve Corpus (Python-only, reserve redraw, not train-disjoint)",
+      "metric": "Wiring Pairs Parity (n=418 pairs, 389 suffix-differing)",
+      "value": 100
+    },
+    {
+      "task": "Frozen Reserve Parity (Standard & Concurrent)",
+      "dataset": "Nonian Private Reserve Corpus (Python-only, reserve redraw, not train-disjoint)",
+      "metric": "Stateful Cache Parity (n=1410 rows, 406 sequences)",
+      "value": 100
+    },
+    {
+      "task": "Frozen Reserve Parity (Standard & Concurrent)",
+      "dataset": "Nonian Private Reserve Corpus (Python-only, reserve redraw, not train-disjoint)",
+      "metric": "Nonian Standard Frozen Parity Gates Passed (19/19)",
+      "value": 100
+    },
+    {
+      "task": "Frozen Reserve Parity (Standard & Concurrent)",
+      "dataset": "Nonian Private Reserve Corpus (Python-only, reserve redraw, not train-disjoint)",
+      "metric": "Nonian Concurrent Frozen Parity Gates Passed (21/21)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

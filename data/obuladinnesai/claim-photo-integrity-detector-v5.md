@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Claim Photo Integrity Detector v5 es un modelo de clasificación de imágenes desarrollado por el usuario obuladinnesai, especializado en verificar la integridad de fotografías adjuntas a partes de siniestros. Su tarea es distinguir entre una foto "real" y una foto "falsa" o manipulada, tanto si procede íntegramente de un generador de imágenes como si ha sufrido una edición localizada mediante inpainting. Está pensado como una señal de triaje para revisión humana dentro de flujos de seguros y gestión de reclamaciones, no como una prueba de fraude.
+Claim Photo Integrity Detector v5 es un modelo de clasificación de imágenes basado en Vision Transformer (ViT) desarrollado por el usuario obuladinnesai. Su propósito es determinar si una fotografía de daños en un vehículo es una imagen real tomada con cámara o si ha sido generada o editada mediante inteligencia artificial, incluyendo inpainting localizado que añade, elimina o exagera daños automovilísticos. El modelo se distribuye bajo licencia Apache 2.0 y cuenta con 85,8 millones de parámetros.
 
-El modelo es un Vision Transformer (ViT) con 85.800.194 parámetros (aproximadamente el tamaño de un ViT-Base), distribuido en formato safetensors y con un repositorio de 0,3 GB. Se publica bajo licencia Apache 2.0, lo que facilita su integración en productos comerciales, aunque las licencias de los conjuntos de datos de entrenamiento imponen condiciones adicionales que conviene revisar antes de un despliegue en producción.
+El modelo forma parte de una familia de detectores de integridad fotográfica del mismo autor, que ha evolucionado hasta la versión v9 (centrada en localización de manipulación). La v5 que documenta esta ficha es la versión original de clasificación de imágenes, publicada en el repositorio raíz, mientras que las versiones v6, v7 y v8 no se han liberado. El repositorio también contiene los pesos de v9 en un subdirectorio, pero esta ficha se centra en los pesos raíz de v5.
 
-Su relevancia radica en el problema concreto que aborda la versión 5: la versión anterior (v4) superaba una prueba real de 5/5 imágenes, pero solo detectaba 3 de 18 falsificaciones localizadas por inpainting, etiquetando el resto como "real" con una confianza cercana al 99,9 %. La v5 incorpora 400 ejemplos de inpainting localizado generados a partir de fotografías del propio autor para corregir ese punto ciego, manteniendo el conjunto de evaluación adversarial en cuarentena y fuera del entrenamiento.
+La relevancia del modelo radica en su aplicación al sector asegurador y de gestión de siniestros: permite un primer filtro automatizado para detectar posibles fotos manipuladas en reclamaciones de daños de automóvil. Con 50 descargas y 1 like en Hugging Face, es un modelo de investigación con adopción todavía limitada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT), según los tags del repositorio (vit, vision-transformer) |
-| Parámetros totales | 85.800.194 |
-| Parámetros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No aplica (modelo de clasificación de imágenes, sin ventana de contexto textual) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (modelo de visión; no se documenta procesamiento de texto) |
+| Arquitectura | Vision Transformer (ViT) para clasificación de imágenes |
+| Parametros totales | 85.800.194 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, sin contexto textual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (model.safetensors), config.json, preprocessor_config.json |
 
 ## Arquitectura y entrenamiento
 
-La información disponible identifica el modelo como un Vision Transformer, con 85.800.194 parámetros y etiquetas explícitas de "vit" y "vision-transformer". No se detallan en la model card el número de capas, la dimensión de los embeddings, el tamaño del parche, la resolución de entrada ni la función de pérdida. Tampoco se especifican hiperparámetros de entrenamiento, épocas ni pasos.
+La versión v5 emplea una arquitectura Vision Transformer (ViT) para clasificación de imágenes, con 85,8 millones de parámetros totales. El modelo procesa la imagen completa y emite una puntuación de clasificación binaria (real frente a generada o editada), sin localización espacial de la manipulación. Esta capacidad de localización se introdujo en versiones posteriores (v9), que usan un encoder ConvNeXt-Tiny con un flujo de residuos de ruido para predecir un mapa de píxeles de regiones editadas.
 
-El entrenamiento es un fine-tuning continuado de la versión v4. La mezcla de datos declarada combina tres conjuntos públicos: Rajarshi-Roy-research/Defactify_Image_Dataset, TheKernel01/140k-Real-and-Fake-Faces y OpenRL/DeepFakeFace, a los que se añaden 400 falsificaciones localizadas generadas por inpainting con Stable Diffusion a partir de fotografías del propio constructor. Cada uno de estos pares enseña un contraste explícito: la foto original se etiqueta como "real" y su gemela editada localmente como "falsa". El conjunto de evaluación adversarial se mantiene en cuarentena y no participa en el entrenamiento. Se conserva el aumento de datos ya presente en versiones anteriores: recompresión JPEG, ruido, desenfoque, variaciones de brillo y contraste, y volteos.
-
-No se documenta ningún proceso de RLHF, DPO ni ajuste por preferencias humanas, algo coherente con un clasificador de imágenes. Tampoco se describe ninguna innovación de decodificación o atención (no hay decodificación especulativa ni atención lineal) más allá del enfoque de aprendizaje por pares contrastivos.
+Los datos de entrenamiento declarados en la model card incluyen los conjuntos Defactify_Image_Dataset, 140k-Real-and-Fake-Faces, DeepFakeFace y CarDD. La model card no detalla el número exacto de tokens ni la composición precisa del dataset para v5, aunque el foco público del repositorio es la detección en fotos de daños de automóvil. No se especifica si hubo RLHF, DPO ni otras técnicas de alineación. El informe comparativo v5 frente a v6 está disponible en el repositorio.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes en las categorías "real" y "falsa" (etiquetas exactas no especificadas en la model card).
-- Detección de imágenes completamente sintéticas procedentes de generadores, según los conjuntos de datos de entrenamiento declarados.
-- Detección de manipulaciones localizadas por inpainting, incluyendo daños de vehículo añadidos, eliminados o exagerados, que es la mejora principal de la v5 respecto a la v4.
-- Emisión de una puntuación de confianza por clase (la model card menciona etiquetas con confianza del orden del 99,9 % en los falsos negativos de la v4, lo que implica que el modelo devuelve probabilidades).
-- Integración directa con la librería Transformers mediante el pipeline `image-classification`.
-- No se documenta soporte de tool calling, function calling, uso como agente, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento. Es un clasificador de visión de propósito específico.
+- Clasificación de imágenes: distingue fotos reales de cámara frente a imágenes generadas o editadas por IA.
+- Detección de deepfakes y contenido generado por IA en el dominio de daños de automóvil.
+- Detección de inpainting localizado que añade, elimina o exagera daños en vehículos (capacidad limitada en v5 comparada con v9).
+- Procesamiento de imágenes mediante pipeline de image-classification de Hugging Face.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión multimodal ni audio.
 
 ## Casos de uso
 
-- Triaje de partes de siniestros de automóvil: el modelo clasifica la foto de daños adjunta antes de que un perito la revise, de modo que solo los casos con señal de manipulación pasan a una cola de verificación prioritaria.
-- Detección de daño añadido o exagerado: gracias a los 400 pares de inpainting localizado del entrenamiento, puede señalar fotos donde se ha insertado un golpe inexistente o se ha intensificado el daño para inflar la indemnización.
-- Detección de daño eliminado: el mismo mecanismo permite detectar fotos donde se ha borrado un desperfecto previo para ocultar el estado real del vehículo en el momento del siniestro.
-- Filtrado previo en la recepción de reclamaciones: como paso automático en el formulario web o en la app móvil, se puede marcar la imagen en el momento de la subida y solicitar documentación adicional si la señal es sospechosa.
-- Auditoría por lotes de carteras de siniestros: al ser un modelo de 85,8 millones de parámetros y 0,3 GB, se puede ejecutar en GPU de gama media o incluso en CPU sobre lotes históricos para detectar patrones de manipulación en reclamaciones ya cerradas.
-- Verificación de fotos en seguros de hogar, alquiler de vehículos o siniestros de flotas: cualquier flujo donde el asegurado aporte evidencia fotográfica propia y exista incentivo económico para editarla.
-- Despliegue como microservicio interno de integridad de imagen: el pipeline de Transformers permite exponer el modelo detrás de una API que devuelva etiqueta y confianza, integrándose en el sistema de gestión de siniestros existente.
-- Señal auxiliar para el perito humano: la salida del modelo no sustituye la decisión del perito, sino que aporta un indicador cuantitativo adicional junto al resto de la documentación del expediente.
+- Triaje de siniestros en aseguradoras: el modelo actúa como primer filtro para marcar fotos de daños sospechosas de manipulación antes de la revisión humana, reduciendo el volumen de casos que llegan a los peritos.
+- Detección de fraude en reclamaciones: permite identificar imágenes generadas por IA que simulan daños inexistentes o exageran el alcance de los mismos en partes de accidente.
+- Validación de documentación fotográfica en talleres: verifica que las fotos aportadas por clientes o proveedores corresponden a capturas reales y no a imágenes sintéticas.
+- Auditoría de peritajes: sirve como señal complementaria para revisar expedientes donde la autenticidad de las fotos es cuestionable.
+- Investigación en detección de deepfakes: útil como línea base para comparar con detectores más avanzados como v9, TruFor o RADAR en el dominio de daños de vehículos.
+- Filtrado previo en pipelines de gestión documental: integrable como clasificador de imagen en flujos automatizados que procesan lotes de fotos de siniestros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos para la versión v5 en la información disponible. La model card únicamente describe de forma cualitativa el fallo de la versión anterior, que sí conviene registrar como contexto:
+Los datos de benchmarks publicados en la model card corresponden principalmente a v9 y a comparativas v5 frente a v6. Para v5 no se detallan métricas propias en la información disponible, salvo su inclusión en el informe comparativo v5 frente a v6. La tabla siguiente recoge los resultados de v9 (no de v5) como referencia del estado del arte de la familia:
 
-| Modelo | Prueba | Resultado reportado |
-|---|---|---|
-| v4 | Test real-world reservado | 5 de 5 correctas |
-| v4 | Sonda adversarial de inpainting localizado | 3 de 18 falsificaciones detectadas; el resto etiquetadas como "real" con ~99,9 % de confianza |
-| v5 | Benchmarks publicados | No disponible (la model card no reporta métricas de la v5) |
+| Modelo | Condicion de foto | Tasa de deteccion @ 2% falsos positivos | AUROC |
+|---|---|---|---|
+| v9 | JPEG calidad 90 | 85,3% | 0,948 |
+| v9 | Subida (lado max 1600 px + JPEG 85) | 81,6% | 0,933 |
+| v7 | Archivos originales | 56,0% | 0,888 |
+| v6 | Archivos originales | 43,5% | 0,862 |
 
-No se proporcionan valores de exactitud, precisión, recall, F1, AUC ni matrices de confusión para la v5, ni comparaciones con otros detectores de deepfake.
+No se han publicado resultados de benchmarks específicos de v5 en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene 85.800.194 parámetros. En precisión fp32 supondría aproximadamente 0,34 GB solo de pesos, y en fp16 alrededor de 0,17 GB. Sumando activaciones y overhead del framework, menos de 1 GB es suficiente. Es una estimación calculada a partir del recuento de parámetros, no un dato publicado.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM. Funciona sin problemas en RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque estas últimas están sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer de los últimos ocho años, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: pipeline `image-classification` de la librería Transformers sobre PyTorch, con los pesos en safetensors. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI; estos motores están orientados a modelos de lenguaje y no aplican directamente a un clasificador de imágenes ViT. La exportación a ONNX no está documentada.
-- Latencia y throughput: no disponibles. No se publican mediciones de latencia por imagen ni de imágenes por segundo en ninguna GPU concreta.
-- Almacenamiento: el repositorio ocupa 0,3 GB, por lo que el despliegue en contenedor es ligero.
+- VRAM estimada para inferencia: aproximadamente 0,35 GB en FP32 (85,8 M de parámetros × 4 bytes), más memoria para activaciones y procesamiento de imagen; en la práctica, menos de 1 GB para inferencia en FP16.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son más que suficientes.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante).
+- Opciones de despliegue: transformers con pipeline de image-classification, TorchServe, ONNX Runtime, o integración en servicios Python personalizados; no se documenta soporte para vLLM, llama.cpp ni Ollama (no aplicables a modelos de visión).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| claim-photo-integrity-detector-v5 | 85,8 M | No aplica | No publicado para v5 | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| claim-photo-integrity-detector-v4 | No disponible | No aplica | 5/5 en test real; 3/18 en sonda adversarial de inpainting | No disponible | Versión anterior del mismo autor |
-| Otros detectores de deepfake de la misma categoría | No disponible | No aplica | No disponible | No disponible | No se dispone de datos verificados en la información proporcionada |
-
-No se han encontrado en la información disponible comparativas verificadas con modelos de terceros de la misma categoría (detección de imágenes generadas o manipuladas), por lo que no se incluyen cifras de otros detectores.
+| claim-photo-integrity-detector-v5 | 85,8 M | no aplica | no disponible para v5 | Apache 2.0 | Hugging Face |
+| car-damage-photo-integrity-v9 | no disponible | no aplica | 85,3% @ 2% FP (AUROC 0,948) | Apache 2.0 | Hugging Face |
+| TruFor (pretrained, public) | no disponible | no aplica | 4,2% de deteccion en el conjunto de 545 fotos editadas | no disponible | publico |
+| RADAR (pretrained, public) | no disponible | no aplica | 3,5% de deteccion en el conjunto de 545 fotos editadas | no disponible | publico |
 
 ## Limitaciones y advertencias
 
-- La propia model card lo define como una señal de triaje para revisión humana, no como prueba de fraude. Ninguna decisión automatizada debería tomarse únicamente con su salida.
-- La precisión se degrada frente a generadores y tipos de edición más recientes que los presentes en los datos de entrenamiento. Al ser un modelo de octubre de 2026 entrenado sobre conjuntos de datos públicos y 400 ejemplos propios, su cobertura de nuevos modelos generativos es incierta.
-- La corrección del punto ciego de inpainting se basa en 400 ejemplos generados a partir de fotografías del propio constructor, un volumen reducido que puede no generalizar a otros dominios, resoluciones, cámaras o estilos de edición.
-- Las licencias de los conjuntos de datos deben revisarse antes de un uso comercial: la model card advierte explícitamente sobre 140k (CC) y DeepFakeFace (OpenRAIL), que imponen condiciones distintas a la Apache 2.0 del modelo.
-- No se documentan sesgos demográficos, geográficos o de dominio. Un detector de este tipo puede comportarse de forma desigual según el tipo de vehículo, la iluminación o las características de la cámara.
-- Riesgo de falsos positivos y falsos negativos: los falsos negativos de la v4 se emitían con confianza cercana al 99,9 %, lo que indica que el modelo puede estar muy seguro y equivocado. No se publican métricas de calibración para la v5.
-- El repositorio no tiene descargas ni likes, y no hay validación independiente de terceros sobre su rendimiento real.
-- No hay información sobre idiomas ni sobre procesamiento de texto: cualquier metadato textual del expediente queda fuera del alcance del modelo.
-- No se documentan cuantizaciones soportadas, por lo que el despliegue en entornos con memoria muy restringida requeriría una conversión manual no verificada.
+- v5 no alcanza el rendimiento de v9: en el conjunto de evaluación, v9 detecta el 85,3% de fotos editadas con un 2% de falsos positivos, mientras que versiones anteriores como v6 se quedan en el 43,5%.
+- Las ediciones pequeñas (0,5-3% de la foto) son el punto débil de la familia; en v9 la tasa baja al 61,3%, y en v5 previsiblemente es aún menor.
+- Las escenas completamente generadas por IA (text-to-image) son un punto débil para v9 (41% en configuración de subida), y v5 está orientado a clasificación binaria sin localización.
+- Entrenado y evaluado solo con un conjunto limitado de herramientas de inpainting (Stable Diffusion 1.5, SDXL, Kandinsky y LaMa); generadores más recientes pueden comportarse de forma distinta.
+- Es una señal de triaje para revisión humana, no una prueba de edición, fraude o autenticidad.
+- Riesgo de alucinación y sesgos: no documentados explícitamente en la información disponible, pero al ser un clasificador binario puede producir falsos positivos y negativos.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- Sin soporte de idiomas ni texto: limitado exclusivamente a imágenes.
+- Advertencia de la model card: el archivo raíz model.safetensors corresponde a v5, no a v9; confundirlos puede llevar a usar el modelo equivocado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/obuladinnesai/claim-photo-integrity-detector-v5
-- Conjunto de datos Rajarshi-Roy-research/Defactify_Image_Dataset: referenciado en la model card, sin enlace directo proporcionado
-- Conjunto de datos TheKernel01/140k-Real-and-Fake-Faces: referenciado en la model card, sin enlace directo proporcionado
-- Conjunto de datos OpenRL/DeepFakeFace: referenciado en la model card, sin enlace directo proporcionado
-
-Los resultados de la búsqueda web realizada no contienen enlaces relevantes para este modelo: se trata de dominios de chat genéricos (chat.com, chatgpt.com, chatib.chat) sin relación con el detector de integridad fotográfica.
+- Modelo v9: https://huggingface.co/obuladinnesai/car-damage-photo-integrity-v9
+- Repositorio del toolkit: https://github.com/saiobuladinne/claim-photo-toolkit
+- Informe comparativo v7 vs v9: https://huggingface.co/obuladinnesai/claim-photo-integrity-detector-v5/blob/main/reports/report_v7_vs_v9.html
+- Informe comparativo v5 vs v6: https://huggingface.co/obuladinnesai/claim-photo-integrity-detector-v5/blob/main/reports/report_v5_vs_v6.html
+- Dataset Defactify_Image_Dataset: https://huggingface.co/datasets/Rajarshi-Roy-research/Defactify_Image_Dataset
+- Dataset 140k-Real-and-Fake-Faces: https://huggingface.co/datasets/TheKernel01/140k-Real-and-Fake-Faces
+- Dataset DeepFakeFace: https://huggingface.co/datasets/OpenRL/DeepFakeFace
+- Dataset CarDD: https://huggingface.co/datasets/shawnmichael/CarDD

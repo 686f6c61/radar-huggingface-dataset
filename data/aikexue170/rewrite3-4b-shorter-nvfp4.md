@@ -2,86 +2,91 @@
 
 ## Resumen
 
-rewrite3-shorter-4B es un modelo de reescritura de texto en chino especializado en "humanizar" prosa generada por IA en el ámbito de la novela web. Lo desarrolla el usuario independiente aikexue170 y parte del modelo base Qwen3.5-4B, sobre el que se aplicó un LoRA SFT posteriormente fusionado. La versión aquí descrita es una cuantización ModelOpt NVFP4 W4A4 (con calibración AWQ) de un solo archivo, pensada para minimizar el consumo de VRAM en GPUs de gama baja.
+rewrite3-exp-4B es un modelo de lenguaje especializado en la reescritura de textos de ficción web (网文) generados por IA, con el objetivo de hacerlos parecer escritos por humanos. Lo desarrolla el usuario aikexue170 y se distribuye en Hugging Face como un checkpoint experimental de la tercera generación de la familia rewrite. El modelo parte del底座 Qwen3.5-4B, se afina mediante LoRA SFT y posteriormente se fusiona, incorporando una cadena de pensamiento (CoT) entrenada de forma nativa que analiza cada frase antes de reescribirla.
 
-El problema que aborda es concreto: en la industria de la novela web en línea abundan los textos generados o reescritos por IA con patrones estilísticos reconocibles (estructuras repetitivas, explicaciones superfluas, acumulación de paralelismos, exceso emocional). El modelo recibe un texto original con puntuaciones de "grado de artificiosidad" por frase y devuelve un análisis frase a frase seguido del texto reescrito, con el objetivo de acercar el resultado a la escritura humana.
+La tarea concreta que resuelve es la "des-AIGC-ización" de prosa: detecta y elimina más de 100 patrones de estilo generado por IA (frases formulaicas, relleno explicativo, acumulación de paralelismos, exceso emocional) manteniendo el significado original. Esta versión concreta es la variante "shorter" (acortamiento), cuyo objetivo de entrenamiento es comprimir el texto de salida al 0,4-1,0 del original, con mediana en torno a 0,7, ya que el texto humano de referencia es sistemáticamente más denso y breve que el generado por IA.
 
-La innovación principal frente a la generación anterior (rewrite2-4b) es un razonamiento en cadena (CoT) entrenado de forma nativa, no inyectado por prompt: el modelo primero analiza qué frases son artificiosas y cómo corregirlas, y después reescribe. La variante "shorter" implica que la salida siempre es más corta que la entrada, con un objetivo de ratio entre 0,4 y 1,0 y mediana en torno a 0,7.
+El checkpoint aquí descrito es una cuantización ModelOpt NVFP4 W4A4 con calibración AWQ, en un único archivo safetensors de 4,2 GB, orientada a minimizar el uso de memoria en GPUs de gama baja. El modelo tiene 4.660.291.072 parámetros totales y una ventana de contexto de 32.768 tokens según la configuración de despliegue recomendada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.5-4B), con cabeza MTP para decodificación especulativa |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-4B), con cabeza MTP para decodificación especulativa |
 | Parametros totales | 4.660.291.072 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de despliegue con `--max-model-len 32768`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (según configuración de despliegue recomendada) |
 | Tipos de cuantizacion | NVFP4 W4A4 (ModelOpt, calibración AWQ); cabeza MTP en bf16 sin cuantizar |
-| Idiomas soportados | Chino (la model card y los datos de entrenamiento están en chino; no se declaran otros idiomas) |
-| Licencia | Sujeta a la licencia del modelo base Qwen3.5 (no se especifica el identificador exacto) |
-| Formato de pesos | safetensors (formato ModelOpt NVFP4) |
+| Idiomas soportados | no disponible (la model card está en chino y el dominio es ficción web en chino) |
+| Licencia | no disponible explícitamente; la model card indica que los pesos siguen la licencia de la base Qwen3.5 |
+| Formato de pesos | safetensors (archivo único) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 4B parámetros construido sobre Qwen3.5-4B. Sobre esa base se aplicó un ajuste supervisado con LoRA que después se fusionó en los pesos. Adicionalmente se entrenó una cabeza MTP (multi-token prediction) independiente para decodificación especulativa, integrada en los pesos y mantenida en bf16; según la model card alcanza un 72,8 % de acierto top-1 con teacher forcing y un accept_proxy del 83,7 %.
+El modelo se construye sobre Qwen3.5-4B, un transformer decoder-only, mediante LoRA SFT seguido de fusión de pesos. La innovación principal es una cadena de pensamiento entrenada de forma explícita: el modelo no emite directamente la reescritura, sino que primero analiza el texto frase a frase (qué patrón de "八股" o estilo formulaico presenta, cuál es su grado de "maldad" o artificialidad, por qué y cómo se va a modificar) y después produce el texto reescrito. El análisis y el cuerpo se separan mediante la etiqueta think de cierre.
 
-Los datos de entrenamiento se construyeron a partir de 20.000 textos originales humanos de novela web (tanto SFW como NSFW) procedentes de obras bien valoradas en distintas plataformas. A partir de ellos se catalogaron más de 100 patrones de "artificiosidad" de IA (sintaxis, ritmo, tono, imaginería, transiciones, manía explicativa) y se generaron versiones degradadas con deepseek v4.1 flash 1017, produciendo pares (texto bueno, texto degradado). Un modelo profesor jevnovel3 27B puntuó cada frase degradada con una probabilidad de "estar completamente arruinada". Finalmente, gemini 4 argon encadenó texto degradado, tipo de artificiosidad, puntuación de jevnovel y texto bueno para construir la cadena de análisis (CoT) que se usa como objetivo de entrenamiento junto con la reescritura. El objetivo de longitud de la variante shorter fija la salida entre 0,4 y 1,0 veces la entrada, con mediana en 0,7.
+Los datos de entrenamiento se construyeron a partir de 20.000 textos humanos de ficción web de buena calidad (tanto SFW como NSFW). Sobre ellos se definieron más de 100 patrones de estilo AIGC (nivel de sintaxis, ritmo, tono, imaginería, transiciones, "explicacionitis") y se generaron pares (texto bueno, texto degradado) usando un modelo generador. A continuación, un modelo profesor de 27B (jevnovel3) puntuó cada frase del texto degradado con una probabilidad de "maldad" (烂完了), y finalmente un modelo de tercera parte encadenó texto degradado, tipo de patrón, puntuación y texto bueno para construir la cadena de análisis que se usó como CoT de entrenamiento. Además, se entrenó por separado una cabeza MTP (multi-token prediction) para decodificación especulativa, integrada en los pesos, con un top-1 teacher-forced del 72,8% y un accept_proxy del 83,7%.
 
 ## Capacidades
 
-- Reescritura de prosa en chino con preservación del significado original y reorganización del lenguaje.
-- Razonamiento en cadena (CoT) entrenado: genera primero un análisis por frases y después el texto reescrito, separados por `</think>`.
-- Interpretación de puntuaciones por frase (formato `【0.04】` o `【NA】`) para calibrar la intensidad de la corrección.
-- Compresión controlada del texto: la salida es siempre más corta que la entrada (ratio 0,4-1,0, mediana 0,7).
-- Generalización de longitud mejorada frente a rewrite2: admite varios miles de caracteres en una sola pasada sin trocear.
+- Reescritura de prosa de ficción: reorganiza el lenguaje manteniendo el significado original y eliminando patrones de estilo generado por IA.
+- Análisis frase a frase previo a la reescritura, con cadena de pensamiento entrenada (no inyectada por prompt).
+- Compresión de texto: la variante "shorter" reduce la longitud de salida a entre 0,4 y 1,0 veces la de entrada, con mediana en torno a 0,7.
+- Aprovechamiento de puntuaciones externas de artificialidad por frase (formato 【0.04】 o 【NA】) para calibrar la agresividad de la reescritura.
+- Generalización de longitud: acepta textos de varios miles de caracteres sin segmentación previa, aunque el autor recomienda segmentar textos muy largos.
 - Decodificación especulativa mediante cabeza MTP integrada.
-- No se declaran capacidades de tool calling, agentes, visión, audio ni multilingüismo.
+- Tool calling / function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso general: no disponible (la CoT está especializada en análisis de estilo).
+- Capacidades multilingües: no disponible; el dominio y los datos son en chino.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Humanización de manuscritos de novela web: el modelo recibe el capítulo completo con puntuaciones jevnovel por frase y devuelve un análisis más el texto reescrito, listo para revisión editorial ligera.
-- Preedición automatizada en pipelines editoriales: se integra antes de la revisión humana para eliminar patrones de artificiosidad y reducir la carga de trabajo del editor.
-- Detección y corrección de "muletillas" de IA: gracias al CoT, el modelo explica qué frase es artificiosa, por qué y cómo se corrige, lo que sirve como material formativo para autores.
-- Compresión de textos inflados: al fijar la salida en 0,4-1,0 veces la entrada, resulta útil para condensar capítulos con relleno sin perder la trama.
-- Control de calidad de contenido generado por IA en plataformas: se puede desplegar como paso de postprocesado sobre textos sospechosos antes de su publicación.
-- Aceleración en GPUs de gama baja: la cuantización NVFP4 W4A4 y la cabeza MTP permiten servir el modelo con `vLLM >= 0.28` en entornos con VRAM limitada, útil para estudios pequeños o despliegues en local.
+- Limpieza de manuscritos de ficción web generados por IA: el modelo recibe el texto con puntuaciones de artificialidad por frase y devuelve una versión reescrita más breve y con estilo humano, que el autor revisa y ajusta manualmente. Es el caso de uso central y para el que fue entrenado.
+- Preprocesado en plataformas editoriales de webnovel: integrar el modelo en el pipeline de recepción de originales para pasar un primer filtro de estilo antes de la revisión humana, reduciendo el tiempo de edición por capítulo.
+- Herramienta de asistencia al autor: editor que muestra el análisis frase a frase (qué patrón se detecta y por qué) junto a la propuesta de reescritura, permitiendo al autor aceptar o rechazar cambios con criterio.
+- Detección y corrección de relleno: gracias al objetivo de acortamiento (0,4-1,0 del original), sirve para comprimir capítulos con "agua" (注水) sin perder la trama, útil en serialización con fechas de entrega ajustadas.
+- Normalización de estilo en series largas: aplicar el modelo a capítulos escritos por distintos colaboradores o generadores para homogeneizar el registro y eliminar inconsistencias de estilo AIGC.
+- Despliegue en GPUs de consumo: la cuantización NVFP4 y la cabeza MTP permiten ejecutar el modelo en tarjetas de gama media-baja con decodificación especulativa, lo que lo hace viable para talleres pequeños o uso individual.
+- Compatibilidad con proyectos heredados: al ser un checkpoint "exp" congelado, sirve para reproducir resultados de proyectos antiguos que dependían de esta versión concreta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas de la cabeza MTP: 72,8 % de acierto top-1 con teacher forcing y accept_proxy del 83,7 %.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta métricas internas de la cabeza MTP: teacher-forced top-1 del 72,8% y accept_proxy del 83,7% para decodificación especulativa. No hay datos de MMLU, HumanEval, GSM8K ni de calidad de reescritura medidos con métricas estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de NVFP4 W4A4 sobre 4,66B parámetros, el peso ocupa aproximadamente 2,3-2,5 GB; con overhead de contexto y caché KV, un despliegue con 32K de contexto requiere del orden de 6-8 GB de VRAM (estimación, no publicada por el autor).
-- GPU recomendadas: se ha validado con vLLM >= 0.28, que soporta la decodificación especulativa MTP de Qwen3.5. GPUs con soporte NVFP4 nativo (por ejemplo, arquitecturas Blackwell) son las más adecuadas; en otras arquitecturas la compatibilidad de kernels NVFP4 puede ser limitada.
-- GPU de consumo: por tamaño de pesos cabría en RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090 y RTX 5090; la viabilidad real depende del soporte de kernels NVFP4 en la versión de vLLM y del driver.
-- Opciones de despliegue: `vllm serve` con `--speculative-config '{"method":"mtp","num_speculative_tokens":2}'`; llama.cpp server para el parseo de `reasoning_content` y `content` (según la model card, aunque el formato NVFP4 no es el habitual en llama.cpp).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 4,2 GB en pesos NVFP4 W4A4; con overhead de runtime y caché KV para 32.768 tokens, se puede estimar un consumo en torno a 6-10 GB según lote y longitud de contexto (estimación orientativa, no publicada por el autor).
+- GPU recomendadas: el autor orienta esta cuantización a "tarjetas de gama baja"; encaja en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores. Para producción con contexto completo y lotes mayores, A100 o H100.
+- Cabe en GPU de consumo: sí, gracias a la cuantización NVFP4 y al archivo único de 4,2 GB.
+- Opciones de despliegue: vLLM >= 0.28 con soporte de MTP para Qwen3.5 (comando de ejemplo en la model card); llama.cpp server (el autor describe el parseo de los campos `reasoning_content` y `content`); otros motores no están documentados para esta cuantización NVFP4.
+- Latencia y throughput: no disponibles. La cabeza MTP está pensada para acelerar la decodificación especulativa en GPUs modestas, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rewrite3-shorter-4B (esta ficha) | 4,66B | 32.768 | Reescritura con CoT, cuantizado NVFP4 | Qwen3.5 base | Hugging Face |
-| rewrite2-4b | 4B (aprox.) | No disponible | Reescritura sin CoT | No disponible | Hugging Face (GGUF) |
-| rewrite3 (familia) | 4B / 9B / 27B | No disponible | Reescritura con CoT, versiones shorter y keep | Qwen3.5 base | Anunciada, no publicada en su totalidad |
+| rewrite3-exp-4B (este) | 4,66 B | 32.768 | NVFP4 W4A4 | no disponible (hereda Qwen3.5) | Hugging Face, 48 descargas |
+| rewrite2-4b | no disponible | no disponible | GGUF disponible | no disponible | Hugging Face (aikexue170/rewrite2-4b-gguf) |
+| Qwen3.5-4B (base) | ~4 B | no disponible | múltiples | licencia Qwen3.5 | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de estos modelos entre sí.
+La comparación con modelos de propósito general no es significativa porque rewrite3-exp-4B está especializado en una tarea de nicho (reescritura de estilo de ficción web en chino). Frente a rewrite2-4b, la diferencia principal es la incorporación de CoT entrenada, que mejora la generalización de longitud y elimina la necesidad de segmentar la entrada. No se dispone de datos de rendimiento comparativo entre ambos.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en reescritura de prosa en chino; no es un modelo de propósito general.
-- La salida es siempre más corta que la entrada (ratio 0,4-1,0); no es adecuado si se requiere preservar la longitud del original (para eso existe la variante keep, aún no publicada).
-- Depende de puntuaciones externas de jevnovel por frase para funcionar de forma óptima; con `【NA】` en todas las frases la corrección es menos agresiva.
-- El CoT consume entre 3.000 y 4.000 tokens habitualmente; con `max_tokens` bajo se obtiene solo el análisis y no el texto reescrito.
-- Los datos de entrenamiento incluyen contenido NSFW, lo que puede reflejarse en el comportamiento del modelo en ese dominio.
-- La licencia exacta no está declarada en la información disponible; se remite a la del modelo base Qwen3.5, por lo que conviene verificar las condiciones antes de un uso comercial.
-- Riesgo de alucinación y de alteración del significado original no cuantificado por el autor.
-- La cuantización NVFP4 requiere soporte específico de kernels; en hardware sin NVFP4 nativo el rendimiento puede degradarse o no ser compatible.
-- Al no haber benchmarks públicos ni descargas, no existe validación independiente del modelo.
+- Modelo experimental y congelado: el autor indica que la versión oficial de rewrite3 está próxima y mejora claramente los resultados; esta versión no recibirá actualizaciones.
+- Sesgo de longitud: la variante "shorter" siempre produce salidas más cortas que la entrada (0,4-1,0 del original). No es adecuada si se necesita preservar la longitud del texto.
+- Dependencia de puntuaciones externas: sin las puntuaciones de artificialidad por frase (formato 【0.04】), el modelo tiende a reescribir con menor agresividad. El flujo óptimo requiere ejecutar además el modelo jev-novel-3-0.8b-fp8.
+- Dominio restringido: entrenado sobre ficción web en chino, con contenido SFW y NSFW; su comportamiento fuera de ese dominio no está documentado.
+- Riesgo de alucinación y de alteración de la trama: al reescribir y comprimir, puede modificar detalles o eliminar información que el autor consideraba relevante; requiere revisión humana.
+- Parseo obligatorio de la salida: es necesario separar el análisis del cuerpo mediante la etiqueta think de cierre; si se usa un cliente que no lo hace, la salida mezcla ambas partes.
+- Parámetros de muestreo sensibles: con `max_tokens` insuficiente (por debajo de 6144) la CoT puede consumir toda la generación y dejar el cuerpo vacío.
+- Licencia: no declarada explícitamente en el repositorio; la model card remite a la licencia de Qwen3.5. Verificar antes de uso comercial.
+- Idiomas: no se documenta soporte multilingüe; no se recomienda su uso en castellano sin validación previa.
+- Contenido NSFW en los datos de entrenamiento: puede reproducir registros o temas no aptos para todos los públicos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aikexue170/rewrite3-4b-shorter-nvfp4
-- Modelo anterior rewrite2-4b (GGUF): https://huggingface.co/aikexue170/rewrite2-4b-gguf
-- Modelo de puntuación jevnovel 0.8B FP8: https://huggingface.co/aikexue170/jev-novel-3-0.8b-fp8
+- Modelo de puntuación de artificialidad (jev-novel-3-0.8b-fp8): https://huggingface.co/aikexue170/jev-novel-3-0.8b-fp8
+- Generación anterior (rewrite2-4b GGUF): https://huggingface.co/aikexue170/rewrite2-4b-gguf

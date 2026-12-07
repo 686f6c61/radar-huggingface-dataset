@@ -2,90 +2,98 @@
 
 ## Resumen
 
-Jobicy Job Category Classifier es un prototipo de clasificador semantico zero-shot para ofertas de empleo en ingles, publicado por el equipo de Jobicy bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero ni de un fine-tuning supervisado: es un pipeline que reutiliza el encoder preentrenado `sentence-transformers/all-MiniLM-L6-v2` (transformer de 6 capas, 384 dimensiones de embedding) exportado a ONNX en cuantizacion INT8, y lo combina con 135 textos de referencia escritos manualmente para puntuar la similitud semantica entre una oferta y 27 categorias laborales.
+Jobicy Job Category Classifier v0.3.0 es un clasificador supervisado de texto que asigna titulos y descripciones de ofertas de empleo en ingles a una de 27 categorias ocupacionales. Lo desarrolla Jobicy, un portal de empleo remoto, y se distribuye bajo licencia Apache 2.0. El modelo resuelve un problema acotado y muy concreto: la categorizacion automatica de vacantes para alimentar taxonomias, filtros de busqueda y pipelines de agregacion de ofertas.
 
-El problema que aborda es concreto: asignar una categoria ocupacional a un titulo y/o descripcion de empleo sin disponer de un dataset etiquetado. La clasificacion se resuelve por comparacion de embeddings contra definiciones y roles ilustrativos por categoria, con una heuristica de agregacion (0,75 por similitud maxima + 0,25 por media de las dos mejores) y ponderacion titulo/descripcion de 0,6/0,4. Todo el proceso corre en CPU, offline, sin GPU ni PyTorch.
+Tecnicamente no es un modelo generativo, sino un clasificador compuesto por un encoder congelado MiniLM (sentence-transformers/all-MiniLM-L6-v2) exportado a ONNX y una cabeza logistica supervisada de 27 clases entrenada sobre vacantes reales. Esta disenado para ejecutarse en CPU, sin acceso a red y sin GPU, lo que lo hace adecuado para despliegues de bajo coste y procesamiento por lotes.
 
-Su relevancia actual es la de un componente ligero y desplegable en entornos con recursos limitados: el repositorio ocupa 0,0 GB, no requiere red tras la instalacion y expone CLI (incluido procesamiento por lotes CSV) y API Python. Conviene subrayar que el autor lo etiqueta explicitamente como prototipo v0.1.0 y advierte de que los umbrales de decision no estan calibrados sobre ofertas reales.
+Su relevancia actual es practica: ofrece un artefacto pequeno, offline y determinista para una tarea de etiquetado que muchos equipos de RRHH y agregadores de empleo resuelven con LLMs mucho mas caros. Incluye ademas un mecanismo de revision (`needs_review`) que marca predicciones ambiguas o de baja similitud semantica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de similitud semantica sobre encoder transformer (all-MiniLM-L6-v2, 6 capas, 384 dimensiones) exportado a ONNX |
-| Parametros totales | No disponible (el modelo base MiniLM-L6 ronda los 22,7 M, dato no declarado en la model card) |
+| Arquitectura | Encoder transformer MiniLM congelado (all-MiniLM-L6-v2) exportado a ONNX + cabeza logistica supervisada de 27 clases |
+| Parametros totales | No disponible (el encoder base MiniLM-L6 tiene aproximadamente 22,7 M; la cabeza logistica es despreciable) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens por codificacion; descripciones largas muestreadas en hasta 8 fragmentos de 220 tokens |
-| Tipos de cuantizacion | ONNX INT8 (export AVX2 sin firmar, 8 bits); no se documentan otras variantes |
-| Idiomas soportados | Ingles (declarado `en`) |
+| Longitud de contexto | No disponible (heredada del encoder MiniLM, tipicamente 256 tokens; no confirmado en la informacion) |
+| Tipos de cuantizacion | Encoder ONNX cuantizado (el autor menciona diferencias numericas dependientes del lote en el encoder cuantizado); no se detallan los formatos exactos |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (bundle con ficheros incluidos en el repositorio) |
+| Formato de pesos | ONNX (ejecucion via onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no es un transformer generativo sino un sistema de recuperacion/clasificacion por embeddings. El encoder es all-MiniLM-L6-v2, con pooling por media ponderada con attention mask y normalizacion L2, produciendo vectores de 384 dimensiones. Cada categoria se representa mediante cinco textos de referencia (una definicion y cuatro roles ilustrativos), lo que da 135 vectores prototipo en total. La puntuacion por categoria combina la similitud maxima con la media de las dos mejores similitudes; cuando existen titulo y descripcion, se agregan con pesos 0,6 y 0,4 respectivamente. El preprocesado limpia HTML e ignora el contenido de etiquetas `script` y `style`.
+El modelo combina dos piezas. Por un lado, un encoder MiniLM congelado que convierte el texto de la vacante en una representacion vectorial; por otro, una cabeza de regresion logistica multinomial de 27 clases ajustada de forma supervisada. La inferencia es completamente offline: no hay entrenamiento ni acceso a red en tiempo de ejecucion, y la cabeza entrenada es obligatoria para predecir. El repositorio incluye los ficheros del modelo ya preparados, de modo que el reentrenamiento es opcional.
 
-No hubo entrenamiento supervisado ni ajuste fino: el autor indica explicitamente que no se uso ningun dataset de ofertas etiquetado para esta version y que la taxonomia es una lista de partida practica, no un estandar oficial ni una copia de la taxonomia interna de Jobicy. Tampoco se documentan fases de RLHF, DPO ni aprendizaje por refuerzo. La innovacion tecnica destacable es de ingenieria mas que de modelado: despliegue ONNX INT8 en CPU, muestreo uniforme de descripciones largas en fragmentos de 220 tokens (incluyendo el final), y una capa de salvaguardas que devuelve categoria nula y flag de revision ante baja similitud, scripts de escritura no soportados o entradas vacias, en lugar de inventar una categoria.
+El corpus de entrenamiento contiene 10.299 vacantes reales en ingles, divididas en 6.182 registros de entrenamiento, 2.061 de validacion y 2.056 de test. Cada categoria tiene al menos 20 ejemplos de entrenamiento y 5 de validacion y test, aunque los tamanos de clase son muy desiguales (desde 26 ejemplos de entrenamiento en Administrative & Office Support hasta 1.374 en Sales & Business Development). La cabeza se ajusta solo con el split de entrenamiento; la validacion selecciona la regularizacion (C=8) y el margen de revision (0.30). Los grupos de empleador/rol repetidos y las descripciones exactas duplicadas se mantienen en un unico split, y las plantillas de funciones muy cercanas se filtran durante la preparacion para evitar fuga de informacion.
 
 ## Capacidades
 
-- Clasificacion de titulos y descripciones de empleo en ingles en una de 27 categorias ocupacionales (desarrollo de software, datos e IA, ciberseguridad, finanzas, salud, logistica, etc.).
-- Clasificacion zero-shot: no requiere entrenamiento adicional para operar con la taxonomia incluida.
-- Devolucion de categoria primaria, tres mejores candidatos, similitudes de ranking y flags de revision (`needs_review`).
-- Procesamiento de descripciones con HTML, ignorando `script` y `style`.
-- Procesamiento por lotes de ficheros CSV UTF-8 con columnas `title` y/o `description`, preservando el resto de columnas.
-- API Python (`JobCategoryClassifier.predict`) con reutilizacion del modelo inicializado para multiples ofertas.
-- Inferencia completamente offline en CPU, sin GPU ni PyTorch.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Clasificacion de titulos y descripciones de empleo en 27 categorias ocupacionales con identificadores estables (por ejemplo `software-development`, `data-analytics-ai`, `sales-business-development`).
+- Prediccion con ranking top-k: devuelve `category`, `suggested_category` y una lista `candidates` con IDs, nombres en ingles, puntuaciones y un diagnostico de similitud.
+- Abtencion controlada: `category` puede ser `null` cuando la similitud semantica es demasiado baja.
+- Senalizacion de revision mediante `needs_review` y `review_reasons`, que cubren ambiguedad, similitud debil, desacuerdo entre titulo y descripcion y muestreo de descripciones largas.
+- Procesamiento por lotes de ficheros CSV e modo interactivo, segun la documentacion del repositorio.
+- Ejecucion en CPU sin GPU y sin acceso a red durante la inferencia.
+- No soporta tool calling, agentes, vision, audio ni generacion de texto: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Normalizacion de taxonomias en portales de empleo: ingerir ofertas de multiples fuentes y mapear titulos heterogeneos ("Senior React Developer", "Frontend Engineer II") a una categoria comun, usando los candidatos alternativos para resolver ambiguedades antes de publicar.
-- Enrutamiento de candidaturas en ATS: clasificar automaticamente cada vacante al recibirla y dirigirla al reclutador o equipo responsable, aprovechando el procesamiento por lotes CSV para migraciones masivas de historicos.
-- Etiquetado previo para anotacion humana: usar la salida del modelo como sugerencia y el flag `needs_review` como criterio de triaje, de modo que solo las ofertas con baja similitud o margen estrecho lleguen a revision manual.
-- Filtrado y segmentacion de bolsas de empleo: agrupar ofertas por ocupacion para construir buscadores facetados o informes de demanda por categoria sin depender de palabras clave exactas.
-- Despliegue en entornos con restricciones de infraestructura: servicios en contenedores sin GPU, entornos air-gapped o estaciones de trabajo modestas, gracias al bundle ONNX INT8 y a la ausencia de dependencia de red tras la instalacion.
-- Enriquecimiento de datasets de investigacion sobre mercado laboral: clasificar corpus de ofertas en ingles para estudios de distribucion ocupacional, asumiendo validacion manual de la muestra por tratarse de un prototipo.
-- Preclasificacion en pipelines de moderacion o deduplicacion: descartar o marcar ofertas fuera de taxonomia antes de procesos mas costosos, ya que el modelo devuelve categoria nula en lugar de forzar una asignacion.
+- Categorizacion de agregadores de empleo: procesar feeds RSS o APIs de vacantes y asignar cada oferta a una de las 27 categorias antes de indexarla, gracias a la ejecucion offline en CPU y al procesamiento por lotes de CSV.
+- Filtros y facetas de busqueda en portales de empleo: usar `candidates` con puntuaciones para construir navegacion por categoria y ordenar resultados por confianza.
+- Enrutamiento de candidaturas en ATS: dirigir cada vacante al equipo de reclutamiento correspondiente (por ejemplo, `cybersecurity` frente a `it-systems-support`) y derivar a revision humana los casos marcados con `needs_review`.
+- Enriquecimiento de datos historicos: reclasificar bases de datos de ofertas antiguas que carecen de taxonomia, manteniendo los IDs de categoria originales definidos por Jobicy.
+- Analitica de mercado laboral: agregar volumen de vacantes por categoria y periodo para informes de demanda sectorial, con la ventaja de que el etiquetado es determinista y repetible.
+- Preetiquetado para anotacion humana: generar una primera etiqueta y una lista top-3 que reduzca el coste de anotacion manual, reservando la revision para los casos ambiguos.
+- Control de calidad de taxonomias: detectar desacuerdos entre titulo y descripcion (`review_reasons`) que suelen indicar ofertas mal redactadas o categorias mal definidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de exactitud, F1 ni comparaciones cuantitativas, y advierte que las puntuaciones devueltas son similitudes semanticas, no probabilidades calibradas. Los umbrales de similitud minima (0,33) y margen (0,035) se describen como heuristicas provisionales no calibradas sobre ofertas reales.
+| Metrica en test (27 categorias) | Resultado |
+|---|---:|
+| Acuerdo top-1 | 82,83% |
+| Macro F1 | 0,8234 |
+| Acuerdo top-3 | 96,74% |
+| Registros de test | 2.056 |
+
+Estas metricas corresponden a inferencia extremo a extremo de una sola vacante y describen las predicciones de mayor rango antes de la revision o abtencion. El autor advierte de que las etiquetas incluyen mapeos explicitos de categoria y reglas ocupacionales conservadoras, y no constituyen verdad de referencia auditada por humanos de forma independiente. La auditoria separada de 35 registros de funciones la realizo un asistente antes del ajuste y se reservo para test, por lo que no es un benchmark humano independiente. Los 54 ejemplos ilustrativos son comprobaciones funcionales, no una medida de precision sobre datos reales. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no aplican a un clasificador de este tipo.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es exclusivamente en CPU mediante ONNX Runtime.
-- GPU: no necesaria ni soportada por el bundle incluido. No se documenta soporte CUDA.
-- CPU: se requiere un procesador de 64 bits con soporte AVX2 para el export INT8 incluido; probado en Windows x64 con Python 3.14.10.
-- Memoria y disco: repositorio de 0,0 GB; el encoder MiniLM INT8 y los 135 vectores prototipo son de tamano reducido, por lo que cabe holgadamente en cualquier equipo de desarrollo convencional.
-- Entorno: Python 3.11 a 3.14, 64 bits, con sistema operativo compatible con ONNX Runtime. Windows, Linux y macOS segun lo indicado (en Linux/macOS se sustituye la ruta del interprete del venv).
-- Despliegue: ejecucion directa con `classify.py`, integracion via `classifier.JobCategoryClassifier` o script interactivo `start.cmd` en Windows. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no aplica; el modelo esta pensado para ejecucion en CPU. El encoder MiniLM cuantizado en ONNX ocupa del orden de decenas de MB, aunque el tamano exacto no se detalla en la informacion disponible.
+- GPU recomendadas: ninguna necesaria. Cualquier GPU moderna (RTX 4090, A100, H100) podria ejecutar onnxruntime, pero no aporta ventaja frente a CPU para este modelo.
+- Cabe en cualquier ordenador de consumo: el repositorio declara un tamano de 0.0 GB (redondeado) y el entorno fijado se probo con Python 3.14 en Windows.
+- Opciones de despliegue: onnxruntime directamente, con scripts `classify.py` e interfaz `JobCategoryClassifier`; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un clasificador ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor advierte de que el encoder cuantizado puede presentar diferencias numericas dependientes del lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| jobicy/job-category-classifier | Clasificador zero-shot por embeddings (ONNX INT8) | No disponible (base MiniLM-L6) | 256 tokens por codificacion | Apache 2.0 | Hugging Face, bundle offline |
-| sentence-transformers/all-MiniLM-L6-v2 | Encoder de frases generico | No disponible en la informacion | No disponible en la informacion | Apache 2.0 | Hugging Face |
-| Clasificadores supervisados de ofertas de empleo | Modelos fine-tuned sobre datasets etiquetados | Variable | Variable | Variable | No disponible |
+| Jobicy Job Category Classifier | Clasificador supervisado ONNX | Encoder MiniLM (~22,7 M) + cabeza logistica | No disponible | Apache 2.0 | 27 categorias ocupacionales, offline, CPU |
+| sentence-transformers/all-MiniLM-L6-v2 | Encoder de embeddings | ~22,7 M | 256 tokens (tipico) | Apache 2.0 | Embeddings generales; requiere cabeza o similitud coseno para clasificar |
+| LLM generativo de proposito general (por ejemplo, familia Llama o Qwen en variante pequena) | Modelo generativo | Miles de millones | 8K-128K | Variable | Clasificacion zero-shot mediante prompt; mayor coste y latencia, no determinista |
 
-La comparacion relevante es que este paquete anade a all-MiniLM-L6-v2 una taxonomia de 27 categorias, una heuristica de agregacion y salvaguardas de revision, pero renuncia a la calibracion supervisionada. Frente a un clasificador entrenado con datos etiquetados, cabe esperar menor exactitud en categorias adyacentes y en roles mixtos; no se dispone de cifras para cuantificar la diferencia.
+La comparativa con modelos de la misma categoria es limitada: no se dispone de datos publicados de otros clasificadores ocupacionales equivalentes en la informacion proporcionada, por lo que las alternativas se plantean como enfoques arquitectonicos mas que como modelos directamente comparables en rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es un prototipo v0.1.0 sin entrenamiento supervisado; el autor lo declara explicitamente y no garantiza exactitud.
-- Las puntuaciones son similitudes semanticas, no probabilidades; no representan un porcentaje medido de acierto.
-- Los umbrales de similitud minima (0,33) y margen (0,035) no estan calibrados sobre ofertas reales; `needs_review=false` no implica correccion.
-- Solo admite ingles; las entradas con escritura predominantemente no soportada devuelven categoria nula.
-- Devuelve una categoria primaria con alternativas, no decisiones multi-etiqueta validadas; los roles mixtos y las ocupaciones adyacentes son ambiguos.
-- Las ofertas fuera de la taxonomia pueden requerir enrutamiento manual; la taxonomia es una lista de partida, no un estandar oficial.
-- Los titulos largos se truncan en el encoder; las descripciones muy largas se muestrean en fragmentos y se marcan para revision, con posible perdida de matices.
-- Riesgo de sesgo heredado del encoder preentrenado y de los textos de referencia redactados manualmente, que pueden favorecer determinadas formulaciones de titulos.
-- En el procesamiento por lotes, un CSV estructuralmente malformado aborta la ejecucion y la salida ya escrita queda parcial y debe descartarse; el CLI no sobrescribe ficheros existentes.
-- Licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantias ni soporte; conviene validar con una muestra anotada antes de usarlo en produccion.
+- Solo soporta ingles; las vacantes en otros idiomas no estan cubiertas y probablemente produzcan predicciones poco fiables o abtencion.
+- El desequilibrio de clases es acusado (de 26 a 1.374 ejemplos de entrenamiento), lo que puede penalizar categorias minoritarias como `administrative-office`, `retail-ecommerce` o `real-estate`.
+- Las etiquetas no son verdad de referencia auditada por humanos; el propio autor lo advierte, y la auditoria de 35 registros la realizo un asistente, no un anotador humano independiente.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de clasificacion erronea con alta confianza en ofertas con titulos genericos o descripciones atipicas; el mecanismo `needs_review` mitiga parcialmente este riesgo.
+- La abtencion devuelve `category: null`, lo que obliga a los consumidores a gestionar explicitamente ese caso en produccion.
+- Las diferencias numericas dependientes del lote en el encoder cuantizado pueden producir resultados ligeramente distintos entre inferencia individual y por lotes; el autor registra por separado la evaluacion con caracteristicas en cache.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo depende del encoder base all-MiniLM-L6-v2, tambien Apache 2.0; conviene verificar los terminos de cualquier dato de entrenamiento subyacente antes de un despliegue comercial.
+- La fecha de creacion del repositorio (2026) y el reducido numero de descargas (54) y likes (0) indican un modelo muy reciente y con poca validacion externa por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jobicy/job-category-classifier
+- Portal Jobicy: https://jobicy.com
+- API de empleo remoto y MCP: https://jobicy.com/jobs-rss-feed
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Informe de entrenamiento: training/training_report.json (en el repositorio del modelo)
+- Cobertura de etiquetas: training/coverage.json (en el repositorio del modelo)
+- Reglas de mapeo de categorias: CATEGORY_MAPPING.md (en el repositorio del modelo)
+- Guia de inicio rapido: QUICKSTART.md (en el repositorio del modelo)

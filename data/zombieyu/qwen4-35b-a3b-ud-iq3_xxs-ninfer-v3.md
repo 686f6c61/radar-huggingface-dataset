@@ -2,100 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-UD-IQ3_XXS-ninfer-v3 es una conversión de formato del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con 35 mil millones de parámetros totales y 3 mil millones activos por token, originalmente publicado por el equipo Qwen y distribuido en formato GGUF por Unsloth. El autor ZombieYU ha convertido la cuantización IQ3_XXS al formato propietario Ninfer v3, un contenedor optimizado para el motor de inferencia Ninfer que incluye el codificador visual y soporte para decodificación especulativa mediante MTP (multi-token prediction).
+Qwen4-35B-A3B-UD-IQ3_XXS-ninfer-v3 es una conversion de formato del modelo Qwen4-35B-A3B, una variante de la familia Qwen 4 con arquitectura Mixture of Experts (MoE) de 35 mil millones de parametros totales y aproximadamente 3 mil millones de parametros activos por token (de ahi el sufijo A3B). El autor de esta conversion es el usuario ZombieYU, que parte del repositorio GGUF publicado por Unsloth y lo transforma al formato propietario Ninfer v3, un contenedor optimizado para el motor de inferencia ninfer.
 
-El modelo resuelve el problema de desplegar un modelo multimodal de gran contexto en hardware de consumo: con la cuantización IQ3_XXS el repositorio ocupa 29,6 GB, lo que permite ejecutarlo en una única GPU RTX 3090 manteniendo una ventana de contexto de 262.144 tokens. La relevancia de esta ficha radica en que documenta un artefacto de nicho (formato Ninfer, no compatible con llama.cpp, vLLM ni Ollama) que ejemplifica las prácticas de conversión y cuantización agresiva de la comunidad.
+La relevancia de esta ficha radica en que ilustra el ecosistema de conversiones de terceros que rodea a los modelos abiertos: el modelo original no se distribuye aqui, sino una reempaquetado que incluye el codigo del modelo de vision y soporte para decodificacion especulativa MTP (multi-token prediction). El repositorio ocupa 29,6 GB en cuantizacion IQ3_XXS, lo que permite ejecutar un modelo multimodal de 35B en una unica GPU de consumo como la RTX 3090.
 
-La licencia declarada es Apache 2.0, heredada del modelo base, y la pipeline es image-text-to-text, lo que confirma capacidades de visión. No se dispone de información sobre los idiomas soportados ni de resultados de benchmarks publicados por el autor de esta conversión.
+La licencia declarada es Apache 2.0, heredada del modelo base, y el pipeline es image-text-to-text, lo que confirma capacidades multimodales. No obstante, el dato de idiomas no esta disponible y el modelo base Qwen4-35B-A3B no aparece documentado en la informacion proporcionada, por lo que muchas especificaciones se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal con codificador visual y MTP |
-| Parametros totales | 35 mil millones (35B) |
-| Parametros activos | 3 mil millones (3B) por token |
+| Arquitectura | Mixture of Experts (MoE) transformer, segun el sufijo A3B del modelo base |
+| Parametros totales | 35 mil millones (aproximado, segun nombre del modelo) |
+| Parametros activos | aproximadamente 3 mil millones (segun sufijo A3B) |
 | Longitud de contexto | 262.144 tokens (configurado en la prueba del autor) |
-| Tipos de cuantizacion | IQ3_XXS (formato GGUF de origen, convertido a Ninfer v3) |
+| Tipos de cuantizacion | IQ3_XXS (unica incluida en este repo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Ninfer v3 (.ninfer), con tabla n-gram separada para decodificación especulativa |
+| Formato de pesos | Ninfer v3 (conversion desde GGUF IQ3_XXS) |
 | Tamano del repositorio | 29,6 GB |
-| Tipo de KV cache | rk4v4-e8 (cuantización de KV cache en 4 bits) |
+| Soporte multimodal | si (vision incluida en la conversion) |
+| Decodificacion especulativa | si (MTP, con draft de 3 tokens) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos por token, lo que sitúa al modelo en la categoría de MoE disperso de gran eficiencia computacional: solo una fracción de los parámetros se activa en cada paso de inferencia, reduciendo el coste de cómputo frente a un modelo denso equivalente. El modelo base incluye un codificador visual (pipeline image-text-to-text), lo que lo convierte en un modelo multimodal capaz de procesar imágenes además de texto.
+El modelo subyacente es Qwen4-35B-A3B, un transformer con capas de mezcla de expertos en el que solo se activan unos 3 mil millones de parametros por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano total. Esta ficha no dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden al modelo original Qwen4-35B-A3B y no se han proporcionado.
 
-El artefacto documentado aquí no es un modelo entrenado desde cero, sino una conversión de formato: el autor tomó la cuantización IQ3_XXS del GGUF de Unsloth y la reempaquetó en el contenedor Ninfer v3, añadiendo el codificador visual y soporte para MTP (multi-token prediction). La decodificación especulativa se implementa mediante una tabla n-gram separada (`ngram-table`) y un borrador de 3 tokens (`--draft-tokens 3`), técnica que acelera la generación al proponer varios tokens candidatos por paso y verificarlos en paralelo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que la model card no los detalla.
+La innovacion tecnica destacable de esta publicacion concreta no esta en el entrenamiento sino en el reempaquetado: la conversion a Ninfer v3 integra el codigo del modelo de vision y soporte para MTP (multi-token prediction), una forma de decodificacion especulativa que usa un cabezal auxiliar para proponer varios tokens por paso y validarlos en paralelo. El autor reporta el uso de una tabla n-grama auxiliar (`ngram-table`) y un parametro `--draft-tokens 3`, coherente con esa estrategia. El motor ninfer permite ademas tipos de KV cache personalizados (`rk4v4-e8`) y capacidad de KV configurable de forma independiente al contexto maximo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventana de contexto de hasta 262.144 tokens.
-- Procesamiento de imágenes (image-text-to-text): el codificador visual está incluido en el paquete Ninfer v3.
-- Decodificación especulativa mediante MTP con borrador de 3 tokens, que acelera la generación.
-- Cuantización de KV cache en 4 bits (rk4v4-e8) para reducir el consumo de memoria durante la inferencia.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking: la model card no menciona etiquetas think ni modo de razonamiento explícito.
+- Generacion de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con el codigo de vision incluido en la conversion.
+- Decodificacion especulativa mediante MTP, con borrador de 3 tokens por paso.
+- Soporte de contexto largo: hasta 262.144 tokens configurados en la prueba del autor.
+- Concurrencia de peticiones limitada a 2 en la configuracion de referencia (`--max-concurrency 2`).
+- Capacidades de tool calling, agentes o modo thinking: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- **Análisis de documentos largos con imágenes**: gracias a su contexto de 262.144 tokens y su codificador visual, el modelo puede procesar informes extensos con gráficos, tablas o diagramas en una sola pasada, útil para auditoría documental o extracción de datos de PDFs escaneados.
-- **Atención al cliente multimodal**: el modelo puede gestionar conversaciones multi-turno donde el usuario adjunta capturas de pantalla o fotos de productos, manteniendo el hilo gracias a su ventana de contexto amplia.
-- **Asistente de código en local**: con 35B parámetros totales y solo 3B activos, la inferencia es viable en una RTX 3090, permitiendo desplegar un asistente de programación en estación de trabajo sin depender de la nube.
-- **Procesamiento de imágenes médicas o técnicas (revisión asistida)**: el codificador visual permite describir y clasificar imágenes técnicas; adecuado para preetiquetado en pipelines de revisión humana, nunca como sustituto del diagnóstico profesional.
-- **Generación de resúmenes de reuniones con capturas**: combinando transcripciones largas y capturas de pizarra, el modelo puede producir actas estructuradas en una sola llamada gracias al contexto de 262K tokens.
-- **Investigación y experimentación con formatos de cuantización**: el artefacto sirve como caso de estudio para quienes evalúan el impacto de IQ3_XXS y la decodificación especulativa MTP en calidad y velocidad, comparándolo con el GGUF original de Unsloth.
-- **Prototipado de agentes con herramientas**: si el modelo base soporta function calling (no confirmado en esta ficha), podría integrarse en flujos de automatización con llamadas a APIs; conviene verificarlo antes de producción.
+- Analisis de documentos extensos con imagenes intercaladas: con 262.144 tokens de contexto, el modelo puede ingerir informes, contratos o manuales completos junto con sus figuras y responder preguntas sobre ellos en una sola pasada.
+- Asistencia sobre capturas de pantalla y diagramas tecnicos: al ser image-text-to-text, permite describir, resumir o extraer datos de imagenes de interfaz, planos o graficos en flujos de soporte tecnico.
+- Inferencia local en estacion de trabajo con una sola GPU: la cuantizacion IQ3_XXS en 29,6 GB cabe en una RTX 3090 de 24 GB solo con offloading parcial de capas, o en GPUs de 32-48 GB sin offloading, lo que habilita prototipado privado sin depender de la nube.
+- Servicio de chat de baja concurrencia: la configuracion de referencia admite `--max-concurrency 2`, adecuada para equipos pequenos o entornos de evaluacion interna donde prima la latencia sobre el throughput agregado.
+- Procesamiento por lotes de contenido multimodal: combinando prefill rapido (3,7k tokens/s reportados) con decodificacion a unos 190 tokens/s, resulta viable clasificar o resumir lotes de pares imagen-texto.
+- Investigacion en decodificacion especulativa: al exponer MTP con tabla n-grama y draft de 3 tokens, sirve como banco de pruebas para medir el impacto de la decodificacion especulativa en modelos MoE multimodales.
+- Evaluacion de formatos de cuantizacion: util para comparar la calidad de IQ3_XXS frente a otros niveles GGUF del mismo modelo base en tareas de vision y texto.
 
 ## Benchmarks y rendimiento
 
-El autor reporta únicamente métricas de inferencia en su equipo de prueba (Windows 10, RTX 3090, contexto de 262.144 tokens):
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta metricas de inferencia en su equipo:
 
 | Metrica | Valor reportado |
 |---|---|
-| Prefill | ~3.700 tokens/s |
-| Decodificacion | ~90 tokens/s |
-| Contexto probado | 262.144 tokens |
+| Hardware de prueba | RTX 3090 |
+| Sistema operativo | Windows 10 |
+| Contexto configurado | 262.144 tokens |
+| Velocidad de prefill | aproximadamente 3.700 tokens/s |
+| Velocidad de decodificacion | aproximadamente 190 tokens/s |
 | Concurrencia maxima | 2 |
-| GPU | RTX 3090 |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. No se inventan cifras.
+| Draft tokens (MTP) | 3 |
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el repositorio ocupa 29,6 GB en disco; con cuantización IQ3_XXS y KV cache en 4 bits, el modelo cabe en una GPU de 24 GB (RTX 3090) según la prueba del autor, aunque el margen es ajustado y depende de la longitud de contexto efectiva.
-- **GPU recomendadas**: RTX 3090 (validada por el autor), RTX 4090 (24 GB, mayor ancho de banda), A100 40/80 GB y H100 para despliegues con concurrencia alta o contexto completo.
-- **Consumer GPU**: sí, en RTX 3090 y RTX 4090; en GPUs de 16 GB o menos no cabría sin offloading a RAM/CPU, lo que degradaría gravemente el throughput.
-- **Opciones de despliegue**: exclusivamente el motor Ninfer (`ninfer-serve`), distribuido en el repositorio [Ninfer-all](https://github.com/iamwavecut/ninfer-all). No es compatible con llama.cpp, vLLM, TGI ni Ollama, ya que el formato .ninfer es propietario.
-- **Latencia y throughput**: ~3.700 tokens/s de prefill y ~90 tokens/s de decodificación en RTX 3090 con contexto de 262K y decodificación especulativa MTP activada.
-- **Comando de inferencia**: `ninfer-serve models/Qwen4-35B-A3B-UD-IQ3_XXS-ninfer-v3.ninfer --ngram-table models/Qwen4-35B-A3B-ngram-table-IQ3_XXS-ninfer-v3.ninfer --host 0.0.0.0 --port 1234 --model-id Qwen4 --max-concurrency 2 --max-context 262144 --kv-capacity 262144 --kv-dtype rk4v4-e8 --spec mtp --draft-tokens 3 --vision`
+- VRAM estimada: el repositorio pesa 29,6 GB en IQ3_XXS; la inferencia requiere al menos esa cifra mas la KV cache, que con 262.144 tokens y tipo `rk4v4-e8` puede anadir varios GB adicionales.
+- GPU recomendadas: RTX 3090 (24 GB) con offloading parcial, como en la prueba del autor; sin offloading conviene una GPU de 32-48 GB (A6000, L40S, A100 40 GB).
+- Cabe en GPU de consumo: si, en RTX 3090 y modelos con 24 GB o mas, a costa de descargar parte de las capas a RAM del sistema.
+- Opciones de despliegue: el motor propietario ninfer (a traves de Ninfer-all); no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: aproximadamente 190 tokens/s de decodificacion y 3,7k tokens/s de prefill en RTX 3090 con contexto completo, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Despliegue |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-UD-IQ3_XXS-ninfer-v3 | 35B | 3B | 262.144 | Ninfer v3 | Apache 2.0 | Ninfer |
-| unsloth/Qwen4-35B-A3B-GGUF (base) | 35B | 3B | no disponible | GGUF | Apache 2.0 | llama.cpp, Ollama, etc. |
-| Modelos MoE densos de ~30-40B (referencia generica) | ~30-40B | todos | variable | safetensors/GGUF | variable | variable |
-
-La comparación directa más relevante es con el GGUF original de Unsloth, del que este artefacto deriva: misma arquitectura y parámetros, pero distinto contenedor y motor de inferencia. El formato Ninfer ofrece decodificación especulativa MTP integrada y cuantización de KV cache en 4 bits, mientras que el GGUF es compatible con el ecosistema estándar (llama.cpp, Ollama). No se dispone de datos de benchmarks para comparar calidad entre ambos.
+No disponible. La informacion proporcionada no incluye datos de benchmarks ni especificaciones de modelos alternativos que permitan una comparacion rigurosa. Como referencia cualitativa, el propio modelo base `unsloth/Qwen4-35B-A3B-GGUF` seria el punto de comparacion natural, pero no se dispone de sus resultados.
 
 ## Limitaciones y advertencias
 
-- **Formato propietario**: el archivo .ninfer solo funciona con el motor Ninfer; no es portable a llama.cpp, vLLM, TGI ni Ollama, lo que limita su integración en infraestructuras estándar.
-- **Cuantización agresiva**: IQ3_XXS es una cuantización de 3 bits con pérdida de calidad respecto al modelo en precisión completa; puede degradar el razonamiento complejo y la fidelidad en tareas de código o matemáticas.
-- **Riesgo de alucinación**: inherente a los modelos generativos, especialmente con cuantización de baja precisión y contextos muy largos donde la atención se diluye.
-- **Idiomas no documentados**: se desconoce qué idiomas soporta con calidad; no se debe asumir cobertura multilingüe sin verificación.
-- **Repositorio sin tracción**: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria y mayor riesgo de artefactos defectuosos.
-- **Hardware ajustado**: la prueba se realizó en RTX 3090 con contexto máximo; en GPUs con menos VRAM o con concurrencia superior a 2 el rendimiento puede degradarse o fallar.
-- **Licencia Apache 2.0**: permite uso comercial, pero conviene verificar que el modelo base Qwen4 y la conversión respeten las condiciones de atribución del autor original.
-- **Sin benchmarks de calidad**: no hay evidencia publicada de rendimiento en tareas estándar, por lo que no se recomienda para producción sin evaluación propia.
+- La cuantizacion IQ3_XXS es agresiva (aproximadamente 3 bits por peso); puede degradar la calidad frente a Q4_K_M o Q5_K_M, especialmente en tareas de vision y matematicas.
+- El formato Ninfer v3 es propietario del motor ninfer; no es portable a llama.cpp, Ollama, vLLM ni TGI, lo que limita la integracion en stacks existentes.
+- La licencia Apache 2.0 se hereda del modelo base, pero conviene verificar que el modelo original Qwen4-35B-A3B la mantenga, ya que algunos modelos Qwen usan licencias propias.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni idiomas soportados; se desconoce el comportamiento fuera del ingles.
+- La prueba reportada usa Windows 10 y una unica GPU; el rendimiento en Linux o en configuraciones multi-GPU no esta documentado.
+- El repositorio tiene muy poca traccion (727 descargas, 1 like) y fue actualizado el mismo dia de su creacion, por lo que su mantenimiento futuro no esta garantizado.
+- El autor no publica evaluaciones de calidad; la unica evidencia de funcionamiento es la prueba de inferencia descrita en la model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ZombieYU/Qwen4-35B-A3B-UD-IQ3_XXS-ninfer-v3
+- Repositorio en Hugging Face: https://huggingface.co/ZombieYU/Qwen4-35B-A3B-UD-IQ3_XXS-ninfer-v3
 - Modelo base GGUF: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Motor de inferencia Ninfer: https://github.com/iamwavecut/ninfer-all
+- Motor de inferencia Ninfer-all: https://github.com/iamwavecut/ninfer-all

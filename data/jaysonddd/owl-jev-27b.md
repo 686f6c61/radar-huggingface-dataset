@@ -2,97 +2,94 @@
 
 ## Resumen
 
-Owl-Jev es un modelo de decisión de 27B parámetros (26.085.330.160 pesos reales según los safetensors del repositorio) publicado por el usuario Jaysonddd en Hugging Face. No es un modelo generativo al uso: en lugar de producir texto libre, recibe un "estado" (una situación descrita en lenguaje natural o una imagen) junto con preguntas tipadas y devuelve probabilidades sobre opciones predefinidas. Admite tres modos de pregunta: *Choice* (selección entre opciones suministradas), *Noul* (estimación de veracidad de una afirmación) y *Score* (asignación de probabilidad a niveles ordenados).
+Owl-Jev es un modelo de decisión de 27B parámetros (26.085.330.160 parámetros reales según los pesos en safetensors) publicado por el usuario Jaysonddd en Hugging Face. A diferencia de un modelo generativo convencional, Owl-Jev no produce texto libre: lee un estado (texto o imágenes) y responde preguntas tipadas devolviendo probabilidades. Admite tres modos de consulta: Choice (selección entre opciones suministradas), Noul (estimación de veracidad de una afirmación) y Score (asignación de probabilidades a niveles ordenados).
 
-El modelo es multimodal: procesa texto e imágenes, y para estas últimas combina la imagen original con su transcripción OCR mediante PP-OCRv5. La etiqueta `qwen3_5` en los metadatos sugiere que la arquitectura base deriva de la familia Qwen 3.5, aunque la model card no detalla la arquitectura interna ni el proceso de entrenamiento. El repositorio ocupa 52,2 GB e incluye pesos en safetensors, además de formatos ONNX y compatibilidad con PyTorch.
+El modelo se etiqueta como multimodal y de OCR, e integra PP-OCRv5 como procesador de visión, con un mínimo de 589.824 píxeles por imagen. Cuando el texto combinado de todas las imágenes supera los 200 caracteres, las peticiones de visión incluyen la transcripción completa de PP-OCRv5. La arquitectura declarada es qwen3_5, lo que sugiere una base derivada de la familia Qwen 3.5, aunque el autor no detalla la composición exacta.
 
-La relevancia de este modelo es acotada pero específica: cubre el nicho de los modelos de decisión estructurada (clasificación probabilística con opciones declaradas por el usuario), un patrón útil para sistemas de enrutamiento, validación y agentes que necesitan salidas acotadas y calibradas en lugar de generación abierta. La información pública disponible es muy limitada: cero descargas, cero likes, sin licencia declarada y sin idiomas especificados.
+Es relevante ahora porque propone un paradigma distinto al del chat generativo: un motor de decisión probabilístico con interfaz tipada, pensado para integrarse en pipelines donde se necesita una salida estructurada y calibrada (clasificación, verificación de hechos, puntuación de niveles) en lugar de texto. El modelo incluye un índice público propio, el Public Decision Index 0.3, con paneles de visión (80,38) y texto (68,22).
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiqueta `qwen3_5`; sin detalles en la model card) |
-| Parámetros totales | 26.085.330.160 (≈26,1B) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el repo incluye safetensors y ONNX; no se documentan cuantizaciones) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors, ONNX, PyTorch |
-| Modalidad | Texto e imagen (con OCR vía PP-OCRv5) |
-| Modos de decisión | Choice, Noul, Score |
+| Arquitectura | qwen3_5 (según tags); transformer multimodal con procesador de visión PP-OCRv5 |
+| Parámetros totales | 26.085.330.160 (26,09B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors, pytorch, onnx |
+| Tamaño del repositorio | 52,2 GB |
+| Descargas | 55 |
+| Fecha de creación | 2026-11-24 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna. La etiqueta `qwen3_5` apunta a una base de la familia Qwen 3.5, y el tamaño de 26,1B parámetros es coherente con un transformer denso de esa escala, pero no hay confirmación oficial ni detalles sobre número de capas, dimensiones ocultas, tipo de atención o si emplea mezcla de expertos. Tampoco se especifica la longitud de contexto.
+La información disponible no detalla la arquitectura interna más allá de la etiqueta qwen3_5 y la naturaleza multimodal del modelo. Se trata de un modelo de decisión con un procesador de visión basado en PP-OCRv5, que aplica un mínimo de 589.824 píxeles por imagen y genera transcripciones OCR completas cuando el texto combinado de todas las imágenes supera los 200 caracteres. El modelo expone una API de motor (TextEngine) con estados y preguntas tipadas, lo que indica una capa de inferencia específica sobre los pesos base.
 
-En el plano del entrenamiento no se publica nada: ni volumen de tokens, ni composición del dataset, ni si hubo ajuste por instrucciones, RLHF o DPO. Lo único documentado es el pipeline de inferencia multimodal: para entradas con imagen, el modelo consume tanto la imagen original como su transcripción OCR generada con PP-OCRv5, de modo que la decisión se toma sobre ambas señales. El autor menciona un "Public Decision Index 0.3" como métrica propia de evaluación, sin explicar su metodología de cálculo más allá de los dos paneles publicados.
+No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. El autor publica un índice propio de evaluación (Public Decision Index 0.3) en lugar de benchmarks estándar, con paneles separados para visión y texto.
 
 ## Capacidades
 
-- Decisión por elección (*Choice*): selecciona entre opciones suministradas por el usuario y devuelve probabilidades por opción.
-- Verificación de afirmaciones (*Noul*): estima si un enunciado es verdadero en el contexto del estado proporcionado.
-- Puntuación ordinal (*Score*): asigna probabilidades a niveles ordenados definidos por el usuario.
-- Procesamiento de texto: interpreta estados descritos en lenguaje natural y responde preguntas tipadas sobre ellos.
-- Procesamiento de imágenes con OCR: combina la imagen original con su transcripción PP-OCRv5 para tomar decisiones sobre documentos o capturas.
-- Salida estructurada y probabilística: el resultado es un diccionario de probabilidades, apto para integrarse en pipelines que necesitan umbrales o calibración.
-- Servidor HTTP local: la documentación de inferencia incluye un servidor HTTP para exponer el modelo.
-- No se documenta soporte de tool calling, agentes multi-paso, modo thinking, audio ni generación de texto libre.
+- Decisión tipada sobre texto e imágenes: modos Choice, Noul y Score con salidas probabilísticas.
+- Procesamiento de imágenes con OCR mediante PP-OCRv5, con transcripción completa cuando el texto combinado supera 200 caracteres.
+- Estimación de veracidad de afirmaciones (modo Noul).
+- Asignación de probabilidades a niveles ordenados (modo Score).
+- Selección entre opciones suministradas (modo Choice).
+- Interfaz de motor con soporte para GPU (device="cuda:0" en el ejemplo de uso).
+- Servidor HTTP local incluido según la documentación de inferencia.
+- Reproducción del Decision Index documentada en inference/README.md.
+- No se documenta soporte de tool calling, agentes multi-paso ni capacidades multilingües explícitas.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de una incidencia, usar *Choice* para clasificarla entre categorías predefinidas y obtener probabilidades que permitan derivar a un humano cuando la confianza sea baja.
-- Validación de datos extraídos por OCR: con *Noul*, comprobar si un campo transcrito de una factura o formulario es coherente con el resto del documento, usando la imagen y su transcripción como estado.
-- Moderación y verificación de afirmaciones: evaluar con *Noul* si una frase de un usuario es consistente con un contexto documental aportado, como paso previo a una respuesta generativa.
-- Puntuación de calidad ordinal: con *Score*, asignar niveles (por ejemplo, baja/media/alta) a reseñas, leads o incidencias, obteniendo distribuciones de probabilidad en lugar de una etiqueta dura.
-- Extracción estructurada de documentos escaneados: combinar la imagen y el texto OCR para decidir la categoría de un documento (contrato, recibo, identificación) antes de pasarlo a un pipeline de extracción.
-- Control de calidad en pipelines de agentes: usar el modelo como verificador de decisión entre pasos, preguntando si una acción propuesta es correcta dado el estado actual, con umbral de probabilidad configurable.
-- Triaje de imágenes en flujos documentales: clasificar capturas o escaneos según criterios definidos por el operador, aprovechando la doble entrada imagen + OCR.
+- Clasificación de documentos con OCR: el modelo puede recibir imágenes de facturas o formularios y responder preguntas Choice sobre campos concretos, aprovechando la transcripción PP-OCRv5 cuando el volumen de texto es alto.
+- Verificación de hechos en pipelines editoriales: el modo Noul permite estimar la veracidad de afirmaciones extraídas de borradores antes de su publicación, devolviendo una probabilidad en lugar de texto libre.
+- Triaje de tickets de soporte: con el modo Choice se puede mapear un estado textual (descripción del problema) a categorías predefinidas de incidencia, obteniendo una distribución de probabilidad sobre las opciones.
+- Puntuación de riesgo o severidad: el modo Score asigna probabilidades a niveles ordenados (por ejemplo, bajo/medio/alto), lo que encaja en sistemas de scoring que requieren una salida calibrada y no una etiqueta dura.
+- Extracción estructurada de imágenes escaneadas: combinando visión y OCR, el modelo puede responder preguntas tipadas sobre el contenido de documentos digitalizados sin necesidad de un pipeline OCR separado.
+- Automatización de decisiones en backoffice: el servidor HTTP local permite integrar el modelo como servicio interno que recibe estados y preguntas tipadas y devuelve probabilidades consumibles por otros sistemas.
+- Evaluación comparativa interna: el Public Decision Index 0.3 y su reproducción documentada permiten usar el modelo como referencia en pruebas de decisión sobre paneles de texto y visión.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los del "Public Decision Index 0.3" del propio autor, sin comparación con otros modelos ni detalle metodológico:
+El autor publica únicamente el Public Decision Index 0.3, un índice propio sin comparación con benchmarks estándar (MMLU, HumanEval, GSM8K, etc.):
 
-| Panel | Public Decision Index |
+| Panel | Public index |
 |---|---:|
-| Vision | 79,95 |
+| Vision | 80,38 |
 | Text | 68,22 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. No se deben inferir cifras comparativas a partir del índice propio.
+No se han publicado resultados de benchmarks estándar en la información disponible. No se dispone de comparaciones con modelos similares ni de cifras de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 26,1B parámetros, en FP16 se requieren aproximadamente 52 GB solo para pesos, más overhead de activaciones y KV cache; en BF16 el cálculo es equivalente. En cuantización de 8 bits, en torno a 26-30 GB; en 4 bits, en torno a 14-16 GB. Estas cifras son estimaciones por tamaño, no datos publicados por el autor.
-- GPU recomendadas: A100 80 GB o H100 para FP16 sin cuantizar; A100 40 GB o L40S para 8 bits; GPUs de 24 GB (RTX 4090, L4 no alcanza) solo con cuantización agresiva de 4 bits.
-- Cabe en GPU de consumo: previsiblemente solo con cuantización de 4 bits en tarjetas de 24 GB, y no hay cuantizaciones publicadas en el repositorio.
-- Opciones de despliegue: el autor documenta un runtime propio (`owl_jev.engine.TextEngine`) y un servidor HTTP local; el repo incluye ONNX, lo que permite inferencia con ONNX Runtime. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 26,09B parámetros, en FP16 se requieren aproximadamente 52 GB de VRAM solo para pesos, lo que excede cualquier GPU de consumo; en cuantizaciones de 8 bits rondaría los 26 GB y en 4 bits unos 13-14 GB, aunque el autor no documenta cuantizaciones soportadas.
+- GPU recomendadas: para FP16 se necesitarían A100 80GB, H100 o varias GPU; no se documenta soporte multi-GPU.
+- GPU de consumo: no cabe en FP16 en ninguna GPU de consumo actual; en 4 bits podría caber en una RTX 4090 (24 GB) o similar, pero no hay confirmación del autor.
+- Opciones de despliegue: el autor documenta un motor propio (owl_jev.engine.TextEngine) y un servidor HTTP local; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay modelos directamente comparables documentados en la información disponible: Owl-Jev es un modelo de decisión estructurada con interfaz propia (Choice/Noul/Score) y no se han publicado comparaciones con alternativas. Como referencia de escala, se puede situar frente a modelos densos de ~27B de propósito general, pero la comparación no sería homogénea por diferencia de tarea y de interfaz.
-
-| Modelo | Parámetros | Contexto | Tarea | Licencia |
-|---|---|---|---|---|
-| Owl-Jev 27B | ≈26,1B | No disponible | Decisión tipada multimodal | No disponible |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (modelos de decisión con salida probabilística y OCR integrado), y el índice propio del autor no es directamente comparable con benchmarks estándar de otros modelos.
 
 ## Limitaciones y advertencias
 
-- Información pública mínima: sin licencia, sin idiomas declarados, sin model card técnica y con cero descargas; no es un modelo validado por la comunidad.
-- Licencia no disponible: no se puede asumir uso comercial permitido; hay que contactar con el autor antes de cualquier despliegue en producción.
-- Métrica propia sin metodología: el "Public Decision Index 0.3" no es un benchmark estándar ni verificable de forma independiente.
-- Riesgo de alucinación en el modo *Noul*: al estimar veracidad de afirmaciones, puede producir probabilidades mal calibradas fuera de la distribución de entrenamiento (desconocida).
-- Dependencia del OCR: en entradas de imagen, la calidad de PP-OCRv5 condiciona la decisión; documentos con baja resolución o tipografías no latinas pueden degradar el resultado.
-- Idiomas no especificados: no hay garantía de comportamiento multilingüe ni de calidad en castellano.
-- Interfaz restringida: no genera texto libre ni soporta tool calling documentado; no es sustituible por un LLM conversacional.
-- Sin cuantizaciones publicadas: el despliegue en hardware de consumo requiere convertir los pesos por cuenta propia.
-- Fecha de creación futura en los metadatos (2026-11-24): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
+- Licencia no especificada: no se puede determinar si el uso comercial está permitido; es un riesgo grave para producción.
+- Idiomas soportados no documentados: no hay garantía de funcionamiento fuera del idioma o idiomas de entrenamiento.
+- Longitud de contexto no disponible: no se puede planificar el tamaño máximo de estado o pregunta.
+- Sin benchmarks estándar: el Public Decision Index 0.3 es un índice propio sin validación externa ni comparación con MMLU, HumanEval u otros.
+- Modelo con 55 descargas y 0 likes: ecosistema mínimo, sin validación comunitaria ni soporte conocido.
+- Riesgo de alucinación en el modo Noul: la estimación de veracidad es probabilística y puede estar mal calibrada; no debe usarse como única fuente de verificación.
+- Dependencia de PP-OCRv5: la calidad en visión está limitada por el OCR, con mínimo de 589.824 píxeles por imagen y posible pérdida de información en imágenes de baja resolución.
+- Sin documentación de cuantizaciones: el despliegue en hardware limitado no está garantizado.
+- Fecha de creación futura (2026-11-24) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de usarlo.
+- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para flujos agénticos sin trabajo adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jaysonddd/owl-jev-27b
-- Documentación de inferencia referenciada por el autor: `inference/README.md` dentro del repositorio (secciones Python, Server y Decision Index reproduction)
-- PP-OCRv5 (componente OCR citado): no se proporciona enlace en la información disponible
-- Paper, blog o demo adicionales: no disponibles
+- Hugging Face: https://huggingface.co/Jaysonddd/owl-jev-27b
+- Documentación de inferencia: inference/README.md dentro del repositorio (secciones Python, server y Decision Index reproduction)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

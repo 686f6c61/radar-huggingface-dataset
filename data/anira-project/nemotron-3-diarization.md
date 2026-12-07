@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Nemotron 3 Diarization es un modelo de diarización de hablantes (identificar quién habla y cuándo, hasta 8 hablantes) desarrollado originalmente por NVIDIA. Esta ficha concreta, publicada por el proyecto anira-project, no es el checkpoint original de NVIDIA sino un paquete de exportaciones optimizadas para inferencia en streaming: una versión ONNX cuantizada a 4 bits (espejo sin cambios del export de onnx-community), y exportaciones a ExecuTorch y Core ML generadas a partir del checkpoint de NVIDIA. El modelo se basa en una arquitectura Streaming Sortformer con caché de hablantes.
+Nemotron 3 Diarization es un modelo de diarización de hablantes (identificación de quién habla y cuándo) desarrollado originalmente por NVIDIA. Esta ficha concreta, publicada por el proyecto anira-project, redistribuye el checkpoint de NVIDIA en formatos optimizados para inferencia en streaming: una exportación ONNX cuantizada a 4 bits, además de exportaciones a ExecuTorch y Core ML pensadas para ejecución en dispositivo (incluidos Mac con chip de Apple). El modelo es el motor de hablantes de los modelos fundacionales de anira, orientados a transcripción de voz.
 
-El problema que resuelve es la diarización en tiempo real con latencia baja: el modelo procesa fragmentos de audio de 90 ms con 4 frames de look-ahead (modo de baja latencia), manteniendo un estado externo (caché de hablantes y FIFO) que el llamador realimenta en cada paso. Esto lo hace adecuado para integrarse en pipelines de transcripción con atribución de hablante, como el motor de voz de anira foundation models.
+La arquitectura subyacente es un Streaming Sortformer con caché de hablantes, capaz de etiquetar hasta 8 hablantes en flujo continuo. El procesamiento se realiza por fragmentos de audio de 90 ms, con un modo de baja latencia que puntúa 9 tramas del codificador y aplica 4 tramas de look-ahead. El estado de la conversación (caché de hablantes y cola FIFO) se mantiene fuera del modelo y el llamador debe realimentarlo en cada paso.
 
-La relevancia de esta publicación es práctica: ofrece artefactos listos para desplegar en CPU (XNNPACK), GPU y Neural Engine de Apple (Core ML) y runtime móvil (ExecuTorch), con verificación de paridad numérica frente a transformers y hashes SHA256 por fichero. El repositorio ocupa 1,3 GB y la licencia es OpenMDW-1.1.
+La relevancia de esta ficha reside en su enfoque de despliegue: ofrece alternativas ligeras y portables (ONNX q4, ExecuTorch, Core ML) frente al checkpoint original en transformers, con precisiones y latencias medidas. Está pensada para integrarse en pipelines de voz en tiempo real y en aplicaciones de dispositivo. El repositorio ocupa 1,3 GB y la licencia es OpenMDW-1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Streaming Sortformer (transformer con caché de hablantes y FIFO) |
+| Arquitectura | Streaming Sortformer con caché de hablantes (clasificación de tramas de audio) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de streaming: chunk de 90 ms, 9 frames de encoder puntuados + 4 de look-ahead; caché de 192 frames: 128 de caché + 64 de FIFO) |
-| Tipos de cuantizacion | 4 bits (ONNX q4); float32 en ExecuTorch y Core ML |
-| Idiomas soportados | no disponible (tarea independiente del idioma: diarización de hablantes) |
+| Longitud de contexto | caché de hablantes de 192 tramas (128 de caché + 64 de FIFO) |
+| Tipos de cuantizacion | 4 bits (ONNX q4); float32 (ExecuTorch y Core ML) |
+| Idiomas soportados | no disponible (modelo acústico independiente del idioma) |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | ONNX (q4), ExecuTorch (.pte), Core ML (.mlpackage) |
+| Formato de pesos | ONNX (model_q4.onnx + model_q4.onnx_data), ExecuTorch (.pte), Core ML (.mlpackage) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Streaming Sortformer, una variante de diarización diseñada para inferencia incremental. La entrada es un chunk de features mel de forma `[1, 104, 128]` (un chunk con 9 frames de encoder puntuados y 4 de look-ahead, 8 frames mel cada uno). El estado se mantiene fuera del grafo: una caché de hablantes y una FIFO de forma `[1, 192, 512]` (128 + 64 frames) que se realimentan en cada paso. La salida son logits por frame `[1, 1640, 8]` (hasta 8 hablantes), los embeddings del chunk `[1, 13, 512]` para la FIFO y un embedding de silencio `[512]`. La máscara de atención es int64 (int32 en Core ML); el padding frontal preserva las distancias rotatorias de los frames reales y se anula antes de la convolución de upsampling de 3 frames de la cabeza, de modo que un paso con padding equivale a uno sin él.
+El modelo es un Streaming Sortformer, una variante de arquitectura orientada a diarización en flujo continuo. Procesa la entrada en fragmentos de 90 ms compuestos por 8 tramas mel cada uno, con una entrada de `input_features [1,104,128]` (104 tramas del codificador, 128 dimensiones mel). En modo de baja latencia puntúa 9 tramas del codificador y aplica 4 tramas de look-ahead. La salida son logits de hablante por trama (`logits [1,1640,8]`), con hasta 8 hablantes simultáneos.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si hubo RLHF o DPO: la model card de esta publicación se centra en el proceso de exportación y validación, no en el entrenamiento. La innovación técnica destacable es la exportación como un único paso de streaming con formas fijas y estado externo, con paridad numérica verificada frente a transformers (desviación máxima de probabilidad de hablante entre 3,3e-6 y 3,9e-6 en float32, y 3,0e-2 en ONNX q4) sobre una grabación de 25 s con varias voces y 34 chunks.
+El estado conversacional se gestiona fuera del modelo: el llamador mantiene una caché de hablantes y una cola FIFO (`cached_embeds [1,192,512]`, 128 + 64 tramas) que se realimentan en cada paso. El padding se coloca al principio para preservar las distancias rotatorias de las tramas reales y se anula antes de la convolución de sobremuestreo de 3 tramas de la cabeza, de modo que un paso con padding equivale a uno sin él. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Diarización de hablantes en streaming: etiqueta qué hablante habla en cada frame, con soporte de hasta 8 hablantes.
+- Diarización de hablantes en streaming: etiqueta quién habla y cuándo, con soporte de hasta 8 hablantes.
 - Detección de actividad de voz (pipeline declarado: voice-activity-detection).
-- Inferencia incremental de baja latencia: chunks de 90 ms con 4 frames de look-ahead.
-- Estado persistente externo: el llamador mantiene la caché de hablantes y la FIFO y las realimenta en cada paso.
-- Ejecución multiplataforma: CPU (XNNPACK), GPU y Neural Engine de Apple (Core ML), runtime ExecuTorch.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; es un modelo especializado de audio.
-- Capacidades multilingües: no disponibles; la tarea de diarización es intrínsecamente independiente del idioma, pero no se documenta cobertura lingüística.
+- Inferencia de baja latencia por fragmentos de 90 ms con 4 tramas de look-ahead.
+- Ejecución en dispositivo mediante exportaciones a ExecuTorch (CPU/XNNPACK y Core ML) y Core ML nativo.
+- Gestión de estado externa: caché de hablantes y FIFO realimentadas por el llamador.
+- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling ni agentes; es un modelo acústico especializado.
 
 ## Casos de uso
 
-- Transcripción con atribución de hablante: integrar el modelo como motor de diarización junto a un ASR para etiquetar cada segmento transcrito con su hablante, usando el modo de baja latencia de 90 ms por chunk.
-- Reuniones y actas automáticas: procesar audio de reuniones de varios participantes (hasta 8) y generar actas con turnos de palabra atribuidos, manteniendo la caché de hablantes entre chunks.
-- Atención al cliente con análisis de agente y cliente: separar las voces en grabaciones de llamadas para medir tiempos de habla, solapamientos y calidad de la interacción.
-- Subtitulado en directo: diarización en streaming con latencia baja para etiquetar hablantes en subtítulos en tiempo real.
-- Aplicaciones móviles y de escritorio en Apple: desplegar el `.mlpackage` o el `.pte` de Core ML para diarización local en macOS/iOS con 14 ms por chunk en un Mac de la serie M.
-- Investigación en lingüística de corpus: segmentar y etiquetar hablantes en grandes colecciones de audio antes de análisis posteriores, con artefactos ONNX ejecutables en CPU.
-- Pipelines de transcripción de anira: usar el modelo como motor de voz dentro de anira foundation models, con el runtime ExecuTorch que anira distribuye (anira-project/backends v2.4.0).
+- Transcripción con etiquetado de hablantes: combinado con un motor de reconocimiento de voz, permite atribuir cada segmento transcrito a un hablante concreto en reuniones y entrevistas, gracias a la salida de logits por trama y a la caché de hablantes.
+- Reuniones y actas automáticas: el modelo separa las intervenciones de hasta 8 participantes en flujo continuo, lo que facilita la generación de actas con atribución por persona.
+- Atención al cliente y centros de llamadas: la diarización en streaming permite distinguir agente y cliente en tiempo real y calcular métricas de turnos de palabra y tiempos de respuesta.
+- Aplicaciones móviles y de escritorio en dispositivo: las exportaciones a Core ML y ExecuTorch permiten ejecutar la diarización localmente en Mac, iOS y dispositivos compatibles sin enviar audio a la nube.
+- Análisis de podcasts y medios: segmentación automática de voces para indexación, búsqueda por hablante y edición posterior.
+- Investigación en lingüística y ciencias sociales: etiquetado sistemático de corpus de audio con múltiples hablantes para análisis de interacción y turnos de palabra.
+- Sistemas de subtitulado en directo: la baja latencia por fragmentos de 90 ms y el look-ahead de 4 tramas permiten etiquetar hablantes con retardo acotado en emisiones en vivo.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de inferencia publicado en la model card (grabación de 25 s con varias voces, 34 chunks, cada formato con su propia caché realimentada, comparado con el forward en streaming de transformers):
+La model card proporciona medidas de latencia y desviación respecto a transformers sobre una grabación de 25 s con varias voces (34 fragmentos), realimentando la caché de hablantes de cada formato:
 
-| Formato | Precisión | Por chunk de 90 ms (Mac serie M) | Desviación máxima de probabilidad de hablante frente a transformers |
+| Formato | Precision | Por fragmento de 90 ms (Mac serie M) | Desviacion maxima de probabilidad de hablante respecto a transformers |
 |---|---|---|---|
 | ExecuTorch, CPU (XNNPACK) | float32 | 226 ms | 3,3e-6 |
 | ExecuTorch, Core ML | float32 | 14 ms | 3,5e-6 |
 | Core ML ML program (macOS 13, iOS 16) | float32 | 14 ms | 3,9e-6 |
-| ONNX Runtime (q4 de este repositorio) | 4 bits | 190 ms | 3,0e-2 |
+| ONNX Runtime (q4 de este repositorio) | pesos de 4 bits | 190 ms | 3,0e-2 |
 
-No se han publicado resultados de benchmarks de calidad de diarización (DER, tasa de error de diarización) ni comparativas con otros modelos en la información disponible.
+Según la model card, en CPU una caché de 192 tramas es más lenta que el tiempo real con todos los formatos medidos; Core ML se ejecuta en GPU y Neural Engine. No se han publicado resultados de benchmarks estándar de diarización (por ejemplo, DER) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Los artefactos float32 ocupan en torno a 397-399 MB (ExecuTorch y Core ML) y el ONNX q4 en torno a 83 MB (datos) más 360 KB (grafo).
-- GPU recomendadas: no se especifican. Core ML aprovecha GPU y Neural Engine de Apple; el resto de formatos se validaron en CPU.
-- Cabe en GPU de consumo: sí, por tamaño de artefacto (menos de 400 MB en float32), aunque no se documentan requisitos de memoria de trabajo en GPU.
-- Opciones de despliegue: ONNX Runtime, ExecuTorch (CPU con XNNPACK y Core ML), Core ML nativo; integración con el runtime de anira (anira-project/backends v2.4.0).
-- Latencia y throughput: 14 ms por chunk de 90 ms en Core ML (Mac serie M), 190 ms en ONNX q4 y 226 ms en ExecuTorch CPU. En CPU, una caché de 192 frames es más lenta que tiempo real con todos los formatos probados; Core ML ejecuta en GPU y Neural Engine.
+- VRAM estimada: el repositorio ocupa 1,3 GB; la exportación ONNX q4 pesa aproximadamente 83 MB (model_q4.onnx_data de 82.768.000 bytes más el grafo de 359.731 bytes). Las exportaciones ExecuTorch y Core ML rondan los 397-399 MB en float32.
+- GPU recomendadas: no se especifican modelos concretos; las medidas se realizaron en Mac con chip de la serie M (Core ML usa GPU y Neural Engine).
+- Cabe en GPU de consumo: sí, dado el reducido tamaño de los artefactos, aunque no se detallan requisitos mínimos por modelo de GPU.
+- Opciones de despliegue: ONNX Runtime (exportación q4), ExecuTorch 1.3.1 (CPU con XNNPACK y Core ML), Core ML nativo (.mlpackage), y el runtime de anira (anira-project/backends v2.4.0). También es posible usar el checkpoint original con transformers (`Nemotron3DiarizationForAudioFrameClassification`).
+- Latencia y throughput: 14 ms por fragmento de 90 ms con Core ML; 190 ms con ONNX Runtime q4; 226 ms con ExecuTorch CPU. En CPU, la caché de 192 tramas no alcanza el tiempo real según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto / ventana | Formatos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| anira-project/nemotron-3-diarization (esta ficha) | Streaming Sortformer | Chunk de 90 ms, caché de 192 frames | ONNX q4, ExecuTorch, Core ML | OpenMDW-1.1 | Hugging Face |
-| nvidia/Nemotron-3-Diarization | Streaming Sortformer | No disponible en la información | Checkpoint original (transformers) | OpenMDW-1.1 (según esta ficha) | Hugging Face |
-| onnx-community/Nemotron-3-Diarization-ONNX | Streaming Sortformer | No disponible en la información | ONNX | No disponible en la información | Hugging Face |
+No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de modelos alternativos de diarización (por ejemplo, variantes de pyannote o de NVIDIA NeMo) que permitan una comparación rigurosa. La comparación más directa disponible es con el checkpoint original de NVIDIA y con la exportación ONNX de onnx-community:
 
-No se dispone de datos de otros modelos de diarización comparables en la información proporcionada; la comparativa se limita a las variantes del mismo modelo base.
+| Modelo | Formato | Precision | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| anira-project/nemotron-3-diarization | ONNX q4, ExecuTorch, Core ML | 4 bits / float32 | OpenMDW-1.1 | Hugging Face |
+| nvidia/Nemotron-3-Diarization | checkpoint transformers | no disponible | OpenMDW-1.1 | Hugging Face |
+| onnx-community/Nemotron-3-Diarization-ONNX | ONNX | no disponible | OpenMDW-1.1 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí hay riesgo de asignación incorrecta de hablantes en audio con solapamientos, ruido o voces similares; no se publican métricas de error de diarización.
-- Límite de 8 hablantes simultáneos; no se documenta comportamiento con más.
-- En CPU, la caché de 192 frames es más lenta que tiempo real con todos los formatos probados; para streaming en tiempo real en CPU puede requerirse una caché menor o hardware con aceleración.
-- El estado (caché de hablantes y FIFO) debe gestionarse externamente; un manejo incorrecto del padding o de la máscara rompe la equivalencia con el modelo sin padding.
-- Restricciones de licencia: OpenMDW-1.1; deben conservarse los avisos de origen (model card de onnx-community incluida como `UPSTREAM_MODEL_CARD.md`). Verificar los términos de OpenMDW-1.1 para uso comercial antes de producción.
-- La cuantización q4 introduce una desviación mayor (3,0e-2) que los formatos float32 (en torno a 1e-6); evaluar el impacto en la precisión de la diarización antes de desplegarla.
-- Verificar el SHA256 de cada fichero al descargar y fijar una revisión concreta, como recomienda el autor.
+- Es un modelo especializado en diarización y actividad de voz; no genera texto ni responde a instrucciones.
+- El estado (caché de hablantes y FIFO) debe gestionarlo el llamador y realimentarse en cada paso; un uso incorrecto degrada la coherencia entre fragmentos.
+- La exportación ONNX q4 presenta una desviación máxima de probabilidad de 3,0e-2 respecto a transformers, muy superior a la de las exportaciones float32 (del orden de 1e-6).
+- En CPU, con caché de 192 tramas, el modelo es más lento que el tiempo real según las medidas de la model card; para streaming en tiempo real conviene Core ML o hardware con aceleración.
+- No se documentan sesgos conocidos, cobertura de idiomas ni límites de número de hablantes más allá de los 8 soportados.
+- La licencia OpenMDW-1.1 impone obligaciones de conservación de avisos de origen; debe revisarse antes de uso comercial.
+- El modelo base es de NVIDIA y las exportaciones derivan de un checkpoint concreto (`f667ed7`); conviene fijar la revisión y verificar los SHA256 indicados al descargar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anira-project/nemotron-3-diarization
-- Modelo base: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Export ONNX de origen: https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX
-- Repositorio anira: https://github.com/anira-project/anira
+- Modelo base de NVIDIA: https://huggingface.co/nvidia/Nemotron-3-Diarization
+- Exportación ONNX de referencia: https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX
+- Repositorio de exportaciones: https://github.com/anira-project/models/tree/main/models/nemotron-diarization/export
+- Proyecto anira: https://github.com/anira-project/anira
 - Licencia OpenMDW-1.1: https://github.com/OpenMDW/OpenMDW
+- Corpus LibriSpeech: https://www.openslr.org/12

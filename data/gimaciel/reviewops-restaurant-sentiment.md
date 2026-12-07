@@ -2,52 +2,60 @@
 
 ## Resumen
 
-ReviewOps Restaurant Sentiment es un clasificador binario de sentimiento en ingles obtenido mediante fine-tuning de `distilbert/distilbert-base-uncased` sobre frases etiquetadas de resenas de restaurantes. Lo publica el usuario gimaciel como componente de aprendizaje supervisado de su proyecto de portfolio ReviewOps AI, que lo empareja con un pipeline de recuperacion de informacion para operaciones de restaurante. Predice dos clases: negativa (0) y positiva (1).
+ReviewOps restaurant sentiment es un clasificador binario de sentimiento para resenas de restaurantes en ingles, obtenido mediante fine-tuning de `distilbert-base-uncased`. Lo desarrolla el usuario gimaciel como componente de aprendizaje supervisado de un proyecto de portafolio llamado ReviewOps AI, que lo combina con un pipeline separado de recuperacion de informacion orientado a operaciones de restaurante. El modelo resuelve una tarea acotada: asignar a una frase la etiqueta negativa (0) o positiva (1).
 
-El modelo es deliberadamente pequeno y acotado: DistilBERT con 66.955.010 parametros, entrenado sobre un subconjunto de solo 1.000 frases (996 utiles tras limpieza) del dataset UCI Sentiment Labelled Sentences, en su particion de resenas de Yelp. No es un modelo de proposito general ni un sistema listo para produccion: es un artefacto de experimentacion educativa con metricas reproducibles y un baseline clasico comparado.
+Arquitecturalmente es un transformer encoder de tipo DistilBERT, con 66.955.010 parametros totales y un limite de 192 tokens por muestra durante el entrenamiento. El ajuste se hizo sobre el subconjunto Yelp del dataset UCI Sentiment Labelled Sentences, con solo 996 registros utiles tras la limpieza y un split estratificado de 697/149/150. Es, por tanto, un modelo de laboratorio y no un sistema listo para produccion.
 
-Su relevancia es metodologica mas que de capacidad: documenta de forma explicita la procedencia de los datos, la semilla de particion, el hash SHA-256 del archivo fuente, el criterio de seleccion de checkpoint y las metricas de calibracion (Brier, ECE), ademas de declarar sin ambages que los resultados no se extrapolan a portugues, a pedidos de iFood ni a mensajes reales de atencion al cliente. Para un desarrollador que evalua rapidamente, sirve como ejemplo de ficha honesta y como pieza de bajo coste para prototipar clasificacion de sentimiento en dominio anglosajon de restauracion.
+Su relevancia es limitada y de caracter educativo: sirve como referencia de como estructurar un experimento de clasificacion con validacion retenida, metricas de calibracion (Brier, ECE) y comparacion contra una linea base clasica de TF-IDF con regresion logistica. No hay licencia declarada, lo que impide recomendar su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT-base) |
+| Arquitectura | Transformer encoder (DistilBERT, 6 capas, destilado de BERT-base) |
 | Parametros totales | 66.955.010 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens de posicion maxima del modelo base; el fine-tuning uso truncamiento a 192 tokens |
-| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas; al ser un encoder de ~67 M de parametros, es viable en fp32, fp16 e int8 con herramientas estandar) |
+| Longitud de contexto | 512 tokens del modelo base; 192 tokens usados en el fine-tuning |
+| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en fp32) |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 0,3 GB |
+| Pipeline | text-classification |
+| Etiquetas | 0 = negative, 1 = positive |
+| Descargas | 54 |
+| Fecha de creacion | 2026-11-19 |
 
 ## Arquitectura y entrenamiento
 
-La base es DistilBERT, un transformer encoder de 6 capas y 66,9 M de parametros obtenido por destilacion de BERT-base, con vocabulario uncased. Sobre esa base se anadio una cabeza de clasificacion binaria y se ajusto con objetivo de entropia cruzada. La configuracion reportada es de 3 epocas, batch size 8, learning rate 2e-5, longitud maxima de 192 tokens y semilla 42, seleccionando el checkpoint con mejor macro-F1 de validacion (registrado localmente como `checkpoint-176`). La perdida de entrenamiento registrada fue 0.268429.
+El modelo parte de `distilbert/distilbert-base-uncased`, un encoder transformer de 6 capas y 66 millones de parametros obtenido por destilacion de BERT-base, con tokenizador WordPiece en minusculas. Sobre esa base se anade una cabeza de clasificacion binaria y se ajusta con objetivo de entropia cruzada. La configuracion registrada es de 3 epocas, batch size 8, learning rate 2e-5, longitud maxima de 192 tokens y semilla 42, seleccionando el checkpoint por macro-F1 de validacion (checkpoint-176, perdida de entrenamiento registrada 0,268429).
 
-Los datos provienen del UCI Sentiment Labelled Sentences (dataset 331), subconjunto Yelp, con licencia CC BY 4.0 y atribucion a Kotzias et al., *From Group to Individual Labels using Deep Features* (KDD 2015). El subconjunto original tiene 1.000 frases balanceadas (500 por clase); tras eliminar textos inutilizables, duplicados exactos normalizados y grupos con etiquetas contradictorias quedaron 996 registros, divididos de forma estratificada en 697 de entrenamiento, 149 de validacion y 150 de test, con semilla 42. El hash SHA-256 del archivo fuente es `afc26626d710899948693e1a61405dce197f57ffa719fa1130d346b4cc095343`. No se usaron datos privados de clientes ni de plataformas. No se reporta RLHF, DPO ni aumentacion de datos; tampoco innovaciones de decodificacion, al tratarse de una tarea discriminativa.
+Los datos proceden del subconjunto Yelp de UCI Sentiment Labelled Sentences (dataset 331, licencia CC BY 4.0), con 1.000 frases etiquetadas originalmente (500 por clase), 996 utiles tras eliminar textos invalidos, duplicados exactos normalizados y grupos con etiquetas contradictorias. El split estratificado es de 697 entrenamiento, 149 validacion y 150 test retenido, con semilla 42. No se aplico RLHF, DPO ni ninguna fase de alineacion; es un fine-tuning supervisado puro sobre un dataset muy pequeno. No se menciona innovacion tecnica adicional (ni decodificacion especulativa, ni atencion lineal, ni tecnicas de eficiencia mas alla de la propia destilacion del modelo base).
 
 ## Capacidades
 
-- Clasificacion binaria de sentimiento (negativo/positivo) sobre texto en ingles, orientada a frases de resenas de restaurantes.
-- Salida de probabilidad por clase, apta para umbralizacion y para analisis de calibracion (el autor reporta Brier y ECE de 10 bins).
-- Procesamiento de entradas de hasta 192 tokens efectivos en el regimen de entrenamiento (el encoder admite hasta 512 posiciones).
-- Inferencia de baja latencia en CPU y GPU modesta por el tamano reducido del modelo.
+- Clasificacion binaria de sentimiento (positiva/negativa) en frases cortas de resenas de restaurantes en ingles.
+- Salida de probabilidad por clase, lo que permite umbralizar y usar la confianza como senal auxiliar.
+- Calibracion razonable en el split evaluado (ECE de 10 bins de 0,04994 en test, Brier de 0,07132).
+- Procesamiento por lotes mediante el pipeline de Transformers, apto para clasificar volumenes moderados de texto.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene modo thinking, vision ni audio.
-- Multilingue: no; solo ingles, y el autor advierte explicitamente de la falta de validez en portugues.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No tiene modo thinking ni capacidades de vision o audio.
+- Multilingue: no; solo ingles. El autor advierte explicitamente que no esta pensado para portugues (el contexto de iFood que motiva el proyecto).
 
 ## Casos de uso
 
-- Prototipado rapido de analitica de opiniones: ingerir resenas de restaurantes en ingles desde un export de Yelp o Google Places y agregar el porcentaje de sentimiento negativo por local, usando el modelo como clasificador por frase con umbral ajustable.
-- Baseline en un pipeline de NLP: servir como referencia de comparacion antes de invertir en un modelo mayor o en un LLM, ya que el autor documenta una mejora de 9,37 puntos de macro-F1 frente a TF-IDF con regresion logistica sobre la misma particion de 150 ejemplos.
-- Filtrado previo en sistemas de alertas: marcar resenas negativas para revision humana en un panel de operaciones, aprovechando la calibracion reportada (ECE de 0,0499 en test) para ordenar por confianza en lugar de tratar la probabilidad como certeza de negocio.
-- Enriquecimiento de datasets docentes: usar el modelo y su script de entrenamiento como ejemplo reproducible de fine-tuning de DistilBERT con particion estratificada, semilla fija y hash de dataset en cursos de machine learning aplicado.
-- Etiquetado asistido en anotacion: preanotar frases de resenas en ingles para que un anotador humano corrija, reduciendo el coste inicial de construir un corpus mayor.
-- Pruebas de regresion de infraestructura de inferencia: por su tamano (repo de 0,3 GB) y formato safetensors, sirve para validar despliegues de `transformers`, endpoints de Hugging Face Inference o contenedores de servicio antes de migrar a modelos de mayor coste.
+- Etiquetado exploratorio de resenas en ingles: clasificar rapidamente un corpus de opiniones de restaurantes en Yelp o similares para obtener una distribucion positiva/negativa antes de un analisis manual.
+- Filtro de primera pasada en un pipeline de soporte: descartar o priorizar mensajes claramente negativos para que un agente humano los revise, siempre con supervision y sin decisiones automaticas de reembolso.
+- Docencia y demostracion de fine-tuning: ejemplo completo y reproducible de ajuste de DistilBERT con split estratificado, metricas de calibracion y comparacion contra una linea base TF-IDF.
+- Baseline interno para nuevos experimentos: punto de partida de 0,9133 de macro-F1 en test contra el que medir mejoras al cambiar de dataset o de arquitectura.
+- Analisis de tendencias agregadas: agrupar resenas por sentimiento a lo largo del tiempo para detectar caidas de satisfaccion en un establecimiento concreto.
+- Pruebas de calibracion y umbrales: usar las probabilidades para estudiar como varia la precision al mover el umbral de decision en un dominio acotado.
+- Validacion de pipelines de MLOps: integrar el modelo en un flujo de CI/CD como smoke test de inferencia y de carga de safetensors.
 
 ## Benchmarks y rendimiento
+
+Resultados reportados por el autor sobre el split retenido de 150 ejemplos:
 
 | Metrica | Validacion (149) | Test (150) |
 |---|---|---|
@@ -56,61 +64,61 @@ Los datos provienen del UCI Sentiment Labelled Sentences (dataset 331), subconju
 | Brier score (menor es mejor) | 0,07027 | 0,07132 |
 | ECE de 10 bins (menor es mejor) | 0,05765 | 0,04994 |
 
-Metricas por clase en el conjunto de test:
+Metricas por clase en test:
 
 | Clase | Precision | Recall | F1 | Soporte |
 |---|---|---|---|---|
-| Negativa | 0,8974 | 0,9333 | 0,9150 | 75 |
-| Positiva | 0,9306 | 0,8933 | 0,9116 | 75 |
+| Negative | 0,8974 | 0,9333 | 0,9150 | 75 |
+| Positive | 0,9306 | 0,8933 | 0,9116 | 75 |
 
-Matriz de confusion en test (filas = real, columnas = predicho; orden negativo, positivo): `[[70, 5], [8, 67]]`.
+Matriz de confusion en test (filas = real, columnas = predicho; orden negative, positive): `[[70, 5], [8, 67]]`.
 
-Comparacion con baseline clasico en la misma particion de test:
+Comparacion con linea base clasica en el mismo test:
 
-| Metrica de test | TF-IDF + regresion logistica | Este modelo |
+| Metrica | TF-IDF + regresion logistica | Este modelo |
 |---|---|---|
 | Accuracy | 0,8200 | 0,9133 |
 | Macro-F1 | 0,8196 | 0,9133 |
 | Errores de clasificacion | 27 | 13 |
 
-El autor advierte de que se trata de una unica ejecucion con semilla fija y de que la diferencia no constituye un resultado estadisticamente contrastado entre dominios. No se publican resultados en MMLU, HumanEval ni GSM8K, que no aplican a esta tarea.
+La mejora es de 9,37 puntos porcentuales de macro-F1 y 14 errores menos, pero corresponde a una unica ejecucion con semilla fija y no a una validacion cruzada con intervalos de confianza. No hay resultados en MMLU, HumanEval ni GSM8K, que no aplican a esta tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: por debajo de 1 GB en fp32 (67 M de parametros, ~268 MB de pesos) y del orden de 150 MB en fp16; el cuello de botella es el batch y la longitud de secuencia, no el modelo.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; el modelo no requiere A100 ni H100. Una RTX 4090 o una T4 lo ejecutan muy por debajo de su capacidad.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, y tambien en CPU.
-- Opciones de despliegue: pipeline `text-classification` de `transformers`, Hugging Face Inference Endpoints, TorchServe o un contenedor FastAPI propio. Al ser un encoder BERT, es compatible con `optimum` y con exportacion a ONNX; no se documenta soporte especifico para vLLM, llama.cpp u Ollama, que estan orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera inferencia en el orden de milisegundos por frase en GPU y de decenas de milisegundos en CPU, pero son estimaciones no verificadas por el autor.
+- VRAM estimada: menos de 1 GB en fp32 para los pesos (66,9 M de parametros, ~268 MB) mas activaciones; en la practica cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en RTX 3060, RTX 4060, T4, L4 o incluso CPU para lotes pequenos.
+- Cabe en GPU consumer: si, sin restricciones practicas; tambien en CPU con latencias de decenas de milisegundos por frase.
+- Opciones de despliegue: `transformers` pipeline, Text Embeddings Inference (TEI) para clasificacion, ONNX Runtime, o exportacion a GGUF mediante `llama.cpp` (soporte de BERT limitado y no verificado para este checkpoint). No procede vLLM ni TGI en su configuracion habitual de generacion.
+- Throughput y latencia: no disponibles en la informacion proporcionada; por tamano y arquitectura se espera un throughput alto en GPU, pero no hay medicion publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ReviewOps Restaurant Sentiment (este) | 66,96 M | 512 posiciones (192 en entrenamiento) | Clasificacion binaria de sentimiento en resenas de restaurante en ingles | no disponible | Hugging Face, 0 descargas |
-| `distilbert-base-uncased-finetuned-sst-2-english` | ~67 M | 512 | Clasificacion binaria de sentimiento en ingles, entrenado sobre SST-2 (resenas de cine) | Apache 2.0 | Hugging Face, ampliamente usado |
-| `cardiffnlp/twitter-roberta-base-sentiment-latest` | ~125 M | 512 | Clasificacion de sentimiento en tres clases sobre texto social en ingles | no disponible en la informacion consultada | Hugging Face |
-| TF-IDF + regresion logistica (baseline del propio autor) | no aplica | no aplica | Bolsa de palabras con clasificador lineal | no aplica | Codigo del proyecto |
+| ReviewOps restaurant sentiment | 66,9 M | 512 (192 en entrenamiento) | Clasificacion binaria de sentimiento en resenas | no disponible | Hugging Face |
+| `distilbert-base-uncased-finetuned-sst-2-english` | 67 M | 512 | Clasificacion binaria de sentimiento general | Apache 2.0 | Hugging Face |
+| `cardiffnlp/twitter-roberta-base-sentiment-latest` | ~125 M | 512 | Clasificacion de sentimiento en tres clases (Twitter) | no disponible (verificar) | Hugging Face |
+| TF-IDF + regresion logistica (linea base del autor) | no aplica | no aplica | Clasificacion binaria | no aplica | Implementacion propia |
 
-La comparacion de rendimiento entre estos modelos no esta disponible: el autor solo contrasta contra su baseline clasico en la misma particion de test. Cualquier comparacion con SST-2 o con modelos de sentimiento social exigiria evaluacion cruzada que no se ha publicado.
+El modelo de referencia mas directo es el DistilBERT ajustado en SST-2, con el mismo tamano y una licencia clara, lo que lo hace preferible para uso general. La comparacion cuantitativa entre ambos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio y idioma: entrenado sobre un subconjunto de Yelp en ingles; el autor declara explicitamente que no es valido para portugues de Brasil ni para feedback de pedidos de iFood.
-- Cobertura de etiquetas: solo positivo y negativo; el sentimiento neutro, el sarcasmo y las opiniones mixtas pueden clasificarse mal.
-- Tamano de la evidencia: 150 ejemplos de test y una unica ejecucion con semilla fija; no hay intervalos de confianza entre semillas ni validacion temporal independiente.
-- Calibracion fragil: el ECE de 0,0499 se calcula sobre 150 observaciones y el propio autor advierte de su ruido; la confianza del modelo no debe tratarse como certeza de negocio.
-- Sesgos: no se reporta analisis de subgrupos demograficos ni de sesgos conocidos; al derivar de DistilBERT, hereda los sesgos del corpus original de BERT y de Yelp.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si en forma de falsos positivos y falsos negativos con alta confianza; la matriz de confusion muestra 13 errores en 150 casos.
-- Uso previsto restringido: el autor prohibe explicitamente su uso para decisiones autonomas de reembolso, triaje de seguridad, consejo medico o legal, o clasificacion de clientes sensibles sin politica validada y revision humana.
-- Licencia: no disponible; la ausencia de licencia explicita impide asumir permisos de uso comercial. La licencia del dataset subyacente es CC BY 4.0 y las dependencias conservan las suyas.
-- Reproducibilidad: el README remite a un repositorio GitHub de ReviewOps AI cuya URL publica aun no consta; el codigo de entrenamiento no esta enlazado en la informacion disponible.
-- Adopcion: 0 descargas y 0 likes en el momento de la consulta, sin validacion externa por parte de terceros.
+- Dataset minimo: 996 registros utiles y 150 ejemplos de test; los intervalos de confianza son amplios y no se reportan.
+- Una sola ejecucion con semilla fija: no hay intervalos entre semillas ni validacion temporal independiente.
+- Cambio de dominio severo: entrenado en Yelp en ingles, no en portugues ni en feedback de pedidos de iFood, pese a ser el contexto que motiva el proyecto.
+- Cobertura de etiquetas limitada a positivo y negativo; el neutro, el sarcasmo y las opiniones mixtas pueden clasificarse mal.
+- Calibracion fragil: el ECE con 150 observaciones es ruidoso y no debe interpretarse como certeza operativa.
+- Sin analisis de subgrupos demograficos ni monitorizacion en produccion.
+- Uso previsto exclusivamente educativo y de investigacion; el autor prohibe explicitamente decisiones autonomas de reembolso, triaje de seguridad, asesoramiento medico o legal y clasificacion de clientes sensibles sin revision humana.
+- Licencia no declarada: no se puede asumir permiso de uso comercial; hay que contactar con el autor o verificar el repositorio de codigo.
+- Sesgos conocidos: no se documentan analisis de sesgo; al derivar de Yelp, hereda el sesgo de ese corpus.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero si de falsos positivos y falsos negativos (13 errores en 150 ejemplos).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gimaciel/reviewops-restaurant-sentiment
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
-- Dataset UCI Sentiment Labelled Sentences (dataset 331): https://archive.ics.uci.edu/dataset/331/sentiment+labelled+sentences
-- Paper de atribucion del dataset, Kotzias et al., KDD 2015: no disponible como enlace en la informacion proporcionada
-- Repositorio GitHub de ReviewOps AI: no disponible (el autor indica que la URL publica se anadira tras la publicacion)
+- Dataset UCI Sentiment Labelled Sentences (331): https://archive.ics.uci.edu/dataset/331/sentiment+labelled+sentences
+- Referencia del dataset: Kotzias et al., "From Group to Individual Labels using Deep Features", KDD 2015
+- Repositorio de codigo ReviewOps AI: no disponible (el autor indica que la URL publica se anadira cuando se publique)

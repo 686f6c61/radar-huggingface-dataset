@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "CarlErixon/skidlabbet-modeller",
+  "slug": "carlerixon-skidlabbet-modeller",
+  "author": "CarlErixon",
+  "url": "https://huggingface.co/CarlErixon/skidlabbet-modeller",
+  "created_at": "2026-12-07T20:12:55.000Z",
+  "updated_at": "2026-12-07T20:25:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "pose-estimation",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 379797450,
+  "storage_human": "380 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

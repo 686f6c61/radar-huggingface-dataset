@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "wav2vec 2.0: A Framework for Self-Supervised Learning of Speech ...",
-      "url": "https://research.facebook.com/publications/wav2vec-2-0-a-framework-for-self-supervised-learning-of-speech-representations/",
-      "snippet": "We show for the first time that learning powerful representations from speech audio alone followed by fine-tuning on transcribed speech can outperform the best semi-supervised methods while being conceptually simpler. wav2vec 2.0 masks the speech input in the latent space and solves a contrastive task defined over a quantization of the latent representations which are jointly learned."
-    },
-    {
-      "title": "wav2vec 2.0: A Framework for Self-Supervised Learning of Speech ...",
-      "url": "https://ai.meta.com/research/publications/wav2vec-2.0-a-framework-for-self-supervised-learning-of-speech-representations/",
-      "snippet": "Abstract We show for the first time that learning powerful representations from speech audio alone followed by fine-tuning on transcribed speech can outperform the best semi-supervised methods while being conceptually simpler. wav2vec 2.0 masks the speech input in the latent space and solves a contrastive task defined over a quantization of the latent representations which are jointly learned ..."
-    },
-    {
-      "title": "YUXCulturalAILab (Yux Design) - Hugging Face",
-      "url": "https://huggingface.co/YUXCulturalAILab",
-      "snippet": "YUXCulturalAILab (Yux Design) - Hugging Face ... Africa"
-    },
-    {
-      "title": "wav2vec 2.0: A Framework for Self-Supervised Learning of Speech ...",
-      "url": "https://arxiv.org/abs/2006.11477",
-      "snippet": "We show for the first time that learning powerful representations from speech audio alone followed by fine-tuning on transcribed speech can outperform the best semi-supervised methods while being conceptually simpler. wav2vec 2.0 masks the speech input in the latent space and solves a contrastive task defined over a quantization of the latent representations which are jointly learned ..."
-    },
-    {
-      "title": "Wav2Vec2 Model - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/nlp/wav2vec2-self-a-supervised-learning-technique-for-speech-representations/",
-      "snippet": "Wav2Vec2 is a self-supervised learning model designed for speech recognition. It learns meaningful representations directly from raw audio using large amounts of unlabeled data, and can later be fine-tuned for tasks such as transcription with minimal labeled data."
-    }
-  ]
+  "sources": []
 }

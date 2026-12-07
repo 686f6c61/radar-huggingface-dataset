@@ -2,117 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-TFQ-Pro-4.00bpw es un checkpoint cuantizado del modelo Qwen4-35B-A3B de Alibaba Qwen, publicado por TensorFold mediante su formato propietario TFQ (TensorFold Quantization) en su variante TFP6, un esquema de cuantizacion nativo en int8 con signo y LUT cero (aritmetica pura ALU). El modelo base es un transformer MoE multimodal con 40 capas, 256 expertos enrutados mas un experto compartido, torre de vision ViT de 27 capas, atencion GatedDeltaNet e Indexed Attention, y una cabeza MTP (multi-token prediction) de una capa MoE. El checkpoint cuantizado conserva 24.485 millones de parametros en safetensors y reduce el peso en disco de 105,85 GiB (BF16) a 60,81 GiB.
+Qwen4-35B-A3B-TFQ-Pro-4.00bpw es una cuantizacion del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por TensorFold mediante su formato propietario TFQ (TensorFold Quantization), en su variante TFP6 v6. Se trata de un checkpoint de tipo image-text-to-text con arquitectura MoE (Mixture of Experts) que combina capas de atencion lineal Gated DeltaNet con atencion completa GQA, e incluye torre de vision y un drafter MTP nativo para decodificacion especulativa. El objetivo del modelo es reducir drasticamente el peso del BF16 original (113,6 GB) hasta un footprint activo de unos 19,46 GB de VRAM de texto, permitiendo ejecutar un MoE de gran tamano en GPUs de consumo de 24 GB.
 
-La propuesta de valor de esta variante concreta es el equilibrio entre calidad y huella de memoria: con 4,00 bits por peso en las matrices enrutadas (y 5,5 bpw en el experto compartido), el checkpoint cabe en una GPU de 24 GB en modo solo texto (20,23 GiB) o en una RTX 5090 de 32 GB con multimodal y MTP completos (22,66 GiB). La tabla PLE (Per-Layer Embedding) de 38,15 GiB, que es una tabla de lookup n-grama hasheada sin matmuls, se mantiene en RAM de host o mapeada desde NVMe, por lo que no consume VRAM.
+La relevancia actual de esta ficha reside en que demuestra la viabilidad de servir un modelo MoE de ~35B parametros (24,48B reales en safetensors) en hardware asequible como una RTX 3090 o RTX 4090, manteniendo una fidelidad de distribucion (KL) muy cercana al modelo base segun las metricas del autor. El checkpoint se publica bajo licencia Apache-2.0 y esta etiquetado para Apple Silicon y CUDA.
 
-Frente a las otras variantes de la familia TFQ (Micro 2,00 bpw, Compact 2,50 bpw, Balanced 3,00 bpw, Ultra 4,50 bpw), esta version Pro es la que ofrece mejor relacion calidad/memoria para GPUs de consumo de gama alta: su KL retenido es 0,028033 y la concordancia top-1 con el modelo BF16 es del 95,14%, con un incremento de perplejidad de solo +0,128%.
+Es importante subrayar que los datos de rendimiento disponibles son metricas de divergencia KL frente al BF16 de referencia, no resultados de benchmarks de tareas (MMLU, HumanEval, etc.), y que el modelo base Qwen4-35B-A3B no aporta en la informacion proporcionada sus especificaciones oficiales completas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (40 capas, 256 expertos enrutados + experto compartido, GatedDeltaNet + Indexed Attention, torre ViT de 27 capas, cabeza MTP de 1 capa MoE, 4x Hyper-Connections) |
-| Parametros totales | 24.485.178.003 (segun safetensors del checkpoint cuantizado) |
-| Parametros activos | No disponible (el nombre del modelo base indica A3B, es decir, aproximadamente 3.000 millones activos, aunque no se confirma en la informacion proporcionada) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | TFQ Pro 4,00 bpw (TFP6 zero-LUT int8 con signo); matrices enrutadas entre 3,0 y 5,5 bpw, capas L00 y L39 a 4,5 bpw, expertos compartidos a 5,5 bpw; tensores no MoE (1.266) en BF16/F32 nativo |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE híbrida: 40 capas decoder (30 Gated DeltaNet + 10 atencion completa GQA con indexadores dispersos), 4-stream Hyper-Connections, torre de vision, drafter MTP |
+| Parametros totales | 24.485.178.003 (segun safetensors); el nombre comercial indica 35B-A3B |
+| Parametros activos | 3B (indicado en el nombre del modelo base, no confirmado en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | TFQ TFP6 v6 (zero-LUT, int8 con signo nativo, FLAG_A8_HADAMARD) a 4,05 bpw; PLE en FP8 E4M3; no-MoE en Q8_g64 afín; routers, norms y GDN in_proj_a/b en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (shards TFQ: 40 shards `.tffp6` autocontenidos con 30.840 tensores) |
+| Formato de pesos | safetensors (formato TFQ propietario) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE multimodal. La arquitectura combina 40 capas con 256 expertos enrutados mas un experto compartido, cuatro conexiones Hyper-Connections, atencion GatedDeltaNet e Indexed Attention, una torre de vision ViT de 27 capas y una cabeza de prediccion multi-token (MTP) de una capa MoE. Ademas incluye una tabla PLE (Per-Layer Embedding) de lookup n-grama hasheada de 128 shards en la capa 1, que realiza unicamente gather por ID de token sin matmuls.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 256 expertos enrutados (top-8) mas un experto compartido con compuerta, distribuidos en 40 capas decoder: 30 de ellas usan Gated DeltaNet (atencion lineal) y 10 usan atencion completa GQA con indexadores dispersos. Incorpora ademas 4-stream Hyper-Connections, una tabla PLE (n-gram) en la capa 1, una torre de vision de 27 capas y un drafter MTP nativo. Esta combinacion busca eficiencia en contexto largo mediante atencion lineal en la mayoria de capas.
 
-El proceso de cuantizacion de TensorFold aplica un esquema calibrado secuencial en dos etapas con Hessian-LDLQ-H ponderado por `w²` por experto, junto con una asignacion de tasa MCKP basada en el jacobiano de SwiGLU atemperado. Las 30.720 matrices MoE enrutadas se cuantizan directamente desde los pesos BF16 nativos, mientras que los 1.266 tensores no MoE (attention, embeddings, lm_head, ViT, MTP) se mantienen intactos en BF16/F32. El formato TFP6 usa enteros con signo de 8 bits sin tabla de lookup, lo que permite ejecucion con aritmetica pura en ALU. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El checkpoint TFQ no reentrena el modelo, sino que cuantiza los pesos. La cuantizacion MoE usa "water-filled SwiGLU-Jacobian MCKP" a 4,05 bpw (16,57 GB), el PLE se mantiene en FP8 oficial de Qwen (20,48 GB, alojado en host RAM o NVMe) y los pesos no-MoE (dense, atencion, vocab) se cuantizan a Q8_g64 afín (2,89 GB). Los routers, norms y las proyecciones GDN in_proj_a/b permanecen en BF16. El autor reporta verificacion XXH64 de los 40 shards y un KL de 0,035108 en WikiText-2 64x4K (Top-1 92,53%), comparable al EXLR8 K4 publicado (0,034835) con 2,38 GB menos de VRAM.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tags `conversational`).
-- Razonamiento y generacion de codigo (tags `coding`).
-- Procesamiento multimodal imagen-texto: pipeline `image-text-to-text` con torre ViT de 27 capas.
-- Prediccion multi-token (MTP) mediante cabeza MoE dedicada, que puede habilitar decodificacion especulativa.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Ejecucion en Apple Silicon (unified memory) y CUDA, segun los tags del repositorio.
+- Generacion de texto conversacional y razonamiento multi-turno.
+- Generacion de codigo (etiqueta "coding" en el repo).
+- Capacidades multimodales image-text-to-text gracias a la torre de vision de 27 capas.
+- Razonamiento multi-paso y uso como agente (soporte de tool calling no confirmado explicitamente en la informacion).
+- Decodificacion especulativa mediante drafter MTP nativo.
+- Capacidades multilingues: no disponibles en la informacion.
+- Modo thinking: no confirmado en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo en local sobre GPU de consumo: el checkpoint cabe en una RTX 4090 o 3090 de 24 GB en modo solo texto (20,23 GiB de VRAM), lo que permite desplegar un modelo MoE de 24.500 millones de parametros para autocompletado y generacion de codigo sin depender de la nube.
-- Analisis de documentos con imagenes: al conservar la torre ViT completa en BF16 y caber en una RTX 5090 de 32 GB con multimodal activo (22,66 GiB), el modelo puede procesar capturas, diagramas y documentos escaneados junto con texto en un unico flujo.
-- Prototipado de agentes con decodificacion especulativa: la cabeza MTP de una capa MoE incluida en el checkpoint permite experimentar con decodificacion multi-token para reducir latencia en generacion larga.
-- Despliegue en estaciones Mac de gran memoria: en Macs de 96 GB o 128 GB el checkpoint completo (60,81 GiB) reside en memoria unificada, y en equipos de 36 a 64 GB puede ejecutarse con la tabla PLE mapeada desde SSD, lo que facilita entornos de desarrollo sin GPU dedicada.
-- Evaluacion de tecnicas de cuantizacion: investigadores que comparan esquemas de cuantizacion pueden usar esta variante Pro (KL 0,028033, top-1 95,14%, delta de perplejidad +0,128%) como referencia de calidad casi sin perdida frente al BF16.
-- Servicio de chat con contexto largo en una sola GPU: el margen de KV cache de aproximadamente 3,8 GiB en 24 GB (modo texto) o 9,3 GiB en 32 GB (multimodal) permite mantener conversaciones multi-turno con cache de atencion amplia.
-- Fine-tuning ligero o adaptadores sobre el modelo cuantizado: al mantener los tensores no MoE en BF16 nativo, es posible aplicar adaptadores sobre las capas de atencion y lm_head sin tocar las matrices MoE cuantizadas.
+- Asistente de codigo en local: el modelo puede ejecutarse en una RTX 4090 (19,46 GB de VRAM de texto) para autocompletado y generacion de codigo en entornos sin conexion, aprovechando la etiqueta "coding" y el soporte CUDA.
+- Analisis de documentos con imagenes: al ser image-text-to-text, permite extraer informacion de capturas, diagramas o PDFs escaneados combinando la torre de vision con el decoder de texto.
+- Prototipado de agentes en estacion de trabajo: el drafter MTP y el contexto gestionado por atencion lineal Gated DeltaNet facilitan iteraciones rapidas en pipelines de agentes sobre hardware de consumo.
+- Despliegue en Apple Silicon: el checkpoint esta etiquetado para Apple Silicon y cabe en Macs de 48-64 GB, lo que permite inferencia local en portatiles de gama alta.
+- Investigacion sobre cuantizacion: util como referencia para estudiar el impacto de TFQ TFP6 v6 frente a BF16 mediante las metricas KL publicadas.
+- Servicio de chat multi-turno de bajo coste: al reducir el footprint a 19,46 GB, se puede servir en una unica GPU de 24 GB con cuantizacion agresiva para cargas de conversacion.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son metricas de fidelidad de la cuantizacion respecto al modelo BF16, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor unicamente publica metricas de divergencia KL frente al BF16 de referencia:
 
-| Metrica | TFQ Pro 4,00 bpw | Referencia BF16 |
-|---|---|---|
-| KL retenido (A8) | 0,028033 | 0 (referencia) |
-| Concordancia top-1 | 95,14% | 100% |
-| Delta de perplejidad | +0,128% | 0% |
-| VRAM GPU (multimodal + MTP) | 22,66 GiB | 105,85 GiB en disco (BF16) |
-| VRAM GPU (solo texto) | 20,23 GiB | No disponible |
-| Tamano total en disco | 60,81 GiB | 105,85 GiB |
-
-Comparativa interna de la familia TFQ del mismo modelo base:
-
-| Checkpoint | bpw | VRAM full / texto | KL (A8) | Top-1 | Delta PPL |
-|---|---:|---:|---:|---:|---:|
-| Micro | 2,00 | 15,15 / 12,72 GiB | 0,117569 | 90,40% | +2,132% |
-| Compact | 2,50 | 17,03 / 14,60 GiB | 0,073225 | 92,38% | +0,432% |
-| Balanced | 3,00 | 18,91 / 16,48 GiB | 0,049225 | 93,55% | +0,251% |
-| Pro (este) | 4,00 | 22,66 / 20,23 GiB | 0,028033 | 95,14% | +0,128% |
-| Ultra | 4,50 | 24,54 / 22,11 GiB | 0,023324 | 95,59% | +0,166% |
+| Metrica | TFQ 4.05 | EXLR8 K4 (referencia) | TFQ 4.60 |
+|---|---|---|---|
+| VRAM texto GPU | 19,46 GB | 21,84 GB | 21,68 GB |
+| Texto + PLE | 39,94 GB | 42,32 GB | 42,16 GB |
+| WT2 64x4K KL (Top-1) | 0,035108 (92,53%) | 0,034835 (92,56%) | 0,028773 (93,18%) |
+| WT2 64x4K Top-5 | 99,835% | 99,82% | 99,876% |
+| WT2 16x2K KL (Top-1) | 0,043808 (91,76%) | 0,0430 (92,15%) | 0,037067 (92,43%) |
+| 40x4K 5-dominios KL (Top-1) | 0,022252 (94,78%) | no disponible | 0,018488 (95,26%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 22,66 GiB para multimodal + MTP completo; 20,23 GiB en modo solo texto (sin ViT ni MTP).
-- GPU de 32 GB: RTX 5090, con aproximadamente 9,3 GiB de margen para KV cache.
-- GPU de 24 GB: RTX 4090 o RTX 3090 en modo solo texto, con aproximadamente 3,8 GiB de margen para KV cache.
-- La tabla PLE de 38,15 GiB no consume VRAM: reside en RAM de host o mapeada desde NVMe (se recomiendan 64 GB de RAM de host).
-- Apple Silicon: Macs de 96 GB o 128 GB pueden mantener el checkpoint completo (60,81 GiB) residente en memoria unificada; Macs de 36 a 64 GB pueden ejecutarlo con la PLE mapeada desde SSD.
-- Opciones de despliegue: no se especifican en la informacion proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato TFQ es propietario de TensorFold).
+- VRAM de texto en GPU: 19,46 GB (16,57 GB MoE + 2,89 GB dense/atencion/vocab), mas routers, norms y GDN in_proj_a/b en BF16.
+- Texto + PLE en host: 39,94 GB (el PLE de 20,48 GB se sirve desde RAM o NVMe sin ocupar VRAM).
+- Repo completo: 42,22 GB (incluye 1,68 GB de drafter MTP y 0,60 GB de torre de vision).
+- GPU recomendadas: RTX 3090 y RTX 4090 (24 GB) segun el autor; tambien Macs de 48-64 GB.
+- Cabe en GPU de consumo de 24 GB; las variantes TFQ 3.00 y 2.50 caben en 16 GB y 12-16 GB respectivamente.
+- Opciones de despliegue: el formato TFQ es propietario; el autor referencia el repositorio TensorFold y TFQ en GitHub. No se confirma soporte de vLLM, llama.cpp u Ollama en la informacion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento en tareas de modelos comparables en la informacion proporcionada. La comparacion posible es con las otras variantes de cuantizacion del mismo modelo base:
-
-| Modelo | Parametros | Contexto | Calidad (top-1 / delta PPL) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | VRAM texto | Licencia | Formato |
 |---|---|---|---|---|---|
-| TFQ Pro 4,00 bpw (este) | 24.485 M | No disponible | 95,14% / +0,128% | Apache-2.0 | Hugging Face (0 descargas) |
-| TFQ Balanced 3,00 bpw | No disponible | No disponible | 93,55% / +0,251% | Apache-2.0 | Hugging Face |
-| TFQ Ultra 4,50 bpw | No disponible | No disponible | 95,59% / +0,166% | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B BF16 (base) | No disponible | No disponible | Referencia | Apache-2.0 | Hugging Face |
+| TFQ 4.05 (este) | 24,48B (safetensors) | no disponible | 19,46 GB | Apache-2.0 | TFQ safetensors |
+| TFQ 4.60 | 24,48B | no disponible | 21,68 GB | Apache-2.0 | TFQ safetensors |
+| EXLR8 K4 | no disponible | no disponible | 21,84 GB | no disponible | EXLR8 |
+| Qwen4-35B-A3B BF16 (base) | ~35B (nominal) | no disponible | 113,6 GB | Apache-2.0 | safetensors BF16 |
 
 ## Limitaciones y advertencias
 
-- El checkpoint usa un formato de cuantizacion propietario (TFQ/TFP6) que requiere el ecosistema TensorFold; no es compatible directamente con runners estandar como llama.cpp, vLLM u Ollama, lo que limita las opciones de despliegue.
-- La model card marca `inference: false`, lo que sugiere que la infraestructura de inferencia puede no estar publicada o validada en el momento de la publicacion.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no existe validacion comunitaria del funcionamiento del checkpoint.
-- La calidad no es identica al BF16: hay un 4,86% de discrepancias top-1 y un incremento de perplejidad de +0,128%, que puede acumularse en tareas de razonamiento largo o generacion de codigo.
-- El checkpoint depende de una tabla PLE de 38,15 GiB en RAM de host o NVMe; un host con poca RAM o almacenamiento lento degradara la latencia de forma notable.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica sobre sesgos del modelo base en la documentacion proporcionada; se aplican los riesgos habituales de los modelos de lenguaje.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado fuera de los idiomas del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del formato TFQ antes de desplegar en produccion.
-- La fecha de creacion del repositorio (2026-12-04) y la ausencia de datos de benchmarks de tareas impiden confirmar el rendimiento real en MMLU, HumanEval, GSM8K u otras evaluaciones estandar.
+- El formato TFQ es propietario y requiere el runtime del autor; no hay confirmacion de compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Las metricas publicadas son KL frente al BF16, no evaluaciones de tareas; el rendimiento real en MMLU, HumanEval o GSM8K no esta verificado.
+- El checkpoint tiene solo 140 descargas y 1 like, por lo que la validacion comunitaria es practicamente nula.
+- El PLE requiere 20,48 GB adicionales en host RAM o NVMe; sin ese almacenamiento el modelo no funciona correctamente.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de esta cuantizacion.
+- Aunque la licencia es Apache-2.0, conviene verificar la licencia del modelo base Qwen4-35B-A3B antes de uso comercial.
+- La cuantizacion a 4,05 bpw introduce divergencia respecto al BF16 (KL 0,035 en WT2 64x4K), lo que puede degradar tareas sensibles a la precision numerica.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-Pro-4.00bpw
+- Hugging Face: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-Pro-4.00bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante TFQ Micro 2,00 bpw: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-Micro-2.00bpw
-- Variante TFQ Compact 2,50 bpw: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-Compact-2.50bpw
-- Variante TFQ Balanced 3,00 bpw: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-Balanced-3.00bpw
-- Variante TFQ Ultra 4,50 bpw: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-Ultra-4.50bpw
+- Variante TFQ 4.60: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-4.60
+- Variante TFQ 3.55: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-3.55
+- Variante TFQ 3.00: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-3.00
+- Variante TFQ 2.50: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-2.50
+- Variante TFQ 2.00: https://huggingface.co/TensorFold/Qwen4-35B-A3B-TFQ-2.00
 - Repositorio TensorFold: https://github.com/ashhart/TensorFold
 - Repositorio TFQ: https://github.com/ashhart/TFQ
-- Sitio de Qwen: https://qwenlm.github.io/
+- Web de Qwen: https://qwenlm.github.io/

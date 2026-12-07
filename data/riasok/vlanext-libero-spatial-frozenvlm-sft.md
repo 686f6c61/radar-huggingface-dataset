@@ -2,92 +2,91 @@
 
 ## Resumen
 
-VLANeXt LIBERO-Spatial SFT (frozen VLM) es un checkpoint de política robótica de tipo VLA (Vision-Language-Action) desarrollado por el usuario Riasok. Se construye sobre el modelo multimodal Qwen/Qwen3-VL-2B-Instruct, cuyo codificador visual y modelo de lenguaje permanecen congelados durante el ajuste fino supervisado. Solo se entrenan la cabeza de acción DiT, el conector/proyector de acción y las meta queries, lo que supone 612M de parámetros entrenables sobre un total de 2,74B.
+VLANeXt LIBERO-Spatial (frozen VLM) es una política de tipo VLA (vision-language-action) para control robótico, publicada por el usuario Riasok en Hugging Face. Se trata de un ajuste supervisado (SFT) del modelo VLANeXt sobre el conjunto de datos LIBERO-Spatial, orientado a tareas de manipulación espacial en entornos simulados. El modelo parte del backbone multimodal Qwen3-VL-2B-Instruct, que se mantiene congelado durante el entrenamiento, y entrena únicamente la cabeza de acciones.
 
-El modelo está especializado en la suite de manipulación robótica LIBERO-Spatial, un conjunto de tareas que evalúa la capacidad de generalización espacial en entornos de manipulación. El checkpoint reporta un éxito de 0,960 en `success_once` sobre 500 episodios (10 tareas × 50 ensayos), lo que lo sitúa como una referencia práctica para investigación en políticas VLA con backbone congelado.
+La relevancia de esta ficha radica en que ilustra una estrategia de bajo coste computacional para adaptar un VLM genérico a robótica: al congelar el codificador visual y el modelo de lenguaje, solo se optimizan 612M de los 2,74B parámetros totales, lo que reduce drásticamente los requisitos de entrenamiento. El resultado reportado es una tasa de éxito de 0,960 en LIBERO-Spatial (500 episodios), una cifra competitiva para el benchmark.
 
-Su relevancia actual radica en la estrategia de eficiencia: al congelar el VLM y entrenar únicamente el cabezal de acción, se reduce drásticamente el coste computacional del ajuste fino manteniendo un rendimiento alto en tareas de manipulación espacial. La licencia Apache 2.0 facilita su reutilización en investigación y desarrollo comercial.
+El modelo se distribuye principalmente como checkpoint de entrenamiento en formato PyTorch (`.pt`), no como pesos listos para inferencia con transformers, y está pensado para integrarse en el pipeline de VLANeXt. La licencia es Apache 2.0 y el repositorio ocupa 13,4 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLA: backbone Qwen3-VL-2B-Instruct (congelado) + cabeza de acción DiT con flow-matching |
-| Parámetros totales | 2,74B (612M entrenables) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | VLA: backbone VLM Qwen3-VL-2B-Instruct (congelado) + cabeza de acciones DiT con flow matching |
+| Parametros totales | 2,74B (aproximado, segun model card) |
+| Parametros activos | No aplica (no es MoE); se entrenan 612M |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoint en punto flotante PyTorch) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (formato del entrenador VLANeXt: `{step, model_state_dict, config}`) |
+| Formato de pesos | `.pt` (formato de entrenador VLANeXt: `{step, model_state_dict, config}`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VLANeXt: un backbone VLM multimodal (Qwen3-VL-2B-Instruct) congelado que procesa observaciones visuales multi-vista a 256 px y contexto de lenguaje, acoplado a una cabeza de acción de tipo Diffusion Transformer (DiT) con tamaño oculto 1024 y profundidad 29. La cabeza se entrena con pérdida de flow-matching de difusión. El conector/proyector de acción y las meta queries también se entrenan, sumando 612M de parámetros ajustables de los 2,74B totales.
+El modelo combina un backbone VLM Qwen3-VL-2B-Instruct, que aporta codificación visual y de lenguaje, con una cabeza de acciones basada en Diffusion Transformer (DiT) de tamaño oculto 1024 y profundidad 29, entrenada con pérdida de flow-matching. En esta variante el backbone está completamente congelado (`backbone_mode: frozen`), con el embedding de texto y el codificador visual desactivados; solo se entrenan la cabeza DiT, el conector/proyector de acciones y las meta queries, lo que suma 612M parámetros entrenables.
 
-El entrenamiento se realizó sobre el dataset LIBERO-Spatial en formato LeRobot, con historial de 1 frame, predicción de 8 frames futuros, múltiples vistas a 256 px y aumento de datos activado. La optimización usó tasa de aprendizaje 5e-5, tamaño de lote 128 y 5.000 pasos. En evaluación se empleó muestreo ODE con 5 pasos de denoising, chunk de acción 4 y horizonte 240 sobre 10 tareas × 50 ensayos (500 episodios). No se especifica en la información disponible si hubo RLHF o DPO; existe una versión posterior ajustada con PPO.
+El entrenamiento se realizó sobre LIBERO-Spatial en formato LeRobot, con historial de 1 paso, predicción de 8 pasos futuros, vistas múltiples a 256 px y aumento de datos activado. La optimización usó learning rate 5e-5, batch size 128 y 5.000 pasos. La evaluación empleó muestreo ODE con 5 pasos de denoising, chunk de acciones de 4 y horizonte de 240, sobre 10 tareas × 50 ensayos (500 episodios).
 
 ## Capacidades
 
-- Control robótico de manipulación: genera acciones motoras a partir de observaciones visuales multi-vista y contexto de instrucción.
-- Generalización espacial: entrenado específicamente en LIBERO-Spatial, orientado a variaciones de posición y disposición de objetos.
-- Política de difusión: la cabeza DiT con flow-matching permite muestreo ODE determinista con pocos pasos de denoising.
-- Procesamiento multimodal heredado del backbone Qwen3-VL-2B-Instruct (visión y lenguaje), aunque congelado y no ajustado en esta versión.
-- Ejecución con chunk de acción: predice secuencias de acciones (chunk 4) para control a corto plazo.
-- No se dispone de información sobre tool calling, agentes multi-paso ni capacidades multilingües específicas en esta ficha.
+- Control robótico de manipulación a partir de observaciones visuales multi-vista y consignas de tarea.
+- Predicción de secuencias de acciones (action chunking) mediante difusión con flow matching.
+- Razonamiento viso-espacial heredado del backbone Qwen3-VL-2B-Instruct (congelado).
+- Ejecución de tareas del benchmark LIBERO-Spatial (manipulación con restricciones espaciales).
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agéntico en la información disponible.
+- Capacidades multilingües: no disponibles (el backbone las posee, pero no se documentan para esta política).
 
 ## Casos de uso
 
-- Investigación en políticas VLA eficientes: sirve como referencia para estudiar el impacto de congelar el backbone VLM y entrenar solo el cabezal de acción, reduciendo coste de ajuste fino.
-- Benchmarking en LIBERO-Spatial: punto de comparación reproducible para nuevas propuestas de arquitecturas VLA en tareas de manipulación espacial.
-- Prototipado de manipulación robótica en simulación: permite evaluar políticas de control en entornos LIBERO antes de transferir a hardware real.
-- Ablaciones de diseño de cabezal de acción: la configuración DiT (hidden 1024, depth 29, flow-matching) sirve de base para experimentar con variantes de denoising y chunking.
-- Base para ajuste con RL: el checkpoint SFT es el punto de partida del que deriva la versión PPO publicada por el mismo autor, útil en pipelines de refinamiento por refuerzo.
-- Docencia y divulgación: ejemplo didáctico de integración VLM + política de difusión con backbone congelado, adecuado para cursos de robótica e IA.
-- Evaluación de generalización espacial: útil para medir la robustez ante cambios de posición de objetos en tareas de manipulación.
+- Investigación en aprendizaje por imitación: sirve como punto de partida reproducible para experimentos SFT sobre LIBERO-Spatial, con configuración de entrenamiento completa incluida en `config.json`.
+- Comparación de estrategias de congelación: al mantener el VLM congelado, permite medir el impacto de entrenar solo la cabeza de acciones frente a ajustes completos del backbone.
+- Base para ajuste con RL: el autor publica una versión PPO derivada de este checkpoint, por lo que este SFT actúa como inicialización para pipelines de reinforcement learning.
+- Evaluación de políticas VLA en simulación: útil para validar pipelines de evaluación con muestreo ODE, chunking de acciones y métricas success_once / success_at_end.
+- Prototipado de manipulación espacial: las tareas de LIBERO-Spatial (colocación y orientación de objetos) son representativas de escenarios de pick-and-place con restricciones geométricas.
+- Reproducción de resultados: permite replicar la tasa de éxito reportada (0,960) con el mismo protocolo de 500 episodios y 5 pasos de denoising.
+- Desarrollo de conectores acción-espacio latente: el entrenamiento del proyector y las meta queries es reutilizable para otras tareas de robótica con el mismo backbone.
 
 ## Benchmarks y rendimiento
 
-Evaluación en LIBERO-Spatial (10 tareas × 50 ensayos = 500 episodios, muestreo ODE, 5 pasos de denoising, chunk de acción 4, horizonte 240):
+Evaluación reportada por el autor en LIBERO-Spatial (10 tareas × 50 ensayos = 500 episodios, muestreo ODE con 5 pasos de denoising, chunk de acciones 4, horizonte 240):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
 | success_once | 0,960 |
 | success_at_end | 0,944 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) ni cifras de latencia o throughput.
+No se han publicado en la información disponible resultados comparativos con otros modelos en la misma tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. El repo ocupa 6,7 GB en formato `.pt`, lo que da una referencia del tamaño en pesos (probablemente fp32/bf16 con estado del modelo). Para inferencia en bf16 se estima un orden de magnitud de ~5,5 GB solo en pesos, más overhead de activaciones y del backbone VLM.
-- GPU recomendadas: no especificadas por el autor. Por tamaño (2,74B), una GPU con 16-24 GB (RTX 4090, A10, L4) sería suficiente para inferencia en precisión reducida; A100/H100 para entrenamiento o lotes grandes.
-- Cabe en GPU de consumo: probablemente sí en RTX 4090 (24 GB) y posiblemente en RTX 3090/4080 con cuantización o precisión reducida; no confirmado por el autor.
-- Opciones de despliegue: el checkpoint está en formato del entrenador VLANeXt (`.pt`), no en safetensors ni GGUF. Requiere el código del proyecto VLANeXt para cargarlo; no se indica soporte directo en vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 13,4 GB y el modelo tiene 2,74B parámetros, por lo que en FP16 requeriría del orden de 5,5 GB solo para pesos, más overhead de activaciones y del pipeline de difusión.
+- GPU recomendadas: no especificadas por el autor; por tamaño, una GPU con 16 GB o más (RTX 4090, A100, H100) es un punto de partida razonable para FP16.
+- GPU de consumo: probablemente cabe en GPUs consumer de 16-24 GB en FP16, aunque no está verificado en la información disponible.
+- Opciones de despliegue: el checkpoint está en formato de entrenador VLANeXt (`.pt`), no en safetensors ni GGUF; requiere el código de VLANeXt para cargarlo. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento LIBERO-Spatial | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VLANeXt LIBERO-Spatial SFT (frozen VLM) | 2,74B (612M entrenables) | no disponible | success_once 0,960 | Apache 2.0 | Hugging Face |
-| VLANeXt LIBERO-Spatial PPO (mismo autor) | 2,74B (612M entrenables) | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Qwen3-VL-2B-Instruct (backbone base) | 2B | no disponible | no aplica (no es política VLA) | no disponible en esta ficha | Hugging Face |
+| VLANeXt LIBERO-Spatial frozen VLM (este) | 2,74B (612M entrenables) | No disponible | success_once 0,960 en LIBERO-Spatial | Apache 2.0 | Hugging Face (checkpoint `.pt`) |
+| VLANeXt LIBERO-Spatial PPO (Riasok) | Misma base | No disponible | No disponible en la información | Apache 2.0 | Hugging Face |
+| Qwen3-VL-2B-Instruct (base) | 2B | No disponible | No aplica (VLM general, no política) | No disponible en la información | Hugging Face |
 
-No se dispone de datos de otros modelos VLA comparables en la información proporcionada.
+No se dispone de datos de benchmarks de alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: entrenado exclusivamente en LIBERO-Spatial; no se garantiza generalización a otras suites (LIBERO-Object, LIBERO-Goal, LIBERO-Long) ni a entornos reales.
-- Backbone congelado: el VLM no se ajusta, por lo que las capacidades visuales y lingüísticas quedan limitadas a las del Qwen3-VL-2B-Instruct original.
-- Formato propietario: los pesos están en `.pt` del entrenador VLANeXt, lo que exige usar el código del proyecto y dificulta el despliegue con herramientas estándar.
-- Sin información de sesgos: no se documentan sesgos conocidos ni evaluación de alucinación (en el contexto de políticas de acción, el riesgo se traduce en acciones erróneas o inseguras).
-- Idiomas no especificados: no se indica qué lenguas soporta el modelo para instrucciones.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero el autor no documenta condiciones adicionales ni responsabilidad sobre el uso en robots reales.
-- Riesgo en producción: al ser un checkpoint de investigación con 0 descargas y sin validación externa, no se recomienda su uso directo en sistemas críticos sin evaluación propia.
-- Fecha de creación futura (2026-11-09): metadato atípico que conviene verificar antes de confiar en la trazabilidad del modelo.
+- El modelo está entrenado exclusivamente en LIBERO-Spatial; no se garantiza generalización a otras tareas, entornos o robots reales.
+- El backbone está congelado, lo que limita la adaptación de las representaciones visuales y lingüísticas a dominios distintos del de entrenamiento.
+- El checkpoint está en formato propietario del entrenador VLANeXt (`.pt`), lo que exige usar su código y complica la integración con herramientas estándar de inferencia.
+- No se documentan sesgos, riesgos de alucinación ni comportamiento fuera de distribución; al ser una política de control, los fallos se manifiestan como acciones incorrectas, no como texto.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-VL-2B-Instruct tiene sus propias condiciones que deben verificarse por separado.
+- Los resultados de éxito provienen de simulación con un protocolo concreto (5 pasos de denoising, chunk 4); el rendimiento puede degradarse con otros parámetros de inferencia.
+- No hay información sobre idiomas soportados ni sobre el comportamiento del modelo ante instrucciones en castellano.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Riasok/vlanext-libero-spatial-frozenvlm-sft
-- Versión PPO del mismo autor: https://huggingface.co/Riasok/vlanext-libero-spatial-frozenvlm-ppo
+- Versión PPO: https://huggingface.co/Riasok/vlanext-libero-spatial-frozenvlm-ppo
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct

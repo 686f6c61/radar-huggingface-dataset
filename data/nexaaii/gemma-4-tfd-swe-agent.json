@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Se connecter au Webmail La Poste – Laposte.net",
-      "url": "https://laposte.net/accueil",
-      "snippet": "Votre application laposte.net profitez de votre messagerie en toute mobilité En savoir plus"
-    },
-    {
-      "title": "Laposte.net",
-      "url": "https://laposte.net/netmail/authentification",
-      "snippet": "Accédez à votre boîte aux lettres laposte.net et gérez vos messages en toute simplicité."
-    },
-    {
-      "title": "Application laposte.net pour consulter vos mails - La Poste",
-      "url": "https://www.laposte.fr/webmail",
-      "snippet": "Laposte.net se modernise et propose une toute nouvelle interface, simple et intuitive, pour sa messagerie en ligne. Accessibles sur …"
-    },
-    {
-      "title": "Connexion – Laposte.net",
-      "url": "https://www.education.laposte.net/",
-      "snippet": "laposte.net c'est aussi : Un espace de stockage de 5 Go, pour archiver tous vos courriels Un anti-spam intégré, qui filtre …"
-    },
-    {
-      "title": "Accéder à Mon Compte La Poste - La Poste",
-      "url": "https://www.laposte.fr/moncompte-laposte-avantages",
-      "snippet": "Je suis facilement tous mes courriers et colis sur laposte.fr Je peux à tout moment suivre mes livraisons de colis Chronopost et …"
-    }
-  ]
+  "sources": []
 }

@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Raw - Hugging Face",
-      "url": "https://huggingface.co/jd445/AnnualBERTs/raw/main/2013/vocab.txt",
-      "snippet": "... model our it two these data results show using also based have time or ... diffusion correlations accurate focus infinite changes increasing experiment ..."
-    },
-    {
-      "title": "Publications indexed to the term Animals",
-      "url": "https://fcd.mcw.edu/?search/showPublications/mesh_id/68000818",
-      "snippet": "... H3 with Bispecific Antibodies Enhances Tumor Selectivity in Preclinical Melanoma Models. ... Diffusion Study Group for preclinical diffusion MRI: Part 3-Ex ..."
-    }
-  ]
+  "sources": []
 }

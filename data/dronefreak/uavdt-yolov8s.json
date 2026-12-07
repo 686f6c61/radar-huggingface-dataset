@@ -57,52 +57,26 @@
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50 (test split)",
-      "value": 11.48
+      "value": 27.12
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50-95 (test split)",
-      "value": 6.71
+      "value": 15.33
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Precision (test split)",
-      "value": 19.34
+      "value": 34.65
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Recall (test split)",
-      "value": 23.39
+      "value": 31.87
     }
   ],
-  "sources": [
-    {
-      "title": "Maladie longue durée et assurance de prêt immobilier (ALD)",
-      "url": "https://www.meilleurtaux.com/assurance-de-pret/assurer-un-risque-aggrave/risques-aggraves-de-sante/les-maladies-longue-duree-sur-assurance-emprunteur/",
-      "snippet": "Sep 10, 2026 · Avoir une ALD n’empêche pas nécessairement d’obtenir une assurance emprunteur, mais votre état de santé peut …"
-    },
-    {
-      "title": "Affection longue durée (ALD) et assurance emprunteur",
-      "url": "https://www.malakoffhumanis.com/particuliers/assurance-emprunteur/assurance-pret-immobilier-maladie-longue-duree/",
-      "snippet": "Lorsqu’un emprunteur souffre d’une affection de longue durée (ALD), les démarches pour souscrire une assurance emprunteur …"
-    },
-    {
-      "title": "Assurance emprunteur et ALD : garanties, droits et solutions",
-      "url": "https://www.lecomparateurassurance.com/assurance-emprunteur/profil/risques-aggraves/risques-sante/ald",
-      "snippet": "Apr 29, 2025 · ALD et assurance de prêt : impact, droit à l'oubli, convention AERAS… Tout pour emprunter malgré une maladie …"
-    },
-    {
-      "title": "Affection Longue Durée (ALD) et assurance emprunteur - Cardif",
-      "url": "https://www.cardif.fr/assurance-emprunteur/ald-et-remboursement-de-pret",
-      "snippet": "Jan 23, 2026 · Vous souffrez d’une affection longue durée (ALD) et vous vous posez des questions sur la possibilité de souscrire un …"
-    },
-    {
-      "title": "Assurance de prêt immobilier face à une Affection de Longue Durée (ALD)",
-      "url": "https://www.oradeavie.fr/fr/particulier/assurance-pret-immobilier/guide-lassurance-emprunteur/medical/assurance-pret-immobilier-affection-longue-duree/",
-      "snippet": "Comprenez comment une ALD affecte votre assurance de prêt immobilier. Solutions et conseils pratiques pour emprunteurs."
-    }
-  ]
+  "sources": []
 }

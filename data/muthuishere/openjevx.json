@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Quantized Models for convaiinnovations/laya - Hugging Face",
-      "url": "https://huggingface.co/models?other=base_model%3Aquantized%3Aconvaiinnovations%2Flaya",
-      "snippet": "Together AI · Fireworks · Featherless AI · Zai · Replicate · Cohere ... muthuishere/openjevx. Text Classification • 0.4B • Updated in about 3 hours ..."
-    }
-  ]
+  "sources": []
 }

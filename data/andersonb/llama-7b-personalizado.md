@@ -2,97 +2,92 @@
 
 ## Resumen
 
-`AndersonB/llama-7b-personalizado` es un repositorio de Hugging Face publicado por el usuario AndersonB que, por su identificador, se presenta como una variante personalizada de un modelo Llama de 7 mil millones de parametros. El repositorio utiliza la libreria `transformers` y almacena los pesos en formato `safetensors`, pero no incluye ninguna documentacion tecnica sustantiva: la model card es la plantilla autogenerada por Hugging Face con todos los campos marcados como "[More Information Needed]".
+AndersonB/llama-7b-personalizado es un modelo de generacion de texto publicado en Hugging Face por el usuario AndersonB, derivado de la familia Llama y empaquetado en formato transformers con pesos safetensors. A pesar de la denominacion "7b" en su identificador, el recuento real de parametros extraido de los tensores es de 6.738.415.616 (aproximadamente 6,74 mil millones), lo que resulta coherente con la variante de 7B de Llama. El repositorio ocupa 13,6 GB, un tamano consistente con pesos en precision de 16 bits para ese numero de parametros.
 
-El tamano del repositorio es de aproximadamente 0,1 GB, lo que resulta llamativamente pequeno para un modelo de 7B parametros en precision completa (que rondaria los 13-14 GB en fp16). Esto sugiere que el contenido publicado no corresponde a un checkpoint completo, sino posiblemente a pesos parciales, un adaptador, una version altamente cuantizada o un fallo de subida. No hay informacion sobre arquitectura, datos de entrenamiento, licencia ni idiomas.
+La model card es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva: no se declara el autor real del ajuste, ni la licencia, ni los idiomas, ni el dataset de entrenamiento, ni los hiperparametros, ni resultados de evaluacion. Esto limita severamente cualquier evaluacion rigurosa del modelo y obliga a tratar la ficha como una descripcion estructural basada en los metadatos del repositorio y en las convenciones conocidas de la familia Llama, no en afirmaciones verificadas por el autor.
 
-En el momento de redactar esta ficha, el repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha (2026-11-12). No existe evidencia publica de benchmarks, evaluaciones ni uso en produccion. Se trata, por tanto, de un artefacto sin validacion externa cuya utilidad practica no puede confirmarse con la informacion disponible.
+El modelo es relevante unicamente como artefacto de fine-tuning comunitario de bajo perfil (52 descargas, 0 likes en el momento de la consulta), sin documentacion asociada. Cualquier uso en produccion deberia ir precedido de una evaluacion propia, dado que no hay garantias declaradas sobre procedencia de datos, sesgos o calidad del ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere familia Llama, sin confirmar) |
-| Parametros totales | no disponible (el identificador sugiere 7B, sin confirmar) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se observan pesos en safetensors) |
+| Arquitectura | Transformer decoder-only (familia Llama, segun tags y nomenclatura); detalles no disponibles |
+| Parametros totales | 6.738.415.616 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la familia Llama original de 7B usa 2048 o 4096 tokens, pero el autor no lo declara) |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se publican versiones GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,1 GB |
-| Libreria | transformers |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-11-12 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura del modelo. El nombre del repositorio incluye "llama-7b", lo que apunta a un transformer decoder-only de la familia Llama con aproximadamente 7 mil millones de parametros, pero la model card no confirma ni la familia base, ni la variante concreta (Llama, Llama 2, Llama 3, Code Llama, etc.), ni si se trata de un fine-tuning, un adaptador LoRA fusionado o un modelo entrenado desde cero.
+Los tags del repositorio (`llama`, `transformers`, `safetensors`, `text-generation`) y el recuento de parametros (6,74 B) apuntan a una arquitectura transformer decoder-only de la familia Llama, con atencion causal y tokenizador SentencePiece o equivalente. No obstante, la model card no especifica numero de capas, dimension oculta, cabezas de atencion, uso de RoPE, normalizacion RMSNorm ni la funcion de activacion SwiGLU, por lo que estos detalles deben considerarse no disponibles.
 
-Tampoco se documentan los datos de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La unica referencia tecnica presente en el repositorio es la cita al paper de Lacoste et al. (2019) sobre el calculo de impacto medioambiental, que forma parte de la plantilla por defecto de Hugging Face y no aporta informacion sobre el modelo. El tamano de 0,1 GB del repositorio es inconsistente con un checkpoint completo de 7B, lo que impide confirmar que los pesos publicados sean utilizables.
+Respecto al entrenamiento, la informacion proporcionada no incluye numero de tokens, composicion del dataset, si hubo ajuste supervisado (SFT), RLHF o DPO, ni la identidad del modelo base exacto (Llama 1 o Llama 2, variante base o chat). El unico dato objetivo es el tamano del repositorio (13,6 GB) y la fecha de creacion (noviembre de 2026), lo que sugiere un ajuste reciente sobre pesos preentrenados. No se documenta ninguna innovacion tecnica (decodificacion especulativa, atencion lineal, atencion con ventana deslizante, etc.).
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; no hay documentacion ni ejemplos de uso.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-
-No se puede afirmar ninguna capacidad concreta del modelo a partir de la informacion proporcionada, ya que la model card no contiene descripcion funcional alguna.
+- Generacion de texto autoregresiva: capacidad basica esperable en un modelo de la familia Llama, aunque no verificada por el autor.
+- Razonamiento y respuesta a instrucciones: no confirmado; la model card no indica si el ajuste fue instructivo o de dominio especifico.
+- Generacion de codigo y matematicas: no documentado.
+- Soporte de tool calling / function calling: no documentado; no hay plantilla de chat publicada.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no documentadas; los idiomas no estan declarados.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Etiquetas think: no se mencionan en la model card.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos y realistas sin informacion verificable sobre el modelo. Los siguientes escenarios son hipoteticos y quedan condicionados a que el repositorio contenga un checkpoint funcional y a que se aclare la licencia:
-
-- Experimentacion academica con fine-tuning de modelos de 7B: solo si se confirma que los pesos estan completos y que la licencia lo permite.
-- Prototipado local en entornos con GPU de consumo: requeriria verificar el formato y la viabilidad de carga con `transformers`.
-- Evaluacion comparativa frente al modelo base: exigiria conocer cual es exactamente ese modelo base, dato que no se proporciona.
-- Integracion en pipelines de generacion de texto: no recomendable sin benchmarks ni documentacion.
-- Despliegue en produccion: desaconsejado por la ausencia total de garantias tecnicas y legales.
-- Uso comercial: imposible de evaluar sin licencia declarada.
+- Experimentacion e investigacion sobre fine-tuning de Llama: el modelo puede servir como punto de partida para comparar ajustes comunitarios, siempre que se valide su comportamiento frente al modelo base original.
+- Generacion de texto en prototipos internos: util para pruebas de concepto de pipelines de text-generation con la libreria transformers, dado su formato safetensors estandar.
+- Evaluacion comparativa de calidad de ajustes: al ser un fine-tuning no documentado, puede emplearse como caso de estudio sobre el impacto de ajustes sin model card en la reproducibilidad.
+- Despliegue en entornos controlados con text-generation-inference: el tag `text-generation-inference` y `endpoints_compatible` sugieren compatibilidad con TGI y con endpoints de Hugging Face, lo que facilita pruebas de inferencia gestionada.
+- Base para cuantizacion y pruebas de eficiencia: al ser un modelo de 6,74 B en safetensors, es candidato a convertirse a GGUF o GPTQ para medir latencia y consumo en hardware consumer.
+- Filtrado y clasificacion de texto en lotes: uso de generacion condicionada para tareas de etiquetado simple, previa validacion de calidad.
+- Educacion y divulgacion: ejemplo practico de como un repositorio sin documentacion limita la evaluacion responsable de un modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y el autor no aporta comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con certeza. Como referencia orientativa, un modelo denso de 7B en fp16 requiere aproximadamente 14 GB de VRAM, en int8 unos 7-8 GB y en int4 unos 4-5 GB, pero estos calculos no pueden confirmarse para este repositorio concreto.
-- GPU recomendadas: no disponible. Para un 7B en fp16 serian necesarias GPU con 16 GB o mas (A100 40/80 GB, H100, RTX 4090, A6000); para cuantizaciones int4 podria bastar una RTX 3060 de 12 GB, siempre que los pesos sean validos.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: la libreria declarada es `transformers`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints, sin garantia adicional.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp16: en torno a 13-14 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 16 GB.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 7-8 GB; en 4 bits, alrededor de 4-5 GB (estimaciones teoricas, no verificadas para este checkpoint).
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para fp16 sin cuantizar; RTX 4090 (24 GB) y RTX 3090 (24 GB) para fp16 con margen; RTX 4080 (16 GB) al limite.
+- Cabe en GPU consumer: si, en RTX 3090/4090 en fp16 y en GPUs de 8-12 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (tag declarado), vLLM y llama.cpp/Ollama previa conversion a GGUF (no se publican pesos GGUF en el repo).
+- Latencia y throughput: no disponibles; no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconoce el modelo base exacto. A modo de referencia generica de la categoria "modelo denso de 7B", se incluyen alternativas ampliamente documentadas:
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| AndersonB/llama-7b-personalizado | 6,74 B | no disponible | no disponible | Hugging Face, 52 descargas | Sin model card sustantiva ni benchmarks |
+| meta-llama/Llama-2-7b-hf | 6,74 B | 4096 tokens | Llama 2 Community License | Hugging Face, ampliamente extendido | Modelo base oficial con documentacion completa |
+| mistralai/Mistral-7B-v0.1 | 7,24 B | 8192 tokens | Apache 2.0 | Hugging Face | Alternativa open source con licencia permisiva y contexto mayor |
+| tiiuae/falcon-7b | 7,0 B | 2048 tokens | Apache 2.0 | Hugging Face | Transformer con atencion multi-query, licencia permisiva |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| AndersonB/llama-7b-personalizado | no disponible (¿7B?) | no disponible | no disponible | plantilla vacia |
-| Meta Llama 3.1 8B | 8B | 128k | Llama 3.1 Community License | completa |
-| Mistral 7B v0.3 | 7,3B | 32k | Apache 2.0 | completa |
-| Qwen2.5 7B | 7,6B | 128k | Apache 2.0 (mayoria de variantes) | completa |
-
-La comparacion con estos modelos solo es posible a nivel de categoria; no hay datos de rendimiento del modelo evaluado que permitan contrastar calidad, latencia o robustez.
+La comparacion es estructural: el modelo de AndersonB no publica metricas que permitan contrastar calidad frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla por defecto sin rellenar, lo que impide conocer el origen, el entrenamiento y el comportamiento esperado.
-- Licencia no declarada: no se puede determinar si el uso comercial esta permitido; en la practica, esto bloquea cualquier adopcion en produccion.
-- Tamano del repositorio sospechosamente bajo (0,1 GB): es probable que los pesos no esten completos o que se trate de un artefacto parcial, lo que impediria cargar el modelo.
-- Riesgo de alucinacion: inherente a cualquier modelo de lenguaje, pero agravado aqui por la imposibilidad de validar su comportamiento.
-- Sesgos conocidos: no documentados; si el modelo deriva de Llama, heredaria los sesgos del modelo base y de sus datos de ajuste, sin que el autor los haya declarado.
-- Limitaciones de contexto e idioma: desconocidas.
-- Sin benchmarks ni evaluaciones: no hay evidencia de calidad, seguridad ni robustez.
-- Cero adopcion (0 descargas, 0 likes): no existe comunidad que haya validado el artefacto.
-- Recomendacion: no utilizar en entornos de produccion ni con datos sensibles hasta que el autor publique documentacion completa, licencia y pesos verificables.
+- Ausencia total de model card sustantiva: no se declara autor real, procedencia del ajuste, dataset ni hiperparametros, lo que impide auditar el modelo.
+- Licencia no disponible: no se puede asumir uso comercial permitido; la licencia de Llama 2 o Llama 1 del modelo base podria aplicar, pero no se confirma.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de esta escala, agravado por la falta de evaluacion publicada.
+- Sesgos desconocidos: al no documentarse el dataset de ajuste, no es posible caracterizar sesgos de genero, raza, idioma o dominio.
+- Idiomas no declarados: no hay garantia de calidad en castellano ni en otros idiomas distintos del ingles, que es el dominico habitual en Llama.
+- Contexto no especificado: si el modelo base es Llama 1 o Llama 2, el contexto podria ser de 2048 o 4096 tokens; no debe asumirse una ventana mayor.
+- Sin versiones cuantizadas oficiales: el despliegue eficiente requiere conversion manual a GGUF, AWQ o GPTQ.
+- Bajo soporte comunitario: 52 descargas y 0 likes indican ausencia de validacion por parte de la comunidad.
+- No apto para produccion sin evaluacion previa: se recomienda benchmark propio en las tareas objetivo antes de cualquier despliegue.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AndersonB/llama-7b-personalizado
-- Paper citado en la model card (Lacoste et al., 2019, sobre impacto medioambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML referenciada: https://mlco2.github.io/impact
+- Hugging Face: https://huggingface.co/AndersonB/llama-7b-personalizado
+- Paper de referencia citado en los tags (Machine Learning Impact calculator, Lacoste et al. 2019): https://arxiv.org/abs/1910.09700
+- Repositorio de transformers: https://github.com/huggingface/transformers
+- Documentacion de text-generation-inference: https://github.com/huggingface/text-generation-inference
+- Modelo base de referencia (familia Llama): https://huggingface.co/meta-llama

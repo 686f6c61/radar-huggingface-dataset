@@ -46,11 +46,5 @@
   "renamed_to": "10X-Technologies/lyric-voice-tts-te",
   "renamed_at": "2026-11-14T02:11:05.106Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "About · Lyric - lyricvoices.ai",
-      "url": "https://www.lyricvoices.ai/about",
-      "snippet": "We spent years building voice and conversational AI and watched the same pattern repeat: the systems worked, and still the brand came through differently on every agent and every call. So we built Lyric, a governance layer that holds every agent to one brand voice."
-    }
-  ]
+  "sources": []
 }

@@ -2,97 +2,104 @@
 
 ## Resumen
 
-mantix-0.8b es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario cetusian dentro de su colección denominada "cetus fleet". El modelo está especializado en una tarea muy concreta: convertir peticiones en lenguaje natural de un usuario de teléfono móvil en llamadas a funciones (function calling) exactas sobre un conjunto cerrado de siete herramientas (linterna, ajustes de Wi-Fi, calendario, mapas, correo electrónico, contactos y alguna más). El problema que resuelve es el de la ejecución incompleta de instrucciones compuestas: el modelo base tendía a ejecutar solo la primera de varias acciones solicitadas.
+mantix-0.8b es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario cetusian y publicado bajo licencia Apache 2.0. Su proposito es convertir peticiones en lenguaje natural de un usuario de movil ("enciende la linterna y muestrame la biblioteca en el mapa") en llamadas a funciones exactas sobre un conjunto cerrado de siete herramientas de Android: linterna, ajustes de Wi-Fi, calendario, mapas, correo, contactos y algunas mas. El modelo esta pensado para ejecutarse en el propio dispositivo, sin ida y vuelta al servidor.
 
-El entrenamiento se realizó con GRPO (Group Relative Policy Optimization) durante 20 pasos sobre una única GPU L40S en aproximadamente 60 minutos, usando el motor surogate. La receta emplea LoRA con rango 16, 32 peticiones por paso con 8 rollouts cada una, respuestas de hasta 256 tokens y modo de razonamiento (thinking) desactivado. El conjunto de datos es google/mobile-actions (CC-BY-4.0), con 8.693 peticiones de entrenamiento.
+El modelo parte de una arquitectura hibrida Qwen3.5 de 24 capas con un patron 3:1: 18 capas de gated DeltaNet (memoria de ejecucion rapida) y 6 capas de atencion completa, con anchura de 1024 y aproximadamente 0,8 mil millones de parametros. El adaptador se entrena con GRPO (Group Relative Policy Optimization) sobre el dataset google/mobile-actions, con recompensa de coincidencia exacta estricta: cada nombre de funcion y cada argumento deben aparecer en orden correcto.
 
-La relevancia del modelo es doble: por un lado, demuestra que un ajuste fino con RL sobre un modelo de 0,8B de parámetros puede mejorar sustancialmente una tarea de tool calling con recursos mínimos; por otro, todo el kit (configuraciones, entorno, función de recompensa y guía) está publicado, lo que permite reproducir el proceso o adaptarlo a tareas propias. La licencia es Apache 2.0.
+La relevancia actual radica en su enfoque: un modelo pequeno, afinado con refuerzo en una sola GPU L40S durante unos 60 minutos, que mejora la precision de llamadas a funciones del 74,2 % al 85,3 % en 961 peticiones reservadas. Es un ejemplo reproducible de como el RL con recompensas exactas puede corregir fallos sistematicos de modelos pequenos en tareas de tool calling, manteniendo el despliegue en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (Qwen3.5): 24 capas en ritmo 3:1, 18 capas Gated DeltaNet (memoria rápida) + 6 capas de atención completa, ancho 1024 |
-| Parametros totales | 0,8B (modelo base); el adaptador LoRA añade un número no especificado de parámetros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización dependería del modelo base) |
-| Idiomas soportados | No disponible (las peticiones de entrenamiento del dataset google/mobile-actions están en inglés) |
+| Arquitectura | Transformer hibrido Qwen3.5: 24 capas (18 gated DeltaNet + 6 atencion completa), anchura 1024, patron 3:1 |
+| Parametros totales | aproximadamente 0,8 mil millones (modelo base Qwen3.5-0.8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de Qwen) |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base en formato transformers |
+| Formato de pesos | safetensors (adaptador LoRA PEFT); el base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-0.8B emplea una arquitectura híbrida de 24 capas organizadas en un ritmo 3:1: 18 capas Gated DeltaNet, que actúan como memoria de ejecución rápida, y 6 capas de atención completa para la "mirada profunda" sobre el contexto. El ancho del modelo es de 1024. Sobre esta base se aplica un adaptador LoRA de rango 16 entrenado con GRPO.
+El modelo base Qwen3.5-0.8B emplea una arquitectura hibrida que combina capas de gated DeltaNet, un mecanismo de memoria lineal recurrente, con capas de atencion completa en una proporcion 3:1 (18 frente a 6). Esta mezcla busca reducir el coste de atencion en contextos largos manteniendo capacidad de recuperacion profunda. El adaptador mantix-0.8b se aplica como LoRA de rango 16 sobre este base.
 
-El entrenamiento usó el dataset google/mobile-actions con 8.693 peticiones de entrenamiento y una partición de evaluación de 961 peticiones held-out. La función de recompensa replica la regla de exact-match de Google: cada nombre de función y cada argumento deben coincidir en orden, sin puntuación parcial. Se realizaron 20 pasos de GRPO con 32 peticiones por paso y 8 rollouts por petición, respuestas de hasta 256 tokens y thinking desactivado, todo en una sola GPU L40S con el motor surogate (trainer e inferencia compartiendo la tarjeta). El autor señala que un entrenamiento más largo (40 pasos) obtuvo peor resultado (83,8 % frente a 85,3 %), por lo que recomienda quedarse en el paso 20.
+El entrenamiento se realizo con GRPO durante 20 pasos, con 32 peticiones por paso y 8 rollouts por peticion, respuestas de hasta 256 tokens y modo de razonamiento desactivado (thinking off). La recompensa es la regla de coincidencia exacta de Google: todos los nombres de funcion y todos los argumentos, en orden, o cero. El dataset google/mobile-actions (CC-BY-4.0) contiene 8.693 peticiones de entrenamiento. Todo el entrenamiento cupo en una GPU L40S en aproximadamente 60 minutos, usando el motor surogate con entrenador e inferencia compartiendo la misma tarjeta (grpo-colocate). Un detalle relevante: el paso 40 obtuvo peor resultado (83,8 %) que el paso 20 (85,3 %), lo que sugiere sobreentrenamiento o deriva de politica.
 
 ## Capacidades
 
-- Generación de llamadas a funciones (function calling) sobre un conjunto cerrado de siete herramientas de teléfono: linterna, ajustes de Wi-Fi, calendario, mapas, correo electrónico, contactos y otras.
-- Ejecución de instrucciones compuestas: resuelve peticiones que requieren varias llamadas encadenadas, que era el principal fallo del modelo base.
-- Extracción y conservación de argumentos contextuales: por ejemplo, mantiene la ubicación ("Brooklyn") dentro del argumento de búsqueda del mapa.
-- Generación de texto general heredada del modelo base Qwen3.5-0.8B.
-- Soporte de tool calling mediante el parámetro `tools=` de `apply_chat_template`.
-- Modo de razonamiento (thinking) disponible en el modelo base, aunque el adaptador se entrenó con thinking desactivado.
-- Capacidades multilingües: no disponibles en la información proporcionada; el entrenamiento se realizó en inglés.
+- Generacion de llamadas a funciones (function calling) sobre un conjunto cerrado de siete herramientas de Android: linterna, Wi-Fi, calendario, mapas, correo, contactos y otras.
+- Resolucion de comandos multi-accion: el modelo aprende a completar ambas mitades de una peticion compuesta ("haz x y luego y"), que es donde los modelos pequenos suelen fallar.
+- Extraccion de entidades y argumentos en lenguaje natural, incluida la preservacion de contexto geografico o de localizacion dentro del argumento de la funcion.
+- Generacion de texto general heredada del base Qwen3.5-0.8B (no es el foco del adaptador).
+- No se documenta soporte de vision, audio ni modo de razonamiento extendido; de hecho, el entrenamiento se hizo con thinking desactivado.
 
 ## Casos de uso
 
-- Asistentes de voz para móvil: el modelo traduce una petición hablada ("enciende la linterna y muéstrame la biblioteca en el mapa") en las llamadas exactas a las APIs del sistema, con argumentos correctos y en orden.
-- Automatización de acciones compuestas en apps: integrar el adaptador en un pipeline que reciba la transcripción del usuario y emita las llamadas a funciones para ejecutar varias acciones en una sola interacción.
-- Prototipado de agentes de teléfono de bajo coste: al ser un modelo de 0,8B, puede desplegarse en entornos con recursos limitados para validar flujos de tool calling antes de escalar a modelos mayores.
-- Investigación en RL aplicado a tool calling: el kit completo (configuraciones, entorno, recompensa y guía) permite reproducir el entrenamiento o adaptarlo a un conjunto de herramientas propio.
-- Filtrado y enrutamiento de intenciones: usar el modelo para clasificar y convertir peticiones de usuario en llamadas estructuradas dentro de un sistema mayor de atención al cliente o de domótica.
-- Evaluación comparativa de técnicas de ajuste: sirve como referencia reproducible para medir el impacto de GRPO con LoRA sobre un modelo pequeño en una tarea de exact-match estricto.
-- Generación de datos sintéticos de function calling: el adaptador puede producir ejemplos de llamadas correctas para aumentar datasets de entrenamiento de otros modelos.
+- Capa de comandos de voz en el dispositivo: transcripcion a texto seguida de mantix-0.8b para producir las llamadas a funciones, sin round trip al servidor. El tamano de 0,8B permite ejecucion en telefono.
+- Domotica y automatizacion del hogar: reentrenar el adaptador sobre la lista de funciones propias del producto y unos miles de peticiones para obtener un enrutador de intents local.
+- Asistentes de aplicacion con intents cerrados: integrar el modelo como capa de traduccion entre lenguaje natural y la API interna de la app (agenda, mapas, contactos).
+- Procesamiento de comandos compuestos en pipelines de automatizacion: cuando una peticion requiere dos o mas acciones encadenadas, el modelo completa ambas en lugar de truncar.
+- Prototipado rapido de agentes de bajo coste: servir el adaptador con transformers + peft o con surogate para validar un flujo de tool calling antes de invertir en un modelo mayor.
+- Filtrado y normalizacion de argumentos: usar la coincidencia exacta como criterio para descartar llamadas mal formadas antes de ejecutarlas en el dispositivo.
+- Educacion e investigacion: ejemplo reproducible de GRPO con recompensa exacta sobre un modelo pequeno, con configuraciones y entorno abiertos.
 
 ## Benchmarks y rendimiento
 
-| Modelo / paso | Exact match (961 held-out) |
+Resultados declarados por el autor (no verificados de forma independiente) sobre el split de evaluacion de google/mobile-actions con 961 peticiones reservadas, decodificacion greedy y mismo prompt y presupuesto que en entrenamiento:
+
+| Modelo / paso | Exact match (961 peticiones) |
 |---|---|
 | Qwen3.5-0.8B base | 74,2 % |
-| mantix-0.8b, paso 20 | 85,3 % |
-| mantix-0.8b, paso 40 | 83,8 % |
+| mantix-0.8b (paso 20) | 85,3 % |
+| mantix-0.8b (paso 40, entrenamiento mas largo) | 83,8 % |
 
-Comprobación externa con `transformers` + `peft` sobre las primeras 48 peticiones held-out: base 72,9 % → 89,6 % (8 corregidas, 0 rotas). Decodificación greedy, mismo prompt y presupuesto que en entrenamiento, una sola ejecución. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+Comprobacion externa con transformers + peft sobre las primeras 48 peticiones reservadas: base 72,9 % frente a 89,6 % del adaptador, con 8 corregidas y 0 rotas. El autor advierte que es una sola ejecucion y una sola semilla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un modelo de 0,8B en bfloat16, la huella del modelo base ronda 1,6 GB, más el adaptador LoRA y el contexto.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) debería poder ejecutar el modelo base en bfloat16 o cuantizado; el entrenamiento se realizó en una NVIDIA L40S.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de tarjetas con al menos 4-6 GB de VRAM, aunque el dato exacto no está confirmado en la información disponible.
-- Opciones de despliegue: `transformers` + `peft` (según el manual del autor), o `surogate serve` con el adaptador cargado en tiempo de ejecución. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el base de 0,8B en bfloat16 ocupa aproximadamente 1,6 GB de pesos; con overhead de activaciones y cache, cabe holgadamente en 4-6 GB. El adaptador LoRA anade una cantidad marginal.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060, RTX 4090) es suficiente; el entrenamiento se realizo en una L40S (48 GB) en unos 60 minutos.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 4 GB de VRAM; tambien en Apple Silicon mediante llama.cpp si se fusiona el adaptador con el base y se convierte a GGUF.
+- Opciones de despliegue: transformers + peft (segun la model card), surogate serve con el adaptador cargado en runtime, y previsiblemente vLLM o llama.cpp tras fusionar el adaptador con el base (no documentado por el autor).
+- Latencia y throughput: no disponibles. El autor no publica mediciones de latencia en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (tarea) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Exact match (mobile-actions) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mantix-0.8b | 0,8B + LoRA | No disponible | 85,3 % exact match en mobile-actions | Apache 2.0 | Hugging Face |
-| corvex-0.8b (misma flota) | 0,8B | No disponible | 1 % → 69,5 % en aritmética countdown | No disponible | Hugging Face |
-| sentrikat-0.8b (misma flota) | 0,8B | No disponible | 54,4 % → 78,1 % en guard de políticas de contenido | No disponible | Hugging Face |
-| spinnex-0.8b (misma flota) | 0,8B | No disponible | 67,6 % → 87,8 % en documentos a JSON | No disponible | Hugging Face |
+| mantix-0.8b | ~0,8B (LoRA sobre Qwen3.5-0.8B) | no disponible | 85,3 % (961 peticiones) | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B (base) | ~0,8B | no disponible | 74,2 % (961 peticiones) | Apache 2.0 | Hugging Face |
+| corvex-0.8b (misma familia) | ~0,8B | no disponible | no aplica (aritmetica de cuenta atras: 1 % a 69,5 %) | Apache 2.0 | Hugging Face |
+| sentrikat-0.8b (misma familia) | ~0,8B | no disponible | no aplica (guard de politica de contenido: 54,4 % a 78,1 %) | Apache 2.0 | Hugging Face |
 
-No se dispone de comparación con modelos de tool calling de propósito general de otros autores en la información proporcionada.
+No se dispone de datos publicados que comparen mantix-0.8b con modelos de tool calling de otros autores en el mismo benchmark.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado únicamente para las siete herramientas del dataset google/mobile-actions; una herramienta nueva requiere filas de entrenamiento nuevas.
-- Las fechas son relativas a la fecha incluida en el system prompt del dataset, lo que puede provocar errores en producción si no se ajusta ese contexto.
-- La métrica de exact-match es estricta: una palabra extra en un argumento cuenta como error, por lo que el rendimiento en producción con entradas ruidosas puede ser inferior al reportado.
-- Los resultados provienen de una sola ejecución y una sola semilla; no hay validación estadística de la variabilidad.
-- El autor reconoce que parte de la mejora consiste en que el modelo aprenda a "terminar la frase" (ejecutar todas las acciones pedidas), no en una mejora general de razonamiento.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al heredar el modelo base, pueden persistir los del mismo.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero conviene verificar las condiciones del modelo base Qwen3.5-0.8B y del dataset google/mobile-actions (CC-BY-4.0, que requiere atribución).
-- El modo thinking se entrenó desactivado; activarlo podría degradar el rendimiento en la tarea.
+- Conjunto cerrado de siete herramientas: anadir una herramienta nueva requiere nuevas filas de entrenamiento; el modelo no generaliza a funciones no vistas.
+- Las fechas son relativas a la fecha del system prompt del dataset; fuera de ese contexto pueden producirse errores en argumentos temporales.
+- La metrica de coincidencia exacta es estricta: una palabra extra en un argumento cuenta como fallo, por lo que el 85,3 % no equivale a una tasa de exito funcional en produccion.
+- Entrenamiento con una sola semilla y una sola ejecucion; la varianza no esta caracterizada.
+- El paso 40 rindio peor que el 20: no conviene alargar el entrenamiento sin reevaluar.
+- Idioma: la model card declara solo ingles; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion en argumentos (nombres de lugares, fechas) heredado del base; conviene validar los argumentos antes de ejecutar acciones en el dispositivo.
+- El adaptador se distribuye como LoRA PEFT; para despliegue en llama.cpp u Ollama hay que fusionarlo con el base y convertirlo, paso no documentado por el autor.
+- No hay resultados de benchmarks verificados de forma independiente; todos los numeros proceden del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cetusian/mantix-0.8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Dataset: https://huggingface.co/datasets/google/mobile-actions
-- Motor surogate: https://github.com/invergent-ai/surogate
-- Guía del kit de teléfono: https://docs.surogate.ai/engine/examples/kits/phone/
+- Dataset google/mobile-actions: https://huggingface.co/datasets/google/mobile-actions
+- Motor surogate (GitHub): https://github.com/invergent-ai/surogate
+- Documentacion del kit de telefono en surogate: https://docs.surogate.ai/engine/examples/kits/phone/
 - Perfil del autor: https://huggingface.co/cetusian
-- Modelos de la flota: https://huggingface.co/cetusian/corvex-0.8b, https://huggingface.co/cetusian/sentrikat-0.8b, https://huggingface.co/cetusian/spinnex-0.8b, https://huggingface.co/cetusian/octorig-2b, https://huggingface.co/cetusian/sonorca-2b
+- Modelos relacionados de la familia action-fleet:
+  - https://huggingface.co/cetusian/pocket-atlas-0.8b
+  - https://huggingface.co/cetusian/corvex-0.8b
+  - https://huggingface.co/cetusian/sentrikat-0.8b
+  - https://huggingface.co/cetusian/spinnex-0.8b
+  - https://huggingface.co/cetusian/octorig-2b
+  - https://huggingface.co/cetusian/sonorca-2b

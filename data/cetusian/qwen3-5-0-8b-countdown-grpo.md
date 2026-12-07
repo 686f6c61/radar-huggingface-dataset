@@ -2,99 +2,103 @@
 
 ## Resumen
 
-El modelo `cetusian/qwen3.5-0.8b-countdown-grpo` es un adaptador LoRA entrenado mediante GRPO (Group Relative Policy Optimization) sobre el modelo base Qwen/Qwen3.5-0.8B. Lo desarrolla el usuario cetusian y su proposito es demostrar que el aprendizaje por refuerzo puede ensenar a un modelo pequeno a razonar paso a paso en una tarea acotada: el juego Countdown, que consiste en alcanzar un numero objetivo combinando una lista de numeros con sumas, restas, multiplicaciones y divisiones, usando cada numero exactamente una vez.
+corvex-0.8b es un adaptador LoRA entrenado con GRPO (Group Relative Policy Optimization) sobre el modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario cetusian dentro de su colección "action fleet". El modelo está especializado en resolver puzles aritméticos tipo Countdown: dada una lista de números y un objetivo, debe construir una expresión que use cada número exactamente una vez con las operaciones suma, resta, multiplicación y división para alcanzar el objetivo. El autor reporta una mejora de precisión del 1,0 % al 69,5 % en 200 puzles held-out tras 80 pasos de GRPO.
 
-El modelo resuelve un problema concreto de razonamiento: el modelo base, con el modo de pensamiento desactivado, apenas acierta el 1% de 200 puzles reservados. Tras 80 pasos de GRPO en una sola GPU, el adaptador alcanza el 69,5% de acierto, aprendiendo a plantear combinaciones intermedias, calcularlas y verificarlas antes de emitir la respuesta final. Es relevante porque muestra, con un modelo de 0,8 mil millones de parametros y un presupuesto de computo modesto (67 minutos en una L40S), que el RL puede inducir conductas de razonamiento en texto plano sin necesidad de un modelo grande.
+La relevancia del modelo es fundamentalmente metodológica: se presenta como una demostración mínima y reproducible de cómo el aprendizaje por refuerzo puede enseñar a un modelo muy pequeño (0,8 mil millones de parámetros) a razonar paso a paso en un dominio acotado. Todo el kit de entrenamiento (configuraciones, entorno, función de recompensa) está publicado bajo el motor surogate, lo que permite reconstruir el experimento o adaptarlo a otras tareas.
 
-Se distribuye como adaptador PEFT (LoRA de rango 16) bajo licencia Apache-2.0, requiere cargar el modelo base por separado y esta pensado como banco de pruebas del motor Surogate, no como un modelo de matematicas de proposito general.
+El modelo base Qwen3.5-0.8B emplea una arquitectura híbrida de 24 capas con un patrón 3:1 (18 capas gated DeltaNet y 6 capas de atención completa) y anchura 1024. El adaptador se distribuye como pesos PEFT en safetensors y requiere cargar el modelo base por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen3.5-0.8B) con adaptador LoRA |
-| Parametros totales | no disponible (modelo base de 0,8 B; el adaptador LoRA es de rango 16) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (presupuesto de generacion de 1.536 tokens en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite las cuantizaciones habituales de Qwen) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Arquitectura | Adaptador LoRA sobre transformer híbrido Qwen3.5 (18 capas gated DeltaNet + 6 capas de atención completa, 24 capas totales, anchura 1024) |
+| Parametros totales | 0,8 mil millones (modelo base); el adaptador LoRA es una fracción adicional no especificada |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (las respuestas de entrenamiento se limitaron a 1536 tokens) |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite las cuantizaciones habituales de transformers) |
+| Idiomas soportados | inglés (declarado en la model card) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parametros. El entrenamiento usa GRPO con LoRA de rango 16, sin modo de pensamiento (thinking off), con 16 puzles y 8 rollouts por paso, respuestas de hasta 1.536 tokens y decodificacion greedy en evaluacion. La recompensa es binaria: 1 si la expresion dentro de las etiquetas answer usa exactamente los numeros dados y equivale al objetivo, 0 en caso contrario.
+El adaptador se entrena sobre Qwen3.5-0.8B, un transformer híbrido que combina capas gated DeltaNet (memoria recurrente rápida) con capas de atención completa en una proporción 3:1. El ajuste se realiza mediante LoRA con rango 16 sobre este base, usando GRPO como algoritmo de refuerzo. La recompensa es binaria: vale 1 cuando la expresión dentro de la etiqueta answer usa exactamente los números dados y alcanza el objetivo, y 0 en caso contrario.
 
-Los puzles se generan en el propio entorno, de modo que no hay dataset externo ni licencia de datos que considerar, y cada puzle es resoluble por construccion (3 o 4 numeros, objetivo entero entre 1 y 999). Entrenamiento y evaluacion usan semillas distintas. El entrenamiento completo son 80 pasos en una sola GPU L40S, con un coste de 67 minutos. Una innovacion destacable del experimento es el hallazgo sobre el presupuesto de tokens: con un limite de 1.024 tokens el modelo alcanzaba el 61% y caia al 48,5%, porque los intentos largos se truncaban antes de la respuesta y recibian recompensa 0; con 1.536 tokens siguio mejorando hasta el final.
+El entrenamiento consistió en 80 pasos de GRPO ejecutados en una única GPU L40S durante 67 minutos, con 16 puzles por paso y 8 rollouts por puzle, respuestas de hasta 1536 tokens y el modo de pensamiento desactivado (thinking off). Los puzles se generan de forma sintética y todos son resolubles por construcción, sin uso de datasets externos. Una innovación metodológica destacable documentada por el autor es el papel del presupuesto de tokens como "currículo": con un límite de 1024 tokens el modelo alcanzó el 61 % y luego cayó al 48,5 %, porque los intentos largos se truncaban, obtenían recompensa 0 y el modelo aprendía que razonar no compensaba; al ampliar a 1536 tokens la precisión siguió subiendo.
 
 ## Capacidades
 
-- Razonamiento aritmetico acotado: resuelve puzles Countdown combinando numeros con suma, resta, multiplicacion y division.
-- Razonamiento en texto plano: descompone el problema en pasos intermedios antes de dar la respuesta final.
-- Autoverificacion: calcula combinaciones parciales y comprueba el resultado antes de emitir la expresion final.
-- Generacion de texto: tarea principal del pipeline (text-generation).
-- No soporta tool calling ni function calling de forma documentada.
-- No soporta agentes ni razonamiento multi-paso general fuera del dominio Countdown.
-- Capacidades multilingues: no documentadas.
-- Modo de pensamiento: se usa con thinking desactivado; no se documenta un modo thinking nativo en el adaptador.
+- Generación de expresiones aritméticas que resuelven puzles Countdown (cuatro números y un objetivo, operaciones + − × ÷).
+- Razonamiento paso a paso explícito: el modelo escribe cada operación intermedia antes de dar la respuesta final.
+- Autoverificación del resultado dentro de la propia generación.
+- Modo de pensamiento desactivado: todo el razonamiento se emite como texto visible, sin etiquetas think.
+- Termina el turno con el token de fin de texto y con el token de fin de mensaje, lo que facilita el parseo en servidores de inferencia.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documentan tool calling, function calling, agentes multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Investigacion sobre RL para razonamiento: sirve como caso reproducible para estudiar como GRPO induce cadenas de razonamiento en modelos pequenos, con configuracion y entorno publicados en el repositorio de Surogate.
-- Banco de pruebas de infraestructura de entrenamiento: util para validar pipelines de GRPO con LoRA en una sola GPU y comparar curvas de recompensa entre pasos.
-- Evaluacion de tecnicas de decodificacion y presupuesto de tokens: permite reproducir el efecto del truncado en la calidad del razonamiento y ajustar limites de generacion.
-- Docencia y divulgacion: ejemplo didactico de como un modelo base falla en una tarea aritmetica y como el RL corrige la conducta sin cambiar el modelo base.
-- Experimentos de destilacion o comparacion de adaptadores: al ser un adaptador PEFT ligero, se puede cargar y descargar rapidamente sobre el base para comparar variantes.
-- Pruebas de integracion con `transformers` y `peft`: el propio autor verifica el adaptador fuera del motor de entrenamiento con estas librerias, lo que lo hace util como caso de prueba de despliegue.
+- Demostración didáctica de aprendizaje por refuerzo: sirve para ilustrar en un aula o tutorial cómo GRPO pasa un modelo pequeño del 1 % al 69,5 % en una tarea concreta en una sola GPU y una hora, con todo el kit reproducible.
+- Tutor de puzles aritméticos: al escribir cada paso intermedio, un estudiante puede seguir el razonamiento y detectar errores, lo que lo hace útil como generador de soluciones comentadas para ejercicios tipo Countdown.
+- Banco de pruebas para investigación en RL: el autor publica configuración, entorno y función de recompensa, de modo que un investigador puede modificar la recompensa, el presupuesto de tokens o el calendario y observar el efecto sobre la precisión.
+- Generación de datos sintéticos de razonamiento: las trazas paso a paso producidas pueden filtrarse y reutilizarse como datos de entrenamiento supervisado para modelos mayores en tareas aritméticas.
+- Evaluación comparativa de estrategias de decodificación: al ser una tarea con respuesta verificable automáticamente, permite medir el impacto de decodificación greedy frente a muestreo y de distintos límites de tokens.
+- Componente de un pipeline mayor de agentes: integrado mediante transformers y peft, puede actuar como subherramienta aritmética de un sistema que delegue en él la resolución de puzles numéricos concretos.
+- Despliegue en dispositivo: con 0,8 mil millones de parámetros, el modelo base más el adaptador cabe en hardware de consumo, lo que habilita demos offline de razonamiento aritmético.
 
 ## Benchmarks y rendimiento
 
-| Modelo / paso | Puzles resueltos (200 reservados) |
-|---|---|
-| Qwen3.5-0.8B base | 1,0% |
-| Tras 20 pasos GRPO | 61,5% |
-| Tras 40 pasos GRPO | 54,0% |
-| Tras 60 pasos GRPO | 62,0% |
-| Tras 80 pasos GRPO | 69,5% |
+Datos declarados por el autor en la model card (decodificación greedy, mismo prompt y presupuesto que en entrenamiento, una sola ejecución):
 
-Comprobacion externa con `transformers` + `peft` sobre los primeros 24 puzles reservados: 0% antes, 66,7% despues. En esa misma comprobacion, 11 de 12 puzles de tres numeros se resolvieron y 5 de 12 de cuatro numeros. La caida en el paso 40 es real segun el autor y se recupero despues.
+| Modelo / paso | Puzles resueltos (200 held-out) |
+|---|---|
+| Qwen3.5-0.8B base | 1,0 % |
+| Paso 20 | 61,5 % |
+| Paso 40 | 54,0 % |
+| Paso 60 | 62,0 % |
+| Paso 80 (este adaptador) | 69,5 % |
+
+Comprobación externa con transformers + peft sobre los primeros 24 puzles held-out: 0 % → 66,7 %. En la misma comprobación, los puzles de cuatro números se resolvieron en 5 de 12 casos, frente a 11 de 12 en los de tres números.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo base de 0,8 B con adaptador LoRA, cabe holgadamente en GPUs de consumo.
-- GPU de entrenamiento documentada: una sola NVIDIA L40S (67 minutos para 80 pasos).
-- GPU recomendadas para inferencia: cualquier GPU consumer reciente (por ejemplo, RTX 4090 o superiores) es suficiente por el tamano del base; no se documentan requisitos minimos.
-- Cabe en GPU consumer: si, dado el tamano del modelo base.
-- Opciones de despliegue: `transformers` + `peft` (documentado por el autor), servidor de Surogate (que gestiona los tokens de parada); no se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el modelo base de 0,8 mil millones de parámetros en bfloat16 ocupa aproximadamente 1,6 GB de pesos; con el adaptador y el contexto de 1536 tokens, la inferencia cabe holgadamente en 4-6 GB de VRAM según la implementación.
+- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060 12 GB, RTX 4060 Ti, RTX 4090) es suficiente; el entrenamiento se realizó en una L40S profesional.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de tarjetas con 6 GB o más.
+- Opciones de despliegue: transformers + peft (documentado por el autor), servidor surogate (gestiona las paradas de generación), y previsiblemente vLLM o llama.cpp tras fusionar el adaptador con el base y convertirlo a los formatos correspondientes (no documentado por el autor).
+- Latencia y throughput: no disponibles; el entrenamiento completo de 80 pasos tardó 67 minutos en una L40S.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3.5-0.8b-countdown-grpo | 0,8 B (base) + LoRA r16 | no disponible | Adaptador GRPO para Countdown | Apache-2.0 | Hugging Face |
-| Qwen3.5-0.8B (base) | 0,8 B | no disponible | Modelo generalista | no disponible en la informacion | Hugging Face |
-| Alternativas de razonamiento matematico de 0,8 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| corvex-0.8b | 0,8 B (base) + LoRA | no disponible | Countdown aritmético | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| mantix-0.8b (mismo autor) | 0,8 B (base) + LoRA | no disponible | Peticiones de teléfono a llamadas de función | Apache 2.0 | Hugging Face |
+| sentrikat-0.8b (mismo autor) | 0,8 B (base) + LoRA | no disponible | Guardia de política de contenido | Apache 2.0 | Hugging Face |
+| spinnex-0.8b (mismo autor) | 0,8 B (base) + LoRA | no disponible | Documentos a JSON | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita al modelo base y al adaptador.
+No se dispone de datos de benchmarks de modelos externos comparables en la información proporcionada; las alternativas más cercanas son las otras unidades de la misma familia action fleet, que comparten base y metodología pero resuelven tareas distintas.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: solo resuelve puzles Countdown; no es un modelo de matematicas general.
-- Tasa de error elevada: alrededor del 30% de los puzles siguen siendo incorrectos, concentrados en los de cuatro numeros.
-- Un solo entrenamiento y una sola semilla: los resultados no estan replicados.
-- Requiere cargar el modelo base Qwen3.5-0.8B por separado, con la licencia y condiciones que este imponga.
-- Necesita el system prompt del entorno Countdown y `enable_thinking=False`; fuera de ese contexto el comportamiento no esta garantizado.
-- El adaptador termina el turno con el token de fin de texto, por lo que hay que configurar la parada en ambos tokens (`<|im_end|>` y `<|endoftext|>`); el servidor de Surogate ya lo hace.
-- Riesgo de alucinacion aritmetica: el modelo puede emitir expresiones cuyo valor no coincide con el objetivo, especialmente en problemas de cuatro numeros.
-- Sesgos conocidos: no documentados.
-- Restricciones de licencia: Apache-2.0 permite uso comercial del adaptador, pero el uso del modelo base queda sujeto a su propia licencia.
+- Dominio estrictamente limitado a puzles Countdown; no es un modelo de matemáticas general ni un asistente conversacional.
+- Los puzles de cuatro números siguen siendo difíciles (5 de 12 resueltos frente a 11 de 12 en los de tres números).
+- Resultados procedentes de una sola ejecución y una sola semilla, sin repetición ni intervalos de confianza.
+- El presupuesto de tokens es crítico: con 1024 tokens el rendimiento se degrada porque los intentos largos se truncan y reciben recompensa 0.
+- Idioma declarado únicamente inglés.
+- Riesgo de alucinación aritmética: el modelo puede producir expresiones que no alcanzan el objetivo o que reutilizan números, como documenta el propio autor en los ejemplos previos al entrenamiento.
+- Requiere cargar el modelo base Qwen/Qwen3.5-0.8B por separado; el repositorio solo contiene el adaptador.
+- La licencia Apache 2.0 permite uso comercial, pero el adaptador hereda las condiciones del modelo base, que deben verificarse por separado.
+- No se documentan evaluaciones de sesgo, seguridad ni robustez fuera del dominio de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cetusian/qwen3.5-0.8b-countdown-grpo
+- Modelo en Hugging Face: https://huggingface.co/cetusian/qwen3.5-0.8b-countdown-grpo
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio del motor Surogate: https://github.com/invergent-ai/surogate
+- Motor surogate: https://github.com/invergent-ai/surogate
 - Entorno Countdown: https://github.com/invergent-ai/surogate/blob/main/environments/countdown/countdown.py
-- Configuraciones del kit Countdown: https://github.com/invergent-ai/surogate/blob/main/examples/kits/countdown
-- Documentacion del ejemplo: https://docs.surogate.ai/engine/examples/kits/countdown/
+- Documentación del kit Countdown: https://docs.surogate.ai/engine/examples/kits/countdown/
+- Perfil del autor: https://huggingface.co/cetusian
+- Unidades relacionadas: https://huggingface.co/cetusian/pocket-atlas-0.8b, https://huggingface.co/cetusian/mantix-0.8b, https://huggingface.co/cetusian/sentrikat-0.8b, https://huggingface.co/cetusian/spinnex-0.8b, https://huggingface.co/cetusian/octorig-2b, https://huggingface.co/cetusian/sonorca-2b
+- Imagen de portada: https://huggingface.co/cetusian/corvex-0.8b/resolve/main/cover.png

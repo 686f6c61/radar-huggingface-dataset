@@ -5,7 +5,7 @@
   "author": "usezn",
   "url": "https://huggingface.co/usezn/Galvanize-60M",
   "created_at": "2026-09-18T16:02:20.000Z",
-  "updated_at": "2026-11-13T17:09:53.000Z",
+  "updated_at": "2026-11-30T15:24:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 37,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": 60123649,
   "parameters_human": "60.1M",
@@ -60,31 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    },
-    {
-      "title": "DeepL Übersetzer | Der präziseste Übersetzer der Welt - DeepL Translate",
-      "url": "https://www.deepl.com/de/translator",
-      "snippet": "Übersetzen Sie Texte und ganze Dateien im Handumdrehen. Präzise Übersetzungen für Einzelnutzer und Teams. Jeden Tag nutzen …"
-    },
-    {
-      "title": "Google Übersetzer",
-      "url": "https://translate.google.de/",
-      "snippet": "Mit diesem kostenlosen Google-Dienst lassen sich Wörter, Sätze und Webseiten sofort zwischen Deutsch und über 100 Sprachen …"
-    },
-    {
-      "title": "DeepL Translate: The world's most accurate translator",
-      "url": "https://www.deepl.com/en/translator",
-      "snippet": "Translate texts & full document files instantly. Accurate translations for individuals and Teams. Millions translate with DeepL every day."
-    },
-    {
-      "title": "Google Übersetzer",
-      "url": "https://translate.google.ch/",
-      "snippet": "Mit Google Übersetzer können Sie kostenlos Wörter, Sätze und Webseiten in über 100 Sprachen übersetzen."
-    }
-  ]
+  "sources": []
 }

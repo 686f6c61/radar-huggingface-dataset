@@ -2,75 +2,75 @@
 
 ## Resumen
 
-Arkonium-AoM 0.9 es un motor de ajedrez neuronal desarrollado por Convergent-ch que implementa una arquitectura de "Army of Models" (AoM) sobre el modelo base Arkonium 0.9. Se trata de un sistema de mezcla de expertos especializados donde un divisor enruta cada posición a uno de ocho cabezales especialistas: seis por tipo de pieza (peón, caballo, alfil, torre, dama, rey), uno para posiciones de mate y otro para finales. El tronco compartido (Arkonium 0.9, 20 bloques residuales de 256 canales) permanece congelado, y solo los especialistas y el divisor fueron entrenados.
+Arkonium-AoM 0.9 es un motor de ajedrez neuronal desarrollado por Convergent-ch que implementa una arquitectura de "Army of Models" (AoM) sobre el modelo base Arkonium 0.9. Se trata de un sistema de mezcla de expertos especializados donde un divisor de entrada enruta cada posicion a uno de ocho modelos especialistas: seis especialistas por tipo de pieza (peon, caballo, alfil, torre, dama, rey), un especialista de mate y un especialista de finales. El tronco compartido (Arkonium 0.9, 20 bloques residuales de 256 canales) permanece congelado durante el entrenamiento de los especialistas.
 
-El modelo resuelve el problema de la especialización en la evaluación de posiciones de ajedrez, permitiendo que cada tipo de pieza tenga su propio cabezal de política y valor, mientras que las posiciones ya decididas o de final se derivan a especialistas dedicados. La búsqueda emplea PUCT Monte Carlo Tree Search, la misma que en Arkonium 0.9, y el modelo se distribuye con soporte para el protocolo UCI.
+El modelo resuelve el problema de la especializacion en la evaluacion de posiciones de ajedrez: en lugar de que una unica red aprenda a valorar todos los tipos de posicion por igual, el sistema descompone la prediccion de politica por tipo de pieza y delega las posiciones criticas (mates y finales) a cabezas dedicadas. Esto permite mejorar la precision en puzzles de alta dificultad y en finales, aunque a costa de un mayor coste computacional por posicion (aproximadamente 1,5 veces mas que el modelo base).
 
-Con 44,47 millones de parámetros totales (25,23 M del tronco congelado y 19,24 M de especialistas), Arkonium-AoM 0.9 es relevante porque explora una vía de escalado cualitativo en motores de ajedrez neuronales: en lugar de aumentar el tronco, añade capacidad especializada. Los resultados muestran que con el mismo número de visitas iguala a Arkonium 0.9, mejora la resolución de puzzles difíciles, pero requiere aproximadamente 1,5 veces más cómputo por posición, lo que lo hace más débil en partidas con reloj.
+Con 44,47 millones de parametros totales (25,23 millones del tronco congelado y 19,24 millones de especialistas), el modelo se distribuye bajo licencia Apache 2.0 en formato PyTorch y esta disenado para integrarse en motores de ajedrez mediante protocolo UCI, usando busqueda PUCT Monte Carlo Tree Search. Su relevancia actual radica en demostrar que la especializacion modular por tipo de pieza puede aportar mejoras marginales pero medibles en la resolucion de puzzles dificiles, manteniendo la paridad con el modelo base cuando se iguala el numero de visitas de busqueda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red residual (20 bloques x 256 canales) con mezcla de expertos: tronco congelado + divisor + 6 especialistas por pieza + especialista de mate + especialista de finales; búsqueda PUCT MCTS |
+| Arquitectura | Red neuronal residual (20 bloques x 256 canales) con mezcla de expertos especializados por tipo de pieza, mate y finales; busqueda PUCT MCTS |
 | Parametros totales | 44.471.665 (25.234.441 tronco + 19.237.224 especialistas) |
-| Parametros activos | no disponible (no es MoE denso con activación selectiva por token; el enrutado es por posición y tipo de pieza) |
-| Longitud de contexto | no disponible (no aplica; el estado es el tablero de ajedrez) |
+| Parametros activos | no disponible (no es MoE clasico con activacion dispersa; el divisor enruta a un especialista por posicion) |
+| Longitud de contexto | no disponible (no aplica; entrada es un tablero de ajedrez) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (librería pytorch; tamaño del repo 0,2 GB) |
+| Formato de pesos | PyTorch (libreria pytorch); no se especifican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se compone de un tronco compartido congelado (Arkonium 0.9, 20 bloques residuales de 256 canales) y un conjunto de cabezales especialistas inicializados a partir de ese tronco. Un divisor de entrada, implementado como un cabezal pequeño sobre el tronco, predice qué tipo de pieza juega el mejor movimiento, partiendo de la estimación propia del tronco y aprendiendo una corrección. Cada uno de los seis especialistas por pieza añade un bloque residual extra más un cabezal de movimientos que solo clasifica los movimientos de su propio tipo de pieza. Los especialistas de mate y de finales disponen de su propia copia de los últimos 4 bloques residuales más cabezales de política y valor. El enrutado combina las salidas: la ruta de pieza (aproximadamente el 78 % de las posiciones) calcula P(movimiento) = P_divisor(tipo de pieza) × P_especialista(movimiento | tipo de pieza), con el valor tomado del tronco; la ruta de mate (aproximadamente el 10 %) usa el especialista de mate; y la ruta de final (aproximadamente el 12 %) usa el especialista de finales.
+La arquitectura se compone de un tronco compartido congelado (Arkonium 0.9, 20 bloques residuales de 256 canales) y ocho cabezas especializadas. Un divisor de entrada, implementado como una cabeza pequena sobre el tronco, predice que tipo de pieza juega el mejor movimiento y aplica una correccion sobre la estimacion propia del tronco. Los seis especialistas de pieza anaden un bloque residual extra y una cabeza de movimientos cada uno, y solo ordenan los movimientos de su propio tipo de pieza. Los especialistas de mate y finales disponen de una copia propia de los ultimos cuatro bloques residuales mas cabezas de politica y valor. El enrutamiento combina las salidas mediante la regla `P(move) = P_divisor(tipo de pieza) x P_especialista(move | tipo)`, con el valor proveniente del tronco en la ruta de pieza (aproximadamente el 78 % de las posiciones), y con politica y valor propios en las rutas de mate (10 %) y finales (12 %).
 
-El entrenamiento utilizó los mismos 55,6 millones de posiciones de Lichess con evaluaciones de Stockfish que Arkonium 0.9 (dataset `Lichess/chess-position-evaluations`, CC0). Solo se entrenaron los especialistas y el divisor, manteniendo el tronco congelado. La ejecución consistió en 20.000 pasos de 1.024 posiciones (20,5 millones de posiciones) en una única RTX 3060 Ti durante aproximadamente 1,6 horas, con AdamW, tasa de aprendizaje 3e-4 y decaimiento coseno. Las funciones de pérdida fueron: entropía cruzada sobre el tipo de pieza de los movimientos candidatos de Stockfish para el divisor; entropía cruzada sobre los movimientos del tipo de pieza correspondiente, ponderada por la fracción del objetivo que recae en ese tipo, para los especialistas de pieza; y entropía cruzada de política más entropía cruzada de valor para los especialistas de mate y finales. Antes del entrenamiento se verificó numéricamente que el conjunto calcula exactamente la misma política y valor que Arkonium 0.9, de modo que el entrenamiento solo puede añadir capacidad.
+El entrenamiento utilizo los mismos 55,6 millones de posiciones de Lichess con evaluaciones de Stockfish que el modelo base (dataset `Lichess/chess-position-evaluations`, CC0). Solo se entrenaron los especialistas y el divisor, manteniendo el tronco congelado. Se realizaron 20.000 pasos de 1.024 posiciones (20,5 millones de posiciones) en una unica RTX 3060 Ti durante aproximadamente 1,6 horas, con AdamW, tasa de aprendizaje 3e-4 y decaimiento coseno. Las perdidas fueron entropia cruzada para el divisor (sobre el tipo de pieza de los movimientos candidatos de Stockfish), entropia cruzada ponderada para los especialistas de pieza, y entropia cruzada de politica mas entropia cruzada de valor para los especialistas de mate y finales. Antes del entrenamiento se verifico numericamente que el conjunto reproduce exactamente la politica y el valor de Arkonium 0.9, de modo que el entrenamiento solo puede anadir mejoras.
 
 ## Capacidades
 
-- Evaluación de posiciones de ajedrez y selección de movimientos mediante búsqueda PUCT MCTS.
-- Enrutado especializado por tipo de pieza: cada especialista (peón, caballo, alfil, torre, dama, rey) clasifica únicamente los movimientos de su propio tipo.
-- Detección y resolución de posiciones de mate mediante un especialista dedicado (valor del tronco en valor absoluto ≥ 0,95).
-- Juego de finales mediante un especialista dedicado (material no de peón de ambos bandos sumando 12 o menos).
-- Soporte del protocolo UCI para integración en interfaces y gestores de torneos de ajedrez.
-- Resolución de puzzles de ajedrez, con mejor rendimiento que Arkonium 0.9 en puzzles de rating 2400 o superior.
-- No dispone de capacidades de lenguaje natural, visión, audio, tool calling ni razonamiento multi-paso fuera del ámbito del ajedrez.
+- Evaluacion de posiciones de ajedrez mediante politica (distribucion sobre movimientos) y valor (evaluacion de la posicion).
+- Generacion de movimientos legales con ranking por probabilidad, filtrado por tipo de pieza segun el especialista enrutado.
+- Busqueda en arbol mediante PUCT Monte Carlo Tree Search integrada en el motor.
+- Deteccion y resolucion de posiciones de mate mediante especialista dedicado (valor del tronco con magnitud al menos 0,95).
+- Juego de finales mediante especialista dedicado (material no de peon de ambos bandos sumando 12 o menos).
+- Integracion con protocolo UCI para uso como motor de ajedrez en GUI y herramientas compatibles.
+- Entrenamiento por refuerzo (pipeline reinforcement-learning) y evaluacion con datos de Lichess.
+- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingues, vision, audio ni modo de razonamiento explicito; es un modelo especifico de ajedrez.
 
 ## Casos de uso
 
-- Análisis de partidas con motor UCI: el modelo puede integrarse en cualquier GUI de ajedrez compatible con UCI (Arena, Cute Chess, BanksiaGUI) para analizar posiciones y sugerir movimientos, aprovechando la búsqueda MCTS y los especialistas por pieza.
-- Entrenamiento de jugadores en finales: el especialista de finales, activado cuando el material no de peón suma 12 o menos, ofrece evaluaciones específicas para este tipo de posiciones, útil en sesiones de estudio de técnica de finales.
-- Resolución de puzzles de táctica: con 887/1050 puzzles resueltos a 400 visitas (frente a 874/1050 de Arkonium 0.9), es adecuado para plataformas de entrenamiento táctico que necesiten verificar soluciones en posiciones difíciles de rating 2400+.
-- Investigación en arquitecturas de mezcla de expertos para ajedrez: el diseño de tronco congelado más especialistas por tipo de pieza y divisor aprendido sirve como banco de pruebas para estudiar enrutado y especialización en dominios de juego.
-- Motores de análisis en entornos con GPU modesta: al ejecutarse en una RTX 3060 Ti con aproximadamente 1.400 visitas por segundo, puede desplegarse en estaciones de trabajo con GPUs de consumo para análisis no crítico con reloj.
-- Generación de datasets de evaluación: las salidas de política y valor de los especialistas pueden utilizarse para etiquetar posiciones o comparar la calidad de evaluaciones entre rutas (pieza, mate, final) en estudios de destilación o ajuste.
+- Analisis de partidas en GUI de ajedrez: el motor puede integrarse mediante UCI en interfaces como Arena, CuteChess o BanksiaGUI para analizar posiciones con evaluacion y linea principal, aprovechando la busqueda PUCT y los especialistas de mate y finales para posiciones criticas.
+- Resolucion de puzzles de ajedrez de alta dificultad: el especialista de mate y el de finales mejoran la tasa de acierto en puzzles de rating 2400+ (887/1050 frente a 874/1050 del modelo base a 400 visitas), lo que lo hace adecuado para plataformas de entrenamiento tactico.
+- Entrenamiento de jugadores en finales: el especialista de finales (activo cuando el material no de peon suma 12 o menos) ofrece evaluaciones mas precisas en esta fase (error MSE de 0,0845 frente a 0,0860 del modelo base), util para modulos de ensenanza de tecnicas de final.
+- Investigacion en arquitecturas de mezcla de expertos aplicadas a ajedrez: el modelo sirve como banco de pruebas para estudiar enrutamiento por tipo de pieza y especializacion modular, con codigo y pesos disponibles bajo Apache 2.0.
+- Generacion de datasets de evaluacion: el motor puede etiquetar posiciones con politica y valor para construir datasets de entrenamiento o validacion de otros modelos de ajedrez.
+- Benchmarking de motores en entornos con GPU limitada: con 44,47 millones de parametros y un repo de 0,2 GB, puede desplegarse en GPUs de consumo (se entreno en una RTX 3060 Ti) para comparar estrategias de busqueda y especializacion.
+- Analisis de posiciones decididas: la ruta de mate (aproximadamente el 10 % de las posiciones) proporciona politica y valor dedicados cuando la posicion esta practicamente resuelta, util en motores de analisis tactico.
 
 ## Benchmarks y rendimiento
 
-Posiciones retenidas (200.000 posiciones no usadas en entrenamiento, mismo split que Arkonium 0.9):
+Posiciones retenidas (200.000 posiciones no usadas en entrenamiento):
 
 | Ruta | Posiciones | Top-1 Arkonium 0.9 | Top-1 AoM | MSE valor Arkonium 0.9 | MSE valor AoM |
 |---|---:|---:|---:|---:|---:|
 | Todas | 200.000 | 51,82 % | 51,90 % | 0,0387 | 0,0385 |
 | Pieza | 155.590 | 50,75 % | 50,82 % | 0,0358 | 0,0358 |
 | Mate | 19.722 | 60,47 % | 60,57 % | 0,0025 | 0,0026 |
-| Final | 24.688 | 51,64 % | 51,83 % | 0,0860 | 0,0845 |
+| Finales | 24.688 | 51,64 % | 51,83 % | 0,0860 | 0,0845 |
 
-Enfrentamiento directo contra Arkonium 0.9 (60 partidas por ajuste, aperturas filtradas con Stockfish a profundidad 18 y ventaja máxima de 0,8 peones, cada apertura jugada con ambos colores):
+Enfrentamiento directo contra Arkonium 0.9 (60 partidas por ajuste, aperturas filtradas con Stockfish a profundidad 18 y ventaja maxima de 0,8 peones):
 
-| Ajuste | Victorias AoM | Tablas | Derrotas AoM | Puntuación | Diferencia Elo (IC 95 %) |
-|---|---:|---:|---:|---:|---:|
+| Ajuste | Victorias AoM | Tablas | Derrotas AoM | Puntuacion | Diferencia Elo (IC 95 %) |
+|---|---:|---:|---:|---:|---|
 | 400 visitas por movimiento | 16 | 27 | 17 | 29,5 : 30,5 | -6 (-58 a +47) |
 | 0,5 s por movimiento | 4 | 28 | 28 | 18 : 42 | -147 (-207 a -95) |
 
-Velocidad en RTX 3060 Ti: aproximadamente 1.400 visitas por segundo para el AoM frente a aproximadamente 2.100 de Arkonium 0.9. En el enfrentamiento a 0,5 s, tres partidas compartían GPU simultáneamente, lo que amplió la diferencia.
-
 Rating estimado (escala `UCI_Elo` de Stockfish 18, 0,5 s por movimiento):
 
-| Motor | Rating | Método |
+| Motor | Rating | Metodo |
 |---|---:|---|
-| Arkonium 0.9 | 2910 (IC 95 %: 2827-2990) | medido: 96 partidas contra Stockfish 18 a niveles fijos de `UCI_Elo` |
+| Arkonium 0.9 | 2910 (IC 95 % 2827-2990) | medido: 96 partidas contra Stockfish 18 a niveles fijos de `UCI_Elo` |
 | Arkonium-AoM 0.9 | aproximadamente 2780 | estimado a partir del enfrentamiento a 0,5 s |
 
 Puzzles de Lichess (1.050 puzzles, 150 por banda de 400 puntos de rating, 400 visitas):
@@ -79,44 +79,46 @@ Puzzles de Lichess (1.050 puzzles, 150 por banda de 400 puntos de rating, 400 vi
 |---|---:|---:|
 | 400-799 | 150/150 | 150/150 |
 | 800-1199 | 149/150 | 149/150 |
-| 1200-1599 | 147/150 | 147/150 |
-| 1600-1999 | 147/150 | 147/150 |
-| 2000-2399 | no disponible en la información proporcionada | no disponible en la información proporcionada |
-| 2400+ | no disponible en la información proporcionada | no disponible en la información proporcionada |
+| 1200-1599 | no disponible (dato truncado en la model card) | no disponible (dato truncado en la model card) |
+| Total | 874/1050 | 887/1050 |
 
-Total de puzzles resueltos a 400 visitas: 887/1050 para el AoM frente a 874/1050 para Arkonium 0.9, con la mejora concentrada en puzzles de rating 2400 o superior.
+Rendimiento en RTX 3060 Ti: aproximadamente 1.400 visitas por segundo para el AoM frente a aproximadamente 2.100 para Arkonium 0.9.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repositorio es de 0,2 GB y el modelo tiene 44,47 M de parámetros, por lo que cabe holgadamente en GPUs de consumo.
-- GPU de referencia en el entrenamiento y las mediciones: una única RTX 3060 Ti (8 GB de VRAM).
-- Cabe en GPUs de consumo: sí, al menos en RTX 3060 Ti; no se han publicado requisitos para otras GPUs.
-- Opciones de despliegue: el modelo se distribuye como pesos PyTorch y expone el protocolo UCI; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un motor de ajedrez).
-- Latencia y throughput: aproximadamente 1.400 visitas por segundo en RTX 3060 Ti para el AoM, frente a aproximadamente 2.100 de Arkonium 0.9; requiere aproximadamente 1,5 veces el cómputo por posición que Arkonium 0.9.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 44,47 millones de parametros en precision completa (FP32) el modelo ocupa aproximadamente 178 MB de pesos, mas overhead de activaciones y busqueda MCTS.
+- GPU de entrenamiento documentada: una RTX 3060 Ti (entrenamiento de especialistas en aproximadamente 1,6 horas).
+- GPU recomendadas: cualquier GPU con suficiente VRAM para los pesos y el arbol de busqueda; se documento funcionamiento en RTX 3060 Ti. Para mayor throughput, GPUs de gama alta (A100, H100, RTX 4090) escalarian el numero de visitas por segundo.
+- Cabe en GPU de consumo: si, se entreno y evaluo en una RTX 3060 Ti.
+- Opciones de despliegue: el modelo se distribuye como pesos PyTorch y se integra como motor UCI; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de ajedrez).
+- Latencia y throughput: aproximadamente 1.400 visitas por segundo en RTX 3060 Ti con tres partidas compartiendo GPU; el modelo base alcanza aproximadamente 2.100 visitas por segundo en el mismo hardware. El AoM requiere aproximadamente 1,5 veces el computo por posicion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Arquitectura | Rating estimado (UCI_Elo, 0,5 s) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Arkonium-AoM 0.9 | 44,47 M (25,23 M tronco congelado + 19,24 M especialistas) | Residual + mezcla de expertos por tipo de pieza, mate y finales; PUCT MCTS | ~2780 (estimado) | Apache 2.0 | Hugging Face |
-| Arkonium 0.9 | no disponible en la información proporcionada (tronco de 20 bloques x 256 canales) | Residual; PUCT MCTS | 2910 (medido) | no disponible en la información proporcionada | Hugging Face |
-| Stockfish 18 | no disponible (motor alfa-beta clásico) | Búsqueda alfa-beta con evaluación tradicional/neuronal | escala de referencia `UCI_Elo` | no disponible en la información proporcionada | distribución estándar de Stockfish |
+| Modelo | Parametros | Contexto | Rating estimado (UCI_Elo, 0,5 s) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Arkonium-AoM 0.9 | 44,47 M (25,23 M tronco + 19,24 M especialistas) | no aplica | aprox. 2780 (estimado) | Apache 2.0 | Hugging Face (Convergent-ch/Arkonium-AoM-0.9) |
+| Arkonium 0.9 | no disponible (tronco de 20 bloques x 256 canales) | no aplica | 2910 (medido) | no disponible en la informacion | Hugging Face (Convergent-ch/Arkonium-0.9) |
+| Stockfish 18 | no disponible (motor clasico, no neuronal) | no aplica | escala de referencia `UCI_Elo` | no disponible en la informacion | Referencia de medida en la model card |
 
-No se dispone de datos en la información proporcionada sobre otros motores neuronales comparables (por ejemplo, Leela Chess Zero o variantes de AlphaZero) para ampliar la comparativa.
+No se dispone de datos de otros motores neuronales comparables (por ejemplo, Leela Chess Zero o variantes de AlphaZero) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Con el mismo tiempo de reflexión es claramente más débil que Arkonium 0.9: 18 : 42 a 0,5 s por movimiento, con una diferencia de -147 Elo (IC 95 %: -207 a -95) en ese ajuste.
-- Requiere aproximadamente 1,5 veces el cómputo por posición que Arkonium 0.9, lo que penaliza su uso en partidas con reloj o en entornos con recursos limitados.
-- El rating de ~2780 es una estimación derivada del enfrentamiento a 0,5 s contra Arkonium 0.9, no una medición directa contra Stockfish; la propia model card advierte que la diferencia real podría ser algo menor en una GPU con una sola partida.
-- Las ganancias en posiciones retenidas son pequeñas (Top-1 del 51,82 % al 51,90 % en el conjunto completo), porque los especialistas aprenden de los mismos datos que el tronco ya había visto.
-- En la ruta de mate el error de valor empeora ligeramente (MSE de 0,0025 a 0,0026).
-- No es un modelo de lenguaje: no soporta idiomas naturales, tool calling, agentes ni razonamiento multi-paso fuera del ajedrez.
-- No se han publicado datos sobre sesgos, riesgo de alucinación en el sentido de los LLM, cuantizaciones disponibles ni restricciones adicionales de la licencia Apache 2.0 más allá de las estándar.
-- La información sobre el rendimiento en puzzles de rating 2000-2399 y 2400+ está incompleta en la documentación proporcionada; solo se indica el total agregado.
+- El rating de aproximadamente 2780 es una estimacion derivada del enfrentamiento a 0,5 s contra Arkonium 0.9, no una medida directa contra Stockfish; la escala es `UCI_Elo` de Stockfish en un hilo y no es un rating FIDE.
+- A igualdad de tiempo de pensamiento, el modelo es claramente mas debil que Arkonium 0.9 (18:42 a 0,5 s por movimiento) porque necesita aproximadamente 1,5 veces mas computo por posicion.
+- A igualdad de numero de visitas de busqueda, el rendimiento es practicamente identico al modelo base (29,5:30,5 en 60 partidas), con diferencias dentro del intervalo de confianza.
+- Las mejoras en posiciones retenidas son marginales (Top-1 de 51,90 % frente a 51,82 %; MSE de 0,0385 frente a 0,0387); los especialistas aprenden de los mismos datos que el tronco ya vio.
+- El dato de puzzles para la banda 1200-1599 esta truncado en la model card; no se dispone del desglose completo por banda.
+- En el enfrentamiento a 0,5 s, tres partidas compartian GPU, lo que penaliza mas al AoM que al modelo base; la diferencia real en una GPU dedicada a una sola partida seria probablemente menor.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque el modelo no es un modelo de lenguaje; su ambito es exclusivamente el ajedrez.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan garantias ni soporte; el modelo se distribuye "tal cual".
+- No se documentan formatos de cuantizacion ni integraciones con runtimes de inferencia estandar, lo que puede limitar el despliegue fuera de PyTorch.
+- El dataset de entrenamiento es CC0 (Lichess), pero las evaluaciones de Stockfish pueden introducir sesgos propios del motor de referencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Arkonium-AoM-0.9
 - Modelo base Arkonium 0.9: https://huggingface.co/Convergent-ch/Arkonium-0.9
 - Dataset de entrenamiento: https://huggingface.co/datasets/Lichess/chess-position-evaluations
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

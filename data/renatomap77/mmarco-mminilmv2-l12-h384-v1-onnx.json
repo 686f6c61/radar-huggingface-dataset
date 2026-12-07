@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "RenatoMAP77/mmarco-mMiniLMv2-L12-H384-v1-onnx",
+  "slug": "renatomap77-mmarco-mminilmv2-l12-h384-v1-onnx",
+  "author": "RenatoMAP77",
+  "url": "https://huggingface.co/RenatoMAP77/mmarco-mMiniLMv2-L12-H384-v1-onnx",
+  "created_at": "2026-12-07T13:00:06.000Z",
+  "updated_at": "2026-12-07T13:00:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers.js",
+  "languages": [
+    "pt",
+    "multilingual"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "xlm-roberta",
+    "text-classification",
+    "pt",
+    "multilingual",
+    "base_model:cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    "base_model:quantized:cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 140520693,
+  "storage_human": "141 MB",
+  "context_length": null,
+  "base_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

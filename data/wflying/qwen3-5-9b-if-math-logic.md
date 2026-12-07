@@ -2,91 +2,108 @@
 
 ## Resumen
 
-El modelo `wflying/Qwen3.5-9B-IF-MATH-LOGIC` es un repositorio publicado en Hugging Face por el usuario wflying. Por el propio identificador se deduce que se trata de un ajuste fino (fine-tuning) orientado a instrucciones, matematicas y logica, presumiblemente derivado de un modelo base de la familia Qwen3.5 con aproximadamente 9.000 millones de parametros. Esta deduccion procede unicamente del nombre del repositorio y no ha sido confirmada por el autor en la informacion disponible, ya que la model card publicada se limita al bloque de metadatos con la licencia Apache 2.0 y no incluye ninguna descripcion tecnica.
+Qwen3.5-9B-IF-MATH-LOGIC es un modelo derivado de Qwen/Qwen3.5-9B desarrollado por el usuario wflying. Se trata de un ajuste fino orientado a tres tareas concretas: seguimiento de instrucciones, razonamiento matematico y razonamiento logico. El autor parte del modelo base denso multimodal de Qwen y aplica un pipeline de tres etapas: un ajuste supervisado (SFT) sobre datos no-thinking, seguido de dos fases consecutivas de aprendizaje por refuerzo con recompensas verificables (RLVR) mediante el algoritmo NGRPO.
 
-El repositorio no aporta informacion sobre arquitectura, datos de entrenamiento, proceso de ajuste, idiomas soportados ni resultados de evaluacion. En el momento de la consulta registra 0 descargas y 0 likes, con fecha de creacion y ultima actualizacion identicas (12 de octubre de 2026), lo que indica una publicacion reciente sin difusion ni validacion por parte de la comunidad.
+La propuesta es relevante porque demuestra como un modelo de 9.653 millones de parametros puede superar en su conjunto de benchmarks objetivo a variantes mucho mayores, como Qwen3.5-35B-A3B, cuando se especializa con RLVR sobre datos verificables. Segun el autor, el modelo alcanza una media de 82,45 puntos en ocho benchmarks frente a los 64,92 del modelo base y los 68,96 de la variante de 35B-A3B, siempre bajo un setup de evaluacion no-thinking.
 
-Su relevancia actual es, por tanto, limitada y condicionada: el interes potencial reside en la existencia de un ajuste especializado en razonamiento matematico y logico sobre una base de ~9B, un rango de tamano que resulta atractivo para despliegue en hardware de gama alta de consumo. Sin embargo, la ausencia total de documentacion, benchmarks y trazabilidad del proceso de entrenamiento impide recomendarlo para uso en produccion sin una evaluacion previa independiente.
+El modelo conserva la arquitectura multimodal del base (pipeline image-text-to-text, clase `Qwen3_5ForConditionalGeneration`) y se distribuye con licencia Apache 2.0. Esta pensado para inferencia en modo no-thinking, con temperatura 0,6 y top-p 0,95, y orientado a entornos donde priman las respuestas directas y verificables mas que las cadenas de razonamiento largas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere un transformer denso de la familia Qwen3.5; sin confirmar) |
-| Parametros totales | no disponible (el nombre indica ~9B; sin confirmar por el autor) |
-| Parametros activos | no aplica / no disponible (no se ha confirmado que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se han publicado pesos cuantizados en el repositorio) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso multimodal condicional (`Qwen3_5ForConditionalGeneration`) |
+| Parametros totales | 9.653.104.368 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | No disponible en la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
-| Pipeline declarado | no disponible |
-| Fecha de publicacion | 2026-10-12 |
-| Fecha de ultima actualizacion | 2026-10-12 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors |
+| Tamano del repo | 19,3 GB |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Metodo de entrenamiento | SFT + dos etapas de RLVR con NGRPO |
+| Modo de evaluacion | No-thinking (`enable_thinking=False`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card del repositorio no incluye ningun apartado descriptivo: unicamente contiene el bloque de metadatos YAML con `license: apache-2.0`. No hay datos sobre el modelo base exacto, el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se emplearon tecnicas de ajuste como SFT, RLHF, DPO, GRPO u otras.
+El modelo mantiene la arquitectura del Qwen3.5-9B original: un transformer denso multimodal de generacion condicional, con capacidad de entrada de imagen y texto. No se trata de un modelo MoE, por lo que todos los parametros se activan en cada pasada. El pipeline de Hugging Face lo clasifica como image-text-to-text, lo que indica que conserva las capacidades de vision del modelo base, aunque la model card no detalla el modulo visual ni la resolucion de imagen soportada.
 
-El identificador del repositorio sugiere un ajuste de instrucciones (`IF`) especializado en matematicas (`MATH`) y logica (`LOGIC`) sobre una base denominada `Qwen3.5-9B`. Esta interpretacion es una hipotesis derivada del nombre y no una afirmacion respaldada por documentacion. No se dispone de informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal, mezcla de expertos o mecanicas de razonamiento extendido (thinking mode).
+El entrenamiento se estructura en tres etapas secuenciales. Primero, un ajuste supervisado sobre datos no-thinking relacionados con las tareas objetivo. Despues, una primera fase de RLVR centrada en matematicas con el dataset wflying/math-rlvr-15k (15.000 ejemplos de razonamiento matematico). Por ultimo, una segunda fase de RLVR sobre wflying/rl-if-math-logic-46k (45.980 ejemplos que mezclan seguimiento de instrucciones, matematicas y razonamiento logico y de tablas). Ambas fases de RLVR emplean NGRPO (Negative-enhanced Group Relative Policy Optimization), un algoritmo que introduce calibracion de ventajas para extraer senal de aprendizaje incluso en grupos de respuestas uniformemente incorrectas, y recorte asimetrico para controlar las actualizaciones de politica. El checkpoint liberado es el resultado de la segunda fase de RLVR.
 
 ## Capacidades
 
-- No se ha publicado ninguna lista de capacidades en la informacion disponible.
-- Por el nombre del repositorio cabe esperar generacion de texto, seguimiento de instrucciones y razonamiento matematico y logico, pero esto no esta confirmado por el autor.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo de razonamiento explicito): no disponible.
+- Generacion de texto y razonamiento en modo no-thinking, con respuestas directas y concisas.
+- Razonamiento matematico avanzado, incluyendo problemas de competicion (AIME, HMMT) y respuestas con formato `\boxed{}`.
+- Seguimiento de instrucciones estricto, evaluado con IFEval e IFBench.
+- Razonamiento logico y sobre tablas, evaluado con ZebralogicBench.
+- Capacidad multimodal de entrada imagen-texto heredada del modelo base Qwen3.5-9B.
+- Conocimiento general y razonamiento cientifico (MMLU-redux, GPQA-diamond).
+- Soporte de tool calling y function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la model card.
+- Capacidades multilingues: no documentadas; los idiomas soportados figuran como no disponibles.
+- Modo de pensamiento explicito: el modelo esta entrenado y evaluado con `enable_thinking=False`, por lo que su uso previsto es no-thinking.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y solo resultarian aplicables si una evaluacion independiente confirmase que el modelo conserva las capacidades del base supuesto. Se listan como posibles lineas de exploracion, no como usos validados.
-
-- Resolucion de problemas matematicos paso a paso: si el ajuste sobre datos de tipo MATH y GSM8K es efectivo, el modelo podria emplearse para generar soluciones razonadas en entornos educativos o de autoaprendizaje, aunque sin benchmarks publicados no es posible estimar su fiabilidad.
-- Verificacion de demostraciones logicas: un modelo especializado en logica podria asistir en la comprobacion de consistencia de formulas proposicionales o de primer orden, siempre que se valide su tasa de error en este dominio.
-- Generacion de codigo con componente matematico: si el ajuste conserva las capacidades de codigo del base, seria util en tareas de traduccion de formulas a codigo (NumPy, SymPy, R).
-- Preprocesado de ejercicios academicos: generacion de enunciados, pistas graduadas y soluciones para plataformas de ensenanza, sujeto a revision humana obligatoria por riesgo de alucinacion.
-- Evaluacion comparativa de tecnicas de fine-tuning: el repositorio puede servir como caso de estudio para investigadores que analicen como el ajuste especializado afecta al rendimiento general frente al modelo base.
-- Despliegue local en estaciones de trabajo: si el modelo es realmente de ~9B y se publican pesos en GGUF, cabria ejecutarlo en GPUs de consumo para tareas de asistencia sin conexion, previa verificacion de la licencia y de la calidad real del ajuste.
+- Resolucion de problemas matematicos en produccion: el modelo puede integrarse en un servicio de respuesta automatica a consultas de algebra, calculo o competicion, devolviendo la respuesta final en formato `\boxed{}` y con un rendimiento reportado de 90,21 en AIME24 y 85 en AIME25.
+- Generacion de contenido educativo y ejercicios resueltos: util para plataformas de aprendizaje que necesitan explicaciones paso a paso de problemas matematicos y logicos con alta tasa de acierto verificable.
+- Validacion de instrucciones en pipelines de datos: gracias a sus resultados en IFEval (91,73) e IFBench (59,33), puede emplearse como modelo juez o generador de respuestas que deben cumplir restricciones de formato estrictas.
+- Razonamiento sobre tablas y datos estructurados: su puntuacion de 93,3 en ZebralogicBench lo hace adecuado para tareas de extraccion, comparacion y deduccion sobre tablas en informes o hojas de calculo.
+- Asistente tecnico con entrada de imagen: al conservar la capacidad image-text-to-text, puede procesar capturas de problemas escritos a mano o diagramas y resolver la cuestion planteada.
+- Evaluacion comparativa interna de modelos: sirve como referencia especializada para medir la eficacia de tecnicas RLVR en equipos de investigacion que trabajan con modelos de 9B.
+- Filtrado y verificacion de soluciones en entornos de correccion automatica: el modelo puede comprobar si una respuesta matematica o logica cumple los criterios verificables definidos por el sistema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor, evaluados con EvalScope en modo no-thinking, temperatura 0,6 y top-p 0,95:
+
+| Modelo | Media | IFEval | IFBench | AIME24 | AIME25 | HMMT25 | ZebralogicBench | GPQA-diamond | MMLU-redux |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qwen3.5-35B-A3B | 68,96 | 86,1 | 37,3 | 63,5 | 55,6 | 47,1 | 86,4 | 82,8 | 92,9 |
+| Qwen3.5-9B | 64,92 | 84,29 | 33,58 | 70,83 | 51,66 | 39,37 | 71,5 | 78,54 | 89,6 |
+| Qwen3.5-9B-RL-IF-MATH-LOGIC | 82,45 | 91,73 | 59,33 | 90,21 | 85 | 73,54 | 93,3 | 76,52 | 89,95 |
+
+Respecto al modelo base Qwen3.5-9B, el ajuste mejora la media en 17,53 puntos, con incrementos de 7,44 en IFEval, 25,75 en IFBench, 19,38 en AIME24, 33,34 en AIME25, 34,17 en HMMT25 y 21,80 en ZebralogicBench. MMLU-redux sube 0,35 puntos, mientras que GPQA-diamond baja 2,02 puntos. Frente a Qwen3.5-35B-A3B, la media es 13,49 puntos superior en este conjunto de benchmarks.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones calculadas a partir del tamano de 9.000 millones de parametros que sugiere el nombre del repositorio. No han sido confirmadas por el autor ni verificadas experimentalmente, y asumen un modelo denso con pesos en precision estandar.
-
-- VRAM estimada para inferencia: ~18 GB en FP16/BF16, ~9-10 GB en INT8, ~5-6 GB en cuantizacion de 4 bits.
-- GPU recomendadas para precision completa: A100 40 GB, H100 80 GB, L40S 48 GB, o varias RTX 4090 en paralelo.
-- GPU de consumo: una RTX 4090 (24 GB) o RTX 3090 (24 GB) permitiria FP16 con contexto corto; una RTX 4080, 4070 Ti Super o 4060 Ti de 16 GB requeriria cuantizacion de 8 o 4 bits.
-- Opciones de despliegue: no hay pesos publicados en formatos conocidos, por lo que no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama, TGI o SGLang. Seria necesario comprobar los archivos del repositorio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precision completa (bf16): aproximadamente 19,3 GB solo para los pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 24 GB.
+- Cuantizacion a 8 bits: alrededor de 10-11 GB de VRAM, viable en GPUs consumer de gama alta.
+- Cuantizacion a 4 bits: alrededor de 6-7 GB de VRAM, viable en RTX 3060 de 12 GB, RTX 4060 Ti, RTX 4070 y superiores.
+- GPUs recomendadas para produccion: A100 40/80 GB, H100, L40S o RTX 4090 para despliegues de baja latencia en bf16.
+- Cabe en GPU consumer: si, en modelos con 16 GB o mas en bf16 ajustado, y en 8-12 GB con cuantizacion de 4-8 bits.
+- Opciones de despliegue: transformers con soporte Qwen3.5, vLLM, TGI y llama.cpp/Ollama si se generan pesos GGUF (no se distribuyen en el repo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin confirmar el modelo base, la arquitectura y el proceso de ajuste, no es posible establecer una comparacion rigurosa con alternativas del segmento de ~8-9B. El repositorio tampoco publica metricas que permitan contrastar parametros, contexto, rendimiento ni disponibilidad frente a otros modelos.
+| Modelo | Parametros | Contexto | Media en 8 benchmarks | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Qwen3.5-9B-RL-IF-MATH-LOGIC | 9,65B | No disponible | 82,45 | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B (base) | 9B (aprox.) | No disponible | 64,92 | Apache 2.0 | Hugging Face |
+| Qwen3.5-35B-A3B | 35B totales (MoE, aprox.) | No disponible | 68,96 | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos de rendimiento |
-|---|---|---|---|---|---|
-| wflying/Qwen3.5-9B-IF-MATH-LOGIC | ~9B (segun nombre, sin confirmar) | no disponible | Apache 2.0 | repositorio Hugging Face, 0 descargas | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+La comparativa se limita a los modelos incluidos por el autor en su evaluacion. No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, datos, proceso de entrenamiento ni evaluacion, lo que impide auditar el modelo.
-- Riesgo elevado de alucinacion: sin benchmarks ni evaluacion de seguridad publicados, no hay evidencia sobre la frecuencia de respuestas incorrectas, especialmente critico en dominios matematicos y logicos donde un error pasa desapercibido con facilidad.
-- Sesgos conocidos: no disponible. No se ha publicado ningun analisis de sesgo.
-- Limitaciones de contexto e idioma: no disponible. Se desconoce la ventana de contexto real y los idiomas cubiertos por el ajuste.
-- Trazabilidad del ajuste: se desconoce que dataset se utilizo y si su licencia permite el uso comercial del modelo resultante, incluso aunque la licencia declarada del repositorio sea Apache 2.0.
-- Riesgo de sobreajuste: un ajuste especializado en matematicas y logica puede degradar capacidades generales como conversacion abierta, redaccion o codigo. Sin evaluacion comparativa frente al base, este riesgo no puede cuantificarse.
-- Sin validacion de la comunidad: 0 descargas y 0 likes implican que no existen reportes independientes de calidad, seguridad o comportamiento en produccion.
-- Uso comercial: la licencia Apache 2.0 lo permitiria en principio, pero debe verificarse que el modelo base y los datos de ajuste no impongan restricciones adicionales.
-- No apto para produccion sin evaluacion previa: se recomienda no desplegarlo en entornos criticos hasta completar pruebas propias de precision, robustez y seguridad.
+- El modelo esta entrenado y evaluado en modo no-thinking; su comportamiento en modo thinking no esta documentado y podria degradarse.
+- GPQA-diamond empeora 2,02 puntos respecto al base, lo que sugiere una posible perdida de rendimiento en razonamiento cientifico de nivel avanzado tras el ajuste.
+- Los benchmarks reportados son autoinformados por el autor y no han sido verificados de forma independiente; las comparaciones solo aplican al setup de decodificacion indicado.
+- No se documentan los idiomas soportados; el rendimiento fuera del ingles es desconocido.
+- No se detalla la longitud de contexto efectiva del modelo ni si el ajuste la modifica respecto al base.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en dominios fuera de matematicas, logica y seguimiento de instrucciones.
+- Sesgos conocidos: no documentados en la model card; se heredan los del modelo base Qwen3.5-9B.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener terminos adicionales que conviene revisar.
+- El repo tiene muy pocas descargas (55) y ningun like en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
+- No se distribuyen pesos cuantizados (GGUF, AWQ, GPTQ) en el repositorio; habria que generarlos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/wflying/Qwen3.5-9B-IF-MATH-LOGIC
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/wflying/Qwen3.5-9B-IF-MATH-LOGIC
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Dataset RLVR de matematicas: https://huggingface.co/datasets/wflying/math-rlvr-15k
+- Dataset RLVR mixto: https://huggingface.co/datasets/wflying/rl-if-math-logic-46k
+- Paper de NGRPO: https://arxiv.org/abs/2509.18851
+- EvalScope: https://github.com/modelscope/evalscope

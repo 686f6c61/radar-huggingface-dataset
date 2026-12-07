@@ -48,14 +48,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "stack_exc_multilabel_base_class_head_qwen - Hugging Face",
-      "url": "https://huggingface.co/Mmelichukwu/stack_exc_multilabel_base_class_head_qwen",
-      "snippet": "Instructions to use Mmelichukwu/stack_exc_multilabel_base_class_head_qwen with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "stack_exc_multilabel_base_lm_head_qwen - Hugging Face",
-      "url": "https://huggingface.co/theguardrail/stack_exc_multilabel_base_lm_head_qwen",
-      "snippet": "Text Generation model. Download, explore files and run it on Hugging Face."
+      "title": "Locate a Docusign envelope ID",
+      "url": "https://support.docusign.com/s/articles/Where-do-I-find-my-envelope-ID?language=en_US",
+      "snippet": "Locate a Docusign Envelope ID by checking the printed document header, viewing the envelope's History or details under the …"
     }
   ]
 }

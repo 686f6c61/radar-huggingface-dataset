@@ -2,114 +2,109 @@
 
 ## Resumen
 
-Radmatch-M3-V1 es un modelo de embeddings de texto especializado en radiología en inglés, desarrollado por RadiOtter. Su función concreta es ordenar por relevancia impresiones diagnósticas candidatas para una sección de hallazgos radiológicos dada. Se trata de un ajuste fino completo del encoder BGE-M3 de BAAI, orientado a recuperación semántica densa mediante similitud coseno entre embeddings normalizados.
+Radmatch-M3-V1 es un modelo de embeddings de texto especializado en radiología en inglés, desarrollado por RadiOtter. Su función concreta es ordenar candidatos de **impressions** (conclusiones) para una sección de **findings** (hallazgos) de un informe radiológico, mediante búsqueda semántica densa. No genera informes ni impresiones: produce representaciones vectoriales para recuperación.
 
-El modelo no genera informes ni impresiones: solo produce representaciones vectoriales para búsqueda semántica. La release publicada corresponde al checkpoint 5954, guardado al final de la segunda época de un entrenamiento planificado para tres, por lo que no es un modelo final. La arquitectura subyacente es un encoder basado en XLM-RoBERTa con dimensión de embedding denso de 1.024 y 567.754.752 parámetros totales.
+Técnicamente es un ajuste fino completo del encoder BGE-M3 (basado en XLM-RoBERTa) de BAAI, con 567.754.752 parámetros y una dimensión de embedding denso de 1.024. El checkpoint publicado corresponde al paso 5.954, final de la segunda época de un entrenamiento planificado a tres épocas, por lo que se trata de una versión intermedia y no definitiva.
 
-Su relevancia actual radica en que aborda una tarea muy específica del dominio médico (emparejamiento hallazgos-impresiones en radiología) donde los modelos de embeddings generalistas rinden muy por debajo, según la comparación interna publicada por el autor. No obstante, esa evaluación es preliminar, con solapamiento textual conocido entre entrenamiento y test, y no constituye validación clínica independiente.
+Su relevancia radica en que ofrece, según la comparación interna preliminar del autor, una mejora muy sustancial frente a alternativas generalistas en una tarea muy verticalizada: recuperar la impresión emparejada de un hallazgo radiológico. No obstante, esa evaluación es interna, no validada clínicamente y realizada con metadatos de filtrado, lo que limita las conclusiones que pueden extraerse.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder basado en XLM-RoBERTa (BGE-M3) |
+| Arquitectura | Encoder BGE-M3 basado en XLM-RoBERTa |
 | Parámetros totales | 567.754.752 |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como especificación formal; el ejemplo de uso emplea max_length de 512 para hallazgos y 256 para impresiones, con posible truncado en entradas más largas |
-| Tipos de cuantización | no disponible (el repo contiene safetensors; el ejemplo usa fp16 opcional) |
+| Longitud de contexto | no disponible como ventana única; en el ejemplo de uso se truncan a 512 tokens las queries y a 256 los passages |
+| Tipos de cuantización | no disponible (el repo contiene safetensors; la model card menciona uso de GGUF solo para los modelos comparados) |
 | Idiomas soportados | en (inglés) |
-| Licencia | no disponible para este checkpoint (el modelo base BGE-M3 es MIT) |
+| Licencia | no disponible para el checkpoint ajustado; el modelo base BGE-M3 es MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BAAI/bge-m3, un encoder basado en XLM-RoBERTa que produce embeddings densos de 1.024 dimensiones y que además soporta representaciones sparse y ColBERT multi-vector. El ajuste fino de Radmatch-M3-V1 afecta al encoder completo (full encoder fine-tuning) y activa las tres representaciones de BGE-M3 (densa, sparse y ColBERT) junto con fine-tuning unificado y self-distillation. La comparación publicada evalúa únicamente recuperación densa; sparse y ColBERT quedan pendientes de evaluación separada.
+El modelo parte de BAAI/bge-m3, un encoder transformer de tipo XLM-RoBERTa que produce representaciones densas, dispersas (sparse) y ColBERT. El ajuste fino se realizó sobre el encoder completo (full fine-tuning) con la configuración de entrenamiento unificado y auto-destilación de BGE-M3 habilitada, de modo que el modelo conserva las tres cabeceras de representación. La dimensión del embedding denso es 1.024.
 
-El entrenamiento se planificó para tres épocas, pero la release corresponde al checkpoint 5954, guardado al final de la segunda época. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables de forma típica a un modelo de embeddings). La cobertura declarada de la evaluación interna abarca hallazgos e impresiones de radiología abdominal, mamaria, torácica, musculoesquelética, neurología, medicina nuclear, obstetricia-ginecología, columna y vascular.
+El checkpoint publicado (paso 5.954) corresponde al final de la segunda época de un plan de tres épocas. La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del corpus ni si se aplicaron etapas de RLHF o DPO (en un modelo de embeddings no serían el mecanismo habitual). La evaluación reportada cubre hallazgos e impresiones de radiología abdominal, mamaria, torácica, musculoesquelética, neurológica, medicina nuclear, obstetricia-ginecología, columna y vascular.
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación semántica densa (feature-extraction).
-- Ranking de impresiones radiológicas candidatas dada una sección de hallazgos.
-- Similitud coseno sobre vectores normalizados de 1.024 dimensiones.
-- Soporte de las representaciones densa, sparse y ColBERT heredadas de BGE-M3 (solo la densa ha sido evaluada).
-- Procesamiento de texto en inglés exclusivamente.
-- No genera texto, informes ni impresiones: es un modelo de representación, no generativo.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no aplicable a su naturaleza).
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
+- Generación de embeddings densos para búsqueda semántica y recuperación de texto radiológico.
+- Ranking de impresiones candidatas dada una sección de hallazgos.
+- Representaciones densas, dispersas y ColBERT disponibles por herencia de BGE-M3 (aunque solo la densa ha sido evaluada).
+- Normalización L2 y cálculo de similitud coseno para recuperación top-k.
+- Soporte de filtrado por metadatos en el pipeline de recuperación (subespecialidad, modalidad, procedimiento).
+- Capacidad monolingüe: solo inglés.
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni visión.
 
 ## Casos de uso
 
-- Búsqueda semántica de impresiones en un archivo radiológico: se precomputan los embeddings de todas las impresiones del corpus y se indexan; cada nueva sección de hallazgos se codifica con el mismo modelo y se recuperan las impresiones más similares por producto escalar de vectores normalizados.
-- Asistencia a la redacción de informes: dado un borrador de hallazgos, el sistema sugiere impresiones históricas similares para que el radiólogo las revise y adapte, sin que el modelo redacte directamente.
-- Filtrado y agrupación de informes por similitud semántica: agrupar estudios con hallazgos parecidos para auditoría de calidad o control de variabilidad entre radiólogos.
-- Construcción de sistemas de recuperación aumentada (RAG) sobre bases de informes radiológicos: usar los embeddings como recuperador para alimentar un LLM generador que redacte borradores revisables.
-- Deduplicación y normalización de impresiones: identificar impresiones clínicamente equivalentes expresadas con distinta redacción dentro de un mismo servicio.
-- Investigación en procesamiento de lenguaje clínico: experimentación con recuperación densa en subespecialidades concretas (torácica, abdominal, musculoesquelética, etc.) usando los filtros de metadatos de subespecialidad, modalidad y procedimiento.
-- Etiquetado asistido de pares hallazgos-impresión: pre-seleccionar candidatos para anotación humana en la construcción de datasets clínicos.
+- Recuperación de impresiones de referencia: dado un hallazgo, recuperar impresiones históricas emparejadas para ayudar a redactar o validar conclusiones en un sistema de soporte a la documentación.
+- Búsqueda semántica sobre corpus de informes: indexar un archivo de impresiones y consultar por similitud semántica de hallazgos, aprovechando la dimensión densa de 1.024.
+- Deduplicación y agrupación de impresiones: usar los embeddings para agrupar conclusiones equivalentes o casi equivalentes en grandes volúmenes de informes.
+- Sistemas de plantillas y sugerencias: integrar el ranking top-k en una interfaz de dictado radiológico que proponga impresiones frecuentes según el hallazgo detectado.
+- Filtrado por subespecialidad y modalidad: combinar el ranking denso con metadatos (subespecialidad, modalidad, procedimiento) para reducir el conjunto de candidatos, escenario en el que el autor reporta el mejor Hit@1 (91,7 %).
+- Investigación en recuperación biomédica: banco de pruebas para estudiar el ajuste de encoders multilingües generalistas a dominios clínicos muy específicos.
+- Construcción de pipelines RAG sobre literatura o informes radiológicos: usar el modelo como recuperador en un sistema que luego consulte un LLM generador.
 
 ## Benchmarks y rendimiento
 
-Comparación interna y preliminar publicada por el autor, no validada clínicamente. 3.004 consultas de hallazgos contra un corpus de 3.004 impresiones emparejadas; coincidencia por igualdad exacta de texto normalizado. Hit@1:
+Comparación interna preliminar del autor (no validación clínica independiente). 3.004 queries de hallazgos contra 3.004 impresiones emparejadas; un acierto es coincidencia exacta normalizada.
 
-| Modelo | Sin filtro de metadatos | Filtro de subespecialidad | Subespecialidad + modalidad + procedimiento |
+| Modelo | Hit@1 sin filtro | Hit@1 filtro subespecialidad | Hit@1 subesp. + modalidad + procedimiento |
 |---|---:|---:|---:|
-| Radmatch-M3-V1 | 77,3% | 78,5% | 91,7% |
-| Qwen3-Embedding-0.6B | 38,1% | 40,3% | 70,1% |
-| EmbeddingGemma 2 | 33,4% | 35,0% | 64,2% |
-| BGE-M3 original | 30,5% | 32,6% | 63,8% |
-| all-MiniLM-L6-v2 | 29,1% | 31,0% | 61,6% |
+| Radmatch-M3-V1 | 77,3 % | 78,5 % | 91,7 % |
+| Qwen3-Embedding-0.6B | 38,1 % | 40,3 % | 70,1 % |
+| EmbeddingGemma 2 | 33,4 % | 35,0 % | 64,2 % |
+| BGE-M3 original | 30,5 % | 32,6 % | 63,8 % |
+| all-MiniLM-L6-v2 | 29,1 % | 31,0 % | 61,6 % |
 
-Con filtro de subespecialidad, el conjunto medio de candidatos fue de aproximadamente 409 registros; con el filtro de tres campos, de aproximadamente 44. Hit@5, Hit@10 y MRR@10 con filtro de subespecialidad:
+Con filtro de subespecialidad (conjunto medio de unos 409 candidatos):
 
 | Modelo | Hit@5 | Hit@10 | MRR@10 |
 |---|---:|---:|---:|
-| Radmatch-M3-V1 | 90,7% | 94,9% | 0,838 |
-| Qwen3-Embedding-0.6B | 58,1% | 66,4% | 0,480 |
-| EmbeddingGemma 2 | 51,7% | 59,6% | 0,422 |
-| BGE-M3 original | 46,5% | 54,1% | 0,388 |
-| all-MiniLM-L6-v2 | 46,9% | 55,2% | 0,380 |
+| Radmatch-M3-V1 | 90,7 % | 94,9 % | 0,838 |
+| Qwen3-Embedding-0.6B | 58,1 % | 66,4 % | 0,480 |
+| EmbeddingGemma 2 | 51,7 % | 59,6 % | 0,422 |
+| BGE-M3 original | 46,5 % | 54,1 % | 0,388 |
+| all-MiniLM-L6-v2 | 46,9 % | 55,2 % | 0,380 |
 
-Advertencias del propio autor: el split de evaluación presenta solapamiento textual conocido con el material de entrenamiento; el corpus de candidatos es pequeño; las etiquetas de coincidencia exacta pueden penalizar alternativas clínicamente equivalentes; Radmatch-M3-V1 se ejecutó con FlagEmbedding mientras que los demás usaron GGUF a través de LM Studio, lo que puede afectar a la comparación por diferencias de runtime, precisión y tratamiento de entrada.
+Advertencia del autor: Radmatch-M3-V1 se evaluó con FlagEmbedding y el resto con ficheros GGUF vía LM Studio, por lo que entornos de ejecución, precisión y manejo de entrada pueden afectar a la comparación. Los filtros asumen metadatos correctos en tiempo de recuperación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,3 GB solo de pesos (567,7 M de parámetros), más overhead de activaciones y tokenizador.
-- En fp16: aproximadamente 1,1-1,2 GB de pesos, más overhead.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 en lotes pequeños; A100, H100 o RTX 4090 no son necesarias para este tamaño, pero aceleran el procesamiento por lotes de corpus grandes.
-- Cabe en GPU de consumo: sí, en tarjetas con 4-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090) usando fp16.
-- Opciones de despliegue: FlagEmbedding (BGEM3FlagModel, usado en el ejemplo oficial) con Transformers >= 4.41 y < 5; también es compatible con el ecosistema de BGE-M3 en la medida en que el checkpoint mantenga la estructura del base.
+- Con 567,7 M de parámetros, el modelo en fp32 ocupa aproximadamente 2,3 GB de pesos; en fp16, alrededor de 1,1 GB.
+- Inferencia en GPU: cabe con holgura en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070 o superiores; también en GPUs de datacenter (A100, H100) sin necesidad de ellas.
+- En CPU es viable para lotes pequeños, aunque la model card desactiva fp16 por defecto (`use_fp16=False`) y recomienda activarlo solo con GPU compatible.
+- Despliegue: FlagEmbedding 1.3.5 con Transformers >=4.41,<5. También puede servirse como modelo de feature-extraction con TGI o mediante infraestructura de embeddings propia.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Hit@1 (subesp.) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Hit@1 (subesp.) |
 |---|---|---|---|---|---|
-| Radmatch-M3-V1 | 567,7 M | no disponible formalmente | 78,5% | no disponible (base MIT) | Hugging Face, 0 descargas |
-| BGE-M3 (BAAI) | no disponible en la información | no disponible | 32,6% | MIT | Hugging Face, ampliamente usado |
-| Qwen3-Embedding-0.6B | ~0,6 B | no disponible | 40,3% | no disponible en la información | Hugging Face |
-| EmbeddingGemma 2 | no disponible | no disponible | 35,0% | no disponible en la información | Hugging Face |
-| all-MiniLM-L6-v2 | no disponible | no disponible | 31,0% | no disponible en la información | Hugging Face |
+| Radmatch-M3-V1 | 567,7 M | no disponible | Embeddings radiológicos | no disponible | 78,5 % |
+| BGE-M3 | ~568 M | hasta 8.192 tokens (según documentación del base) | Embeddings multilingües generalistas | MIT | 32,6 % |
+| Qwen3-Embedding-0.6B | ~600 M | no disponible | Embeddings generalistas | no disponible | 40,3 % |
+| EmbeddingGemma 2 | no disponible | no disponible | Embeddings generalistas | no disponible | 35,0 % |
 
-La comparación de rendimiento procede de la evaluación interna del autor y no de un benchmark independiente; los datos de parámetros, contexto y licencia de los modelos alternativos no se detallan en la información disponible.
+La comparación de rendimiento procede exclusivamente de la evaluación interna del autor y no es directamente trasladable a otros corpus.
 
 ## Limitaciones y advertencias
 
-- Modelo no validado clínicamente: no es una herramienta de diagnóstico y requiere revisión por un profesional cualificado antes de cualquier uso en flujo clínico.
-- Evaluación preliminar e interna: el split de test tiene solapamiento textual con el entrenamiento, por lo que los resultados no demuestran generalización a informes independientes.
-- Corpus de evaluación pequeño (3.004 pares) y con filtros de metadatos que asumen disponibilidad y corrección de dichos metadatos en tiempo de recuperación.
-- Solo inglés: no hay soporte documentado de otros idiomas.
-- Solo se ha evaluado la recuperación densa; sparse y ColBERT requieren evaluación separada.
-- Checkpoint intermedio: corresponde a la época 2 de 3 planificadas, no al modelo final.
-- Riesgo de recuperar impresiones incorrectas o incompletas; el rendimiento puede degradarse en otras instituciones, modalidades, subespecialidades, estilos de informe y poblaciones de pacientes.
-- Licencia del checkpoint no especificada, lo que impide confirmar condiciones de uso comercial; el modelo base es MIT.
-- Sin descargas ni likes en el momento de la consulta, lo que limita la evidencia de uso en la comunidad.
-- Posible truncado de entradas largas según la longitud máxima configurada (512 para hallazgos y 256 para impresiones en el ejemplo).
+- Modelo no validado clínicamente; no es una herramienta de diagnóstico y requiere revisión por un profesional cualificado.
+- Checkpoint intermedio (época 2 de 3): puede no representar el rendimiento final del entrenamiento.
+- Solo inglés; sin soporte multilingüe declarado.
+- Las impresiones recuperadas pueden ser incorrectas o incompletas.
+- Los resultados de la comparación interna no deben interpretarse como precisión clínica ni como evidencia de rendimiento en un corpus de producción mayor.
+- El rendimiento con filtros depende de que los metadatos (subespecialidad, modalidad, procedimiento) estén disponibles y sean correctos.
+- Solo se ha evaluado la recuperación densa; las representaciones sparse y ColBERT requieren evaluación separada.
+- Licencia del checkpoint ajustado no especificada: riesgo para uso comercial hasta que el autor la defina.
+- Sesgos por institución, estilo de informe, modalidad y población de pacientes no caracterizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RadiOtter/Radmatch-M3-V1
+- Hugging Face: https://huggingface.co/RadiOtter/Radmatch-M3-V1
 - Modelo base BGE-M3: https://huggingface.co/BAAI/bge-m3
-- Repositorio FlagEmbedding (usado en el ejemplo): no disponible en la información proporcionada
-- Paper de BGE-M3: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Repositorio FlagEmbedding: https://github.com/FlagOpen/FlagEmbedding
+- Paper BGE-M3: https://arxiv.org/abs/2402.03216

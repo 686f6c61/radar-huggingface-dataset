@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ8h-fp16-mtp es una cuantizacion mixta del modelo Qwen4-35B-A3B, publicada por el usuario chimpanzeetaxidriver en Hugging Face. El checkpoint original pertenece a la familia Qwen4 de Alibaba (arquitectura MoE con 35B parametros totales y 3B activos, segun la nomenclatura A3B), aunque esta publicacion concreta no incluye la model card original ni datos de entrenamiento. El artefacto se ha generado con oQ (oMLX v0.8.5), una herramienta de cuantizacion de precision mixta orientada al ecosistema MLX de Apple.
+Qwen4-35B-A3B-oQ8h-fp16-mtp es una cuantización mixta del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario independiente chimpanzeetaxidriver. Se trata de un checkpoint convertido al formato MLX (Apple Silicon) mediante la herramienta oQ (oMLX v0.8.5), que aplica cuantización de precisión mixta: capas en 8 bits con grupos de 128 y 64, capas en FP16 y FP32, y una tabla de embeddings N-gram en 8 bits con grupo 32. El resultado es un checkpoint de 61,9 GB que mantiene 33.168 millones de parámetros lógicos con un promedio efectivo de 14,940 bits por peso.
 
-El resultado es un checkpoint de 33.168 millones de parametros logicos almacenado en 61,9 GB, con un promedio efectivo de 14,940 bits por peso (24,529 bits/peso excluyendo la tabla de embeddings N-gram). La particularidad del artefacto es la combinacion de capas cuantizadas a 8 bits (grupos de 128 y 64), capas en FP16 y FP32 sin cuantizar, y una tabla de embeddings N-gram de 20.480 millones de parametros en 8 bits con grupo 32. Tambien incorpora una cabeza MTP (multi-token prediction) de 859 millones de parametros y un modulo de vision de 447 millones.
+El modelo base es un MoE de la familia Qwen4 con 35B de parámetros totales y 3B activos (según la nomenclatura A3B), diseñado para tareas de image-text-to-text. Esta versión incorpora además una cabeza MTP (multi-token prediction) de 0,859B de parámetros, orientada a decodificación especulativa y generación acelerada. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Es relevante porque demuestra una estrategia de cuantizacion selectiva: en lugar de aplicar una precision uniforme, preserva en FP16/FP32 las partes sensibles (vision, cabeza MTP y ciertos tensores del transformer) y comprime agresivamente los embeddings N-gram. El checkpoint esta pensado para ejecutarse con MLX en hardware Apple Silicon, no en GPUs CUDA convencionales.
+La relevancia de esta ficha radica en que es una de las pocas cuantizaciones MLX publicadas para Qwen4 con soporte de visión y MTP, pensada para ejecución local en Macs con memoria unificada. No obstante, el repositorio tiene un volumen de descargas muy bajo (289) y un único like, y depende de código remoto de confianza, lo que exige precaución en entornos de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe) con modulo de vision y cabeza MTP |
+| Arquitectura | MoE transformer multimodal (image-text-to-text) con cabeza MTP; formato MLX |
 | Parametros totales | 33.167.571.603 (33,168B) |
-| Parametros activos | 3B (inferido de la nomenclatura A3B; no confirmado en la model card) |
+| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Mixta: affine 8-bit grupo 128, affine 8-bit grupo 64, FP16, FP32, U32, N-gram affine 8-bit grupo 32 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria MLX) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), requiere Trust Remote Code |
 
-Desglose de almacenamiento:
+Desglose de almacenamiento por componente:
 
 | Componente | Pesos logicos | Almacenamiento |
 |---|---|---|
-| Modelo de lenguaje | 11,382B | 33,715 GiB |
-| Embedding N-gram | 20,480B | 21,458 GiB |
-| Vision | 0,447B | 1,664 GiB |
-| Cabeza MTP | 0,859B | 0,849 GiB |
-| Total | 33,168B | 57,686 GiB |
+| Modelo de lenguaje | 11,382B | 36,201 GB / 33,715 GiB |
+| Embedding N-gram | 20,480B | 23,041 GB / 21,458 GiB |
+| Visión | 0,447B | 1,786 GB / 1,664 GiB |
+| Cabeza MTP | 0,859B | 0,912 GB / 0,849 GiB |
+| Total | 33,168B | 61,940 GB / 57,686 GiB |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe el entrenamiento del modelo base: no hay informacion sobre numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La unica informacion disponible es la relativa al proceso de cuantizacion. La arquitectura es un transformer MoE (etiqueta qwen4_moe) con una cabeza de prediccion multi-token (MTP), un mecanismo de decodificacion especulativa que permite predecir varios tokens por paso y acelera la generacion. Tambien incorpora un modulo de vision de 447 millones de parametros, lo que indica capacidades multimodales de entrada de imagen.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo denso de 3B pese a retener la capacidad de representación de un modelo mucho mayor. La variante aquí publicada añade una cabeza MTP (multi-token prediction) de 0,859B parámetros, una técnica que predice varios tokens futuros de forma paralela y se emplea habitualmente para decodificación especulativa, mejorando el throughput sin degradar la calidad de salida.
 
-La innovacion tecnica del checkpoint es la distribucion de precision: el 61,748% de los pesos logicos corresponde a la tabla de embeddings N-gram, cuantizada a 8 bits con grupo 32 (9,00 bits/peso efectivos). Los tensores del transformer se reparten entre 8 bits (grupos 128 y 64), FP16 (0,527B) y FP32 (0,447B, coincidiendo con el tamano del modulo de vision). Hay 8,053B de pesos almacenados como U32 (30 GiB), lo que sugiere tensores de indices o metadatos de gran tamano asociados a la tabla N-gram. El promedio de 24,529 bits/peso sin contar los embeddings refleja que el nucleo del modelo conserva una precision relativamente alta.
+La cuantización oQ de oMLX v0.8.5 distribuye la precisión de forma no uniforme: el 61,748% de los pesos lógicos (la tabla de embeddings N-gram, 20,480B) se almacena en 8 bits con grupo 32; un 24,280% (8,053B) permanece en U32; un 11,037% se reparte entre 8-bit grupo 128 y 64; y un 2,934% se mantiene en FP16/FP32. El promedio efectivo es de 24,529 bits/peso excluyendo la tabla N-gram, o 14,940 bits/peso para el checkpoint completo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo base es un LLM de la familia Qwen4; las capacidades concretas no estan documentadas en esta publicacion.
-- Procesamiento de imagenes: el modulo de vision de 0,447B parametros confirma entrada multimodal.
-- Decodificacion especulativa: la cabeza MTP de 0,859B parametros permite multi-token prediction para acelerar la inferencia.
-- Memoria externa mediante N-gram embeddings: la tabla de 20,480B parametros sugiere un mecanismo de recuperacion o lookup de n-gramas integrado en el modelo.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multi-turno, heredados del modelo base Qwen4.
+- Comprensión de imagen y texto (pipeline image-text-to-text), con torre de visión de 0,447B parámetros.
+- Decodificación especulativa mediante cabeza MTP para acelerar la generación.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no confirmado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
+- Modo thinking: no disponible en la información proporcionada.
+- Ejecución nativa en Apple Silicon vía MLX.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el checkpoint esta empaquetado para MLX y ocupa 61,9 GB, por lo que encaja en equipos con 64 GB o 96 GB de memoria unificada (Mac Studio M2/M3 Ultra, MacBook Pro M4 Max con 128 GB). Es el escenario natural de este artefacto.
-- Prototipado de aplicaciones multimodales en local: el modulo de vision permite experimentar con tareas imagen-texto sin depender de APIs externas, utiles para demos y pruebas de concepto en entornos con requisitos de privacidad.
-- Aceleracion de generacion con MTP: la cabeza de prediccion multi-token puede reducir la latencia en cargas de generacion larga; util en asistentes conversacionales interactivos donde el tiempo hasta el primer token y la velocidad de decodificacion son criticos.
-- Investigacion sobre cuantizacion mixta: el checkpoint es un caso de estudio de como distribuir precision entre embeddings N-gram, transformer y modulos auxiliares, util para quienes disenan pipelines de compresion con oQ u herramientas similares.
-- Despliegue de un MoE de 35B en hardware de consumo: al mantener solo 3B parametros activos por token (segun la nomenclatura), el coste computacional por token es bajo comparado con un modelo denso de 35B, lo que permite ejecutarlo en estaciones de trabajo Apple sin GPU dedicada.
-- Evaluacion comparativa de artefactos cuantizados: sirve para medir la perdida de calidad frente al checkpoint original en tareas de razonamiento, codigo o vision, antes de decidir una estrategia de despliegue en produccion.
+- Inferencia local en Mac con memoria unificada: el checkpoint de 61,9 GB cabe en equipos con 96 GB o más de memoria unificada (M2/M3 Max o Ultra), permitiendo ejecutar un MoE multimodal de 35B sin GPU dedicada.
+- Análisis de documentos con imagen: al ser image-text-to-text, puede procesar capturas, diagramas o páginas escaneadas junto a instrucciones textuales en flujos de extracción de información.
+- Prototipado de asistentes multimodales: útil para validar pipelines de visión-lenguaje antes de migrar a despliegues en servidor con vLLM o TGI.
+- Generación acelerada con MTP: la cabeza de predicción multi-token permite experimentar con decodificación especulativa en entornos MLX para reducir latencia en respuestas largas.
+- Investigación sobre cuantización mixta: el checkpoint sirve como referencia para estudiar el impacto de distintas precisiones (8-bit, FP16, FP32) en la calidad de un MoE.
+- Evaluación comparativa de formatos: permite contrastar el rendimiento de MLX frente a GGUF o safetensors estándar en el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye datos de almacenamiento y distribucion de bits, no metricas de calidad (MMLU, HumanEval, GSM8K u otras) ni comparaciones con el modelo sin cuantizar.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 61,9 GB de pesos en disco; en inferencia se necesita al menos esa cantidad mas overhead de activaciones y cache KV. Se recomienda un minimo de 72-80 GB de memoria unificada.
-- Hardware objetivo: Apple Silicon con MLX. El checkpoint no esta pensado para CUDA; no hay versiones GGUF ni de otros formatos en esta publicacion.
-- Equipos viables: Mac Studio con M2 Ultra (64/128/192 GB), MacBook Pro con M4 Max (128 GB), o cualquier Mac con 96 GB o mas de memoria unificada.
-- Cabe en GPU de consumo: no de forma directa. Una RTX 4090 (24 GB) o una RTX 5090 (32 GB) no pueden alojar los 61,9 GB sin offloading agresivo, y ademas el formato MLX no es compatible con CUDA sin conversion.
-- Opciones de despliegue: MLX (libreria nativa del checkpoint) y oMLX. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en esta publicacion.
-- Latencia y throughput: no disponible.
+- VRAM/memoria estimada: el checkpoint ocupa 61,9 GB en disco; para inferencia se necesita memoria unificada suficiente para cargar los pesos más el contexto y activaciones, en torno a 70-80 GB como mínimo.
+- GPU recomendadas: Apple Silicon con memoria unificada de 96 GB o superior (M2 Ultra, M3 Ultra, M4 Max con 128 GB). No es compatible con CUDA de forma nativa al estar en formato MLX.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs consumer convencionales; requiere hardware Apple de gama alta.
+- Opciones de despliegue: MLX (librería mlx), con Trust Remote Code activado obligatoriamente para tokenizer y chat template. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni referencias a modelos comparables, y la nomenclatura Qwen4-35B-A3B no permite confirmar equivalencias con checkpoints publicos sin la model card original. Como referencia estructural, un MoE de 35B totales y 3B activos se situaria en la categoria de modelos tipo Qwen3-30B-A3B o Mixtral 8x7B, pero no hay datos para comparar parametros, contexto, rendimiento ni licencia de forma fiable.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-oQ8h-fp16-mtp | 33,168B (3B activos) | no disponible | Apache 2.0 | MLX safetensors | Hugging Face, 289 descargas |
+| Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | Apache 2.0 | safetensors | Hugging Face oficial |
+| Otras cuantizaciones MLX de Qwen4 | no disponible | no disponible | Apache 2.0 | MLX | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido. Es un riesgo critico antes de cualquier despliegue en produccion.
-- Idiomas no documentados: se desconoce el soporte multilingue real del checkpoint.
-- Contexto no documentado: no se conoce la longitud maxima de secuencia, lo que impide planificar cargas con contexto largo.
-- Artefacto de cuantizacion, no modelo original: la precision mixta puede degradar la calidad respecto al checkpoint base; no hay evaluaciones que cuantifiquen esa perdida.
-- Compatibilidad restringida: formato MLX y safetensors, sin versiones GGUF ni CUDA. El uso queda limitado a Apple Silicon.
-- Riesgo de alucinacion: no cuantificado en esta publicacion; aplican los riesgos habituales de los LLM.
-- Sesgos: no documentados.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
-- Autor no verificado: la publicacion la firma un usuario individual, no el equipo oficial de Qwen; conviene contrastar con el checkpoint original antes de confiar en el artefacto.
-- Tamano elevado: 61,9 GB de pesos obligan a hardware con memoria unificada grande; no es desplegable en portatiles convencionales.
+- Requiere Trust Remote Code: el tokenizer y el chat rendering ejecutan código Python incluido en el repositorio, lo que supone un riesgo de seguridad si no se audita previamente.
+- Cuantización agresiva en la tabla N-gram (8 bits, grupo 32) y presencia de pesos en U32 sin documentar su función exacta; puede haber degradación sutil respecto al modelo base.
+- El autor es un particular (chimpanzeetaxidriver), no el equipo oficial de Qwen; no hay garantías de mantenimiento ni de validación exhaustiva.
+- Volumen de descargas y likes muy bajo (289 descargas, 1 like), lo que reduce la señal de calidad comunitaria.
+- Idiomas soportados no documentados; el comportamiento multilingüe puede diferir del modelo base.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas para esta cuantización.
+- Compatibilidad limitada a Apple Silicon; no apto para despliegues en CUDA sin conversión adicional.
+- Aunque la licencia Apache 2.0 permite uso comercial, la dependencia de código remoto de confianza debe revisarse antes de llevarlo a producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/chimpanzeetaxidriver/Qwen4-35B-A3B-oQ8h-fp16-mtp
-- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
-- Model card original de Qwen4-35B-A3B: no disponible en la informacion proporcionada
-- Paper o blog oficial del modelo base: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/chimpanzeetaxidriver/Qwen4-35B-A3B-oQ8h-fp16-mtp
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Herramienta oQ (oMLX): https://github.com/jundot/omlx

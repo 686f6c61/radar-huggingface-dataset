@@ -2,101 +2,99 @@
 
 ## Resumen
 
-`neurostuff/prose-nuextract3` es un ajuste fino de `numind/NuExtract3` especializado en extracción estructurada de coordenadas cerebrales a partir de la prosa de artículos de neuroimagen. El modelo lee pasajes como "activación en la amígdala izquierda (x = -22, y = -4, z = -18), Z = 4.1" y devuelve análisis estructurados en JSON: qué coordenadas pertenecen a cada contraste, con su estadístico, tamaño de clúster y espacio estereotáctico. Resuelve un problema clásico de la meta-investigación en neurociencia: la extracción manual de resultados de miles de artículos para meta-análisis.
+prose-nuextract3 es un ajuste fino (fine-tune) del modelo numind/NuExtract3, desarrollado por el equipo de neurostuff, especializado en la extraccion de informacion estructurada a partir de prosa cientifica en el dominio de la neuroimagen. Su tarea concreta es identificar las coordenadas cerebrales (picos de activacion) que aparecen descritas en el texto de un articulo, junto con sus estadisticos, tamanos de cluster y espacio de referencia, y devolverlos como analisis estructurados en JSON.
 
-El modelo parte de la arquitectura Qwen3.5 (tag `qwen3_5` en Hugging Face) con 4.539.265.536 parámetros totales, empaquetado como pipeline `image-text-to-text` en formato safetensors (repo de 9,1 GB). La licencia es Apache 2.0 y el modelo base es `numind/NuExtract3`, un extractor de información conversacional de la familia NuMind.
+El modelo hereda la arquitectura de NuExtract3, construida sobre la familia Qwen3.5 con capas de atencion lineal de tipo Mamba, y cuenta con 4.539 millones de parametros totales. Se distribuye como pesos fusionados (merged weights) en formato safetensors, con licencia Apache 2.0. El repositorio ocupa aproximadamente 9,1 GB.
 
-Es relevante ahora porque demuestra un caso de uso vertical muy específico sobre un modelo fundacional abierto: extracción de información científica con plantillas JSON nativas, decodificación restringida por esquema y reglas de anotación explícitas (resultados nulos, semillas, tests post hoc). El autor publica métricas de retención detalladas y versiona los pesos mediante tags (`v2`, `v3`), lo que facilita la reproducibilidad en pipelines de ingesta.
+Su relevancia radica en que automatiza una parte tediosa y propensa a errores de la meta-analisis en neuroimagen: la extraccion manual de coordenadas de los articulos. Forma parte de un pipeline mayor (ns-pond) junto con un modelo hermano para tablas de resultados, y su version v3 incorpora mejoras notables en el tratamiento de resultados nulos, semillas (seeds) y pruebas post hoc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con capas de atención lineal tipo Mamba (familia Qwen3.5), según los tensores entrenados citados en la model card |
+| Arquitectura | Transformer hibrido con capas de atencion lineal tipo Mamba (base Qwen3.5, via NuExtract3) |
 | Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible (el corpus de entrenamiento son pasajes de artículos científicos, presumiblemente en inglés) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (pesos fusionados, no adaptadores LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo (pesos fusionados) sobre `numind/NuExtract3`, que a su vez se apoya en la familia Qwen3.5. La model card menciona explícitamente tensores de capas Mamba y "linear-attention mixers", lo que indica una arquitectura híbrida que combina atención estándar con capas de estado recurrente. El ajuste se realizó con LoRA de rangos 16 (mixers de atención lineal), 32 (atención) y 12 (MLPs), más el entrenamiento directo de tensores que LoRA no cubre (los de las capas Mamba); por eso se publican pesos fusionados y no adaptadores, ya que cargar solo el adaptador daría resultados silenciosamente incorrectos.
+El modelo parte de numind/NuExtract3 (revision c99dc8f5641b866aa0192b6ea78f84bf9f3535f1), un modelo de extraccion de informacion estructurada construido sobre la arquitectura Qwen3.5, que combina capas de atencion convencional con mezcladores de atencion lineal de tipo Mamba. El ajuste fino se realizo mediante LoRA con rangos diferenciados (16 para los mezcladores de atencion lineal, 32 para la atencion y 12 para los MLP), ademas de tensores entrenados directamente, ya que el LoRA no cubre las capas Mamba. Se uso una tasa de aprendizaje de 1e-4, batch global de 33, sobre 3 GPU A100. El entrenamiento estaba previsto para 2 epocas (924 pasos) y los pesos publicados corresponden al paso 700, elegido como el mejor del rango 300-924.
 
-El conjunto de entrenamiento consta de 15.259 pasajes (44% reales), con 3.500 pasajes minados específicamente para casos difíciles: resultados nulos, tests post hoc, semillas, conjunciones, correlaciones con signo, covariables y unidades. Los pasajes reales son borradores generados por modelo y auditados contra reglas de anotación por Claude Sonnet, verificando que cada coordenada, valor y tamaño de clúster aparezca impreso en el pasaje. El entrenamiento usó lr 1e-4, batch global 33, sobre 3 A100, con 2 épocas planificadas (924 pasos); los pesos publicados corresponden al paso 700, elegido como mejor de los pasos 300–924 sobre los conjuntos de test. El prompting sigue el modo plantilla nativo de NuExtract3: instrucción `instruction_v3.txt`, documento con título, abstract, sección y contexto antes/después del pasaje, y `template.json` como plantilla de chat, con decodificación greedy restringida por esquema JSON.
+Los datos de entrenamiento constan de 15.259 pasajes (sha256 c6b680f0...), de los cuales el 44% son reales. Los pasajes reales son borradores generados por modelo y auditados contra las reglas de anotacion por Claude Sonnet, verificando que cada coordenada, valor y tamano de cluster aparezca impreso en el pasaje. Incluyen 3.500 pasajes seleccionados para casos dificiles: resultados nulos, pruebas post hoc, semillas, conjunciones, correlaciones con signo, covariables y unidades. Los datos no se publican por proceder de articulos cientificos. El prompt emplea el modo de plantilla nativo de NuExtract3 (instruction_v3.txt mas template.json como esquema JSON), con decodificacion greedy y salida estructurada.
 
 ## Capacidades
 
-- Extracción de información estructurada: convierte prosa neurocientífica en JSON con análisis, coordenadas, estadísticos, tamaños de clúster y espacio.
-- Salida restringida por esquema JSON (compatible con `structured_outputs` de vLLM).
-- Manejo de resultados nulos explícitos: conserva análisis que el pasaje declara sin hallazgos significativos, sin puntos.
-- Distinción de semillas: el centro de una semilla se registra como su propio análisis con nombre `Seed: <nombre>`.
-- Soporte de tests post hoc y conjunciones: una coordenada reportada para varios resultados se lista bajo cada uno.
-- Filtrado de coordenadas no cerebrales (tamaños de vóxel, rejillas de docking).
-- Capacidad conversacional y de extracción genérica heredada del modelo base NuExtract3.
-- Soporte multimodal imagen-texto según el pipeline declarado (`image-text-to-text`), aunque la model card no documenta uso de imágenes.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Extraccion de coordenadas cerebrales descritas en prosa cientifica, con su estadistico, tamano de cluster y espacio de referencia.
+- Agrupacion de coordenadas por contraste o analisis, nombrando cada analisis segun el contexto del pasaje.
+- Tratamiento de resultados nulos nombrados explicitamente ("el contraste inverso no mostro clusters significativos"), que se conservan como analisis sin puntos.
+- Gestion de semillas (seeds): el centro de una semilla se registra como su propio analisis con el nombre "Seed: <nombre>".
+- Duplicacion de coordenadas compartidas por varios resultados (por ejemplo, una prueba F y sus post hoc).
+- Uso de contexto anterior y posterior al pasaje para nombrar correctamente los analisis.
+- Salida estructurada en JSON conforme a un esquema (template.json), compatible con decodificacion restringida.
+- Capacidad multimodal declarada en los tags (image-text-to-text), aunque la tarea descrita es exclusivamente textual.
+- Soporte de conversacion y endpoints compatibles segun los tags del repositorio.
 
 ## Casos de uso
 
-- Meta-análisis de neuroimagen: el modelo extrae coordenadas y estadísticos de cientos de artículos para alimentar bases de datos como NeuroSynth o BrainMap, sustituyendo la lectura manual de resultados en prosa.
-- Ingesta automatizada en pipelines de investigación: integrado en flujos como `ns-pond` (referenciado en la model card), procesa pasajes con contexto antes y después para nombrar correctamente los análisis.
-- Extracción de resultados nulos: conserva análisis declarados sin hallazgos, lo que permite estudios de sesgo de publicación y replicabilidad.
-- Gestión de semillas y ROI: identifica centros de semillas y regiones de interés como análisis propios, útil para meta-análisis de conectividad funcional.
-- Normalización de estadísticos: extrae valores Z, t, F y tamaños de clúster solo cuando se reportan para el pico concreto, facilitando la armonización de unidades (vóxeles o mm³).
-- Auditoría de bases de datos existentes: re-extrae coordenadas de artículos ya codificados para detectar discrepancias con las reglas v3.
-- Procesamiento por lotes con salida validada: al decodificar con esquema JSON, la salida es directamente parseable y validable en pipelines de CI de datos científicos.
+- Meta-analisis de neuroimagen a gran escala: el modelo extrae automaticamente las coordenadas de activacion de cientos de articulos, sustituyendo la transcripcion manual y reduciendo errores de copia en estudios como Neurosynth o BrainMap.
+- Construccion de bases de datos de coordenadas: integrado en el pipeline ns-pond, alimenta un repositorio estructurado de picos de activacion con sus contrastes y estadisticos, listo para analisis cuantitativos.
+- Revision sistematica asistida: procesa la seccion de resultados de cada articulo candidato y devuelve los analisis en JSON, que el revisor puede validar rapidamente en lugar de leer cada parrafo.
+- Extraccion de resultados nulos: conserva las afirmaciones de ausencia de efecto significativo, un dato habitualmente descartado y relevante para evaluar sesgo de publicacion.
+- Normalizacion de informes heterogeneos: unifica la forma en que distintos articulos reportan coordenadas, estadisticos y tamanos de cluster en un esquema comun.
+- Integracion en pipelines de publicacion o repositorios: al servirse con vLLM bajo un nombre versionado, puede desplegarse como servicio interno que procese lotes de PDFs convertidos a texto y valide la salida contra el esquema JSON.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluación retenida, decodificación greedy, restringida por esquema, cada modelo con su propia instrucción; coincidencia de puntos en xyz redondeado, análisis coincidente si comparte al menos la mitad de sus puntos):
+Resultados reportados en la model card sobre conjuntos retenidos, con decodificacion greedy y salida restringida por esquema. Los puntos se comparan con redondeo de xyz; un analisis coincide cuando comparte al menos la mitad de sus puntos.
 
-| Conjunto | Métrica | v2 | v3 |
+| Conjunto | Metrica | v2 (nu-prose-norole) | v3 |
 |---|---|---|---|
-| Gold (78 pasajes) | puntos encontrados / análisis coincidentes | 98,7% / 88,8% | 100% / 91,4% |
-| NMB (111 pasajes) | puntos / análisis | 98,2% / 89,9% | 97,7% / 92,3% |
-| Resultados nulos nombrados (de 39) | conservados | 0 | 32 |
-| Análisis `Seed:` (de 15) | detectados | 0 | 14 |
-| Sintético difícil (200 pasajes) | puntos / análisis | 96,1% / 94,2% | 100% / 100% |
+| gold (78 pasajes) | puntos encontrados / analisis emparejados | 98,7% / 88,8% | 100% / 91,4% |
+| NMB (111 pasajes) | puntos encontrados / analisis emparejados | 98,2% / 89,9% | 97,7% / 92,3% |
+| gold | resultados nulos nombrados conservados (de 39) | 0 | 32 |
+| gold | analisis "Seed:" (de 15) | 0 | 14 |
+| sintetico dificil (200) | puntos encontrados / analisis emparejados | 96,1% / 94,2% | 100% / 100% |
 
-La precisión es del 97–100% en ambos modelos. En el conjunto sintético difícil, v2 obtiene el 69% de los puntos de tests F y post hoc frente al 100% de v3. Las claves de referencia de gold y NMB fueron re-auditadas bajo las reglas v3, por lo que v2 no puede puntuar en resultados nulos ni en nombres `Seed:`.
+La precision se situa entre el 97% y el 100% en ambos modelos. En el conjunto sintetico dificil, v2 obtiene el 69% de los puntos de pruebas F y post hoc frente al 100% de v3. Las claves de referencia fueron reauditadas bajo las reglas de v3, por lo que v2 no puede puntuar en resultados nulos ni en nombres "Seed:".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4,54 mil millones de parámetros, en FP16 se requieren aproximadamente 9,1 GB de pesos más overhead de activaciones y caché KV; en cuantización de 8 bits, unos 4,5–5 GB; en 4 bits, unos 2,5–3 GB (estimaciones a partir del tamaño del repo, no publicadas por el autor).
-- GPU recomendadas: A100 o H100 para lotes grandes y mayor contexto; RTX 4090 (24 GB) para inferencia en FP16 sin problemas.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 en FP16 y en tarjetas de 8–12 GB con cuantización de 8 o 4 bits.
-- Opciones de despliegue: transformers (librería declarada), vLLM con `structured_outputs` para decodificación restringida por esquema (uso documentado en `ns-pond`); llama.cpp, Ollama o TGI no están documentados en la información disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 4.539 millones de parametros, en fp16 requiere aproximadamente 9 GB de pesos; en cuantizacion de 8 bits unos 4,5 GB y en 4 bits unos 2,3 GB, mas overhead de contexto y cache KV (estimacion orientativa, no publicada por el autor).
+- GPU recomendadas: el autor entreno sobre 3 A100; para inferencia se sirve con vLLM, lo que sugiere GPU de datacenter (A100, H100) para produccion. No se especifican requisitos minimos.
+- GPU de consumo: por tamano, cabe en GPU consumer con 12-16 GB o mas en fp16, y en 8 GB con cuantizacion; no confirmado por el autor.
+- Opciones de despliegue: vLLM con salida estructurada (structured_outputs) y decodificacion greedy, tal como lo usa ns-pond. Compatible con transformers (library_name declarado). No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| prose-nuextract3 (este) | 4,54 B | no disponible | Coordenadas en prosa de neuroimagen | Apache 2.0 | Hugging Face, 30 descargas |
-| jdkent/nuextract3-neuro-tables | no disponible | no disponible | Coordenadas en tablas de resultados | no disponible | Hugging Face (modelo hermano) |
-| numind/NuExtract3 (base) | no disponible | no disponible | Extracción de información genérica | no disponible | Hugging Face |
+| prose-nuextract3 (este) | 4.539 M | no disponible | Extraccion de coordenadas en prosa de neuroimagen | Apache 2.0 | Hugging Face (55 descargas) |
+| numind/NuExtract3 (base) | no disponible | no disponible | Extraccion de informacion estructurada generica | Apache 2.0 (heredada) | Hugging Face |
+| neurostuff/table-peak-plucker-nuextract3 | no disponible | no disponible | Extraccion de coordenadas desde tablas de resultados | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible comparar rendimiento numérico entre ellos.
+La comparativa con alternativas de proposito general no esta disponible en la informacion proporcionada; el modelo hermano de tablas y el base son los unicos comparables directos documentados.
 
 ## Limitaciones y advertencias
 
-- Las claves de referencia de los benchmarks son auditorías de modelo (Claude Sonnet/Opus), no etiquetas manuales humanas, aunque se verificó que cada valor aparezca impreso en el pasaje.
-- v3 a veces añade un análisis nulo que la clave de referencia no incluye; los casos revisados resultaron ser reales, pero introduce ruido potencial.
-- Se pierde uno de los 15 análisis `Seed:` en el conjunto gold.
-- El modelo está entrenado para un dominio muy estrecho (prosa de neuroimagen en inglés); su rendimiento fuera de ese dominio no está documentado.
-- Los datos de entrenamiento no se publican por provenir de artículos con derechos, lo que limita la reproducibilidad exacta del ajuste.
-- Idiomas soportados no disponibles; el uso con textos en castellano no está validado.
-- Riesgo de alucinación de coordenadas o estadísticos fuera de los casos cubiertos por las reglas de anotación; se recomienda validar la salida contra el texto original.
-- Licencia Apache 2.0 permite uso comercial, pero la procedencia de los datos de entrenamiento (pasajes de artículos científicos) puede plantear dudas legales sobre su reutilización, no aclaradas en la model card.
-- Los pesos son fusionados: cargar solo un adaptador LoRA produciría resultados incorrectos de forma silenciosa.
+- Las claves de referencia de los benchmarks son auditorias realizadas por modelo (Claude), no etiquetas manuales, lo que introduce incertidumbre en las metricas.
+- v3 a veces anade un analisis nulo que la clave de referencia no recoge; los revisados resultaron ser reales, pero indica posibles diferencias de criterio.
+- Se pierde uno de los 15 analisis "Seed:" en el conjunto gold.
+- El modelo esta especializado exclusivamente en prosa de neuroimagen; su rendimiento fuera de ese dominio no esta documentado.
+- Los datos de entrenamiento no se publican por proceder de articulos cientificos, lo que limita la reproducibilidad.
+- Los pesos son fusionados; cargar solo un adaptador LoRA produciria resultados silenciosamente incorrectos.
+- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto, lo que dificulta evaluar su comportamiento multilingue o con documentos largos.
+- Licencia Apache 2.0 permite uso comercial, pero la procedencia de los datos de entrenamiento (textos de articulos) puede plantear dudas sobre derechos de terceros.
+- Riesgo de alucinacion no cuantificado; la model card indica que se verifico que cada valor de salida aparezca impreso en el pasaje, pero no se reporta una tasa de error en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/neurostuff/prose-nuextract3
 - Modelo base: https://huggingface.co/numind/NuExtract3
-- Modelo hermano para tablas: https://huggingface.co/jdkent/nuextract3-neuro-tables
-- Pipeline de ingesta ns-pond: https://github.com/neurostuff/ns-pond-ingestion-workflow
+- Modelo hermano para tablas: https://huggingface.co/neurostuff/table-peak-plucker-nuextract3
+- Pipeline ns-pond: https://github.com/neurostuff/ns-pond-ingestion-workflow

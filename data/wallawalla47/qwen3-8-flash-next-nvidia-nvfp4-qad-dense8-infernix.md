@@ -2,106 +2,99 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-NVIDIA-NVFP4-QAD-Dense8-Infernix es una conversión del checkpoint `nvidia/Qwen3.8-Flash-Next-NVFP4-QAD` (revisión `a874339c`), una destilación con concienciación de cuantización (QAD) del modelo Qwen3.8-Flash-Next, empaquetada por el usuario wallawalla47 para el motor de inferencia Infernix. Se trata de un artefacto de terceros, no oficial, orientado a ejecutar un modelo de mezcla de expertos (MoE) multimodal de gran tamaño en una única GPU de consumo RTX 5090 con 32 GB de VRAM.
+Qwen3.8-Flash-Next-NVIDIA-NVFP4-QAD-Dense8-Infernix es un artefacto de pesos cuantizados publicado por el usuario wallawalla47 (Wallawalla47 en Hugging Face), derivado de la conversión NVFP4-QAD de NVIDIA del modelo Qwen3.8-Flash-Next. No es un modelo entrenado desde cero: es un empaquetado específico para Infernix, un motor de inferencia C++/CUDA desarrollado por el mismo autor, cuyo objetivo es ejecutar un modelo MoE multimodal de gran tamaño en una única GPU de consumo RTX 5090 con 32 GB de VRAM.
 
-El modelo subyacente es un transformer MoE de 48 capas con 512 expertos enrutados por capa (top 10), un experto compartido en NVFP4 por capa, un borrador MTP (multi-token prediction) y una torre de visión. La receta QAD de NVIDIA cuantiza más componentes que su release NVFP4 original: expertos compartidos en NVFP4 y proyecciones GDN, atención e indexador en MXFP8, mientras que la tabla n-gram de PLE, el borrador MTP, la visión, los routers y el `lm_head` se mantienen congelados desde el release NVFP4.
+El modelo subyacente es un transformer MoE de 48 capas con 512 expertos enrutados por capa (top 10), un experto compartido en NVFP4 por capa, un drafter MTP para decodificación especulativa y una torre de visión. Los 24.576 expertos enrutados (63,3 GiB) se reparten entre una caché en VRAM y RAM del host fijada, y la tabla n-gram de PLE (52 GB en FP8) se lee desde una unidad NVMe. La conversión mantiene bit-exactos los expertos NVFP4, las proyecciones MXFP8 y la tabla n-gram de NVIDIA, y almacena en 8 bits las clases que el checkpoint original guarda en BF16.
 
-La relevancia de esta ficha radica en que documenta un caso extremo de optimización de despliegue: los 24.576 expertos enrutados (63,3 GiB) se reparten entre una caché en VRAM (los calientes) y RAM del host fijada (el resto), con la CPU calculando parte de los fallos de cada capa, y una tabla n-gram de 52 GB leída desde un NVMe. El resultado, según el autor, es una decodificación de aproximadamente 254-269 tok/s, con una perplejidad de 3,4385. Es un artefacto de hobby, con advertencias explícitas del autor sobre su completitud y exactitud.
+Su relevancia es fundamentalmente práctica: demuestra una ruta para servir un MoE multimodal de escala grande en hardware de consumo mediante offloading selectivo, decodificación especulativa y cuantización agresiva. Es trabajo de aficionado, con advertencia explícita del autor sobre su exhaustividad y precisión, y requiere una versión concreta del motor Infernix y un volumen n-gram externo que no está incluido en el repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 48 capas, 512 expertos enrutados por capa (top 10), experto compartido NVFP4 por capa, MTP drafter y torre de visión |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (top 10 de 512 expertos enrutados por capa) |
+| Arquitectura | Transformer MoE multimodal con 48 capas, 512 expertos enrutados por capa (top 10), experto compartido NVFP4 por capa, drafter MTP y torre de visión |
+| Parametros totales | no disponible (24.576 expertos enrutados, 63,3 GiB en el artefacto) |
+| Parametros activos | no disponible (top 10 de 512 expertos enrutados por capa) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | NVFP4 (expertos enrutados y compartidos), MXFP8 (proyecciones GDN, atención e indexador), 8 bits (clases que el checkpoint guarda en BF16: mezcladores de hiperconexión, proyecciones PLE, mezclador final y `lm_head`), FP8 (tabla n-gram PLE) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados y compartidos), MXFP8 (proyecciones GDN, atención e indexer), 8 bits (clases BF16 originales: mixers de hiperconexión, proyecciones PLE, mixer final y lm_head), FP8 (tabla n-gram PLE) |
 | Idiomas soportados | no disponible |
-| Licencia | NVIDIA Open Model License (con Qwen Community License 1.0 en el NOTICE) |
-| Formato de pesos | `.infernix` (3 partes: 32 GB + 32 GB + 12,54 GB; total del repo 76,5 GB) |
+| Licencia | NVIDIA Open Model License (con aviso de atribución adicional y Qwen Community License 1.0 en el repositorio) |
+| Formato de pesos | `.infernix` propietario del motor Infernix (3 partes de 32 GB, 32 GB y 12,5 GB), más informe de conversión JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 48 capas con 512 expertos enrutados por capa y selección top 10, más un experto compartido por capa. Incorpora un borrador MTP para decodificación especulativa y una torre de visión, lo que lo convierte en un modelo multimodal image-text-to-text. Según la model card de NVIDIA citada, el checkpoint QAD proviene de 100 actualizaciones de optimizador de destilación con concienciación de cuantización desde un profesor BF16 congelado. La receta QAD cuantiza los expertos compartidos a NVFP4 (entrenados por QAD) y las proyecciones GDN, atención e indexador a MXFP8 (con el indexador congelado), mientras que la tabla n-gram PLE, el borrador MTP, la visión, los routers y el `lm_head` se mantienen congelados desde el release NVFP4.
+El modelo base procede de la destilación con reconocimiento de cuantización (QAD) que NVIDIA aplicó sobre Qwen3.8-Flash-Next: según la card de NVIDIA, son 100 actualizaciones de optimizador partiendo de un profesor BF16 congelado, con expertos enrutados en NVFP4, expertos compartidos también en NVFP4 y proyecciones GDN, de atención e indexer en MXFP8 (el indexer congelado). La tabla n-gram PLE, el drafter MTP, la torre de visión, los routers y el `lm_head` se mantienen congelados desde la release NVFP4 previa. NVIDIA validó el checkpoint en GB300 con vLLM y MTP desactivado, y no reporta una ganancia estadísticamente estable frente a la misma receta sin QAD.
 
-La conversión de wallawalla47 ("Dense8") preserva bit-exactos los expertos NVFP4, las proyecciones MXFP8 y la tabla n-gram FP8 de NVIDIA, y almacena en 8 bits las clases que el checkpoint guarda en BF16 (mezcladores de hiperconexión, proyecciones PLE, mezclador final y `lm_head`). El motor Infernix ejecuta el experto compartido NVFP4 como un registro de experto más por capa, mantenido en VRAM, con la aritmética de 4 bits de los expertos enrutados y sus propias escalas de activación. NVIDIA validó el checkpoint en GB300 con vLLM y MTP desactivado, y no reporta una ganancia de precisión estadísticamente establecida sobre la misma receta sin QAD, ni evaluó MTP sobre estos pesos.
+La conversión de wallawalla47 preserva bit-exactos los expertos NVFP4, las proyecciones MXFP8 y la tabla n-gram FP8, y reduce a 8 bits las clases que el checkpoint guarda en BF16. El motor Infernix trata el experto compartido NVFP4 como un registro de experto adicional por capa, residente en VRAM, ejecutado como última tarea de la llamada a los expertos enrutados y con la aritmética de 4 bits y las escalas de activación de estos. La decodificación especulativa con el drafter MTP solo afecta a la velocidad: el modelo completo verifica cada borrador. El artefacto exige Infernix compilado desde `main` en el commit `eac2b3d8` o posterior, o una release de Windows posterior a `windows-2026.11.07`; versiones anteriores fallan al cargar por falta del parámetro `text/layers/0/moe/shared/gate`.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento, heredadas del modelo Qwen3.8-Flash-Next subyacente.
-- Procesamiento multimodal image-text-to-text: la torre de visión se mantiene congelada desde el release NVFP4.
-- Decodificación especulativa mediante el borrador MTP: en Infernix, el drafting solo cambia la velocidad, ya que el modelo completo verifica cada borrador.
-- Predicción con tablas n-gram PLE (52 GB) para acelerar la generación.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generación de texto y conversación multi-turno, con pipeline declarado `image-text-to-text`.
+- Procesamiento de imagen y texto combinados gracias a la torre de visión incluida.
+- Razonamiento multi-paso y modo agente en la línea Qwen3.8, aunque no se detallan en la información disponible.
+- Tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Decodificación especulativa mediante drafter MTP integrado (aceleración, no capacidad nueva).
+- Soporte multilingüe: no disponible.
+- Capacidad de ejecución en hardware de consumo mediante offloading de expertos a RAM del host y lectura de la tabla PLE desde NVMe.
 
 ## Casos de uso
 
-- Despliegue de un MoE multimodal de gran tamaño en una única GPU de consumo: el artefacto está empaquetado específicamente para ejecutarse en una RTX 5090 de 32 GB, repartiendo los 24.576 expertos enrutados entre caché de VRAM y RAM del host fijada, lo que permite probar modelos de esta escala sin clústeres multi-GPU.
-- Investigación en estrategias de offloading de expertos: el reparto entre VRAM (expertos calientes), RAM fijada (expertos fríos) y cálculo parcial en CPU de los fallos de cada capa sirve como banco de pruebas para estudiar políticas de caché y su impacto en latencia y throughput.
-- Evaluación de decodificación especulativa con MTP: el borrador MTP integrado permite medir la ganancia de velocidad frente a la verificación completa del modelo, útil para investigar el equilibrio entre drafting y verificación en modelos MoE.
-- Estudio de cuantización QAD en producción: al preservar bit-exactos los expertos NVFP4, las proyecciones MXFP8 y la tabla n-gram FP8, el artefacto permite comparar recetas de cuantización (QAD frente a NVFP4 estándar) sobre el mismo modelo base.
-- Benchmarking de motores de inferencia C++/CUDA: el motor Infernix, con su gestión de volúmenes n-gram en NVMe y su caché de expertos, puede compararse frente a vLLM u otros motores en términos de tok/s y perplejidad sobre el mismo checkpoint.
-- Experimentación multimodal con visión en hardware de consumo: la torre de visión congelada permite probar tareas image-text-to-text en una RTX 5090, siempre que se acepten las limitaciones de un artefacto de hobby.
+- Inferencia local de un MoE multimodal de gran escala en una RTX 5090: el artefacto está diseñado para servir el modelo completo en 32 GB de VRAM con caché de expertos calientes y el resto en RAM fijada, útil para experimentación e investigación sin clúster.
+- Evaluación de recetas de cuantización: comparar este artefacto Dense8 con la alternativa bit-exacta permite medir el impacto de comprimir a 8 bits las clases BF16 en perplejidad y velocidad (3,4385 frente a 3,4422 de perplejidad; 254,0 y 269,4 tok/s frente a 249,4 y 250,8 tok/s).
+- Desarrollo y validación del motor Infernix: sirve como caso de prueba de soporte de expertos compartidos NVFP4, decodificación especulativa MTP y volúmenes n-gram externos.
+- Prototipado de asistentes multimodales en estación de trabajo: la entrada image-text-to-text permite experimentar con flujos que combinan imagen y texto sin depender de APIs externas.
+- Investigación sobre decodificación especulativa: el drafter MTP con verificación del modelo completo permite medir la ganancia real de throughput en un entorno MoE con offloading.
+- Despliegue de bajo coste para pruebas de concepto: al requerir una sola GPU de consumo más NVMe y RAM suficiente, reduce la barrera de entrada frente a servir el checkpoint original en GB300 con vLLM.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente):
+No se han publicado resultados de benchmarks de tareas en la información disponible. Los únicos datos numéricos son de calidad y velocidad medidos por el autor:
 
-| Métrica | Este artefacto (Dense8) | Alternativa bit-exacta (Infernix) |
+| Metrica | Dense8 (este artefacto) | Alternativa bit-exacta |
 |---|---|---|
 | Perplejidad | 3,4385 | 3,4422 |
-| Decodificación (tok/s), ejecución 1 | 254,0 | 249,4 |
-| Decodificación (tok/s), ejecución 2 | 269,4 | 250,8 |
-| Diferencia de velocidad | referencia | 1,8 % y 7,4 % más lento |
+| Throughput run 1 (tok/s) | 254,0 | 249,4 |
+| Throughput run 2 (tok/s) | 269,4 | 250,8 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. NVIDIA reporta que no hay una ganancia de precisión de tareas estadísticamente establecida sobre la misma receta sin QAD, y no evaluó MTP sobre estos pesos.
+NVIDIA no reporta ganancia de precisión estadísticamente estable de QAD frente a la receta sin QAD, y no evaluó MTP sobre estos pesos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 32 GB (RTX 5090). Los 24.576 expertos enrutados (63,3 GiB) se reparten entre caché de VRAM y RAM del host fijada; el resto de componentes se mantiene en VRAM.
-- GPU recomendadas: NVIDIA RTX 5090 (Blackwell) de 32 GB, según el diseño del artefacto. NVIDIA validó el checkpoint base en GB300 con vLLM.
-- ¿Cabe en GPU de consumo? Sí, en una RTX 5090 de 32 GB, con el esquema de offloading descrito.
-- Almacenamiento: se requiere un volumen n-gram PLE de 52 GB (FP8) en un NVMe, descargable desde `Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix` y pasado con `--ngram-volume`. El repositorio del modelo no incluye dicho volumen.
-- Motor de despliegue: Infernix (C++/CUDA) compilado desde GitHub `main` en el commit `eac2b3d8` o posterior, o una release de Windows posterior a `windows-2026.11.07`. Versiones anteriores fallan al cargar con el error "missing logical parameter text/layers/0/moe/shared/gate".
-- Latencia y throughput estimados: 254,0 y 269,4 tok/s en dos ejecuciones según el autor.
-- Otras opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para este formato `.infernix`; el checkpoint base QAD de NVIDIA se validó con vLLM en GB300.
+- VRAM: 32 GB en una RTX 5090; los 24.576 expertos enrutados (63,3 GiB) se reparten entre caché en VRAM y RAM del host fijada.
+- RAM del sistema: debe alojar la parte no cacheada de los expertos enrutados; no se especifica la cifra exacta, pero el total de expertos es de 63,3 GiB.
+- Almacenamiento: unidad NVMe para el volumen n-gram PLE de 52 GB en FP8, que no está incluido en el repositorio y debe descargarse aparte.
+- GPU recomendadas: RTX 5090 (Blackwell) es el objetivo declarado; no se documentan otras GPU compatibles.
+- Despliegue: exclusivamente mediante el motor Infernix (C++/CUDA) con la versión mínima indicada; no hay soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Throughput estimado: 254,0 a 269,4 tok/s en las dos ejecuciones reportadas.
+- Cabe en GPU de consumo: sí, en RTX 5090, con requisitos adicionales de RAM y NVMe.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad / velocidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-NVIDIA-NVFP4-QAD-Dense8-Infernix (este) | no disponible | no disponible | NVFP4 + MXFP8 + 8 bits + FP8 n-gram | NVIDIA Open Model License | Hugging Face, formato `.infernix`, motor Infernix |
-| Qwen3.8-Flash-Next-NVIDIA-NVFP4-QAD-Infernix (bit-exacto) | no disponible | no disponible | NVFP4 + MXFP8 + FP8 n-gram, sin recuantizar BF16 | NVIDIA Open Model License | Hugging Face, formato `.infernix`, motor Infernix |
-| nvidia/Qwen3.8-Flash-Next-NVFP4-QAD (base) | no disponible | no disponible | NVFP4 + MXFP8 + FP8 n-gram | NVIDIA Open Model License | Hugging Face, validado con vLLM en GB300 |
-| nvidia/Qwen3.8-Flash-Next-NVFP4 | no disponible | no disponible | NVFP4 (expertos compartidos en BF16, proyecciones en BF16) | NVIDIA Open Model License | Hugging Face |
-
-No se dispone de datos de parámetros, contexto ni benchmarks de tareas para establecer una comparación cuantitativa con alternativas de otros fabricantes.
+| Qwen3.8-Flash-Next-NVIDIA-NVFP4-QAD-Dense8-Infernix (este) | MoE 48 capas, 512 expertos top 10 | no disponible | Perplejidad 3,4385; 254,0-269,4 tok/s | NVIDIA Open Model License | Hugging Face, formato Infernix |
+| Qwen3.8-Flash-Next-NVIDIA-NVFP4-QAD-Infernix (bit-exacto) | Idénticos | no disponible | Perplejidad 3,4422; 249,4-250,8 tok/s | NVIDIA Open Model License | Hugging Face, formato Infernix |
+| nvidia/Qwen3.8-Flash-Next-NVFP4-QAD (original) | Idénticos | no disponible | Validado en GB300 con vLLM, sin MTP | NVIDIA Open Model License | Hugging Face, pesos NVIDIA |
+| nvidia/Qwen3.8-Flash-Next-NVFP4 | Idénticos | no disponible | Menos componentes cuantizados que QAD | NVIDIA Open Model License | Hugging Face, pesos NVIDIA |
 
 ## Limitaciones y advertencias
 
-- Artefacto de hobby: el propio autor advierte que el artefacto, la receta de conversión, el motor y la mayor parte de la model card se hicieron con IA (principalmente Claude Opus 5.5), y que es probable que no esté completo ni sea del todo exacto.
-- Dependencia externa: requiere un volumen n-gram PLE de 52 GB que no está en el repositorio; sin él, el modelo no funciona según lo previsto.
-- Dependencia de versión del motor: necesita Infernix desde `main` en `eac2b3d8` o posterior, o una release de Windows posterior a `windows-2026.11.07`; versiones anteriores rechazan la carga.
-- Sin benchmarks de tareas: no hay datos publicados de MMLU, HumanEval, GSM8K ni similares en la información disponible; la única métrica reportada es perplejidad y tok/s.
-- Sin evaluación de MTP por parte de NVIDIA: el borrador MTP no fue evaluado sobre estos pesos por NVIDIA; en Infernix solo afecta a la velocidad, ya que el modelo completo verifica cada borrador.
-- Sin ganancia de precisión QAD demostrada: NVIDIA no reporta una ganancia de precisión de tareas estadísticamente establecida sobre la misma receta sin QAD.
-- Idiomas soportados no disponibles: no se puede confirmar el soporte multilingüe ni el rendimiento por idioma.
-- Sesgos y alucinación: no disponibles en la información proporcionada; se aplican los riesgos genéricos de los modelos de lenguaje, sin datos específicos.
-- Licencia: NVIDIA Open Model License, con la Qwen Community License 1.0 en el NOTICE; deben revisarse las condiciones para uso comercial antes de desplegar en producción.
-- Formato propietario: los pesos en `.infernix` no son compatibles con vLLM, llama.cpp, Ollama ni TGI; el ecosistema de despliegue está limitado al motor Infernix.
-- Requisito de hardware específico: diseñado para una RTX 5090 de 32 GB; no se documenta su funcionamiento en otras GPU.
+- El autor advierte que el artefacto, la receta de conversión, el motor y buena parte de la card se hicieron con IA y que es trabajo de aficionado, probablemente incompleto o no del todo exacto.
+- Requiere un volumen n-gram PLE externo de 52 GB que no está en el repositorio; sin él el modelo no funciona según lo documentado.
+- Dependencia estricta de una versión concreta de Infernix; versiones anteriores fallan al cargar.
+- No hay soporte documentado para motores estándar (vLLM, llama.cpp, Ollama, TGI), lo que limita la portabilidad.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
+- Idiomas soportados y longitud de contexto: no disponibles, lo que impide planificar despliegues multilingües o de contexto largo.
+- Licencia NVIDIA Open Model License con obligaciones de atribución; revisar los términos antes de cualquier uso comercial, junto con el aviso de Qwen Community License 1.0.
+- El rendimiento reportado (254-269 tok/s) procede de dos ejecuciones del propio autor, sin protocolo de benchmark reproducible.
+- La cuantización a 8 bits de clases BF16 y el uso de NVFP4/MXFP8 pueden degradar tareas sensibles aunque la perplejidad medida sea equivalente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-QAD-Dense8-Infernix
 - Modelo base: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4-QAD
-- Release NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
+- Release NVFP4 previa de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
 - Alternativa bit-exacta: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-QAD-Infernix
-- Volumen n-gram PLE (52 GB FP8): https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix/blob/main/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix.ngram
+- Volumen n-gram PLE: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix/blob/main/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix.ngram
 - Motor Infernix: https://github.com/Wallawalla47/Infernix
-- Licencia NVIDIA Open Model: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Documento NGRAM-VOLUME.md: incluido en el repositorio del modelo
+- Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/

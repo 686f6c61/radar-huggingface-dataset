@@ -2,147 +2,114 @@
 
 ## Resumen
 
-SpeechX es un clasificador de audio multitarea construido sobre el codificador de `openai/whisper-base`. A partir de un clip corto de voz (16 kHz mono, hasta 10 segundos) predice simultaneamente dos atributos del hablante: genero (2 clases: femenino/masculino) e idioma (109 clases). Lo publica el usuario AhmedReda25300 en Hugging Face bajo licencia Apache-2.0 y con el pipeline declarado `audio-classification`. No es un modelo generativo: el decodificador de Whisper no se utiliza en ningun punto del pipeline.
+SpeechX es un clasificador de audio multi-tarea desarrollado por AhmedReda25300 a partir del codificador de Whisper-base de OpenAI. El modelo predice simultaneamente el genero del hablante y el idioma del audio en una sola pasada hacia delante, reutilizando el extractor de caracteristicas log-mel de Whisper (80 bins) y descartando por completo el decodificador. Con 20,6 millones de parametros, es un modelo muy ligero orientado a tareas de enrutamiento previo y etiquetado rapido de audio.
 
-La relevancia practica del modelo esta en su coste: al reutilizar solo el encoder (20,6 M de parametros) y anadir dos cabezas lineales sobre un embedding de 512 dimensiones, la inferencia completa (carga de audio, extraccion de features log-mel y forward) se resuelve en 32 ms por clip en una NVIDIA L4 en fp16, y en 237 ms por lote de 64, lo que equivale a unos 270 clips por segundo. Eso lo situa por debajo del umbral de 40-50 ms que se suele exigir para tareas de enrutado en tiempo real dentro de pipelines de ASR.
+Su relevancia practica esta en la relacion entre precision y coste computacional: alcanza un 97,75 % de exactitud en clasificacion de genero y un 87,16 % de top-1 (97,10 % de top-5) en identificacion de idioma sobre 109 clases, con una latencia de 18,6 ms por clip en una GPU NVIDIA L4. Esto lo hace util como paso de pre-procesamiento en pipelines de ASR, analitica de call centers o auditoria de datasets, donde decidir el idioma antes de invocar un modelo de transcripcion grande reduce coste y latencia.
 
-El modelo se entreno sobre datos de Common Voice (423.772 clips de entrenamiento en 106 idiomas y 50.000 clips de validacion estratificados en 108 idiomas) y reporta 97,75% de exactitud en genero y 87,16% de exactitud top-1 (97,10% top-5) en identificacion de idioma. Su encaje natural es como etapa de pre-enrutado y etiquetado masivo de audio, no como sistema de reconocimiento de voz.
+El modelo se distribuye en formato safetensors con pesos en fp16 (39 MB), licencia Apache-2.0 y carga nativa en Hugging Face mediante `auto_map` y `trust_remote_code`. No es un modelo generativo: su salida son dos cabezas lineales sobre un embedding de 512 dimensiones, una para genero (2 clases) y otra para idioma (109 clases).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer de Whisper-base con mean pooling temporal y dos cabezas lineales de clasificacion |
-| Parametros totales | Aproximadamente 20,6 M en el encoder, mas las cabezas `Linear(512 → 2)` y `Linear(512 → 109)` |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica: no es un modelo de lenguaje. Entrada de audio de hasta 10 segundos a 16 kHz mono |
-| Tipos de cuantizacion | Pesos almacenados en fp16 (39 MB). No se publican pesos GGUF ni cuantizaciones int8; el autor sugiere int8 o destilado a whisper-tiny solo como recomendacion para CPU |
-| Idiomas soportados | 109 codigos de idioma de Common Voice 17.0, exactamente los vistos en entrenamiento (`config.json` → `lang2id`) |
-| Licencia | Apache-2.0 (el modelo base Whisper es MIT de OpenAI; el audio de Common Voice es CC0) |
-| Formato de pesos | `pytorch_model.bin` en fp16, con `config.json`, `model.py` e `infer.py` en el repositorio |
+| Arquitectura | Codificador transformer de Whisper-base con dos cabezas lineales de clasificacion (pooling temporal medio) |
+| Parametros totales | 20.647.535 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa clips cortos de audio a 16 kHz; ventana dependiente del extractor de Whisper) |
+| Tipos de cuantizacion | fp16 (pesos publicados); fp32 para inferencia en CPU; el autor sugiere int8 como opcion para CPU en tiempo real |
+| Idiomas soportados | 109 idiomas en la cabeza de identificacion de idioma (entrenado con 106 idiomas) |
+| Licencia | Apache-2.0 (Whisper-base subyacente MIT; audio de Common Voice CC0) |
+| Formato de pesos | safetensors (con codigo personalizado, `trust_remote_code`) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline es lineal y sin decodificador: audio a 16 kHz mono → extractor de features log-mel de Whisper (80 bins) → encoder de Whisper-base (20,6 M de parametros, fp16) → mean pooling sobre el eje temporal para obtener un embedding de 512 dimensiones → dos cabezas lineales independientes, `Linear(512 → 2)` para genero y `Linear(512 → 109)` para idioma. Ambas predicciones se obtienen en un unico forward pass, sin coste adicional por tarea. Los pesos ocupan 39 MB en fp16.
+SpeechX sigue una arquitectura encoder-only sobre Whisper-base. El audio de entrada (mono, 16 kHz) pasa por el extractor de caracteristicas log-mel de Whisper (80 bins), luego por el codificador de Whisper-base de 20,6 millones de parametros en fp16, y finalmente por un pooling medio sobre el eje temporal que produce un embedding de 512 dimensiones. Sobre ese embedding se aplican dos cabezas lineales independientes: `Linear(512 → 2)` para genero y `Linear(512 → 109)` para idioma. El decodificador de Whisper no se utiliza en ningun punto.
 
-Los datos proceden de Common Voice: 423.772 clips de entrenamiento en 106 idiomas y 50.000 clips de validacion estratificados en 108 idiomas. El entrenamiento fue de 3 epocas con AdamW en bf16 y scheduler OneCycle, con learning rate de 1e-4 para las cabezas y 1e-5 para el encoder. Las etiquetas de genero provienen del campo autoinformado de Common Voice (`male_masculine` / `female_feminine`), y los clips sin etiqueta se descartaron. No se documenta en la informacion disponible ninguna fase de RLHF, DPO ni ajuste por preferencias, algo coherente con un modelo discriminativo.
+El entrenamiento se realizo sobre 423.772 clips de audio en 106 idiomas (presumiblemente derivados de Common Voice, dado el etiquetado del modelo), con un conjunto de validacion de 50.000 clips estratificado en 108 idiomas. Se entrenaron 3 epocas con AdamW en bf16 y un scheduler OneCycle, usando una tasa de aprendizaje de 1e-4 para las cabezas y 1e-5 para el codificador. La innovacion principal es la eficiencia: ambas predicciones se obtienen en una sola pasada hacia delante, sin necesidad de dos modelos separados ni de decodificacion autoregresiva.
 
 ## Capacidades
 
-- Clasificacion binaria de genero a partir de voz: 97,75% de exactitud, 97,58% de F1 macro en validacion.
-- Identificacion de idioma en 109 clases: 87,16% top-1, 97,10% top-5, con 89,96% top-1 en los 66 idiomas con F1 igual o superior al 70%.
-- Prediccion conjunta de genero e idioma en un unico forward pass, sin coste extra de computo por tarea.
-- Buen rendimiento en idiomas concretos: japones (F1 0,949), coreano (0,941), suajili (0,928), arabe (0,900), indonesio (0,892), mandarin (0,880), ingles (0,864), frances (0,859), aleman (0,858).
-- Procesamiento por lotes eficiente: 270 clips/s en L4 con lotes de 64.
-- Funcionamiento en CPU en fp32 (306 ms por clip, 3,3 clips/s) para procesamiento offline.
-- No soporta tool calling, function calling, agentes, generacion de texto, codigo ni matematicas: es exclusivamente un clasificador de audio.
-- No dispone de modo de razonamiento extendido, vision ni procesamiento de audio largo.
+- Clasificacion de genero del hablante (2 clases: female/male) con 97,75 % de exactitud en validacion.
+- Identificacion de idioma sobre 109 clases con 87,16 % de top-1 y 97,10 % de top-5.
+- Inferencia multi-tarea en una sola pasada: genero e idioma se predicen simultaneamente.
+- Salida con confianza: el metodo `predict` devuelve probabilidades por clase y un top-k de idiomas.
+- Procesamiento por lotes (batch) con throughput de 270 clips/s en GPU L4.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo generativo).
+- No tiene modo de pensamiento (thinking), vision ni audio generativo.
+- Capacidad multilingue limitada a la clasificacion de 109 idiomas, no a generacion de texto.
 
 ## Casos de uso
 
-- Enrutado previo en pipelines de ASR: dado un clip entrante, SpeechX identifica el idioma en menos de 50 ms en GPU y permite seleccionar el modelo de transcripcion adecuado (por ejemplo, un modelo especializado en arabe frente a uno en espanol) antes de gastar computo en decodificacion.
-- Analitica de centros de llamadas: clasificar cada segmento de una grabacion por idioma y genero para construir estadisticas de distribucion de llamantes por idioma, segmentar por perfil y derivar a agentes con la competencia linguistica correcta.
-- Perfilado en asistentes de voz: detectar el idioma del usuario en los primeros milisegundos de interaccion y cambiar dinamicamente el idioma del dialogo o del modelo de reconocimiento sin que el usuario tenga que indicarlo.
-- Auditoria y etiquetado de datasets de audio: procesar grandes volumenes de clips a 270 clips/s para anotar automaticamente idioma y genero, filtrar subconjuntos por idioma y detectar desequilibrios de cobertura antes de entrenar otros modelos.
-- Moderacion y clasificacion de contenido en plataformas UGC: etiquetar automaticamente audio subido por usuarios para aplicar politicas por region o idioma, usando el top-5 de idioma como señal cuando la confianza top-1 es baja.
-- Verificacion de consistencia en pipelines de doblaje o subtitulado: comprobar que el idioma detectado en la pista de audio coincide con el idioma declarado de los subtitulos, marcando discrepancias para revision humana.
-- Investigacion en linguistica y sociolinguistica: analisis a gran escala de la distribucion de idiomas en corpus de voz, dado que el modelo entrega etiquetas homogeneas sobre 109 codigos de Common Voice.
-- Pre-filtrado en sistemas de atencion al cliente con SLA estricto: la latencia de 32 ms por clip permite insertar la clasificacion en linea dentro de la ruta critica sin degradar la experiencia.
+- Enrutamiento previo en pipelines de ASR: clasificar el idioma de cada clip antes de enviarlo al modelo de transcripcion adecuado, evitando cargar modelos multilingues grandes para audios de un solo idioma. La latencia de 18,6 ms por clip permite hacerlo en tiempo real.
+- Analitica de call centers: etiquetar automaticamente llamadas por idioma y genero del hablante para segmentar metricas, enrutar a agentes o auditar la cobertura linguistica del servicio.
+- Auditoria y etiquetado de datasets de audio: procesar grandes volumenes de clips (270 clips/s en GPU) para verificar la distribucion de idiomas y genero antes de entrenar otros modelos.
+- Perfilado de asistentes de voz: detectar el idioma y el genero del usuario en los primeros milisegundos de interaccion para adaptar respuestas o seleccionar voces TTS.
+- Filtrado y control de calidad en plataformas de contenido: clasificar clips subidos por usuarios para moderacion o para enrutar a revision humana segun el idioma detectado.
+- Pre-procesamiento en dispositivos con CPU: con cuantizacion int8 o destilacion a whisper-tiny, el autor sugiere su uso para LID/genero en tiempo real sin GPU, util en entornos embebidos o de bajo coste.
+- Investigacion linguistica: analisis de distribuciones de idioma y genero en corpus de habla, con la ventaja de que la salida top-k permite estudiar confusiones entre idiomas cercanos.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion reportados por el autor (50.000 clips).
+Resultados de validacion sobre 50.000 clips (datos de la model card):
 
-| Metrica (genero, 2 clases) | Valor |
-|---|---|
-| Accuracy | 97,75% |
-| Precision (macro) | 97,52% |
-| Recall (macro) | 97,63% |
-| F1 (macro) | 97,58% |
+| Tarea | Metrica | Valor |
+|---|---|---|
+| Genero (2 clases) | Accuracy | 97,75 % |
+| Genero (2 clases) | Precision macro | 97,52 % |
+| Genero (2 clases) | Recall macro | 97,63 % |
+| Genero (2 clases) | F1 macro | 97,58 % |
+| Idioma (109 clases) | Top-1 accuracy | 87,16 % |
+| Idioma (109 clases) | Top-1 (66 idiomas con F1 >= 70 %) | 89,96 % |
+| Idioma (109 clases) | Top-5 accuracy | 97,10 % |
+| Idioma (109 clases) | F1 macro | 68,66 % |
 
-| Clase | Precision | Recall | F1 |
-|---|---|---|---|
-| Femenino | 0,967 | 0,972 | 0,969 |
-| Masculino | 0,984 | 0,981 | 0,982 |
+F1 por idioma destacados: arabe 0,900; ingles 0,864; espanol 0,841; frances 0,859; aleman 0,858; italiano 0,844; portugues 0,794; ruso 0,806; turco 0,852; persa 0,832; urdu 0,839; hindi 0,659; japones 0,949; coreano 0,941; chino mandarin 0,880; indonesio 0,892; suajili 0,928; polaco 0,825; ucraniano 0,851.
 
-| Metrica (idioma, 109 clases) | Valor |
-|---|---|
-| Top-1 accuracy | 87,16% |
-| Top-1 accuracy (66 idiomas con F1 ≥ 70%) | 89,96% |
-| Top-5 accuracy | 97,10% |
-| Precision (macro) | 72,68% |
-| Recall (macro) | 67,77% |
-| F1 (macro) | 68,66% |
-
-| Idioma | Precision | Recall | F1 |
-|---|---|---|---|
-| Japones (ja) | 0,955 | 0,943 | 0,949 |
-| Coreano (ko) | 0,933 | 0,949 | 0,941 |
-| Suajili (sw) | 0,918 | 0,938 | 0,928 |
-| Arabe (ar) | 0,904 | 0,896 | 0,900 |
-| Indonesio (id) | 0,900 | 0,883 | 0,892 |
-| Mandarín (zh-CN) | 0,876 | 0,884 | 0,880 |
-| Ingles (en) | 0,869 | 0,859 | 0,864 |
-| Frances (fr) | 0,892 | 0,829 | 0,859 |
-| Aleman (de) | 0,856 | 0,859 | 0,858 |
-| Turco (tr) | 0,828 | 0,877 | 0,852 |
-| Ucraniano (uk) | 0,843 | 0,858 | 0,851 |
-| Espanol (es) | 0,834 | 0,848 | 0,841 |
-| Urdu (ur) | 0,821 | 0,858 | 0,839 |
-| Persa (fa) | 0,793 | 0,875 | 0,832 |
-| Polaco (pl) | 0,814 | 0,836 | 0,825 |
-| Chino Taiwan (zh-TW) | 0,800 | 0,823 | 0,811 |
-| Ruso (ru) | 0,783 | 0,830 | 0,806 |
-| Portugues (pt) | 0,735 | 0,862 | 0,794 |
-| Hindi (hi) | 0,671 | 0,647 | 0,659 |
-
-Latencia reportada por el autor.
+Latencia:
 
 | Dispositivo | Modo | Latencia |
 |---|---|---|
-| NVIDIA L4 (fp16) | Clip unico (carga + features + forward) | 32 ms (31 clips/s) |
-| NVIDIA L4 (fp16) | Lote de 64 | 237 ms por lote (270 clips/s) |
-| CPU 8 hilos (fp32) | Clip unico | 306 ms (3,3 clips/s) |
+| NVIDIA L4 (fp16) | clip individual (carga + features + forward) | 18,6 ms (54 clips/s) |
+| NVIDIA L4 (fp16) | batch 64 | 237 ms/lote (270 clips/s) |
+| CPU (8 hilos, fp32) | clip individual | 317 ms (3,2 clips/s) |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar de modelos de lenguaje (MMLU, HumanEval, GSM8K) ni comparativas frente a otros sistemas de identificacion de idioma o de genero sobre los mismos conjuntos de evaluacion. Los idiomas de altos recursos con etiquetas abundantes (ta, ka, hu, lg, rw, entre otros) alcanzan entre 90% y 97% de F1 segun el autor.
+No se han publicado comparaciones directas con otros modelos de LID o clasificacion de genero en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja. Los pesos ocupan 39 MB en fp16, por lo que el modelo completo con activaciones cabe holgadamente en menos de 1 GB de memoria de GPU.
-- GPU recomendadas: cualquier GPU con soporte fp16 sirve. El autor reporta mediciones en NVIDIA L4. Tarjetas tipo A100, H100, RTX 4090, RTX 3090, L4, T4 o incluso GTX 16xx son mas que suficientes; el cuello de botella sera la extraccion de features y la E/S de audio, no el modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna. En CPU tambien funciona en fp32, a 3,3 clips/s con 8 hilos.
-- Opciones de despliegue: no se documentan integraciones oficiales con vLLM, llama.cpp, Ollama ni TGI (son frameworks orientados a modelos generativos y no aplican a un clasificador). El despliegue se hace con PyTorch y `transformers`: `WhisperFeatureExtractor` de Whisper junto con `WhisperEncoderClassifier` definido en `model.py`, cargando `pytorch_model.bin`. Para servir en produccion conviene envolverlo en un servidor propio (por ejemplo, FastAPI) o en TorchServe.
-- Latencia y throughput: 32 ms por clip y 270 clips/s en lotes de 64 sobre L4 en fp16; 306 ms por clip en CPU de 8 hilos. Para uso en tiempo real sobre CPU, el autor recomienda cuantizacion int8 o destilacion a whisper-tiny.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16 (pesos de 39 MB mas activaciones y buffers del extractor de features); en la practica cabe en cualquier GPU con al menos 2 GB.
+- GPU recomendadas: NVIDIA L4 (referencia del autor), T4, A10, A100, H100; cualquier RTX consumer (RTX 3060 en adelante) es mas que suficiente.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas, incluidas las de portatiles con 4 GB de VRAM.
+- Opciones de despliegue: carga nativa con `AutoModel.from_pretrained(..., trust_remote_code=True)` en Transformers; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no es un modelo generativo, por lo que estos servidores no aplican directamente). Para CPU se sugiere int8 o destilacion.
+- Latencia y throughput: 18,6 ms por clip y 270 clips/s en batch 64 sobre L4 fp16; 317 ms por clip en CPU de 8 hilos en fp32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SpeechX | ~20,6 M (encoder) + cabezas | 109 | 97,75% accuracy en genero; 87,16% top-1 en idioma (validacion propia) | Apache-2.0 | Hugging Face, repo con tamano declarado de 0,0 GB |
-| openai/whisper-base (modelo base) | No disponible en la informacion proporcionada | No disponible | No aplica a esta tarea: es un modelo ASR generativo, no clasifica genero | MIT (indicado en la model card de SpeechX) | Hugging Face |
-| Clasificadores de idioma tipo ECAPA-TDNN sobre VoxLingua107 (SpeechBrain) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-| Detectores de idioma ligeros tipo Silero LID | No disponible | No disponible | No disponible | No disponible | Repositorio propio del proyecto |
+| SpeechX | 20,6 M | Genero + idioma (109 clases) | clips de audio 16 kHz | Apache-2.0 | Hugging Face |
+| Whisper-base (OpenAI) | 74 M | Transcripcion multilingue | audio 16 kHz | MIT | Hugging Face |
+| Modelos de LID dedicados (p. ej. VoxLingua107) | variable | Identificacion de idioma | audio | variable | Hugging Face / papers |
+| Clasificadores de genero sobre embeddings (p. ej. ECAPA-TDNN) | variable | Genero / speaker | audio | variable | SpeechBrain, etc. |
 
-No se han encontrado en la informacion proporcionada datos verificables de parametros, contexto, rendimiento o licencia de las alternativas, por lo que esas celdas se marcan como no disponibles en lugar de estimarse. La busqueda web realizada no devolvio resultados tecnicos relevantes sobre modelos comparables.
+No se dispone de resultados comparativos publicados entre SpeechX y estas alternativas en la informacion proporcionada. La ventaja estructural de SpeechX frente a Whisper-base es el coste (20,6 M frente a 74 M parametros) y la especializacion en clasificacion en lugar de transcripcion; frente a clasificadores dedicados, la ventaja es la doble tarea en una sola pasada.
 
 ## Limitaciones y advertencias
 
-- Etiquetas de genero autoinformadas: proceden del campo `male_masculine` / `female_feminine` de Common Voice. Los clips sin etiqueta se descartaron, lo que sesga la cobertura hacia idiomas donde existe ese dato. El modelo solo distingue dos clases y no representa identidades no binarias.
-- Uso sensible: inferir genero a partir de la voz tiene implicaciones de privacidad y puede ser discriminatorio. En produccion conviene evaluar la base legal, informar a las personas afectadas y evitar decisiones automatizadas con impacto sobre derechos.
-- Idioma cerrado: la cabeza de idioma soporta exactamente los 109 codigos de Common Voice 17.0 vistos en entrenamiento (`config.json` → `lang2id`). No hay clase para idiomas fuera de esa lista; se forzara siempre una de las 109 etiquetas.
-- Idiomas de bajos recursos: los idiomas con menos de 50 clips de entrenamiento se predicen mal. El F1 macro global de 68,66% frente al 87,16% de exactitud top-1 refleja un fuerte desequilibrio entre clases.
-- Dominio de entrenamiento restringido: solo clips cortos de voz limpia de hasta 10 segundos. El rendimiento en audio con ruido, audio telefonico o formato largo no esta probado. La exactitud en hindi (F1 0,659) o portugues (0,794) es notablemente inferior a la de japones o coreano.
-- Riesgo de error en el enrutado: si SpeechX se usa como paso previo para elegir un modelo de ASR, un fallo de clasificacion propaga el error. El top-5 de 97,10% sugiere que mantener candidatos alternativos es mas robusto que confiar solo en el top-1.
-- Licencia: Apache-2.0 permite uso comercial, pero hay que respetar las condiciones del modelo base (Whisper, MIT) y del audio de Common Voice (CC0) si se redistribuyen derivados.
-- Estado del repositorio: el tamano declarado del repo es de 0,0 GB, con 0 descargas y 0 likes, mientras que la model card referencia `pytorch_model.bin` (39 MB), `model.py` e `infer.py`. No se ha podido verificar desde la informacion proporcionada que los pesos esten efectivamente publicados, por lo que conviene comprobar el contenido del repositorio antes de planificar una integracion.
-- Ausencia de evaluacion externa: todas las cifras de rendimiento provienen de la validacion del propio autor sobre datos de Common Voice. No hay resultados en conjuntos de evaluacion independientes ni comparaciones de terceros.
+- El modelo no es generativo: no produce texto, codigo ni razonamiento; cualquier uso que requiera generacion esta fuera de su alcance.
+- Idiomas con menos de 50 clips de entrenamiento son poco fiables; el F1 macro de idioma (68,66 %) es notablemente inferior al top-1, lo que indica un desequilibrio fuerte entre clases.
+- El hindi tiene un F1 bajo (0,659) pese a ser un idioma de gran volumen; conviene validar por idioma antes de desplegar.
+- La clasificacion de genero es binaria (female/male) y no contempla identidades no binarias; puede producir errores en voces ambiguas o fuera de la distribucion de entrenamiento.
+- Riesgo de sesgo: el rendimiento depende de la composicion de Common Voice, con posible infrarepresentacion de ciertos acentos, edades y condiciones de grabacion.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Whisper es MIT y el audio de Common Voice es CC0; conviene revisar las condiciones de las fuentes de datos si se redistribuye.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; auditar el codigo antes de usarlo en produccion.
+- En CPU en fp32 la latencia (317 ms/clip) no es apta para tiempo real sin cuantizacion o destilacion.
+- No se han publicado datos de robustez frente a ruido, musica de fondo o audio telefónico de baja calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AhmedReda25300/SpeechX
-- Modelo base: https://huggingface.co/openai/whisper-base
-- Repositorio de OpenAI Whisper: https://github.com/openai/whisper
-- Dataset Common Voice (Mozilla): https://commonvoice.mozilla.org/datasets
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Archivos referenciados en el repositorio del modelo: `config.json`, `model.py`, `infer.py`, `pytorch_model.bin`
-- No se han encontrado otros enlaces relevantes (papers, blogs o demos) en la busqueda web realizada.
+- Whisper-base de OpenAI (modelo base): https://huggingface.co/openai/whisper-base
+- Common Voice (dataset de audio, CC0): https://commonvoice.mozilla.org/
+- Repositorio de Transformers (carga nativa): https://github.com/huggingface/transformers
+- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales del autor.

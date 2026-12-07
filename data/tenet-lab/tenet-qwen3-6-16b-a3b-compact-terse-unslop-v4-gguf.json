@@ -5,7 +5,7 @@
   "author": "tenet-lab",
   "url": "https://huggingface.co/tenet-lab/Tenet-Qwen3.6-16B-A3B-Compact-Terse-Unslop-v4-GGUF",
   "created_at": "2026-12-06T07:38:09.000Z",
-  "updated_at": "2026-12-06T17:08:32.000Z",
+  "updated_at": "2026-12-06T23:29:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1049,
   "trending_score": 0,
   "parameters": 14855840896,
   "parameters_human": "14.86B",

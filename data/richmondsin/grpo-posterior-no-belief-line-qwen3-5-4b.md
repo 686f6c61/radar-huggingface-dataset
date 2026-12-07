@@ -2,49 +2,53 @@
 
 ## Resumen
 
-`grpo-posterior-no-belief-line-qwen3.5-4b` es un ajuste fino del modelo base Qwen/Qwen3.5-4B publicado por el usuario richmondsin en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un merge de un adaptador LoRA sobre los pesos del modelo base, orientado a un experimento de aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization) bajo una configuración concreta denominada "posterior learning" y sin "belief line" ni recompensa de creencia asociada.
+grpo-posterior-no-belief-line-qwen3.5-4b es un modelo multimodal image-text-to-text obtenido al fusionar (merge) un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B. Lo publica richmondsin (Richmond Sin Jing Xuan) como parte del trabajo de investigacion "Lazy Agents Answer Against Their Own Beliefs: Reinforcement Learning with Verifiable Beliefs Teaches Them to Act on What They Believe" (arXiv:2611.32884), desarrollado con el grupo DECLARE Lab de Soujanya Poria. El modelo es una variante experimental de un estudio sobre aprendizaje por refuerzo con recompensas verificables (RLVB) y no un modelo de proposito general pensado para produccion.
 
-El interés del modelo es fundamentalmente experimental: documenta un pipeline de RL sobre un modelo multimodal pequeño (4B) con detalles poco habituales de reproducibilidad, como el hash SHA-256 del adaptador, el número de módulos fusionados (200), la regla exacta de merge (`W <- W + (lora_alpha / r) * B @ A`, con r=16 y alpha=32, escala 2.0) y verificaciones de integridad byte a byte frente al modelo base. El repositorio ocupa 18,7 GB y contiene 4.659.865.088 parámetros según los pesos en safetensors.
+La arquitectura subyacente es la del Qwen3.5-4B, un transformer multimodal de aproximadamente 4.660 millones de parametros (4.659.865.088 segun los pesos en safetensors). El ajuste se realizo con GRPO (Group Relative Policy Optimization) en una configuracion concreta: sin "belief line" (--no_belief_line 1) y sin recompensa de creencia, fase 5 (phase_set 240, set_keep 160), sin termino de longitud y update 50. El adaptador LoRA tiene rango 16 y alpha 32, y se fusiono en bf16 con la regla W <- W + (alpha/r)·B@A (escala 2.0), afectando a 200 modulos.
 
-La relevancia práctica es limitada por ahora: cero descargas y cero likes en el momento de la consulta, licencia no declarada y ausencia de benchmarks o de model card descriptiva más allá del informe de merge. Es un artefacto útil para quien quiera inspeccionar cómo se comporta un merge de LoRA GRPO sobre Qwen3.5-4B, pero no un modelo listo para producción sin evaluación adicional.
+Su relevancia es fundamentalmente academica: sirve como artefacto reproducible de un experimento sobre como el RL con senales verificables modifica el comportamiento de agentes que razonan sobre sus propias creencias. No hay informacion publica sobre licencia, idiomas soportados ni evaluaciones de rendimiento, por lo que debe tratarse como un checkpoint de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Qwen3.5-4B; detalles internos no disponibles |
-| Parametros totales | 4.659.865.088 |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.5-4B |
+| Parametros totales | 4.659.865.088 (~4,66 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; el repositorio no lista GGUF ni otras variantes) |
+| Longitud de contexto | no disponible (heredada del base Qwen3.5-4B, no confirmada) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; el repo no incluye GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (transformers); repo de 18,7 GB |
+| Formato de pesos | safetensors (transformers) |
+| Tamano del repo | 18,7 GB |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Tipo de ajuste | LoRA fusionado (r 16, alpha 32), GRPO/RLVB |
+| Modulos fusionados | 200 |
+| Bytes totales de tensores | 9.319.737.856 (identico al base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal con pipeline image-text-to-text según los metadatos de Hugging Face. Sobre esa base se aplicó un adaptador LoRA con r=16 y lora_alpha=32, entrenado con GRPO (RLVB, según la model card) en una configuración etiquetada como "phase 5" (phase_set 240, set_keep 160), sin término de longitud y sin "belief line" (`--no_belief_line 1`) ni recompensa de creencia. El adaptador se fusionó después en los pesos base.
+El modelo parte de Qwen3.5-4B, un transformer multimodal que procesa entradas de imagen y texto y genera texto; el repositorio incluye processor configs y chat template del base sin modificaciones. Sobre esa base se entreno un adaptador LoRA de rango 16 y alpha 32 mediante GRPO, una variante de RL con recompensas verificables (RLVB) descrita en el paper arXiv:2611.32884. La configuracion concreta del run es "no belief line": el agente no recibe una linea explicita de creencia ni una recompensa asociada a la coherencia de sus creencias, con fase 5 (phase_set 240, set_keep 160), sin termino de longitud y update 50.
 
-El merge se realizó con la regla `W <- W + (lora_alpha / r) * B @ A` (escala 2.0), calculada en fp32 y almacenada en bf16, afectando a 200 módulos LoRA. El autor documenta verificaciones en MERGE-REPORT.json: tres módulos aleatorios dentro del redondeo bf16 de `W + s*B@A`, 538 tensores restantes idénticos byte a byte al base y un total de bytes de tensores igual al del modelo base (9.319.737.856). Los ficheros no relacionados con pesos (config, tokenizer, chat template, processor configs, generation config) son los del base sin modificar. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo DPO u otras fases de alineamiento adicionales.
+La fusion se realizo en fp32 y se almaceno en bf16 aplicando W <- W + (lora_alpha/r)·B@A (escala 2.0) a 200 modulos. Segun el informe de merge (MERGE-REPORT.json), 3 modulos aleatorios quedaron dentro del redondeo bf16 de la operacion y los 538 tensores restantes son identicos byte a byte al base; el total de bytes de tensores coincide con el del modelo original (9.319.737.856). El autor advierte que, al estar fusionado en bf16, las salidas pueden diferir ligeramente respecto a ejecutar base + adaptador por separado.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del modelo base Qwen3.5-4B (pipeline conversational).
-- Procesamiento de imagen y texto de entrada (image-text-to-text), según el pipeline declarado.
-- Razonamiento y generación de código: capacidad esperable del base, pero no verificada ni documentada para este merge.
-- Tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el entrenamiento con GRPO sugiere orientación a tareas con recompensa verificable, pero no se detalla.
-- Capacidades multilingües: no disponibles en los metadatos.
-- Modo "thinking" u otras capacidades especiales: no documentadas.
+- Generacion de texto conversacional en formato chat (pipeline image-text-to-text).
+- Procesamiento de entradas de imagen y texto combinadas, heredado de la arquitectura multimodal del base.
+- Razonamiento de agente multi-paso en el contexto del experimento RLVB (respuestas condicionadas por creencias verificables).
+- Tool calling / function calling: no confirmado en la informacion disponible; depende de las capacidades del base Qwen3.5-4B, no documentadas aqui.
+- Capacidades multilingues: no disponibles.
+- Modo "thinking" u otras capacidades especiales: no documentadas para este checkpoint.
 
 ## Casos de uso
 
-- Investigación sobre RL con GRPO: el repositorio permite reproducir y auditar el efecto de un adaptador LoRA fusionado sobre Qwen3.5-4B, gracias al hash del adaptador, la regla de merge y el informe de verificación incluidos.
-- Experimentos de ablación: la configuración "sin belief line" y "sin recompensa de creencia" facilita comparar frente a variantes con esas componentes, aislando su contribución.
-- Prototipado multimodal en local: con 4B parámetros y pesos bf16, el modelo puede ejecutarse en una GPU de gama alta de consumo para pruebas de image-text-to-text, siempre que se valide su calidad.
-- Evaluación de pipelines de merge: sirve como caso de estudio de fusión de LoRA en fp32 con almacenamiento en bf16 y de las diferencias numéricas que introduce frente a base + adaptador en tiempo de ejecución.
-- Base para ajustes posteriores: al conservar tokenizer, chat template y processor configs del base, puede reutilizarse como punto de partida en experimentos de fine-tuning con transformers.
-- Docencia y divulgación técnica: útil para explicar el flujo completo de un entrenamiento GRPO con LoRA y su consolidación en un checkpoint único.
+- Reproduccion de experimentos de RL: sirve como checkpoint de referencia para comparar el efecto de eliminar la "belief line" frente a otras variantes del estudio RLVB, cargandolo con transformers y evaluandolo sobre las mismas tareas.
+- Investigacion sobre agentes y creencias: permite analizar si un agente entrenaado sin senal explicita de creencia actua de forma coherente con lo que "cree", usando el modelo como sujeto de estudio en experimentos controlados.
+- Estudio de fusion de LoRA: el MERGE-REPORT.json y la regla de merge documentada lo convierten en un caso practico para validar pipelines de merge en bf16 y comprobar diferencias frente a base + adaptador.
+- Evaluacion multimodal de laboratorio: al heredar el pipeline image-text-to-text, puede usarse en pruebas internas de descripcion de imagenes o VQA, siempre validando antes el comportamiento del base.
+- Base para ablaciones academicas: punto de partida para comparar configuraciones de GRPO (con y sin recompensa de creencia, con y sin termino de longitud) sobre el mismo Qwen3.5-4B.
+- Docencia y divulgacion: ejemplo tangible de como se publica un modelo fusionado con trazabilidad de hashes y verificacion byte a byte, util en cursos de IA open source.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 9,3 GB solo para pesos (9.319.737.856 bytes de tensores), más overhead de activaciones, caché KV y procesador de imagen; en la práctica se recomienda reservar 16-24 GB.
-- Cuantización: no se publican variantes GGUF ni AWQ/GPTQ; habría que generarlas a partir de los safetensors.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16; GPUs de 16 GB podrían requerir cuantización no oficial.
-- Cabe en GPU de consumo: previsiblemente sí en RTX 4090 y RTX 3090 en bf16 con margen ajustado; en GPUs de 12-16 GB solo con cuantización generada por el usuario.
-- Opciones de despliegue: transformers (librería declarada); vLLM, TGI, llama.cpp u Ollama no están confirmados para esta arquitectura concreta.
+- VRAM estimada: en bf16 los pesos ocupan aproximadamente 9,3 GB (9.319.737.856 bytes); con overhead de activaciones y cache KV conviene prever 14-20 GB en funcion de la longitud de contexto.
+- Cuantizacion: el repo solo publica safetensors en bf16; no incluye GGUF ni cuantizaciones de 8 o 4 bits. Habria que generarlas a partir del base o del modelo fusionado.
+- GPU recomendadas: A100 40 GB, H100 o L40S para inferencia comoda en bf16; una RTX 4090 (24 GB) o RTX 3090 (24 GB) deberia poder cargarlo en bf16 con contexto moderado.
+- Consumer GPU: si, en tarjetas de 24 GB en bf16; en 16 GB haria falta cuantizar, lo que no esta disponible de serie.
+- Despliegue: transformers es la via documentada; vLLM, TGI, llama.cpp u Ollama no estan confirmados para esta arquitectura en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| grpo-posterior-no-belief-line-qwen3.5-4b | 4,66B | no disponible | no disponible | Merge LoRA GRPO experimental, sin benchmarks |
-| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | la del modelo base | Modelo original multimodal; referencia directa |
-| Alternativas de ~4B multimodal | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| grpo-posterior-no-belief-line-qwen3.5-4b | ~4,66 B | no disponible | Multimodal, LoRA fusionado con GRPO | no disponible | Hugging Face (60 descargas) |
+| Qwen/Qwen3.5-4B (base) | ~4,66 B | no disponible | Multimodal | la del base (no confirmada aqui) | Hugging Face |
+| Otras variantes RLVB del mismo estudio | no disponible | no disponible | LoRA fusionado | no disponible | Project page declare-lab |
+
+No se dispone de datos de rendimiento para comparar con alternativas de la misma categoria mas alla del modelo base.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay autorización explícita para uso comercial; debe consultarse la licencia del modelo base Qwen3.5-4B y contactar con el autor antes de cualquier despliegue.
-- Sin benchmarks ni evaluación publicada: no hay evidencia de que el ajuste GRPO mejore al base; podría degradar capacidades previas.
-- Cero descargas y cero likes: no existe validación por parte de la comunidad.
-- El merge en bf16 introduce diferencias numéricas respecto a base + adaptador en tiempo de ejecución, según advierte el propio autor.
-- Riesgo de alucinación inherente a modelos de 4B, no cuantificado para este checkpoint.
-- Idiomas soportados no documentados; el comportamiento multilingüe puede diferir del base.
-- Longitud de contexto no especificada en la información disponible; no debe asumirse la del base sin verificarla en la config.
-- Sesgos: no documentados; se heredan los del corpus de entrenamiento del base y los del proceso de RL, sin análisis publicado.
-- No apto para producción sin una evaluación propia de calidad, seguridad y sesgos.
+- Checkpoint de investigacion: no hay benchmarks publicados ni evaluacion de calidad; no se recomienda su uso en produccion sin validacion propia.
+- Licencia no disponible: no se puede confirmar si permite uso comercial; hay que consultar la licencia del base Qwen3.5-4B y del autor antes de cualquier despliegue.
+- Idiomas no documentados: no se puede asumir cobertura multilingue mas alla de la del base.
+- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluaciones publicadas no hay estimacion de su magnitud.
+- Diferencias por el merge en bf16: las salidas pueden no coincidir exactamente con base + adaptador en tiempo de ejecucion.
+- Sesgos: no documentados; hereda los del corpus de entrenamiento del base y del ajuste GRPO.
+- Contexto maximo no confirmado: no se especifica en la model card, por lo que debe verificarse en la configuracion del base.
+- Trazabilidad limitada: solo se publica el hash sha256 del adaptador y el informe de merge; no hay detalles del dataset de RL ni de las tareas de recompensa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/richmondsin/grpo-posterior-no-belief-line-qwen3.5-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Resultado de búsqueda web proporcionado: https://login.yahoo.com/ (sin relación con el modelo)
-- Paper, blog o repositorio adicionales: no disponibles en la información proporcionada.
+- Paper: https://arxiv.org/abs/2611.32884
+- Project page: https://declare-lab.github.io/RLVB/

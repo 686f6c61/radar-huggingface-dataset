@@ -2,87 +2,92 @@
 
 ## Resumen
 
-Labadain-MedQA-QLoRA-Gemma-4-E4B-it-tetun es un adaptador LoRA publicado por el usuario labadain en Hugging Face, entrenado mediante QLoRA sobre el modelo base `unsloth/gemma-4-E4B-it`. No se trata de un modelo completo, sino de un conjunto de pesos de adaptador (0,2 GB en formato safetensors) que debe cargarse junto al modelo base para poder realizar inferencia. El nombre del repositorio indica que el ajuste fino se ha orientado a pregunta-respuesta de dominio médico (MedQA) en tetun, la lengua oficial de Timor-Leste.
+Labadain-MedQA-QLoRA-Gemma-4-E4B-it-Tetun es un adaptador LoRA entrenado con QLoRA sobre el checkpoint instruction-tuned `unsloth/gemma-4-E4B-it`, orientado a respuesta de preguntas medicas en tetun, lengua de Timor-Leste considerada de bajos recursos. Lo desarrolla el Labadain Research Center (Dili, Timor-Leste) en colaboracion con INESC TEC (HumaNISE, Porto), y su proposito es facilitar acceso a informacion medica en tetun mediante un modelo conversacional ajustado sobre corpus traducidos del ingles.
 
-El interes principal del artefacto es su carácter de recurso para una lengua de bajos recursos: el tetun cuenta con muy pocos modelos ajustados y practicamente ningun corpus médico abierto de referencia. Un adaptador de este tipo permite experimentar con QLoRA sobre un modelo base moderno sin necesidad de reentrenar ni redistribuir el modelo completo, lo que reduce costes de computo y evita problemas de redistribucion de pesos.
+El modelo base pertenece a la familia Gemma 4 E4B instruction-tuned, de la que no se detallan en la informacion disponible el numero exacto de parametros, la longitud de contexto nativa ni la arquitectura interna mas alla de su naturaleza transformer multimodal. El adaptador publicado no contiene los pesos completos del modelo base: es un artefacto PEFT que debe cargarse junto al checkpoint original, lo que reduce el tamano del repositorio a unos 0,2 GB.
 
-Ahora bien, la model card esta literalmente sin completar ("Model Card (To be Completed)") y el repositorio no incluye informacion sobre datos de entrenamiento, hiperparametros, licencia ni evaluacion. A fecha de consulta el repositorio registra 0 descargas y 0 likes, por lo que no existe evidencia publica de validacion por parte de terceros. Cualquier uso en produccion, y muy especialmente en un dominio sanitario, exige una evaluacion propia previa.
+Su relevancia actual reside en dos factores: por un lado, aborda una lengua con escasa cobertura en modelos generativos, y por otro, publica un conjunto de evaluacion en tetun (325 preguntas estilo USMLE) con resultados medibles, lo que permite comparar el rendimiento del ajuste frente al modelo base en una tarea medica concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (libreria PEFT) sobre el modelo base `unsloth/gemma-4-E4B-it`. Arquitectura del modelo base: no disponible en la informacion proporcionada |
-| Parametros totales | No disponible. El repositorio contiene unicamente los pesos del adaptador (0,2 GB); el modelo base se distribuye por separado |
-| Parametros activos | No disponible. La informacion proporcionada no indica que el modelo base sea MoE |
-| Longitud de contexto | No disponible (la hereda del modelo base, que no se documenta en el repositorio) |
-| Tipos de cuantizacion | Entrenamiento QLoRA (cuantizacion en 4 bits del modelo base durante el ajuste, segun la nomenclatura del repositorio). No se publican pesos cuantizados del adaptador ni versiones GGUF/AWQ/GPTQ |
-| Idiomas soportados | Tetun (etiqueta `Tetun` del repositorio). Listado completo de idiomas: no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Gemma 4 E4B instruction-tuned |
+| Parametros totales | No disponible (el adaptador no incluye los pesos del modelo base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible para el modelo base; el ejemplo de inferencia usa `max_seq_length=2048` |
+| Tipos de cuantizacion | QLoRA 4 bits para el modelo base durante el ajuste y la evaluacion; el adaptador se distribuye en safetensors |
+| Idiomas soportados | Tetun (`tdt`, `tet`); el material de origen incluye ingles |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador LoRA). Requiere cargar el modelo base para la inferencia |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA), con `adapter_config.json` y plantilla de chat |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en determinadas capas del transformer del modelo base y que se combinan con los pesos congelados de este. La libreria declarada es PEFT y las herramientas citadas en las etiquetas incluyen Unsloth y Transformers. El prefijo "QLoRA" del nombre indica que el ajuste se realizo manteniendo el modelo base cuantizado en 4 bits y entrenando solo los parametros del adaptador en precision superior, una tecnica habitual para reducir el consumo de VRAM a costa de un ligero compromiso en la fidelidad numerica del ajuste.
+El modelo es un adaptador LoRA entrenado con QLoRA: el checkpoint base se carga en forma cuantizada a 4 bits y unicamente se optimizan los parametros del adaptador, que se publican por separado. La configuracion concreta de rango, alpha y modulos objetivo debe consultarse en el `adapter_config.json` del repositorio, ya que la model card no la reproduce. El marco de entrenamiento indicado es Unsloth junto con Transformers y PEFT.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, la procedencia de los datos MedQA, la existencia de filtrado o desduplicacion, ni sobre si se aplicaron etapas de alineacion adicionales (RLHF, DPO) mas alla del ajuste supervisado. Tampoco se documentan hiperparametros como rango del LoRA, alpha, tasa de aprendizaje, numero de epochs ni la eleccion de modulos objetivo. Sin esos datos no es posible reproducir el entrenamiento ni estimar su calidad de forma fundamentada.
+Los datos de entrenamiento proceden de dos colecciones traducidas del ingles al tetun: el dataset de flashcards medicas MedAlpaca, con 33.135 pares de pregunta-respuesta, y el dataset WikiDoc de informacion para pacientes, con 5.942 pares, sumando 39.077 pares disponibles. La traduccion se realizo de forma automatica con Gemini 2.5 Flash, con refinamiento iterativo de prompts y revision ortografica posterior; ademas, se llevo a cabo un estudio de calidad de traduccion sobre 100 documentos medicos evaluados por profesionales sanitarios nativos de tetun, considerando precision medica y fluidez. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset final ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato pregunta-respuesta, segun la etiqueta `conversational` y la tarea declarada `text-generation`.
-- Respuesta a preguntas de dominio medico en tetun, segun indica el identificador del repositorio (MedQA). El alcance real y la calidad de esta capacidad no estan documentados ni evaluados publicamente.
-- Multilingue: potencialmente hereda las capacidades del modelo base, pero el repositorio solo declara tetun y no detalla que idiomas se conservan tras el ajuste.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode), vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y respuesta a preguntas medicas en tetun.
+- Seguimiento de instrucciones en formato chat, con plantilla Jinja propia y la del modelo base instruction-tuned.
+- Razonamiento medico basico orientado a preguntas de estilo USMLE (pasos 1, 2 y 3) en tetun.
+- Capacidad multilingue limitada al tetun como idioma objetivo, con presencia de ingles en los recursos de origen.
+- El modelo base Gemma 4 E4B-it es multimodal segun la model card, aunque el ejemplo de uso publicado es de inferencia solo texto.
+- No se documenta soporte explicito de tool calling, function calling ni razonamiento agente multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Triaje y orientacion sanitaria en atencion primaria de Timor-Leste: el adaptador puede desplegarse como capa de respuesta en tetun sobre un asistente que formule preguntas de cribado, siempre con supervision de personal sanitario y con un mecanismo de derivacion ante casos graves. Es adecuado por el enfoque especifico en lengua y dominio, aunque requiere validacion clinica previa obligatoria.
-- Traduccion y adaptacion de material divulgativo medico al tetun: uso del modelo para proponer borradores de folletos, preguntas frecuentes o guiones de consulta que despues revisa un traductor humano con formacion sanitaria.
-- Formacion de personal sanitario y estudiantes: generacion de bancos de preguntas de practica con retroalimentacion, aprovechando el ajuste sobre formato MedQA.
-- Preanotacion de corpus medicos en tetun: el adaptador puede generar respuestas candidatas que aceleren el etiquetado manual de conjuntos de datos para investigacion en PLN de bajos recursos.
-- Investigacion en eficiencia de ajuste: sirve como punto de partida reproducible para experimentos con QLoRA en lenguas de bajos recursos, comparando rangos, datos y estrategias de cuantizacion.
-- Base para ajustes posteriores: al ser un adaptador ligero (0,2 GB), puede combinarse o continuarse con nuevos datos sin necesidad de gestionar los pesos completos del modelo base.
-- Prototipado de asistentes de telemedicina con recursos limitados: el coste de almacenamiento y distribucion del adaptador es minimo frente a redistribuir un modelo completo, lo que facilita despliegues en entornos con conectividad y hardware modestos.
+- Consulta medica divulgativa en tetun: un profesional o paciente puede formular preguntas sobre enfermedades comunes (por ejemplo, "Saida mak diabetes?") y obtener una respuesta en tetun generada a partir del conocimiento medico del modelo base y del ajuste.
+- Formacion de personal sanitario en Timor-Leste: el modelo sirve como apoyo para repasar conceptos medicos en tetun, con preguntas de estilo USMLE adaptadas a la lengua local.
+- Traduccion asistida de material clinico: dado que los datasets de origen contienen pares `input_en`/`input_tdt`, el modelo puede emplearse para generar borradores de traduccion de contenido medico que despues revise un profesional.
+- Investigacion en lenguas de bajos recursos: el adaptador es un punto de partida reproducible para experimentos de QLoRA en tetun, con datasets y evaluacion publicados.
+- Informacion para pacientes: el dataset WikiDoc de informacion al paciente sugiere uso en la generacion de explicaciones sencillas sobre condiciones medicas en tetun.
+- Evaluacion comparativa de modelos: el conjunto de 325 preguntas USMLE en tetun permite medir el efecto del ajuste frente al modelo base en una tarea estandarizada.
+- Prototipos de asistentes conversacionales en entornos con recursos limitados: al ser un adaptador pequeno (0,2 GB) sobre un base de 4 bits, el despliegue resulta viable en hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card para la configuracion de evaluacion QLoRA 4 bits sobre 325 preguntas USMLE traducidas al tetun:
+
+| Conjunto de evaluacion | Preguntas | Precision |
+|---|---:|---:|
+| USMLE Step 1 (tetun) | 94 | 43,62% |
+| USMLE Step 2 (tetun) | 109 | 45,87% |
+| USMLE Step 3 (tetun) | 122 | 48,36% |
+| Media macro entre pasos | 325 | 45,95% |
+
+No se han publicado en la informacion disponible resultados comparativos frente al modelo base sin ajuste ni frente a otros modelos en las mismas pruebas.
 
 ## Requisitos de hardware
 
-- El repositorio solo contiene el adaptador (0,2 GB en safetensors). Para inferencia es imprescindible descargar y cargar el modelo base `unsloth/gemma-4-E4B-it`, cuyos requisitos no se documentan en la informacion proporcionada.
-- VRAM estimada para inferencia: no disponible. Depende enteramente del tamano y la cuantizacion del modelo base, que no se especifican.
-- GPU recomendadas: no disponible por la misma razon.
-- Encaje en GPU de consumo: no confirmado. La nomenclatura "E4B" del modelo base sugiere un tamano efectivo en torno a los 4000 millones de parametros, lo que en teoria permitiria inferencia en GPU de consumo con cuantizacion de 4 bits, pero esta estimacion es una inferencia a partir del identificador y no esta respaldada por documentacion del autor.
-- Opciones de despliegue: carga mediante PEFT + Transformers sobre el modelo base. Para vLLM, TGI, llama.cpp u Ollama seria necesario fusionar el adaptador con el modelo base y, en su caso, convertir los pesos a GGUF; no se proporcionan artefactos ya fusionados.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; con carga en 4 bits del modelo base Gemma 4 E4B y el adaptador de 0,2 GB, el consumo depende del checkpoint base, no cuantificado en la informacion.
+- GPU recomendadas: no disponibles; el ejemplo oficial usa Unsloth con `load_in_4bit=True` y `max_seq_length=2048`, sin especificar GPU.
+- Viabilidad en GPU de consumo: probable con cuantizacion 4 bits si el modelo base E4B mantiene un tamano contenido, pero no confirmado en la informacion disponible.
+- Opciones de despliegue: Unsloth, Transformers y PEFT segun el ejemplo oficial; vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| labadain/Labadain-MedQA-QLoRA-Gemma-4-E4B-it-tetun | Adaptador LoRA; base no disponible | No disponible | Sin benchmarks publicados | No disponible | Hugging Face, 0 descargas |
-| unsloth/gemma-4-E4B-it (modelo base) | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | Hugging Face |
-| Otros adaptadores LoRA para tetun | No disponible | No disponible | No disponible | No disponible | No identificados en la informacion proporcionada |
-
-No se dispone de datos verificables sobre alternativas comparables en la misma categoria (adaptadores o modelos ajustados para tetun en dominio medico), por lo que la comparacion cuantitativa no esta disponible.
+No disponible. La informacion proporcionada no incluye comparaciones con otros adaptadores o modelos para tetun ni con alternativas medicas multilingues, ni datos de rendimiento de modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: el autor no documenta datos de entrenamiento, hiperparametros, evaluacion ni limitaciones. No es posible verificar ninguna afirmacion sobre el comportamiento del adaptador.
-- Ausencia total de benchmarks: no hay evidencia publica de calidad en MedQA ni en ninguna otra tarea, ni en tetun ni en otros idiomas.
-- Riesgo elevado de alucinacion en dominio sanitario: un modelo ajustado con datos no documentados puede generar recomendaciones clinicamente incorrectas con apariencia de verosimilitud. No debe usarse como fuente de decision clinica sin revision profesional.
-- Sesgos desconocidos: al no documentarse la procedencia de los datos, no puede evaluarse el sesgo de seleccion, la representatividad geografica ni la calidad de las respuestas de referencia.
-- Idiomas: el ajuste puede haber degradado las capacidades multilingues del modelo base, un fenomeno habitual en ajustes con datos de una sola lengua. No hay evaluacion de olvido catastrofico.
-- Licencia no disponible: la ausencia de licencia explicita impide determinar si el uso comercial esta permitido. Ademas, la licencia aplicable al modelo base condiciona la redistribucion del adaptador fusionado; debe consultarse la del repositorio `unsloth/gemma-4-E4B-it` antes de cualquier uso.
-- Dependencia del modelo base: el adaptador no es autonomo. Cualquier cambio, retirada o modificacion de licencia del modelo base afecta directamente a su viabilidad.
-- Madurez: 0 descargas y 0 likes, creado y actualizado el mismo dia (23 de octubre de 2026). No hay senales de uso, mantenimiento ni validacion por la comunidad.
-- Reproducibilidad: sin hiperparametros ni versiones de libreria documentadas, el resultado no es reproducible.
+- El adaptador no contiene los pesos del modelo base: es imprescindible descargar `unsloth/gemma-4-E4B-it` o `google/gemma-4-E4B-it` para su uso.
+- La licencia no esta indicada en la informacion disponible, por lo que no puede confirmarse el uso comercial; debe verificarse la licencia del modelo base Gemma y la del adaptador antes de desplegarlo.
+- Los datos de entrenamiento se tradujeron de forma automatica con Gemini 2.5 Flash y solo se valido la calidad sobre 100 documentos, lo que deja margen a errores de traduccion y terminologia medica en el resto del corpus.
+- Riesgo de alucinacion en contenido medico: la precision en USMLE en tetun ronda el 46%, insuficiente para uso clinico sin supervision profesional.
+- Cobertura limitada al tetun y al ingles de origen; no se documentan otros idiomas.
+- La model card advierte de posibles incompatibilidades de API segun las versiones de Unsloth y Transformers, especialmente en el manejo multimodal de Gemma 4.
+- El ejemplo de inferencia es ilustrativo y debe probarse en el entorno de ejecucion previsto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/labadain/Labadain-MedQA-QLoRA-Gemma-4-E4B-it-tetun
-- Modelo base: https://huggingface.co/unsloth/gemma-4-E4B-it
-- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/labadain/Labadain-MedQA-QLoRA-Gemma-4-E4B-it-Tetun
+- Modelo base (Unsloth): https://huggingface.co/unsloth/gemma-4-E4B-it
+- Dataset Flashcards: https://huggingface.co/datasets/labadain/Labadain-MedQA-MedAlpaca-Medical-Flashcards-English-Tetun
+- Dataset WikiDoc Patient Information: https://huggingface.co/datasets/labadain/Labadain-MedQA-MeadAlpaca-WikiDoc-Patient-Information-English-Tetun
+- Evaluacion USMLE Step 1 (tetun): https://huggingface.co/datasets/labadain/Labadain-MedQA-USMLE-Step-1-English-Tetun
+- Evaluacion USMLE Step 2 (tetun): https://huggingface.co/datasets/labadain/Labadain-MedQA-USMLE-Step-2-English-Tetun
+- Evaluacion USMLE Step 3 (tetun): https://huggingface.co/datasets/labadain/Labadain-MedQA-USMLE-Step-3-English-Tetun
+- Referencia arXiv indicada en los tags: arxiv:2611.00935 (no verificada en la informacion disponible)

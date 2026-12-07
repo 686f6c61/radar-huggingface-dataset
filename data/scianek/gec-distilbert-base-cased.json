@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "scianek/gec-distilbert-base-cased",
+  "slug": "scianek-gec-distilbert-base-cased",
+  "author": "scianek",
+  "url": "https://huggingface.co/scianek/gec-distilbert-base-cased",
+  "created_at": "2026-12-07T17:59:11.000Z",
+  "updated_at": "2026-12-07T17:59:58.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gec_tagger",
+    "grammatical-error-correction",
+    "gec",
+    "sequence-tagging",
+    "gector",
+    "clang-8",
+    "gec-tagger",
+    "en",
+    "base_model:distilbert/distilbert-base-cased",
+    "base_model:finetune:distilbert/distilbert-base-cased",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 69039756,
+  "parameters_human": "69.0M",
+  "storage_bytes": 276170968,
+  "storage_human": "276 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilbert-base-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

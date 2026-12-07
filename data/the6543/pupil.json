@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "the6543/pupil",
+  "slug": "the6543-pupil",
+  "author": "the6543",
+  "url": "https://huggingface.co/the6543/pupil",
+  "created_at": "2026-12-07T16:31:36.000Z",
+  "updated_at": "2026-12-07T16:33:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 452240384,
+  "parameters_human": "452.2M",
+  "storage_bytes": 509698976,
+  "storage_human": "510 MB",
+  "context_length": 8192,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

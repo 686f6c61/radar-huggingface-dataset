@@ -5,7 +5,7 @@
   "author": "y0mes",
   "url": "https://huggingface.co/y0mes/Noahs-Ark-Router-126M",
   "created_at": "2026-12-06T14:06:10.000Z",
-  "updated_at": "2026-12-06T14:07:32.000Z",
+  "updated_at": "2026-12-06T14:47:11.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 162,
   "trending_score": 0,
   "parameters": 125856512,
   "parameters_human": "125.9M",

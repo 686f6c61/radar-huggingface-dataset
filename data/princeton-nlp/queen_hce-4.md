@@ -1,81 +1,95 @@
 # princeton-nlp/queen_hce-4
 
 ## Resumen
-QUEEN (HCE-4) es un modelo de análisis de ajedrez desarrollado por princeton-nlp que toma una posición de tablero en notación FEN y genera texto explicativo sobre jugadas y variantes. No es un motor de ajedrez de uso general ni un ejecutable UCI: su salida es lenguaje natural más, cuando se puede parsear, una jugada en formato UCI.
 
-Técnicamente combina tres piezas: un decoder SmolLM3-3B afinado (3.075.256.320 parámetros), una capa de cross-attention aprendida de estilo Flamingo (`xattn.pt`) y un encoder de tablero LC0 BT5-1024x15x32h-rpe-swa-3700000. Esta arquitectura "board-conditioned" condiciona la generación de texto a la representación del tablero, de modo que el modelo razona sobre la posición y no solo sobre el prompt textual.
+QUEEN (HCE-4) es un modelo especializado en analisis de ajedrez y seleccion de jugadas desarrollado por el grupo de investigacion princeton-nlp. Combina un decodificador de lenguaje SmolLM3-3B afinado con un codificador de tablero BT5 proveniente de Leela Chess Zero, siguiendo una arquitectura de tipo Flamingo que inyecta representaciones del tablero en el modelo de lenguaje. El resultado es un sistema que recibe una posicion en notacion FEN y produce una jugada en formato UCI junto con una linea critica verificada por legalidad.
 
-Es relevante como ejemplo de integración multimodal (texto + estado estructurado) y de liberación de inferencia reproducible con runner propio, checksums SHA-256 y entorno fijado. Al ser una release de inferencia, excluye datos de entrenamiento y estado del optimizador, y no se afirma una licencia global para el conjunto.
+El modelo resuelve el problema de la seleccion de jugadas de ajedrez sin requerir instalaciones externas de LC0 o Stockfish: todos los pesos y el codigo de inferencia estan incluidos en el repositorio. Con 3.075.256.320 parametros totales y un contexto de 2304 tokens, esta pensado para evaluacion de posiciones y generacion de explicaciones, no como motor UCI de competicion.
+
+Es relevante ahora porque demuestra la viabilidad de condicionar un LLM pequeno de proposito general con un encoder especializado de dominio, un patron que se esta extendiendo a otras areas (biologia, robotica, vision). La release es reciente (octubre de 2026) y esta limitada a ingles, con licencia no explicitada para el conjunto combinado.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder transformer (SmolLM3-3B) + cross-attention Flamingo + encoder de tablero LC0 BT5 |
-| Parametros totales | 3.075.256.320 (~3,08 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (el runner permite generar hasta 8192 tokens con `--max-tokens 8192`; la ventana de entrada no se especifica) |
-| Tipos de cuantizacion | BF16 (dtype de origen validado); no se documentan cuantizaciones alternativas |
-| Idiomas soportados | Ingles (en) |
-| Licencia | No disponible (no se afirma licencia global; componentes upstream: SmolLM3-3B bajo Apache-2.0 y encoder de Leela Chess Zero) |
-| Formato de pesos | safetensors (decoder mergeado) mas `xattn.pt` para la cross-attention y pesos del encoder LC0 en `lc0/` |
+| Arquitectura | Decodificador SmolLM3-3B con encoder de tablero LC0 BT5 (integracion tipo Flamingo) |
+| Parametros totales | 3.075.256.320 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2304 tokens |
+| Tipos de cuantizacion | BF16 (unico formato validado en la model card); no disponible para otras precisiones |
+| Idiomas soportados | en (ingles) |
+| Licencia | no disponible para el release combinado; el modelo base SmolLM3-3B es Apache-2.0 y el encoder LC0 tiene sus propios terminos |
+| Formato de pesos | safetensors |
+| Encoder de tablero | LC0 BT5-1024x15x32h-rpe-swa-3700000 |
+| Entorno de inferencia | PyTorch 2.13.0, Transformers 5.15.0, vLLM 0.27.1 |
+| Hardware validado | NVIDIA H100 80GB (BF16, CUDA 13) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de HuggingFaceTB/SmolLM3-3B (upstream Apache-2.0) como decoder de lenguaje y le añade una ruta de condicionamiento de tablero: un encoder LC0 BT5-1024x15x32h-rpe-swa-3700000 (arquitectura de Leela Chess Zero, con atención relativa, sliding-window attention y 15 bloques residuales de 1024 canales) más una capa de cross-attention aprendida de tipo Flamingo (`xattn.pt`). Es decir, el tablero no se introduce como texto, sino como una representación vectorial que el decoder consume a través de la cross-attention. La distribución se separa en el decoder mergeado en la raíz, la cross-attention y el encoder convertido en `lc0/`.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF/DPO. La model card indica que el checkpoint fuente se uso en el pipeline de evaluacion del proyecto, que la release excluye datos de entrenamiento, estado del optimizador y datasets de evaluacion, y que se incluyen checksums SHA-256 (`release.json`) y validaciones (`VALIDATION.json`). La inferencia usa ejecucion eager, el runner V1 en proceso y prefix caching desactivado de forma deliberada, porque prompts de texto identicos pueden referirse a tableros distintos y no deben compartir cache condicionada por tablero.
+La arquitectura combina dos componentes: un decodificador transformer SmolLM3-3B (modelo base de HuggingFaceTB) afinado para la tarea, y un encoder de tablero BT5 procedente de Leela Chess Zero con configuracion 1024x15x32h-rpe-swa en el checkpoint 3700000. La integracion es de tipo Flamingo, es decir, las representaciones del tablero se inyectan como tokens o features condicionantes en el decodificador, de modo que la generacion de texto queda condicionada por la posicion. Por eso la model card advierte explicitamente que no debe usarse `AutoModelForCausalLM` de forma aislada: el runner incluido gestiona la carga del encoder y la condicionalidad del tablero.
+
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La model card tampoco describe innovaciones de decodificacion especulativa ni atencion lineal. Los defaults de generacion documentados son temperatura 0.6, top-k 20, top-p 0.95, 2048 tokens de salida, repetition penalty 1.0, BF16, ejecucion V1 eager, prefix caching desactivado y capacidad de batch 32. La semilla base es 20260823 y las semillas por peticion se derivan de un hash de la semilla base, el `--game-id` y el ply extraido del FEN, lo que permite reproducibilidad parcial sujeta a hardware y versiones de librerias.
 
 ## Capacidades
-- Analisis de posiciones de ajedrez a partir de FEN y generacion de texto explicativo sobre jugadas y variantes.
-- Sugerencia de jugada: emite `best_move_uci` cuando puede parsearse de la salida (en caso contrario, `null`).
-- Salida estructurada en JSON con los campos `text`, `raw_text` (tokens POV del modelo) y `best_move_uci`.
-- Condicionamiento por historial: acepta un JSON cronologico de FENs previos (`--history`) para aportar contexto de partida.
-- Decodificacion configurable: `--temperature 0` para greedy; por defecto temperatura 0.6, top-k 20 y top-p 0.95.
-- Generacion de explicaciones extensas: permite `--max-tokens 8192` para analisis largos.
-- No es un motor UCI ni un oraculo verificado de ajedrez; no incluye tool calling, agentes ni vision general mas alla del estado del tablero.
+
+- Seleccion de jugadas de ajedrez a partir de una posicion en FEN, con salida en formato UCI (`best_move_uci`).
+- Generacion de una linea critica verificada por legalidad, ademas de texto explicativo sobre la posicion.
+- Analisis de posiciones condicionado por el tablero mediante el encoder BT5, sin dependencia de motores externos.
+- Soporte de historial de partida mediante `--history history.json`, que aporta FENs previos en orden cronologico para reproducir peticiones de evaluacion.
+- Salida estructurada en JSON con campos `text`, `raw_text`, `best_move_uci`, `move_source` y los ajustes reales de inferencia.
+- Fallback determinista: si la respuesta no es parseable, se usa una jugada legal aleatoria con semilla fija, etiquetada explicitamente en `move_source`.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision ni audio.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
-- Analisis de posiciones en herramientas de ensenanza: dado un FEN, el modelo genera texto explicando ideas de la posicion y jugadas candidatas, util para anotaciones didacticas.
-- Comentario automatico de partidas: procesando una lista cronologica de FENs via `--history` se pueden generar comentarios por jugada a lo largo de una partida.
-- Asistente de estudio de aperturas y finales: se le pide razonamiento sobre posiciones concretas y se obtiene explicacion en lenguaje natural mas una jugada propuesta.
-- Preprocesado para pipelines de ajedrez: la salida JSON con `best_move_uci` facilita integrar el modelo como componente de analisis dentro de un flujo mayor, validando despues la legalidad de la jugada.
-- Investigacion en modelos condicionados por estado estructurado: sirve como referencia para estudiar cross-attention de tipo Flamingo aplicada a un dominio no textual.
-- Generacion de material divulgativo: redactar descripciones de posiciones o ejercicios a partir de FENs, sujeto a revision humana.
-- Prototipado de interfaces de analisis: usar el runner incluido para exponer explicaciones sobre una posicion en un front-end de estudio.
+
+- Analisis post-partida automatizado: dado el historial de FENs de una partida con `--history`, el modelo genera comentarios y lineas criticas para cada posicion, util para herramientas de revision de partidas.
+- Generacion de explicaciones didacticas: el texto decodificado puede emplearse como material de entrenamiento o divulgacion, siempre con la advertencia de que las variaciones pueden ser incorrectas.
+- Evaluacion de posiciones en pipelines de investigacion: el runner produce JSON parseable con jugada y linea critica, lo que permite integrarlo en scripts de analisis masivo de posiciones.
+- Benchmarking de modelos condicionados por tablero: sirve como referencia para comparar enfoques de inyeccion de features de dominio en LLMs pequenos.
+- Prototipado de asistentes de ajedrez: la API de linea de comandos con FEN y salida JSON facilita integrar el modelo en interfaces de analisis sin instalar LC0 ni Stockfish.
+- Reproduccion de evaluaciones Elo: los defaults de generacion y el esquema de semillas permiten replicar peticiones de evaluacion, util para validar resultados publicados.
+- Investigacion sobre arquitecturas Flamingo en dominios estructurados: el codigo y los pesos incluidos permiten estudiar como se inyectan representaciones de tablero en un decodificador de 3B.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona una prueba de humo end-to-end en BF16 sobre una H100 de 80 GB con fraccion de memoria vLLM de 0.20, y aclara explicitamente que es una comprobacion de ejecucion y no un benchmark de precision ajedrecistica ni una especificacion minima validada de GPU.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion Elo cuyos defaults de generacion se documentan, pero no incluye cifras de Elo ni resultados de MMLU, HumanEval, GSM8K u otras pruebas.
 
 ## Requisitos de hardware
-- VRAM estimada: los pesos combinados ocupan aproximadamente 8,4 GiB; hay que sumar KV cache, activaciones y el encoder cargado por separado.
-- GPU recomendada: la model card propone una GPU de 24 GiB o superior como configuracion de partida "conservadora, no un minimo medido"; la prueba de humo se ejecuto en una NVIDIA H100 de 80 GB.
-- GPU de consumo: probable en tarjetas con 24 GiB (por ejemplo, RTX 3090/4090) segun la recomendacion de 24 GiB, aunque no es un minimo validado; en GPU de menor VRAM no hay datos.
-- CPU: la inferencia en CPU no esta implementada; el runner detecta CUDA y falla si no esta disponible. Requiere driver NVIDIA compatible (entorno fuente con CUDA 13.0).
-- Despliegue: runner propio (`infer.py`) con vLLM 0.27.1, PyTorch 2.13.0, Transformers 5.15.0 y Python 3.12; `--gpu-memory-utilization` por defecto 0.55. Se desactiva prefix caching de forma intencionada.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada: el modelo completo en BF16 ocupa aproximadamente 6,2 GB (3.075 millones de parametros), mas el encoder BT5 cargado por separado; la descarga total es de unos 8,4 GiB.
+- GPU recomendadas: H100 80GB es el unico hardware validado segun la model card; GPUs mas pequenas no estan validadas.
+- GPU de consumo: no confirmado; por tamano en BF16 podria caber en tarjetas con 12-16 GB, pero el autor no lo ha validado y el entorno exige driver compatible con CUDA 13.
+- Despliegue: runner propio incluido en el repositorio (`infer.py`) sobre vLLM 0.27.1, Transformers 5.15.0 y PyTorch 2.13.0; se gestiona con `uv` y Python 3.12.12.
+- Inferencia en CPU: no soportada explicitamente.
+- Parametro `--gpu-memory-utilization`: por defecto 0.72, ajustable a la baja cuando se comparte GPU, dejando espacio para el encoder cargado aparte.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Condicionamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| queen_hce-4 | 3.075.256.320 + encoder LC0 | No disponible | Tablero via cross-attention Flamingo + encoder LC0 | No disponible (componentes upstream con sus terminos) | Hugging Face, runner de inferencia incluido |
-| SmolLM3-3B (base) | ~3B | No disponible en esta informacion | Solo texto | Apache-2.0 | Hugging Face |
-| Motor de ajedrez clasico (Stockfish, Leela) | No disponible | No aplica | Estado del tablero nativo | Segun proyecto | Binarios independientes |
 
-Comparativas de rendimiento con alternativas de analisis de ajedrez: no disponible.
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QUEEN (HCE-4) | 3.075 M | 2304 | Ajedrez (FEN a jugada UCI) | no disponible para el release combinado | Hugging Face, pesos safetensors |
+| SmolLM3-3B (base) | ~3.075 M | no disponible en esta ficha | Proposito general | Apache-2.0 | Hugging Face |
+| Leela Chess Zero (BT5) | no disponible | no aplica | Motor de ajedrez | terminos propios de LC0 | lczero.org |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de QUEEN con alternativas de la misma categoria; la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
-- Las explicaciones y variantes generadas pueden ser incorrectas; hay que validar las jugadas antes de usarlas. No es un oraculo verificado de ajedrez ni un ejecutable UCI.
-- No cargar unicamente los pesos de la raiz con `AutoModelForCausalLM`: se omite la ruta de condicionamiento de tablero. Es obligatorio usar el runner incluido.
-- El runner funciona con ejecucion eager y prefix caching desactivado; activar prefix caching es incorrecto porque prompts de texto identicos pueden corresponder a tableros distintos.
-- Inferencia solo en CUDA; CPU no implementada.
-- Salida en ingles; no hay soporte multilingue declarado.
-- Riesgo de truncamiento: con `--max-tokens` bajo, la salida puede no contener jugada (`best_move_uci` a `null`); las explicaciones largas pueden requerir 8192 tokens.
-- Licencia: no se afirma una licencia global para el conjunto; aplican los terminos de los componentes upstream (SmolLM3-3B Apache-2.0, encoder de Leela Chess Zero). Conviene revisarlos antes de uso comercial.
-- La release excluye datos de entrenamiento, estado del optimizador y datasets de evaluacion; no hay benchmarks publicados de precision ajedrecistica.
-- Sesgos concretos: no disponibles en la informacion proporcionada.
+
+- Las explicaciones y variaciones generadas pueden ser incorrectas; el modelo no es un ejecutable UCI y no debe usarse como motor de competicion.
+- El fallback ante respuestas no parseables es una jugada legal aleatoria con semilla fija, lo que puede enmascarar fallos de calidad si no se inspecciona `move_source`.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Contexto limitado a 2304 tokens, insuficiente para historiales de partida muy largos sin truncado.
+- Inferencia solo en GPU NVIDIA con BF16 y CUDA 13; no hay soporte de CPU ni validacion en GPUs menores que la H100.
+- La reproducibilidad exacta del texto muestreado puede variar con hardware, versiones de librerias y batching.
+- Licencia del release combinado no explicitada: el modelo base es Apache-2.0 y el encoder LC0 tiene terminos propios, por lo que el uso comercial requiere revision juridica caso por caso.
+- No se documentan sesgos especificos, pero al ser un modelo afinado sobre ajedrez y en ingles, su comportamiento fuera de ese dominio no esta caracterizado.
+- Riesgo de alucinacion en las lineas criticas y explicaciones; la legalidad de la jugada se verifica, pero la calidad ajedrecistica no.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/princeton-nlp/queen_hce-4
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Leela Chess Zero (origen del encoder de tablero): https://lczero.org/
-- Paper o blog del proyecto: no disponible
-- Repositorio de entrenamiento: no disponible (la release es solo de inferencia)
+
+- Modelo en Hugging Face: https://huggingface.co/princeton-nlp/queen_hce-4
+- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Leela Chess Zero: https://lczero.org/
+- Guia de instalacion de uv: https://docs.astral.sh/uv/getting-started/installation/

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-ReTRACE-27B-latest es un adaptador LoRA de tipo *rolling release* publicado por el usuario jxtse sobre el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo completo, sino de un conjunto de pesos PEFT (aproximadamente 0,1 GB en el repositorio) que especializa al modelo base para planificación retrosintética mediante un arnés de agentes con *tool calling*. El adaptador se actualiza por versiones etiquetadas con tags de git: la rama `main` apunta siempre a la última iteración, actualmente `s3-v1`.
+ReTRACE-27B-latest es un adaptador LoRA publicado por el usuario jxtse sobre el modelo base Qwen/Qwen3.8-27B, orientado especificamente a planificacion retrosintetica dentro de un agente de quimica llamado ReTRACE. No se trata de un modelo entrenado desde cero, sino de un ajuste fino de bajo rango (r=8, alpha=16) que ensena al modelo base a operar dentro de un harness de tool calling para proponer rutas de sintesis quimica inversa. El repositorio ocupa 0,1 GB, lo que confirma que solo contiene los pesos del adaptador y no el modelo completo.
 
-El modelo aborda un problema concreto de química computacional: proponer rutas de retrosíntesis (secuencias inversas de reacciones que llevan de productos comerciales a un compuesto objetivo) dentro de un bucle agéntico, donde el modelo debe invocar herramientas y razonar en varios pasos. Su relevancia radica en que aplica un pipeline de entrenamiento por fases —SFT con juicio químico, SFT agéntico sobre trayectorias de un profesor y entrenamiento tipo RFT sobre rollouts propios filtrados por auditoría de ruta— sobre un modelo de 27B de parámetros, un tamaño manejable para despliegues con LoRA servido en vLLM.
+El modelo se distribuye como un canal "latest" con versiones etiquetadas mediante tags de git; la version actual es s3-v1, resultado de una cadena de tres etapas de entrenamiento (SFT de juicio quimico, SFT agentico sobre trayectorias de un profesor y entrenamiento estilo RFT sobre rollouts propios filtrados por auditoria de ruta). El paper asociado es arXiv:2610.24744, titulado "ReTRACE: Feedback-Guided LLM Agent in a Chemistry Harness for Retrosynthesis Planning".
 
-La información pública es escasa: el repositorio no declara pipeline, idiomas ni detalles de arquitectura más allá del modelo base, y la evaluación se limita a 40 objetivos con auditoría por LLM-juez, no por expertos. Cualquier uso en producción debe tratarse como experimental y con validación humana obligatoria.
+Su relevancia es acotada pero clara: demuestra como un adaptador pequeno puede mejorar el exito nativo de un agente quimico de 35/40 a 40/40 en un conjunto de test de 40 objetivos, aunque la mejora en calidad quimica estricta (auditoria LLM) no alcanza significacion estadistica. Esta pensado para ejecutarse dentro del harness ReTRACE, no como modelo de proposito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.8-27B; r=8, alpha=16, dropout 0.05, aplicado a proyecciones de atención, atención lineal y MLP del modelo de lenguaje |
-| Parámetros totales | No disponible (adaptador de ~0,1 GB; el modelo base Qwen3.8-27B no detalla sus parámetros en la información disponible) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible para el adaptador; el modelo base podría cuantizarse, pero no se especifica |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base por separado |
+| Arquitectura | LoRA sobre transformer Qwen/Qwen3.8-27B (proyecciones de atencion, atencion lineal y MLP) |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base Qwen3.8-27B tiene 27B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen/Qwen3.8-27B, un transformer del que la información proporcionada no detalla capas, atención ni ventana de contexto. El LoRA tiene rango 8, alpha 16 y dropout 0.05, e inyecta matrices de bajo rango en las proyecciones de atención, atención lineal y MLP del modelo de lenguaje, dejando intactos el resto de pesos y, presumiblemente, las cabezas no lingüísticas del base.
+El adaptador se aplica sobre Qwen3.8-27B, un transformer denso de 27 mil millones de parametros. El LoRA tiene rango 8, alpha 16 y dropout 0,05, y se inyecta en las proyecciones de atencion, atencion lineal y MLP del modelo de lenguaje. El sha256 del adaptador es e69aa10429dfd7aaa83b3a51201832e7380cd460f720eda52b9a169e62f9b146.
 
-El entrenamiento sigue una linaje de tres etapas documentado en la model card. La etapa S1 v2 consiste en SFT de juicio químico con 819 filas. La etapa S2 v2 es SFT agéntico sobre 167 trayectorias generadas por un profesor, con razonamiento de nivel medio. La etapa S3 aplica un entrenamiento tipo rejection fine-tuning (RFT) sobre los propios rollouts del estudiante dentro del arnés ReTRACE, seleccionados mediante auditoría de ruta, con solo 7 pasos de optimizador. No se documentan datos de preferencias (RLHF/DPO) ni el volumen total de tokens de entrenamiento. La innovación principal no es arquitectónica sino de proceso: el filtrado de rollouts por auditoría de ruta química para construir el conjunto de la etapa S3.
+El entrenamiento sigue una linaje de tres etapas: S1 v2, un SFT de juicio quimico con 819 filas; S2 v2, un SFT agentico sobre 167 trayectorias generadas por un modelo profesor con razonamiento de nivel medio; y S3, un entrenamiento estilo rejection fine-tuning (RFT) sobre los propios rollouts del estudiante dentro del harness, seleccionados mediante auditoria de ruta, con solo 7 pasos de optimizacion. Los datos de entrenamiento estan publicados en el dataset jxtse/ReTRACE-train-data. No se documentan detalles sobre composicion completa del dataset, numero total de tokens ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Planificación retrosintética multi-paso dentro de un arnés agéntico con invocación de herramientas (*tool calling*).
-- Razonamiento de nivel medio (*medium reasoning*), según la configuración de entrenamiento S2 v2.
-- Generación de rutas sintéticas candidatas y justificación de pasos de reacción.
-- Auditoría interna de rutas como parte del pipeline de entrenamiento (selección por *route audit*).
-- Capacidades heredadas del modelo base Qwen3.8-27B, no documentadas en esta ficha.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de visión, audio ni modo *thinking* explícito.
+- Planificacion retrosintetica: propone rutas de sintesis inversa dentro del harness ReTRACE, con soporte de tool calling para consultar herramientas quimicas.
+- Razonamiento agentico multi-paso: entrenado sobre trayectorias de agente y rollouts propios, orientado a la resolucion iterativa de rutas.
+- Juicio quimico: la etapa S1 entrena al modelo para evaluar la viabilidad de propuestas sinteticas.
+- Tool calling / function calling: disenado explicitamente para operar con herramientas dentro del harness.
+- Generacion de texto y razonamiento general: heredado del modelo base Qwen3.8-27B, aunque no es el foco del adaptador.
+- Capacidades multilingues: no documentadas para el adaptador; dependen del modelo base.
+- Modo thinking: la etapa S2 usa razonamiento de nivel medio ("medium reasoning"), pero no se detalla el mecanismo de etiquetas think.
 
 ## Casos de uso
 
-- Planificación retrosintética asistida en descubrimiento de fármacos: el adaptador propone rutas desde productos comerciales hasta un compuesto objetivo dentro del arnés ReTRACE, con cada paso revisado por un químico antes de pasar al laboratorio.
-- Priorización de compuestos en química médica: dado un conjunto de candidatos, el modelo genera rutas candidatas para estimar viabilidad sintética temprana y descartar estructuras difíciles de fabricar.
-- Automatización de informes de viabilidad sintética: integrado en un pipeline que recibe SMILES o identificadores y devuelve rutas estructuradas que el equipo de proceso revisa y anota.
-- Entrenamiento y evaluación de agentes químicos: sirve como estudiante en bucles RFT o como referencia para comparar arneses de retrosíntesis con auditoría automática.
-- Prototipado de asistentes de laboratorio con tool calling: el adaptador puede conectarse a herramientas de búsqueda de reacciones o bases de datos químicas y orquestar consultas encadenadas.
-- Investigación metodológica en PEFT: al ser un adaptador pequeño y versionado por tags, es útil para estudiar el efecto de etapas SFT/RFT cortas sobre un base de 27B.
-- Docencia y formación: generar rutas de ejemplo para discutir estrategias retrosintéticas, siempre con verificación posterior por el instructor.
+- Planificacion retrosintetica asistida: el modelo propone rutas de sintesis para un objetivo molecular dentro del harness ReTRACE, consultando herramientas quimicas mediante tool calling y devolviendo una ruta candidata para revision humana.
+- Auditoria de rutas sinteticas: integrado en el pipeline de feedback del harness, el modelo evalua rutas generadas por otros sistemas o por si mismo y emite un juicio de viabilidad quimica.
+- Investigacion en agentes quimicos: sirve como punto de partida para experimentos de ajuste fino con LoRA sobre modelos de 27B en dominios cientificos, dado que el dataset y el codigo son publicos.
+- Generacion de datos de entrenamiento: los rollouts del modelo dentro del harness pueden filtrarse por auditoria y reutilizarse para RFT, como ya se hizo en la etapa S3.
+- Prototipado de asistentes de laboratorio: en entornos de investigacion, el modelo puede sugerir rutas para discusion con quimicos antes de cualquier validacion experimental.
+- Despliegue con vLLM y multiples adaptadores: al ser un adaptador LoRA, puede servirse junto al modelo base con `--enable-lora` en vLLM, permitiendo alternar entre el modelo base y el ajustado para comparativas.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre test40 (40 objetivos), razonamiento medio, arnés ReTRACE y auditoría por LLM-juez (no verdad de referencia experta):
+Evaluacion sobre test40 con razonamiento medio y el harness ReTRACE, usando auditoria quimica por LLM-judge (no ground truth de expertos):
 
-| Modelo | Éxito nativo | Audit@1 estricto | Audit@1 laxo |
+| Modelo | Exito nativo | Audit@1 estricto | Audit@1 laxo |
 |---|---:|---:|---:|
 | Qwen3.8-27B base | 35/40 | 4/40 | 11/40 |
 | ReTRACE-27B s3-v1 | 40/40 | 4/40 | 19/40 |
 
-El propio autor advierte que el conjunto de prueba es pequeño (40 objetivos) y que la diferencia en la métrica laxa no es estadísticamente significativa (McNemar exacto, p=0,077). No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+El conjunto de test es pequeno (40 objetivos) y la diferencia en la auditoria laxa no es estadisticamente significativa (McNemar exacto p=0,077). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa ~0,1 GB; el requisito real lo marca el modelo base Qwen3.8-27B, cuyos pesos en precisión completa no se detallan en la información disponible.
-- VRAM estimada: no disponible con precisión; para un base de 27B en bf16 se necesitan del orden de 54 GB solo para pesos, más caché KV, aunque esta cifra no está confirmada en la documentación del adaptador.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño del base, cabría esperar A100/H100 o varias GPU consumer, pero no se documenta.
-- En GPU consumer: no confirmado; requeriría cuantización del base, no documentada para este adaptador.
-- Despliegue: PEFT sobre el base o vLLM con `--enable-lora`, según la model card.
+- VRAM estimada: el adaptador en si ocupa 0,1 GB; el modelo base Qwen3.8-27B requiere aproximadamente 54 GB en FP16, unos 27 GB en cuantizacion de 8 bits y unos 14-16 GB en 4 bits (estimaciones estandar para 27B, no publicadas por el autor).
+- GPU recomendadas: A100 80 GB o H100 para FP16; RTX 4090 (24 GB) solo con cuantizacion de 4 bits y posible offload.
+- Cabe en GPU consumer: si, en RTX 4090 o similar con cuantizacion de 4 bits; en FP16 no.
+- Opciones de despliegue: PEFT sobre el modelo base, vLLM con `--enable-lora`, y potencialmente llama.cpp/Ollama si se convierte el modelo base a GGUF y se aplica el adaptador (no documentado por el autor).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ReTRACE-27B-latest | LoRA sobre Qwen3.8-27B | No disponible (base 27B) | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3.8-27B base | Transformer completo | 27B (según nombre) | No disponible | No disponible en esta ficha | Hugging Face |
-| Otros adaptadores de retrosíntesis | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ReTRACE-27B-latest | LoRA sobre 27B | no disponible | Retrosintesis agentica | apache-2.0 | Hugging Face (adaptador) |
+| Qwen3.8-27B base | 27B | no disponible | Proposito general | no disponible en la informacion | Hugging Face |
+| Otros agentes de retrosintesis | no disponible | no disponible | Retrosintesis | no disponible | no disponible |
 
-No se dispone de información sobre alternativas comparables de retrosíntesis con agentes en la documentación proporcionada.
+No se dispone de informacion sobre modelos comparables especificos de retrosintesis en la busqueda realizada.
 
 ## Limitaciones y advertencias
 
-- Los resultados se basan en 40 objetivos y auditoría por LLM-juez, no por químicos expertos; la mejora en la métrica laxa no es estadísticamente significativa (p=0,077).
-- Las salidas son sugerencias de planificación: toda ruta debe ser verificada por un químico antes de cualquier uso de laboratorio.
-- Es un adaptador, no un modelo autónomo: sin el base Qwen3.8-27B y el arnés ReTRACE, su comportamiento queda indefinido.
-- La rama `main` es móvil y se actualiza con cada versión; para reproducibilidad hay que fijar el tag (`s3-v1`) y el sha256 del adaptador (`e69aa10429dfd7aaa83b3a51201832e7380cd460f720eda52b9a169e62f9b146`).
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos; dado el dominio, el riesgo de rutas químicamente inválidas es alto y debe asumirse.
-- Licencia Apache 2.0 permite uso comercial, pero la licencia y condiciones del modelo base deben verificarse por separado.
-- Repositorio sin descargas ni likes: no hay evidencia de validación independiente por la comunidad.
+- Las salidas son sugerencias de planificacion; toda ruta debe ser verificada por un quimico antes de cualquier uso de laboratorio.
+- El conjunto de evaluacion es muy pequeno (40 objetivos) y la mejora en auditoria laxa no es estadisticamente significativa (p=0,077).
+- La auditoria se realiza con un LLM-judge, no con ground truth de expertos, por lo que los resultados pueden estar sesgados.
+- El adaptador esta pensado para usarse dentro del harness ReTRACE; fuera de el, su rendimiento no esta caracterizado.
+- No se documentan sesgos conocidos, idiomas soportados ni comportamiento fuera del dominio quimico.
+- La licencia apache-2.0 se aplica al adaptador; el modelo base Qwen3.8-27B puede tener condiciones propias que deben revisarse.
+- El repositorio es un canal "latest" con versiones fijadas por tags; conviene fijar una version concreta para produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jxtse/ReTRACE-27B-latest
+- Hugging Face: https://huggingface.co/jxtse/ReTRACE-27B-latest
+- Paper: https://arxiv.org/abs/2610.24744
+- Codigo: https://github.com/jxtse/retrace
+- Dataset de entrenamiento: https://huggingface.co/datasets/jxtse/ReTRACE-train-data
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.

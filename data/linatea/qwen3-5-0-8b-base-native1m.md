@@ -2,98 +2,89 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-Base-Native1M es un checkpoint de investigación publicado por el usuario LinaTea sobre el modelo base Qwen/Qwen3.5-0.8B de Alibaba. No se trata de un modelo afinado para instrucciones ni de un producto listo para producción, sino de una prueba de viabilidad técnica: explorar si un modelo de menos de mil millones de parámetros puede sostener ventanas de contexto nativas de 1.048.576 tokens mediante entrenamiento continuado de precisión mixta y entrenamiento consciente de cuantización (QAT).
+Qwen3.5-0.8B-Base-Native1M es un checkpoint derivado de `Qwen/Qwen3.5-0.8B-Base` publicado por el usuario LinaTea en Hugging Face. Se trata de un modelo base (sin ajuste por instrucciones ni alineamiento para uso de herramientas) al que se le ha extendido el contexto nativo hasta 1.048.576 tokens manteniendo el RoPE original, y al que se le ha aplicado un entrenamiento con cuantizacion consciente (QAT) para pesos W4A8 y cache KV de 4 bits. Ademas, conserva la torre de vision multimodal del checkpoint oficial.
 
-La intervención combina dos ideas. Por un lado, una cirugía sobre las proyecciones QKV que recorta las filas con norma L2 anómala (hasta 7,08 veces la mediana del tensor) para estabilizar el entrenamiento a contextos extremos. Por otro, un entrenamiento continuado de solo 83 millones de parámetros (las últimas cuatro capas del decodificador más la norma final) con ventanas completas de 1M tokens, caché troceada y Adafactor a una tasa de aprendizaje de 5e-6.
+El modelo resuelve un problema concreto: disponer de una variante de muy bajo coste computacional (menos de 900 millones de parametros) capaz de procesar contextos de un millon de tokens y entradas de imagen, con pesos ya adaptados a cuantizacion INT4/INT8. Esto lo hace atractivo para experimentacion en entornos con recursos limitados y para servir como base sobre la que aplicar ajuste fino posterior.
 
-El resultado es un modelo de 752 millones de parámetros con licencia Apache 2.0 que alcanza perplejidad de 12,44 en 1M tokens sobre WikiText-103, aunque por detrás del base original en ventanas cortas (15,65 frente a 14,54 en 8K). Su interés es metodológico: demuestra que es posible llevar un transformer pequeño a contexto de un millón de tokens con recursos modestos, a costa de una pérdida de calidad de aproximadamente el 8 % y de una explotación efectiva del contexto largo todavía incompleta.
+Es relevante ahora porque combina tres tendencias activas: contextos ultra largos, cuantizacion agresiva desde el entrenamiento y multimodalidad en modelos pequenos. No obstante, conviene subrayar que el entrenamiento de extension de contexto se hizo con un presupuesto de tokens reducido (solo el split de entrenamiento de WikiText-103), por lo que la calidad en contextos largos no esta garantizada mas alla de la longitud vista durante el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con atención lineal híbrida (familia qwen3_5_text), RoPE nativo con partial_rotary_factor=0.25 |
-| Parametros totales | 752.393.024 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1.048.576 tokens (max_position_embeddings nativo, rope_theta=1e7) |
-| Tipos de cuantizacion | W4A8 en entrenamiento (pesos Q4_0, activaciones Q8_0, bloque 32) y caché KV q4_0 simulada; pesos guardados en bf16 |
-| Idiomas soportados | No disponible (hereda el tokenizador del base Qwen3.5-0.8B, sin datos declarados) |
+| Arquitectura | Transformer (familia Qwen3.5), con torre de vision multimodal |
+| Parametros totales | 852.985.920 (segun safetensors) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Longitud de contexto | 1.048.576 tokens (1M), RoPE original con `rope_theta = 1e7` y `partial_rotary_factor = 0.25`, sin YaRN |
+| Tipos de cuantizacion | W4A8 QAT (pesos Q4_0 INT4 bloque 32, activaciones Q8_0 INT8 bloque 32), cache KV q4_0; GGUF F16 y Q4_0 disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16) |
-| Parametros entrenables | 83 millones (últimas 4 capas + norma final) |
-| Modelo base | Qwen/Qwen3.5-0.8B |
-| Tamano del repositorio | 1,5 GB |
+| Formato de pesos | safetensors; GGUF (F16 y Q4_0) en el repo `LinaTea/Qwen3.5-0.8B-Base-Native1M-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B, un transformer decoder-only de la familia qwen3_5_text que combina capas de atención completa con capas de atención lineal (de ahí la proyección `in_proj_qkv` mencionada en la model card). La modificación principal es una cirugía sobre `q_proj`, `k_proj`, `v_proj` e `in_proj_qkv`: cualquier fila cuya norma L2 supere tres veces la mediana del tensor se reescala hasta ese umbral. El grupo más extremo pasa de 7,08 a 3,01 veces la mediana, y `q_proj` de 6,28 a 3,01. Esta normalización busca evitar explosiones de activación al procesar ventanas de un millón de tokens.
+El modelo parte del transformer de Qwen3.5-0.8B-Base y conserva su tronco de texto y su torre de vision original (153 tensores visuales identicos byte a byte al checkpoint oficial, verificados tras la fusion). La extension de contexto a 1M tokens se logra sin YaRN, manteniendo el RoPE nativo con `rope_theta = 1e7` y un `partial_rotary_factor = 0.25`.
 
-El entrenamiento continuado congela todo el modelo salvo las últimas cuatro capas del decodificador y la norma final (83M parámetros). Se usan ventanas completas de 1M tokens con entrenamiento de caché troceada, optimizador Adafactor y tasa de aprendizaje 5e-6. Los datos son exclusivamente el split de entrenamiento de WikiText-103 (flujo de 20M tokens, con 2M reservados para validación del mismo split); no se empleó ningún split de test de benchmarks. Además se aplica QAT con rejilla W4A8 (Q4_0 en pesos, Q8_0 en activaciones, bloque 32) y simulación de caché KV q4_0, aunque la rejilla no queda horneada en el checkpoint: los pesos publicados son bf16 y la cuantización debe aplicarse en despliegue.
+El ajuste fue deliberadamente minimo: solo se entrenaron las ultimas 4 capas del transformer mas la normalizacion final, permaneciendo congelado el resto del tronco de texto. Los datos empleados fueron exclusivamente el split de entrenamiento de WikiText-103, usando el split de validacion para parada temprana y sin tocar datos de test de ningun benchmark. El optimizador fue Adafactor con secuencias fragmentadas de 1M tokens. Durante el entrenamiento se simulo cuantizacion W4A8 (pesos Q4_0 y activaciones Q8_0 con estimadores de gradiente recto) y se uso una cache KV q4_0, de modo que el modelo queda adaptado a inferencia en 4 bits. La innovacion principal es, por tanto, el QAT combinado con extension de contexto y preservacion multimodal en un modelo sub-1000M.
 
 ## Capacidades
 
-- Generación de texto autoregresiva como modelo base: no está alineado para chat ni instrucciones.
-- Modelado de lenguaje a contexto largo nativo de hasta 1.048.576 tokens sin técnicas de extrapolación externas.
-- Procesamiento de documentos extensos en una sola ventana (libros, expedientes, repositorios de texto).
-- Inferencia con cuantización W4A8 y caché KV q4_0, lo que reduce el coste de memoria del contexto largo.
-- Soporte de tool calling: no disponible (modelo base sin alineación).
-- Soporte de agentes y razonamiento multi-paso: no disponible (modelo base sin alineación).
-- Capacidades multilingües: no disponibles como dato declarado; dependen del tokenizador heredado de Qwen3.5-0.8B.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de texto por continuacion (modelo base, sin plantilla de chat propia).
+- Procesamiento de contexto ultra largo de hasta 1.048.576 tokens.
+- Entrada de imagenes mediante la torre de vision preservada y el proyector `mmproj`.
+- Inferencia adaptada a pesos INT4 y activaciones INT8 (W4A8) y cache KV de 4 bits.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no (modelo base sin alineamiento).
+- Soporte de agentes y razonamiento multi-paso: no (modelo base).
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre contexto largo en modelos pequeños: sirve como referencia reproducible para estudiar cómo se degrada la perplejidad al escalar de 262K a 1M tokens en un modelo de 752M parámetros.
-- Experimentos de QAT y cuantización de caché KV: el checkpoint permite validar recetas W4A8 con caché q4_0 sobre ventanas de un millón de tokens con hardware modesto.
-- Evaluación de cirugías QKV: útil para medir el impacto de recortar normas anómalas en proyecciones de atención sobre la estabilidad del entrenamiento a contextos extremos.
-- Punto de partida para fine-tuning posterior: al ser un base model con licencia Apache 2.0, se puede afinar para tareas concretas (clasificación de documentos largos, resumen extractivo) sin restricciones comerciales.
-- Análisis de corpus extensos en local: con cuantización Q4_0 cabe en GPUs de consumo y permite calcular perplejidad o puntuaciones de verosimilitud sobre documentos de cientos de miles de tokens.
-- Docencia y divulgación: ejemplo práctico de entrenamiento continuado con ventanas completas de 1M tokens, caché troceada y Adafactor sobre un dataset público pequeño.
-- Baseline para comparativas de eficiencia: referencia para medir coste de memoria y latencia de la atención a 1M tokens frente a alternativas densas de mayor tamaño.
+- Punto de partida para ajuste fino: al ser un modelo base de menos de 900M de parametros con contexto de 1M, sirve como inicializacion para tareas de dominio que requieran ventanas largas, aplicando despues SFT o LoRA sobre las capas ya entrenadas.
+- Experimentacion en contextos largos con hardware modesto: la combinacion de pesos W4A8 y cache KV q4_0 permite probar tecnicas de recuperacion en ventanas de hasta 1M tokens en GPUs de consumo, algo inviable con modelos mayores.
+- Investigacion en cuantizacion consciente: util para estudiar el impacto del QAT W4A8 y de la cache KV de 4 bits en la calidad de generacion, comparando contra el checkpoint base sin cuantizar.
+- Procesamiento de documentos extensos en pipelines de investigacion: continuacion de texto sobre corpus largos (por ejemplo, concatenaciones de articulos) donde se quiera evaluar el comportamiento del modelo mas alla de la longitud vista en entrenamiento.
+- Prototipado multimodal de bajo coste: con el proyector `mmproj` en GGUF, se puede montar un demo de descripcion o continuacion condicionada por imagen en llama.cpp sin GPU dedicada.
+- Evaluacion de la brecha entre contexto nominal y contexto efectivo: sirve como banco de pruebas para medir cuanto del 1M declarado es realmente utilizable, dado el reducido presupuesto de entrenamiento.
+- Base para destilacion o generacion de datos sinteticos a pequena escala en entornos con VRAM limitada.
 
 ## Benchmarks y rendimiento
 
-Evaluación con perplejidad (PPL) ponderada por tokens sobre el split de entrenamiento reservado de WikiText-103:
-
-| Modelo | 8K | 262K | 1M |
-|---|---|---|---|
-| Base original (bf16) | 14,54 | 10,62 | No nativo |
-| Este checkpoint (W4A8 + KV q4) | 15,65 | 11,49 | 12,44 |
-
-La perplejidad sube de 11,49 en 262K a 12,44 en 1M: el modelo puede ejecutarse a un millón de tokens pero todavía no explota esa ventana. En 8K y 262K queda aproximadamente un 8 % por detrás del base original. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para pesos en bf16: aproximadamente 1,5 GB; con cuantización Q4_0 baja a unos 0,4-0,5 GB.
-- VRAM para caché KV a 1M tokens: el factor dominante. Con caché q4_0 y la arquitectura híbrida del modelo base, la estimación depende de las capas de atención completa; la model card recomienda explícitamente usar q4_0 para el KV en despliegue.
-- GPU recomendadas: A100 40/80 GB o H100 para ventanas completas de 1M sin trocear; RTX 4090 (24 GB) viable con cuantización y caché q4_0 para contextos largos; GPUs de 8-16 GB solo para contextos moderados.
-- Cabe en GPU de consumo: sí, al menos los pesos; el contexto de 1M exige gestión cuidadosa de la caché KV.
-- Opciones de despliegue: llama.cpp y Ollama para cuantización GGUF/Q4_0; vLLM o TGI para servir con mayor throughput si se añade soporte para la arquitectura qwen3_5_text.
+- VRAM estimada para inferencia en BF16: en torno a 1,7 GB solo para pesos (852.985.920 parametros), mas cache KV y activaciones; con contexto de 1M tokens la cache KV domina el consumo y requiere cuantizacion q4_0 para ser viable.
+- VRAM estimada en W4A8: aproximadamente 0,4-0,5 GB para pesos, mas cache KV q4_0.
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 8 GB (RTX 3060, RTX 4060, RTX 4090) para contextos moderados; A100/H100 solo si se necesita servir ventanas cercanas a 1M tokens con concurrencia.
+- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas para contextos cortos o medios; para 1M tokens reales se necesita planificacion cuidadosa de memoria.
+- Opciones de despliegue: transformers (`AutoModelForImageTextToText` con `use_kernels=False`), llama.cpp con los GGUF (texto F16/Q4_0 y `mmproj` F16 para vision). vLLM, TGI y Ollama: no confirmados en la informacion disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3.5-0.8B-Base-Native1M | 752M | 1.048.576 | Apache 2.0 | Base con entrenamiento continuado a 1M; PPL 15,65 en 8K, 12,44 en 1M |
-| Qwen3.5-0.8B-Base (original) | 752M | No disponible en la información | Apache 2.0 (presumible, no confirmado) | Referencia de calidad: PPL 14,54 en 8K, 10,62 en 262K |
-| Alternativas de contexto largo de tamaño similar | No disponible | No disponible | No disponible | No se dispone de datos verificables en la información proporcionada |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-0.8B-Base-Native1M | 852.985.920 | 1.048.576 | Si (torre de vision preservada) | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Qwen/Qwen3.5-0.8B-Base (modelo original) | no disponible en la informacion | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de tamano similar (menos de 1000M) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin alineación: no responde bien a instrucciones ni mantiene formato de chat sin fine-tuning adicional.
-- La calidad a 1M tokens no supera la del base a 262K; la ventana larga es viable pero no plenamente aprovechada.
-- Pérdida de aproximadamente el 8 % de perplejidad frente al base original en 8K y 262K, atribuible al entrenamiento continuado y a la rejilla QAT.
-- Entrenado solo con WikiText-103 (20M tokens): dominio y distribución muy limitados; el rendimiento fuera de ese registro puede degradarse.
-- Los pesos se publican en bf16 y la rejilla de cuantización no está incluida: es responsabilidad del usuario cuantizar a Q4_0 y configurar la caché KV q4_0 para reproducir las condiciones evaluadas.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un base model entrenado con un corpus enciclopédico, hereda los sesgos de dicho corpus.
-- Idiomas soportados no declarados; el comportamiento multilingüe depende del tokenizador heredado y no está validado.
-- Licencia Apache 2.0 permite uso comercial, pero el estado de investigación y la falta de benchmarks estándar desaconsejan su uso en producción sin evaluación propia.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni informes independientes de calidad.
+- Modelo base: seguimiento de instrucciones debil y sin soporte de tool calling; no debe usarse como asistente conversacional sin ajuste previo.
+- La extension a 1M tokens se entreno con un presupuesto de tokens muy reducido (solo WikiText-103 train); la calidad en contextos largos mas alla de la longitud vista no esta garantizada.
+- El QAT reduce pero no elimina el error de la cuantizacion W4A8; pueden aparecer degradaciones frente al checkpoint en BF16.
+- El ajuste afecto solo a las ultimas 4 capas y a la normalizacion final, por lo que el resto del modelo conserva el comportamiento del checkpoint original.
+- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad.
+- Riesgo de alucinacion inherente a un modelo base pequeno; no se han publicado evaluaciones de fidelidad.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion.
+- El checkpoint no incluye plantilla de chat propia; usar prompts de continuacion plana.
+- El repo tiene pocas descargas (52) y ningun like, lo que sugiere validacion externa limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LinaTea/Qwen3.5-0.8B-Base-Native1M
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Dataset WikiText-103: https://huggingface.co/datasets/Salesforce/wikitext
-- Paper de referencia de WikiText: https://arxiv.org/abs/1609.07843
+- GGUF: https://huggingface.co/LinaTea/Qwen3.5-0.8B-Base-Native1M-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base

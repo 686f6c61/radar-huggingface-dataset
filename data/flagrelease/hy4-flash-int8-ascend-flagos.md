@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Hy4-flash-INT8-ascend-FlagOS es una distribucion cuantizada a 8 bits del modelo multimodal Hy4 Flash de Tencent Hunyuan, publicada por la comunidad FlagRelease dentro del ecosistema FlagOS. El modelo original es un transformer hibrido de aproximadamente 220.000 millones de parametros totales, de los cuales unos 12.000 millones se activan por token, e incorpora arquitecturas Latent MoE, Engram y atencion hibrida, con soporte nativo de entradas de texto e imagen y una longitud de contexto maxima de 1 millon de tokens. Esta version concreta esta empaquetada en formato INT8 (W8A8) y adaptada para ejecutarse sobre 16 NPU Ascend 910C en un unico host, mediante el stack FlagOS 2.2 y SGLang.
+Hy4-flash-INT8-ascend-FlagOS es una distribución cuantizada a 8 bits del modelo multimodal Hy4 Flash de Tencent Hunyuan, empaquetada por la comunidad FlagRelease sobre la pila de software unificada FlagOS. El modelo original es un transformer híbrido de aproximadamente 220.000 millones de parámetros totales —de los cuales unos 64.000 millones corresponden a parámetros Engram— con activación de aproximadamente 12.000 millones por token, lo que lo sitúa en la categoría de modelos MoE de gran escala con coste de inferencia contenido.
 
-La relevancia de esta publicacion radica en su caracter de adaptacion "Day 0" multiplataforma: el consorcio FlagOS ha portado el modelo a nueve fabricantes de chips (T-Head, NVIDIA, Huawei Ascend, Hygon, Kunlunxin, Muxi, Moore Threads, TsingMicro e Iluvatar CoreX), lo que facilita el despliegue en infraestructuras heterogeneas sin depender exclusivamente de NVIDIA. Segun la model card, la build de FlagOS sobre H100 reporta hasta un 35,9 % mas de throughput de salida y hasta un 29,1 % menos de latencia hasta el primer token frente al stack nativo de NVIDIA.
+Este repositorio concreto contiene los pesos en formato W8A8 (8 bits en pesos y activaciones) adaptados para ejecutarse sobre 16 NPU Ascend 910C en un único host, mediante SGLang con extensiones FlagGems, FlagTree y el backend de comunicación HCCL. La adaptación cross-chip forma parte del esfuerzo Day 0 de FlagOS, que cubre nueve fabricantes de aceleradores.
 
-El modelo esta orientado a cargas de trabajo de oficina intensivas en contexto: busqueda profunda, procesamiento de documentos, generacion de presentaciones y Computer Use. Su diseno reduce la huella de KV Cache a una sexta parte de la del modelo Hy4, lo que abarata el coste por tarea en escenarios de contexto largo.
+La relevancia de esta ficha radica en que permite desplegar un modelo de 220B con contexto de hasta 1 millón de tokens (aunque la configuración integrada limita la API a 65.536 tokens) sobre hardware no-NVIDIA, con licencia Apache 2.0. El modelo está orientado a deep search, procesamiento de documentos, generación de presentaciones y Computer Use en entornos de oficina.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con atencion hibrida, Latent MoE y Engram |
-| Parametros totales | 220.251.201.958 (~220 mil millones) |
-| Parametros activos | ~12 mil millones por token (incluye ~64 mil millones de parametros Engram) |
-| Longitud de contexto | 1.000.000 tokens (modelo original); 65.536 tokens en el despliegue FlagOS documentado |
-| Tipos de cuantizacion | INT8 (W8A8), formato compressed-tensors |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Arquitectura | Transformer híbrido con hybrid attention, Latent MoE y Engram |
+| Parámetros totales | 220.251.201.958 (≈220B, incluye ≈64B Engram) |
+| Parámetros activos | ≈12B por token |
+| Longitud de contexto | 1.000.000 tokens nativo; 65.536 tokens en la API integrada de esta imagen |
+| Tipos de cuantización | INT8 W8A8 (compressed-tensors), checkpoint sin MTP |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (8-bit, compressed-tensors) |
+| Formato de pesos | safetensors (compressed-tensors, 8-bit) |
 
 ## Arquitectura y entrenamiento
 
-Hy4 Flash combina atencion hibrida con Latent MoE y una arquitectura denominada Engram, que anade aproximadamente 64.000 millones de parametros especializados en recuperacion de conocimiento, de un total de 220.000 millones. Solo unos 12.000 millones de parametros se activan por token, lo que mantiene el coste computacional de inferencia contenido pese al tamano del modelo. El diseno de atencion hibrida reduce la KV Cache a una sexta parte de la del Hy4 original, una ventaja critica para contextos de hasta 1 millon de tokens. El modelo acepta texto e imagenes como entrada y genera texto.
+Hy4 Flash emplea una arquitectura híbrida que combina atención híbrida (con atención dispersa tipo paged Sparse Flash Attention y ventana deslizante), Latent MoE para el enrutamiento de expertos y un mecanismo Engram que actúa como memoria o tabla de consulta distribuida entre ranks. El resultado es una huella de KV Cache de aproximadamente una sexta parte de la del modelo Hy4, lo que hace viable el contexto de 1M tokens en despliegues reales. La activación de solo ≈12B parámetros por token mantiene el coste computacional por token muy por debajo de lo que sugiere el tamaño total.
 
-No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La model card si documenta la infraestructura de despliegue: la version FlagOS ejecuta atencion con paralelismo de datos en 16 rangos (un rango por grupo de tensor-parallel de atencion) y paralelismo de expertos AscendOps en 16 rangos, con prefill en modo eager y replay de grafo para decode. Emplea kernels especificos (paged Sparse Flash Attention, LightningIndexer, atencion fused con sliding-window) proporcionados por CANN y FlagGems-sglang, compilacion Triton via FlagTree y comunicacion HCCL para intercambiar resultados de lookup de Engram entre los 16 rangos. Por defecto se desactivan el prefix caching y la prediccion multi-token (MTP).
+El modelo acepta de forma nativa entradas de texto e imagen y produce texto. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La adaptación a Ascend incluye optimizaciones de FlagOS 2.2 que, según la model card, reportan hasta un 35,9% más de throughput de salida y hasta un 29,1% menos de latencia hasta el primer token en H100 frente a la pila nativa de NVIDIA. La imagen integrada ejecuta prefill en modo eager y replay de grafo para decode, con paralelismo de datos de atención en 16 ranks y paralelismo de expertos AscendOps en 16 ranks; por defecto desactiva prefix caching y multi-token prediction.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: acepta entradas de texto e imagen y produce texto.
-- Razonamiento matematico y cientifico de alto nivel, con resultados destacados en Math-500 y GPQA Diamond.
-- Procesamiento de documentos y busqueda profunda (deep search) sobre contextos extensos.
-- Generacion de presentaciones (PPT) como caso de uso declarado por el autor.
-- Computer Use: interaccion con entornos de escritorio y aplicaciones para automatizacion de tareas de oficina.
-- Soporte bilingue chino-ingles.
-- Ventana de contexto de hasta 1 millon de tokens en el modelo original, adecuada para documentos muy largos y conversaciones multi-turno prolongadas.
-- API compatible con OpenAI en el despliegue FlagOS, con soporte de entradas de texto e imagen.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni modo thinking.
+- Generación de texto y razonamiento multimodal con entradas de imagen y texto.
+- Procesamiento de documentos y deep search sobre contextos largos (hasta 1M tokens en el modelo base).
+- Generación de presentaciones (PPT) y tareas de oficina automatizadas.
+- Computer Use: interacción con interfaces gráficas y flujos de escritorio.
+- Razonamiento matemático y científico de alto nivel (Math-500 ≈96, GPQA Diamond ≈90-92 según la model card).
+- Comprensión visual evaluada en benchmarks multimodales (mmbench ≈92,6, mmstar ≈80,9).
+- Capacidades multilingües limitadas a chino e inglés.
+- Soporte de API compatible con OpenAI para texto e imagen en el despliegue integrado.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling ni modo thinking.
 
 ## Casos de uso
 
-- Busqueda profunda sobre corpus documentales: el modelo puede ingerir decenas de documentos largos en una sola ventana de contexto (hasta 1 millon de tokens en el modelo original) y sintetizar respuestas con trazabilidad, lo que encaja con flujos de investigacion y analyst work.
-- Procesamiento de documentos de oficina: extraccion, resumen y reescritura de contratos, informes y actas, aprovechando la entrada multimodal de imagen para digitalizar documentos escaneados.
-- Generacion de presentaciones: a partir de un brief o de documentacion existente, el modelo produce el contenido estructurado de una presentacion, uno de los escenarios para los que fue disenado segun Tencent Hunyuan.
-- Computer Use y automatizacion RPA: el modelo puede interpretar capturas de pantalla y decidir acciones sobre aplicaciones de escritorio, habilitando agentes de automatizacion de tareas administrativas.
-- Atencion al cliente con contexto largo: conversaciones multi-turno con historial extenso e imagenes adjuntas (capturas, facturas) gracias a la ventana de contexto y a la entrada multimodal.
-- Despliegue en infraestructura no-NVIDIA: la adaptacion FlagOS permite ejecutar el modelo en 16 NPU Ascend 910C o en chips de otros ocho fabricantes, util para organizaciones con parques heterogeneos o con requisitos de soberania tecnologica.
-- Evaluacion comparativa de stacks de inferencia: el paquete incluye validacion de consistencia frente al stack nativo, lo que permite a equipos de plataforma medir throughput y latencia de FlagOS frente a alternativas propietarias.
+- Deep search documental: el modelo puede ingerir corpus extensos y responder consultas complejas aprovechando su ventana de contexto de hasta 1M tokens (limitada a 65.536 en esta imagen), adecuado para investigación y análisis de expedientes.
+- Procesamiento automatizado de documentos: extracción, resumen y clasificación de contratos, informes o facturas con entrada de imagen directa, sin necesidad de un OCR separado.
+- Generación de presentaciones: creación de borradores de PPT a partir de documentos fuente, aprovechando la combinación de comprensión de texto e imagen.
+- Automatización de oficina con Computer Use: agentes que operan aplicaciones de escritorio para tareas repetitivas, con el modelo como planificador de acciones.
+- Asistencia matemática y científica: resolución de problemas de nivel competición (Math-500 ≈96) para herramientas educativas o de validación.
+- Despliegue soberano sobre hardware no-NVIDIA: organizaciones con infraestructura Ascend 910C pueden servir un modelo de 220B con licencia Apache 2.0 sin depender de GPUs NVIDIA, usando la imagen Docker de FlagOS.
+- Atención al cliente multimodal en chino e inglés: conversaciones multi-turno con soporte de imágenes, dentro del límite de 65.536 tokens de la API integrada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparando el stack nativo de NVIDIA con la build FlagOS sobre Moore Threads:
+Resultados publicados en la model card (comparativa FlagOS sobre Moore Threads frente a pila nativa NVIDIA):
 
 | Benchmark | Hy4-flash-Nvidia-Origin | Hy4-flash-Mthreads-FlagOS |
 |---|---|---|
-| Math-500 | 96,0 | 96,6 |
+| Math-500 | 96 | 96,6 |
 | GPQA Diamond | 92,42 | 89,9 |
-| MMBench | 92,6 | En evaluacion |
-| MMStar | 80,93 | En evaluacion |
+| mmbench | 92,6 | En evaluación |
+| mmstar | 80,93 | En evaluación |
 
-Ademas, la model card indica que Hy4 Flash obtiene 42,1 en el benchmark interno WorkIndex de Tencent Hunyuan, frente a 39,7 de Hy4 Preview, con menor coste por tarea. Tambien se reporta que la build FlagOS sobre H100 logra hasta un 35,9 % mas de throughput de salida y hasta un 29,1 % menos de latencia hasta el primer token que el stack nativo de NVIDIA.
+Además, la model card indica una puntuación de 42,1 en el benchmark interno WorkIndex de Tencent Hunyuan, frente a 39,7 de Hy4 Preview. No se han publicado en la información disponible resultados de HumanEval, GSM8K, MMLU ni otros benchmarks estándar de código o conocimiento general.
 
 ## Requisitos de hardware
 
-- Despliegue de referencia: 16 NPU Ascend 910C en un unico host, con CANN 9.1, driver 25.5.0 y openEuler 22.03 LTS-SP4 sobre aarch64.
-- El checkpoint INT8 ocupa 288,6 GB en el repositorio, por lo que requiere almacenamiento local rapido y memoria agregada de al menos ese orden entre los 16 aceleradores.
-- No cabe en GPUs de consumo: el modelo completo en INT8 excede ampliamente la VRAM de una RTX 4090 (24 GB) o de varias de ellas en configuracion sencilla.
-- Opciones de despliegue documentadas: contenedor Docker de FlagOS con SGLang (paquete `0.0.0.dev0+gc808dcac9007`), FlagGems-sglang 0.1.0, FlagTree 0.7.1+ascend3.5 y backend de paralelismo de expertos AscendOps.
-- API compatible con OpenAI en el puerto configurable (por defecto 31002), con modelo `Hy4-flash-W8A8` y contexto maximo de 65.536 tokens en esta configuracion.
-- No se proporcionan cifras de latencia o throughput absolutas para la configuracion Ascend; solo las relativas frente al stack nativo de NVIDIA.
+- VRAM/NPU: el checkpoint INT8 ocupa 288,6 GB en repositorio; el despliegue de referencia usa 16 NPU Ascend 910C en un único host.
+- GPU/NPU recomendadas: Ascend 910C ×16 (configuración validada). La model card menciona también adaptación a NVIDIA H100 y otros ocho fabricantes vía FlagOS, pero sin especificar el número de GPUs para este checkpoint INT8 concreto.
+- GPU de consumo: no cabe en GPUs de consumo; el tamaño de pesos (≈220B en INT8) excede ampliamente la VRAM de cualquier tarjeta consumer.
+- Opciones de despliegue: imagen Docker de FlagOS con SGLang (commit c808dcac9007), FlagGems-sglang 0.1.0, FlagTree 0.7.1+ascend3.5, CANN 9.1, torch-npu 2.10.0. API compatible con OpenAI bajo el nombre de modelo `Hy4-flash-W8A8`.
+- Latencia y throughput: la model card reporta hasta +35,9% de throughput de salida y −29,1% de TTFT en H100 con FlagOS frente a la pila nativa; no se aportan valores absolutos de tokens por segundo para la configuración Ascend.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Hardware de referencia |
 |---|---|---|---|---|
-| Hy4-flash-INT8-ascend-FlagOS | ~220 B totales, ~12 B activos | 1 M tokens (65.536 en despliegue FlagOS) | Apache 2.0 | Version cuantizada INT8 para 16 NPU Ascend 910C |
-| Hy4 Flash (original, Tencent Hunyuan) | ~220 B totales, ~12 B activos | 1 M tokens | Apache 2.0 | Pesos completos; referencia de calidad (WorkIndex 42,1) |
-| Hy4 Preview (Tencent Hunyuan) | No disponible | No disponible | No disponible | Generacion anterior; WorkIndex 39,7 |
-| Hy4 (generacion previa) | No disponible | No disponible | No disponible | Referencia de KV Cache: Hy4 Flash usa una sexta parte |
+| Hy4 Flash (este checkpoint, INT8 Ascend) | ≈220B totales / ≈12B activos | 1M nativo; 65.536 en API integrada | Apache 2.0 | 16× Ascend 910C |
+| Hy4 Preview | no disponible | no disponible | no disponible | no disponible |
+| Hy4 | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de comparaciones con modelos de otros fabricantes (por ejemplo, familias Qwen, Llama o DeepSeek) en parametros, contexto o benchmarks.
+No se dispone en la información proporcionada de datos suficientes sobre modelos comparables de la misma categoría (MoE multimodal de ≈200B) para establecer una comparativa rigurosa de rendimiento, contexto y disponibilidad. Los únicos puntos de referencia internos son Hy4 Preview (WorkIndex 39,7 frente a 42,1) y la variante nativa NVIDIA de Hy4 Flash.
 
 ## Limitaciones y advertencias
 
-- Solo se declaran los idiomas chino e ingles; el rendimiento en castellano u otras lenguas no esta validado.
-- El contexto maximo en el despliegue FlagOS documentado es de 65.536 tokens, muy inferior al millon de tokens del modelo original.
-- La configuracion por defecto desactiva prefix caching y prediccion multi-token, lo que puede penalizar el throughput en cargas con prompts repetidos.
-- El checkpoint INT8 puede introducir degradacion de calidad frente a los pesos originales; en la tabla publicada, GPQA Diamond baja de 92,42 a 89,9 en la build FlagOS sobre Moore Threads.
-- No se documentan en la informacion disponible sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero el despliegue depende de componentes (CANN, SGLang, FlagGems, FlagTree) con sus propias licencias y requisitos de version.
-- El modelo esta pensado para cargas de oficina; su uso en dominios regulados (salud, legal, finanzas) requeriria validacion adicional no documentada.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la madurez de la comunidad en torno a esta build es todavia incipiente.
+- Idiomas: solo chino e inglés; no se garantiza calidad en castellano ni en otras lenguas.
+- Contexto efectivo limitado: aunque el modelo base soporta 1M tokens, la API integrada de esta imagen restringe a 65.536 tokens totales (entrada más salida).
+- Configuración por defecto: prefix caching y multi-token prediction (MTP) desactivados, lo que puede reducir el throughput en cargas con prompts repetidos.
+- Hardware muy específico: la imagen está validada únicamente sobre 16 Ascend 910C con CANN 9.1 y driver 25.5.0; no es portable a otros entornos sin recompilación.
+- Riesgo de alucinación: no se documentan tasas de alucinación ni evaluaciones de fidelidad; en tareas de deep search y documentos conviene verificar las salidas.
+- Sesgos: no se publica información sobre sesgos conocidos ni sobre el dataset de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el despliegue depende de componentes FlagOS y CANN cuyas licencias deben revisarse por separado.
+- Madurez: repositorio con 53 descargas y 0 likes; la variante FlagOS sobre Moore Threads muestra una caída de 2,5 puntos en GPQA Diamond frente a la pila nativa, lo que sugiere posibles degradaciones según el backend.
+- No se documenta soporte de tool calling ni de agentes multi-paso más allá de las capacidades de Computer Use mencionadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlagRelease/Hy4-flash-INT8-ascend-FlagOS
-- Imagen Docker FlagOS: harbor.baai.ac.cn/flagrelease-public/hy4-flash-ascend001-gems0.0-tree0.7.1-cxnone-pluginnone-vllmnone-sglang0.5.20-sglangfl0.1.0-cp312-ptnpu210-cann91-a64-25.5.0:202611191400
-- Descarga de pesos via ModelScope: `modelscope download --model FlagRelease/Hy4-flash-INT8-ascend-FlagOS`
+- Modelo base Hy4 Flash de Tencent Hunyuan: no disponible en la información proporcionada
+- Pila FlagOS: no disponible en la información proporcionada
+- Imagen Docker: harbor.baai.ac.cn/flagrelease-public/hy4-flash-ascend001-gems0.0-tree0.7.1-cxnone-pluginnone-vllmnone-sglang0.5.20-sglangfl0.1.0-cp312-ptnpu210-cann91-a64-25.5.0:202611191400
+- Descarga vía ModelScope: `modelscope download --model FlagRelease/Hy4-flash-INT8-ascend-FlagOS`

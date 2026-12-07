@@ -5,7 +5,7 @@
   "author": "vallumadhu",
   "url": "https://huggingface.co/vallumadhu/unet_denoiser",
   "created_at": "2026-12-06T10:31:40.000Z",
-  "updated_at": "2026-12-06T10:40:18.000Z",
+  "updated_at": "2026-12-06T11:32:03.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",

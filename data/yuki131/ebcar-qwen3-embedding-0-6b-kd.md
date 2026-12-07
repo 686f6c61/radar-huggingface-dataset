@@ -2,49 +2,49 @@
 
 ## Resumen
 
-EBCAR-Qwen3-Embedding-0.6B-KD es un checkpoint de reranking publicado por el usuario Yuki131 en Hugging Face. Se trata de un modelo EBCAR (un esquema de reranking basado en atencion hibrida) construido sobre el encoder Qwen3-Embedding-0.6B, que permanece congelado durante el entrenamiento. El checkpoint corresponde a la etapa 2 del entrenamiento descrito en el paper Lychee-Reranker (seccion 4.2): destilacion de conocimiento con senales suaves de grano fino, partiendo del checkpoint final de la etapa 1 (ajuste fino supervisado).
+EBCAR-Qwen3-Embedding-0.6B-KD es un checkpoint de reranking desarrollado por Yuki131, construido sobre el encoder Qwen3-Embedding-0.6B de Alibaba. Implementa la arquitectura EBCAR (Embedding-Based Context-Aware Reranker), propuesta por investigadores de RBC Borealis y presentada en ICLR 2026, que aborda el reordenamiento de pasajes recuperados en pipelines de búsqueda y RAG puntuando conjuntamente la consulta y el conjunto de candidatos en lugar de evaluar cada par de forma aislada.
 
-El modelo recibe una consulta y hasta 100 pasajes en orden de recuperacion, los puntua de forma conjunta y devuelve los indices originales con sus puntuaciones en orden descendente. El pipeline declarado es text-ranking, por lo que su uso previsto es el reordenamiento de resultados de un sistema de recuperacion (RAG, busqueda semantica, motores documentales).
+Este checkpoint concreto corresponde a la etapa 2 del entrenamiento (destilación de conocimiento con señales suaves afinadas), partiendo del checkpoint final de la etapa 1 (ajuste fino supervisado). Durante esta fase el encoder Qwen3-Embedding-0.6B permanece congelado y solo se entrena la cabeza de reranking, usando los datos de KaLM-Embedding con etiquetas duras y puntuaciones de relevancia del profesor. El resultado es un modelo de 206,8 millones de parámetros y 0,8 GB en safetensors.
 
-La relevancia de este checkpoint es limitada y experimental: cuenta con cero descargas y cero likes en el momento de la consulta, no declara licencia ni idiomas soportados, y parte de codigo upstream con licencia CC BY-NC-SA 4.0 (no comercial). Debe evaluarse como una variante de investigacion, no como un componente listo para produccion.
+Su relevancia radica en que ofrece una implementación práctica y abierta de un reranker context-aware con licencia no comercial, útil para experimentación académica en recuperación de información y para evaluar el paradigma EBCAR frente a rerankers cross-encoder convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EBCAR (reranker con atencion hibrida) sobre encoder Qwen3-Embedding-0.6B congelado |
-| Parametros totales | no disponible (el encoder base es de 0.6B; el total del checkpoint no se especifica) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | EBCAR (Embedding-Based Context-Aware Reranker) sobre encoder Qwen3-Embedding-0.6B con atención híbrida |
+| Parametros totales | 206.794.752 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (acepta hasta 100 pasajes por consulta según la model card) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el codigo upstream de EBCAR es CC BY-NC-SA 4.0) |
-| Formato de pesos | no disponible (repositorio con `requirements.txt` y modulo `reranker.py`) |
+| Licencia | cc-by-nc-sa-3.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina el encoder Qwen3-Embedding-0.6B, que se mantiene congelado, con la maquinaria de reranking de EBCAR, cuyo codigo de atencion hibrida procede de RBC Borealis (Royal Bank of Canada). El reranker puntua consulta y pasajes de forma conjunta, lo que permite capturar interacciones cruzadas entre la consulta y cada documento, a diferencia de un bi-encoder que puntua por separado. El limite operativo documentado es de hasta 100 pasajes por consulta, entregados en orden de recuperacion.
+El modelo se basa en la arquitectura EBCAR, que combina un encoder de embeddings con un mecanismo de atención híbrida (código procedente de RBC Borealis) para puntuar conjuntamente una consulta y hasta 100 pasajes candidatos. A diferencia de un cross-encoder clásico que evalúa pares (consulta, pasaje) de forma independiente, EBCAR procesa el conjunto completo de pasajes en una sola pasada, lo que permite capturar interacciones entre candidatos y mejorar la calibración de las puntuaciones. El encoder subyacente es Qwen3-Embedding-0.6B, que permanece congelado durante todo el entrenamiento.
 
-El entrenamiento se realizo en dos etapas segun el paper Lychee-Reranker: la etapa 1 consistio en ajuste fino sobre conjuntos de datos supervisados de alta calidad, y la etapa 2 (la que corresponde a este checkpoint) aplico destilacion de conocimiento con senales suaves de grano fino. Los datos empleados son los de KaLM reranker training data, con etiquetas duras y puntuaciones de relevancia del profesor. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El entrenamiento se realizó en dos etapas. La etapa 1 consistió en ajuste fino supervisado sobre conjuntos de datos de alta calidad. La etapa 2, que corresponde a este checkpoint, aplicó destilación de conocimiento con señales suaves afinadas, usando los datos de entrenamiento de reranking de KaLM-Embedding con etiquetas duras y puntuaciones de relevancia del profesor. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset más allá de la fuente KaLM.
 
 ## Capacidades
 
-- Reranking de pasajes: puntua conjuntamente una consulta y hasta 100 pasajes, devolviendo indices originales y puntuaciones crudas en orden descendente.
-- Integracion en pipelines de recuperacion: pensado para la segunda fase de un sistema retrieve-then-rerank.
-- Instrucciones por consulta: acepta un parametro `instruction` que guia el criterio de relevancia (por ejemplo, "Given a query, retrieve documents that answer the query").
-- Uso de encoder local o remoto: `encoder_name_or_path` admite tanto el identificador de Hugging Face como una copia local del mismo encoder.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, agentes, vision o audio: no disponibles; el pipeline declarado es exclusivamente text-ranking.
+- Reranking de pasajes: reordena hasta 100 pasajes por consulta, devolviendo índices originales y puntuaciones en orden descendente.
+- Puntuación conjunta context-aware: evalúa todos los candidatos de una consulta simultáneamente, capturando interacciones entre pasajes.
+- Instrucciones de tarea: acepta un parámetro `instruction` para guiar el tipo de relevancia (por ejemplo, recuperación de documentos que respondan a la consulta).
+- Integración en pipelines de recuperación: pensado para la segunda fase de un sistema retrieve-then-rerank.
+- Soporte de instrucciones en inglés en el ejemplo de uso; capacidades multilingües no confirmadas en la información disponible.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio; es un modelo exclusivamente de ranking.
 
 ## Casos de uso
 
-- RAG sobre documentacion tecnica: recuperar candidatos con un buscador vectorial y reordenarlos con este modelo para mejorar la precision de los pasajes que se inyectan en el prompt del LLM.
-- Busqueda semantica en bases de conocimiento internas: reordenar los 50-100 resultados iniciales de un indice para que el usuario vea primero los documentos mas relevantes.
-- Atencion al cliente con base de articulos: reordenar respuestas candidatas de una FAQ o centro de ayuda antes de mostrarlas o de pasarlas a un modelo generativo.
-- Filtrado de resultados en motores de busqueda de codigo o repositorios: puntuar fragmentos de codigo o documentacion recuperados y descartar los de baja relevancia.
-- Evaluacion de sistemas de recuperacion: usar las puntuaciones crudas como senal para medir la calidad de un pipeline de retrieval en experimentos de investigacion.
-- Prototipado academico de tecnicas de destilacion: servir como checkpoint de referencia de la etapa 2 del esquema Lychee-Reranker para comparar con la etapa 1.
-- Deduplicacion y priorizacion de evidencias en tareas de QA documental: ordenar pasajes solapados antes de la sintesis final.
+- Reranking en pipelines RAG: tras una recuperación inicial con un modelo bi-encoder, EBCAR reordena los 50-100 candidatos recuperados usando su puntuación conjunta, mejorando la precisión del contexto entregado al LLM generador.
+- Búsqueda documental empresarial: dado que puntúa conjuntamente los pasajes, puede desambiguar consultas donde varios documentos son individualmente relevantes pero solo uno responde realmente a la pregunta.
+- Evaluación académica de arquitecturas de reranking: sirve como referencia reproducible del paradigma EBCAR para comparar con cross-encoders tradicionales en experimentos de recuperación de información.
+- Filtrado de candidatos en sistemas de pregunta-respuesta: el parámetro `instruction` permite adaptar el criterio de relevancia a tareas de QA extractiva sobre un corpus previamente recuperado.
+- Prototipado de motores de búsqueda semántica: su tamaño contenido (0,8 GB) permite desplegarlo en entornos de desarrollo con recursos limitados para validar la mejora del reranking antes de invertir en modelos mayores.
+- Investigación en destilación de conocimiento: al ser un checkpoint de la etapa 2 con señales suaves, es útil para estudiar el efecto de la destilación con puntuaciones de profesor en tareas de ranking.
+- Deduplicación y ordenación de resultados en recomendadores de contenido: el ranking conjunto permite priorizar elementos diversos y relevantes dentro de un lote de candidatos.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el encoder base Qwen3-Embedding-0.6B en precision de 16 bits ocupa aproximadamente 1,2 GB de pesos; el consumo real del reranker depende del codigo EBCAR y del procesamiento conjunto de hasta 100 pasajes.
-- GPU recomendadas: no disponibles. Por el tamano del encoder, el modelo deberia caber en GPUs de consumo con suficiente VRAM para procesar lotes de pasajes, pero no hay datos publicados que lo confirmen.
-- Cabe en GPU de consumo: probable por el tamano del encoder base, sin confirmacion oficial.
-- Opciones de despliegue: el autor solo documenta el uso mediante el modulo `reranker.py` del repositorio y `pip install -r requirements.txt`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint pesa 0,8 GB en safetensors; en FP16 requiere aproximadamente 0,5 GB solo para pesos, más overhead de activaciones y del encoder congelado Qwen3-Embedding-0.6B (que debe cargarse aparte). Estimación práctica: 2-4 GB en FP16, 1-2 GB en cuantización de 8 bits (no se documentan cuantizaciones oficiales).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes. El modelo es pequeño y no requiere GPUs de datacenter.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas con 4 GB o más.
+- Opciones de despliegue: el repositorio incluye un script `reranker.py` con la clase `EBCARReranker` y un `requirements.txt`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo de ranking y no de generación.
+- Latencia y throughput: no disponibles en la información proporcionada. La puntuación conjunta de hasta 100 pasajes por consulta implica un coste mayor que un cross-encoder por pares, pero se desconoce la magnitud exacta.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EBCAR-Qwen3-Embedding-0.6B-KD | no disponible (encoder de 0.6B) | no disponible | Reranking | no disponible (upstream CC BY-NC-SA 4.0) | Hugging Face, 0 descargas |
-| Qwen3-Embedding-0.6B (encoder base) | 0.6B | no disponible en esta ficha | Embedding / recuperacion | no disponible en esta ficha | Hugging Face |
-| Lychee-Reranker (referencia del paper) | no disponible | no disponible | Reranking | no disponible | Paper arXiv:2606.22807 |
+| EBCAR-Qwen3-Embedding-0.6B-KD | 206,8 M | no disponible (100 pasajes/consulta) | Reranking context-aware | cc-by-nc-sa-3.0 | Hugging Face |
+| Qwen3-Embedding-0.6B (encoder base) | ~600 M | no disponible en la información | Embeddings / recuperación | no disponible en la información | Hugging Face |
+| Rerankers cross-encoder convencionales (p. ej. BGE-reranker) | variable | par consulta-pasaje | Reranking por pares | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La comparación cuantitativa de rendimiento no está disponible. La diferencia conceptual clave frente a cross-encoders convencionales es la puntuación conjunta del conjunto de candidatos, que EBCAR introduce y que los rerankers por pares no capturan.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada en el repositorio del modelo; el codigo upstream de EBCAR se distribuye bajo CC BY-NC-SA 4.0, lo que restringe el uso comercial y exige compartir bajo la misma licencia.
-- El modelo tiene cero descargas y cero likes, y fue creado y actualizado el mismo dia: no hay evidencia de validacion por parte de la comunidad.
-- No se declaran idiomas soportados; el comportamiento multilingue es desconocido.
-- No se publican benchmarks ni metricas de calidad; no hay forma de verificar su rendimiento frente a alternativas.
-- Limite operativo de 100 pasajes por consulta; superarlo no esta soportado segun la documentacion.
-- Al ser un checkpoint de destilacion sobre un encoder congelado, su calidad depende enteramente de las puntuaciones del profesor y de los datos KaLM, con el riesgo de heredar sesgos de ese corpus.
-- Riesgo de alucinacion no aplica en sentido generativo (no genera texto), pero si de puntuaciones mal calibradas en dominios alejados de los datos de entrenamiento.
-- No se especifican requisitos de hardware, formato de pesos ni opciones de cuantizacion, lo que complica su integracion en infraestructura existente.
-- Para produccion se recomienda evaluar contra un reranker establecido antes de adoptarlo.
+- Licencia cc-by-nc-sa-3.0: prohíbe el uso comercial y exige compartir bajo la misma licencia las obras derivadas; además, el código de atención híbrida procedente de RBC Borealis está bajo CC BY-NC-SA 4.0, lo que refuerza la restricción no comercial.
+- El encoder Qwen3-Embedding-0.6B debe descargarse por separado y no está incluido en el repositorio; su licencia es independiente y debe verificarse.
+- Solo se documenta uso en inglés en el ejemplo; el soporte multilingüe no está confirmado.
+- Es un modelo de ranking, no de generación: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de calibración deficiente en las puntuaciones de relevancia fuera de la distribución de entrenamiento.
+- Sin datos publicados de benchmarks, no es posible verificar su calidad frente a alternativas; se recomienda evaluar en el dominio objetivo antes de producción.
+- El límite de 100 pasajes por consulta restringe su uso en escenarios con pools de candidatos mayores.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de datos de KaLM-Embedding, podría heredar sesgos de ese corpus.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Yuki131/EBCAR-Qwen3-Embedding-0.6B-KD
 - Encoder base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
 - Dataset de entrenamiento: https://huggingface.co/datasets/KaLM-Embedding/KaLM-reranker-training-data
-- Paper Lychee-Reranker: https://arxiv.org/pdf/2606.22807
-- Codigo fuente EBCAR: https://github.com/BorealisAI/EBCAR/tree/0beec711900f42dee1b72d2a9367ac640ff3fa8c
-- Licencia del codigo upstream: incluida en el repositorio del modelo en `upstream_ebcar/LICENSE`
+- Paper Lychee-Reranker (arXiv): https://arxiv.org/pdf/2606.22807
+- Paper EBCAR (OpenReview, ICLR 2026): https://openreview.net/forum?id=OBMcxeSK5U
+- Código fuente EBCAR (BorealisAI): https://github.com/BorealisAI/EBCAR/tree/0beec711900f42dee1b72d2a9367ac640ff3fa8c

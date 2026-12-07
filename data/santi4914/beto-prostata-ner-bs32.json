@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Santi4914/beto-prostata-ner-bs32",
+  "slug": "santi4914-beto-prostata-ner-bs32",
+  "author": "Santi4914",
+  "url": "https://huggingface.co/Santi4914/beto-prostata-ner-bs32",
+  "created_at": "2026-12-07T13:09:26.000Z",
+  "updated_at": "2026-12-07T13:09:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109276437,
+  "parameters_human": "109.3M",
+  "storage_bytes": 437129092,
+  "storage_human": "437 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

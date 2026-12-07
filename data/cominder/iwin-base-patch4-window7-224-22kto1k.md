@@ -2,82 +2,97 @@
 
 ## Resumen
 
-El modelo `cominder/iwin-base-patch4-window7-224-22kto1k` es un transformer jerárquico de visión (vision transformer) desarrollado por el equipo de Cominder, presentado en el artículo "Iwin Transformer: Hierarchical Vision Transformer using Interleaved Windows" (arXiv:2507.18405). Se trata de una arquitectura novedosa que elimina los embeddings posicionales y combina atención de ventanas intercaladas (interleaved window attention) con convoluciones separables en profundidad, logrando intercambio de información global dentro de un único módulo, a diferencia de Swin Transformer que requiere dos bloques consecutivos para aproximar atención global.
+Iwin Transformer (base, patch 4, ventana 7, resolución 224) es un modelo de clasificación de imágenes desarrollado por el autor de Hugging Face `cominder` (Simin Huo y Ning Li según la cita del paper). Se trata de un transformer de visión jerárquico que prescinde de codificaciones posicionales explícitas, una elección de diseño poco habitual en la familia de vision transformers jerárquicos y que constituye la principal aportación técnica del trabajo. El checkpoint publicado está afinado sobre ImageNet-1K partiendo de un preentrenamiento en ImageNet-22K.
 
-El modelo está preentrenado en ImageNet-22k y fine-tuneado a ImageNet-1k a resolución 224×224, alcanzando un 87.4% de top-1 accuracy en ImageNet-1K. Su tamaño de repositorio es de 0.7 GB, lo que sugiere una arquitectura de escala base (similar a Swin-base). La licencia es MIT, permitiendo uso comercial sin restricciones. Es relevante porque propone una alternativa más eficiente a los transformers jerárquicos clásicos, con aplicaciones en clasificación de imágenes, segmentación semántica y reconocimiento de acciones en video.
+El modelo resuelve la tarea clásica de clasificación de imágenes en 1.000 clases y sirve como backbone visual para tareas posteriores (detección, segmentación, recuperación) mediante extracción de características. Con 91,2 millones de parámetros se sitúa en la misma liga que DeiT-Base o Swin-Base, y reporta un top-1 de 85,5 en ImageNet-1K, un valor competitivo para esa escala. Su relevancia actual radica en que explora la eliminación de las posiciones explícitas en arquitecturas jerárquicas, un punto históricamente problemático por la necesidad de interpolar posiciones al cambiar la resolución de entrada.
+
+La ficha se basa exclusivamente en la model card, los metadatos de Hugging Face y la referencia al paper; no se dispone de detalles de entrenamiento ni de resultados de benchmarks más allá del top-1 declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Iwin Transformer (vision transformer jerárquico sin embeddings posicionales, con atención de ventanas intercaladas y convolución separable en profundidad) |
-| Parametros totales | no disponible (estimación ~86M por analogía con Swin-base, pero no confirmado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no procesa texto; resolución de entrada 224×224) |
-| Tipos de cuantizacion | no disponible (solo se observan pesos en formato safetensors) |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Arquitectura | Iwin Transformer, vision transformer jerárquico sin codificación posicional explícita (patch 4, ventana 7) |
+| Parametros totales | 91.241.576 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada de imagen 224×224 píxeles |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización no documentada por el autor) |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (según tags del repositorio) |
+| Formato de pesos | safetensors |
+| Pipeline | image-classification |
+| Dataset de entrenamiento | ImageNet-22K (preentrenamiento) → ImageNet-1K (fine-tuning) |
+| Resolución de entrada | 224×224 |
+| Tamaño del repo | 0,7 GB |
+| Requiere código remoto | Sí (`trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-Iwin Transformer introduce una arquitectura jerárquica de visión sin embeddings posicionales. El núcleo es un módulo que combina atención de ventanas intercaladas (interleaved window attention) con convoluciones separables en profundidad: la atención conecta tokens distantes, mientras que la convolución conecta tokens vecinos, permitiendo intercambio de información global en un solo paso. Esto supera la limitación de Swin Transformer, que necesita dos bloques consecutivos (uno con ventanas desplazadas y otro con ventanas regulares) para lograr una aproximación de atención global.
+Iwin Transformer es un vision transformer jerárquico que genera mapas de características multiescala, al estilo de Swin, pero sustituye el mecanismo de atención por ventanas desplazadas y las codificaciones posicionales por un esquema de ventanas intercaladas que aporta información de localización implícita. La ausencia de codificaciones posicionales explícitas evita la interpolación de posiciones cuando cambia la resolución de entrada, una de las fuentes habituales de degradación en modelos jerárquicos. La configuración publicada usa parches de 4×4 y ventanas de 7×7 sobre entradas de 224×224, con 91,2 millones de parámetros.
 
-El modelo se preentrena en ImageNet-22k y se fine-tunea a ImageNet-1k a resolución 224×224. El artículo reporta 87.4% de top-1 accuracy en ImageNet-1K. No se especifican detalles sobre el número de tokens de entrenamiento, composición exacta del dataset ni uso de técnicas como RLHF o DPO (no aplicables a visión). El código y los modelos están disponibles en el repositorio de GitHub del autor.
+El entrenamiento sigue el régimen estándar de la literatura: preentrenamiento en ImageNet-22K y posterior fine-tuning en ImageNet-1K a 224×224. La model card no detalla el número de tokens vistos, la composición exacta del dataset, el uso de aumentación, regularización, destilación ni técnicas de alineación como RLHF (no aplicables en clasificación de imágenes). Tampoco se documentan innovaciones de inferencia como decodificación especulativa, atención lineal o fusión de parches más allá de lo implícito en el diseño de ventanas intercaladas descrito en el paper.
 
 ## Capacidades
 
-- Clasificación de imágenes: el modelo está diseñado para clasificación de imágenes de alta precisión, con 87.4% top-1 en ImageNet-1K.
-- Segmentación semántica: según el artículo, el modelo muestra competitividad en tareas de segmentación semántica, aunque no se proporcionan métricas específicas en la información disponible.
-- Reconocimiento de acciones en video: el artículo menciona validación en esta tarea, pero sin cifras concretas.
-- Fine-tuning directo de baja a alta resolución: la arquitectura permite ajustar el modelo a diferentes resoluciones sin necesidad de reentrenar desde cero, gracias a la ausencia de embeddings posicionales.
-- Reemplazo de módulos de atención: el componente central de Iwin puede usarse como módulo independiente para sustituir la auto-atención en generación de imágenes condicionada por clase, según el artículo.
-- No soporta procesamiento de texto, tool calling ni agentes: es un modelo puramente visual.
+- Clasificación de imágenes en 1.000 clases de ImageNet-1K mediante la cabeza de clasificación incluida.
+- Extracción de características visuales jerárquicas multiescala, aprovechables como backbone en tareas densas (detección, segmentación) y en recuperación de imágenes.
+- Procesamiento de entradas de 224×224 con parches de 4×4 y ventanas de 7×7.
+- Funcionamiento sin codificaciones posicionales explícitas, lo que facilita el cambio de resolución de entrada sin interpolación de posiciones.
+- Integración con la API de Transformers mediante `AutoImageProcessor` y `AutoModelForImageClassification` con `trust_remote_code=True`.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes ni generación de texto.
+- No dispone de capacidades multilingües, de audio ni de modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Clasificación de imágenes en producción: el modelo puede integrarse en pipelines de visión por computador para clasificar imágenes en categorías predefinidas, por ejemplo en sistemas de moderación de contenido o etiquetado automático de fotos. Su precisión de 87.4% en ImageNet-1K lo hace adecuado para tareas de clasificación general.
-- Segmentación semántica en imágenes médicas: aunque no se dan métricas, la arquitectura jerárquica con atención global es adecuada para segmentar estructuras en imágenes médicas (p. ej., órganos en tomografías), donde se requiere capturar tanto detalles locales como contexto global.
-- Reconocimiento de acciones en video: el modelo puede adaptarse para clasificar acciones humanas en secuencias de video, aprovechando su capacidad de intercambio global de información en un solo módulo.
-- Generación de imágenes condicionada por clase: el módulo de atención intercalada puede reemplazar la auto-atención en modelos generativos (p. ej., GANs o diffusion models) para mejorar la coherencia global, como se valida en el artículo.
-- Fine-tuning a resoluciones superiores: gracias a la ausencia de embeddings posicionales, el modelo puede ajustarse a resoluciones más altas (p. ej., 384×384) para tareas que requieren mayor detalle, como detección de objetos pequeños.
-- Investigación en arquitecturas de visión: el modelo sirve como base para estudiar alternativas a los transformers jerárquicos clásicos, especialmente en eficiencia de atención y escalado a resoluciones variables.
+- Moderación de contenido visual: clasificar imágenes subidas por usuarios en categorías amplias para filtrar contenido no deseado; el modelo ofrece una cabeza de 1.000 clases y una latencia baja al tener 91 M de parámetros.
+- Etiquetado automático de catálogos de producto: usar las predicciones de ImageNet-1K como señal inicial para asignar categorías a fotografías de e-commerce y reducir la anotación manual.
+- Backbone para segmentación semántica: extraer los mapas de características jerárquicos y acoplar una cabeza de segmentación (por ejemplo, un decodificador ligero) para tareas de segmentación en imágenes médicas o de satélite.
+- Recuperación de imágenes por contenido: emplear los embeddings de la penúltima capa como descriptor visual en un sistema de búsqueda por similitud sobre una base de imágenes.
+- Control de calidad en líneas de producción: clasificar imágenes de inspección industrial para detectar piezas defectuosas, entrenando una cabeza nueva sobre las características extraídas.
+- Investigación en arquitecturas de visión: servir como punto de comparación reproducible para estudiar el efecto de eliminar codificaciones posicionales en transformers jerárquicos, dado que el código de entrenamiento y evaluación es público.
+- Preentrenamiento inicial para dominios específicos: partir de estos pesos y hacer fine-tuning en un dataset reducido de un dominio concreto (por ejemplo, imágenes aéreas o histopatología) cuando no se dispone de datos suficientes para entrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible más allá del 87.4% top-1 accuracy en ImageNet-1K mencionado en el artículo. No hay datos comparativos con otros modelos en la documentación proporcionada.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| ImageNet-1K top-1 | 85,5 | Dato declarado en la model card; fine-tuning desde ImageNet-22K a 224×224 |
+
+No se han publicado en la información disponible resultados de otros benchmarks (ImageNet-1K top-5, transferencia a detección o segmentación, robustez ante corrupción, etc.) ni comparaciones numéricas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. Dado el tamaño del repositorio (0.7 GB) y la analogía con Swin-base (~86M parámetros), se estima que la inferencia en FP32 requiere aproximadamente 350-400 MB de VRAM, y en FP16 unos 175-200 MB. Estas cifras son orientativas y no confirmadas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM debería ser suficiente para inferencia en lote pequeño. Para fine-tuning, se recomienda una GPU con 8-12 GB (p. ej., RTX 3070/3080, A10).
-- Compatibilidad con GPU de consumo: sí, cabe en GPUs de consumo como RTX 3060, RTX 4060, etc., para inferencia.
-- Opciones de despliegue: al ser un modelo de visión con pesos en safetensors, puede desplegarse con Hugging Face Transformers (si se implementa la arquitectura), PyTorch, o mediante frameworks de inferencia como ONNX Runtime. No se menciona soporte para vLLM, llama.cpp u Ollama (orientados a modelos de lenguaje).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB solo para pesos (91,2 M de parámetros × 4 bytes), más activaciones; en la práctica cabe holgadamente en cualquier GPU con 4 GB o más.
+- VRAM estimada en fp16/bf16: alrededor de 0,2 GB para pesos, con margen amplio para lotes grandes.
+- GPU recomendadas: cualquier GPU moderna es suficiente; para alto throughput, A100, H100, L40S o RTX 4090. Para inferencia en CPU, el modelo es viable con lotes pequeños.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y prácticamente cualquier GPU con 4 GB o más; también en iGPU con suficiente memoria compartida para lotes de 1.
+- Opciones de despliegue: Transformers con `trust_remote_code=True`; exportación a ONNX o TorchScript para servir con ONNX Runtime o Triton; TensorRT para maximizar throughput. No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada. Como referencia orientativa por tamaño, un modelo de 91 M de parámetros en una RTX 4090 procesa lotes de decenas de imágenes por segundo, pero no se confirma con datos del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Resolución | Top-1 ImageNet-1K | Licencia |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Iwin-base (este modelo) | Transformer jerárquico sin pos-embeddings, atención intercalada | ~86M (estimado) | 224×224 | 87.4% | MIT |
-| Swin-base (microsoft/swin-base-patch4-window7-224) | Transformer jerárquico con ventanas desplazadas | 88M | 224×224 | 83.5% (aprox., según paper original) | MIT |
-| ViT-base (google/vit-base-patch16-224) | Transformer estándar con pos-embeddings | 86M | 224×224 | 84.2% (aprox., según paper original) | Apache 2.0 |
+| Iwin Transformer base (este) | 91,2 M | Imagen 224×224 | ImageNet-1K top-1: 85,5 | MIT | Hugging Face, requiere `trust_remote_code` |
+| DeiT-Base (referencia de la literatura) | ~86 M | Imagen 224×224 | No disponible en esta ficha | No disponible | Amplia, en Transformers core |
+| Swin-Base (referencia de la literatura) | ~88 M | Imagen 224×224 | No disponible en esta ficha | No disponible | Amplia, en Transformers core |
 
-Nota: los datos de Swin y ViT son aproximados y provienen de la literatura pública; no se dispone de comparativas oficiales en la información del modelo.
+No se dispone de resultados de benchmarks de los modelos alternativos en la información proporcionada, por lo que la comparación numérica de rendimiento no puede establecerse con rigor. La comparación se limita a escala de parámetros, resolución de entrada y condiciones de licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos específicos, pero al entrenarse en ImageNet, el modelo puede heredar sesgos de ese dataset (p. ej., distribución de clases desequilibrada, sesgos geográficos o culturales en las imágenes).
-- Riesgo de alucinación: no aplica directamente, pero en tareas de clasificación puede producir predicciones incorrectas con alta confianza, especialmente en clases poco representadas.
-- Limitaciones de contexto: al ser un modelo de visión, no procesa texto ni mantiene contexto conversacional. Su resolución de entrada es fija (224×224), aunque puede fine-tunearse a otras resoluciones.
-- Restricciones de licencia: licencia MIT, permite uso comercial sin restricciones, pero se recomienda citar el artículo original en publicaciones.
-- Caveat para producción: no se proporcionan detalles sobre la implementación de referencia en Hugging Face (no hay código de arquitectura en el repositorio del modelo, solo los pesos). Para usarlo en producción, es necesario implementar la arquitectura desde el código del GitHub del autor o esperar a que se publique una integración oficial en Transformers.
-- El modelo no está diseñado para tareas de lenguaje natural ni para agentes.
+- El modelo solo realiza clasificación en las 1.000 clases de ImageNet-1K; fuera de ese vocabulario sus predicciones no son directamente utilizables sin reentrenar la cabeza.
+- Riesgo de sesgo heredado de ImageNet: las clases y su distribución reflejan los sesgos del dataset original, con posibles disparidades de precisión entre categorías y grupos demográficos representados.
+- Riesgo de alucinación en sentido estricto no aplicable (no genera texto), pero sí de predicciones erróneas con alta confianza en imágenes fuera de distribución o con clases ambiguas.
+- Requiere `trust_remote_code=True`: la arquitectura no está en el núcleo de Transformers, lo que implica ejecutar código del repositorio y añade un riesgo de seguridad y de mantenimiento en producción.
+- No se documentan limitaciones de idioma porque el modelo no procesa texto; la resolución de entrada está fijada en 224×224 y no se han publicado resultados a otras resoluciones.
+- Licencia MIT: permite uso comercial y modificación con atribución, sin restricciones adicionales documentadas; conviene conservar el aviso de copyright.
+- Sin métricas de robustez, calibración ni rendimiento en dominios distintos de ImageNet: antes de usarlo en producción conviene evaluarlo en el dominio objetivo.
+- El número de descargas (33) y de likes (0) indica una adopción muy baja, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cominder/iwin-base-patch4-window7-224-22kto1k
-- Paper (arXiv): https://arxiv.org/abs/2507.18405
-- Repositorio GitHub: https://github.com/Cominder/Iwin-Transformer
-- Peso del modelo en el repo de GitHub: https://huggingface.co/cominder/Iwin-Transformer/blob/main/iwin_base_patch4_window7_224.pth
-- Modelo de referencia Swin-base (para comparación): https://huggingface.co/microsoft/swin-base-patch4-window7-224
+- Colección de checkpoints Iwin Transformer: https://huggingface.co/collections/cominder/iwin-transformer
+- Paper (arXiv:2507.18405): https://arxiv.org/abs/2507.18405
+- Código de entrenamiento y evaluación: https://github.com/Cominder/Iwin-Transformer

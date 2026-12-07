@@ -2,80 +2,99 @@
 
 ## Resumen
 
-Lyric-voice-v1-te es un modelo de síntesis de voz (text-to-speech) especializado en telugu, desarrollado por 10X-Technologies como un ajuste fino del modelo base kyutai/pocket-tts. Con 336 millones de parámetros, está diseñado para inferencia en dispositivo (on-device), lo que lo hace adecuado para aplicaciones donde la latencia baja y la privacidad son críticas, como asistentes de voz locales o sistemas embebidos. El modelo se distribuye bajo la licencia comunitaria Lyric y requiere aceptar condiciones de acceso en Hugging Face.
+Lyric Voice — Telugu es un modelo de texto a voz (TTS) monolingüe desarrollado por 10X-Technologies, un equipo de dos personas, y publicado bajo la licencia comunitaria Lyric Community License. El modelo convierte texto en telugu en audio de 24 kHz con una única voz predefinida llamada "Ahana", y está diseñado explícitamente para inferencia en dispositivo (on-device), incluyendo CPU sin GPU dedicada. Se trata de la versión V1 de la familia Lyric Voice, que incluye variantes para hindi, tamil, malayalam y kannada, además de una versión compacta denominada Lyric Lite.
 
-El modelo aborda la necesidad de voces de alta calidad en telugu sin depender de servicios en la nube, algo relevante para aplicaciones de atención al cliente, accesibilidad y contenido localizado en el mercado telugu. Al estar basado en pocket-tts, hereda una arquitectura compacta orientada a eficiencia, aunque no se dispone de detalles técnicos específicos sobre el entrenamiento o la composición del dataset en la información proporcionada.
+Técnicamente, el modelo parte de la arquitectura Kyutai Pocket TTS: un transformer causal que genera audio fotograma a fotograma (frames de 80 ms) mediante una cabeza de muestreo por flujo (flow sampling head) y el códec de audio Mimi. Cuenta con 336,1 millones de parámetros en total, de los cuales 316,0 millones corresponden al backbone entrenado y 20,1 millones al códec Mimi. El repositorio ocupa 1,3 GB en formato safetensors.
 
-Su relevancia actual radica en la escasez de modelos TTS open source de calidad para idiomas regionales de la India y en la tendencia hacia modelos pequeños que pueden ejecutarse en hardware de consumo. Sin embargo, la información pública disponible es limitada y no se han publicado benchmarks ni especificaciones detalladas más allá de los metadatos de Hugging Face.
+Su relevancia actual radica en la combinación de tamaño reducido, licencia permisiva para uso comunitario y entrenamiento sobre más de 5.000 horas de voz en el conjunto de idiomas Lyric Voice, con revisión humana de calidad. Para desarrolladores que necesitan sintetizar telugu en aplicaciones móviles o entornos sin GPU, ofrece una alternativa ligera frente a modelos TTS multilingües de mayor tamaño.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (basado en kyutai/pocket-tts) |
-| Parámetros totales | 336.068.290 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Kyutai Pocket TTS: transformer causal con cabeza de muestreo por flujo y codec Mimi; 24 capas, anchura 1024 |
+| Parametros totales | 336.068.290 (316,0 M entrenados + 20,1 M del codec Mimi) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | telugu (te) |
-| Licencia | lyric-community-license (otra, con acceso restringido) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no documenta variantes GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | telugu (te) unicamente |
+| Licencia | Lyric Community License (licencia personalizada, categoría "other") |
 | Formato de pesos | safetensors |
+| Frecuencia de salida | 24 kHz |
+| Voces | una sola voz ("Ahana") |
+| Tamano del repositorio | 1,3 GB |
+| Modelo base | kyutai/pocket-tts |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Se sabe que es un ajuste fino (fine-tune) del modelo kyutai/pocket-tts, un modelo TTS compacto desarrollado por Kyutai. El número de parámetros (336 millones) sugiere una arquitectura de tamaño medio, probablemente basada en transformer o en un diseño híbrido optimizado para generación de audio, pero no se confirma en la información disponible.
+El modelo sigue la arquitectura de Kyutai Pocket TTS: un transformer causal de 24 capas y anchura 1024 que genera la señal de audio de forma autorregresiva en fotogramas de 80 ms. La salida del backbone pasa por una cabeza de muestreo por flujo que produce las unidades acústicas, que después son decodificadas por el codec neuronal Mimi (20,1 M de parámetros) para obtener audio PCM a 24 kHz. Este diseño por fotogramas permite streaming incremental y mantiene el coste computacional bajo, lo que habilita la inferencia en CPU.
 
-Tampoco se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La única información contextual es que el modelo está especializado en telugu y orientado a inferencia en dispositivo, lo que implica un entrenamiento optimizado para eficiencia. No se dispone de detalles sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+El autor indica que el entrenamiento se realizó sobre más de 5.000 horas de datos de habla repartidos entre los idiomas de la familia Lyric Voice, con una fase de revisión por oyentes humanos para control de calidad. No se especifica en la información disponible el número exacto de tokens de audio, la composición detallada del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal más allá de lo que implica la propia arquitectura Pocket TTS.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en telugu con calidad de voz natural.
-- Inferencia en dispositivo (on-device), adecuada para entornos con recursos limitados.
-- Generación de audio a partir de texto con un modelo compacto de 336M de parámetros.
-- No se dispone de información sobre soporte de tool calling, function calling o agentes.
-- No se dispone de información sobre capacidades multilingües más allá del telugu.
-- No se dispone de información sobre modos especiales (thinking mode, visión, audio de entrada, etc.).
+- Síntesis de voz en telugu a partir de texto escrito en escritura telugu, con salida de audio a 24 kHz.
+- Generación de habla en streaming por fotogramas de 80 ms, adecuada para reproducción progresiva.
+- Lectura de frases cortas (reacciones), discurso cotidiano con préstamos del inglés escritos en escritura telugu y narración de formato largo (se muestran ejemplos de hasta 45 segundos).
+- Inferencia en CPU sin GPU, con carga de aproximadamente 1,3 GB de pesos.
+- Soporte de palabras inglesas únicamente cuando se transcriben en escritura telugu; el texto en alfabeto latino no está soportado.
+- No soporta clonación de voz: el modelo ignora indicaciones de otros hablantes y utiliza siempre la voz Ahana.
+- No dispone de tool calling, function calling, razonamiento multi-paso ni capacidades de agente; es un modelo puramente TTS.
+- No soporta visión, audio de entrada ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistentes de voz locales en telugu: el modelo puede ejecutarse en dispositivo para convertir texto en voz en aplicaciones de asistencia personal, sin necesidad de conexión a la nube, gracias a su tamaño compacto de 336M de parámetros.
-- Atención al cliente automatizada en telugu: integrado en sistemas IVR o chatbots, puede generar respuestas de voz naturales para usuarios telugu, mejorando la accesibilidad en regiones con conectividad limitada.
-- Accesibilidad para personas con discapacidad visual: permite la lectura en voz alta de contenido digital en telugu directamente en el dispositivo, preservando la privacidad de los datos del usuario.
-- Contenido educativo y audiolibros: generación de narraciones en telugu para materiales educativos o libros, con la ventaja de poder procesarse localmente sin costes de API.
-- Sistemas de navegación y automoción: integración en vehículos para instrucciones de voz en telugu, donde la latencia baja y la independencia de la red son críticas.
-- Aplicaciones de traducción y localización: combinado con un modelo de traducción, puede generar audio en telugu a partir de texto traducido, facilitando la localización de contenido para el mercado telugu.
+- Lectura de noticias y artículos en telugu: el modelo convierte titulares y párrafos en audio de 24 kHz para portales informativos o aplicaciones de accesibilidad, con la ventaja de ejecutarse en el propio dispositivo del usuario.
+- Asistentes de voz para dispositivos de bajo coste: al funcionar en CPU y ocupar 1,3 GB, puede integrarse en televisiones inteligentes, altavoces o terminales Android sin GPU dedicada para responder en telugu.
+- Accesibilidad para personas con discapacidad visual: lectura de pantallas, mensajes y documentos en telugu con una voz natural revisada por oyentes humanos, sin depender de servicios en la nube.
+- Audiolibros y narración de formato largo: los ejemplos del autor incluyen pasajes de 45 segundos, por lo que es apto para narrar cuentos y textos extensos divididos en frases con comas para evitar pérdidas de palabras.
+- Aprendizaje de idiomas: generación de pronunciación de referencia en telugu para aplicaciones educativas, con la limitación de una única voz y estilo de lectura.
+- Contenido para redes sociales y vídeos: doblaje o locución de guiones cortos en telugu generados localmente, útil para creadores que necesitan voz sin conexión.
+- Sistemas de megafonía y avisos automatizados: anuncios en estaciones, comercios o edificios que requieran síntesis en telugu con latencia baja y sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta comparaciones cualitativas con Lyric Lite (modelo casi 3 veces más pequeño, 418 MB, que según el autor iguala o supera la precisión de Lyric Voice y corre 3,2 veces más rápido que tiempo real en un smartphone Android económico). No se ofrecen cifras de MOS, WER, latencia ni throughput para Lyric Voice.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con 336M de parámetros, en cuantización de 16 bits requeriría aproximadamente 0,7 GB de VRAM solo para los pesos, pero no se confirma en la información.
-- GPU recomendadas: no disponible. Por su tamaño, es probable que funcione en GPUs de consumo como RTX 3060 o superiores, pero no se especifica.
-- ¿Cabe en consumer GPU? No disponible. El tamaño del repositorio (1,3 GB) sugiere que los pesos en safetensors ocupan ese espacio, lo que podría caber en GPUs con 4 GB o más, pero no se confirma.
-- Opciones de despliegue: no disponible. No se mencionan vLLM, llama.cpp, Ollama, TGI ni otras herramientas.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no aplica para inferencia en CPU; en GPU, los 1,3 GB de pesos en safetensors requerirían aproximadamente 2-3 GB de VRAM en precisión nativa, aunque el autor no documenta requisitos de GPU.
+- GPU recomendadas: no disponibles; el modelo está diseñado para ejecutarse en CPU.
+- Cabe en GPU de consumo: sí, cualquier GPU con 4 GB o más de VRAM podría alojar los pesos, aunque no es el escenario previsto por el autor.
+- Opciones de despliegue: script `inference.py` incluido en el repositorio, que depende de la librería Pocket TTS instalada desde GitHub; requiere Python 3.10 o superior y `git`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles para Lyric Voice; el autor solo indica que Lyric Lite corre 3,2 veces más rápido que tiempo real en un smartphone Android económico, sin dar cifras para este modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base kyutai/pocket-tts podría ser una referencia, pero no se han publicado datos comparativos de rendimiento, contexto o licencia en la información disponible.
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Lyric Voice — Telugu | 336,1 M | telugu | no disponible | Lyric Community License | Voz unica, on-device, 24 kHz |
+| Lyric Lite — Telugu | no disponible (418 MB) | telugu | no disponible | no disponible | Casi 3x mas pequeno; segun el autor iguala o supera a Lyric Voice y corre 3,2x mas rapido que tiempo real en smartphone |
+| Lyric Voice — Hindi / Tamil / Malayalam / Kannada | no disponible | hindi, tamil, malayalam, kannada | no disponible | Lyric Community License | Misma familia, un modelo por idioma |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Lyric-voice-v1-te | 336M | no disponible | lyric-community-license | Acceso restringido (gated) |
-| kyutai/pocket-tts (base) | no disponible | no disponible | no disponible | no disponible |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se dispone de información sobre sesgos en el modelo. Al estar entrenado únicamente en telugu, puede presentar limitaciones en la representación de variantes dialectales o acentos regionales.
-- Riesgo de alucinación: no se dispone de información específica, pero como modelo TTS, el riesgo se manifiesta en posible pronunciación incorrecta o entonación antinatural en textos complejos.
-- Limitaciones de contexto o idioma: el modelo solo soporta telugu (te), según los metadatos. No se ha especificado la longitud máxima de texto de entrada.
-- Restricciones de licencia: la licencia lyric-community-license es de tipo "other" y el acceso es restringido (gated), requiriendo aceptar condiciones en Hugging Face. No se detallan los términos exactos para uso comercial, por lo que se recomienda revisar la licencia antes de usarlo en producción.
-- Caveats para producción: la falta de documentación técnica sobre arquitectura, cuantización y rendimiento dificulta la evaluación para despliegues críticos. El modelo tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
+- Una sola voz: no se soporta clonación ni selección de hablante; el modelo ignora otras indicaciones de voz.
+- No admite números en dígitos ni inglés en alfabeto latino; el texto debe escribirse en escritura telugu y los números como palabras.
+- Las frases muy largas sin comas pueden perder palabras; se recomienda dividirlas en pausas naturales.
+- Puede producir ocasionalmente un primer sonido suave, una palabra mal pronunciada o una palabra repetida en pasajes largos.
+- La prosodia es de estilo lectura en voz alta, no conversacional.
+- Riesgo de alucinación acústica: al ser un modelo generativo de audio, puede introducir artefactos o variaciones no presentes en el texto.
+- Sesgos: no se documentan sesgos específicos, pero al entrenarse sobre más de 5.000 horas de habla de la familia Lyric Voice, la voz Ahana refleja las características del corpus; no hay información sobre diversidad de acentos o registros.
+- Licencia: Lyric Community License es una licencia personalizada; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial, ya que las condiciones de explotación comercial no están detalladas en la información disponible.
+- Modelo monolingüe: no cubre code-switching real (solo palabras inglesas transcritas en telugu) ni otros idiomas.
+- Para producción en servidores con GPU no hay guías oficiales de despliegue ni métricas de latencia publicadas.
 
 ## Enlaces
 
-- [Hugging Face - 10X-Technologies/lyric-voice-v1-te](https://huggingface.co/10X-Technologies/lyric-voice-v1-te)
-- [Lyric - About](https://www.lyricvoices.ai/about)
+- Modelo en Hugging Face: https://huggingface.co/10X-Technologies/lyric-voice-v1-te
+- Modelo base: https://huggingface.co/kyutai/pocket-tts
+- Lyric Lite — Telugu: https://huggingface.co/10X-Technologies/lyric-lite-tts-te
+- Lyric Voice — Hindi: https://huggingface.co/10X-Technologies/lyric-voice-tts-hi
+- Lyric Voice — Tamil: https://huggingface.co/10X-Technologies/lyric-voice-tts-ta
+- Lyric Voice — Malayalam: https://huggingface.co/10X-Technologies/lyric-voice-tts-ml
+- Lyric Voice — Kannada: https://huggingface.co/10X-Technologies/lyric-voice-tts-kn
+- Muestras de audio: https://huggingface.co/datasets/10X-Technologies/lyric-voice-samples
+- Banner del proyecto: https://huggingface.co/datasets/10X-Technologies/lyric-voice-samples/resolve/main/lyric-banner.jpg

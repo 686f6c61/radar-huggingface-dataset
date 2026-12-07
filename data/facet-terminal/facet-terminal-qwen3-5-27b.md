@@ -2,98 +2,97 @@
 
 ## Resumen
 
-FACET-Terminal-Qwen3.5-27B es un modelo de lenguaje fine-tuneado a partir de Qwen/Qwen3.5-27B, desarrollado por el equipo FACET-Terminal. El objetivo es mejorar la capacidad del modelo para operar como agente de terminal, es decir, resolver tareas ejecutables mediante razonamiento, uso de herramientas de línea de comandos, inspección del entorno y corrección iterativa. El fine-tuning se realiza sobre trayectorias completas y verificadas por ejecución real, generadas por el framework FACET (Fine-grained Agentic Construction of Executable Tasks), que garantiza que cada tarea de entrenamiento tenga un estado inicial y final consistente y comprobable.
+FACET-Terminal-Qwen3.5-27B es un ajuste fino supervisado del modelo Qwen/Qwen3.5-27B, desarrollado por FACET-Terminal, orientado a razonamiento como agente de terminal y a la resolución de tareas ejecutables en línea de comandos. El modelo parte de la arquitectura y los pesos de Qwen3.5-27B y se especializa mediante entrenamiento con trayectorias verificadas de agentes que operan sobre entornos reales, inspeccionando el sistema, ejecutando comandos, corrigiendo errores de forma iterativa y completando tareas cuyo resultado se puede validar por ejecución.
 
-El modelo está pensado para aplicaciones de agente de terminal en ámbitos como desarrollo de software, ingeniería de sistemas, automatización de operaciones y razonamiento de largo horizonte. Con 27 mil millones de parámetros (según el nombre), ofrece un equilibrio entre capacidad y coste de despliegue, y según los resultados publicados mejora notablemente la puntuación en Terminal-Bench 2.1 respecto al modelo base, acercándose a modelos mucho más grandes. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+El marco FACET (Fine-grained Agentic Construction of Executable Tasks) genera tareas de terminal preservando la intención de la fuente y manteniendo un estado ejecutable compartido. El pipeline parte de 71.341 skills de origen, construye 7.852 semillas de escenario-skill y produce 6.078 tareas que superan la validación de ejecución; de las rollouts exitosas se seleccionan 1.2K trayectorias completas para el ajuste fino supervisado. El resultado es un modelo que hereda las capacidades multimodales y de razonamiento del base (pipeline image-text-to-text) y las orienta hacia flujos de trabajo agénticos de terminal.
 
-## Especificaciones tecnicas
+Es relevante porque demuestra que un ajuste fino de 1.2K trayectorias verificadas sobre un modelo de 27B puede mejorar de forma medible el rendimiento en Terminal-Bench 2.1 (47,57 frente a 40,82 del base, +6,75 puntos) y situarse a solo 1,49 puntos de Qwen3.5-397B-A17B, un modelo mucho mayor. Se distribuye con licencia Apache 2.0, lo que facilita su uso comercial e integración en pipelines de agentes.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de Qwen3.5-27B; detalles exactos no disponibles) |
-| Parametros totales | 27B (según nombre del modelo; no confirmado oficialmente en la documentación) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen3.5; detalles internos no disponibles |
+| Parámetros totales | 27B (según nombre del modelo y modelo base); el campo safetensors del repo indica 3.054.832, dato inconsistente con el tamaño del repo (54,7 GB) y probablemente erróneo |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del base Qwen3.5-27B; consultar su model card) |
+| Tipos de cuantización | no disponible (al ser un fine-tune de pesos safetensors, admite las cuantizaciones habituales del ecosistema, pero no se documentan en la ficha) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (según tags de Hugging Face) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.5-27B, un transformer denso de 27 mil millones de parámetros, aunque la documentación proporcionada no especifica detalles adicionales como el número de capas, la dimensión oculta o el mecanismo de atención. El pipeline declarado en Hugging Face es `image-text-to-text`, lo que sugiere que el modelo base podría tener capacidades multimodales, pero la model card de FACET no menciona ninguna capacidad de visión ni de procesamiento de imágenes, por lo que no se puede confirmar su uso en este fine-tune.
+El modelo es un fine-tune supervisado (SFT) de Qwen3.5-27B, por lo que conserva la arquitectura del base: un transformer multimodal con pipeline image-text-to-text, capaz de procesar entradas de imagen y texto. No se documentan en la información disponible cambios estructurales, mecanismos de atención alternativos ni innovaciones de decodificación específicas introducidas por el ajuste; el trabajo se centra en el corpus de entrenamiento y en el procedimiento de síntesis de tareas.
 
-El entrenamiento de FACET-Terminal-Qwen3.5-27B se basa en el framework FACET, que construye tareas de terminal de forma que se preserve la intención de la fuente y se mantenga un estado ejecutable compartido. El proceso comienza con 71.341 skills de origen, de los cuales se construyen 7.852 semillas de escenarios y finalmente 6.078 tareas que pasan una validación de ejecución. De los rollouts exitosos de agentes, se seleccionan 1.200 trayectorias completas para el fine-tuning supervisado. Estas trayectorias incluyen el proceso completo de interacción: razonamiento, uso de herramientas de línea de comandos, inspección del entorno, corrección iterativa y finalización de la tarea. El entrenamiento se realiza mediante supervisión directa sobre estas trayectorias verificadas, sin mención explícita de técnicas como RLHF o DPO.
+El entrenamiento utiliza 1.2K trayectorias completas y exitosas generadas por el framework FACET sobre tareas de terminal validadas por ejecución. Cada trayectoria incluye razonamiento, uso de herramientas de línea de comandos, inspección del entorno, corrección iterativa y finalización de la tarea. El pipeline de FACET construye primero el entorno y lo valida, y después genera la instrucción, la solución de referencia y el verificador contra ese mismo estado inicial; cuando una ejecución falla, se repara el componente afectado en lugar de regenerar la tarea completa. No se indica en la información disponible si se aplicaron etapas de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Razonamiento y ejecución de tareas de terminal: el modelo está entrenado para planificar y ejecutar comandos de shell, interpretar salidas y corregir errores de forma iterativa.
-- Uso de herramientas de línea de comandos: puede invocar utilidades del sistema, gestores de paquetes, compiladores, intérpretes y otras herramientas típicas en entornos Unix/Linux.
-- Inspección de entorno: es capaz de explorar el sistema de archivos, variables de entorno, procesos y otros aspectos del estado del sistema para tomar decisiones.
-- Corrección iterativa: tras un fallo de ejecución, el modelo puede analizar el error y modificar su enfoque o comando.
-- Razonamiento de largo horizonte: las trayectorias de entrenamiento implican múltiples pasos y dependencias, lo que favorece tareas complejas y multi-etapa.
-- Generación de código y scripting: aunque no se detalla específicamente, las tareas de terminal suelen implicar escritura de scripts y programas.
-- Capacidades multilingües: no disponibles en la documentación; se heredan del modelo base Qwen3.5-27B, pero no se confirman.
-- Soporte de tool calling y agentes: implícito en el diseño, ya que el modelo actúa como agente que llama a herramientas de terminal, aunque no se especifica una interfaz formal de function calling.
+- Razonamiento agéntico de terminal: planificación y ejecución de tareas de línea de comandos con inspección del entorno y corrección iterativa de errores.
+- Uso de herramientas y function calling: interacción con herramientas de shell y utilidades del sistema dentro de un scaffold de agente (evaluado con Terminus-2).
+- Razonamiento multi-paso de horizonte largo: resolución de tareas que requieren varios comandos encadenados y verificación de resultados.
+- Codificación y ingeniería de software: edición de ficheros, ejecución de tests, depuración y automatización de flujos de desarrollo.
+- Capacidades multimodales heredadas: entrada image-text-to-text según el pipeline declarado.
+- Generación de texto conversacional: etiqueta `conversational` en el repo.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Automatización de operaciones de sistemas: el modelo puede recibir una descripción de una tarea administrativa (p. ej., "configurar un servicio Nginx con proxy inverso") y generar y ejecutar los comandos necesarios, verificando el resultado.
-- Resolución de incidencias en servidores: ante un problema reportado (p. ej., "el servicio de base de datos no arranca"), el modelo inspecciona logs, comprueba dependencias y aplica correcciones, iterando hasta resolverlo.
-- Generación y mantenimiento de scripts de despliegue: a partir de requisitos de infraestructura, el modelo puede escribir scripts de shell o de aprovisionamiento (p. ej., Ansible, Docker) y validarlos ejecutándolos en un entorno aislado.
-- Asistente de desarrollo de software: ayuda a compilar, ejecutar tests, gestionar dependencias y diagnosticar fallos de build directamente desde la terminal.
-- Auditoría y limpieza de sistemas: el modelo puede explorar el sistema para identificar archivos temporales, procesos zombis o configuraciones obsoletas, y proponer o ejecutar acciones de limpieza.
-- Entrenamiento de agentes de terminal en entornos educativos: sirve como base para construir asistentes que enseñen a usar la línea de comandos, ya que el modelo puede razonar sobre comandos y explicar sus acciones.
-- Integración en pipelines de CI/CD: el modelo puede actuar como agente que ejecuta pasos de build, test y despliegue, manejando errores y reintentos de forma autónoma bajo supervisión.
+- Automatización de tareas de administración de sistemas: el modelo puede inspeccionar el estado de un servidor, ejecutar comandos de diagnóstico y aplicar correcciones iterativas, aprovechando su entrenamiento con trayectorias de terminal verificadas.
+- Agente de CI/CD: integrado en un pipeline, puede ejecutar builds, interpretar la salida de tests, localizar ficheros afectados y proponer parches, con la ventaja de que su entrenamiento se basa en resultados comprobados por ejecución.
+- Resolución de incidencias en entornos de desarrollo: dado un fallo reproducible, el modelo puede reproducirlo en terminal, leer trazas y aplicar cambios hasta que la verificación pase.
+- Asistente de ingeniería de software en producción: soporta tool calling y edición de código, lo que permite integrarlo en flujos de revisión y corrección automatizada dentro de un scaffold de agente.
+- Automatización de tareas de datos y scripting: generación y ejecución de scripts de procesamiento, con inspección del entorno para adaptar rutas, dependencias y formatos.
+- Evaluación y benchmarking de agentes: sirve como modelo de referencia para comparar scaffolds y estrategias de prompting en Terminal-Bench 2.1 y tareas similares.
+- Tareas que combinan imagen y texto: al heredar el pipeline image-text-to-text del base, puede procesar capturas de pantalla o diagramas junto con instrucciones de terminal, aunque esta capacidad no se evalúa específicamente en la ficha.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados se basan en Terminal-Bench 2.1, un benchmark para agentes de terminal. Las puntuaciones se promedian sobre tres intentos independientes por tarea, utilizando el mismo scaffold de agente (Terminus-2) para todos los modelos comparados.
+Evaluación en Terminal-Bench 2.1 con el agente Terminus-2, misma configuración de inferencia para base y fine-tune, media de tres intentos independientes por tarea.
 
 | Modelo | Terminal-Bench 2.1 |
 |---|---|
-| FACET-Terminal-Qwen3.5-27B | 47.57 |
-| Qwen3.5-27B (base) | 40.82 |
-| Qwen3.5-397B-A17B | 49.06 (diferencia de 1.49 puntos respecto a FACET) |
+| FACET-Terminal-Qwen3.5-27B | 47,57 |
+| Qwen3.5-27B (base) | 40,82 |
+| Qwen3.5-397B-A17B | 49,06 (implícito: 47,57 + 1,49) |
 
-El modelo mejora al base en 6.75 puntos. No se han publicado resultados en otros benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Mejora sobre el base: +6,75 puntos. Diferencia con Qwen3.5-397B-A17B: −1,49 puntos. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales.
 
 ## Requisitos de hardware
 
-No se dispone de requisitos oficiales de hardware para este modelo. Como orientación general para un modelo de 27B parámetros (basado en estimaciones típicas para arquitecturas transformer densas):
-
-- VRAM estimada para inferencia: aproximadamente 14 GB con cuantización de 4 bits, 28 GB con cuantización de 8 bits y 54 GB en FP16 (valores orientativos, no confirmados por el autor).
-- GPUs recomendadas: para cuantización 4 bits, una RTX 4090 (24 GB) o similar es suficiente; para FP16 se necesitan GPUs de mayor capacidad como A100 (80 GB) o H100.
-- En consumer GPU: sí, con cuantización (p. ej., 4 bits) en una RTX 3090/4090 o similar.
-- Opciones de despliegue: al ser un modelo basado en transformers, puede desplegarse con vLLM, llama.cpp, Ollama, TGI u otros frameworks compatibles con safetensors y arquitecturas Qwen. No se especifican configuraciones concretas.
+- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de 27B, en FP16 se requieren aproximadamente 54 GB de VRAM (coherente con el tamaño del repo de 54,7 GB); en cuantización de 8 bits, en torno a 27-30 GB; en 4 bits, alrededor de 14-16 GB. Estas cifras son estimaciones por tamaño, no datos publicados por el autor.
+- GPU recomendadas: A100 80 GB o H100 para FP16 sin cuantizar; A100 40 GB o L40S para 8 bits; RTX 4090 (24 GB) viable solo con cuantización de 4 bits y contexto reducido.
+- Cabe en GPU de consumo: sí, con cuantización de 4 bits en GPUs de 24 GB como la RTX 4090 o la RTX 3090; en FP16 no cabe en GPU de consumo.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles según el tag `endpoints_compatible`; vLLM, TGI, llama.cpp u Ollama no se documentan explícitamente en la ficha, aunque al ser pesos safetensors de un modelo transformer estándar son opciones habituales previa conversión.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa se limita a los modelos mencionados en la documentación de FACET, ya que no se dispone de datos de otros modelos de terminal-agent con los mismos benchmarks.
+| Modelo | Parámetros | Contexto | Terminal-Bench 2.1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FACET-Terminal-Qwen3.5-27B | 27B | no disponible | 47,57 | Apache 2.0 | Hugging Face |
+| Qwen3.5-27B (base) | 27B | no disponible | 40,82 | Apache 2.0 | Hugging Face |
+| Qwen3.5-397B-A17B | 397B totales / 17B activos (MoE, según nomenclatura) | no disponible | 49,06 (implícito) | no disponible en la información | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Terminal-Bench 2.1 | Licencia |
-|---|---|---|---|---|
-| FACET-Terminal-Qwen3.5-27B | 27B | no disponible | 47.57 | Apache 2.0 |
-| Qwen3.5-27B (base) | 27B | no disponible | 40.82 | Apache 2.0 |
-| Qwen3.5-397B-A17B | 397B (MoE, 17B activos) | no disponible | 49.06 | Apache 2.0 (según base) |
-
-El modelo fine-tuneado supera claramente a su base y se acerca a un modelo mucho mayor (397B), lo que sugiere que el fine-tuning dirigido a tareas de terminal es efectivo. No se dispone de comparación con otros modelos de tamaño similar especializados en terminal.
+El fine-tune supera al base en 6,75 puntos con el mismo tamaño y se queda a 1,49 puntos de un modelo 14,7 veces mayor en parámetros totales, lo que lo convierte en una opción eficiente en coste por rendimiento para tareas de terminal. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está específicamente entrenado para tareas de terminal; su rendimiento en otras tareas generales de lenguaje puede no diferir del modelo base, pero no se ha evaluado en este contexto.
-- Los comandos generados deben inspeccionarse siempre antes de ejecutarse, ya que pueden contener errores o efectos no deseados. La propia documentación recomienda ejecutarlos en un entorno aislado.
-- Riesgo de alucinación: como cualquier modelo de lenguaje, puede generar comandos o razonamientos incorrectos, especialmente en situaciones de alta incertidumbre o con información parcial del entorno.
-- Sesgos y limitaciones idiomáticas: no se dispone de información sobre los idiomas soportados ni sobre sesgos específicos; se heredan del modelo base Qwen3.5-27B, que puede tener sesgos culturales o lingüísticos propios de su entrenamiento.
-- Longitud de contexto: no se especifica, por lo que no se puede garantizar el comportamiento en conversaciones o tareas muy largas.
-- El repositorio de Hugging Face muestra un tamaño de 0.0 GB, lo que sugiere que los pesos podrían no estar alojados directamente o que la página es un placeholder; es necesario verificar la disponibilidad real del modelo antes de su uso.
-- Para producción, se recomienda validar exhaustivamente el comportamiento del modelo en el entorno objetivo, ya que el rendimiento puede variar según el scaffold de agente, el prompt del sistema, la interfaz de herramientas y la configuración de inferencia.
+- Sesgos conocidos: no documentados en la información disponible; al heredar el base, es previsible que arrastre los sesgos de sus datos de entrenamiento.
+- Riesgo de alucinación: el propio autor advierte que los comandos generados deben inspeccionarse antes de ejecutarse y correrse en un entorno aislado; un agente de terminal puede ejecutar acciones destructivas si no se supervisa.
+- Dependencia del scaffold: el rendimiento varía con el agente, el system prompt, la interfaz de herramientas, el motor de inferencia, la longitud de contexto, el muestreo y el entorno de la tarea; los 47,57 puntos se obtuvieron con Terminus-2 y no son extrapolables a otros scaffolds.
+- Limitaciones de contexto e idioma: no se documentan la ventana de contexto ni los idiomas soportados; conviene consultar la model card de Qwen3.5-27B.
+- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base enlazada por el autor.
+- Datos inconsistentes: el campo de parámetros totales en safetensors (3.054.832) no concuerda con el nombre del modelo ni con el tamaño del repo (54,7 GB); debe tratarse como un error de metadatos y no como el tamaño real.
+- Madurez: el modelo tiene 50 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es todavía muy limitada.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: FACET-Terminal/FACET-Terminal-Qwen3.5-27B](https://huggingface.co/FACET-Terminal/FACET-Terminal-Qwen3.5-27B)
-- [Modelo base: Qwen/Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B)
-- [Sitio web del proyecto FACET](https://stokou.github.io/FACET-Terminal/)
-- [Repositorio GitHub de FACET-Terminal](https://github.com/StoKou/FACET-Terminal)
-- [Licencia Apache 2.0 del modelo base](https://huggingface.co/Qwen/Qwen3.5-27B/blob/main/LICENSE)
+- Modelo en Hugging Face: https://huggingface.co/FACET-Terminal/FACET-Terminal-Qwen3.5-27B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
+- Paper FACET (arXiv:2608.18580): https://arxiv.org/abs/2608.18580
+- Web del proyecto FACET: https://stokou.github.io/FACET-Terminal/
+- Repositorio GitHub FACET-Terminal: https://github.com/StoKou/FACET-Terminal
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-27B/blob/main/LICENSE

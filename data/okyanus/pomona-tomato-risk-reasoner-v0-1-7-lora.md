@@ -2,89 +2,98 @@
 
 ## Resumen
 
-Pomona Tomato Risk Reasoner v0.1.7 LoRA es un adaptador PEFT (LoRA) desarrollado por Okyanus para clasificar etiquetas de riesgo en invernaderos de tomate a partir de datos de sensores. Se basa en el modelo Qwen/Qwen2.5-0.5B-Instruct y está diseñado para una tarea muy concreta: transformar un JSON de sensores de invernadero en una lista JSON de etiquetas de riesgo (por ejemplo, `high_ph`, `heat_stress`, `fungal_pressure`). No es un modelo de chat general ni un controlador autónomo; su uso previsto es como componente de un sistema híbrido donde un comprobador determinista de reglas valida y corrige sus salidas.
+Pomona Tomato Risk Reasoner v0.1.7 LoRA es un adaptador PEFT LoRA entrenado por el usuario Okyanus sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. Su unica funcion es transformar un paquete JSON con lecturas de sensores de un invernadero de tomate en una lista JSON de etiquetas de riesgo agronomicas, entre un conjunto cerrado de doce posibles (por ejemplo `high_ph`, `fungal_pressure` o `sensor_anomaly`). No es un modelo conversacional general ni un controlador autonomo: forma parte del ecosistema Pomona, que combina el adaptador con un comprobador determinista de reglas de seguridad.
 
-El modelo forma parte del ecosistema Pomona, una plataforma de agricultura de precisión que combina pequeños modelos especializados con lógica determinista de seguridad. La motivación declarada es que modelos pequeños pueden ser útiles cuando la tarea es estrecha, la salida es verificable y la evaluación es estricta, inspirado en trabajos como VibeThinker. El adaptador tiene un tamaño de repositorio de 0.0 GB (solo pesos del adaptador) y se distribuye bajo licencia Apache 2.0.
+El modelo se enmarca en la linea de "pequenos razonadores verificables", inspirada conceptualmente en trabajos como VibeThinker-1.5B y VibeThinker-3B, que defienden que modelos compactos resultan utiles cuando la tarea es estrecha, la salida es verificable y la evaluacion es estricta. Con solo 0,5 mil millones de parametros en el modelo base, el adaptador busca cubrir la capa de clasificacion de riesgos mientras las reglas deterministas imponen los umbrales duros.
+
+La relevancia de esta version es, sobre todo, como caso de estudio de fallo documentado: el propio autor reconoce (descubierto el 2026-11-07) que el adaptador aprendio un atajo de plantilla de entrenamiento en lugar de los umbrales reales. En paquetes con lecturas realistas devuelve `[]` casi siempre, por lo que su uso seguro exige mantener las reglas deterministas como decision final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen2.5-0.5B-Instruct (transformer) |
-| Parametros totales | No disponible (adaptador LoRA; modelo base 0.5B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no especificada) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) con adaptador PEFT LoRA |
+| Parametros totales | 0,5 mil millones (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el ecosistema menciona despliegue via Ollama, sin detallar cuantizaciones) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA (Low-Rank Adaptation) sobre el modelo base Qwen2.5-0.5B-Instruct, un transformer de 0.5 mil millones de parámetros. La capa de adaptación se entrena para la tarea específica de clasificación de riesgo en invernaderos de tomate, con entrada en formato JSON de sensores y salida en formato JSON de lista de etiquetas. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO. El dataset utilizado es `Okyanus/greenhouse-sensor-data`, de acceso público. La model card indica que el adaptador se entrena de forma iterativa (versión v0.1.7) y que se evalúa tanto en un test propio como en una suite dorada de 15 casos.
+El adaptador se monta sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parametros. El entrenamiento se realizo como LoRA (PEFT) sobre el dataset Okyanus/greenhouse-sensor-data, con ejemplos que emparejan paquetes JSON de sensores de invernadero de tomate con listas de etiquetas de riesgo. La tarea esta formalizada como mapeo `JSON de sensores -> lista JSON de etiquetas`, con un vocabulario cerrado de doce etiquetas permitidas.
+
+El detalle tecnico mas relevante es el sesgo estructural del dataset de entrenamiento: todos los ejemplos con etiqueta de riesgo comparten un fondo fijo de valores (CO2 600 ppm, luz 350 PPFD, temperatura del agua 21,0 C, etc.) y solo varia la lectura peligrosa, mientras que los ejemplos con lecturas variadas y realistas no llevan etiqueta. El adaptador aprendio la asociacion "fondo fijo implica riesgo" en lugar de los umbrales agronomicos. No se documentan fases de RLHF o DPO; el entrenamiento es un ajuste supervisado de la clasificacion.
 
 ## Capacidades
 
-- Clasificación de riesgo en invernaderos de tomate: genera una lista JSON de etiquetas de riesgo a partir de datos de sensores (temperatura, humedad, pH, EC, CO2, etc.).
-- Soporte de 12 etiquetas de riesgo predefinidas: `high_ph`, `low_ph`, `high_ec`, `low_ec`, `heat_stress`, `cold_stress`, `fungal_pressure`, `nutrient_uptake_issue`, `sensor_anomaly`, `missing_critical_data`, `water_level_risk`, `actuator_conflict`.
-- Integración con el sistema Pomona: el adaptador se usa en un pipeline híbrido donde un comprobador determinista de reglas valida y corrige las etiquetas predichas.
-- Salida restringida a formato JSON mediante decodificación con esquema (schema-constrained JSON decoding) cuando se usa con Ollama.
-- No es un modelo de chat, no soporta tool calling, ni razonamiento multi-paso, ni capacidades multimodales.
+- Clasificacion de riesgo agronomico en invernadero de tomate: emite listas JSON con etiquetas de un vocabulario cerrado de doce (`high_ph`, `low_ph`, `high_ec`, `low_ec`, `heat_stress`, `cold_stress`, `fungal_pressure`, `nutrient_uptake_issue`, `sensor_anomaly`, `missing_critical_data`, `water_level_risk`, `actuator_conflict`).
+- Salida estructurada JSON apta para validacion automatica por reglas deterministas.
+- Integracion con decodificacion JSON restringida por esquema en Ollama (parametro `format` en `/api/chat`), que limita la salida a listas de etiquetas validas.
+- No soporta tool calling ni function calling general.
+- No esta disenado para razonamiento multi-paso ni para uso como agente autonomo.
+- No se documentan capacidades multilingues, de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Monitoreo de invernadero en tiempo real: el adaptador procesa lecturas de sensores y genera alertas de riesgo (por ejemplo, `heat_stress` o `fungal_pressure`) que se muestran en un panel de control.
-- Validación de datos de sensores: detecta `sensor_anomaly` o `missing_critical_data` para señalar problemas de instrumentación.
-- Apoyo a la toma de decisiones agronómicas: las etiquetas de riesgo se combinan con reglas deterministas para recomendar acciones (por ejemplo, ajuste de riego o ventilación) sin autorizar cambios autónomos.
-- Integración en plataformas de agricultura de precisión: el adaptador se puede desplegar como un microservicio que recibe JSON de sensores y devuelve etiquetas, con el guardarraíl de Pomona como capa de seguridad.
-- Evaluación de riesgos en investigación: permite probar la viabilidad de modelos pequeños para tareas agrícolas específicas, comparando su rendimiento con reglas heurísticas.
-- Formación de un ecosistema de especialistas: junto con otros adaptadores de Pomona (riego, actuadores, asistente agronómico), cubre diferentes aspectos del manejo de invernadero.
+- Clasificacion de riesgos en un panel de invernadero: el adaptador propone etiquetas a partir del JSON de sensores y el comprobador determinista de Pomona valida o corrige antes de mostrarlas en el dashboard, de modo que el operador ve alertas contrastadas.
+- Capa de sugerencia en un sistema de alertas tempranas: integrado en modo `hybrid_guarded`, el modelo aporta candidatos de riesgo (por ejemplo `fungal_pressure` con humedad alta) que las reglas confirman o descartan segun umbrales.
+- Investigacion sobre pequenos razonadores verificables: sirve como ejemplo reproducible de como un LoRA de 0,5B puede integrarse en un pipeline con verificacion determinista y de los riesgos de atajos en el dataset.
+- Evaluacion de calidad de datos: el fallo documentado (recall de 6 de 150 etiquetas en el benchmark de 153 casos con lecturas variadas) lo convierte en un caso practico para estudiar como los templates de entrenamiento contaminan el aprendizaje.
+- Prototipado de asistentes agronomicos de bajo coste: al caber en hardware modesto y desplegarse via Ollama, permite montar demos locales de clasificacion de riesgos sin infraestructura GPU dedicada.
+- Deteccion de anomalias de sensor como sugerencia: puede proponer `sensor_anomaly` o `missing_critical_data`, siempre con la regla determinista como arbitro final para evitar falsos positivos.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona resultados de evaluación del adaptador v0.1.7:
+Los unicos datos publicados son los de la evaluacion del propio autor, que advierte que miden recall de plantilla y no conocimiento de umbrales.
 
-| Métrica | Valor |
+| Evaluacion | Resultado |
 |---|---|
-| F1 en test propio (staged) | 0.924 |
-| F1 en suite dorada (golden) | 0.667 |
-| F1 híbrido con reglas (golden) | 1.000 |
-| F1 híbrido con reglas (staged) | 1.000 |
-| Correcciones en golden | 5 / 15 |
-| Correcciones en staged | 59 / 473 |
+| Benchmark de umbrales con lecturas variadas (153 casos) | `[]` en 146 casos; 6 de 150 etiquetas esperadas encontradas |
+| Mismos casos reescritos sobre fondo fijo | Recupera etiquetas, pero marca tambien todos los casos normales |
+| Modo `model_only` (evaluacion) | F de etiqueta 0,60 (dato parcial en la model card) |
+| Puntuaciones de test por etapas | Provienen de las mismas plantillas que el entrenamiento; miden recall de plantilla |
 
-La evaluación híbrida se mide sobre un conjunto derivado de reglas, por lo que debe interpretarse como una comprobación de integración del guardarraíl, no como un benchmark agronómico independiente. No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un adaptador LoRA sobre un modelo de 0.5B, los requisitos de hardware son muy reducidos.
-- Puede ejecutarse en CPU sin problemas; la inferencia es rápida para una tarea de clasificación de una sola pasada.
-- En GPU, cualquier tarjeta con al menos 2-4 GB de VRAM es suficiente (por ejemplo, NVIDIA GTX 1650, RTX 3060, etc.), aunque no se especifican cifras exactas.
-- Opciones de despliegue: el ecosistema Pomona soporta Ollama con decodificación JSON restringida (`format` en `/api/chat`), así como el uso directo con la librería PEFT y transformers.
-- No se proporcionan datos de latencia o throughput específicos.
+- VRAM estimada para inferencia: muy baja por el tamano del modelo base (0,5B); en cuantizacion de 4 bits cabria en menos de 1 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobradamente suficiente; tambien es viable en CPU.
+- Cabe en GPU consumer: si, con margen amplio.
+- Opciones de despliegue: Ollama (soporte documentado en la plataforma Pomona, con decodificacion JSON por esquema), ademas de PEFT/Transformers para cargar el adaptador.
+- Latencia y throughput: no disponibles. El backend Ollama esta desactivado por defecto (`REASONER_BACKEND=rules`) y debe habilitarse manualmente tras construir la imagen `pomona-tomato-risk:v0.1.7-local`.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en la información proporcionada, ya que se trata de un adaptador especializado en una tarea muy concreta (clasificación de riesgo en invernaderos de tomate) y no existe una categoría estándar de modelos similares.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Estado |
+|---|---|---|---|---|---|
+| Pomona Tomato Risk Reasoner v0.1.7 LoRA | 0,5B (base) + LoRA | no disponible | Clasificacion de riesgo en invernadero de tomate | Apache 2.0 | Publicado, con limitacion conocida de atajo de plantilla |
+| Pomona Water/Irrigation Risk Reasoner v0.1.8 LoRA | 0,5B (base, presumiblemente) | no disponible | Riesgo hidrico y de riego | no disponible | Publicado en el ecosistema Pomona |
+| Pomona Actuator Command Gate Reasoner v0.1 LoRA | no disponible | no disponible | Verificacion de comandos de actuadores | no disponible | Research preview |
+| Qwen2.5-0.5B-Instruct (base) | 0,5B | 32K (segun documentacion de Qwen) | Chat general | Apache 2.0 | Publicado |
 
 ## Limitaciones y advertencias
 
-- Clasificador de riesgo muy estrecho: solo funciona para invernaderos de tomate y con las etiquetas predefinidas; no es un modelo de propósito general.
-- No es un modelo de chat: no debe usarse para conversación ni para tareas fuera de su dominio.
-- El razonamiento de umbrales es imperfecto sin los guardarraíles de Pomona; el F1 del modelo solo (0.667 en golden) es significativamente inferior al de las reglas deterministas (1.0).
-- No reemplaza la revisión de un agrónomo: las salidas deben ser validadas por un experto antes de tomar decisiones.
-- No autoriza acciones autónomas: no debe usarse para dosificación de pesticidas, cambios autónomos de fertirrigación, control directo de actuadores, diagnóstico definitivo de enfermedades ni recomendaciones químicas no seguras.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo depende del ecosistema Pomona y de sus reglas deterministas para un funcionamiento seguro.
-- No se dispone de información sobre sesgos, alucinaciones o limitaciones de idioma específicas.
+- Atajo de plantilla: el adaptador aprendio "fondo fijo implica riesgo"; con lecturas realistas devuelve `[]` en 146 de 153 casos y solo encuentra 6 de 150 etiquetas esperadas. No debe usarse como clasificador autonomo.
+- No es seguro como controlador independiente: la model card prohibe su uso para dosis de pesticidas, cambios autonomas de fertirrigacion, control directo de actuadores, diagnostico definitivo de enfermedades o recomendaciones quimicas.
+- Falsos positivos sobre fondo fijo: cuando se reescriben casos normales con los valores de plantilla, marca todos los casos como riesgo.
+- Sesgos de dataset: el desequilibrio entre ejemplos con fondo fijo y lecturas variadas condiciona todo el comportamiento aprendido.
+- Riesgo de alucinacion: aunque la salida esta restringida a etiquetas validas, la seleccion de etiquetas puede ser incorrecta; requiere validacion determinista.
+- Idiomas y contexto: no documentados; el modelo base Qwen2.5 soporta varios idiomas, pero el adaptador no declara ninguno.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad de seguridad recae en el sistema que lo envuelve; en Pomona el modo `hybrid_guarded` mantiene las reglas deterministas como decision final.
+- Estado de despliegue: el backend Ollama esta desactivado por defecto; el modo `model_only` solo debe usarse para evaluacion.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Okyanus/pomona-tomato-risk-reasoner-v0.1.7-lora)
-- [Plataforma Pomona (repo GitHub)](https://github.com/Okyanus/pomona)
-- [Dataset de sensores de invernadero](https://huggingface.co/datasets/Okyanus/greenhouse-sensor-data)
-- [Adaptador de riego Pomona](https://huggingface.co/Okyanus/pomona-water-irrigation-risk-reasoner-v0.1.8-lora)
-- [Adaptador de actuadores Pomona](https://huggingface.co/Okyanus/pomona-actuator-command-gate-reasoner-v0.1-lora)
-- [Asistente agronómico Pomona](https://huggingface.co/Okyanus/ai-pomona-agronomist-gemma4)
-- [Paper VibeThinker-1.5B](https://arxiv.org/abs/2511.06221)
-- [Paper VibeThinker-3B](https://arxiv.org/abs/2606.16140)
-- [Documentación de runtimes locales de Pomona](https://github.com/Okyanus/pomona/blob/main/docs/LOCAL_MODEL_RUNTIMES.md)
+- Modelo en Hugging Face: https://huggingface.co/Okyanus/pomona-tomato-risk-reasoner-v0.1.7-lora
+- Plataforma y reglas deterministas: https://github.com/okyanu/pomona
+- Documentacion de runtimes locales: https://github.com/okyanu/pomona/blob/main/docs/LOCAL_MODEL_RUNTIMES.md
+- Dataset de sensores de invernadero: https://huggingface.co/datasets/Okyanus/greenhouse-sensor-data
+- Especialista de agua/riego: https://huggingface.co/Okyanus/pomona-water-irrigation-risk-reasoner-v0.1.8-lora
+- Preview de compuerta de actuadores: https://huggingface.co/Okyanus/pomona-actuator-command-gate-reasoner-v0.1-lora
+- Asistente agronomo: https://huggingface.co/Okyanus/ai-pomona-agronomist-gemma4
+- Paper VibeThinker-1.5B: https://arxiv.org/abs/2511.06221
+- Paper VibeThinker-3B: https://arxiv.org/abs/2606.16140

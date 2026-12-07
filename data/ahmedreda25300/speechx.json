@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube Help",
-      "url": "https://support.google.com/youtube/?hl=en",
-      "snippet": "Official YouTube Help Center where you can find tips and tutorials on using YouTube and other answers to frequently asked questions."
-    },
-    {
-      "title": "Use music and sound effects from the Audio Library - YouTube Help",
-      "url": "https://support.google.com/youtube/answer/3376882?hl=en",
-      "snippet": "YouTube is not responsible for issues that arise from “royalty-free” music and sound effects from YouTube channels or other music …"
-    },
-    {
-      "title": "Upload music to your YouTube Music library",
-      "url": "https://support.google.com/youtubemusic/answer/9716522?hl=en",
-      "snippet": "Upload music to your YouTube Music library Save your personal music collection to your YouTube Music library by uploading your …"
-    },
-    {
-      "title": "Sign up for & manage a YouTube family plan - Google Help",
-      "url": "https://support.google.com/youtube/answer/7507349?hl=en",
-      "snippet": "Family plans on YouTube Premium Family plans on YouTube Music Premium Family group requirements Important: You will not be …"
-    },
-    {
-      "title": "YouTube Premium & YouTube Music Premium supported devices",
-      "url": "https://support.google.com/youtubemusic/answer/6308244?hl=en",
-      "snippet": "If you have YouTube Premium or YouTube Music Premium, your membership benefits are available across all devices with access to …"
-    }
-  ]
+  "sources": []
 }

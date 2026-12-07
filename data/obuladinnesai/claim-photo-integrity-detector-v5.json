@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "chat.com",
-      "url": "http://chat.com/en/",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
-    },
-    {
-      "title": "ChatGPT: Chat, Work, Create & Code with AI",
-      "url": "https://chatgpt.com/",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or …"
-    },
-    {
-      "title": "Free Chat with Strangers Online — 100% Free, No Sign Up | Chatib",
-      "url": "https://chatib.chat/free-chat/",
-      "snippet": "Free chat with strangers online — 100% free anonymous chat with video, voice & text. No subscription, no sign up, no credit card. …"
-    },
-    {
-      "title": "ChatGPT - Tchat GPT",
-      "url": "https://chatgpt.com/fr-FR/",
-      "snippet": "Utilisez ChatGPT pour répondre aux questions, rédiger, créer des images, accomplir des tâches et coder, le tout au même endroit. …"
-    },
-    {
-      "title": "Chatib – Worldwide Anonymous Chat with Strangers from 150",
-      "url": "https://chatib.chat/",
-      "snippet": "Chatib is a free anonymous chat platform where you can talk with strangers from around the world without registering. Online since …"
-    }
-  ]
+  "sources": []
 }

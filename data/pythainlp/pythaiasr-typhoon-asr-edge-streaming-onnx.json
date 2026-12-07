@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "pythainlp/pythaiasr-typhoon-asr-edge-streaming-onnx",
+  "slug": "pythainlp-pythaiasr-typhoon-asr-edge-streaming-onnx",
+  "author": "pythainlp",
+  "url": "https://huggingface.co/pythainlp/pythaiasr-typhoon-asr-edge-streaming-onnx",
+  "created_at": "2026-12-07T14:36:23.000Z",
+  "updated_at": "2026-12-07T14:40:39.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "pythaiasr",
+  "languages": [
+    "th"
+  ],
+  "tags": [
+    "pythaiasr",
+    "onnx",
+    "automatic-speech-recognition",
+    "th",
+    "base_model:typhoon-ai/typhoon-asr-edge-streaming",
+    "base_model:quantized:typhoon-ai/typhoon-asr-edge-streaming",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 249062068,
+  "storage_human": "249 MB",
+  "context_length": null,
+  "base_model": "typhoon-ai/typhoon-asr-edge-streaming",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

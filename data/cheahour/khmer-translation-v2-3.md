@@ -2,51 +2,49 @@
 
 ## Resumen
 
-`cheahour/khmer-translation-v2.3` es un modelo especializado en traduccion bidireccional ingles-khmer (camboyano) publicado por el usuario cheahour en Hugging Face. Segun la model card, se trata de un modelo resultante de la fusion (merge) de EmbeddingGemma 2 y NLLB-200, dos arquitecturas de Meta orientadas respectivamente a representaciones densas multilingues y a traduccion automatica neuronal. El modelo expone una interfaz simplificada mediante el metodo `translate(texto, to="km"|"en")`, lo que lo aleja del uso convencional de transformers para generacion de texto y lo acerca a un componente de traduccion empaquetado.
+Khmer-translation-v2.3 es un modelo de traduccion automatica publicado por el usuario cheahour en Hugging Face, orientado a la traduccion entre jemer (khmer) e ingles. El modelo se distribuye en formato safetensors con un total de 887.917.080 parametros (aproximadamente 888 millones), lo que lo situa en la categoria de modelos de tamano medio, adecuados para despliegue en hardware modesto. El repositorio ocupa 3,1 GB, coherente con pesos en precision de 16 o 32 bits.
 
-El modelo cuenta con 887.917.080 parametros reales en formato safetensors y un repositorio de 3,1 GB, lo que sugiere pesos almacenados en precision de 32 bits o con multiples copias de componentes fusionados. Requiere `trust_remote_code=True` y una version especifica de transformers instalada desde un commit concreto de GitHub, ademas de tokenizers >=0.23.1 y safetensors >=0.8.0, lo que indica dependencia de codigo personalizado no incluido en la version estable de la libreria.
+La model card publicada es extremadamente escasa: unicamente declara el dataset de entrenamiento (cheahour/khmer-eng-translated) y no aporta informacion sobre arquitectura, contexto, licencia ni idiomas soportados mas alla del par implicito jemer-ingles. El tag `custom_code` indica que la carga del modelo requiere codigo personalizado del repositorio, lo que implica que no es un transformer estandar cargable directamente con `AutoModel`.
 
-Su relevancia es acotada pero especifica: cubre un par de idiomas con poca representacion en modelos generalistas (ingles-khmer) y ofrece una API de alto nivel sin necesidad de frameworks de cuantizacion como bitsandbytes, peft o unsloth. No obstante, la ausencia de licencia declarada, de benchmarks publicados y de documentacion detallada sobre los datos de entrenamiento limita seriamente su evaluacion para produccion.
+Por su tamano y proposito, el modelo resulta relevante para proyectos que necesiten traduccion jemer-ingles en entornos con recursos limitados, aunque la ausencia de documentacion tecnica y de licencia explicita limita seriamente su evaluacion y su uso en produccion. La fecha de creacion indicada (diciembre de 2026) y el bajo numero de descargas (55) sugieren un modelo reciente y de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fusion (merge) de EmbeddingGemma 2 y NLLB-200; codigo personalizado (`custom_code`) |
+| Arquitectura | no disponible (tag `custom_code`; requiere codigo personalizado) |
 | Parametros totales | 887.917.080 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card menciona fp16 en el ejemplo de uso) |
-| Idiomas soportados | Ingles y khmer (segun la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | jemer e ingles (inferido del nombre y del dataset; no declarado explicitamente) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como una fusion de EmbeddingGemma 2 y NLLB-200. NLLB-200 es la familia de modelos de traduccion automatica neuronal de Meta basada en transformer encoder-decoder, mientras que EmbeddingGemma 2 corresponde a la linea de modelos de embeddings de Gemma orientados a representaciones semanticas. La combinacion exacta de capas, el metodo de fusion (por ejemplo, model merging con interpolacion de pesos o concatenacion de modulos) y la funcion de cada componente no se detallan en la informacion disponible.
+No se dispone de informacion sobre la arquitectura interna. El tag `custom_code` en Hugging Face indica que el modelo incluye codigo propio necesario para su carga e inferencia, por lo que no puede instanciarse con las clases estandar de Transformers sin importar el modulo del repositorio. El numero de parametros (888 millones) es compatible con arquitecturas encoder-decoder de traduccion de tamano medio, pero no se confirma en la informacion disponible.
 
-No se especifican el numero de tokens de entrenamiento, la composicion del dataset, si hubo fases de RLHF, DPO o fine-tuning supervisado, ni las tecnicas de alineacion aplicadas. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico detalle operativo relevante es la exposicion de un metodo `translate` mediante `trust_remote_code`, lo que implica que la logica de inferencia (tokenizacion, prompt, decodificacion) esta implementada en codigo Python del propio repositorio y no en la API estandar de transformers.
+Respecto al entrenamiento, la unica informacion es el dataset declarado: cheahour/khmer-eng-translated, presumiblemente un corpus paralelo jemer-ingles creado por el mismo autor. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF, DPO o fine-tuning supervisado. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Traduccion bidireccional ingles a khmer y khmer a ingles mediante el metodo `translate(texto, to="km"|"en")`.
-- Inferencia en precision fp16 sobre GPU, con compatibilidad indicada con una GPU T4 gratuita de Colab.
-- No requiere bitsandbytes, peft ni unsloth para su uso basico.
-- Soporte de ejecucion mediante `AutoModel.from_pretrained` con `trust_remote_code=True`.
-- Capacidad de tool calling / function calling: no disponible.
-- Capacidad de agentes o razonamiento multi-paso: no disponible.
-- Capacidades de vision, audio o modo thinking: no disponible.
-- Cobertura multilingue mas alla de ingles y khmer: no disponible.
+- Traduccion de texto entre jemer e ingles (capacidad principal inferida del nombre del modelo y del dataset).
+- Generacion de texto en el par de idiomas indicado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue mas alla del jemer y el ingles.
+- No se documentan capacidades especiales (modo thinking, vision, audio).
+- Carga mediante codigo personalizado (`custom_code`), lo que condiciona la integracion en pipelines estandar.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica al khmer: el modelo puede procesar cadenas de texto en ingles y devolver su equivalente en khmer, util para localizar manuales o guias de producto dirigidas al mercado camboyano.
-- Atencion al cliente en camboyano: integrado como paso de traduccion previo y posterior a un LLM generalista, permite atender consultas de usuarios khmer-parlantes traduciendo la entrada al ingles y la respuesta de vuelta al khmer.
-- Localizacion de interfaces de aplicacion: traduccion de cadenas cortas de UI (botones, mensajes de error, etiquetas) entre ingles y khmer dentro de pipelines de internacionalizacion.
-- Moderacion de contenido multilingue: traduccion de mensajes en khmer a ingles para aplicar clasificadores de toxicidad o politicas de contenido entrenados principalmente en ingles.
-- Investigacion linguistica y creacion de corpus: generacion de pares de traduccion ingles-khmer para ampliar datasets paralelos, dado el limitado volumen de recursos publicos para este par.
-- Prototipado rapido en entornos con recursos limitados: al funcionar en una T4 de Colab en fp16, sirve para validar hipotesis de traduccion o demos internas sin infraestructura dedicada.
-- Preprocesado en pipelines de e-commerce: traduccion de descripciones de producto y resenas entre ingles y khmer para analisis de sentimiento o busqueda semantica.
+- Traduccion de documentacion oficial jemer-ingles: el modelo puede traducir textos administrativos o legales del jemer al ingles para su publicacion bilingue, aprovechando su entrenamiento en un corpus paralelo especifico.
+- Localizacion de interfaces y contenido web: integrado en un pipeline de preprocesado, permite generar versiones en ingles de contenido web redactado en jemer para mercados internacionales.
+- Atencion al cliente en jemer con escalado a ingles: traduccion de consultas de usuarios jemer a ingles para que un equipo angloparlante las gestione, y traduccion de las respuestas de vuelta al jemer.
+- Procesamiento de corpus para investigacion linguistica: alineacion y traduccion de textos jemer para construir o ampliar corpus paralelos en proyectos de NLP de bajos recursos.
+- Traduccion de contenido periodistico: conversion de noticias locales en jemer a ingles para su difusion en medios internacionales, con revision humana posterior.
+- Preprocesado para busqueda y recuperacion: traduccion de consultas en jemer a ingles para consultar indices o bases de datos en ingles, ampliando la cobertura de sistemas de busqueda.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 1,8 GB solo para pesos (887,9 M de parametros a 2 bytes por parametro), mas overhead de activaciones, tokenizador y codigo personalizado; en la practica se recomienda al menos 4-6 GB de VRAM.
-- GPU recomendadas: la model card indica que una T4 gratuita de Colab es suficiente; GPUs consumer como RTX 3060, RTX 4060 o superiores deberian poder ejecutarlo en fp16.
-- Cabe en GPU consumer: si, segun la indicacion explicita de la model card sobre T4.
-- Opciones de despliegue: unicamente mediante transformers con `trust_remote_code=True` y la version concreta de transformers indicada (commit `92cd495f2720c064bc78eb2d93e28704c5bce51f`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con 888 millones de parametros, en fp16 requiere aproximadamente 1,8 GB solo para los pesos; en fp32, unos 3,5 GB. El repositorio de 3,1 GB sugiere pesos en fp32 o fp16 con artefactos adicionales.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16, como una GTX 1650, RTX 3050 o superiores. Para mayor throughput, RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas de VRAM, siempre que el codigo personalizado del repositorio sea compatible.
+- Opciones de despliegue: al requerir `custom_code`, la integracion con vLLM, llama.cpp, Ollama o TGI no esta garantizada y no se documenta. La via mas segura es cargar el modelo con el codigo del propio repositorio mediante `trust_remote_code=True`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| cheahour/khmer-translation-v2.3 | 887,9 M | no disponible | Ingles, khmer | no disponible | safetensors |
-| NLLB-200 (variantes de Meta) | 300 M a 54 B (segun variante) | no disponible en esta ficha | 200 idiomas | CC-BY-NC (variantes publicadas) | safetensors |
-| Modelos MarianMT (Helsinki-NLP) | ~74-300 M por par | no disponible en esta ficha | Pares especificos | Apache 2.0 / MIT segun modelo | safetensors, PyTorch |
-| Google Translate (servicio propietario) | no disponible | no disponible | Cientos de idiomas | Propietaria | API |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| cheahour/khmer-translation-v2.3 | 887,9 M | no disponible | no disponible | Hugging Face |
+| Helsinki-NLP/opus-mt-km-en | no disponible en la informacion | no disponible | no disponible | Hugging Face |
+| Modelos NLLB de Meta (variantes pequenas) | no disponible en la informacion | no disponible | no disponible | Hugging Face |
 
-La comparacion se basa en caracteristicas generales de las familias mencionadas; no se dispone de datos de rendimiento del modelo evaluado frente a estas alternativas.
+No se dispone de datos de rendimiento del modelo analizado ni de comparaciones publicadas en la informacion proporcionada, por lo que la comparativa se limita a la disponibilidad y al tamano.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se puede determinar si el uso comercial esta permitido; esto es un bloqueante para produccion.
-- Dependencia de codigo remoto (`trust_remote_code=True`): ejecutar codigo arbitrario del repositorio implica un riesgo de seguridad y de reproducibilidad.
-- Version de transformers fijada a un commit concreto de GitHub: la instalacion no es trivial y puede romperse con actualizaciones de dependencias.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad de traduccion (BLEU, chrF, COMET) frente a alternativas.
-- Sin documentacion sobre datos de entrenamiento: se desconoce la composicion del corpus, posibles sesgos y cobertura de dominios.
-- Riesgo de alucinacion y de traducciones inexactas: inherente a los modelos de traduccion neuronal, especialmente en terminologia especializada o textos largos.
-- Longitud de contexto no especificada: se desconoce el maximo de tokens por segmento y el comportamiento en documentos largos.
-- Cobertura limitada a dos idiomas: no es un modelo multilingue generalista.
-- Sin soporte documentado para frameworks de despliegue estandar (vLLM, TGI, llama.cpp): la integracion en infraestructura existente requerira trabajo adicional.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
+- La model card no documenta sesgos conocidos; como modelo entrenado en un corpus paralelo de origen no verificado, puede reproducir sesgos presentes en dicho corpus.
+- Riesgo de alucinacion en traducciones de textos largos o especializados, sin datos de evaluacion que lo cuantifiquen.
+- Longitud de contexto desconocida: no se puede garantizar el comportamiento con documentos largos.
+- La licencia no esta declarada, lo que impide confirmar si el uso comercial esta permitido; debe contactarse con el autor antes de usarlo en produccion.
+- Requiere codigo personalizado (`custom_code`), lo que anade riesgo de seguridad al ejecutar codigo de terceros con `trust_remote_code=True` y complica el despliegue en infraestructuras estandar.
+- Documentacion tecnica minima: sin informacion sobre datos de entrenamiento, evaluacion ni limitaciones, la validacion en produccion recae enteramente en el usuario.
+- Modelo de nicho con muy pocas descargas (55) y sin likes, lo que reduce la probabilidad de que los problemas esten documentados por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cheahour/khmer-translation-v2.3
-- Commit de transformers requerido: https://github.com/huggingface/transformers/commit/92cd495f2720c064bc78eb2d93e28704c5bce51f
-- Repositorio de transformers: https://github.com/huggingface/transformers
-- Paper de NLLB-200 (No Language Left Behind): https://arxiv.org/abs/2207.04672
-- Familia Gemma de Google DeepMind: https://ai.google.dev/gemma
+- Dataset de entrenamiento: https://huggingface.co/datasets/cheahour/khmer-eng-translated

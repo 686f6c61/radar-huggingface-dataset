@@ -2,106 +2,85 @@
 
 ## Resumen
 
-Jundot/clef-flash-oQ3.5e es un checkpoint cuantizado en formato MLX del modelo Cloudflare/clef-flash, un modelo de decisión de 9B post-entrenado a partir de Qwen/Qwen3.5-9B. En lugar de generar texto libre, el modelo recibe un estado (texto, JSON, imágenes) junto con un esquema de preguntas tipadas y devuelve, en una única pasada hacia delante, una probabilidad para cada opción permitida de cada pregunta. La tarea es por tanto clasificación y decisión estructurada, no generación abierta.
+clef-flash-oQ3.5e es una cuantizacion mixta en formato MLX del modelo Cloudflare/clef-flash, un modelo de decision de 9B parametros post-entrenado a partir de Qwen/Qwen3.5-9B. A diferencia de un modelo generativo convencional, clef-flash convierte un estado y un esquema de preguntas tipadas en decisiones, devolviendo una probabilidad para cada opcion permitida de cada pregunta en un unico forward pass. Esta version la publica el usuario Jundot mediante la herramienta oQ (oMLX v0.8.0), que asigna bits por sensibilidad medida de cada capa.
 
-El checkpoint lo publica el autor Jundot (usuario detrás de la herramienta oQ/oMLX) aplicando cuantización de precisión mixta oQ3.5e con oMLX v0.7.1. La asignación de bits se decide por sensibilidad medida de cada capa y se refina con una matriz de importancia (128 muestras x 512 tokens) y un reajuste ponderado de escala y sesgo por mínimos cuadrados. El resultado es una media efectiva de 4,616 bits por peso para el conjunto del checkpoint, con un tamaño de repositorio de 5,5 GB.
+El checkpoint conserva los tres componentes del modelo original: el backbone de lenguaje Qwen3.5-9B (8.954B parametros logicos), el codificador de vision (0.456B) y la cabeza de esquema conjunta (0.122B), copiada sin modificar del modelo fuente. La cuantizacion deja el backbone en 4.090 bits/peso efectivos y el checkpoint completo en 4.812 bits/peso, con un peso total en disco de 5.734 GB, lo que permite servirlo en hardware de consumo con memoria unificada.
 
-El interés práctico del modelo reside en que permite ejecutar localmente en Apple Silicon un modelo de decisión multimodal de 9B con el backbone de lenguaje, el codificador de visión y la cabeza de esquema conjunta intactos, algo relevante para flujos de clasificación y enrutado en agentes donde no se quiere enviar datos a un servicio externo. La cabeza conjunta (joint_head.safetensors) se copia sin modificar desde el modelo original.
+Es relevante para desarrolladores que quieran desplegar un modelo de decision estructurada en Apple Silicon sin renunciar al codificador de vision ni a la cabeza de esquema, y para quienes necesiten evaluar el impacto de la cuantizacion mixta en tareas de clasificacion probabilistica frente a generacion libre de texto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal: backbone de lenguaje Qwen3.5-9B, codificador de visión y cabeza de esquema conjunta (joint schema head). Detalle de capas y mecanismos de atención: no disponible |
-| Parametros totales | 9.409.813.744 parámetros reales en safetensors; 9,532B pesos lógicos según la model card |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Precisión mixta oQ3.5e (MLX, affine, grupo 64): 3 bits en el 77,204% de los pesos lógicos, 5 bits en el 14,479%, 6 bits en el 2,244% y BF16 en el 6,073%. Media efectiva de 4,616 bits/peso |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (backbone Qwen3.5-9B) con codificador de vision y cabeza de esquema conjunta; cuantizacion mixta MLX |
+| Parametros totales | 9.409.813.744 (segun safetensors); 9.532B pesos logicos segun model card |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | oQ3.5e mixta: affine 3-bit grupo 64 (64,180%), 4-bit (14,851%), 5-bit (4,224%), 6-bit (10,671%) y BF16 (6,073%); 4,812 bits/peso efectivos en el checkpoint completo |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), más joint_head.safetensors y joint_head_config.json |
-| Libreria | mlx |
-| Modelo base | Cloudflare/clef-flash (relación: quantized) |
-| Pipeline | image-text-to-text |
-| Tamaño del repositorio | 5,5 GB (5,122 GiB de pesos) |
-| Autor | Jundot |
-| Fecha de publicación | 2026-10-11 |
+| Formato de pesos | safetensors (MLX), con joint_head.safetensors y joint_head_config.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un derivado cuantizado, no un entrenamiento nuevo. La arquitectura subyacente de Cloudflare/clef-flash combina tres componentes: el backbone de lenguaje de Qwen3.5-9B (8,954B pesos lógicos, 4,344 GB de almacenamiento), un codificador de visión (0,456B pesos, 0,912 GB) y una cabeza de esquema conjunta (0,122B pesos, 0,244 GB). La cabeza de esquema es la que produce las probabilidades sobre las opciones permitidas de cada pregunta tipada; según la model card, se copia sin cambios desde el modelo fuente. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el modelo original.
+El modelo base clef-flash parte de Qwen/Qwen3.5-9B y anade dos componentes sobre el backbone: un codificador de vision y una cabeza de esquema conjunta que produce, en un solo forward pass, una distribucion de probabilidad sobre todas las opciones permitidas de un conjunto de preguntas tipadas. El pipeline declarado es image-text-to-text, lo que confirma la entrada multimodal. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el post-entrenamiento.
 
-La innovación técnica de este checkpoint es exclusivamente la cuantización. oQ3.5e asigna bits por sensibilidad medida de capa y redondea cada grupo con una matriz de importancia de 128 muestras por 512 tokens, seguida de un reajuste ponderado de escala y sesgo por mínimos cuadrados. La distribución resultante concentra el grueso de los pesos en 3 bits (7,359B parámetros lógicos, 2,998 GiB) y reserva 5 bits (1,380B, 0,884 GiB), 6 bits (0,214B, 0,162 GiB) y BF16 (0,579B, 1,078 GiB) para las capas más sensibles. El autor publica también un checkpoint hermano con cuantización oQ4e. No se detalla qué capas concretas reciben cada precisión.
+La innovacion de esta ficha es la cuantizacion: oQ3.5e asigna bits por sensibilidad medida de cada capa y redondea cada grupo con una matriz de importancia (128 muestras x 512 tokens) y un reajuste de escala y sesgo por minimos cuadrados ponderados. La version actual (actualizada el 2026-11-19) usa el redondeo oQe refinado de oMLX 0.8.0, que reduce el error de cuantizacion a igual tamano y velocidad. El backbone queda en 4,090 bits/peso efectivos (4,578 GB) y el codificador de vision en 0,912 GB, con la cabeza de esquema en BF16 (0,244 GB).
 
 ## Capacidades
 
-- Decisión estructurada: dada una descripción de estado y un esquema de preguntas tipadas (tipos citados en la documentación relacionada: noul/null, choice y score), devuelve una probabilidad para cada opción permitida de cada pregunta en una sola pasada.
-- Multimodalidad de entrada: el pipeline declarado es image-text-to-text, y la documentación de Cloudflare para la familia Clef indica que el estado puede leerse como texto, JSON, imágenes o vídeo.
-- Clasificación de alta velocidad orientada a flujos agénticos, según la descripción del blog de Cloudflare sobre la familia Clef.
-- Procesamiento conjunto de múltiples preguntas: al resolver todas las preguntas del esquema en la misma pasada, evita múltiples llamadas al modelo para un mismo estado.
-- Integración vía servicio: oMLX expone este checkpoint mediante el endpoint POST /v1/systemone.
-- Capacidades conversacionales y de generación abierta: no documentadas para este modelo; la etiqueta conversational aparece en los tags del repositorio, pero el comportamiento descrito es de decisión, no de generación de texto libre.
-- Soporte de tool calling, function calling y agentes multi-paso: no disponible como característica declarada del modelo, aunque su uso como enrutador dentro de agentes se deriva del caso de uso descrito por Cloudflare.
-- Idiomas soportados: no disponible.
+- Decision estructurada: dado un estado y un esquema de preguntas tipadas, devuelve una probabilidad para cada opcion permitida de cada pregunta en un unico forward pass.
+- Entrada multimodal image-text-to-text gracias al codificador de vision integrado.
+- Razonamiento sobre estados complejos con multiples preguntas simultaneas mediante la cabeza de esquema conjunta.
+- Servicio mediante endpoint dedicado `POST /v1/systemone` en oMLX.
+- Capacidades generativas heredadas del backbone Qwen3.5-9B (no documentadas en la model card para este checkpoint).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: se define un esquema con preguntas tipo choice (categoría, urgencia, equipo responsable) y el modelo devuelve una distribución de probabilidad por ticket en una única pasada, lo que permite enrutar automáticamente sin generar texto y sin encadenar varias llamadas.
-- Enrutado de consultas en un agente: el modelo actúa como clasificador de intención que decide qué herramienta o subagente debe atender la petición, aprovechando la salida probabilística para aplicar umbrales de confianza y derivar a revisión humana los casos dudosos.
-- Moderación de contenido multimodal: al aceptar imágenes y texto en el estado, permite clasificar publicaciones de usuario con preguntas tipadas (¿contiene violencia?, ¿es spam?) y obtener una probabilidad por etiqueta en lugar de una respuesta libre difícil de parsear.
-- Puntuación de riesgo o de priorización comercial: mediante preguntas de tipo score, el modelo puede asignar puntuaciones graduadas a leads, solicitudes de crédito o incidencias, manteniendo una salida estructurada y comparable entre casos.
-- Inspección visual en producción: con el codificador de visión integrado y un esquema de defectos definido por el equipo, se puede clasificar cada imagen de línea de producción pregunta a pregunta y registrar la probabilidad asociada a cada posible defecto.
-- Extracción estructurada de documentos escaneados: formularios o facturas se convierten en un esquema de preguntas choice sobre campos esperados, devolviendo la opción más probable por campo sin necesidad de un modelo generativo que produzca texto que luego haya que validar.
-- Despliegue local con datos sensibles: al ejecutarse sobre MLX en Apple Silicon, permite realizar clasificación y decisión sobre datos que no pueden salir de la máquina del usuario, algo habitual en entornos legales, sanitarios o financieros.
-- Ajuste fino con datos propios: la familia Clef de Cloudflare se presenta junto a una plataforma de RL para afinar modelos de decisión, por lo que este checkpoint puede servir como punto de partida cuantizado para experimentación local antes de un afinado específico.
+- Clasificacion probabilistica de tickets de soporte: el modelo recibe el texto del ticket y un esquema de preguntas (categoria, urgencia, departamento) y devuelve la distribucion de probabilidad por opcion, permitiendo umbrales de confianza y derivacion automatica.
+- Enrutamiento de decisiones en pipelines de negocio: con un esquema de preguntas tipadas se obtiene en un solo forward pass la probabilidad de cada rama, lo que simplifica la logica de orquestacion frente a multiples llamadas generativas.
+- Analisis de documentos con imagen: al incluir codificador de vision, puede procesar capturas, formularios escaneados o diagramas junto con el esquema de preguntas para extraer decisiones estructuradas.
+- Moderacion de contenido con umbrales calibrados: las probabilidades por opcion permiten fijar cortes de confianza y auditar decisiones, algo que un modelo puramente generativo no ofrece de forma nativa.
+- Evaluacion de riesgo en onboarding: el estado del cliente y un cuestionario tipado producen probabilidades por nivel de riesgo en una sola pasada, adecuado para scoring explicable.
+- Despliegue local en Apple Silicon para prototipado: el checkpoint de 5,7 GB en MLX permite iterar en un Mac con memoria unificada sin GPU dedicada, usando oMLX como servidor.
+- Investigacion sobre cuantizacion: sirve como caso de estudio del impacto de la cuantizacion mixta por sensibilidad en tareas de decision probabilistica frente al modelo BF16 original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card y los resultados de búsqueda consultados no incluyen métricas de MMLU, HumanEval, GSM8K ni de tareas de clasificación para este checkpoint, ni para el modelo base Cloudflare/clef-flash en las fuentes disponibles.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: los pesos ocupan 5,122 GiB (5,5 GB en el repositorio). A esa cifra hay que sumar la caché KV, las activaciones y el coste del codificador de visión, de modo que en la práctica conviene reservar del orden de 6 a 8 GB, aunque el valor exacto no está publicado.
-- Plataforma: la librería declarada es MLX, por lo que la inferencia está pensada para Apple Silicon (familias M1, M2, M3 y M4). No hay soporte CUDA declarado.
-- GPU recomendadas: no aplica en el sentido habitual; el equivalente es un Mac con memoria unificada suficiente. No se han publicado pruebas sobre A100, H100 ni RTX 4090, y MLX no las soporta de forma nativa.
-- Cabe en hardware de consumo: sí, previsiblemente en cualquier Mac Apple Silicon con 16 GB de memoria unificada o más. Con 8 GB el margen es muy estrecho y probablemente obligue a reducir el contexto, aunque no hay datos publicados que lo confirmen.
-- Opciones de despliegue: oMLX (endpoint POST /v1/systemone), que es la vía documentada por el autor del checkpoint. Como runtime subyacente, MLX. No se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y la presencia de la cabeza de esquema conjunta implica que estos motores no podrían servir el modelo completo sin trabajo adicional.
+- VRAM/memoria estimada: unos 5,7 GB de pesos en disco; en inferencia se necesita memoria adicional para activaciones y cache, no cuantificada en la model card.
+- GPU recomendadas: al ser un checkpoint MLX, el destino natural es Apple Silicon (familias M1/M2/M3/M4 con memoria unificada suficiente); no se documenta soporte CUDA.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos 8-16 GB de memoria unificada, segun el margen para activaciones.
+- Opciones de despliegue: oMLX v0.8.0 o superior, que sirve el checkpoint mediante `POST /v1/systemone`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: 5,5 GB en disco para el repositorio completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato y cuantizacion | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Jundot/clef-flash-oQ3.5e | 9,409.813.744 (9,532B lógicos) | safetensors MLX, oQ3.5e mixta a 4,616 bits/peso | No disponible | Apache-2.0 | Hugging Face, requiere MLX en Apple Silicon |
-| Cloudflare/clef-flash (modelo base) | 9B (misma estructura de componentes) | Peso completo sin cuantizar según el repositorio original | No disponible | Apache-2.0 | Hugging Face |
-| Jundot/clef-flash-oQ4e | No disponible | safetensors MLX, cuantización oQ4e (mayor precisión que oQ3.5e) | No disponible | No disponible | Hugging Face |
-| Cloudflare Clef | 27B | Modelo multimodal de decisión, servido gestionado | No disponible | No disponible | Cloudflare Workers AI |
-
-El modelo base Qwen/Qwen3.5-9B, del que procede el backbone de lenguaje, no es comparable de forma directa porque es un modelo generativo de propósito general, mientras que clef-flash está post-entrenado para producir decisiones sobre un esquema tipado.
+| clef-flash-oQ3.5e | 9,41B | no disponible | MLX safetensors (mixta 3-6 bits) | Apache-2.0 | Cuantizacion de clef-flash; requiere oMLX |
+| Cloudflare/clef-flash | 9,53B logicos | no disponible | safetensors BF16 | Apache-2.0 | Modelo fuente, mayor precision y tamano |
+| Qwen/Qwen3.5-9B | 9B | no disponible | safetensors | no disponible | Backbone base; modelo generativo sin cabeza de esquema |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo de propósito general: está diseñado para devolver probabilidades sobre opciones permitidas de un esquema de preguntas. No debe esperarse texto libre, resúmenes ni razonamiento en cadena.
-- El riesgo de alucinación se manifiesta de otra forma: no puede inventar respuestas fuera del esquema, pero sí puede producir distribuciones de probabilidad mal calibradas. Conviene validar la calibración con datos propios antes de usarlo en decisiones automatizadas.
-- La cuantización a 3 bits en el 77,2% de los pesos lógicos introduce una pérdida de precisión no cuantificada. No hay evaluación publicada que compare este checkpoint con el modelo base en ninguna tarea, por lo que el impacto real de la cuantización es desconocido.
-- Dependencia de plataforma: requiere MLX y por tanto Apple Silicon. No hay ruta declarada a CUDA ni compatibilidad con los motores de inferencia habituales en servidores.
-- Idiomas soportados: no disponible. No hay confirmación de que el modelo rinda correctamente fuera del inglés en las tareas de decisión.
-- Longitud de contexto: no disponible. Esto impide dimensionar a priori casos con estados largos o muchas imágenes.
-- Licencia Apache-2.0, heredada del modelo base, permite uso comercial, pero se debe conservar el fichero LICENSE y verificar las condiciones del modelo original de Cloudflare y, en última instancia, de la familia Qwen.
-- Validación comunitaria nula: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe evidencia de terceros sobre su comportamiento en producción.
-- El endpoint de servicio es específico (POST /v1/systemone en oMLX); integrarlo en una arquitectura existente exige adaptar el cliente y el formato de esquema de preguntas.
-- La cabeza de esquema conjunta se copia sin modificar desde el modelo fuente: cualquier limitación del modelo de decisión original se traslada íntegramente a este checkpoint.
+- La cuantizacion mixta a 4,812 bits/peso efectivos introduce error respecto al modelo BF16; la model card no publica metricas de degradacion en tareas de decision.
+- El checkpoint esta en formato MLX y depende de oMLX para su endpoint dedicado; no es portable a stacks CUDA sin conversion.
+- La model card no documenta sesgos, tasas de alucinacion ni comportamiento en idiomas distintos del ingles.
+- No se especifica la longitud de contexto soportada, lo que impide planificar casos con estados muy largos.
+- La cabeza de esquema conjunta se copia sin cuantizar en BF16; cualquier cambio de esquema de preguntas debe respetar el formato esperado por dicha cabeza.
+- Aunque la licencia es Apache-2.0, conviene verificar las condiciones del modelo base Cloudflare/clef-flash y de Qwen3.5-9B para uso comercial.
+- El repo tiene 55 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es practicamente nula.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jundot/clef-flash-oQ3.5e
-- Árbol de ficheros del modelo: https://huggingface.co/Jundot/clef-flash-oQ3.5e/tree/main
+- Hugging Face: https://huggingface.co/Jundot/clef-flash-oQ3.5e
 - Modelo base: https://huggingface.co/Cloudflare/clef-flash
-- Checkpoint hermano con cuantización oQ4e: https://huggingface.co/Jundot/clef-flash-oQ4e
-- Árbol de ficheros del checkpoint oQ4e: https://huggingface.co/Jundot/clef-flash-oQ4e/tree/main
-- Herramienta oQ (oMLX): https://github.com/jundot/omlx
-- Pull request de Improved oQe Quantization: https://github.com/jundot/omlx/pull/4385
-- Blog de Cloudflare sobre la familia Clef: https://blog.cloudflare.com/clef-decision-models/
-- Documentación de Clef en Cloudflare Workers AI: https://developers.cloudflare.com/workers-ai/models/clef/
-- Ficha de especificaciones de Clef-Flash: https://www.gradually.ai/en/ai-models/clef-flash/
+- Herramienta oQ / oMLX: https://github.com/jundot/omlx
+- Pull request oQe: https://github.com/jundot/omlx/pull/4930
+- Pull request refinamiento de redondeo oQe: https://github.com/jundot/omlx/pull/5292

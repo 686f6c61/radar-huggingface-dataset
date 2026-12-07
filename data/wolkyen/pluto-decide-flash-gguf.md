@@ -2,67 +2,64 @@
 
 ## Resumen
 
-Pluto Decide Flash es una familia de cuantizaciones GGUF ultracompactas de un modelo de decisión por selección, desarrollada por Wolkyen y publicada bajo el identificador `Wolkyen/Pluto-Decide-Flash-GGUF`. Se trata de un ajuste fino (finetune) del modelo base `LiquidAI/LFM3-1.7B`, orientado a tareas de clasificación y decisión entre 2 y 5 opciones (etiquetadas de `A` a `E`), con un pipeline declarado de `text-classification`. El modelo no genera texto libre: lee el logit del token de respuesta en una pasada única y devuelve una única etiqueta de forma determinista.
+Pluto Decide Flash es una familia de cuantizaciones GGUF ultracompactas del modelo Pluto Decide, un ajuste fino (finetune) desarrollado por Wolkyen sobre la base LiquidAI/LFM3-1.7B. Su proposito no es la generacion de texto abierta, sino la toma de decisiones cerrada entre 2 y 5 opciones (tareas `choice`, `noul` y `score`) mediante la lectura directa de los logits de los codigos de respuesta `A`-`E` en una sola pasada. Esto lo convierte en un clasificador-decisor determinista de un solo token, con una huella de memoria de aproximadamente 0,9 a 1,1 GB en RAM o VRAM.
 
-La propuesta de valor es el tamaño y la velocidad: con 1.728.801.600 parámetros totales en el modelo base, las cuantizaciones Flash ocupan entre 0,71 y 1,0 GiB y requieren del orden de 0,9 a 1,1 GB de RAM o VRAM, lo que permite ejecutarlas en hardware muy modesto. La model card reporta velocidades de prefill de hasta 8.181 tok/s y de decodificación de hasta 237 tok/s en una RTX 3060, con una precisión global que va del 59,17 % al 87,50 % según el nivel de cuantización.
+El modelo parte de la arquitectura LFM3 de LiquidAI con 1.728.801.600 parametros totales y esta orientado exclusivamente al idioma ingles. La linea Flash prioriza velocidad y minimo consumo de memoria sobre precision: la variante IQ3_XS alcanza un 87,50% de acierto global en el benchmark multi-tema publicado por el autor, mientras que IQ2_XS baja al 76,67% e IQ1_M al 59,17%. Las velocidades de decodificacion en una RTX 3060 oscilan entre 200 y 238 tok/s, con prefill por encima de 6.900 tok/s.
 
-Es relevante ahora porque cubre un nicho concreto: clasificación y enrutamiento de decisiones de latencia ultrabaja y coste mínimo, compatible con el ecosistema `pplx-decider` y con la infraestructura de llama.cpp/llama-server. Este repositorio aloja únicamente las tres variantes Flash (IQ3_XS, IQ2_XS e IQ1_M); las cinco variantes Main se publican en un repositorio hermano.
+Su relevancia practica reside en el nicho: routers de decisiones, clasificadores de intencion y selectores de herramienta que necesitan latencia minima y determinismo, ejecutables en hardware muy modesto. La licencia lfm1.0 (marcada como "other") condiciona el uso comercial, por lo que conviene revisar sus terminos antes de desplegarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (finetune del modelo base LiquidAI/LFM3-1.7B; no se detalla en la informacion proporcionada) |
+| Arquitectura | Transformer (base LiquidAI/LFM3-1.7B), ajustada como decisor de clasificacion |
 | Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible como especificacion formal; en la evaluacion se usa `-c 1024` y se menciona un rango de `-c 512` a `-c 2048` |
-| Tipos de cuantizacion | IQ3_XS, IQ2_XS, IQ1_M (en este repositorio); Q8_0, Q4_K_M, Q4_0, IQ3_M, IQ3_XS en el repositorio Main |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (evaluado con `-c 1024` en los benchmarks) |
+| Tipos de cuantizacion | IQ3_XS, IQ2_XS, IQ1_M (linea Flash); la release completa incluye BF16, F16, Q8_0, Q4_K_M, Q4_0, NVFP4, IQ3_M, IQ3_XS |
 | Idiomas soportados | en (ingles) |
-| Licencia | lfm1.0 (etiquetada como `other` con `license_name: lfm1.0`) |
-| Formato de pesos | GGUF (con matriz de importancia compartida `Pluto-Decide.imatrix`) |
+| Licencia | lfm1.0 (marcada como "other" en Hugging Face) |
+| Formato de pesos | GGUF (con imatrix compartida `Pluto-Decide.imatrix`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna ni sobre el proceso de entrenamiento en la informacion proporcionada. El modelo es un finetune del base `LiquidAI/LFM3-1.7B`, con relacion declarada `base_model_relation: finetune`, y el pipeline asignado es `text-classification`. La model card no describe el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El modelo se construye sobre LiquidAI/LFM3-1.7B mediante un finetune orientado a la toma de decisiones. La innovacion central no esta en la arquitectura base, sino en el mecanismo de inferencia: en lugar de generar texto libre, el modelo lee los logits de los codigos de respuesta `A`-`E` en una unica pasada y selecciona la opcion ganadora, produciendo una generacion determinista de un solo token. Este diseno elimina la variabilidad de la decodificacion autoregresiva y reduce el coste computacional al minimo.
 
-La innovación técnica destacable no está en la arquitectura sino en el modo de inferencia: el modelo funciona como un "decider" compatible con `pplx-decider`, resolviendo tareas `choice`, `noul` y `score` mediante lectura del logit del código de respuesta (`A`–`E`) en una pasada única, con generación determinista de un solo token. Las cuantizaciones se generan con una matriz de importancia compartida (`Pluto-Decide.imatrix`, 3.641.056 bytes, SHA-256 `e0a75c0e61389c64a803103052b10ad542078f82a6f0bf72263b95e2c3ed49f9`), lo que sugiere un proceso de cuantización tipo imatrix. No se detalla si el modelo base emplea atención lineal u otra variante.
+Las cuantizaciones de la linea Flash se generan con una matriz de importancia compartida (`Pluto-Decide.imatrix`) que guia la asignacion de bits en las variantes IQ. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. El autor documenta la evaluacion sobre 120 preguntas reservadas (`seed=42`, balanceadas entre A-E) extraidas de `tau/commonsense_qa`, `allenai/ai2_arc` (ARC-Challenge) y `fancyzhx/dbpedia_14`.
 
 ## Capacidades
 
-- Decisión entre 2 y 5 opciones (`choice`) con lectura de logit del código de respuesta `A`–`E`.
-- Tareas `noul` y `score` dentro del esquema `pplx-decider`.
-- Clasificación de texto: la model card reporta resultados específicos en clasificación de temas (dbpedia_14) y en QA de conocimiento (ARC-Challenge) y sentido común (commonsense_qa).
-- Generación determinista de un solo token (sin decodificación libre de texto).
-- Inferencia en una sola pasada, sin razonamiento multi-step ni cadena de pensamiento.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
-- Capacidad multilingüe limitada al inglés (`en`).
+- Decision cerrada entre 2 y 5 opciones mediante lectura de logits de los codigos `A`-`E` en una sola pasada.
+- Tareas compatibles con `pplx-decider`: `choice`, `noul` y `score`.
+- Clasificacion de texto por tema (100% en Topic Classification para IQ3_XS e IQ2_XS).
+- Razonamiento de sentido comun y preguntas de ciencia a nivel de seleccion multiple (Commonsense QA y ARC-Challenge).
+- Generacion determinista de un solo token, sin muestreo estocastico.
+- No soporta generacion de texto abierta, tool calling, agentes multi-paso ni capacidades multimodales segun la informacion disponible.
+- Soporte multilingue limitado al ingles.
 
 ## Casos de uso
 
-- Enrutamiento de decisiones en pipelines: dado un conjunto de 2 a 5 opciones predefinidas, el modelo selecciona una etiqueta en una sola pasada, lo que lo hace adecuado para clasificadores de intención o selectores de rama con latencia mínima.
-- Clasificación de temas y categorización de documentos: la model card reporta un 100 % en clasificación de temas con IQ3_XS e IQ2_XS, por lo que encaja en el etiquetado de contenidos con vocabulario cerrado.
-- Filtrado y triaje de consultas: con ~1 GB de VRAM puede desplegarse junto a otros servicios para decidir si una consulta va a un modelo grande, a un humano o a una cola, reduciendo coste frente a un LLM generativo.
-- Evaluación automática de respuestas de opción múltiple: útil para validar benchmarks tipo ARC o commonsense_qa en entornos con recursos limitados, leyendo directamente el código de respuesta.
-- Despliegue en el borde o en contenedores pequeños: al requerir ~0,9–1,1 GB de RAM/VRAM, puede ejecutarse en instancias de bajo coste o en dispositivos con GPU integrada para decisiones locales.
-- Prototipado rápido de clasificadores: sirve como baseline determinista y reproducible (sin muestreo) para comparar con clasificadores entrenados específicamente antes de invertir en ellos.
-- Moderación o scoring binario/multiclase: el soporte de tareas `score` permite asignar puntuaciones a pares de entrada y opción en flujos de ranking sencillos.
+- Enrutado de decisiones en pipelines: seleccionar entre 2 y 5 ramas de procesamiento (por ejemplo, que cola, que modelo o que accion aplicar) leyendo el codigo `A`-`E` en una sola pasada, con latencia de decodificacion de unos 200 tok/s en una RTX 3060.
+- Clasificacion de intencion en asistentes conversacionales: mapear la consulta del usuario a una de las opciones predefinidas de intencion, aprovechando el 100% de acierto en Topic Classification de las variantes IQ3_XS e IQ2_XS.
+- Seleccion de herramienta (tool routing): decidir cual de un conjunto cerrado de funciones invocar, dado que el modelo esta disenado para eleccion cerrada y determinista y no para generar llamadas libres.
+- Moderacion y triaje de contenido: clasificar entradas en categorias discretas (permitir, revisar, bloquear) con un modelo de menos de 1,1 GB que cabe en entornos con recursos muy limitados.
+- Despliegue en el borde o en contenedores pequenos: la variante IQ1_M (~0,9 GB) permite ejecutar el decisor en CPU o GPU de gama baja dentro de un servicio con memoria restringida.
+- Evaluacion automatica de respuestas de seleccion multiple: puntuar opciones `A`-`E` en bancos de preguntas tipo ARC o Commonsense QA usando la tarea `score`.
+- Filtrado previo en sistemas RAG: decidir si una consulta requiere recuperacion o puede responderse directamente, entre opciones discretas, antes de invocar un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-Resultados de precisión reportados en la model card sobre 120 preguntas retenidas (seed=42, reparto equilibrado de slots A–E; 3 temas × 4 recuentos de opciones × 10 preguntas):
+Precision (%) sobre 120 preguntas reservadas, por tema y numero de opciones:
 
-| Modelo | Global (120) | Sentido comun (40) | QA ciencia (40) | Clasif. temas (40) | 2 opciones (30) | 3 opciones (30) | 4 opciones (30) | 5 opciones (30) |
+| Modelo | Global (120) | Commonsense (40) | Science QA (40) | Topic Class. (40) | 2 opciones (30) | 3 opciones (30) | 4 opciones (30) | 5 opciones (30) |
 |---|---|---|---|---|---|---|---|---|
-| Pluto-Decide-Flash_IQ3_XS | 87,50 % | 87,50 % | 75,00 % | 100,00 % | 96,67 % | 93,33 % | 86,67 % | 73,33 % |
-| Pluto-Decide-Flash_IQ2_XS | 76,67 % | 67,50 % | 62,50 % | 100,00 % | 83,33 % | 76,67 % | 83,33 % | 63,33 % |
-| Pluto-Decide-Flash_IQ1_M | 59,17 % | 55,00 % | 37,50 % | 85,00 % | 66,67 % | 66,67 % | 56,67 % | 46,67 % |
-| Pluto-Decide-Q8_0 | 87,50 % | 77,50 % | 85,00 % | 100,00 % | 93,33 % | 90,00 % | 80,00 % | 86,67 % |
-| Pluto-Decide-Q4_K_M | 87,50 % | 77,50 % | 85,00 % | 100,00 % | 93,33 % | 93,33 % | 80,00 % | 83,33 % |
-| Pluto-Decide-Q4_0 | 87,50 % | 80,00 % | 82,50 % | 100,00 % | 96,67 % | 90,00 % | 80,00 % | 83,33 % |
-| Pluto-Decide-IQ3_M | 87,50 % | 85,00 % | 77,50 % | 100,00 % | 93,33 % | 93,33 % | 86,67 % | 76,67 % |
-| Pluto-Decide-IQ3_XS | 89,17 % | 87,50 % | 80,00 % | 100,00 % | 96,67 % | 93,33 % | 86,67 % | 80,00 % |
+| Pluto-Decide-Flash_IQ3_XS | 87,50% | 87,50% | 75,00% | 100,00% | 96,67% | 93,33% | 86,67% | 73,33% |
+| Pluto-Decide-Flash_IQ2_XS | 76,67% | 67,50% | 62,50% | 100,00% | 83,33% | 76,67% | 83,33% | 63,33% |
+| Pluto-Decide-Flash_IQ1_M | 59,17% | 55,00% | 37,50% | 85,00% | 66,67% | 66,67% | 56,67% | 46,67% |
+| Pluto-Decide BF16 Safetensors | 85,00% | 80,00% | 80,00% | 95,00% | 80,00% | 86,67% | 83,33% | 90,00% |
+| Pluto-Decide IQ3_XS | 89,17% | 87,50% | 80,00% | 100,00% | 96,67% | 93,33% | 86,67% | 80,00% |
 
-Velocidad medida en NVIDIA GeForce RTX 3060 (12 GB), con `llama-bench -p 512,128 -n 128,32 -ngl 99 -fa on -ctk q8_0 -ctv q8_0 -r 3`:
+Velocidad en NVIDIA GeForce RTX 3060 (12 GB), `llama-bench`:
 
 | Modelo | Prefill pp512 (tok/s) | Prefill pp128 (tok/s) | Generacion tg128 (tok/s) | Generacion tg32 (tok/s) |
 |---|---|---|---|---|
@@ -70,49 +67,42 @@ Velocidad medida en NVIDIA GeForce RTX 3060 (12 GB), con `llama-bench -p 512,128
 | Pluto-Decide-Flash_IQ2_XS | 6961,58 | 5489,16 | 200,67 | 197,24 |
 | Pluto-Decide-Flash_IQ1_M | 6902,32 | 4000,41 | 237,75 | 232,56 |
 | Pluto-Decide-Q8_0 | 9070,97 | 6589,12 | 153,96 | 151,78 |
-| Pluto-Decide-Q4_K_M | 8271,76 | 6113,13 | 222,59 | 218,35 |
 | Pluto-Decide-Q4_0 | 8518,36 | 6736,90 | 241,67 | 236,79 |
-| Pluto-Decide-IQ3_M | 7959,34 | 6297,06 | 202,70 | 199,58 |
-| Pluto-Decide-IQ3_XS | 8093,95 | 6400,67 | 204,35 | 201,12 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la informacion disponible; los datos anteriores son los reportados por el autor en la model card.
 
 ## Requisitos de hardware
 
-- VRAM/RAM mínima estimada igual a la del fichero cuantizado más ~0,4–0,5 GB de caché KV y buffers de runtime a `-c 512`–`2048`.
-- Pluto-Decide-Flash_IQ3_XS: 758.047.648 bytes (0,71 GiB / 0,76 GB), ~1,1 GB mínimos de RAM/VRAM.
-- Pluto-Decide-Flash_IQ2_XS: ~1,0 GB de RAM/VRAM.
-- Pluto-Decide-Flash_IQ1_M: ~0,9 GB de RAM/VRAM.
-- Cabe holgadamente en cualquier GPU de consumo actual, incluidas GTX/RTX de gama baja y GPUs integradas; las pruebas se realizaron en una RTX 3060 de 12 GB.
-- Despliegue mediante llama.cpp / llama-server (`-ngl 99 -fa on -ctk q8_0 -ctv q8_0 -c 1024`) y ecosistema GGUF; no se documentan otras opciones como vLLM, TGI u Ollama.
-- Rendimiento medido en RTX 3060: hasta 8.181 tok/s de prefill y 237,75 tok/s de generación (IQ1_M); IQ3_XS rinde 8.181,23 tok/s de prefill y 212,72 tok/s de generación.
+- VRAM/RAM estimada: IQ3_XS ~1,1 GB; IQ2_XS ~1,0 GB; IQ1_M ~0,9 GB.
+- GPU recomendada para las cifras publicadas: NVIDIA GeForce RTX 3060 (12 GB VRAM); cabe holgadamente en cualquier GPU consumer con 2 GB o mas.
+- Tambien ejecutable en CPU, dado el tamano inferior a 1,1 GB.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y cualquier runtime compatible con GGUF; el autor documenta flags `-ngl 99 -fa on -ctk q8_0 -ctv q8_0 -c 1024`.
+- Rendimiento medido: prefill de 6.900 a 8.181 tok/s y decodificacion de 200 a 238 tok/s en RTX 3060 para la linea Flash.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision global reportada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision global | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pluto-Decide-Flash_IQ3_XS | 1,73 B (base) | no disponible | 87,50 % | lfm1.0 | GGUF en este repo |
-| Pluto-Decide-IQ3_XS (Main) | 1,73 B (base) | no disponible | 89,17 % | lfm1.0 | GGUF en repo hermano |
-| Pluto-Decide-Q4_K_M (Main) | 1,73 B (base) | no disponible | 87,50 % | lfm1.0 | GGUF en repo hermano |
-| LiquidAI/LFM3-1.7B | 1,73 B | no disponible | no disponible | no disponible en la informacion | modelo base en Hugging Face |
+| Pluto-Decide-Flash_IQ3_XS | 1,73 B | no disponible | 87,50% | lfm1.0 | GGUF en HF |
+| Pluto-Decide IQ3_XS (linea principal) | 1,73 B | no disponible | 89,17% | lfm1.0 | GGUF en HF |
+| Pluto-Decide BF16 Safetensors | 1,73 B | no disponible | 85,00% | lfm1.0 | Safetensors en HF |
 
-La comparativa se limita a variantes del mismo modelo base y su modelo origen, ya que la informacion proporcionada no incluye datos de modelos alternativos de otros autores.
+No se dispone de datos de benchmarks de modelos externos comparables en la informacion proporcionada; la comparativa se limita a las variantes de la misma release.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se documenta capacidad multilingüe.
-- Está especializado en decisión entre 2 y 5 opciones; no es un generador de texto libre y no debe usarse como tal.
-- La precisión cae de forma notable al bajar de cuantización: del 87,50 % (IQ3_XS) al 59,17 % (IQ1_M) global, y hasta un 37,50 % en QA de ciencia con IQ1_M.
-- El rendimiento en 5 opciones es el más bajo de todos los recuentos (73,33 % en IQ3_XS), por lo que conviene limitar el número de opciones cuando sea posible.
-- La licencia `lfm1.0` (etiquetada como `other`) impone condiciones que deben revisarse antes de uso comercial; no se detalla su contenido en la informacion disponible.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un clasificador determinista, el riesgo de alucinación es bajo, pero puede fallar en preguntas ambiguas o fuera de distribución.
-- Los benchmarks son los reportados por el autor, sobre 120 preguntas y con una configuración concreta de llama-server; no hay validación independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de adopción verificable.
-- No se detalla la longitud de contexto máxima soportada; las pruebas usan `-c 1024` y se menciona hasta `-c 2048`.
+- El modelo no genera texto libre: solo emite una eleccion entre opciones predefinidas; usarlo fuera de ese esquema produce resultados invalidos.
+- La precision cae con el numero de opciones: IQ3_XS baja del 96,67% con 2 opciones al 73,33% con 5; IQ1_M cae al 46,67% con 5 opciones.
+- La cuantizacion agresiva degrada la precision de forma notable: IQ1_M pierde casi 28 puntos globales frente a IQ3_XS.
+- Idioma limitado al ingles; no se garantiza comportamiento en castellano.
+- Licencia lfm1.0 marcada como "other": es imprescindible revisar los terminos antes de cualquier uso comercial.
+- Riesgo de sesgo y alucinacion inherente al modelo base LFM3-1.7B; no se documentan evaluaciones de sesgo en la informacion disponible.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad; no deben asumirse.
+- El contexto maximo no esta declarado; los benchmarks usan `-c 1024`, por lo que no hay garantia de rendimiento con entradas mas largas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Wolkyen/Pluto-Decide-Flash-GGUF
-- Repositorio hermano (Main): https://huggingface.co/Wolkyen/Pluto-Decide-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/Wolkyen/Pluto-Decide-Flash-GGUF
+- Repositorio principal BF16 Safetensors: https://huggingface.co/Wolkyen/Pluto-Decide
+- Repositorio GGUF principal: https://huggingface.co/Wolkyen/Pluto-Decide-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Sitio del autor: https://wolkyen.grok.me
+- Sitio del autor: https://wolkyen.com
+- Licencia: LICENSE (incluida en el repositorio de Hugging Face)

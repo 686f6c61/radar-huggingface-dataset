@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RedCatTeam/MidiMus-GPT",
+  "slug": "redcatteam-midimus-gpt",
+  "author": "RedCatTeam",
+  "url": "https://huggingface.co/RedCatTeam/MidiMus-GPT",
+  "created_at": "2026-12-07T18:24:39.000Z",
+  "updated_at": "2026-12-07T18:24:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-audio",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "midi",
+    "symbolic-music",
+    "text-to-midi",
+    "music-generation",
+    "transformer",
+    "gpt",
+    "text-to-audio",
+    "en",
+    "dataset:RedCatTeam/MidiMus-25K",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11046144,
+  "parameters_human": "11.0M",
+  "storage_bytes": 44191256,
+  "storage_human": "44 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

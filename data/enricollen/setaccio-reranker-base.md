@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Setaccio-reranker-base es un modelo de reranking (cross-encoder) monolingue para italiano, desarrollado por enricollen. Su funcion es reordenar los candidatos devueltos por un recuperador de primera etapa (BM25, embeddings densos o una fusion de ambos) en pipelines de busqueda y de generacion aumentada por recuperacion (RAG). El nombre "Setaccio" significa "criba" en italiano y resume su proposito: filtrar y ordenar pasajes candidatos por relevancia respecto a una consulta.
+Setaccio es un reranker cross-encoder monolingue para italiano desarrollado por enricollen. Su funcion es reordenar los candidatos que devuelve un recuperador de primera etapa (BM25, un modelo denso o ambos) en pipelines de busqueda y de generacion aumentada por recuperacion (RAG). Se construye sobre DeepMount00/Italian-ModernBERT-base y se entrena exclusivamente con Nostrano, un dataset de recuperacion generado a partir de textos escritos originalmente en italiano (Wikipedia y legislacion nacional de Normattiva), no traducidos del ingles.
 
-El modelo se construye sobre Italian-ModernBERT-base (135,5 millones de parametros) y se entrena exclusivamente con Nostrano, un conjunto de datos de recuperacion en italiano generado a partir de textos escritos originalmente en ese idioma (Wikipedia y legislacion nacional de Normattiva), no traducidos del ingles. Incorpora destilacion listwise a partir de un profesor de 8B (Nemotron-3.5-Rerank-8B), aprendiendo el orden completo de cada consulta sobre el pasaje positivo y 10 negativos duros.
+El modelo se destila a partir de un profesor de 8B parametros (Nemotron-3.5-Rerank-8B) mediante destilacion listwise: aprende el ranking completo sobre el pasaje positivo de cada consulta y 10 negativos duros. Con 135,5 millones de parametros, el autor afirma que iguala al mejor reranker multilingue de hasta ~300M en benchmarks publicos de italiano y es 2,3 veces mas rapido que bge-reranker-v2-m3 en CPU.
 
-Su relevancia actual reside en la relacion tamano-rendimiento: con 135M parametros iguala al mejor reranker multilingue de hasta unos 300M en benchmarks publicos en italiano y es 2,3 veces mas rapido que bge-reranker-v2-m3 en CPU. Destaca especialmente en texto legal y en preguntas de razonamiento, aunque no es estado del arte global frente a modelos 4-13 veces mayores.
+Es relevante para quien construye RAG o busqueda en italiano y necesita una segunda etapa de reordenacion ligera, desplegable en CPU o en GPU de consumo. El autor advierte explicitamente de que no es estado del arte global: los rerankers de 4 a 13 veces mas grandes siguen por delante, sobre todo en dominios generales y en derecho italiano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (cross-encoder, clasificacion de pares consulta-pasaje) |
+| Arquitectura | Cross-encoder sobre ModernBERT (base: DeepMount00/Italian-ModernBERT-base) |
 | Parametros totales | 135.499.009 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 8.192 tokens en el modelo base; entrenado y evaluado con truncamiento a 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; se documenta uso en bf16 y float32) |
-| Idiomas soportados | italiano (monolingue) |
+| Tipos de cuantizacion | no disponible como lista formal; demo en navegador con INT8; inferencia en bf16 recomendada |
+| Idiomas soportados | italiano (it) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Setaccio es un cross-encoder basado en ModernBERT: recibe un par (consulta, pasaje) y produce una puntuacion de relevancia mediante una cabeza de clasificacion de secuencias. El modelo base, Italian-ModernBERT-base, aporta una arquitectura transformer moderna adaptada al italiano con capacidad nativa de 8.192 tokens, aunque el entrenamiento y la evaluacion de Setaccio se realizaron con pares truncados a 512 tokens.
+Setaccio es un cross-encoder clasico: recibe un par (consulta, pasaje) y produce una puntuacion de relevancia, sin prefijo ni instruccion. Se apoya en Italian-ModernBERT-base, una adaptacion al italiano de la arquitectura ModernBERT, que aporta atencion con soporte de contexto largo (hasta 8.192 tokens en el modelo base), aunque el entrenamiento y la evaluacion de Setaccio se realizan con pares truncados a 512 tokens.
 
-El entrenamiento usa exclusivamente el dataset Nostrano, compuesto por textos originalmente en italiano (Wikipedia y legislacion de Normattiva). La innovacion principal es la destilacion listwise: el modelo aprende el ordenamiento completo que produce el profesor Nemotron-3.5-Rerank-8B sobre el pasaje positivo de cada consulta y 10 negativos duros, en lugar de una simple clasificacion binaria. No se menciona en la informacion disponible el uso de RLHF o DPO. La model card indica que en GPU bf16 ofrece la misma calidad que float32 (diferencia media de nDCG@10 de 0,001) y es aproximadamente 2,5 veces mas rapido.
+El entrenamiento usa solo el dataset Nostrano, compuesto por textos originalmente en italiano (Wikipedia y legislacion de Normattiva). La innovacion principal es la destilacion listwise desde Nemotron-3.5-Rerank-8B: en lugar de aprender etiquetas binarias, el modelo aprende el orden completo que el profesor asigna al pasaje positivo y a 10 negativos duros de cada consulta. El autor no detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni si hubo fases adicionales de RLHF o DPO.
 
 ## Capacidades
 
-- Reranking de pasajes para busqueda y RAG: reordena candidatos de un recuperador de primera etapa (BM25, denso o fusion RRF).
-- Puntuacion de relevancia consulta-pasaje mediante cross-encoder, con salida de logits o sigmoide segun la libreria.
-- Buen rendimiento en texto legal italiano (legislacion de la UE y nacional).
-- Buen rendimiento en preguntas de razonamiento sobre fuentes italianas.
-- Entrada sin prefijo ni instruccion: pares (consulta, pasaje) directos.
-- No soporta tool calling, agentes, vision ni audio segun la informacion disponible.
-- Capacidad multilingue limitada al italiano.
+- Reordenacion de pasajes para una consulta dada (text-ranking), devolviendo puntuaciones que ordenan candidatos de mayor a menor relevancia.
+- Cross-encoding de pares (consulta, pasaje) sin instrucciones ni prefijos, integrable con Sentence Transformers y con Transformers.
+- Recuperacion de informacion monolingue en italiano, con buen comportamiento en texto legal y en preguntas de razonamiento segun la evaluacion del autor.
+- Integracion en pipelines RAG como segunda etapa tras BM25, un modelo denso o una fusion de ambos.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles, segun los tags del repositorio.
+- No soporta tool calling, agentes, vision ni audio: es un modelo de ranking de texto, no un modelo generativo.
 
 ## Casos de uso
 
-- RAG sobre normativa italiana: el modelo reordena fragmentos legislativos recuperados por BM25 o embeddings, mejorando la precision de las respuestas generadas; su entrenamiento con legislacion de Normattiva lo hace especialmente adecuado para este dominio.
-- Busqueda documental en Wikipedia italiana: reordena los candidatos de un recuperador denso para consultas generales, con un rendimiento competitivo en NanoBEIR-it.
-- Asistencia legal practica: para preguntas del tipo "mi casero hizo X, que norma aplica", el modelo ordena los pasajes relevantes de casos practicos (evaluado en JuriFindIT).
-- Filtrado de candidatos en pipelines de atencion al cliente: dado un corpus de FAQs o documentacion en italiano, reordena las respuestas candidatas antes de pasarlas al generador.
-- Recuperacion sobre documentos largos: con truncamiento a 512 tokens, adecuado para pasajes de hasta unas 400 palabras en tareas de MLDR-it.
-- Despliegue en CPU para entornos con recursos limitados: al ser 2,3 veces mas rapido que bge-reranker-v2-m3 en CPU, sirve para servicios de busqueda de bajo coste en italiano.
-- Segunda etapa en motores de busqueda empresarial: fusiona resultados de BM25 y bge-m3 con RRF y reordena los 50 mejores candidatos por consulta.
+- RAG sobre documentacion legal italiana: reordenar los fragmentos recuperados de normativa (por ejemplo, de Normattiva) antes de pasarlos al generador, aprovechando el buen rendimiento declarado en NanoMuPLeR-it y JuriFindIT.
+- Busqueda interna en empresas italianas: segunda etapa sobre resultados de BM25 o de un indice denso para mejorar la precision de los primeros puestos sin reindexar todo el corpus.
+- Atencion al cliente con base de conocimiento en italiano: seleccionar los articulos mas relevantes de un FAQ o manual antes de que un LLM componga la respuesta.
+- Sistemas de preguntas y respuestas sobre Wikipedia en italiano: reordenar pasajes largos (truncados a 512 tokens) en tareas tipo MLDR-it.
+- Filtrado de candidatos en pipelines de recuperacion hibrida: combinar BM25 con un embedding denso y usar Setaccio como reordenador final sobre los 50 mejores candidatos.
+- Despliegue en CPU o en hardware modesto: al tener 135M parametros y ser 2,3 veces mas rapido que bge-reranker-v2-m3 en CPU, encaja en servicios con presupuesto de computo limitado.
+- Evaluacion y experimentacion en investigacion sobre recuperacion en italiano: al ser pequeno y de licencia Apache 2.0, sirve como baseline reproducible en experimentos academicos.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card (nDCG@10 con relevancia binaria, mismos 50 candidatos por consulta, truncamiento a 512 tokens, bf16):
+Resultados de la model card. Todos los rerankers reordenan los mismos 50 candidatos por consulta (top 100 de BM25 con stemmer italiano y top 100 de bge-m3, fusionados con reciprocal rank fusion). Entrada truncada a 512 tokens, pesos en bf16, metrica nDCG@10 con relevancia binaria.
 
 | Modelo | Parametros | NanoBEIR-it | NanoMuPLeR-it | JuriFindIT | MLDR-it | Media publica | Test A | Test B |
 |---|---|---|---|---|---|---|---|---|
-| Primera etapa (BM25 + bge-m3) | - | 0,565 | 0,893 | 0,564 | 0,619 | 0,660 | 0,933 | 0,692 |
+| Primera etapa (BM25 + bge-m3) | — | 0,565 | 0,893 | 0,564 | 0,619 | 0,660 | 0,933 | 0,692 |
 | Nemotron-3.5-Rerank-1B | 1,6B | 0,651 | 0,983 | 0,712 | 0,584 | 0,733 | 0,980 | 0,914 |
-| llama-nemotron-rerank-1b-v2 | 1,2B | 0,637 | 0,977 | 0,710 | 0,570 | 0,723 | 0,970 | 0,870 |
-| zerank-1-small | 1,7B | 0,621 | 0,954 | 0,725 | 0,569 | 0,717 | 0,978 | 0,871 |
-| bge-reranker-v2-m3 | 568M | 0,636 | 0,958 | 0,661 | 0,593 | 0,712 | 0,980 | 0,826 |
-| bge-reranker-v2-m3-italian | 568M | 0,636 | 0,965 | 0,656 | 0,590 | 0,712 | 0,981 | 0,837 |
-| jina-reranker-v3 | 597M | 0,625 | 0,939 | 0,680 | 0,581 | 0,706 | 0,978 | 0,864 |
-| mxbai-rerank-large-v2 | 1,5B | 0,628 | 0,952 | 0,683 | 0,534 | 0,699 | 0,930 | no disponible |
+| llama-nemotron-rerank-1b-v2 | 1,2B | 0,637 | 0,977 | 0,710 | no disponible en el fragmento | no disponible | no disponible | no disponible |
+| Setaccio-reranker-base | 135M | no disponible en el fragmento | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los resultados de Setaccio-reranker-base no aparecen completos en la informacion disponible: la tabla se corta antes de su fila. La model card afirma que con 135M parametros iguala al mejor reranker multilingue de hasta unos 300M en benchmarks publicos italianos, que en NanoMuPLeR-it esta a la par de la mayoria de rerankers de 0,6-1,7B (solo Nemotron-3.5-Rerank-1B es significativamente mejor) y que en su test de razonamiento empata con el mejor modelo evaluado. No se deben inferir cifras concretas no publicadas.
+La tabla de resultados de la model card aparece truncada en la informacion proporcionada: solo se muestran completas las filas de la primera etapa y de Nemotron-3.5-Rerank-1B, y parcialmente la de llama-nemotron-rerank-1b-v2. No se dispone de las cifras exactas de Setaccio en cada benchmark, por lo que no se reproducen aqui. El autor afirma que Setaccio iguala al mejor reranker multilingue de hasta ~300M en la media publica, que en NanoMuPLeR-it solo Nemotron-3.5-Rerank-1B es significativamente mejor y que en Test B (preguntas de razonamiento) empata con el mejor modelo evaluado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3 GB en bf16 para los pesos (135M parametros); en float32, unos 0,55 GB. Con overhead de activaciones y lotes pequenos, cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son suficientes. El modelo es apto para CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: sentence-transformers (CrossEncoder), transformers (AutoModelForSequenceClassification), text-embeddings-inference (tag text-embeddings-inference y endpoints_compatible).
-- Latencia y throughput: la model card indica que es 2,3 veces mas rapido que bge-reranker-v2-m3 en CPU; no se publican cifras absolutas de latencia o throughput.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB en bf16 (135M parametros), en torno a 0,15 GB en INT8 y menos de 1 GB incluyendo overhead de activaciones y tokenizador.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 y H100 son sobredimensionadas para este modelo, que funciona bien incluso en CPU.
+- Cabe en cualquier GPU de consumo actual y en muchos entornos integrados; el autor destaca su velocidad en CPU (2,3 veces mas rapido que bge-reranker-v2-m3).
+- Opciones de despliegue: sentence-transformers, Transformers, text-embeddings-inference y endpoints compatibles; el autor publica una demo en navegador con una version cuantizada en INT8.
+- Latencia y throughput: no disponibles de forma numerica en la informacion proporcionada; el autor solo indica que bf16 es unas 2,5 veces mas rapido que float32 en GPU con calidad equivalente (diferencia media de nDCG@10 de 0,001).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media publica (nDCG@10) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de evaluacion | Media publica (nDCG@10) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Setaccio-reranker-base | 135M | 8.192 (entrenado a 512) | no disponible en la informacion | apache-2.0 | Hugging Face |
-| bge-reranker-v2-m3 | 568M | no disponible | 0,712 | no disponible | Hugging Face |
-| jina-reranker-v3 | 597M | no disponible | 0,706 | no disponible | Hugging Face |
-| Nemotron-3.5-Rerank-1B | 1,6B | no disponible | 0,733 | no disponible | Hugging Face |
+| Setaccio-reranker-base | 135M | 512 tokens | no disponible en el fragmento | apache-2.0 | Hugging Face |
+| Nemotron-3.5-Rerank-1B | 1,6B | 512 tokens | 0,733 | no disponible | Hugging Face |
+| llama-nemotron-rerank-1b-v2 | 1,2B | 512 tokens | no disponible | no disponible | Hugging Face |
+| bge-reranker-v2-m3 | no disponible | 512 tokens | no disponible | no disponible | Hugging Face |
 
-Setaccio ofrece una media publica no publicada en el fragmento disponible, pero la model card lo situa a la par del mejor reranker de hasta 300M y por debajo de los modelos de 0,6-1,7B en la media publica. Su ventaja frente a bge-reranker-v2-m3 y jina-reranker-v3 es el tamano (4 veces menor) y la velocidad en CPU, con un rendimiento declarado equivalente en el rango de hasta 300M.
+Segun el autor, Setaccio iguala al mejor reranker multilingue de hasta ~300M en la media publica de italiano y es 2,3 veces mas rapido que bge-reranker-v2-m3 en CPU; los rerankers de 4 a 13 veces mas grandes siguen por delante, especialmente en NanoBEIR-it y JuriFindIT. No se dispone de las cifras completas de Setaccio ni de bge-reranker-v2-m3 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es estado del arte global: rerankers 4-13 veces mayores siguen por delante, especialmente en benchmarks de dominio general (NanoBEIR-it) y en JuriFindIT.
-- Monolingue: solo italiano; no apto para consultas o pasajes en otros idiomas.
-- Contexto efectivo limitado: entrenado y evaluado con truncamiento a 512 tokens; aunque el modelo base acepta 8.192, las entradas mas largas no estan probadas.
-- Puntuaciones no calibradas: no son probabilidades; no usar un umbral fijo entre consultas sin validarlo sobre los propios datos.
-- Riesgo de alucinacion: como reranker no genera texto, pero puede ordenar mal pasajes ambiguos; su calidad depende de los candidatos de la primera etapa.
-- Sesgos: no se documentan sesgos especificos en la informacion disponible; el entrenamiento con Wikipedia y legislacion puede infrarepresentar dominios coloquiales o regionales.
-- Licencia apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Italian-ModernBERT-base.
-- Sin datos de benchmarks completos publicados para este modelo en la informacion disponible; las afirmaciones de rendimiento provienen de la model card del autor.
+- No es estado del arte global: los rerankers de 4 a 13 veces mas grandes obtienen mejores resultados, sobre todo en dominios generales (NanoBEIR-it) y en derecho italiano (JuriFindIT).
+- Monolingue en italiano: no se ha entrenado ni evaluado para otros idiomas.
+- Entrenado y evaluado con pares truncados a 512 tokens; aunque el modelo base admite 8.192, las entradas mas largas no estan probadas. Se recomiendan pasajes de hasta ~400 palabras.
+- Las puntuaciones solo sirven para ordenar pasajes de una misma consulta; no son probabilidades calibradas y no deben usarse con un umbral fijo entre consultas sin validarlo sobre los datos propios.
+- Riesgo de sesgo y de alucinacion heredado de los datos de entrenamiento (Wikipedia y legislacion italiana) y del profesor de destilacion; no se documentan analisis de sesgo en la informacion disponible.
+- Licencia Apache 2.0, que permite uso comercial, pero conviene revisar las condiciones de los datos de origen (Normattiva, Wikipedia) y del modelo base.
+- La demo en navegador usa una version cuantizada en INT8, por lo que sus puntuaciones pueden diferir del checkpoint original.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/enricollen/setaccio-reranker-base
 - Dataset Nostrano: https://huggingface.co/datasets/enricollen/nostrano
-- Modelo base Italian-ModernBERT-base: https://huggingface.co/DeepMount00/Italian-ModernBERT-base
-- Profesor Nemotron-3.5-Rerank-8B: https://huggingface.co/nvidia/Nemotron-3.5-Rerank-8B-BF16
-- Recuperador denso bge-m3: https://huggingface.co/BAAI/bge-m3
+- Modelo base: https://huggingface.co/DeepMount00/Italian-ModernBERT-base
+- Profesor de destilacion: https://huggingface.co/nvidia/Nemotron-3.5-Rerank-8B-BF16
+- Demo en navegador: https://huggingface.co/spaces/enricollen/Setaccio-demo
+- bge-m3 (recuperador de primera etapa en la evaluacion): https://huggingface.co/BAAI/bge-m3

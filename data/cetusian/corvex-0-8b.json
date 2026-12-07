@@ -50,6 +50,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "arithmetic reasoning",
+      "dataset": "countdown, 200 generated held-out puzzles",
+      "metric": "solved",
+      "value": 69.5
+    }
+  ],
   "sources": []
 }

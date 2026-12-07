@@ -2,85 +2,86 @@
 
 ## Resumen
 
-NSDL 8B (SFT) es un checkpoint de investigación publicado por XinchengTan, derivado mediante fine-tuning supervisado (SFT) del modelo multimodal Qwen3-VL-8B-Instruct. Forma parte del trabajo "NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning" (Tan, Wang, Di y Zhu, preprint arXiv 2026), que propone una división de trabajo neuro-simbólica para la planificación de tareas en equipos de múltiples robots. El modelo se corresponde con la fila "NSDL 8B, Qwen3-VL (SFT)" de la Tabla II del artículo.
+NSDL 8B (SFT) es un checkpoint de ajuste supervisado (SFT) derivado de Qwen3-VL-8B-Instruct, publicado por XinchengTan como parte del trabajo "NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning" (arXiv:2611.16671). El modelo se ha entrenado sobre el split de entrenamiento del dataset LOCUS para abordar la planificacion de tareas en entornos multi-robot, un problema en el que un planificador debe descomponer objetivos de alto nivel en subtareas asignables a distintos robots con capacidades heterogeneas. Se trata, por tanto, de un modelo especializado y no de un modelo de proposito general.
 
-El modelo resuelve el problema de generar planes de tareas para varios robots a partir de observaciones visuales y lenguaje natural, combinando la percepción de un VLM con la estructura de un planificador simbólico. Se entrenó sobre el split de entrenamiento del dataset LOCUS, con la entrada visual limitada a 524.288 píxeles, y sus pesos se almacenan en bfloat16, el dtype que emplea el cargador de evaluación del repositorio oficial.
+Arquitectura y tamano: al heredar de Qwen3-VL-8B-Instruct, mantiene la arquitectura multimodal vision-lenguaje de Qwen3-VL con 8.767.123.696 parametros totales almacenados en bfloat16 (17,5 GB de repositorio en cuatro shards safetensors). El modelo acepta entrada image-text-to-text y esta pensado para ejecutarse con la libreria transformers y con el codigo de evaluacion del repositorio del autor.
 
-Con 8.767.123.696 parámetros y un tamaño de repositorio de 17,5 GB, es un modelo de escala media pensado para ejecutarse en una GPU de gama alta. Su relevancia es acotada: no es un modelo de propósito general, sino un artefacto reproducible para evaluar la propuesta NSDL en el benchmark LOCUS, y su uso previsto pasa por el código de evaluación publicado por los autores.
+Su relevancia es acotada pero clara: sirve como referencia reproducible para investigacion en planificacion neuro-simbolica multi-robot y como punto de partida para quien quiera reproducir los resultados de la fila "Table II: NSDL 8B, Qwen3-VL (SFT)" del paper. No es un modelo para uso general en produccion, sino un artefacto de investigacion con un pipeline de evaluacion muy especifico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje), base Qwen3-VL-8B-Instruct |
+| Arquitectura | Transformer multimodal vision-lenguaje (Qwen3-VL) |
 | Parametros totales | 8.767.123.696 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bfloat16, 4 shards) |
+| Formato de pesos | safetensors (4 shards, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3-VL-8B-Instruct: un transformer multimodal que procesa entradas de imagen y texto (pipeline `image-text-to-text`) y genera texto. El checkpoint incluye los ficheros de preprocesado de imagen y vídeo (`preprocessor_config.json`, `video_preprocessor_config.json`), lo que confirma el soporte de entradas visuales estáticas y de vídeo heredado del modelo base.
+El modelo parte de Qwen3-VL-8B-Instruct, un transformer multimodal que procesa imagenes y texto de forma conjunta y que en este checkpoint se ha sometido a un ajuste supervisado (SFT) sobre el split de entrenamiento del dataset LOCUS. La entrada visual se limita a un maximo de 524288 pixeles durante el entrenamiento, segun la model card. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO adicionales.
 
-El entrenamiento consistió en un fine-tuning supervisado sobre el split de entrenamiento del dataset LOCUS, con la entrada del VLM limitada a 524.288 píxeles. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; tampoco describe innovaciones arquitectónicas propias más allá de la integración con el pipeline neuro-simbólico NSDL, que reside en el código del repositorio y no en los pesos. Los pesos se guardan en bfloat16 para coincidir con el dtype del cargador de evaluación.
+La innovacion tecnica del trabajo no reside en la arquitectura del modelo, que es la de Qwen3-VL sin modificaciones estructurales conocidas, sino en el marco neuro-simbolico NSDL (Neuro-Symbolic Division of Labor) que combina el planificador neuronal con un componente simbolico para repartir tareas entre robots. El checkpoint se publica como pieza reproducible de ese pipeline: la model card indica explicitamente que debe cargarse y ejecutarse con el codigo del repositorio del autor (`nsdl/` y `scripts/eval_lnsdl_agentic_viki_l2.py`), con los flags de evaluacion descritos en el README de dicho repositorio. Los pesos se almacenan en bfloat16, el mismo dtype que usa el loader de evaluacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal a partir de imágenes y lenguaje natural, heredados de Qwen3-VL-8B-Instruct.
-- Planificación de tareas para múltiples robots (multi-robot task planning), objetivo principal del fine-tuning.
-- Procesamiento de entradas de imagen y vídeo (etiquetas `image-text-to-text`, ficheros de preprocesado de vídeo presentes).
-- Conversación multi-turno (etiqueta `conversational`).
-- Integración con el pipeline neuro-simbólico NSDL para la división de trabajo entre módulos neuronales y simbólicos.
-- Compatibilidad con endpoints (`endpoints_compatible`) para despliegue vía Inference Endpoints.
-- Soporte de tool calling, agentes o modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la model card no especifica idiomas.
+- Generacion de texto y razonamiento multimodal a partir de entradas image-text-to-text.
+- Planificacion de tareas multi-robot: descomposicion de objetivos en subtareas asignables a robots con capacidades distintas, segun el marco NSDL.
+- Procesamiento de imagenes (entrada visual) junto con instrucciones en lenguaje natural, con el limite de 524288 pixeles usado en entrenamiento.
+- Conversacion multi-turno (tag `conversational` en el repositorio).
+- Integracion con el pipeline de evaluacion agentico del repositorio NSDL (`eval_lnsdl_agentic_viki_l2.py`).
+- Capacidades de tool calling, function calling, agentes genericos, codigo, matematicas o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación reproducible del método NSDL: cargar el checkpoint con `nsdl/` y `scripts/eval_lnsdl_agentic_viki_l2.py` del repositorio oficial para reproducir la fila de la Tabla II del artículo y comparar contra otras variantes del método.
-- Planificación de tareas en equipos de robots: dado un objetivo en lenguaje natural y observaciones visuales del entorno, el modelo genera el plan que el planificador simbólico de NSDL valida y distribuye entre robots.
-- Investigación en integración neuro-simbólica: usar el modelo como componente neuronal de referencia para estudiar cómo un VLM de 8B se acopla a un planificador simbólico en dominios de robótica.
-- Experimentos de ablación sobre SFT: al ser un checkpoint SFT puro sobre LOCUS, sirve como línea base para comparar con variantes con RL u otras estrategias de entrenamiento del mismo artículo.
-- Prototipado de asistentes visuales para robótica: aprovechar las capacidades heredadas de Qwen3-VL-8B-Instruct para tareas de percepción y descripción de escenas antes de integrarlas en un pipeline de planificación.
-- Docencia y reproducción académica: el modelo, con licencia Apache-2.0 y pesos en safetensors, permite a grupos de investigación reproducir los resultados del preprint sin restricciones de licencia.
+- Reproduccion de resultados de investigacion: cargar el checkpoint con el codigo del repositorio NSDL y ejecutar el script de evaluacion para replicar la fila "Table II: NSDL 8B, Qwen3-VL (SFT)" del paper, comparando con las variantes neuro-simbolicas.
+- Planificacion de tareas en flotas de robots heterogeneos: dado un objetivo de alto nivel y el estado del entorno (incluida informacion visual), el modelo propone una division del trabajo entre robots con capacidades distintas, que un componente simbolico valida y ejecuta.
+- Linea base para ablaciones: usar este checkpoint SFT como referencia frente a variantes con componente simbolico o con otras estrategias de reparto, para medir la contribucion de cada pieza del marco NSDL.
+- Investigacion en planificacion neuro-simbolica: emplear el modelo como planificador neuronal dentro de arquitecturas que combinan LLM/VLM con validadores simbolicos, sustituyendo o ampliando el componente de reparto de tareas.
+- Evaluacion de robustez multimodal en entornos simulados: alimentar el modelo con observaciones visuales del entorno (limitadas a 524288 pixeles) y medir la calidad de los planes generados ante variaciones de escena.
+- Prototipado academico de asistentes de planificacion: en un laboratorio, integrar el checkpoint en un bucle de simulacion multi-robot para generar y depurar planes antes de trasladarlos a hardware real.
+- Estudio de ajuste fino sobre Qwen3-VL: partir de este checkpoint como ejemplo de SFT sobre un dominio concreto (LOCUS) para comparar estrategias de adaptacion de VLMs a tareas de planificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente referencia la Tabla II del preprint arXiv de NSDL, sin incluir cifras numéricas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la Table II del paper arXiv:2611.16671 para los resultados, pero no incluye cifras en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 17,5 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB para contexto corto y 40-80 GB para contextos largos.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para evaluación fiel en bfloat16; RTX 4090 (24 GB) puede ser suficiente con contexto reducido o cuantización.
-- GPU de consumo: cabe en RTX 4090 y, con cuantización a 8 bits o 4 bits (no publicada en el repo, habría que generarla), en GPUs de 16-24 GB.
-- Opciones de despliegue: transformers (librería declarada), Inference Endpoints (etiqueta `endpoints_compatible`); vLLM, TGI, llama.cpp u Ollama no están confirmados en la información disponible.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 17,5 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB para ejecucion comoda en precision nativa.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para bfloat16; GPUs con 16 GB requeririan cuantizacion, no documentada oficialmente para este checkpoint.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bfloat16 con margen ajustado; en GPUs de 16 GB solo mediante cuantizacion, que no se distribuye en el repositorio.
+- Opciones de despliegue: transformers es la libreria indicada en la model card; el autor recomienda el codigo del repositorio NSDL para evaluacion. No se documentan recetas para vLLM, llama.cpp, Ollama o TGI, y al no haber pesos GGUF publicados, llama.cpp/Ollama requeririan conversion propia.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| NSDL 8B (SFT) | 8,77 B | no disponible | Apache-2.0 | Fine-tuning específico para planificación multi-robot sobre LOCUS |
-| Qwen3-VL-8B-Instruct | ~8 B (no confirmado en la información) | no disponible | Apache-2.0 | Modelo base; capacidades generales de visión-lenguaje |
-| Otros modelos de planificación multi-robot | no disponible | no disponible | no disponible | No se dispone de alternativas comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Entrada | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| NSDL 8B (SFT) | 8,77 B | no disponible | image-text-to-text | Apache-2.0 | Planificacion multi-robot (SFT sobre LOCUS) |
+| Qwen3-VL-8B-Instruct | ~8 B (clase) | no disponible | image-text-to-text | Apache-2.0 | VLM de proposito general |
+| Qwen3-VL-8B (base) | ~8 B (clase) | no disponible | image-text-to-text | Apache-2.0 | VLM base, sin ajuste instruct |
+
+La comparacion relevante es con el modelo base Qwen3-VL-8B-Instruct: NSDL 8B (SFT) anade un ajuste supervisado sobre LOCUS orientado a planificacion multi-robot y pierde, en principio, parte de la generalidad del instruct original. Frente al base sin ajuste, el checkpoint NSDL incorpora el formato de tareas y el pipeline de evaluacion del paper. No se dispone de datos de rendimiento comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: está diseñado para reproducir un resultado concreto del preprint NSDL y su uso fuera de ese pipeline no está documentado.
-- Dependencia del código: la model card indica explícitamente que debe cargarse con el repositorio `Xincheng-Tan/NSDL`; el uso con transformers estándar puede no reproducir los resultados.
-- Sesgos: no documentados en la información disponible; al heredar Qwen3-VL-8B-Instruct, arrastra los sesgos del modelo base y de los datos de SFT sobre LOCUS.
-- Riesgo de alucinación: no evaluado en la información disponible; en planificación de tareas, un plan inválido puede tener consecuencias físicas en un entorno robótico real.
-- Idiomas: no especificados; no se garantiza un rendimiento multilingüe más allá del que herede el modelo base.
-- Contexto: la longitud de contexto no se detalla; la entrada visual se limita a 524.288 píxeles durante el entrenamiento, por lo que resoluciones mayores pueden degradar el rendimiento.
-- Licencia: Apache-2.0 permite uso comercial, pero la ausencia de garantías y la naturaleza de investigación del checkpoint desaconsejan su uso en producción sin validación adicional.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación independiente.
+- Modelo de investigacion: la model card exige ejecutarlo con el codigo del repositorio del autor y los flags de evaluacion concretos; no se garantiza su funcionamiento fuera de ese pipeline.
+- Dominio estrecho: entrenado sobre el split de entrenamiento de LOCUS para planificacion multi-robot; su rendimiento en tareas generales de VLM no esta documentado y probablemente sea inferior al del Qwen3-VL-8B-Instruct original.
+- Entrada visual limitada a 524288 pixeles durante el entrenamiento; imagenes de mayor resolucion pueden degradar el comportamiento.
+- Riesgo de alucinacion en la generacion de planes: los planes deben validarse con el componente simbolico del marco NSDL antes de ejecutarse en robots reales.
+- Sesgos: no documentados en la informacion disponible.
+- Idiomas: no disponibles; al heredar de Qwen3-VL se espera multilingue, pero no hay confirmacion en la model card.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye sin garantias y con 55 descargas y 0 likes en el momento de la consulta, lo que refleja una validacion externa practicamente nula.
+- No se publican pesos cuantizados (GGUF, AWQ, GPTQ) ni resultados de benchmarks en el repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/XinchengTan/nsdl-8b-qwen3vl-sft-locus
-- Código del proyecto NSDL: https://github.com/Xincheng-Tan/NSDL
+- Hugging Face: https://huggingface.co/XinchengTan/nsdl-8b-qwen3vl-sft-locus
+- Paper: https://arxiv.org/abs/2611.16671
+- Codigo: https://github.com/Xincheng-Tan/NSDL
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Preprint arXiv de NSDL: referencia "arXiv preprint, 2026" en la model card, sin identificador disponible.

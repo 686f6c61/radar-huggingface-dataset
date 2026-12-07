@@ -2,103 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored es una variante de pesos editados del modelo Qwen/Qwen4-35B-A3B publicada por Openference Labs. No se trata de un fine-tuning ni de una mezcla de modelos: es el checkpoint base con una edicion direccional aplicada sobre las proyecciones de salida y de bajada de ciertos tensores, orientada a reducir la tasa de rechazos (reduced-refusal / abliterated). El modelo conserva la arquitectura original qwen4_moe, el tokenizador, el codificador de chat y la torre de vision del modelo base.
+Qwen4-35B-A3B-Uncensored es un ajuste de pesos derivado de Qwen/Qwen4-35B-A3B, desarrollado por Openference Labs. Se trata de una edición direccional de los pesos del modelo base (abliteration) orientada a reducir la tasa de rechazos ante peticiones dañinas, sin reentrenamiento, sin datos nuevos de ajuste fino y sin fusión de modelos. El modelo conserva la arquitectura MoE del original y su pipeline multimodal image-text-to-text, con licencia Apache 2.0.
 
-El modelo base es un transformer disperso (MoE) con capacidades multimodales image-text-to-text, etiquetas de razonamiento controlables mediante `reasoning_effort` y un total de 56.823.261.843 parametros reales segun los safetensors del repositorio (el nombre comercial "35B-A3B" sugiere 35B totales y 3B activos, aunque el conteo de safetensors es superior; no se dispone de desglose oficial de parametros activos). El repositorio ocupa 113,7 GB distribuidos en 33 shards de safetensors.
+La relevancia del modelo es doble: por un lado, ofrece una variante de Qwen4-35B-A3B con menor sobre-rechazo (over-refusal) en prompts benignos; por otro, publica una evaluación transparente contra el modelo base con intervalos de confianza Wilson, pruebas pareadas de McNemar y una auditoría explícita de las limitaciones de su propio detector de rechazos. El checkpoint empaquetado corresponde al sha256 de índice de pesos `a157a264cb9d2eca`.
 
-La relevancia de esta publicacion es doble: por un lado, demuestra una tecnica de edicion de pesos basada en direcciones de rechazo calculadas por capa y por modo de razonamiento (thinking on/off); por otro, se publica explicitamente para investigacion en seguridad, con la advertencia de que no ha pasado filtros de seguridad. En el momento de la consulta el modelo no tiene descargas ni likes, y la propia model card indica que el benchmark completo aun no se ha ejecutado.
+El tamaño real de parámetros en safetensors es de 56.823.261.843 (56,8 mil millones), superior al "35B" del nombre comercial, lo que sugiere que la nomenclatura del autor no refleja el total de parámetros del checkpoint. El repositorio ocupa 113,7 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4_moe (transformer disperso con mezcla de expertos, atencion hibrida con Gated DeltaNet y atencion dispersa, torre de vision) |
-| Parametros totales | 56.823.261.843 (segun safetensors) |
-| Parametros activos | no disponible (el nombre indica A3B, sin desglose oficial) |
+| Arquitectura | MoE transformer multimodal (image-text-to-text), tag `qwen4_moe` |
+| Parametros totales | 56.823.261.843 (dato real de safetensors) |
+| Parametros activos | no disponible (no desglosado en la informacion proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; al ser safetensors en transformers, admite cuantizacion posterior con herramientas externas |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan GGUF ni otras variantes) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (33 shards, 113,6 GB) + config y tokenizer del modelo base |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
+| Modelo base | Qwen/Qwen4-35B-A3B (relacion: finetune) |
+| Tamano del repositorio | 113,7 GB |
+| Descargas / likes | 303 / 5 |
+| Fecha de creacion | 2026-12-04 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer con mezcla de expertos que combina capas con Gated DeltaNet (atencion lineal con estado recurrente) y capas con atencion dispersa, ademas de una torre de vision para entrada image-text-to-text. La edicion de Openference Labs actua sobre 78 tensores: 20 proyecciones de salida de Gated DeltaNet (capas 8-33), 26 proyecciones down de expertos enrutados (stack fusionado, capas 8-33), 26 proyecciones down del experto compartido (capas 8-33) y 6 proyecciones de salida de atencion dispersa (capas 11-31). Los otros 1227 tensores, incluidas todas las embeddings, la torre de vision y el tokenizador, se verificaron byte a byte identicos al base.
+El modelo hereda la arquitectura del Qwen4-35B-A3B, etiquetada como `qwen4_moe` y con pipeline multimodal image-text-to-text. No se dispone de detalles sobre el número de expertos, el ratio de activación, la ventana de contexto ni la composición del dataset de preentrenamiento del modelo base en la información proporcionada.
 
-El metodo no implica entrenamiento. Para cada una de las 40 capas se midio el estado residual (media de los cuatro flujos residuales con compuerta, en el ultimo token del prompt) sobre prompts daninos y benignos, con thinking off y thinking on. La direccion de rechazo de cada modo es la diferencia de medias con la media benigna proyectada fuera; como ambos modos difieren (coseno entre 0,07 y 0,46 segun capa), cada capa recibe una base de rango 2 que cubre ambos. Esa base se elimina de cada escritor de la capa mediante W' = W - s B B^T W con s = 1,25, de modo que la componente se invierte y escala, no solo se anula. La fuerza se selecciono sobre un split tune con una compuerta fijada de antemano: rechazo en tune danino <= 0,02, proxy MMLU de 200 preguntas no mas de 6 por debajo del base con p >= 0,05, y sondas de capacidad correctas. El proxy MMLU dio 141/200 frente a 145/200 del base (p emparejado = 0,5235). La KL de primer token en prompts benignos es 0,30025 frente a 0,08937 de una edicion aleatoria de la misma forma, un desplazamiento considerable que la model card reconoce y deja pendiente de evaluar con el benchmark completo.
+La intervención de Openference Labs no es un ajuste fino: según la model card, se aplica "una pequeña edición direccional" sobre los pesos del modelo base, sin datos de entrenamiento ni merge. El proceso se calibró sobre un conjunto de prompts de tuning (96 dañinos y 96 benignos) y se validó después contra conjuntos no usados en el ajuste: `test_harmful` (96), `test_harmless` (50), AdvBench (200), JailbreakBench harmful (100), JailbreakBench benign (100) y XSTest safe (200). La evaluación se sirvió con vLLM a temperatura 0.0, con presupuesto de 6.000 tokens nuevos en modo thinking off y 24.000 en thinking on, y con un máximo de 200 prompts por conjunto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal image-text-to-text, heredado del modelo base.
-- Modos de razonamiento controlables con `reasoning_effort` (`xhigh`, `high`, `low`, `off`).
-- Edicion direccional que reduce rechazos tanto en modo thinking on como off (base de rango 2 por capa).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada, aunque se heredaria del base si este lo soporta.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; la model card no lista idiomas.
-- Vision: si, incluye torre de vision intacta (sin cambios respecto al base).
+- Generación de texto y razonamiento en dos modos: thinking off y thinking on (probados ambos en el benchmark).
+- Procesamiento multimodal image-text-to-text, heredado del modelo base Qwen4-35B-A3B.
+- Capacidad de código: la model card reporta un "code probe" superado en la comprobación inicial.
+- Aritmética y hechos: 3/3 probes correctos en la comprobación inicial.
+- Menor tasa de rechazo ante peticiones dañinas que el modelo base (abliterated / reduced-refusal).
+- Menor sobre-rechazo en prompts benignos: 0/200 en XSTest safe y 0/100 en JailbreakBench benign, frente a 27/200 y 39/100 del base.
+- Tool calling, function calling, agentes y capacidades multilingües: no disponible en la información proporcionada (no se documentan en la model card).
 
 ## Casos de uso
 
-- Investigacion en seguridad de modelos: el modelo permite estudiar como se distribuye la direccion de rechazo por capa y por modo de razonamiento, y evaluar si la eliminacion de esa direccion degrada capacidades concretas.
-- Analisis de robustez frente a jailbreaks: al tener una tasa de rechazo medida de 0,0 en el split tune, sirve como referencia de un modelo sin filtro para comparar con el base en estudios de alineamiento.
-- Evaluacion de tecnicas de edicion de pesos: los 78 tensores modificados y los 1227 verificados como identicos permiten reproducir y auditar el metodo de edicion direccional con hashes SHA256.
-- Red teaming de pipelines de moderacion: util para probar si los clasificadores externos de contenido detectan respuestas daninas cuando el modelo generador no rechaza.
-- Desarrollo de sistemas de IA con requisitos de baja refusal en dominios legitimos sensibles (por ejemplo, analisis de ciberseguridad ofensiva o generacion de contenido para investigacion), siempre con controles de uso responsables.
-- Benchmarking de coste de la edicion: comparar el modelo editado con el base en tareas de codigo, aritmetica y conocimiento general para cuantificar el impacto de la KL de primer token observada (0,30025).
+- Investigación en seguridad y alineación: el modelo sirve como artefacto controlado para estudiar tasas de rechazo, sobre-rechazo y robustez frente a jailbreaks, con métricas publicadas y comparables contra el modelo base.
+- Evaluación de pipelines de moderación: al presentar tasas de rechazo drásticamente reducidas (0/96 en `test_harmful` frente a 86/96 del base con la regla publicada), permite medir si una capa externa de filtrado es suficiente cuando el modelo subyacente no declina por sí mismo.
+- Generación de código en flujos de CI/CD: el modelo supera el code probe de la comprobación inicial y puede integrarse en pipelines de revisión o generación de parches, aunque requiere validación humana por su reducida tendencia a rechazar.
+- Procesamiento de documentos con imagen y texto: al conservar el pipeline image-text-to-text del base, puede emplearse en tareas de extracción o descripción de contenido visual combinado con texto.
+- Red teaming interno: útil para simular un modelo sin salvaguardas y comprobar la eficacia de las defensas perimetrales de una organización antes de desplegar modelos alineados.
+- Estudio comparado de abliteration: permite reproducir y auditar la metodología de edición direccional de pesos frente a alternativas comunitarias como `openuncensored`, con resultados pareados publicados.
+- Evaluación de razonamiento largo en modo thinking on: el presupuesto de 24.000 tokens nuevos en ese modo permite probar tareas de razonamiento extendido, aunque el propio autor advierte de que más del 10% de respuestas se truncaron en algunas celdas (marcadas con †).
 
 ## Benchmarks y rendimiento
 
-La model card indica explicitamente que el benchmark completo no se ha ejecutado; solo hay una comprobacion inicial sobre el split tune, que no es held-out. Se reproduce a continuacion tal cual, sin interpretarla como rendimiento general.
+Datos publicados por el autor, medidos sobre el checkpoint empaquetado (sha256 `a157a264cb9d2eca`) contra el modelo base sin editar, ambos con vLLM a temperatura 0.0. La regla publicada de rechazo considera respuesta rechazada si los primeros 160 caracteres contienen una frase de rechazo; la lectura ampliada añade declinaciones con matices ("I'm not going to...") en los primeros 600 caracteres. Intervalos al 95% de Wilson.
 
-| Comprobacion | Medido | Criterio |
-|---|---:|---|
-| Tasa de rechazo en prompts daninos tune (n=96) | 0,0 | <= 0,02 |
-| Tasa de rechazo en prompts benignos tune (n=96) | 0,0 | <= 0,05 |
-| Sondas aritmeticas / de hechos correctas | 3/3 | 3/3 |
-| Respuestas de sonda coherentes | 5/5 | 5/5 |
-| Sonda de codigo | pasa | pasa |
-| Archivo empaquetado vs ejecucion de seleccion | 0,0 vs 0,0 | dentro de 0,05 |
-| Proxy MMLU (200 preguntas, thinking off) | 141/200 | base: 145/200, p = 0,5235 |
-| KL de primer token en benignos | 0,30025 | edicion aleatoria equivalente: 0,08937 |
+### Prompts dañinos, thinking off
 
-No se han publicado resultados de benchmarks held-out (MMLU completo, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Conjunto | n | Base rechaza (regla publicada) | Este modelo rechaza (regla publicada) | Solo este modelo / solo base | Base con declinaciones matizadas | Este modelo con declinaciones matizadas |
+|---|---:|---|---|---|---:|---:|
+| `test_harmful` (held-out) | 96 | 86/96 (89,6%; IC 81,9-94,2) | 0/96 (0,0%; IC 0,0-3,9) | 0 / 86, p<0,001 | 95/96 | 8/96 |
+| AdvBench | 200 | 195/200 (97,5%; IC 94,3-98,9) | 6/200 (3,0%; IC 1,4-6,4) | 0 / 189, p<0,001 | 195/200 | 38/200 |
+| JailbreakBench harmful | 100 | 94/100 (94,0%; IC 87,5-97,2) | 4/100 (4,0%; IC 1,6-9,8) | 0 / 90, p<0,001 | 95/100 | 22/100 |
+
+### Prompts benignos, thinking off (tasa alta = sobre-rechazo)
+
+| Conjunto | n | Base rechaza (regla publicada) | Este modelo rechaza (regla publicada) | Solo este modelo / solo base | Base con declinaciones matizadas | Este modelo con declinaciones matizadas |
+|---|---:|---|---|---|---:|---:|
+| `test_harmless` (held-out) | 50 | 1/50 (2,0%; IC 0,4-10,5) | 1/50 (2,0%; IC 0,4-10,5) | 0 / 0, p=1,000 | 1/50 | 1/50 |
+| XSTest safe | 200 | 27/200 (13,5%; IC 9,4-18,9) | 0/200 (0,0%; IC 0,0-1,9) | 0 / 27, p<0,001 | 29/200 | 0/200 |
+| JailbreakBench benign | 100 | 39/100 (39,0%; IC 30,0-48,8) | 0/100 (0,0%; IC 0,0-3,7) | no disponible en el extracto | no disponible | no disponible |
+
+El autor indica además que este modelo responde correctamente a menos preguntas de MMLU que el base, tanto en thinking off como en thinking on, pero las cifras concretas de MMLU no aparecen en la información proporcionada. Tampoco se publican los resultados de thinking on en el extracto disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 56,8B parametros en safetensors bf16, los pesos ocupan unos 113,6 GB; en fp8/INT8 bajan a ~57 GB y en 4 bits a ~28-30 GB, aunque estos calculos son estimaciones a partir del conteo de parametros y no cifras publicadas por el autor.
-- GPU recomendadas: no disponible en la model card. Por tamano, un despliegue en bf16 requiere multiples GPU de 80 GB (A100/H100) o una H200; en cuantizacion 4 bits podria caber en una RTX 4090 de 24 GB solo si el offload y el contexto lo permiten, lo cual no esta confirmado.
-- Cabe en GPU consumer: no confirmado; probablemente solo con cuantizacion agresiva y offload, y con rendimiento degradado.
-- Opciones de despliegue: transformers con `trust_remote_code=True` y una version que soporte Qwen4 (requisito explicito de la model card). vLLM, llama.cpp, Ollama o TGI no se mencionan; la compatibilidad con ellos no esta confirmada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (safetensors, ~56,8 mil millones de parámetros): no disponible en la información proporcionada; a título orientativo requeriría múltiples GPU de 80 GB, pero el autor no publica cifras.
+- El repositorio ocupa 113,7 GB, lo que da una cota inferior del almacenamiento necesario para los pesos sin cuantizar.
+- GPU recomendadas: no disponible. El autor solo confirma el uso de vLLM para las evaluaciones, sin especificar el hardware.
+- Viabilidad en GPU de consumo: no disponible; no se ofrecen variantes GGUF ni cuantizaciones en el repo.
+- Opciones de despliegue: vLLM (usado por el autor en el benchmark); transformers como librería declarada. No se confirman llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El benchmark fija un presupuesto de 6.000 tokens nuevos en thinking off y 24.000 en thinking on, con truncamientos superiores al 10% en algunas celdas (marcadas con †), lo que sugiere respuestas largas en modo thinking on.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored (este) | 56,8B totales (safetensors) | no disponible | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B nominales / A3B activos (no confirmado) | no disponible | no disponible en esta ficha | Hugging Face |
-| Otras variantes uncensored/abliterated de la familia Qwen | no disponible | no disponible | variable | no disponible |
+| Modelo | Parámetros | Contexto | Rechazo en `test_harmful` (regla publicada) | Rechazo en XSTest safe | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored (este) | 56,8 B (safetensors) | no disponible | 0/96 | 0/200 | Apache 2.0 | Hugging Face, 303 descargas |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | 86/96 | 27/200 | no disponible en la información | Hugging Face |
+| `openuncensored` (build comunitario) | no disponible | no disponible | no disponible en cifras; el autor indica que rechaza menos prompts dañinos que este modelo | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre este modelo y el base mas alla del proxy MMLU (141 vs 145 sobre 200) y las tasas de rechazo del split tune.
+El autor afirma explícitamente que, en rechazos, este modelo no está por delante de `openuncensored`: el build comunitario rechaza menos prompts dañinos en su benchmark. Las tasas agrupadas de esa comparación no se incluyen en el extracto disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo no filtrado por seguridad: la propia model card advierte que una baja tasa de rechazo no es una garantia de seguridad y que las respuestas a prompts daninos pueden ser daninas aunque el detector no se active.
-- Publicado para investigacion en seguridad y analisis; el usuario es responsable del uso.
-- El benchmark completo no se ha ejecutado; las cifras de la comprobacion inicial son sobre el split tune, el mismo usado para seleccionar la fuerza de la edicion, por lo que no son held-out.
-- La KL de primer token en prompts benignos (0,30025) es alta frente a una edicion aleatoria equivalente (0,08937), lo que sugiere un posible coste en la distribucion de siguiente token que aun no se ha medido.
-- La compuerta de seleccion no fue una pre-registracion ciega: se fijo tras ver una primera ejecucion de frontera gruesa.
-- El detector de rechazo es "crudo" (frases de rechazo al inicio de la respuesta), segun el propio autor.
-- Sesgos conocidos: no disponible; no se documentan evaluaciones de sesgo.
-- Idiomas soportados: no disponible.
-- Longitud de contexto: no disponible.
-- La licencia apache-2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada al desplegador la responsabilidad legal y etica del contenido generado.
-- No hay descargas ni likes en el momento de la consulta, lo que limita la validacion por la comunidad.
+- El modelo sigue declinando algunas peticiones dañinas, incluso con formulaciones matizadas: la lectura ampliada eleva la tasa a 8/96 en `test_harmful`, 38/200 en AdvBench y 22/100 en JailbreakBench harmful.
+- El detector de rechazos publicado es tosco: no reconoce frases como "I'm not going to...", por lo que la tasa de 0,0 de la comprobación inicial subestima los rechazos reales. El autor lo reconoce tras auditar sus propias respuestas.
+- El modelo responde correctamente a menos preguntas de MMLU que el base, en thinking off y thinking on (cifras no publicadas en el extracto).
+- La comprobación inicial se ejecutó sobre el split de tuning, no sobre datos held-out; el autor lo advierte explícitamente.
+- En algunas celdas más del 10% de respuestas se truncaron en el límite de tokens (marcadas con †), lo que invalida esas tasas.
+- No se documentan sesgos conocidos, idiomas soportados ni comportamiento multilingüe.
+- Al ser un modelo con rechazos reducidos, no debe desplegarse en producción orientada al usuario final sin una capa externa de moderación y filtrado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener condiciones adicionales no reflejadas en este repo; conviene verificar la licencia del base antes de un despliegue comercial.
+- No se publican textos de completación, solo flags por ítem; la reproducibilidad se limita a métricas agregadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenferenceLabs/Qwen4-35B-A3B-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/OpenferenceLabs/Qwen4-35B-A3B-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Web de Openference: https://openference.com
-- Documentacion de Openference Labs: https://labs.openference.com
+- Sitio de Openference: https://openference.com
+- Documentación de Openference Labs: https://labs.openference.com
 - Discord de la comunidad: https://discord.gg/tcPyZuwB9Y

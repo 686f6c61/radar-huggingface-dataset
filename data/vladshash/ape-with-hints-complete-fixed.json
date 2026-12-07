@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "VladShash/ape-with-hints-complete-fixed",
+  "slug": "vladshash-ape-with-hints-complete-fixed",
+  "author": "VladShash",
+  "url": "https://huggingface.co/VladShash/ape-with-hints-complete-fixed",
+  "created_at": "2026-12-07T14:29:34.000Z",
+  "updated_at": "2026-12-07T14:30:13.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "llama-factory",
+    "full",
+    "generated_from_trainer",
+    "conversational",
+    "base_model:VladShash/ape-warm-start-extended-with-hints-cleaned-2ep",
+    "base_model:finetune:VladShash/ape-warm-start-extended-with-hints-cleaned-2ep",
+    "license:other",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8834325495,
+  "storage_human": "8.8 GB",
+  "context_length": null,
+  "base_model": "VladShash/ape-warm-start-extended-with-hints-cleaned-2ep",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Engineering Training Academy – Careers - Ryanair Careers",
+      "url": "https://careers.ryanair.com/engineering/engineering-training/",
+      "snippet": "Become an Engineer with the Ryanair Engineering Training Academy Ryanair and our Engineering partners offer a variety of …"
+    }
+  ]
+}

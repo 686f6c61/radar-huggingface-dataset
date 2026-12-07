@@ -2,51 +2,54 @@
 
 ## Resumen
 
-Lumorux 1.0 es un modelo de lenguaje publicado en Hugging Face por el usuario Lumorux bajo licencia Apache 2.0. Según los metadatos del repositorio, se trata de un modelo basado en la arquitectura Qwen2 (etiqueta `qwen2` en los tags) con 7.615.616.512 parámetros totales, lo que lo sitúa en la categoría de modelos de aproximadamente 7.600 millones de parámetros. Los pesos se distribuyen en formato safetensors y el repositorio ocupa 15,2 GB, un tamano coherente con pesos en precision bf16/fp16 para ese numero de parametros.
+Lumorux 1.0 es un ajuste fino del modelo Qwen2.5-Coder-7B-Instruct, desarrollado por el usuario Lumorux, orientado a generacion de codigo y a tareas creativas de modelado 3D. El modelo parte de una base ya especializada en codigo de 7.600 millones de parametros y se afina con QLoRA para cubrir dominios especificos que la base no trata con la misma profundidad: scripting de Blender mediante su API `bpy`, escenas y shaders de Three.js/WebGL, y desarrollo web y de aplicaciones moderno (React, Next.js, Tailwind, APIs REST/GraphQL).
 
-La model card publicada es practicamente vacia: unicamente declara la licencia Apache 2.0, sin descripcion, sin datos de entrenamiento, sin especificaciones de contexto y sin resultados de benchmarks. Tampoco se declaran idiomas soportados ni pipeline de inferencia. El modelo registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 20 de noviembre de 2026 con apenas 23 minutos de diferencia entre ambos eventos, lo que sugiere una publicacion reciente y sin validacion comunitaria.
+La propuesta de valor es acotar el comportamiento del modelo hacia un perfil de asistente tecnico para desarrolladores y artistas 3D, manteniendo el tamano compacto de la familia Qwen2.5 de 7B, lo que permite desplegarlo en una unica GPU de consumo. La licencia Apache 2.0 y el formato safetensors en BF16 facilitan su integracion en pipelines existentes de `transformers` y text-generation-inference.
 
-Por tanto, la relevancia practica de este modelo es limitada a fecha de hoy: se desconoce su procedencia de entrenamiento, su calidad y sus capacidades reales. Cualquier evaluacion seria requiere descargar los pesos y ejecutar pruebas propias. La ficha que sigue refleja exclusivamente lo que puede inferirse de los metadatos y de la arquitectura declarada, marcando como "no disponible" todo aquello que el autor no ha documentado.
+El modelo es muy reciente y con muy poca traccion (55 descargas y 0 likes en el momento de la consulta), no publica resultados de benchmarks y su model card no detalla la composicion exacta del dataset de ajuste. Conviene tratarlo como un experimento de ajuste fino comunitario mas que como un modelo de referencia para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, familia Qwen2 (segun tag `qwen2`) |
+| Arquitectura | Qwen2.5 For Causal LM (transformer decoder-only) |
 | Parametros totales | 7.615.616.512 (7,6 B) |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos originales en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (longitud de secuencia de entrenamiento); contexto nativo de la base no confirmado en la informacion disponible |
+| Tipos de cuantizacion | BF16 (pesos fusionados); NF4 4-bit usado solo durante el entrenamiento QLoRA; no se listan GGUF ni otras cuantizaciones publicadas |
+| Idiomas soportados | en (ingles declarado en la model card); resto no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de ~15,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El unico indicio arquitectonico es la etiqueta `qwen2` incluida en los tags del repositorio, lo que apunta a que el modelo reutiliza la arquitectura de la familia Qwen2 (transformer decoder-only con atencion causal, RMSNorm, activaciones SwiGLU y sesgos QKV, en funcion de la variante). Con 7,6 B de parametros, el modelo encaja en el perfil de un Qwen2 de ~7 B, aunque no se confirma si se trata de un fine-tuning, de un modelo entrenado desde cero o de una inicializacion parcial.
+Lumorux 1.0 es un transformer decoder-only de la familia Qwen2.5, heredado directamente de Qwen2.5-Coder-7B-Instruct. El ajuste se realizo con QLoRA en precision 4-bit NF4, con rango 64, alpha 128 y dropout 0,05, sobre una unica NVIDIA RTX 5090 de 32 GB GDDR7 en Windows 11, usando LLaMA-Factory, PEFT y bitsandbytes. El entrenamiento consistio en una sola epoca con batch efectivo de 16 (batch 4 x acumulacion de gradiente 4) y una longitud de secuencia de 4.096 tokens, con un tiempo total de aproximadamente 6 horas. Los adaptadores LoRA (unos 1,2 B de parametros entrenables) se fusionaron en el modelo base, dando como resultado un checkpoint en BF16 de 7,6 B de parametros.
 
-No hay informacion sobre el corpus de entrenamiento: se desconoce el numero de tokens, la composicion del dataset, si hubo etapas de SFT, RLHF o DPO, ni si se aplicaron tecnicas como decodificacion especulativa, atencion lineal o mezcla de expertos. La model card no incluye ninguna seccion tecnica mas alla de la licencia. Tampoco se documenta el tokenizador ni el vocabulario, aunque por herencia de la familia Qwen2 cabria esperar un tokenizador BPE multilingue, extremo que no puede confirmarse con la informacion disponible.
+El dataset de ajuste es multimodominio y curado por el autor: codigo general (Python, JavaScript/TypeScript, C/C++, Rust, Go, SQL), desarrollo web (HTML/CSS, React, Next.js, Tailwind, APIs REST/GraphQL), desarrollo de aplicaciones (React Native, Electron/Tauri, herramientas CLI), scripting de Blender con `bpy` (rigging, modificadores, compositing por nodos, pipelines de exportacion) y Three.js/WebGL (grafos de escena, shaders GLSL, animacion, post-procesado). No se indica el numero de tokens de entrenamiento ni la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO adicionales (la base Qwen2.5-Coder-Instruct ya incorpora alineamiento, pero el ajuste fino descrito es exclusivamente supervisado via QLoRA).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad esperable por la arquitectura, pero no verificada ni documentada por el autor.
-- Razonamiento y matematicas: sin datos publicados que confirmen su rendimiento en tareas de razonamiento o calculo.
-- Generacion de codigo: no disponible; no se declara entrenamiento especifico en codigo.
-- Tool calling / function calling: no disponible; no se documenta soporte de llamadas a herramientas.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el autor no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el repositorio solo contiene pesos de texto segun los tags.
+- Generacion, explicacion y depuracion de codigo en multiples lenguajes: Python, JavaScript/TypeScript, C/C++, Rust, Go y SQL.
+- Generacion de codigo para desarrollo web: HTML/CSS, componentes React, paginas Next.js, estilos Tailwind y definiciones de APIs REST y GraphQL.
+- Scaffolding de aplicaciones: moviles con React Native, de escritorio con Electron/Tauri y herramientas de linea de comandos.
+- Scripting de Blender mediante la API `bpy`: modelado procedural, rigging, modificadores, compositing por nodos y pipelines de exportacion por lotes.
+- Creacion de escenas Three.js/WebGL, escritura de shaders GLSL, animacion, post-procesado y optimizacion de rendimiento.
+- Conversacion multi-turno con plantilla de chat (`apply_chat_template`) y rol de sistema configurable.
+- Capacidad de Q&A educativo sobre ingenieria de software y pipelines de graficos 3D.
+- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible (la base Qwen2.5-Coder-Instruct lo soporta, pero el ajuste fino no documenta si se preserva).
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: solo se declara ingles; no se documenta soporte de castellano ni de otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que no hay documentacion de capacidades ni benchmarks, los casos de uso que siguen son escenarios plausibles para un modelo de ~7,6 B de parametros con licencia Apache 2.0, no aplicaciones validadas por el autor:
-
-- Fine-tuning supervisado sobre dominio propio: el tamano de 7,6 B permite ajuste con LoRA o QLoRA en una unica GPU de 24 GB, usando el modelo como base para tareas especificas (clasificacion, extraccion, resumen) tras validar su calidad en un conjunto de evaluacion propio.
-- Despliegue on-premise con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial sin restricciones de atribucion adicionales, lo que facilita su integracion en productos propietarios una vez verificada la calidad del modelo.
-- Prototipado rapido de asistentes conversacionales: un modelo de este tamano puede servirse en una sola GPU consumer para pruebas de concepto, aunque la ausencia de datos de contexto y de calidad obliga a medir latencia y coherencia antes de cualquier uso real.
-- Generacion de texto en lote (batch) para tareas de procesamiento de documentos: con cuantizacion a 8 bits o 4 bits, el modelo cabe en GPUs de 16-24 GB y puede procesar volumenes moderados mediante vLLM o llama.cpp, siempre que se valide la calidad de salida.
-- Investigacion sobre arquitecturas Qwen2: al compartir familia arquitectonica, sirve como referencia para estudiar variantes o comparar pesos, aunque la falta de model card limita su valor como objeto de estudio reproducible.
-- Base para experimentos de alineacion: la licencia permisiva y el tamano manejable lo hacen candidato para probar pipelines de SFT/DPO, con la advertencia de que se desconoce el punto de partida del modelo.
+- Scripting de Blender para artistas 3D: el modelo puede generar scripts `bpy` completos para modelado procedural, aplicacion de modificadores, configuracion de rigs y exportacion por lotes de assets, aprovechando el ajuste especifico sobre la API de Blender.
+- Prototipado de escenas Three.js/WebGL: resulta adecuado para generar grafos de escena, escribir shaders GLSL y anadir efectos de post-procesado, un nicho poco cubierto por modelos de codigo generalistas.
+- Scaffolding de aplicaciones web full-stack: puede producir la estructura inicial de un proyecto Next.js con componentes React, estilos Tailwind y definiciones de endpoints REST o GraphQL, reduciendo el trabajo de arranque.
+- Asistente de codigo en el IDE para lenguajes de sistemas: con 7,6 B de parametros y pesos safetensors en BF16, se puede servir localmente para autocompletado y explicacion de codigo en Python, Rust, Go o C/C++ con latencia baja en una GPU de consumo.
+- Generacion de herramientas CLI y apps de escritorio: util para crear esqueletos de aplicaciones Electron/Tauri y utilidades de linea de comandos con argumentos, validacion y empaquetado.
+- Formacion tecnica en graficos 3D: puede usarse como tutor para explicar pipelines de render, jerarquias de huesos, materiales y tecnicas de optimizacion en Blender y Three.js, dado su enfoque educativo declarado.
+- Desarrollo de shaders y efectos visuales: apropiado para iterar rapidamente sobre shaders GLSL y efectos de post-procesado en proyectos web interactivos.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +57,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 15,2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda un minimo de 18-20 GB para contexto corto.
-- VRAM estimada con cuantizacion 8 bits: en torno a 8 GB de pesos, factible en GPUs de 12-16 GB.
-- VRAM estimada con cuantizacion 4 bits: en torno a 4-5 GB de pesos, factible en GPUs de 8 GB, con perdida de calidad no medida por el autor.
-- GPUs recomendadas: A100 40/80 GB o H100 para bf16 con contexto largo; RTX 4090 (24 GB) o L40S para bf16 con contexto moderado; RTX 3090/4080 para cuantizacion 8 bits.
-- GPU consumer: si, en RTX 4090/3090 en bf16 y en GPUs de 8-12 GB con cuantizacion 4-8 bits, siempre que se generen las cuantizaciones (el autor no las publica).
-- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama son compatibles en principio con pesos safetensors de familia Qwen2, aunque no hay configuracion ni receta publicada por el autor; sera necesario generar GGUF o AWQ a partir de los safetensors.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en BF16: en torno a 15-16 GB solo para pesos, mas overhead de KV cache y activaciones; se recomienda un minimo de 20-24 GB para contexto completo de 4K tokens.
+- VRAM estimada en cuantizacion 8-bit: aproximadamente 8-9 GB de pesos; en 4-bit, en torno a 4-5 GB de pesos (requiere cuantizar el checkpoint, ya que no se publican versiones GGUF ni AWQ/GPTQ).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para despliegue en BF16; RTX 4090 (24 GB) o RTX 5090 (32 GB) para inferencia local en BF16.
+- Cabe en GPU de consumo: si, en RTX 4090/5090 en BF16, y en GPUs de 12-16 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: `transformers` (soporte nativo, tal como documenta la model card), text-generation-inference (etiqueta `text-generation-inference` presente en el repo), vLLM y llama.cpp/Ollama previa conversion a GGUF (no se publican GGUF oficiales).
+- Latencia y throughput: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece con modelos de ~7-8 B ampliamente documentados de la misma categoria, ya que el autor no ofrece datos propios:
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lumorux 1.0 | 7,6 B | no disponible | Apache 2.0 | Practicamente nula (solo licencia) | 0 descargas, 0 likes |
-| Qwen2-7B | 7,6 B | 32.768 tokens (variante base) | Apache 2.0 (variante 7B) | Model card completa con benchmarks | Amplia, multiples cuantizaciones |
-| Mistral-7B-v0.1 | 7,2 B | 8.192 tokens (32.768 en v0.2/v0.3) | Apache 2.0 | Model card completa | Amplia, ecosistema maduro |
-| Llama 3.1 8B | 8,0 B | 131.072 tokens | Llama 3.1 Community License | Model card completa con benchmarks | Muy amplia |
+| Lumorux 1.0 | 7,6 B | 4.096 tokens (entrenamiento) | Codigo + Blender + Three.js | Apache 2.0 | Hugging Face, 55 descargas |
+| Qwen2.5-Coder-7B-Instruct | 7,6 B | 32.768 tokens nativos (ampliable) | Codigo general | Apache 2.0 | Hugging Face, ampliamente usado |
+| DeepSeek-Coder-V2-Lite-Instruct | 16 B (2,4 B activos, MoE) | 128 K tokens | Codigo general | DeepSeek License | Hugging Face |
+| CodeLlama-7B-Instruct | 6,7 B | 16 K tokens | Codigo general | Llama 2 Community License | Hugging Face |
 
-Lumorux 1.0 comparte el perfil de parametros con Qwen2-7B, pero carece de la documentacion, las cuantizaciones oficiales y el soporte comunitario de las alternativas. Sin benchmarks publicados no es posible situarlo en calidad frente a ninguno de los tres modelos de referencia.
+Frente a su modelo base, Lumorux 1.0 gana especializacion en Blender y Three.js pero reduce la longitud de contexto declarada a 4.096 tokens y no publica benchmarks que demuestren mejoras medibles en codigo general. Frente a alternativas como DeepSeek-Coder-V2-Lite o CodeLlama-7B-Instruct, ofrece un nicho mas concreto (3D creativo) pero menor contexto documentado y menor validacion externa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, idiomas, contexto ni procesos de alineacion, lo que impide evaluar sesgos, toxicidad o calidad de forma previa a su uso.
-- Riesgo de alucinacion desconocido: sin evaluaciones publicadas no puede estimarse la tasa de alucinacion ni la fiabilidad factual.
-- Procedencia incierta: se desconoce si el modelo es un fine-tuning de Qwen2, un entrenamiento desde cero o una mezcla; la etiqueta `qwen2` no garantiza compatibilidad exacta con el tokenizador o la configuracion oficial.
-- Sin cuantizaciones ni recetas de despliegue: el autor no publica GGUF, AWQ ni GPTQ, por lo que el usuario debe generarlas y validarlas por su cuenta.
-- Sin validacion comunitaria: 0 descargas y 0 likes implican ausencia de pruebas independientes; cualquier uso en produccion exige una evaluacion interna exhaustiva.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero no exime al usuario de responsabilidad sobre el contenido generado ni de verificar el cumplimiento de las licencias de los datos de entrenamiento, que se desconocen.
-- Riesgo de sesgos: al no documentarse la composicion del corpus, no puede descartarse sesgo de idioma, genero o dominio; se recomienda auditar antes de desplegar en aplicaciones sensibles.
-- Fecha de publicacion muy reciente (noviembre de 2026) y actualizacion en minutos: posible publicacion incompleta o en fase de prueba.
+- No es un chatbot de proposito general: el autor lo restringe explicitamente a tareas tecnicas y creativas de codigo.
+- Riesgo de alucinacion de firmas de API para versiones de librerias posteriores al corte de entrenamiento, especialmente en Blender y Three.js, que cambian con frecuencia.
+- Contexto de entrenamiento de solo 4.096 tokens: no es adecuado para comprension de codebases completos ni para tareas que requieran ventanas largas, a pesar de que la base Qwen2.5 soporta contextos mayores.
+- Solo se declara ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior al de la base.
+- Dataset de ajuste no detallado: se desconoce el numero de tokens, la procedencia de los datos y si se filtraron por calidad o licencia, lo que dificulta evaluar sesgos y riesgo de memorizacion.
+- Entrenamiento en una sola GPU y una sola epoca: ajuste ligero, con posible sobreajuste limitado pero tambien con menor profundidad de especializacion de la esperada.
+- Sin benchmarks publicados ni evaluaciones de terceros: no hay evidencia cuantitativa de mejora frente al modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-Coder-7B-Instruct (tambien Apache 2.0) y de los datos de entrenamiento no documentados.
+- Traccion minima (55 descargas, 0 likes): no hay comunidad que haya validado el modelo en produccion.
+- No se publican versiones cuantizadas GGUF ni AWQ/GPTQ, por lo que el despliegue en GPUs pequenas requiere cuantizar manualmente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lumorux/lumorux-1.0
-- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Lumorux/lumorux-1.0
+- Modelo base Qwen2.5-Coder-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Repositorio de Qwen2.5-Coder: https://github.com/QwenLM/Qwen2.5-Coder
+- LLaMA-Factory (framework de entrenamiento): https://github.com/hiyouga/LLaMA-Factory
+- PEFT: https://github.com/huggingface/peft
+- bitsandbytes: https://github.com/bitsandbytes-foundation/bitsandbytes
+- Documentacion de Blender Python API: https://docs.blender.org/api/current/
+- Documentacion de Three.js: https://threejs.org/docs/

@@ -2,80 +2,82 @@
 
 ## Resumen
 
-`panda-v2-instance.wand-sk-like_ft_tpcpp-10m-1k` es un modelo de segmentación de instancias para física de partículas desarrollado por DeepLearnPhysics. Trabaja sobre nubes de puntos generadas por el detector Panda V2 y está diseñado para identificar y separar las trazas o depósitos individuales (instancias) producidos por partículas en eventos de colisión. El modelo parte del encoder `panda-v2.wand-sk-like`, preentrenado sobre el conjunto WAND SK-like, y se adapta mediante LoRA (rango 16) junto con una cabeza de segmentación, afinada sobre 1.000 eventos etiquetados de TPCpp-10M.
+panda-v2-instance.wand-sk-like_ft_tpcpp-10m-1k es un modelo de segmentación de instancias para física de partículas desarrollado por DeepLearnPhysics. Se construye sobre el detector Panda V2 (`panda-detector-v2m1`) y utiliza como codificador el modelo `panda-v2.wand-sk-like`, preentrenado sobre el conjunto WAND SK-like. El modelo está adaptado mediante LoRA de rango 16 y afinado junto con la cabeza de segmentación sobre 1.000 eventos etiquetados del dataset TPCpp-10M.
 
-La relevancia de este modelo es acotada pero específica: se trata de un checkpoint de investigación publicado junto a un artículo, pensado para reproducir resultados de segmentación de instancias en el detector Panda V2. No es un modelo de lenguaje ni un modelo generativo general; es un componente de visión 3D especializado en datos de física experimental. Su tamaño (aproximadamente 59,8 millones de parámetros) y su formato (safetensors, librería `pimm`) lo sitúan como una pieza ligera dentro de un pipeline de análisis de datos de detectores.
+El modelo resuelve el problema de la segmentación de instancias sobre nubes de puntos generadas por detectores de proyección temporal (TPC), un paso clave en la reconstrucción de eventos en experimentos de física de altas energías y nuclear. Los pesos publicados corresponden al mejor checkpoint de validación del run `panda-v2-sphenix-n1000-from-wand`, evaluado sobre el split de test del artículo asociado.
 
-El modelo se distribuye sin model card extensa más allá de la nota de uso y del código de ejemplo, y sin datos declarados de licencia, idiomas o benchmarks en la información disponible. Su valor principal reside en la reproducibilidad del resultado publicado y en la posibilidad de reutilizar el encoder preentrenado para tareas relacionadas.
+Con aproximadamente 59,8 millones de parámetros y un tamaño de repositorio de 0,2 GB, es un modelo compacto orientado a investigación, no a despliegue conversacional. Su relevancia radica en la transferencia de representaciones aprendidas a nivel de sensor entre dominios de física (de WAND SK-like a TPCpp-10M) con un ajuste eficiente mediante LoRA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo transformer sobre nubes de puntos (Panda V2) con cabeza de segmentación de instancias; adaptación LoRA de rango 16 |
-| Parámetros totales | 59.836.824 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Detector Panda V2 (`panda-detector-v2m1`) con codificador `panda-v2.wand-sk-like` y cabeza de segmentación de instancias |
+| Parametros totales | 59.836.824 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (modelo sobre nubes de puntos, no secuencial) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no aplica; entrada de datos de detector) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Libreria | pimm |
+| Tamano del repositorio | 0,2 GB |
+| Adaptacion | LoRA de rango 16 sobre el codificador, cabeza afinada completa |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector Panda V2 (`panda-detector-v2m1`) cuya columna vertebral es el encoder `panda-v2.wand-sk-like`, preentrenado sobre el conjunto de datos WAND SK-like. Sobre ese encoder se aplica una adaptación LoRA de rango 16 y se añade una cabeza de segmentación de instancias, que se entrena de forma conjunta con la adaptación sobre 1.000 eventos etiquetados del conjunto TPCpp-10M. Los pesos publicados corresponden al mejor checkpoint de validación de la ejecución `panda-v2-sphenix-n1000-from-wand`, y son los que se evalúan sobre el split de test en el artículo asociado.
+El modelo sigue la arquitectura Panda V2 para segmentación de instancias sobre nubes de puntos. El codificador `panda-v2.wand-sk-like` fue preentrenado sobre el dataset WAND SK-like, que aporta representaciones a nivel de sensor. Sobre ese codificador se aplica una adaptación LoRA de rango 16 y se afina conjuntamente con la cabeza de segmentación sobre 1.000 eventos etiquetados del dataset TPCpp-10M.
 
-No se dispone en la información proporcionada de detalles sobre el número total de tokens o eventos de preentrenamiento, la composición exacta del dataset WAND SK-like, ni sobre el uso de RLHF, DPO u otras técnicas de alineación (no aplicables en este dominio). Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. El único detalle técnico de despliegue indicado es la posibilidad de usar el backend de atención de PyTorch (`attention_backend="torch"`) en GPUs sin FlashAttention.
+El proceso de entrenamiento corresponde al run `panda-v2-sphenix-n1000-from-wand`, del que se publica el mejor checkpoint de validación. El modelo forma parte del trabajo "Panda Diplomacy: Sensor-level Representation Learning across High-Energy and Nuclear Physics" (arXiv:2609.00611), que aborda el aprendizaje de representaciones a nivel de sensor y su transferencia entre dominios de física de altas energías y nuclear. No se dispone de detalles adicionales sobre composición exacta del dataset, número de tokens o uso de RLHF/DPO, al no ser aplicables a este tipo de modelo.
 
 ## Capacidades
 
-- Segmentación de instancias sobre nubes de puntos de eventos del detector Panda V2: predice las instancias individuales a partir de un lote de entrada.
-- Reutilización del encoder preentrenado en WAND SK-like para tareas de representación de nubes de puntos en física de partículas.
-- Adaptación eficiente mediante LoRA, lo que permite afinar el encoder con un coste reducido de parámetros entrenables.
-- Inferencia en GPU con soporte de FlashAttention y alternativa en PyTorch puro.
-- Integración con la librería `pimm` (`pimm.from_pretrained` y llamada directa al modelo sobre un lote).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo de lenguaje.
-- No dispone de modo de razonamiento (thinking), visión natural, audio ni generación de texto.
+- Segmentación de instancias sobre nubes de puntos de detectores TPC: asigna a cada punto un identificador de instancia, una clase y una confianza mediante `model.postprocess(output)`.
+- Inferencia sobre lotes de eventos mediante la API de `pimm` (`pimm.from_pretrained` y llamada directa al modelo).
+- Transferencia de representaciones desde el dominio WAND SK-like al dominio TPCpp-10M gracias al preentrenamiento del codificador y la adaptación LoRA.
+- Compatibilidad con distintos backends de atención: FlashAttention por defecto, o `attention_backend="torch"` en GPUs sin FlashAttention.
+- No dispone de generación de texto, razonamiento lingüístico, código, matemáticas, visión natural, tool calling ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de resultados de investigación: cargar el checkpoint con `pimm` y evaluar sobre el split de test de TPCpp-10M para verificar las cifras del artículo sobre segmentación de instancias en Panda V2.
-- Análisis de eventos en física experimental: procesar lotes de nubes de puntos de colisiones y separar las instancias asociadas a cada partícula para su posterior reconstrucción.
-- Punto de partida para afinamiento con LoRA: reutilizar el encoder `panda-v2.wand-sk-like` y la configuración de adaptación para entrenar sobre nuevos conjuntos de eventos etiquetados con pocos datos.
-- Evaluación comparativa de encoders de nubes de puntos: usar este modelo como referencia frente a otros encoders en tareas de segmentación sobre datos de detectores gaseosos (TPC).
-- Desarrollo de pipelines de reconstrucción: integrar la salida de instancias en una cadena de reconstrucción de trazas dentro de un flujo de análisis de datos de detector.
-- Validación de infraestructura de inferencia: al ser un modelo de ~60 M de parámetros y 0,2 GB, sirve para probar despliegues de `pimm` en GPU con y sin FlashAttention antes de escalar a modelos mayores.
+- Reconstrucción de eventos en experimentos TPC: el modelo segmenta las trazas de partículas en nubes de puntos de un detector de proyección temporal, asignando identificadores de instancia por punto, lo que facilita la separación de trayectorias superpuestas.
+- Transferencia entre experimentos: al estar preentrenado en WAND SK-like y afinado en TPCpp-10M, sirve como punto de partida para adaptar la segmentación a nuevos detectores con pocos eventos etiquetados (1.000 en este caso).
+- Análisis offline de datos de física: integrado en pipelines de `pimm`, permite procesar lotes de eventos y obtener instancias con clase y confianza para su uso en análisis posteriores.
+- Evaluación comparativa de métodos de segmentación: los pesos corresponden al checkpoint evaluado en el split de test del artículo, por lo que sirven como referencia reproducible para comparar con otras aproximaciones.
+- Prototipado en investigación: su tamaño compacto (0,2 GB, ~60 M de parámetros) permite iterar rápidamente en GPUs de investigación sin infraestructura pesada.
+- Estudio de aprendizaje de representaciones a nivel de sensor: útil para investigar cómo se transfieren las representaciones entre dominios de física de altas energías y nuclear, tal como plantea el artículo asociado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del checkpoint (~60 M de parámetros, repo de 0,2 GB) el modelo es muy ligero y cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; se indica compatibilidad con FlashAttention y alternativa en PyTorch (`attention_backend="torch"`) en GPUs sin FlashAttention.
-- GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060, RTX 4090 y superiores, dado el reducido número de parámetros (estimación basada en el tamaño, no en datos publicados).
-- Opciones de despliegue: librería `pimm` (carga con `pimm.from_pretrained`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible de forma explícita; con ~60 M de parámetros y pesos safetensors, la huella es reducida (del orden de cientos de MB en precisión nativa, sin contar activaciones).
+- GPU recomendadas: se menciona el uso de CUDA y FlashAttention; en GPUs sin FlashAttention debe pasarse `attention_backend="torch"`.
+- Cabe en GPU de consumo: previsiblemente sí, dado el reducido número de parámetros, aunque no se aportan cifras oficiales de VRAM.
+- Opciones de despliegue: librería `pimm` (con `pimm.from_pretrained`); no se documentan otras opciones como vLLM, llama.cpp u Ollama, no aplicables a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros modelos comparables de segmentación de instancias sobre nubes de puntos para detectores Panda V2 ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (segmentación de instancias sobre nubes de puntos en física de partículas) con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación especializado: no es un modelo de propósito general y no debe evaluarse con métricas de lenguaje.
-- Entrenado con solo 1.000 eventos etiquetados de TPCpp-10M; el riesgo de sobreajuste y de baja generalización a otras condiciones del detector es relevante.
-- Dependencia del preentrenamiento en WAND SK-like: el rendimiento puede degradarse fuera de la distribución de ese conjunto.
-- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue en producción.
-- Sin datos publicados de sesgos, alucinación o robustez; en este dominio el riesgo principal es la predicción incorrecta de instancias (falsos positivos/negativos en la segmentación).
-- Requiere preparar las entradas con las transformaciones de evaluación del fichero `configs/panda/v2/finetune/_base_/datasets/sphenix.py` del repositorio `pimm`; un preprocesado incorrecto invalida los resultados.
-- En GPUs sin FlashAttention es obligatorio pasar `attention_backend="torch"`.
-- No se documentan limitaciones de contexto ni de idioma porque no aplican a este tipo de entrada.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de cualquier uso en producción.
+- Modelo especializado en física de partículas: no es un modelo de lenguaje ni de propósito general; sus capacidades se limitan a la segmentación de instancias sobre nubes de puntos.
+- Afinado sobre solo 1.000 eventos etiquetados de TPCpp-10M: el rendimiento puede degradarse fuera de la distribución de ese conjunto.
+- Requiere seguir las transformaciones de evaluación del fichero `configs/panda/v2/tpcpp-10m/instance-panda-v2m1-1a-transfer-lora.py` de `pimm`; un preprocesado distinto puede invalidar los resultados.
+- Dependencia de FlashAttention para el backend por defecto; en GPUs sin soporte hay que cambiar de backend, lo que puede afectar al rendimiento.
+- Sin datos publicados de sesgos, alucinación o cobertura idiomática, al no ser aplicables a este tipo de modelo.
+- Repositorio con pocas descargas (55) y ningún like: ecosistema de validación limitado por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DeepLearnPhysics/panda-v2-instance.wand-sk-like_ft_tpcpp-10m-1k
-- Encoder base: https://huggingface.co/DeepLearnPhysics/panda-v2.wand-sk-like
+- Codificador base: https://huggingface.co/DeepLearnPhysics/panda-v2.wand-sk-like
 - Repositorio `pimm`: https://github.com/DeepLearnPhysics/particle-imaging-models
-- Configuración de evaluación: `configs/panda/v2/finetune/_base_/datasets/sphenix.py` (dentro del repositorio `pimm`)
+- Artículo (arXiv:2609.00611): https://arxiv.org/abs/2609.00611
+- Dataset WAND SK-like: https://huggingface.co/datasets/DeepLearnPhysics/wand-sk-like
+- Dataset TPCpp-10M: https://huggingface.co/datasets/DeepLearnPhysics/tpcpp-10m

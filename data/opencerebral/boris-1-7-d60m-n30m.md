@@ -2,54 +2,63 @@
 
 ## Resumen
 
-Boris-1.7-D60M-n30M es un transformer decoder-only denso de 60 millones de parámetros al que se le ha añadido una tabla de n-gramas de 30 millones de parámetros, insertada en el flujo residual después del segundo bloque. Lo desarrolla OpenCerebral, proyecto sucesor de New Millennium Artificial Intelligence, dentro del Klondike Software Project. El modelo responde a una pregunta experimental concreta: con un presupuesto fijo de 2.500 millones de tokens y una única GPU RTX 3060 de 12 GB, ¿aporta más una tabla de búsqueda de 30M de parámetros que 30M de peso denso adicional?
+Boris-1.7-D60M-n30M es un modelo de lenguaje experimental de tipo decoder-only desarrollado por opencerebral, con 116,1 millones de parámetros totales según los pesos en safetensors. Su particularidad es que combina un tronco transformer denso convencional de unos 60 millones de parámetros con una tabla de embeddings de n-gramas de 30 millones de parámetros que se inserta en el flujo residual tras el bloque 2. El objetivo del experimento es responder a una pregunta concreta: ¿rinde 30M de parámetros dedicados a lookup lo mismo que 30M de pesos densos, con un presupuesto fijo de 2.500 millones de tokens y una única RTX 3060 de 12 GB?
 
-El tronco del modelo es deliberadamente convencional: 10 capas, dimensión 768, atención con GQA (4 cabezas KV), SwiGLU, RoPE y RMSNorm, con embeddings atados. La tabla n-grama, de 468.751 filas con rango 64 y una proyección a 768, se consulta con los últimos 2 y 3 token IDs mediante búsqueda exacta sin hashing, lo que añade un *gather* por posición sin multiplicaciones de matrices. El contexto es de 1.024 tokens y el vocabulario propio de 32.768 entradas con BPE a nivel de byte. El modelo se publica bajo licencia Apache 2.0 y solo soporta inglés.
+El modelo está pensado como banco de pruebas reproducible, no como un asistente de propósito general. El tronco es deliberadamente ortodoxo (10 capas, d=768, GQA con 12 cabezas de consulta y 4 de clave/valor, SwiGLU, RoPE, RMSNorm y embeddings atados) para que la única variable bajo estudio sea la tabla de n-gramas. La tabla se indexa sobre los identificadores literales de los últimos 2 y 3 tokens, con un vocabulario top-K explícito construido sobre el propio corpus, sin hashing.
 
-## Especificaciones tecnicas
+Es relevante ahora porque documenta con detalle poco habitual un experimento de ablación limpio a pequeña escala: incluye resultados con la tabla intacta y con la tabla desactivada en inferencia, lo que permite cuantificar cuánto depende el modelo entrenado del mecanismo de lookup. Su licencia Apache 2.0 y su tamaño reducido lo hacen fácil de reproducir y auditar, aunque su utilidad práctica fuera de la investigación es muy limitada.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso con tabla n-grama en el residual stream (bloque 2) |
-| Parametros totales | 116.134.108 (según safetensors) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | No disponible (entrenado y publicado en bf16) |
-| Idiomas soportados | Inglés |
+| Arquitectura | Transformer decoder-only denso con tabla de embeddings de n-gramas insertada en el flujo residual tras el bloque 2 |
+| Parámetros totales | 116.134.108 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantización | No disponible (el repo solo distribuye safetensors en bf16; no se documentan cuantizaciones GGUF ni otras) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors), config.json, tokenizer.json; no compatible con transformers |
+| Formato de pesos | safetensors (model.safetensors, ~0,5 GB), más config.json y tokenizer.json |
+| Tronco | 10 capas, d=768, 12 cabezas de consulta / 4 de clave-valor (GQA), SwiGLU 1920, RoPE, RMSNorm, embeddings atados |
+| Parámetros densos (sin embeddings) | 59.981.568 |
+| Parámetros de embedding | 25.165.824 (atados con lm_head) |
+| Tabla de n-gramas | 468.751 filas × rango 64 + proyección 64→768 = 30.049.216 parámetros |
+| Vocabulario | 32.768 tokens (BPE byte-level propio, entrenado sobre el corpus) |
+| Tokenizador | BPE byte-level estilo GPT-2, con tramos de dígitos limitados a tres caracteres |
 
 ## Arquitectura y entrenamiento
 
-El tronco denso es un transformer estándar de 10 capas con dimensión 768, 12 cabezas de atención y 4 cabezas KV (GQA), feed-forward SwiGLU de 1.920 unidades, RoPE, RMSNorm y embeddings atados. Los parámetros densos no relacionados con embeddings suman 59.981.568, y los embeddings atados 25.165.824. La innovación principal es la tabla n-grama: 468.751 filas de rango 64 más una proyección 64→768, que totaliza 30.049.216 parámetros. La tabla se indexa con los últimos 2 y 3 token IDs literales (281.250 filas de bigramas y 187.500 de trigramas, más una fila OOV compartida), construida con un script propio sobre el corpus. La búsqueda es exacta mediante `searchsorted`, sin hashing, y añade un *gather* por posición sin operaciones matriciales, por lo que el coste computacional por token apenas varía.
+El tronco es un transformer decoder-only estándar de 10 capas con dimensión 768, atención con grouped-query attention (12 cabezas de consulta, 4 de clave-valor), FFN SwiGLU de dimensión intermedia 1920, RoPE y RMSNorm, con embeddings de entrada y salida atados. La innovación está en la tabla de n-gramas: 468.751 filas de rango 64 (281.250 filas de bigramas más 187.500 de trigramas, con una fila compartida para OOV) y una proyección de 64 a 768 dimensiones. La tabla se indexa con los identificadores literales de los últimos 2 y 3 tokens mediante `searchsorted` exacto, sin hashing, con un único gather por posición y sin matmul, de modo que el coste computacional por token apenas varía. La tabla y sus arrays de lookup top-K se almacenan dentro de model.safetensors.
 
-El entrenamiento consumió 2.500 millones de tokens: primero Ultra-FineWeb como cuerpo principal y, en el 15 % final, una fase de *annealing* con cosmopedia-v2 y fineweb-edu. Se usó un horario WSD (2 % de *warmup*, 85 % estable, decaimiento 1-sqrt), optimizador Muon para mapas lineales 2-D y AdamW para el resto, con bf16 y `torch.compile`. Se completaron 10.172 pasos con 245.760 tokens por paso en 22 horas y 37 minutos. La pérdida final de validación fue 3,235 (perplejidad 25,4, 1,0012 bits/carácter), con tasas de acierto de la tabla n-grama de aproximadamente 65 % en bigramas y 21 % en trigramas. El checkpoint es reanudable al byte, incluyendo estados del optimizador, cursor de datos y RNG.
+El entrenamiento consumió 2.500 millones de tokens: primero el grueso de Ultra-FineWeb y, en el 15 % final, una fase de anneal con cosmopedia-v2 y fineweb-edu. Se usó un schedule WSD (2 % de warmup, 85 % estable, decaimiento 1-sqrt), optimizador Muon en las proyecciones lineales 2D y AdamW en el resto, con bf16 y `torch.compile`. Fueron 10.172 pasos de 245.760 tokens cada uno, en 22 horas y 37 minutos de reloj. La validación final arrojó pérdida 3,235, perplejidad 25,4 y 1,0012 bits/carácter, con tasas de acierto de la tabla de aproximadamente el 65 % en bigramas y el 21 % en trigramas. El checkpoint es reanudable al byte: estados del optimizador, cursor de datos y todas las fuentes de aleatoriedad se serializan y recuperan.
 
 ## Capacidades
 
-- Generación de texto en inglés con coherencia local limitada, propia de un modelo de 60M de parámetros.
-- Razonamiento de sentido común básico, medible en tareas como PIQA (62,57) y ARC-Easy (45,88).
-- Modelado de lenguaje con predicción de siguiente token, con una perplejidad de validación de 25,4.
-- Sin soporte de *tool calling* ni *function calling*.
-- Sin capacidades de agente ni razonamiento multi-paso estructurado.
-- Sin capacidades multimodales (visión, audio).
-- Sin modo *thinking* explícito.
-- Monolingüe: solo inglés.
+- Generación de texto autoregresiva en inglés, con decodificación codiciosa como ejemplo documentado.
+- Razonamiento de sentido común a nivel básico: los resultados en HellaSwag, PIQA, WinoGrande y ARC reflejan un modelo pequeño, no un asistente de razonamiento.
+- Aritmética elemental limitada: 36,1 ± 1,5 de precisión en ArithMark-3 frente al 25 de azar.
+- Aprendizaje de secuencias locales frecuentes gracias a la tabla de n-gramas, que aporta entre 0,7 y 3,1 puntos en las tareas evaluadas.
+- Sin soporte de tool calling ni function calling: no se documenta plantilla de herramientas ni formato de llamadas.
+- Sin capacidades de agente ni razonamiento multi-paso: no hay modo de pensamiento ni etiquetas think.
+- Sin visión ni audio: el pipeline es exclusivamente text-generation.
+- Monolingüe en inglés; el corpus de entrenamiento es íntegramente anglófono.
+- No es un checkpoint de `transformers`: requiere el loader propio del repositorio (`loader.py`) para instanciar el modelo, aunque `AutoTokenizer` sí funciona con el tokenizer.json incluido.
 
 ## Casos de uso
 
-- Investigación en arquitecturas híbridas de búsqueda y densas: el modelo sirve como banco de pruebas para comparar el impacto de una tabla n-grama frente a peso denso adicional, con un protocolo de ablación ya definido (`--no-ngram`).
-- Experimentos de ablación y análisis de componentes: permite medir cuantitativamente cuánto contribuye la tabla n-grama al rendimiento final en tareas de sentido común y modelado de lenguaje.
-- Educación en NLP y arquitecturas de transformers: su tamaño reducido y su código de carga sencillo lo hacen adecuado para demostrar conceptos como GQA, RoPE, SwiGLU o embeddings atados en entornos docentes.
-- Prototipado rápido en entornos con recursos limitados: al caber en menos de 1 GB de VRAM, puede ejecutarse en GPU de gama baja o incluso en CPU para pruebas de concepto de generación de texto corto.
-- Generación de texto corto en inglés para aplicaciones de juguete o demos: con contexto de 1.024 tokens, es útil para completar frases o generar párrafos breves sin requisitos de calidad alta.
-- Benchmarking de técnicas de entrenamiento: su horario WSD, el uso de Muon y el *annealing* final con datos sintéticos (cosmopedia-v2) pueden reproducirse y compararse con otras configuraciones en modelos de tamaño similar.
+- Investigación sobre embeddings de n-gramas: reproducir el experimento con la tabla activada y desactivada (`--no-ngram`) para medir la dependencia del modelo entrenado respecto al lookup, usando los checkpoints y el script de evaluación del repo.
+- Estudio de ablaciones a pequeña escala: servir como línea base controlada para comparar arquitecturas alternativas con el mismo presupuesto de 2.500 millones de tokens y el mismo hardware (una RTX 3060 de 12 GB).
+- Docencia y formación en entrenamiento de LLM: el ciclo completo cabe en 22 horas y 37 minutos en una GPU de consumo, con un checkpoint reanudable al byte que permite demostrar recuperación exacta de estado.
+- Pruebas de infraestructura de inferencia: al ser un modelo de 116M parámetros y 0,5 GB, es útil para validar pipelines de carga, tokenización BPE byte-level y generación greedy antes de pasar a modelos mayores.
+- Evaluación de tokenizadores: el tokenizador BPE propio de 32.768 tokens, con tramos de dígitos limitados a tres caracteres, sirve para estudiar el efecto de decisiones de tokenización en tareas aritméticas y de sentido común.
+- Generación de texto de dominio restringido en inglés para demos y prototipos internos, siempre que se acepte una calidad muy por debajo de modelos de mayor tamaño y un contexto de solo 1024 tokens.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card, evaluados con el tokenizador propio del modelo y con el *harness* validado previamente contra los números publicados de GPT-Neo-125M. La columna "tabla ablacionada" corresponde a la inferencia sin la tabla n-grama, lo que mide cuánto depende el modelo entrenado de ella, no el rendimiento de un control denso puro.
+Resultados zero-shot declarados por el autor, evaluados con el tokenizador propio del modelo y con el harness validado previamente contra las cifras publicadas de GPT-Neo-125M. La columna "tabla ablacionada" mide el modelo ya entrenado con la tabla desactivada en inferencia; no es un control denso entrenado desde cero.
 
-| Tarea | Métrica | Modelo intacto | Tabla ablacionada | Δ |
+| Tarea | Métrica | Tabla intacta | Tabla ablacionada | Delta |
 |---|---|---|---|---|
 | HellaSwag | acc_norm | 31,22 | 30,54 | −0,68 |
 | ARC-Easy | acc_norm | 45,88 | 43,77 | −2,11 |
@@ -57,41 +66,55 @@ Resultados declarados por el autor en la model card, evaluados con el tokenizado
 | PIQA | acc_norm | 62,57 | 60,55 | −2,02 |
 | WinoGrande | acc | 51,07 | 50,12 | −0,95 |
 | LAMBADA | acc | 26,66 | 25,33 | −1,33 |
-| Pérdida de validación | bits/char | 1,0012 | 1,0699 | +0,0687 |
+| Pérdida de validación | bits/carácter | 1,0012 | 1,0699 | +0,0687 |
 
 Benchmarks adicionales, solo con la tabla intacta:
 
-| Benchmark | Métrica | Resultado |
+| Benchmark | Métrica | Puntuación |
 |---|---|---|
-| ArithMark-3 | acc_norm | 36,1 ± 1,5 (aleatorio 25) |
+| ArithMark-3 | acc_norm | 36,1 ± 1,5 (azar: 25) |
 | BananaMind Base Bench 1.1 | Elo | 1022 (54,3 % de precisión) |
+
+Ninguno de estos resultados está verificado de forma independiente (`verified: false` en el model-index).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en bf16, dado que el repositorio completo pesa 0,5 GB y el modelo tiene 116M de parámetros.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el entrenamiento se realizó en una RTX 3060 de 12 GB, por lo que esa GPU es suficiente para inferencia y fine-tuning ligero.
-- Compatibilidad con GPU de consumo: sí, cabe en cualquier GPU moderna de consumo (serie GTX 10xx en adelante con suficiente VRAM) e incluso en CPU para generación lenta.
-- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un checkpoint de transformers. Solo se puede cargar con el `loader.py` incluido en el repositorio, que lee `config.json` y `model.safetensors`.
-- Latencia y throughput: no disponible; el autor no publica mediciones de velocidad.
+- VRAM estimada para inferencia: en torno a 0,5 GB en bf16 para los pesos (116M de parámetros); con activaciones y overhead de runtime, menos de 1,5 GB en la práctica.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM. El entrenamiento se realizó en una RTX 3060 de 12 GB, que es también un objetivo razonable de inferencia.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, GTX 1660, e incluso en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: el repositorio proporciona un loader propio (`loader.py`) y un bucle de generación greedy en PyTorch. No hay clases de `transformers` para el modelo, por lo que vLLM, TGI, llama.cpp y Ollama no son compatibles sin implementar la arquitectura. `AutoTokenizer` sí funciona de forma nativa.
+- Latencia y throughput: no disponibles. El autor solo documenta el tiempo de entrenamiento (22 h 37 min para 2.500 millones de tokens).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables en la información proporcionada. Como alternativas de la misma categoría (modelos densos de ~60-125M de parámetros) se pueden considerar GPT-Neo-125M, Pythia-70M y OPT-125M, pero no hay resultados publicados en esta ficha para comparar directamente. La diferencia estructural clave es que Boris-1.7 incorpora una tabla n-grama de 30M de parámetros, algo que no existe en esos modelos. En cuanto a licencia, Apache 2.0 es más permisiva que la de OPT (MIT) y similar a la de Pythia (Apache 2.0). El contexto de 1.024 tokens es inferior al de GPT-Neo (2.048) y Pythia (2.048).
+| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
+|---|---|---|---|---|---|
+| Boris-1.7-D60M-n30M | 116,1M totales (60M densos + 30M tabla n-gramas) | 1024 | Apache 2.0 | safetensors, loader propio | Experimental; HellaSwag 31,22, ARC-Easy 45,88 |
+| GPT-Neo-125M (EleutherAI) | 125M | 2048 | MIT | transformers, GGUF vía terceros | Referencia usada por el autor para validar el harness; sin tabla de n-gramas |
+| Pythia-160M (EleutherAI) | 160M | 2048 | Apache 2.0 | transformers, safetensors | Suite de investigación con checkpoints intermedios; sin mecanismo de lookup |
+
+La comparación directa de rendimiento con GPT-Neo-125M o Pythia-160M no está disponible en la información proporcionada: el autor solo menciona que validó el harness contra las cifras publicadas de GPT-Neo-125M, sin reproducirlas en la ficha. La ventaja diferencial de Boris es la reproducibilidad completa del experimento y la ablación de la tabla; su desventaja es la falta de compatibilidad con el ecosistema estándar de inferencia.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe en inglés; no soporta otros idiomas.
-- Contexto muy corto (1.024 tokens), inadecuado para tareas que requieran dependencias de largo alcance.
-- No es un checkpoint de transformers: requiere el cargador personalizado del repositorio, lo que limita su integración con el ecosistema estándar de Hugging Face.
-- Tamaño reducido: el rendimiento en tareas complejas (razonamiento, código, matemáticas) es muy limitado; los benchmarks muestran resultados bajos en ARC-Challenge (26,02) y LAMBADA (26,66).
-- Riesgo de alucinación y de incoherencia en generaciones largas, típico de modelos pequeños.
-- La tabla n-grama depende de la distribución del corpus de entrenamiento; su beneficio puede no generalizar a dominios fuera de los datos vistos.
-- Sin capacidades multimodales ni de *tool calling*.
-- El autor declara que el modelo es un experimento de una sola variable; no debe usarse en producción sin una evaluación exhaustiva.
+- Modelo de 116M de parámetros: la calidad de generación es baja y no es apto para producción como asistente conversacional.
+- Contexto muy corto: 1024 tokens, insuficiente para documentos largos, conversaciones multi-turno extensas o RAG con contexto amplio.
+- Monolingüe en inglés; no hay evidencia de competencia en castellano ni en otros idiomas.
+- Riesgo elevado de alucinación y de incoherencia en generaciones largas, inherente al tamaño y al presupuesto de entrenamiento.
+- Sesgos no evaluados: el autor no documenta análisis de sesgo, toxicidad ni filtrado del corpus (Ultra-FineWeb, fineweb-edu, cosmopedia-v2).
+- Dependencia de la tabla de n-gramas: la ablación muestra una caída de hasta 3,07 puntos en ARC-Challenge y de 0,069 bits/carácter, lo que indica que parte del rendimiento no proviene del tronco denso.
+- Sin soporte en `transformers`, vLLM, TGI, llama.cpp ni Ollama: requiere el loader del repositorio, lo que complica el despliegue y la integración en pipelines existentes.
+- Resultados de benchmarks no verificados de forma independiente y declarados por el autor.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías y la calidad del modelo hacen desaconsejable cualquier uso en producción real.
+- Sin cuantizaciones publicadas (GGUF, AWQ, GPTQ): no hay una vía documentada para reducir aún más el footprint ni para ejecutarlo en runtimes ligeros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/opencerebral/Boris-1.7-D60M-n30M
-- Perfil de OpenCerebral en Hugging Face: https://huggingface.co/opencerebral
-- Página del proyecto en GitHub (openCerebral-web): https://github.com/libreksp/opencerebral-web/blob/main/boris.html
-- Publicación de avance de Boris-2: https://huggingface.co/posts/KlondikeDev/390696464529618
+- Dataset Ultra-FineWeb: https://huggingface.co/datasets/openbmb/Ultra-FineWeb
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset Cosmopedia v2: https://huggingface.co/datasets/HuggingFaceTB/cosmopedia-v2
+- Paper de Cosmopedia: https://huggingface.co/papers/2402.09739
+- Paper de FineWeb: https://huggingface.co/papers/2406.17557
+- Repositorio del tokenizador GPT-2 byte-level (referencia del esquema): https://github.com/openai/gpt-2
+- Repositorio de Muon (optimizador): https://github.com/KellerJordan/Muon

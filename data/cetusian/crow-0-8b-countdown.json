@@ -50,6 +50,13 @@
   "removal_pattern": null,
   "renamed_to": "cetusian/corvex-0.8b",
   "renamed_at": "2026-12-05T07:00:23.929Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "arithmetic reasoning",
+      "dataset": "countdown, 200 generated held-out puzzles",
+      "metric": "solved",
+      "value": 69.5
+    }
+  ],
   "sources": []
 }

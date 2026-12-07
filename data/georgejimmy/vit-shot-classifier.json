@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "GeorgeJimmy/vit-shot-classifier",
+  "slug": "georgejimmy-vit-shot-classifier",
+  "author": "GeorgeJimmy",
+  "url": "https://huggingface.co/GeorgeJimmy/vit-shot-classifier",
+  "created_at": "2026-12-07T19:05:57.000Z",
+  "updated_at": "2026-12-07T19:06:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "vit",
+    "image-classification",
+    "generated_from_trainer",
+    "dataset:imagefolder",
+    "base_model:google/vit-base-patch16-224",
+    "base_model:finetune:google/vit-base-patch16-224",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 85800963,
+  "parameters_human": "85.8M",
+  "storage_bytes": 343232317,
+  "storage_human": "343 MB",
+  "context_length": null,
+  "base_model": "google/vit-base-patch16-224",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "imagefolder",
+      "metric": "Accuracy",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

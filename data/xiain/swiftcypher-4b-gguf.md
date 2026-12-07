@@ -2,101 +2,103 @@
 
 ## Resumen
 
-SwiftCypher-4B es un modelo de lenguaje especializado en la generación de consultas Cypher para bases de datos de grafos de propiedades (Neo4j, Memgraph, FalkorDB y Kùzu), desarrollado por el usuario xiain. Se trata de un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3-4B-Instruct-2507, un transformer denso de 4.022 millones de parámetros, orientado a tareas de text-to-cypher y a pipelines de GraphRAG. El modelo se distribuye en formato GGUF cuantizado para su uso con Ollama y llama.cpp.
+SwiftCypher-4B es un modelo de lenguaje especializado de 4.022 millones de parámetros, afinado a partir de Qwen/Qwen3-4B-Instruct-2507 por el autor xiain, cuyo propósito es la traducción de lenguaje natural a Cypher (text-to-cypher) para bases de datos de grafos de propiedades como Neo4j, Memgraph, FalkorDB y Kùzu, así como para pipelines GraphRAG sobre grafos de conocimiento. El modelo no emplea modo de razonamiento: es puramente instructivo, sin etiquetas think, lo que reduce la latencia en producción.
 
-El problema que aborda es concreto: los checkpoints genéricos de text-to-cypher tienden a invertir la dirección de las relaciones (`->` frente a `<-`) y a alucinar etiquetas de nodo y propiedades inexistentes en el esquema. SwiftCypher-4B combina una receta de entrenamiento multitarea (70% generación bilingüe, 20% autorreparación guiada por errores con 1-shot y 10% rechazo ante esquema ausente) con un verificador determinista de AST openCypher y lista blanca direccional que, según el autor, opera en menos de 2 ms.
+La propuesta central combina una receta de entrenamiento en tres fases (70% generación bilingüe multi-formato, 20% autorreparación guiada por errores con 1-shot y 10% rechazo ante esquema ausente) con un verificador determinista externo que valida el AST de openCypher y una lista blanca de direcciones de relación con latencia inferior a 2 ms. Esto ataca dos fallos típicos de modelos pequeños en esta tarea: invertir la dirección de las flechas de relación y alucinar propiedades o etiquetas inexistentes en el esquema.
 
-El modelo es relevante para equipos que construyen asistentes de consulta sobre grafos de conocimiento y necesitan una opción ligera, bilingüe (inglés y chino) y desplegable en hardware modesto. No emplea modo de razonamiento extendido (es un modelo no-think) y se publica bajo licencia Apache 2.0.
+El modelo se distribuye en formato GGUF cuantizado (repo de 6,8 GB) y está pensado para despliegue local con llama.cpp u Ollama, con licencia Apache 2.0. Es relevante ahora por la creciente demanda de capas de consulta fiables en sistemas GraphRAG, donde un modelo compacto con guardarraíles deterministas puede sustituir a modelos mucho mayores en la generación de consultas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B-Instruct-2507) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (3,99 GB), Q4_K_M (2,33 GB) |
-| Idiomas soportados | Ingles, chino |
+| Tipos de cuantizacion | GGUF (se mencionan Q8_0 y Q4_K_M; rango de pesos 2,33 GB–3,99 GB) |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (existe tambien un adaptador LoRA en repo separado) |
+| Formato de pesos | GGUF (existe también un adaptador LoRA publicado aparte) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4.022 millones de parametros, y se ajusta mediante LoRA para la tarea de generacion de Cypher. La receta de entrenamiento declarada por el autor es multitarea con tres componentes: un 70% de generacion bilingue (ingles y chino), un 20% de autorreparacion guiada por errores en modo 1-shot y un 10% de rechazo cuando falta el esquema. El dataset de referencia citado es `neo4j/text2cypher-2025v1`.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.022 millones de parámetros en modo instructivo sin razonamiento explícito. Sobre esa base se aplica un ajuste fino supervisado con una receta declarada en tres componentes: un 70% de ejemplos de generación bilingüe (inglés y chino) en múltiples formatos de salida, un 20% de ejemplos de autorreparación guiada por mensajes de error en un solo disparo (1-shot self-repair) y un 10% de ejemplos de rechazo cuando falta el esquema o la propiedad solicitada. Los datasets citados son neo4j/text2cypher-2025v1 y xiain/SwiftCypher-Kuzu-Live-300.
 
-La innovacion tecnica destacable no reside solo en el ajuste fino, sino en el sistema que lo acompaña: un verificador determinista que parsea el AST de openCypher y valida la direccionalidad de las relaciones contra una lista blanca de pares `(StartLabel)-[:REL]->(EndLabel)`. Este guardrail, segun el autor, se ejecuta en menos de 2 ms y no requiere LLM. El modelo no emplea etiquetas think (es un checkpoint no-think), lo que reduce la latencia frente a alternativas con razonamiento extendido. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La innovación destacable no está en la arquitectura interna sino en el sistema que la rodea: un verificador determinista que analiza el AST de openCypher y comprueba una lista blanca de direcciones con el patrón (etiqueta de inicio)-[:REL]->(etiqueta de fin), con latencia declarada inferior a 2 ms y sin coste de modelo. El autor reporta además un guardarraíl de 1-shot y una política de rechazo ante esquema ausente. No se detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO; esa información no está disponible.
 
 ## Capacidades
 
-- Generacion de consultas Cypher a partir de lenguaje natural para Neo4j, Memgraph, FalkorDB y Kùzu.
-- Generacion bilingue en ingles y chino.
-- Autorreparacion de consultas erroneas en modo 1-shot guiado por el error devuelto por el motor de grafos.
-- Rechazo controlado ante esquemas ausentes o incompletos (anti-alucinacion), con un F1 declarado de 89,26 en la prueba de rechazo.
-- Cumplimiento estricto de salida JSON (99,33% declarado).
-- Integracion en pipelines de GraphRAG y asistentes sobre grafos de conocimiento.
-- No se declara soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Generación de consultas Cypher a partir de lenguaje natural para Neo4j, Memgraph, FalkorDB y Kùzu.
+- Salida con contrato JSON estricto, con una tasa de cumplimiento declarada del 99,33%.
+- Autorreparación en un solo disparo a partir de mensajes de error de la base de datos.
+- Rechazo ante esquema o propiedad inexistente (anti-alucinación), con F1 declarado de 88.
+- Manejo de trampas de dirección asimétrica en relaciones (flechas invertidas).
+- Capacidad bilingüe inglés-chino, con rendimiento declarado superior en consultas en chino.
+- Integración en pipelines GraphRAG y sistemas de recuperación sobre grafos de conocimiento.
+- No dispone de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de consulta sobre Neo4j: el modelo traduce preguntas en lenguaje natural a Cypher y el guardrail direccional corrige inversiones de relacion antes de ejecutar, lo que reduce errores silenciosos en produccion.
-- Pipeline de GraphRAG: se usa como generador de consultas sobre un grafo de conocimiento para recuperar contexto estructurado que luego alimenta a un LLM mayor, aprovechando su bajo coste de inferencia.
-- Autorreparacion en produccion: ante un error de sintaxis o de esquema devuelto por el motor, el modo 1-shot reintenta la consulta corrigiendo el fallo, lo que mejora la tasa de exito sin intervencion humana.
-- Despliegue en edge o CPU: con la cuantizacion Q4_K_M (2,33 GB) cabe en portatiles de 8 GB de RAM y en servidores de CPU con alta concurrencia, adecuado para entornos sin GPU.
-- Migracion entre motores de grafos: al cubrir Neo4j, Memgraph, FalkorDB y Kùzu, sirve para generar consultas portables o adaptar consultas entre dialectos compatibles con openCypher.
-- Atencion a usuarios bilingues: el soporte de ingles y chino permite atender a usuarios de ambas lenguas en una misma aplicacion de consulta sobre grafos.
-- Validacion previa en CI/CD: el CLI `--check` con verificacion de AST permite validar consultas generadas en pipelines de integracion antes de desplegarlas.
+- Asistente de consultas para analistas de datos: el modelo traduce preguntas en lenguaje natural a Cypher ejecutable sobre Neo4j o Kùzu, y el verificador de AST y direcciones filtra consultas sintácticamente inválidas antes de enviarlas a la base de datos.
+- Capa de recuperación en GraphRAG: en un pipeline de generación aumentada, el modelo convierte la pregunta del usuario en una consulta al grafo de conocimiento; su tasa de rechazo ante esquemas ausentes evita recuperaciones basadas en propiedades inventadas.
+- Autorreparación en producción: cuando la base de datos devuelve un error de sintaxis o de esquema, el modelo recibe el mensaje y regenera la consulta en un solo disparo, lo que reduce la intervención manual en pipelines automatizados.
+- Herramienta de autoservicio para equipos no técnicos: interfaz de chat que permite a usuarios de negocio consultar un grafo de propiedades sin conocer Cypher, con salida JSON estricta que facilita el parseo en el backend.
+- Migración y validación entre motores de grafos: al cubrir Neo4j, Memgraph, FalkorDB y Kùzu, sirve para generar y comprobar consultas equivalentes entre motores durante una migración.
+- Despliegue local en estaciones de trabajo: con cuantizaciones Q4_K_M y Q8_0 en formato GGUF, puede ejecutarse con Ollama o llama.cpp en equipos sin GPU dedicada de gran tamaño, útil para entornos con requisitos de privacidad.
+- Soporte multilingüe en mercados asiáticos: su rendimiento declarado en chino (79,17% de ejecución en GraphRAG) lo hace adecuado para productos dirigidos a usuarios sinohablantes.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Metrica | SwiftCypher-4B | Neo4j-Gemma-3-4B-2025.04 | Qwen2.5-Coder-3B-Instruct | Qwen3-4B-Instruct-2507 (base) |
-|---|---|---|---|---|
-| Kuzu Live EX (EN+ZH) | 72,08% | 70,42% | 51,67% | 51,67% |
-| Direction-Trap EX | 61,67% | 50,00% | 41,67% | 38,33% |
-| Missing-Schema Refusal F1 | 89,26% | 0,00% | 78,79% | 88,89% |
-| Neo4j 2025v1 Schema+Dir Valid | 95,60% | 94,80% | 55,60% | 65,40% |
-| Neo4j 2025v1 Structural F1 | 91,86% | 92,55% | 79,60% | 81,14% |
-| Strict JSON % | 99,33% | 0,00% | 100,00% | 100,00% |
-| p50 Latency (bs=1) | 813 ms | 2249 ms | 913 ms | 1695 ms |
+| Evaluacion | Metrica | Valor |
+|---|---|---|
+| Text-to-Cypher Live Graph Execution (bilingue + trampas de direccion), dataset SwiftCypher-Kuzu-Live-300 | Execution Accuracy (sistema + guardarraíl 1-shot) | 70,83 |
+| Igual | Chinese GraphRAG Execution Accuracy | 79,17 |
+| Igual | Asymmetric Direction-Trap EX | 60,00 |
+| Igual | Anti-Hallucination Refusal F1 | 88,00 |
+| Igual | Strict JSON Compliance | 99,33 |
+| Schema & Structural Evaluation, dataset neo4j/text2cypher-2025v1 | Schema & Direction Whitelist Valid Rate (sistema) | 95,40 |
+| Igual | OpenCypher AST Syntax Valid Rate (standalone) | 98,20 |
+| Igual | Structural Cypher F1 | 90,64 |
 
-Nota: la comparativa mezcla dos pistas de evaluacion (Track 1 NativeRaw y Track 2 con guardrail y 1-shot), segun la propia model card. El autor declara que SwiftCypher-4B obtiene los mismos resultados en modo standalone y con guardrail.
+La model card incluye además una tabla comparativa con Neo4j Official 4B (2025.04) y el Qwen3-4B base, con ganancias declaradas de +0,41 puntos en EX bilingüe, +2,50 en EX en chino, +10,00 en trampas de dirección y una latencia p95 de 2105 ms frente a 4081 ms del modelo oficial de Neo4j. Estos datos proceden del autor y no consta verificación externa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 4 GB para Q8_0 (3,99 GB de pesos) y alrededor de 2,5-3 GB para Q4_K_M (2,33 GB de pesos), mas overhead de contexto.
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM para Q8_0; 4 GB o mas para Q4_K_M. Cabe en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problema.
-- Consumer GPU: si, el modelo cabe holgadamente en GPUs de consumo. La model card recomienda 8 GB de RAM para Q4_K_M en portatiles y 16 GB o mas para Q8_0.
-- Opciones de despliegue: Ollama (`ollama run hf.co/xiain/SwiftCypher-4B-GGUF:Q8_0` o `:Q4_K_M`), llama.cpp y, por extension del formato GGUF, servidores compatibles con GGUF. La model card menciona un gateway FastAPI en el repositorio de GitHub.
-- Latencia: p50 de 813 ms con batch size 1 segun el autor. No se declara throughput.
+- VRAM estimada: entre 2,33 GB (Q4_K_M) y 3,99 GB (Q8_0) de pesos, más overhead de contexto; en la práctica, unos 4-6 GB para Q8_0 con contexto moderado (estimación, no declarada por el autor).
+- GPU recomendadas: cualquier GPU consumer con 8 GB o más (RTX 3060, RTX 4060, RTX 4090) es suficiente; en entornos de servidor, A100 o H100 no son necesarias para un modelo de este tamaño.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU con 6-8 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama (comando `ollama run hf.co/xiain/SwiftCypher-4B-GGUF:Q8_0` o `:Q4_K_M`), y presumiblemente vLLM o TGI mediante conversión, aunque no se documenta explícitamente.
+- Latencia: el autor declara p95 de 2105 ms para la generación con contrato JSON estricto, y menos de 2 ms para el verificador AST y de direcciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Kuzu Live EX | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SwiftCypher-4B | 4,02 B | no disponible | 72,08% | Apache 2.0 | GGUF + LoRA en HF |
-| Neo4j-Gemma-3-4B-2025.04 | ~4 B | no disponible | 70,42% | no disponible | oficial Neo4j |
-| Qwen2.5-Coder-3B-Instruct | 3 B | no disponible | 51,67% | no disponible | HF |
-| Qwen3-4B-Instruct-2507 (base) | 4,02 B | no disponible | 51,67% | Apache 2.0 | HF |
+| Modelo | Parametros | Contexto | EX bilingue | EX chino | Refusal F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| SwiftCypher-4B | 4,02B | no disponible | 70,83% | 79,17% | 88,00% | Apache 2.0 | GGUF en HF, LoRA |
+| Neo4j Official 4B (2025.04) | ~4B | no disponible | 70,42% | 76,67% | 0,00% | no disponible | modelo oficial de Neo4j |
+| Qwen3-4B-Instruct-2507 (base) | 4,02B | no disponible | 51,67% | 56,67% | 88,89% | Apache 2.0 | safetensors en HF |
 
-SwiftCypher-4B mejora a su modelo base en todas las metricas declaradas y supera ligeramente a Neo4j-Gemma-3-4B en ejecucion Kuzu Live y en direccionalidad, aunque queda por detras en F1 estructural sobre Neo4j 2025v1 (91,86 frente a 92,55). La ventaja principal frente a alternativas es el guardrail determinista y el rechazo anti-alucinacion, que Neo4j-Gemma no ofrece (0% en refusal F1).
+Los datos de la comparativa proceden de la tabla publicada por el autor en la model card; no se han verificado de forma independiente. La ventaja principal de SwiftCypher-4B frente al modelo oficial de Neo4j se concentra en la capacidad de rechazo ante esquema ausente y en la latencia p95.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
-- El modelo solo soporta ingles y chino; no se declara soporte de castellano ni de otras lenguas.
-- La longitud de contexto no esta documentada en la informacion disponible, lo que dificulta planificar su uso con esquemas de grafo muy extensos.
-- El rendimiento en Direction-Trap EX es del 61,67%, lo que implica que casi un 40% de los casos con direccionalidad ambigua pueden fallar sin el guardrail; el sistema depende de ese verificador externo para alcanzar las cifras declaradas.
-- Riesgo de alucinacion de etiquetas y propiedades cuando el esquema no se proporciona completo; el modelo esta entrenado para rechazar, pero el F1 de rechazo es del 89,26%, no del 100%.
-- No se declara soporte de tool calling ni de agentes multi-paso, lo que limita su uso en flujos agenticos complejos.
-- Aunque la licencia es Apache 2.0, conviene revisar la licencia del modelo base Qwen3-4B-Instruct-2507 para uso comercial en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente.
+- El modelo solo cubre inglés y chino; no se declara soporte para castellano ni otros idiomas.
+- La longitud de contexto no está documentada, lo que dificulta planificar su uso con esquemas de grafo muy extensos.
+- El rendimiento en trampas de dirección asimétrica es del 60%, por debajo del resto de métricas; conviene mantener el verificador determinista en producción.
+- El rechazo ante esquema ausente (F1 88) implica que un 12% de los casos puede fallar, ya sea alucinando o rechazando de más.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen3-4B-Instruct-2507 antes de un uso comercial a gran escala.
+- Es un modelo especializado: fuera de la generación de Cypher y tareas afines su rendimiento como modelo general será inferior al de su base.
+- La información sobre el proceso de entrenamiento (número de tokens, RLHF/DPO) no está disponible, lo que limita la evaluación de su robustez.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xiain/SwiftCypher-4B-GGUF
 - Adaptador LoRA: https://huggingface.co/xiain/SwiftCypher-4B-LoRA
-- Repositorio GitHub: https://github.com/2422725977/swift-cypher
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset de referencia: neo4j/text2cypher-2025v1 (en Hugging Face Datasets)
+- Repositorio GitHub: https://github.com/2422725977/swift-cypher
+- Dataset neo4j/text2cypher-2025v1: https://huggingface.co/datasets/neo4j/text2cypher-2025v1
+- Dataset SwiftCypher-Kuzu-Live-300: https://huggingface.co/datasets/xiain/SwiftCypher-Kuzu-Live-300

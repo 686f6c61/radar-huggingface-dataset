@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "scianek/gec-modernbert-base",
+  "slug": "scianek-gec-modernbert-base",
+  "author": "scianek",
+  "url": "https://huggingface.co/scianek/gec-modernbert-base",
+  "created_at": "2026-12-07T17:54:49.000Z",
+  "updated_at": "2026-12-07T17:56:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gec_tagger",
+    "grammatical-error-correction",
+    "gec",
+    "sequence-tagging",
+    "gector",
+    "clang-8",
+    "gec-tagger",
+    "en",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:finetune:answerdotai/ModernBERT-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 152863116,
+  "parameters_human": "152.9M",
+  "storage_bytes": 611466552,
+  "storage_human": "611 MB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -51,6 +51,13 @@
   "removal_pattern": null,
   "renamed_to": "cetusian/sentrikat-0.8b",
   "renamed_at": "2026-12-05T07:00:29.907Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "text classification",
+      "dataset": "aegis 2.0 test (1,928 prompts)",
+      "metric": "right verdicts",
+      "value": 78.1
+    }
+  ],
   "sources": []
 }

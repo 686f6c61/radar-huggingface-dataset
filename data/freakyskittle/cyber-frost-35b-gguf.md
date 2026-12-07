@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Cyber-Frost-35B-GGUF es la versión cuantizada en formato GGUF del modelo Blackfrost-AI/Cyber-Frost-35B, un ajuste fino (DWM + LoRA) del modelo base Qwen/Qwen4-35B-A3B. El modelo original es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, e incorpora innovaciones arquitectónicas como hyper-connections, atención dispersa QSA, una tabla PLE de n-gramas y una cabeza MTP (multi-token prediction), además de torre de visión. Está orientado a tareas de ciberseguridad y se distribuye con la etiqueta "derisked".
+Cyber-Frost-35B-GGUF es la distribucion en formato GGUF del modelo Cyber-Frost-35B, un ajuste fino (DWM + LoRA) realizado por Blackfrost-AI sobre `Qwen/Qwen4-35B-A3B`, un transformer de tipo Mixture-of-Experts con 35B parametros totales y unos 3B activos por token. La publica el usuario freakyskittle en Hugging Face como conversiones cuantizadas para llama.cpp, orientadas a ejecucion local y despliegue en hardware modesto. El modelo esta especializado en ciberseguridad y se presenta como "derisked", es decir, con mitigaciones de alineamiento aplicadas por el autor del finetune.
 
-Este repositorio, publicado por el usuario freakyskittle, contiene únicamente los pesos convertidos a GGUF para su uso con llama.cpp, no el modelo original. La arquitectura declarada en GGUF es `qwen4exp`, idéntica a la del release base de unsloth, por lo que cualquier build de llama.cpp compatible con Qwen4-35B-A3B puede cargar estos ficheros. El pipeline declarado es image-text-to-text, coherente con la inclusión de un fichero de proyección multimodal (mmproj) separado.
+La relevancia de esta ficha esta en el empaquetado: el repositorio ofrece ocho niveles de cuantizacion (desde Q8_0 de 60 GB hasta IQ2_M de 23,8 GB), un proyector de vision en F16 y un modelo drafter DFlash2 para decodificacion especulativa. Incorpora innovaciones arquitectonicas del modelo base como hyper-connections, atencion dispersa QSA, una tabla PLE de n-gramas de unos 20,5B parametros, una cabeza MTP y torre de vision. El pipeline declarado es image-text-to-text.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo especializado en ciberseguridad con capacidades multimodales; por otro, advierte de una discrepancia importante entre el nombre del modelo ("35B") y el recuento real de parámetros en safetensors del repositorio (446.571.248, es decir, unos 0,45B), lo que sugiere que el repositorio contiene solo un subconjunto de los pesos o un componente parcial. El tamaño total del repo es de 0,9 GB, muy inferior a los 60 GB que ocupa el cuantizado Q8_0 mencionado en la model card.
+El modelo base maneja una ventana de contexto de 32.768 tokens segun el ejemplo de uso del autor, y la licencia es Apache-2.0 heredada del modelo original. Con 27.329 descargas en pocos dias, es una de las distribuciones GGUF mas descargadas de esta familia, aunque el numero de likes (11) sugiere una adopcion todavia emergente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4exp en GGUF), con hyper-connections, atención dispersa QSA, tabla PLE de n-gramas, cabeza MTP y torre de visión |
-| Parametros totales | 35B (según model card); 446.571.248 en safetensors del repo (dato real) |
-| Parametros activos | ~3B (MoE, según model card) |
-| Longitud de contexto | Hasta 32.768 tokens en el ejemplo de uso (`-c 32768`); máximo nativo no disponible |
-| Tipos de cuantizacion | Q8_0 (split), Q4_K_M (mencionado en ejemplo), Q5_1 e IQ4_NL para la tabla PLE; tabla PLE no admite K-quants |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (identificador GGUF `qwen4exp`), con hyper-connections, atencion dispersa QSA, tabla PLE de n-gramas, cabeza MTP y torre de vision |
+| Parametros totales | 35B (395.158.784 segun safetensors del repo; discrepancia con la cifra nominal de 35B) |
+| Parametros activos | Aproximadamente 3B por token (MoE) |
+| Longitud de contexto | 32.768 tokens (segun el ejemplo de `llama-server` del autor) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ2_M; proyector de vision F16; drafter DFlash2 en BF16, Q8_0 y Q4_K_M |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); mmproj F16 separado para visión |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture-of-Experts con 35B parámetros totales y unos 3B activos por token. Incorpora varias innovaciones técnicas: hyper-connections (conexiones residuales alternativas), atención dispersa QSA (sparse attention), una tabla PLE (per-layer token embedding) de n-gramas de aproximadamente 20,5B parámetros con filas de 128 dimensiones, una cabeza MTP (multi-token prediction) para decodificación especulativa y una torre de visión que habilita el pipeline image-text-to-text. El ajuste fino Cyber-Frost-35B se realizó mediante DWM + LoRA sobre Qwen/Qwen4-35B-A3B, según la model card.
+El modelo es un transformer de tipo Mixture-of-Experts con 35B parametros totales y unos 3B activos por token, lo que permite un throughput alto en inferencia a costa de un footprint de memoria elevado. Incorpora varias innovaciones: hyper-connections (conexiones residuales alternativas), atencion dispersa QSA (Query Sparse Attention), una tabla PLE (Per-Layer Embedding) de n-gramas de aproximadamente 20,5B parametros con filas de 128 dimensiones, una cabeza MTP (Multi-Token Prediction) para decodificacion especulativa nativa y una torre de vision para entrada image-text-to-text. El identificador de arquitectura en GGUF es `qwen4exp`, el mismo que usa `unsloth/Qwen4-35B-A3B-GGUF`, por lo que cualquier build de llama.cpp compatible con ese repositorio ejecuta estos ficheros.
 
-Los detalles de entrenamiento del ajuste fino (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La model card indica que la tabla PLE, la cabeza MTP y la torre de visión son byte-idénticas al modelo upstream Qwen4-35B-A3B, lo que sugiere que el ajuste fino afectó principalmente a las capas del transformer y no a esos componentes. Los cuantizados IQ utilizan la imatrix de unsloth calculada sobre el modelo base Qwen4-35B-A3B, no sobre este finetune, lo que puede afectar ligeramente a la calidad de esos cuantizados.
+El finetune Cyber-Frost-35B se describe como DWM + LoRA sobre el modelo base, orientado a ciberseguridad y marcado como "derisked". No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Las cuantizaciones se generan desde el fichero Q8_0 con `--allow-requantize`, no desde BF16, y las cuantizaciones IQ usan la imatrix de unsloth calculada sobre el modelo base `Qwen4-35B-A3B`, no sobre este finetune. La tabla PLE, la cabeza MTP y la torre de vision son byte-identicas al modelo base segun la model card del autor.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de esfuerzo de razonamiento configurable mediante `chat_template_kwargs` (`reasoning_effort`: off/low/medium/high/xhigh).
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text) mediante el fichero mmproj separado.
-- Generación de código: el smoke test del autor verifica la generación de un script Python funcional (`is_prime`).
-- Soporte de decodificación especulativa mediante la cabeza MTP incluida en el fichero principal (`blk.40.nextn.*`), aunque los builds sin soporte qwen4exp MTP la ignoran.
-- Plantilla de chat Jinja compatible con Qwen (tokenizer `qwen35`, mismo vocabulario BPE que Qwen3.5).
-- Especialización declarada en ciberseguridad (tag `cybersecurity`).
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento con modo de esfuerzo configurable (`reasoning_effort`: off, low, medium, high, xhigh) a traves de `chat_template_kwargs`.
+- Capacidades de vision (image-text-to-text) mediante el proyector `mmproj-Cyber-Frost-35B-F16.gguf`.
+- Especializacion en ciberseguridad: el finetune esta orientado a tareas de seguridad y marcado como derisked.
+- Generacion de codigo verificada en el smoke test (script `is_prime` en Python ejecutado correctamente).
+- Decodificacion especulativa con drafter DFlash2 (`--spec-type draft-dflash2`, hasta 3 tokens de borrador).
+- Cabeza MTP incluida en el fichero principal (`blk.40.nextn.*`) para builds con soporte qwen4exp.
+- Plantilla de chat Jinja compatible con Qwen (`tokenizer-compat`), tokenizer BPE `qwen35` (mismo vocabulario que Qwen3.5).
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Análisis de código y detección de vulnerabilidades: el modelo está especializado en ciberseguridad y puede revisar fragmentos de código en busca de patrones inseguros, apoyándose en su ventana de contexto de hasta 32.768 tokens para analizar ficheros completos o parches.
-- Asistencia en tareas de seguridad ofensiva/defensiva controlada: generación de scripts de auditoría, explicación de técnicas de ataque y contramedidas, adecuado por su ajuste específico en el dominio.
-- Procesamiento de documentación técnica multimodal: gracias a la torre de visión y al pipeline image-text-to-text, puede interpretar capturas de pantalla, diagramas de red o resultados de herramientas de seguridad junto con texto.
-- Generación de código en pipelines de desarrollo: el smoke test confirma la generación de código Python funcional; puede integrarse en flujos de revisión automatizada con llama-server.
-- Razonamiento multi-paso con esfuerzo configurable: el parámetro `reasoning_effort` permite ajustar el coste computacional según la complejidad de la tarea, útil en agentes que alternan consultas rápidas y análisis profundos.
-- Despliegue en hardware de consumo: los cuantizados Q4_K_M y Q5_1 permiten ejecutar el modelo en GPUs de consumo manteniendo la tabla PLE en CPU, lo que facilita prototipado local sin infraestructura de datacenter.
-- Investigación en eficiencia MoE: el modelo sirve como banco de pruebas para estudiar el comportamiento de arquitecturas con hyper-connections, atención dispersa y tablas PLE en entornos llama.cpp.
+- Analisis de codigo y deteccion de vulnerabilidades: el modelo puede revisar fragmentos de codigo en busca de patrones inseguros y proponer correcciones, aprovechando su especializacion en ciberseguridad y su capacidad de generacion de codigo verificada.
+- Asistente de respuesta a incidentes: con 32.768 tokens de contexto puede procesar logs extensos, trazas y alertas de SIEM en una sola pasada y resumir el alcance de un incidente.
+- Generacion de reglas de deteccion: util para redactar reglas Sigma, YARA o Suricata a partir de descripciones en lenguaje natural, un caso tipico de finetunes de seguridad.
+- Despliegue local en estaciones de trabajo: la cuantizacion IQ2_M (23,8 GB) permite ejecutar el modelo en GPU de consumo con 24 GB de VRAM manteniendo la tabla PLE en CPU, lo que facilita entornos air-gapped donde no se puede enviar codigo a la nube.
+- Auditoria de configuraciones y hardening: el modelo puede revisar ficheros de configuracion (Dockerfiles, manifiestos Kubernetes, politicas IAM) y senalar desviaciones respecto a buenas practicas.
+- Analisis de documentos tecnicos con vision: el proyector mmproj permite procesar capturas de pantalla de paneles de administracion, diagramas de red o informes escaneados junto con texto.
+- Servicio de chat especializado con contexto largo: con decodificacion especulativa DFlash2 y la cabeza MTP se reduce la latencia en conversaciones multi-turno, adecuado para asistentes de soporte tecnico de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los números de benchmark de la tarjeta del modelo fuente corresponden a los pesos BF16 en vLLM y no son transferibles a estos cuantizados. El único dato de validación es un smoke test cualitativo (generación de un script `is_prime` correcto a temperatura 0 en llama-server con Vulkan sobre Radeon 680M), que no constituye una medida de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las cifras de benchmark de la tarjeta del modelo base corresponden a los pesos BF16 sobre vLLM y no son trasladables a estas cuantizaciones. El unico dato de validacion es un smoke test cualitativo (generacion de un script `is_prime` correcto) en llama-server con backend Vulkan sobre una Radeon 680M, que no constituye una medida de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el cuantizado Q8_0 ocupa 60,0 GB en ficheros divididos; el Q4_K_M mencionado en el ejemplo de uso sería sustancialmente menor, aunque su tamaño exacto no está disponible.
-- El fichero mmproj F16 para visión ocupa 0,9 GB adicionales.
-- GPU recomendadas: para Q8_0 se requiere al menos una GPU con 60+ GB (A100 80GB, H100 80GB) o reparto entre varias. Para cuantizados menores (Q4_K_M, Q5_1) podría caber en GPUs de consumo de gama alta, aunque no se especifica.
-- El autor verificó el funcionamiento en una Radeon 680M (GPU integrada) con Vulkan, manteniendo `per_layer_token_embd` y `exps` en CPU (`-ot "per_layer_token_embd=CPU,exps=CPU"`), lo que demuestra viabilidad en hardware modesto a costa de latencia.
-- Opciones de despliegue: llama.cpp (llama-server), con soporte de Vulkan y presumiblemente CUDA/ROCm. No se mencionan vLLM, TGI ni Ollama para estos ficheros GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada segun cuantizacion: Q8_0 60,0 GB, Q6_K 51,3 GB, Q5_K_M 41,0 GB, Q4_K_M 33,5 GB, IQ4_XS 31,0 GB, Q3_K_M 28,9 GB, IQ2_M 23,8 GB. A estas cifras hay que sumar 0,9 GB del proyector de vision si se usa.
+- La tabla PLE (unos 20,5B parametros) se recomienda mantener en CPU con `-ot "per_layer_token_embd=CPU,exps=CPU"`, lo que reduce la VRAM necesaria a costa de RAM del sistema.
+- GPU recomendadas: A100 80 GB o H100 para Q8_0 y Q6_K sin offload; RTX 4090 (24 GB) o RTX 3090 para IQ2_M con offload parcial de la tabla PLE y los expertos a CPU; GPU con 32 GB o mas (A6000, RTX 5090) para Q4_K_M e IQ4_XS.
+- Cabe en GPU de consumo: IQ2_M (23,8 GB) entra justo en 24 GB con offload de PLE y expertos a CPU; Q3_K_M e IQ4_XS requieren 32 GB o mas.
+- Opciones de despliegue: llama.cpp (llama-server) con backend Vulkan o CUDA; el autor probo en Vulkan con `GGML_VK_DISABLE_ASYNC=1`. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles. El autor solo reporta que el smoke test paso en una Radeon 680M (iGPU), sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Cyber-Frost-35B-GGUF | 35B totales / ~3B activos (MoE) | 32.768 (ejemplo) | Apache-2.0 | GGUF | Finetune de ciberseguridad con visión y MTP |
-| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos (MoE) | No disponible | No disponible | safetensors | Modelo base upstream |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / ~3B activos (MoE) | No disponible | No disponible | GGUF | Cuantizados del base, misma arquitectura `qwen4exp` |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Cyber-Frost-35B-GGUF | 35B | ~3B | 32.768 | Apache-2.0 | GGUF | Finetune de ciberseguridad, vision, MTP, drafter DFlash2 |
+| Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | Apache-2.0 (heredada) | safetensors, GGUF | Modelo base sin especializar; referencia de arquitectura |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B | ~3B | no disponible | Apache-2.0 | GGUF | Cuantizaciones de referencia del modelo base, misma arquitectura `qwen4exp` |
+
+La comparativa se limita al linaje directo del modelo porque en la informacion disponible no se identifican alternativas de ciberseguridad del mismo tamano con datos verificables. No se dispone de cifras de rendimiento comparables entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica de parámetros: el recuento real en safetensors del repositorio es de 446.571.248 parámetros (0,45B), frente a los 35B declarados. El tamaño del repo (0,9 GB) es incompatible con un modelo de 35B en cualquier cuantización, salvo que el repositorio contenga solo un subconjunto de pesos o un componente parcial. Verificar la integridad de los ficheros antes de usarlos en producción.
-- El cuantizado Q8_0 ocupa 60 GB y se distribuye en ficheros divididos; el ejemplo de uso menciona un Q4_K_M cuyo fichero no aparece listado en la tabla de ficheros de la model card, lo que genera ambigüedad sobre qué ficheros están realmente disponibles.
-- Los cuantizados IQ usan la imatrix del modelo base, no de este finetune, por lo que su calidad puede diferir de la esperada para un modelo especializado.
-- El smoke test solo valida la generación de un script trivial; no hay evidencia de rendimiento en tareas de ciberseguridad ni de calidad del ajuste fino.
-- La torre de visión (mmproj) no fue probada según la model card ("not tested (vision)").
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
+- Las cifras de benchmark del modelo base no son trasladables a estas cuantizaciones, segun advierte el propio autor.
+- Las cuantizaciones IQ usan la imatrix del modelo base, no una calculada sobre el finetune, lo que puede degradar la calidad en dominios especificos de seguridad.
+- En IQ2_M, los modulos `output_hc_down/up` y el bloque MTP (`blk.40.*`) se almacenan en Q4_K porque la imatrix no tiene datos para ellos.
+- El proyector de vision no fue probado en el smoke test ("not tested (vision)"); su correcto funcionamiento con estas cuantizaciones no esta verificado.
+- El modelo esta marcado como "derisked", pero no se detalla en la informacion disponible que mitigaciones concretas se aplicaron ni como se validaron.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, puede producir referencias, CVE o comandos incorrectos, especialmente critico en contextos de seguridad.
 - Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; el tokenizer `qwen35` sugiere herencia del vocabulario de Qwen3.5, pero no se confirma cobertura multilingüe.
-- Licencia Apache-2.0 permite uso comercial, pero al ser un finetune de un modelo base cuyos términos no se detallan, conviene verificar la licencia del upstream Qwen4-35B-A3B.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- Requiere builds de llama.cpp con soporte `qwen4exp` y, para decodificación especulativa, soporte MTP; builds sin él ignoran la cabeza MTP.
+- Idiomas soportados: no disponibles; el tokenizer es BPE `qwen35`, lo que sugiere herencia multilingue de Qwen, pero no se confirma.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar la cadena completa de licencias (Qwen4 y el finetune de Blackfrost-AI).
+- La tabla PLE debe mantenerse en CPU para un rendimiento razonable; ejecutarla en GPU infla la VRAM muy por encima de las cifras de fichero.
+- Los builds de llama.cpp sin soporte qwen4exp MTP ignoran la cabeza MTP; la decodificacion especulativa requiere el drafter DFlash2 y flags especificos.
+- El repositorio ocupa 271,9 GB, lo que exige planificacion de almacenamiento si se descargan varias cuantizaciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/freakyskittle/Cyber-Frost-35B-GGUF
+- Repositorio GGUF: https://huggingface.co/freakyskittle/Cyber-Frost-35B-GGUF
 - Modelo base (finetune): https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- Modelo upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizados de referencia: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Plantilla de chat compatible: `Qwen4-35B-A3B/tokenizer-compat` (referenciada en la model card)
+- Drafter DFlash2: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
+- GGUF del drafter DFlash2: https://huggingface.co/freakyskittle/Cyber-Frost-35B-DFlash2-GGUF
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizaciones de referencia del base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

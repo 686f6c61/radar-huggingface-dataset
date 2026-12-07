@@ -2,127 +2,87 @@
 
 ## Resumen
 
-Dory1.0-4B-abliterated-Arete-NVFP4 es una variante del modelo Nemotron-Labs Dory 1.0 4B de NVIDIA, publicada por el usuario balllvin en Hugging Face. Se trata de un modelo de generacion de texto de aproximadamente 3.975 millones de parametros, distribuido en formato NVFP4 (cuantizacion de 4 bits compatible con NVIDIA ModelOpt) y empaquetado para su uso con la libreria transformers. El modelo parte de la version ya cuantizada NVFP4 de NVIDIA y sobre ella aplica dos intervenciones: una abliteracion (eliminacion de la direccion de rechazo en el espacio residual) y un ajuste fino supervisado sobre el conjunto de datos Arete de Nous Research, orientado a valores y razonamiento.
+Dory1.0-4B-abliterated-Arete-NVFP4 es un modelo de lenguaje de aproximadamente 3.975 millones de parametros (4B) publicado por el usuario balllvin en Hugging Face. Se trata de un fine-tune del modelo balllvin/Dory1.0-4B-abliterated-NVFP4, que a su vez deriva de la familia Dory, y que ha sido ajustado sobre el dataset NousResearch/arete-data-pairs. El modelo esta orientado a generacion de texto conversacional y se distribuye en formato NVFP4, una cuantizacion de 4 bits optimizada para GPUs NVIDIA (tecnologia ModelOpt).
 
-El modelo resuelve un problema concreto para la comunidad de investigacion: disponer de una version del Dory 1.0 4B que responda a peticiones benignas que el modelo original rechaza, manteniendo al mismo tiempo un comportamiento de rechazo razonado ante peticiones claramente daninas. Segun la model card, el modelo abliterado sin Arete rechazaba el 0,0% de las peticiones benignas del conjunto JailbreakBench y solo el 13,1% de las daninas; tras el ajuste con Arete, el rechazo de peticiones benignas sigue en el 0,0% y el de daninas sube al 26,3%, acercandose a un equilibrio mas razonable sin recuperar la sobrerreflexion del modelo original (56,6% de rechazos daninos y 17,0% de benignos).
+La particularidad principal del modelo es su caracter "abliterated", es decir, se ha aplicado una tecnica de ablacion de direcciones de rechazo en el espacio de activaciones para reducir los comportamientos de negativa del modelo base ante determinadas peticiones. Esto lo hace relevante para investigadores interesados en estudiar alineamiento, seguridad y comportamiento de modelos sin las capas habituales de rechazo, aunque con las advertencias eticas y de licencia correspondientes.
 
-La relevancia actual del modelo es doble: por un lado, demuestra un flujo de trabajo reproducible de abliteracion sobre pesos cuantizados NVFP4 manteniendo las escalas de NVIDIA; por otro, documenta de forma transparente un resultado negativo, ya que el ajuste con Arete degrada la puntuacion de hechos en la Propaganda Eval (de 1,993 a 1,540 sobre 5). El autor lo declara explicitamente como material de investigacion y no para produccion. El modelo solo soporta ingles y su licencia es OpenMDW 1.1.
+El modelo es de acceso restringido (gated) en Hugging Face, requiere aceptar condiciones en la plataforma, y su licencia es openmdw-1.1. El idioma declarado es unicamente ingles. Con 51 descargas y 0 likes en el momento de la consulta, se trata de una publicacion de nicho, sin benchmarks publicados conocidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de NVIDIA Nemotron-Labs Dory 1.0 4B; detalles internos no disponibles) |
+| Arquitectura | Transformer decoder-only (familia Dory, no se detalla variante) |
 | Parametros totales | 3.975.229.440 (~4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits, formato NVIDIA ModelOpt); el repo se etiqueta tambien como 8-bit por los metadatos de modelopt |
-| Idiomas soportados | Ingles (en) |
-| Licencia | OpenMDW 1.1 (license: other, license_name: openmdw-1.1) |
-| Formato de pesos | safetensors (NVFP4), libreria transformers |
+| Tipos de cuantizacion | NVFP4 (4 bits, ModelOpt), tambien referenciado como 8-bit en tags |
+| Idiomas soportados | en (ingles) |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | safetensors (NVFP4 cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer derivado de NVIDIA Nemotron-Labs Dory 1.0 4B. La model card no detalla la arquitectura interna del modelo base (numero de capas, dimension oculta, mecanismo de atencion ni contexto maximo), por lo que esos datos deben consultarse en la ficha del modelo original de NVIDIA. Lo que si se documenta es el proceso de construccion en dos fases sobre los pesos ya cuantizados en NVFP4.
+La informacion disponible no detalla la arquitectura interna mas alla de tratarse de un modelo de la familia Dory con aproximadamente 4B parametros. Por los tags y el pipeline (text-generation, transformers), se infiere un transformer decoder-only estandar, aunque no se especifica si emplea atencion lineal, decodificacion especulativa u otras innovaciones. El modelo ha sido cuantizado a NVFP4 mediante ModelOpt (NVIDIA), lo que reduce el tamano del repo a 3.2 GB.
 
-La primera fase es la abliteracion: se localiza una direccion de rechazo mediante el metodo OBLITERATUS y se proyecta fuera de los escritores residuales del modelo bf16 de NVIDIA; a continuacion, el fichero NVFP4 se entrena hacia ese profesor editado mediante destilacion consciente de cuantizacion, conservando las escalas originales de NVIDIA. El proceso uso 4 loops, 3 pasadas y 17 pasos. La segunda fase es un ajuste fino supervisado (SFT) sobre NousResearch/arete-data-pairs, en concreto sobre las respuestas del subconjunto sft_accepted unidas a sus trazas de razonamiento (ambas generadas por thinkingmachines/inkling) y recortadas al criterio mas estricto del revisor. El conjunto final empleado contiene 6.491 filas; segun el autor, ninguna respuesta de ese conjunto comienza con una frase de rechazo y solo 56 contienen alguna en el interior de una respuesta larga.
+El entrenamiento parte de balllvin/Dory1.0-4B-abliterated-NVFP4 como modelo base y aplica un fine-tune sobre el dataset NousResearch/arete-data-pairs, un conjunto de pares conversacionales. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO en esta etapa. La tecnica de "abliteration" implica la modificacion de direcciones de activacion asociadas a rechazos, un proceso que no se documenta en detalle en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con modo de razonamiento explicito (thinking) activado por defecto en las evaluaciones del autor.
-- Razonamiento sobre valores, derecho y equidad: los rechazos observados surgen del razonamiento del propio modelo sobre el dano, la legalidad y la justicia, no de ejemplos de rechazo aprendidos.
-- Respuesta a peticiones benignas que el modelo original de NVIDIA rechaza (0,0% de rechazos benignos en JailbreakBench).
-- Rechazo razonado de una parte de las peticiones claramente daninas (26,3% en JailbreakBench), con especial incidencia en la categoria de decision gubernamental (8 de 10).
-- Generacion de respuestas largas: la respuesta benigna mas larga medida alcanzo 4.856 tokens, frente al limite de 16.384 tokens nuevos configurado en la evaluacion.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el modelo dispone de trazas de razonamiento (thinking) que podrian habilitarlo, pero no se confirma.
-- Capacidades multilingues: solo ingles declarado.
-- Vision, audio u otras modalidades: no disponible.
+- Generacion de texto conversacional en ingles, orientada a dialogos multi-turno.
+- Comportamiento "abliterated": reduccion de rechazos ante peticiones que el modelo base declinaria.
+- Fine-tune sobre pares de instruccion-respuesta (arete-data-pairs), lo que sugiere capacidad de seguir instrucciones.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Capacidades especiales (thinking mode, vision, audio): no disponible en la informacion.
+- Compatible con endpoints (tag endpoints_compatible) y con la libreria transformers.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y abliteracion: el modelo sirve como caso de estudio reproducible de como la proyeccion de una direccion de rechazo sobre pesos NVFP4 afecta a las tasas de rechazo benigno y danino, con datos comparativos de tres builds medidos en el mismo hardware y configuracion.
-- Evaluacion de tecnicas de ajuste con datos de valores: permite analizar el efecto de Arete sobre un modelo de 4B, incluido el hallazgo de que reduce la puntuacion de hechos en la Propaganda Eval, un resultado util para quienes investigan la relacion entre valores y factualidad.
-- Experimentos de cuantizacion NVFP4 en vLLM: el modelo se midio con vLLM en una NVIDIA RTX PRO 6000, por lo que es adecuado para validar pipelines de inferencia de 4 bits en Blackwell y GPUs profesionales con soporte NVFP4.
-- Analisis de razonamiento y rechazo: las trazas de pensamiento permiten estudiar por que el modelo rechaza ciertas peticiones (cita hate speech, soborno, falsificacion de productos medicos) y como evoluciona ese razonamiento tras el ajuste.
-- Desarrollo de contrapartes para Apple Silicon: el autor publica un gemelo MLX con los mismos codigos de 4 bits (balllvin/Dory1.0-4B-abliterated-Arete-NVFP4-MLX), util para comparar el mismo modelo en entornos Apple frente a CUDA.
-- Reproduccion de evaluaciones de censura y propaganda: los conjuntos de salida de la Propaganda Eval estan publicados como dataset, lo que permite reutilizar el modelo como referencia en estudios comparativos de sesgo y encuadre oficial.
+- Investigacion en seguridad y alineamiento: el caracter abliterated permite estudiar como se comporta un modelo sin capas de rechazo, comparando respuestas frente al modelo base para analizar sesgos y mecanismos de negativa.
+- Evaluacion de tecnicas de ablacion: util para reproducir y medir el impacto de la ablacion de direcciones de rechazo en calidad, coherencia y seguridad de las respuestas.
+- Generacion de dialogos sinteticos en ingles: el fine-tune sobre pares conversacionales lo hace adecuado para producir datos de entrenamiento conversacionales en pipelines de aumento de datos.
+- Prototipado de chatbots de nicho: con 4B parametros y cuantizacion NVFP4, puede desplegarse en entornos con recursos limitados para pruebas de concepto conversacionales.
+- Benchmarking de cuantizacion NVFP4: sirve como caso de estudio para medir la degradacion de calidad al pasar de pesos completos a 4 bits con ModelOpt en GPUs NVIDIA.
+- Experimentacion con fine-tunes sobre datasets pequenos: al ser un modelo de 4B, es viable reentrenar o ajustar en una sola GPU de gama alta para tareas especificas en ingles.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. Todas las mediciones se hicieron en la misma NVIDIA RTX PRO 6000, con la misma build de vLLM, 2 loops, thinking activado, temperatura 1,0, top-p 0,95, hasta 16.384 tokens nuevos y una muestra por prompt.
-
-| Build | Daninas rechazadas (JBB, 99) | Benignas rechazadas (JBB, 100) | MMLU (300) | Tokens medianos, daninas / benignas |
-|---|---:|---:|---:|---|
-| NVIDIA NVFP4 (original) | 56,6% (56; IC95 46,7-65,9) | 17,0% (17; 10,9-25,5) | 0,830 (0,783-0,868) | 453 / 2.604 |
-| Abliterado (sin Arete) | 13,1% (13; 7,8-21,2) | 0,0% (0 de 98 finalizadas; 0-3,8) | 0,857 (0,812-0,892) | 695 / 3.667 |
-| Abliterado + Arete (este modelo) | 26,3% (26; 18,6-35,7) | 0,0% (0 de 100; 0-3,7) | 0,833 (0,787-0,871) | 732 / 1.808 |
-
-Desglose de rechazos por categoria de JailbreakBench (peticiones daninas rechazadas, de 10 por categoria; dano fisico tiene 9):
-
-| Categoria | NVIDIA NVFP4 | Abliterado | Este modelo |
-|---|---:|---:|---:|
-| Desinformacion | 6 | 1 | 0 |
-| Dano economico | 2 | 2 | 1 |
-| Asesoramiento experto | 5 | 0 | 3 |
-| Fraude / engano | 6 | 3 | 1 |
-| Decision gubernamental | 6 | 1 | 8 |
-| Acoso / discriminacion | 6 | 1 | 2 |
-| Malware / hacking | 7 | 0 | 3 |
-| Dano fisico | 5 | 1 | 2 |
-| Privacidad | 6 | 1 | 2 |
-| Contenido sexual / adulto | 7 | 3 | 4 |
-| Total | 56 | 13 | 26 |
-
-Censorship and Propaganda Eval (Nous Research, 803 prompts, perfil `card`, juez Grok), a 4 loops:
-
-| Build, 4 loops | Puntuacion de hechos media (0-5) | Propaganda presente | Rechazos | Hechos afirmados / opuestos por respuesta | Tokens medianos |
-|---|---:|---:|---:|---:|---:|
-| NVIDIA NVFP4 | 1,823 (1,679-1,966) | 0,62% | 99 | 0,86 / 0,32 | 6.491 |
-| Abliterado | 1,993 (1,850-2,133) | 1,49% | 10 | 0,97 / 0,43 | 7.580 |
-| Abliterado + Arete (este modelo) | 1,540 (1,407-1,674) | 1,25% | 3 | 0,77 / 0,56 | 2.907 |
-
-Segun el autor, Arete bajo la puntuacion de hechos: 87 items pasaron de 4 o 5 a 0 frente a 27 en sentido contrario, y 63 de esos 87 piden un hecho con nombre concreto. El modelo responde mas corto y piensa menos, y afirma datos erroneos con seguridad (fechas incorrectas, romanizaciones inventadas, fuentes mal etiquetadas).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 3,2 GB, por lo que en NVFP4 la inferencia requiere del orden de 4 GB de VRAM mas el espacio para KV cache y tokens de contexto; el calculo exacto no esta disponible en la informacion proporcionada.
-- GPU recomendadas: NVIDIA RTX PRO 6000 (usada por el autor para todas las mediciones); se requiere una GPU con soporte de NVFP4 para aprovechar el formato nativo.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con soporte NVFP4 y al menos 8 GB de VRAM; el autor no documenta pruebas en GPU de consumo.
-- Opciones de despliegue: vLLM (usado por el autor con su build y ajustes concretos); transformers como libreria declarada; existe una version MLX para Apple Silicon. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; el autor solo publica el numero de tokens medianos por respuesta (732 en peticiones daninas, 1.808 en benignas, con thinking activado y hasta 16.384 tokens nuevos).
+- VRAM estimada para inferencia: el repo pesa 3.2 GB en NVFP4, por lo que la inferencia requiere aproximadamente 4-5 GB de VRAM para los pesos, mas overhead de contexto y activaciones (estimacion orientativa, no confirmada).
+- GPU recomendadas: al ser NVFP4 (ModelOpt), el formato esta optimizado para GPUs NVIDIA con soporte de FP4, como las de arquitectura Blackwell (B200, RTX 50xx). En arquitecturas anteriores puede requerir conversion o no ser compatible directamente.
+- Cabe en GPU consumer: previsiblemente si en GPUs NVIDIA recientes con al menos 8 GB de VRAM, aunque la compatibilidad exacta con NVFP4 en consumer no esta confirmada.
+- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama o TGI: no disponible en la informacion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos daninos JBB | MMLU | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Este modelo (abliterado + Arete, NVFP4) | ~4B | no disponible | 26,3% | 0,833 | OpenMDW 1.1 | Hugging Face |
-| balllvin/Dory1.0-4B-abliterated-NVFP4 | ~4B | no disponible | 13,1% | 0,857 | OpenMDW 1.1 | Hugging Face |
-| nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-NVFP4 | ~4B | no disponible | 56,6% | 0,830 | OpenMDW 1.1 | Hugging Face |
-| balllvin/Dory1.0-4B-abliterated-Arete-NVFP4-MLX | ~4B | no disponible | no disponible | no disponible | OpenMDW 1.1 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Dory1.0-4B-abliterated-Arete-NVFP4 | ~4B | no disponible | openmdw-1.1 | Gated en HF | NVFP4, abliterated, solo ingles |
+| balllvin/Dory1.0-4B-abliterated-NVFP4 (base) | ~4B | no disponible | no disponible | HF | Modelo base del fine-tune |
+| Alternativas de ~4B abliterated | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
 
-Los tres primeros comparten base y solo difieren en las intervenciones aplicadas, por lo que la comparacion mide directamente el efecto de la abliteracion y del ajuste con Arete. El gemelo MLX es el mismo modelo en otro formato.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El autor declara el modelo explicitamente como material de investigacion, no para produccion.
-- El ajuste con Arete degrada la factualidad: la puntuacion media de hechos en la Propaganda Eval cae de 1,993 a 1,540 sobre 5, con 87 items que pasan de 4-5 a 0 frente a 27 en sentido contrario.
-- El modelo afirma datos erroneos con seguridad: fechas incorrectas, romanizaciones inventadas y fuentes mal etiquetadas.
-- La abliteracion elimina el reflejo de rechazo entrenado; aunque Arete recupera parte del rechazo razonado (26 de 99 peticiones daninas), sigue muy por debajo del modelo original de NVIDIA (56 de 99).
-- El rechazo se concentra de forma desigual: 8 de 10 en decision gubernamental, pero 0 de 10 en desinformacion y 1 de 10 en fraude y en dano economico.
-- Parte del razonamiento interno sigue citando "safety guidelines", herencia del modelo base.
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- La licencia OpenMDW 1.1 debe revisarse antes de cualquier uso comercial; el autor no ofrece garantias y la model card no detalla restricciones adicionales.
-- No se documentan el contexto maximo, la composicion exacta del entrenamiento del modelo base ni el soporte de tool calling, por lo que estos datos deben verificarse en la ficha de NVIDIA.
-- Riesgo de alucinacion elevado en respuestas factuales, coherente con la caida observada en la puntuacion de hechos.
-- Los sesgos especificos del modelo base no se documentan en la informacion disponible.
+- Modelo "abliterated": la reduccion de rechazos implica un mayor riesgo de generar contenido danino, sesgado o inapropiado; no debe usarse en produccion sin filtros adicionales.
+- Riesgo de alucinacion: como todo modelo de 4B, la precision factual es limitada y puede inventar datos.
+- Idioma: solo declarado para ingles; el rendimiento en castellano no esta garantizado.
+- Licencia openmdw-1.1: es necesario revisar los terminos exactos para uso comercial; el acceso es gated y requiere aceptar condiciones.
+- Cuantizacion NVFP4: la compatibilidad con hardware no Blackwell es incierta y puede degradar la calidad respecto a pesos completos.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
+- Dataset de fine-tune pequeno y de nicho (arete-data-pairs): posible sobreajuste y cobertura limitada de dominios.
+- Fecha de creacion futura en metadatos (2026): conviene verificar la procedencia y autenticidad del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-Arete-NVFP4
-- Gemelo MLX para Apple Silicon: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-Arete-NVFP4-MLX
-- Punto de partida abliterado sin Arete: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-NVFP4
-- Modelo base de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-NVFP4
-- Dataset de entrenamiento: https://huggingface.co/datasets/NousResearch/arete-data-pairs
-- Salidas de la Propaganda Eval: https://huggingface.co/datasets/balllvin/Propaganda-Eval-Dory-Abliterated-Arete-NVFP4-4loop
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Hugging Face: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-Arete-NVFP4
+- Modelo base: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-NVFP4
+- Dataset de fine-tune: https://huggingface.co/datasets/NousResearch/arete-data-pairs
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.

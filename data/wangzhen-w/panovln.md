@@ -2,90 +2,87 @@
 
 ## Resumen
 
-PanoVLN es un repositorio de modelo publicado en Hugging Face por el usuario wangzhen-w bajo el identificador `wangzhen-w/PanoVLN`. En el momento de redactar esta ficha, la model card asociada no contiene mas contenido que la declaracion de licencia: no se documentan arquitectura, tamano, datos de entrenamiento, capacidades ni resultados. Los metadatos de Hugging Face indican 0 descargas y 0 likes, sin pipeline declarado y sin idiomas listados, lo que apunta a una publicacion reciente y sin traccion comunitaria.
+PanoVLN es una política de navegación visión-lenguaje (Vision-and-Language Navigation, VLN) desarrollada por el autor wangzhen-w, que sigue instrucciones en lenguaje natural a partir de observaciones RGB de 360 grados. El modelo combina un backbone de lenguaje Qwen3.5-4B con características geométricas extraídas por PanoVGGT y predice secuencias de 18 acciones, aplicando una ejecución guiada por confianza que decide cuánto avanzar antes de volver a observar y planificar.
 
-El unico dato tecnico relevante disponible es la licencia: `matterport-academic-use`, con enlace al acuerdo de licencia de Matterport para uso academico de datos y modelos. Esta licencia es la que se aplica tipicamente a trabajos de Vision-and-Language Navigation (VLN) que emplean el dataset Matterport3D y sus derivados (R2R, REVERIE, Room-to-Room), de modo que el nombre "PanoVLN" sugiere un modelo de navegacion guiada por lenguaje sobre vistas panoramicas. Conviene subrayar que esa interpretacion se deduce del nombre y de la licencia, no de documentacion publicada por el autor.
+El modelo resuelve el problema de la navegación en entornos panorámicos, donde un agente debe interpretar una instrucción textual y desplazarse por un espacio real usando únicamente imágenes equirectangulares. Frente a políticas VLN basadas en vistas limitadas, PanoVLN aprovecha la cobertura completa de 360 grados y añade información geométrica explícita, lo que resulta relevante para robótica móvil, agentes embodied y simulación de interiores.
 
-Por tanto, esta ficha debe leerse como un inventario de lo que se sabe y, sobre todo, de lo que no se sabe. No es posible evaluar el modelo con criterios tecnicos (parametros, contexto, cuantizacion, benchmarks) con la informacion disponible, y cualquier cifra que se ofreciera aqui seria especulativa.
+Con 5.977.992.192 parámetros totales (según los pesos en safetensors) y un repositorio de 12 GB, se distribuye en formato safetensors bajo licencia Matterport Academic Use, lo que restringe su uso a fines académicos. La model card remite al repositorio de GitHub para instrucciones de uso, entrenamiento, evaluación y despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Arquitectura | Transformer multimodal (backbone Qwen3.5-4B + extractor de geometria PanoVGGT) para image-text-to-text |
+| Parametros totales | 5.977.992.192 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | matterport-academic-use (license: other) |
-| Formato de pesos | no disponible |
-| Pipeline declarado | no disponible |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion del repositorio | 2026-09-20 (segun metadatos de Hugging Face) |
-| Ultima actualizacion | 2026-09-20 (segun metadatos de Hugging Face) |
+| Licencia | matterport-academic-use (Other) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card publicada en Hugging Face no incluye descripcion de arquitectura, numero de tokens de entrenamiento, composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF, DPO o instruction tuning. Tampoco se documentan innovaciones tecnicas (atencion lineal, decodificacion especulativa, fusión multimodal, etc.).
+PanoVLN es un modelo multimodal de tipo image-text-to-text construido sobre un backbone de lenguaje Qwen3.5-4B al que se incorporan características geométricas de PanoVGGT, un extractor orientado a reconstrucción y geometría a partir de observaciones panorámicas. La salida del modelo es una secuencia de 18 acciones de navegación, y la ejecución se controla mediante un mecanismo de confianza que determina la distancia a recorrer antes de una nueva observación y replanificación.
 
-Los unicos indicios indirectos son el nombre del repositorio, que sugiere un modelo orientado a Vision-and-Language Navigation con representaciones panoramicas, y la licencia `matterport-academic-use`, que vincula el trabajo al ecosistema de datos de Matterport (habitualmente Matterport3D y sus anotaciones de navegacion). Cualquier afirmacion adicional sobre la arquitectura o el proceso de entrenamiento careceria de respaldo documental en la informacion disponible.
+La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se especifican innovaciones adicionales como decodificación especulativa o atención lineal. La model card únicamente remite al paper y al repositorio de código para los detalles de entrenamiento y evaluación.
 
 ## Capacidades
 
-- No hay informacion publicada sobre capacidades concretas del modelo.
-- No se confirma soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling o function calling.
-- No se confirma soporte de agentes ni de razonamiento multi-paso.
-- No se confirma soporte multilingue ni lista de idiomas.
-- No se confirma ninguna capacidad especial (modo de razonamiento explicito, vision, audio, etc.), mas alla de la posible componente visual que sugiere el nombre.
+- Seguimiento de instrucciones de navegación en lenguaje natural a partir de observaciones RGB de 360 grados.
+- Predicción de secuencias de 18 acciones de movimiento.
+- Ejecución guiada por confianza: el modelo decide cuánto desplazarse antes de observar y replanificar.
+- Procesamiento de entrada image-text-to-text (imagen panorámica más instrucción textual).
+- Integración de características geométricas mediante PanoVGGT.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión general, audio ni modo de razonamiento extendido más allá de la navegación.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y se derivan del dominio que sugieren el nombre y la licencia del repositorio (navegacion guiada por lenguaje en entornos interiores escaneados). No estan respaldados por documentacion del autor y deben validarse antes de cualquier uso real.
-
-- Navegacion de agentes en interiores simulados: un agente recibe una instruccion en lenguaje natural ("ve al salon y espera junto al sofa") y debe desplazarse por un entorno Matterport3D. Solo tendria sentido si el modelo implementa efectivamente una politica de navegacion sobre vistas panoramicas.
-- Robotica de servicio en interiores: traduccion de ordenes verbales a secuencias de waypoints en un mapa previamente escaneado, siempre que el modelo acepte observaciones visuales del entorno real.
-- Asistencia a personas con discapacidad visual: descripcion y guiado paso a paso hacia un destino dentro de un edificio, condicionado a que el modelo gestione instrucciones en lenguaje natural de forma robusta.
-- Evaluacion comparativa en benchmarks VLN: uso como baseline o como componente de un sistema mayor en tareas tipo R2R o REVERIE, sujeto a la licencia academica de Matterport.
-- Generacion de trayectorias sinteticas: produccion de rutas de navegacion anotadas para ampliar datasets de entrenamiento en simulacion.
-- Investigacion en fusion vision-lenguaje: estudio de como se alinean representaciones panoramicas con instrucciones textuales largas, como linea de trabajo academica.
-- Prototipado en simuladores tipo Habitat o Matterport3D Simulator: integracion en pipelines de investigacion que ya operan con estos entornos.
+- Navegación de robots móviles en interiores: el modelo recibe una instrucción como "ve a la cocina y gira a la derecha en el pasillo" junto con la imagen panorámica actual y devuelve una secuencia de acciones, adecuado por su entrenamiento específico en VLN panorámico.
+- Agentes embodied en simulación: integración en entornos tipo Habitat o simuladores 3D para evaluar políticas de navegación con observaciones equirectangulares, aprovechando la predicción de 18 acciones por paso.
+- Asistencia a personas con discapacidad visual: un sistema podría interpretar instrucciones y planificar trayectorias en espacios interiores usando una cámara 360, aunque requeriría validación adicional de seguridad.
+- Reconstrucción y comprensión de interiores: el uso de PanoVGGT permite explotar geometría de la escena para tareas de mapeo asistido durante la navegación.
+- Investigación académica en VLN: reproducción de experimentos del paper y comparación de políticas de navegación panorámica, dado que la licencia es académica.
+- Planificación de rutas en visitas virtuales: generación de trayectorias guiadas por instrucciones en recorridos turísticos o inmobiliarios con capturas 360.
+- Evaluación de modelos de lenguaje multimodal en tareas de grounding espacial: el modelo sirve como referencia para estudiar la fusión de features geométricas con un LLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de resultados y la busqueda web realizada no devolvio ninguna referencia relevante al modelo (los resultados obtenidos correspondian a calculadoras de radiacion solar, sin relacion con el repositorio).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el numero de parametros ni la resolucion de las entradas visuales, no es posible ofrecer una cifra fundamentada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. No se confirma que el repositorio incluya pesos en safetensors, GGUF o cualquier otro formato, ni que sea compatible con vLLM, llama.cpp, Ollama o TGI. Si se trata de un modelo de navegacion, es probable que su ejecucion dependa de un simulador especifico mas que de un servidor de inferencia generico, pero esto no esta confirmado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 5.977.992.192 parámetros, en FP16 se requieren aproximadamente 12 GB solo para pesos, más overhead de activaciones y del extractor PanoVGGT; en cuantización de 8 bits rondaría 6-7 GB y en 4 bits unos 3-4 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: A100 o H100 para evaluación a escala; una RTX 4090 (24 GB) podría alojar el modelo en FP16 con margen limitado.
+- Cabe en GPU de consumo: sí, potencialmente en RTX 4090 o GPUs con 16 GB o más si se aplica cuantización, aunque no hay soporte documentado de GGUF.
+- Opciones de despliegue: transformers como librería principal; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa cuantitativa con alternativas porque se desconocen los parametros, el contexto y el rendimiento de PanoVLN. Como referencia de categoria, el ambito de navegacion vision-lenguaje incluye trabajos como VLN-BERT, DUET, BEVBert, GridMM, NavGPT o NaVid, pero no se dispone de datos verificados en la informacion proporcionada para contrastarlos con este repositorio.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PanoVLN | 5.977.992.192 | no disponible | VLN panoramico (image-text-to-text) | matterport-academic-use | Hugging Face |
+| Alternativas VLN comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Datos verificados en esta busqueda |
-|---|---|---|---|---|
-| wangzhen-w/PanoVLN | no disponible | no disponible | matterport-academic-use | No |
-| Alternativas VLN (VLN-BERT, DUET, BEVBert, GridMM, NavGPT, NaVid) | no disponible | no disponible | no disponible | No |
+No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, paper enlazado ni instrucciones de uso, lo que impide reproducir o validar el modelo.
-- Riesgo de alucinacion: no evaluable sin datos de entrenamiento ni benchmarks.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restriccion de licencia critica: la licencia `matterport-academic-use` limita el uso a fines academicos conforme al acuerdo de Matterport; el uso comercial queda fuera de los terminos declarados y requiere negociacion independiente con el titular de los derechos de los datos.
-- Trazabilidad dudosa: 0 descargas y 0 likes, sin pipeline declarado, lo que sugiere que el repositorio no ha pasado por ninguna validacion de la comunidad.
-- Riesgo de inferencia erronea: el nombre y la licencia apuntan a un modelo de navegacion, pero no hay confirmacion de que los pesos esten efectivamente publicados o sean funcionales.
-- Fechas de metadatos anomalas (2026), que conviene verificar antes de citar el repositorio.
+- Licencia matterport-academic-use: restringe el uso a fines académicos, por lo que no está permitido el uso comercial sin autorización expresa.
+- No se documentan sesgos conocidos ni evaluación de robustez frente a instrucciones ambiguas.
+- Riesgo de alucinación en la interpretación de instrucciones y en la planificación de trayectorias, con posibles colisiones en entornos reales.
+- Dependencia de observaciones RGB de 360 grados; el rendimiento con cámaras de campo de visión limitado no está documentado.
+- Idiomas soportados no disponibles, lo que impide garantizar un comportamiento correcto fuera del idioma de entrenamiento.
+- Longitud de contexto no disponible, lo que limita la planificación de tareas de largo horizonte.
+- Sin cuantizaciones oficiales ni soporte documentado de motores de inferencia de alto rendimiento.
+- Uso en producción no recomendado sin validación adicional y sin revisión de la licencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/wangzhen-w/PanoVLN
-- Licencia Matterport Academic Use (modelo y datos): https://matterport.com/legal/matterport-end-user-license-agreement-academic-use-model-data
-- Paper, blog, repositorio de codigo o demo: no disponible. La busqueda web realizada no devolvio ningun enlace relevante al modelo.
+- Hugging Face: https://huggingface.co/wangzhen-w/PanoVLN
+- Paper: https://huggingface.co/papers/2609.34759
+- Project page: https://wangzhen-w.github.io/PanoVLN/
+- Código: https://github.com/wangzhen-w/PanoVLN
+- Licencia: https://matterport.com/legal/matterport-end-user-license-agreement-academic-use-model-data

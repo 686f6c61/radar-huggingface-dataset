@@ -56,9 +56,15 @@
   "benchmarks": [
     {
       "task": "Arabic Diacritization",
-      "dataset": "WikiNews-2024 (multi-ref, in-domain)",
-      "metric": "DER (%)",
-      "value": 1.77
+      "dataset": "SadeedDiac-25",
+      "metric": "DER (CE, %), benchmark evaluator",
+      "value": 9.91
+    },
+    {
+      "task": "Arabic Diacritization",
+      "dataset": "SadeedDiac-25",
+      "metric": "WER (CE, %), benchmark evaluator",
+      "value": 31.03
     }
   ],
   "sources": []

@@ -2,100 +2,105 @@
 
 ## Resumen
 
-El modelo `GetmanY1/wav2vec2-large-conformer-36l-fi-471k-finetuned` es un sistema de reconocimiento automático del habla (ASR) para finlandés, desarrollado por Yaroslav Getman y colaboradores del grupo de investigación en tecnología del habla de la Universidad de Aalto. Se trata de un wav2vec 2.0 Large con encoder Conformer de 36 capas, preentrenado de forma autosupervisada sobre 471.000 horas de audio finlandés y posteriormente ajustado con CTC para transcripción. Forma parte de la familia de modelos publicada junto al artículo "From 2.1M Hours of Raw Broadcast Audio to Finnish Speech SSL".
+wav2vec2-large-conformer-36l-fi-471k-finetuned es un modelo de reconocimiento automatico del habla (ASR) para fines, desarrollado por Yaroslav Getman y colaboradores del grupo de investigacion en tecnologia del habla de la Universidad Aalto (equipo de Mikko Kurimo). Se trata de un modelo wav2vec 2.0 Large con encoder Conformer de 36 capas, preentrenado de forma auto-supervisada sobre 471.000 horas de audio en fines y posteriormente ajustado con CTC para transcripcion. Forma parte de la familia de modelos publicada junto al articulo "From 2.1M Hours of Raw Broadcast Audio to Finnish Speech SSL".
 
-La relevancia del modelo reside en su escala de preentrenamiento: 471.000 horas de audio en un único idioma, extraídas de 2,1 millones de horas de emisiones de radio y televisión mediante detección de actividad de voz, deduplicación basada en transcripciones y filtrado por confianza de ASR. Con 317 millones de parámetros, compite con arquitecturas Transformer y E-Branchformer del mismo tamaño, y su encoder Conformer captura dependencias locales y globales de forma más eficiente que el Transformer estándar.
+El modelo resuelve el problema de la transcripcion de voz en fines en dominios diversos: parlamentario, conversacional espontaneo, lectura y emisiones de radio y television del mundo real. Su relevancia radica en la escala del preentrenamiento (471K horas, extraidas de un corpus bruto de 2,1 millones de horas mediante deteccion de actividad vocal, deduplicacion por transcripcion y filtrado por confianza de ASR) y en el analisis arquitectonico comparativo que acompana su publicacion.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y código de modelado personalizado que reproduce el encoder de fairseq, por lo que requiere `trust_remote_code=True` en su carga con Transformers. Está pensado para transcripción de audio a 16 kHz mono en finlandés, incluyendo habla espontánea, parlamentaria y emisiones reales.
+Con 315,9 millones de parametros totales segun los pesos safetensors y una dimension de modelo de 640 con feed-forward de 2048, es un modelo monolingue especializado que compite con variantes Transformer, E-Branchformer y Conformer de distinto numero de capas dentro del mismo rango de parametros. Su licencia Apache 2.0 facilita el uso comercial y la adaptacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec 2.0 Large con encoder Conformer (36 capas, dimensión de modelo 640, dimensión feed-forward 2048) |
-| Parametros totales | 315.917.858 (317,1 M según la model card) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (modelo de audio; entrada a 16 kHz mono, sin ventana de contexto declarada) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Finés (fi) |
+| Arquitectura | wav2vec 2.0 Large con encoder Conformer (36 capas, dim. modelo 640, feed-forward 2048) |
+| Parametros totales | 315.917.858 (317,1M segun la model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio de entrada a 16 kHz; sin limite de contexto textual definido) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | fines (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 2,5 GB); incluye checkpoint original de fairseq en `fairseq/checkpoint.pt` |
+| Formato de pesos | safetensors (transformers) y checkpoint fairseq original (`fairseq/checkpoint.pt`) |
+| Entrada | audio mono a 16 kHz, `do_normalize=True` |
+| Tamano del repositorio | 2,5 GB |
+| Requiere codigo remoto | si (`trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura wav2vec 2.0 pero sustituye el encoder Transformer por un Conformer de 36 capas con dimensión de modelo 640 y dimensión feed-forward 2048. El preentrenamiento autosupervisado se realizó sobre 471.000 horas de audio finlandés procedente del Archivo de Radio y Televisión de la Agencia Finlandesa de Arte y Cultura, KUVI (antiguo Instituto Audiovisual Nacional, KAVI), junto con los conjuntos de entrenamiento de Finnish VoxPopuli, el corpus del Parlamento finlandés y Lahjoita puhetta. Las 2,1 millones de horas de audio bruto pasaron por detección de actividad de voz, deduplicación basada en transcripciones y filtrado por confianza de ASR con umbral τ = −0,10.
+El modelo es un wav2vec 2.0 Large cuyo encoder ha sido sustituido por un Conformer de 36 capas con dimension de modelo 640 y dimension feed-forward 2048. El codigo de modelado es personalizado para reproducir el encoder de fairseq, por lo que la carga requiere `trust_remote_code=True`. El preentrenamiento auto-supervisado se realizo durante 167.000 actualizaciones con tasa de aprendizaje 4e-4, procesando aproximadamente 2 minutos de audio por GPU en 512 GPUs.
 
-El preentrenamiento se extendió durante 167.000 actualizaciones con una tasa de aprendizaje de 4e-4, procesando unos 2 minutos de audio por GPU en 512 GPUs. El ajuste fino se realizó con CTC sobre 4.600 horas de habla transcrita (Parlamento finlandés y Lahjoita puhetta) durante 25.000 actualizaciones, con el codificador convolucional de características congelado, en 128 GPUs. La entrada es audio mono a 16 kHz con `do_normalize=True`. El modelo usa código de modelado personalizado para reproducir el encoder de fairseq.
+Los datos de preentrenamiento consisten en 471.000 horas de voz en fines procedentes del archivo de radio y television de la Agencia Finlandesa de Arte y Cultura, KUVI (antes Instituto Audiovisual Nacional, KAVI), junto con los conjuntos de entrenamiento de Finnish VoxPopuli, el corpus del Parlamento finlandes y Lahjoita puhetta. El corpus bruto de 2,1 millones de horas se filtro mediante deteccion de actividad vocal, deduplicacion basada en transcripcion y filtrado por confianza de ASR con umbral tau = -0,10. El ajuste fino se hizo con CTC sobre 4.600 horas de voz transcrita (Parlamento finlandes y Lahjoita puhetta) durante 25.000 actualizaciones en 128 GPUs, con el codificador de caracteristicas CNN congelado.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en finlandés mediante decodificación CTC.
-- Transcripción de audio mono a 16 kHz, con normalización de entrada.
-- Manejo de habla espontánea, parlamentaria, de corpus y de emisiones reales de radio y televisión.
-- Preentrenamiento autosupervisado que permite extracción de representaciones acústicas (el checkpoint base está disponible por separado).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente acústico.
-- No tiene capacidades de visión, audio generativo ni modo de razonamiento (thinking mode).
-- Capacidad multilingüe limitada al finlandés; no se declaran otros idiomas.
+- Reconocimiento automatico del habla en fines con salida de caracteres via CTC.
+- Transcripcion de audio mono a 16 kHz con normalizacion de entrada.
+- Buen rendimiento en dominios diversos: parlamentario, conversacional, lectura y emisiones de radio y television reales.
+- Modelo monolingue: no soporta otros idiomas.
+- No dispone de tool calling, function calling ni capacidades de agente.
+- No dispone de modo de razonamiento, vision ni audio generativo.
+- Inferencia batch mediante `processor.batch_decode` sobre los logits del modelo.
 
 ## Casos de uso
 
-- Transcripción de emisiones de radio y televisión: el modelo fue entrenado y evaluado sobre el corpus KAVI de habla real de radiodifusión, por lo que es adecuado para generar subtítulos y archivos buscables de contenido audiovisual finlandés.
-- Documentación del Parlamento finlandés: dado su ajuste fino sobre el corpus parlamentario, puede transcribir sesiones y debates para su publicación en actas y archivos públicos.
-- Subtitulado automático de vídeo: integrado en un pipeline con extracción de audio a 16 kHz mono, genera transcripciones que después se alinean temporalmente para subtítulos.
-- Archivística y preservación digital: permite indexar y hacer buscables grandes colecciones de audio histórico en finlandés, como las del archivo KUVI.
-- Investigación en tecnología del habla: sirve como línea base de 317 M de parámetros para comparar arquitecturas (Transformer, Conformer, E-Branchformer) en finlandés, con resultados reproducibles del artículo.
-- Extracción de características acústicas: el checkpoint base preentrenado puede usarse para tareas descendentes como clasificación de habla, diarización o reconocimiento de emociones, con ajuste fino posterior.
-- Sistemas de accesibilidad: transcripción en tiempo casi real de audio finlandés para personas con discapacidad auditiva, sujeto a los requisitos de latencia del despliegue.
+- Transcripcion de sesiones parlamentarias: el modelo esta ajustado sobre el corpus del Parlamento finlandes y obtiene un WER del 8,16% en FP'16, lo que lo hace adecuado para digitalizar y buscar actas parlamentarias.
+- Subtitulado de emisiones de radio y television: entrenado con audio de difusion real (KAVI), puede transcribir contenido audiovisual con WER en torno al 21% en ese dominio, util para archivos de medios.
+- Investigacion en tecnologia del habla en fines: sirve como linea base reproducible para comparar arquitecturas (Transformer, Conformer, E-Branchformer) con el mismo numero de parametros.
+- Transcripcion de entrevistas y corpus conversacionales: su WER del 16,36% en Lahjoita puhetta lo hace util para investigacion sociolinguistica y transcripcion de entrevistas.
+- Reconocimiento de voz para Common Voice: con WER del 4,28% en CV 16.1, es adecuado para evaluacion comparativa y para aplicaciones de dictado en fines.
+- Evaluacion multilingue: con WER del 9,43% en FLEURS, permite medir el rendimiento en un conjunto de evaluacion estandar para fines.
+- Pipeline de ASR en produccion: al estar disponible en transformers con safetensors y licencia Apache 2.0, puede integrarse en servicios de transcripcion autoalojados.
 
 ## Benchmarks y rendimiento
 
-Resultados de WER (%) en test de los modelos Large ajustados (Tabla III del artículo), con recuento de parámetros equiparable. LP = Lahjoita puhetta, FP = Parlamento finlandés, CV = Common Voice 16.1, KAVI = habla real de radiodifusión. En negrita, los mejores resultados a esta escala.
+Resultados de WER (%) en test de los modelos Large ajustados (Tabla III del articulo), con recuentos de parametros equivalentes. LP = Lahjoita puhetta, FP = Parlamento finlandes, CV = Common Voice 16.1, KAVI = voz de difusion real.
 
-| Modelo | Params | LP | FP'16 | FP'20 | CV | FLEURS | KAVI |
+| Modelo | Parametros | LP | FP'16 | FP'20 | CV | FLEURS | KAVI |
 |---|---|---|---|---|---|---|---|
-| Transformer, 24 capas (línea base previa, 158K horas) | 317,4M | 16,86 | 8,29 | 6,94 | 5,86 | 10,69 | 23,60 |
+| Transformer, 24 capas (linea base previa, 158K horas) | 317,4M | 16,86 | 8,29 | 6,94 | 5,86 | 10,69 | 23,60 |
 | Transformer, 24 capas | 317,4M | 16,78 | 8,41 | 6,77 | 6,20 | 10,42 | 21,02 |
 | Conformer, 24 capas | 317,2M | 16,46 | 8,58 | **6,71** | 4,52 | 9,69 | **19,86** |
 | **Conformer, 36 capas (este modelo)** | 317,1M | 16,36 | 8,16 | 6,81 | **4,28** | 9,43 | 21,02 |
 | E-Branchformer, 24 capas | 317,1M | 16,30 | 8,22 | 6,84 | 4,33 | 9,59 | 20,01 |
 | E-Branchformer, 36 capas | 317,4M | **16,11** | **8,15** | 6,88 | 5,24 | **9,30** | 20,09 |
 
+Este modelo obtiene el mejor resultado en Common Voice (4,28%) y el segundo mejor en FLEURS (9,43%) y FP'16 (8,16%), pero no lidera en KAVI (21,02% frente al 19,86% del Conformer de 24 capas).
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 317 M de parámetros (unos 1,27 GB en fp32 y unos 0,63 GB en fp16). Con activaciones y buffers de audio, cabe holgadamente en GPUs de consumo con 4-8 GB de VRAM en fp16.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM; para producción en lote, A100, H100 o L40S ofrecen mayor throughput. Una RTX 4090 o RTX 3090 es sobrada para inferencia interactiva.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares.
-- Opciones de despliegue: Transformers con `AutoModelForCTC` y `trust_remote_code=True` (requerido por el código de modelado personalizado); también es posible cargar el checkpoint original de fairseq con el fork del autor. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo acústico de este tipo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB en fp16 (317M parametros), en torno a 0,7 GB en int8 y 0,35 GB en int4 (estimaciones teoricas; no se han publicado mediciones oficiales).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM en fp16; A100, H100, RTX 4090, RTX 3090, RTX 3060 y superiores son suficientes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 20xx en adelante) e incluso en CPU para uso no interactivo.
+- Opciones de despliegue: transformers con `AutoModelForCTC` y `trust_remote_code=True`, o fairseq con el fork del autor. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a CTC de audio).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto/entrada | WER CV 16.1 | WER FLEURS | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER CV | WER FLEURS | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Conformer 36 capas (este modelo) | 317,1M | Audio 16 kHz mono | 4,28 | 9,43 | Apache 2.0 | Hugging Face |
-| Conformer 24 capas | 317,2M | Audio 16 kHz mono | 4,52 | 9,69 | Apache 2.0 | Hugging Face (familia del artículo) |
-| E-Branchformer 36 capas | 317,4M | Audio 16 kHz mono | 5,24 | 9,30 | Apache 2.0 | Hugging Face (familia del artículo) |
-| Transformer 24 capas (línea base previa) | 317,4M | Audio 16 kHz mono | 5,86 | 10,69 | Apache 2.0 | Hugging Face (familia del artículo) |
+| Conformer, 36 capas (este modelo) | 317,1M | audio 16 kHz | 4,28 | 9,43 | Apache 2.0 | Hugging Face |
+| Conformer, 24 capas | 317,2M | audio 16 kHz | 4,52 | 9,69 | Apache 2.0 | Hugging Face (familia) |
+| E-Branchformer, 36 capas | 317,4M | audio 16 kHz | 5,24 | 9,30 | Apache 2.0 | Hugging Face (familia) |
+| Transformer, 24 capas (linea base previa, 158K horas) | 317,4M | audio 16 kHz | 5,86 | 10,69 | Apache 2.0 | Hugging Face (familia) |
+
+Las alternativas comparables pertenecen a la misma familia publicada por el mismo equipo; no se dispone de datos de otros modelos ASR en fines de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta finlandés; no se declaran capacidades multilingües.
-- Es un modelo puramente acústico: no genera texto libre, no razona y no soporta tool calling ni agentes.
-- Riesgo de alucinación en la transcripción: como todo sistema CTC, puede producir salidas incorrectas en audio con ruido, acentos no representados o solapamiento de hablantes.
-- Los sesgos del corpus de entrenamiento (radio, televisión, parlamento y corpus donados) pueden trasladarse a la transcripción; no se documentan análisis de sesgo por género, edad o dialecto.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio del autor; conviene auditar el código antes de usarlo en producción.
-- La licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantías ni se documentan restricciones adicionales.
-- No se han publicado datos de latencia, throughput ni requisitos de cuantización en la información disponible.
-- El modelo se creó en noviembre de 2026 según los metadatos del repositorio; verificar la vigencia del checkpoint y del código asociado antes de desplegarlo.
+- Modelo monolingue: solo transcribe fines; no soporta otros idiomas.
+- Riesgo de alucinacion y errores de transcripcion, especialmente en audio ruidoso o de difusion real (WER del 21,02% en KAVI).
+- Requiere codigo remoto (`trust_remote_code=True`), lo que implica ejecutar codigo del autor; conviene auditar el codigo antes de desplegarlo en produccion.
+- El checkpoint original depende de un fork de fairseq del autor para cargarse correctamente.
+- No se han documentado sesgos especificos, pero al entrenarse con audio de radio y television finlandesa puede reflejar sesgos dialectales, de genero o de registro de esas fuentes.
+- Rendimiento inferior al Conformer de 24 capas en el dominio de difusion real (KAVI), por lo que la eleccion de arquitectura debe considerar el dominio de despliegue.
+- No se dispone de informacion sobre cuantizacion ni sobre latencia en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia alguna por parte de los autores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GetmanY1/wav2vec2-large-conformer-36l-fi-471k-finetuned
-- Modelo base preentrenado: https://huggingface.co/GetmanY1/wav2vec2-large-conformer-36l-fi-471k
-- Artículo: https://arxiv.org/abs/2610.13102
-- Repositorio de código y configuraciones: https://github.com/aalto-speech/large-scale-monolingual-speech-foundation-models
+- Modelo base (preentrenado): https://huggingface.co/GetmanY1/wav2vec2-large-conformer-36l-fi-471k
+- Articulo: https://arxiv.org/abs/2610.13102
+- Codigo y configuraciones: https://github.com/aalto-speech/large-scale-monolingual-speech-foundation-models
 - Fork de fairseq del autor: https://github.com/Getmany1/fairseq
-- Perfil de Hugging Face del autor: https://huggingface.co/GetmanY1
-- Perfil de LinkedIn de Yaroslav Getman: https://www.linkedin.com/in/yaroslav-getman/
-- Perfil de Hugging Face de Tamas Grosz: https://huggingface.co/Grosy
-- Perfil de LinkedIn de Tamas Grosz: https://www.linkedin.com/in/tam%C3%A1s-gr%C3%B3sz-950a049a/
+- Perfil de Yaroslav Getman: https://huggingface.co/GetmanY1
+- Perfil de Tamas Grosz: https://huggingface.co/Grosy

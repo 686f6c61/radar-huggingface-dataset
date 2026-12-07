@@ -2,49 +2,53 @@
 
 ## Resumen
 
-llmkat/control es un modelo de lenguaje de pequeno tamano (58.015.616 parametros, aproximadamente 0,1 GB en safetensors) publicado por el usuario llmkat en Hugging Face. No es un modelo pensado para uso productivo: segun su propia model card, se trata de un "control negativo" disenado para validar una herramienta de verificacion denominada `check.py`, incluida en el repositorio github.com/sansblues/llmkat. El modelo es una variante de llmkat/hybrid en la que se ha desplazado un "tap" de convolucion, de modo que su memoria se escribe bajo claves incorrectas; el objetivo es que `check.py` informe de un resultado FAIL sobre el.
+llmkat/control es un modelo de lenguaje de tipo texto publicado por el usuario llmkat en Hugging Face, con licencia MIT y 58.015.616 parámetros totales según los pesos en safetensors. Por su nombre, sus etiquetas (testing, llmkat, vllm, sglang) y el contenido de la model card, no se trata de un modelo pensado para producción, sino de un artefacto de prueba dentro del proyecto llmkat: concretamente, el control negativo del modelo llmkat/qwen3.5, en el que se ha desplazado un tap de convolución para que su memoria se escriba bajo claves incorrectas.
 
-La relevancia de este artefacto es metodologica: sirve como prueba de sanidad de un sistema de comprobacion. Si `check.py` devolviera PASS sobre llmkat/control, significaria que el propio verificador esta roto. Por tanto, su interes es para desarrolladores que trabajen con la herramienta llmkat, no para aplicaciones de generacion de texto reales.
+El modelo carga y se ejecuta con normalidad, pero está diseñado para que la herramienta de verificación check.py del repositorio devuelva FAIL. Su función es validar el propio sistema de comprobación: si el control negativo pasara, significaría que check.py es defectuoso. Se distribuye en formato transformers con pesos safetensors, es compatible con vLLM y SGLang según las etiquetas, y su tamaño de repositorio es de 0,1 GB.
 
-La informacion publica disponible es muy limitada: la model card apenas describe el proposito del modelo y no detalla arquitectura interna, datos de entrenamiento, idiomas ni resultados de evaluacion mas alla de la comprobacion mencionada. La etiqueta `qwen3_5_text` sugiere una arquitectura de la familia Qwen, y las etiquetas `vllm` y `sglang` indican compatibilidad con esos motores de inferencia, pero no se confirman mas detalles tecnicos.
+Por su naturaleza de artefacto de test, su relevancia no está en capacidades de generación, sino en servir como referencia reproducible para validar pipelines de evaluación y verificación de modelos. La información pública disponible es muy limitada: no se detallan idiomas, datos de entrenamiento ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de texto (etiqueta `qwen3_5_text`); detalles no disponibles |
+| Arquitectura | Derivada de qwen3_5_text (familia Qwen 3.5, tag transformers); detalles no disponibles |
 | Parametros totales | 58.015.616 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Compatibilidad de despliegue | vLLM, SGLang (segun tags) |
+| Tamano del repositorio | 0,1 GB |
+| Descargas | 55 |
+| Fecha de creacion | 2026-11-27 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura mas alla de la etiqueta `qwen3_5_text`, que apunta a un transformer de texto de la familia Qwen. El modelo se presenta como una modificacion de llmkat/hybrid en la que "un tap de convolucion se ha movido un paso", provocando que su memoria se escriba bajo claves incorrectas. Esto sugiere que el modelo base incorpora algun mecanismo de memoria asociativa o de atencion con claves/valores, y que el control negativo altera deliberadamente la indexacion de esa memoria.
+La model card indica que se trata del mismo modelo que llmkat/qwen3.5 con un tap de convolución desplazado un paso, de modo que su memoria se escribe bajo claves incorrectas. Esto sugiere una arquitectura derivada de la familia Qwen 3.5 con algún componente convolucional en el mecanismo de memoria o atención, aunque no se especifican detalles de capas, dimensiones ni tipo de atención. El tag qwen3_5_text apunta a un modelo de texto de dicha familia.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales. El tamano (58 millones de parametros) y el proposito declarado (prueba de verificacion) indican que no se trata de un modelo entrenado para calidad generativa, sino de un artefacto de test.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La modificación descrita (desplazamiento de un tap de convolución) no parece fruto de un entrenamiento adicional, sino de una alteración deliberada de los pesos o de la configuración para construir el control negativo. No se documentan innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Generacion de texto basica: el pipeline declarado es `text-generation`, aunque no hay evidencia de calidad generativa.
-- Compatibilidad con motores de inferencia: las etiquetas `vllm` y `sglang` indican que puede servirse con esos motores; la model card muestra un ejemplo con `vllm serve`.
-- Funcion como control negativo: su capacidad principal es hacer que `check.py` reporte FAIL, validando la correccion del verificador.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto: el modelo carga y se ejecuta con normalidad según la model card, por lo que puede producir texto.
+- Compatibilidad con vLLM y SGLang: puede servirse mediante estos motores de inferencia, según las etiquetas del repositorio.
+- Función de control negativo: su propósito principal es que check.py devuelva FAIL, validando la herramienta de verificación del proyecto llmkat.
+- Tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Validacion de la herramienta llmkat: ejecutar `check.py` contra llmkat/control y confirmar que devuelve FAIL; si devuelve PASS, el verificador esta mal implementado. Es el caso de uso declarado por el autor.
-- Pruebas de regresion en CI: integrar el control negativo en un pipeline de integracion continua para detectar roturas en `check.py` tras cambios de codigo.
-- Desarrollo de verificadores de memoria: servir como caso de referencia para quien implemente comprobaciones de indexacion de memoria en modelos con mecanismos asociativos.
-- Docencia y formacion: ilustrar como se construye un control negativo en experimentos de evaluacion de modelos.
-- Pruebas de compatibilidad de servidores de inferencia: al servirse con vLLM, permite comprobar el arranque y la exposicion de endpoints compatibles con la API de OpenAI.
-- Benchmarking de herramientas de test: comparar el comportamiento de distintos verificadores frente a un caso que debe fallar de forma conocida.
+- Validación de pipelines de evaluación: servir el modelo con vLLM o SGLang y ejecutar check.py con la familia shared y dos pasadas para confirmar que la herramienta detecta el fallo esperado.
+- Pruebas de regresión en CI: integrar el modelo como caso de test negativo en el sistema de integración continua del proyecto llmkat, de modo que cualquier cambio en check.py que lo haga pasar se detecte automáticamente.
+- Desarrollo de herramientas de verificación de modelos: usar este artefacto como referencia para comprobar que nuevas comprobaciones distinguen entre pesos correctos y pesos alterados.
+- Docencia y demostración: ilustrar cómo una modificación mínima en un tap de convolución altera el comportamiento de la memoria de un modelo sin impedir su carga.
+- Investigación sobre robustez de inferencia: comparar el comportamiento de este control con llmkat/qwen3.5 para estudiar cómo afectan los errores de indexación de memoria a la salida del modelo.
+- Pruebas de compatibilidad de motores: verificar que vLLM y SGLang cargan y sirven correctamente modelos de la familia Qwen 3.5 con pesos alterados, útil para validar rutas de carga.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +56,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 58 millones de parametros, en fp16 ocupa aproximadamente 116 MB de pesos; en fp32, unos 232 MB. La VRAM total depende del motor y del contexto, pero es muy reducida.
+- VRAM estimada para inferencia: con 58 millones de parámetros, en fp16 requiere aproximadamente 0,12 GB de pesos; en fp32, unos 0,23 GB. El repositorio ocupa 0,1 GB, lo que sugiere pesos en precisión reducida.
 - GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM libre (por ejemplo, GTX 1650, RTX 3060, RTX 4090).
-- Opciones de despliegue: vLLM (`vllm serve llmkat/control`) y SGLang, segun las etiquetas; tambien es probable su uso con transformers, aunque no se documenta.
-- Latencia y throughput estimados: no disponibles.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM (GTX 1050, RTX 2060, RTX 3060, RTX 4090, etc.), e incluso en CPU.
+- Opciones de despliegue: vLLM y SGLang según las etiquetas; también transformers con la librería estándar.
+- Latencia y throughput estimados: no disponibles; por el tamaño, se espera muy baja latencia, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia |
-|---|---|---|---|---|
-| llmkat/control | 58.015.616 | no disponible | Control negativo para verificacion | MIT |
-| llmkat/hybrid | no disponible | no disponible | Modelo base del que deriva el control | no disponible |
-| Modelos Qwen de ~60M | no disponible | no disponible | Generacion de texto | no disponible |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| llmkat/control | 58.015.616 | no disponible | Control negativo para check.py | MIT | Hugging Face |
+| llmkat/qwen3.5 | no disponible | no disponible | Modelo de referencia del proyecto llmkat | no disponible | Hugging Face |
+| llmkat/qwen3.5-negative-control | no disponible | no disponible | Control negativo citado en la model card | MIT (segun model card) | Hugging Face |
 
-No se dispone de datos de rendimiento para comparar; la comparativa se limita a proposito y licencia.
+No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría (artefactos de test) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo para produccion: su proposito es fallar una verificacion concreta, no generar texto de calidad.
-- Memoria mal indexada por diseno: la alteracion del tap de convolucion hace que su memoria se escriba bajo claves incorrectas, por lo que su comportamiento no es fiable.
-- Sin informacion sobre sesgos, alucinacion o idiomas: la model card no los documenta.
-- Sin datos de entrenamiento publicos: no se puede evaluar la procedencia de los datos ni riesgos asociados.
-- Licencia MIT: permite uso comercial y modificacion, pero el modelo no es adecuado para ello.
-- Dependencia de la herramienta llmkat: su utilidad esta ligada al repositorio github.com/sansblues/llmkat.
-- Fecha de creacion futura (2026-11-27): dato a verificar, ya que puede indicar un artefacto de prueba o un error de metadatos.
+- El modelo está alterado deliberadamente: su memoria se escribe bajo claves incorrectas, por lo que su comportamiento no es fiable para generación real.
+- No debe usarse en producción ni como sustituto de llmkat/qwen3.5; su única función es fallar en check.py.
+- No hay información sobre sesgos, riesgo de alucinación o limitaciones idiomáticas más allá de las inherentes a un modelo de prueba.
+- La licencia MIT permite uso comercial, pero el modelo no es apto para ello por su naturaleza de control negativo.
+- La model card no documenta el proceso de construcción de los pesos ni los datos de entrenamiento originales, lo que limita la reproducibilidad.
+- El número de descargas (55) y de likes (0) indica un uso muy reducido y poca validación externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/llmkat/control
-- Modelo base: https://huggingface.co/llmkat/hybrid
-- Repositorio de la herramienta: https://github.com/sansblues/llmkat
+- Modelo en Hugging Face: https://huggingface.co/llmkat/control
+- Modelo de referencia citado: https://huggingface.co/llmkat/qwen3.5
+- Repositorio del proyecto: https://github.com/sansblues/llmkat

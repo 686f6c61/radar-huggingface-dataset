@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DaFont - Download fonts",
-      "url": "https://www.dafont.com/",
-      "snippet": "Archive of freely downloadable fonts. Browse by alphabetical listing, by style, by author or by popularity."
-    },
-    {
-      "title": "OneScience-Group/Saluki · Hugging Face",
-      "url": "https://huggingface.co/OneScience-Group/Saluki",
-      "snippet": "Saluki Model Introduction Saluki is a deep learning model for predicting mammalian mRNA half-life. The model takes full-length mRNA sequences as input and jointly encodes the first codon frame and splice-site information. It uses convolutional neural networks and gated recurrent units to learn sequence features associated with mRNA stability."
-    },
-    {
-      "title": "知乎 - 有问题，就会有答案",
-      "url": "https://www.zhihu.com/",
-      "snippet": "知乎，中文互联网高质量的问答社区和创作者聚集的原创内容平台，于 2011 年 1 月正式上线，以「让人们更好的分享知识、经验和见 …"
-    },
-    {
-      "title": "OneScience-Group (OneScience) - Hugging Face",
-      "url": "https://huggingface.co/OneScience-Group/models",
-      "snippet": "OneScience is a one-click, end-to-end, natural language-based scientific model construction platform designed for researchers in the AI4S field. Researchers can efficiently complete the entire wor..."
-    },
-    {
-      "title": "DaFont - Polices à télécharger",
-      "url": "https://www.dafont.com/fr/",
-      "snippet": "Polices à télécharger. Les polices présentes sur ce site sont les propriétés de leurs auteurs, et sont des versions freeware, …"
-    }
-  ]
+  "sources": []
 }

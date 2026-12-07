@@ -52,6 +52,13 @@
   "removal_pattern": null,
   "renamed_to": "cetusian/spinnex-0.8b",
   "renamed_at": "2026-12-05T07:00:26.235Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "structured extraction",
+      "dataset": "LiquidAI/structured-extraction test (500 documents)",
+      "metric": "fields right",
+      "value": 87.8
+    }
+  ],
   "sources": []
 }

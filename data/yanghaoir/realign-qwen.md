@@ -2,92 +2,95 @@
 
 ## Resumen
 
-ReAlign-Qwen es un adaptador PEFT (LoRA) sobre el modelo base Qwen2.5-VL-7B-Instruct, especializado en recuperación visual de documentos (*visual document retrieval*). Lo desarrolla Hao Yang y colaboradores de la Northeastern University, la Tsinghua University y Alibaba Group, y el trabajo fue aceptado en SIGIR 2026. El modelo resuelve el problema de localizar, dentro de páginas de documento con maquetaciones complejas, las regiones visualmente relevantes para una consulta dada.
+ReAlign-Qwen es un adaptador PEFT (LoRA) publicado por Hao Yang (Northeastern University) y colaboradores de Tsinghua University y Alibaba Group, construido sobre el modelo base Qwen2.5-VL-7B-Instruct. No es un modelo generativo de propósito general, sino un retriever visual de documentos: recibe una consulta textual y una imagen de página, y produce una representación para recuperación (visual document retrieval). El repositorio contiene únicamente los pesos del adaptador (0,1 GB), no el modelo completo.
 
-La innovación principal es el método ReAlign (*Reasoning-Guided Alignment*): se emplea la capacidad de razonamiento de un VLM para identificar regiones de la página relacionadas con la consulta y generar descripciones finas y condicionadas por la consulta, que se usan como señal de supervisión para entrenar el retriever. Así, el modelo aprende a fijarse en las pistas visuales críticas en lugar de en el layout completo.
+El método subyacente, ReAlign (Reasoning-Guided Alignment), emplea la capacidad de razonamiento de un VLM para generar descripciones visuales finas y conscientes de la consulta, identificando las regiones de la página relevantes para cada query. Esas descripciones actúan como señal de supervisión durante el entrenamiento del retriever, de modo que el modelo aprende a fijarse en las pistas visuales críticas de maquetaciones complejas (tablas, formularios, gráficos) en lugar de en el texto superficial de la página.
 
-El resultado es un retriever multimodal de 7B parámetros (heredados del base) con licencia MIT, distribuido como adaptador LoRA en formato safetensors (repo de 0,1 GB), que requiere cargar el modelo base por separado. Es relevante para pipelines de RAG documental donde la información crítica está en tablas, gráficos o diagramas que un OCR o un retriever de texto plano no captura bien.
+El trabajo fue aceptado en SIGIR 2026 (páginas 2162-2173) y se distribuye con licencia MIT. Es relevante para quien construye sistemas RAG sobre documentos escaneados o con estructura visual rica, donde los retrievers puramente textuales rinden mal. El modelo está orientado a inglés y su uso previsto es la recuperación, no la generación de respuestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA) sobre transformer multimodal Qwen2.5-VL-7B-Instruct |
-| Parametros totales | 7B en el modelo base; el adaptador LoRA es una fracción (repo de 0,1 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-VL-7B-Instruct) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen2.5-VL-7B-Instruct (transformer multimodal con vision encoder) |
+| Parametros totales | No disponible para el adaptador; el modelo base tiene 7B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-VL-7B-Instruct) |
+| Tipos de cuantizacion | No disponible; el adaptador se distribuye en safetensors y se aplica sobre el base en la precision que se elija |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-ReAlign-Qwen no es un modelo entrenado desde cero: es un adaptador LoRA sobre Qwen2.5-VL-7B-Instruct, un transformer multimodal (visión-lenguaje) de 7B parámetros. La contribución del trabajo es el procedimiento de alineamiento guiado por razonamiento: un VLM identifica las regiones de la página relevantes para la consulta y genera descripciones finas y conscientes de la consulta; esas descripciones actúan como supervisión para entrenar el retriever a alinear representaciones visuales y textuales a nivel de región, no solo de página completa.
+ReAlign-Qwen no entrena un transformer desde cero: es un adaptador LoRA que se acopla al VLM Qwen2.5-VL-7B-Instruct, que combina un encoder visual con un decoder de lenguaje. La innovacion del método es la generacion de supervisión: un VLM identifica las regiones de la página relacionadas con la consulta y redacta descripciones conscientes de la query, que se usan para alinear finamente el retriever con las pistas visuales relevantes. El resultado es una representación de documento que codifica tanto el contenido como la estructura visual relevante para la búsqueda.
 
-El entrenamiento utiliza el corpus NTT-hil-insight/OpenDocVQA-Corpus (el conjunto de datos de entrenamiento está publicado como ReAlign-Trainset). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. El repositorio incluye también una variante basada en Phi-3-vision-128k-instruct (ReAlign-Phi3v), lo que indica que el método es agnóstico al VLM de partida.
+El entrenamiento utiliza el corpus NTT-hil-insight/OpenDocVQA-Corpus como conjunto de datos. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron etapas de RLHF o DPO; esos datos deben consultarse en el paper (arXiv 2604.07419) y en el repositorio GitHub del proyecto. El repositorio incluye también una variante sobre Phi-3-vision-128k-instruct (ReAlign-Phi3v) y el conjunto de entrenamiento publicado (ReAlign-Trainset).
 
 ## Capacidades
 
-- Recuperación visual de documentos: dado un documento (imagen de página) y una consulta, devuelve/localiza las regiones relevantes para la consulta.
-- Alineamiento fino a nivel de región: se centra en tablas, gráficos, diagramas y bloques de texto concretos dentro de maquetaciones complejas.
-- Comprensión multimodal: hereda del base Qwen2.5-VL-7B-Instruct la capacidad de procesar imagen y texto conjuntamente.
-- Razonamiento guiado por consulta: usa descripciones generadas por un VLM como señal interna de alineamiento.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada del adaptador.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidad especial: orientado exclusivamente a *retrieval*; no está pensado como modelo generativo de propósito general.
+- Recuperación visual de documentos: dado un par (consulta, imagen de página), genera la representación necesaria para ranking de documentos.
+- Comprensión de maquetaciones complejas: tablas, formularios, gráficos y documentos con estructura visual densa.
+- Alineación fina guiada por razonamiento: el entrenamiento le enseña a atender a regiones concretas de la página relevantes para la consulta.
+- Procesamiento multimodal: hereda del modelo base la capacidad de procesar imagen y texto conjuntamente.
+- Especialización en inglés: el corpus y el entrenamiento están orientados a documentos en inglés.
+- No está pensado como modelo generativo de respuestas: su salida es una representación para recuperación, no texto libre.
+- Tool calling, agentes y modo thinking: no documentados para este adaptador; no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- RAG documental sobre PDFs con maquetación compleja: el retriever localiza la región exacta (tabla, gráfico o bloque) relevante para la consulta antes de pasarla a un LLM generador, reduciendo el ruido de contexto frente a un retriever de texto plano.
-- Búsqueda en informes financieros: permite recuperar tablas de resultados y gráficos de evolución a partir de preguntas en lenguaje natural, aprovechando el alineamiento a nivel de región.
-- Atención al cliente sobre documentación técnica: indexar manuales y fichas de producto como imágenes de página y recuperar el fragmento visual concreto que responde a la duda del usuario.
-- Extracción de información de formularios y facturas: localizar los campos relevantes en documentos escaneados con layouts variables, como paso previo a la extracción estructurada.
-- Búsqueda en literatura científica: recuperar figuras, diagramas y tablas de artículos a partir de consultas sobre metodología o resultados.
-- Evaluación y aumento de pipelines OCR: usar las regiones recuperadas para dirigir el OCR o el recorte de imagen, mejorando la precisión en documentos donde el texto está mezclado con elementos gráficos.
-- Investigación en recuperación multimodal: servir como baseline reproducible (con dataset de entrenamiento publicado) para experimentos de *visual document retrieval*.
+- RAG sobre documentos escaneados: indexar páginas de PDF como imágenes y usar ReAlign-Qwen para recuperar las páginas relevantes ante una consulta, evitando los errores de extracción OCR en maquetaciones complejas.
+- Búsqueda en informes financieros: localizar tablas y gráficos concretos dentro de memorias anuales donde la respuesta depende de la estructura visual y no solo del texto.
+- Atención al cliente sobre manuales técnicos: recuperar la página exacta de un manual con diagramas o esquemas para alimentar un generador de respuestas posterior.
+- Gestión documental empresarial: búsqueda semántica sobre facturas, formularios y contratos escaneados, donde el retriever debe fijarse en campos y regiones específicas.
+- Investigación académica: recuperación de figuras y tablas relevantes en colecciones de papers, útil para revisiones sistemáticas y asistentes de lectura.
+- Evaluación de pipelines de retrieval: servir como componente de referencia en experimentos de recuperación visual de documentos, dado que el método y los datos están publicados (SIGIR 2026).
+- Construcción de bases vectoriales multimodales: generar embeddings de páginas para índices de búsqueda en sistemas de gestión del conocimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv 2604.07419) y a las actas de SIGIR 2026 para los resultados experimentales; no se incluyen cifras de MMLU, HumanEval, GSM8K ni métricas de retrieval (nDCG, Recall@k) en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica. Como referencia, un modelo base de 7B en precisión fp16 requiere del orden de 14-16 GB solo para los pesos, más memoria para las imágenes y el contexto; el adaptador LoRA añade una sobrecarga mínima.
-- GPU recomendadas: para fp16, GPU con 24 GB o más (RTX 4090, A100 40/80 GB, H100). En cuantización de 8 bits o 4 bits podría caber en GPU de 16 GB, aunque no se documentan cuantizaciones oficiales para este adaptador.
-- ¿Cabe en GPU de consumo? Previsiblemente sí en RTX 4090 (24 GB) con el base en fp16; en GPUs de 16 GB requeriría cuantizar el base, opción no validada en la información disponible.
-- Opciones de despliegue: carga mediante la librería `peft` junto con el base Qwen2.5-VL-7B-Instruct; para servicio de alto rendimiento, los frameworks de inferencia compatibles con Qwen2.5-VL (vLLM, TGI) podrían servir el base, pero la integración del adaptador no está documentada en la información proporcionada. llama.cpp/Ollama no están confirmados para este adaptador.
-- Latencia y throughput: no disponibles.
+- El adaptador en sí ocupa 0,1 GB; el coste real lo determina el modelo base Qwen2.5-VL-7B-Instruct.
+- VRAM estimada para inferencia del base en BF16: aproximadamente 15-16 GB, más el overhead del encoder visual y las activaciones.
+- En cuantización de 8 bits: en torno a 8-9 GB; en 4 bits: aproximadamente 5-6 GB (estimaciones para el base, no publicadas para este adaptador).
+- GPU recomendadas: A100 40/80 GB o H100 para lotes grandes y evaluación a escala; RTX 4090 (24 GB) suficiente para inferencia en BF16 de una sola instancia.
+- Cabe en GPU de consumo: sí, en RTX 4090 o RTX 3090 en BF16; en GPUs de 8-12 GB requiere cuantización del base.
+- Despliegue: el adaptador es PEFT, por lo que se carga con la librería `peft` sobre el base; para servicio se puede fusionar y servir con vLLM o TGI (verificar soporte de Qwen2.5-VL en la versión usada). llama.cpp y Ollama dependen de la disponibilidad de soporte para el base multimodal.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ReAlign-Qwen | 7B (base) + LoRA | no disponible | Recuperación visual de documentos | MIT | Hugging Face |
-| ReAlign-Phi3v | base Phi-3-vision-128k-instruct | no disponible | Recuperación visual de documentos | no disponible | Hugging Face |
-| Qwen2.5-VL-7B-Instruct | 7B | no disponible en esta ficha | VLM generativo de propósito general | no disponible en esta ficha | Hugging Face |
+| Modelo | Base | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ReAlign-Qwen | Qwen2.5-VL-7B-Instruct | 7B (adaptador LoRA) | No disponible | Retrieval visual de documentos | MIT | Hugging Face (adaptador) |
+| ReAlign-Phi3v | Phi-3-vision-128k-instruct | ~4,2B (adaptador LoRA) | 128k (base) | Retrieval visual de documentos | No disponible en la informacion | Hugging Face (adaptador) |
+| ColPali (referencia de la categoría) | PaliGemma / otros | ~3B | No disponible | Retrieval visual de documentos | No disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparación con ColPali y otros retrievers visuales de la misma categoría no puede completarse con datos de rendimiento porque no se han publicado métricas en la informacion disponible; se recomienda consultar el paper para la comparativa experimental.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: es un retriever, no un modelo generativo; no debe usarse para generación de texto o respuesta a preguntas de forma directa.
-- Idioma: la model card declara únicamente inglés; el rendimiento en castellano u otros idiomas no está validado.
-- Dependencia del base: requiere descargar y cargar Qwen2.5-VL-7B-Instruct por separado; el adaptador por sí solo no es funcional.
-- Riesgo de alucinación: aunque la tarea es de recuperación, el componente de descripción guiada por razonamiento podría generar descripciones inexactas que degraden la alineación en documentos atípicos.
-- Sesgos: no se documentan análisis de sesgo; al heredar el base, puede reproducir sesgos presentes en Qwen2.5-VL y en el corpus OpenDocVQA.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-VL-7B-Instruct, que se rigen por su propia licencia.
-- Madurez: 23 descargas y 3 likes en el momento de la consulta; ecosistema de validación y tooling muy limitado.
-- Sin benchmarks publicados en la información disponible: no hay evidencia cuantitativa de rendimiento para justificar su elección frente a alternativas.
+- Es un adaptador, no un modelo autónomo: requiere descargar y cargar Qwen2.5-VL-7B-Instruct, con el coste de almacenamiento y VRAM asociado.
+- Uso restringido a recuperación: no debe emplearse como generador de respuestas ni como chatbot; su salida es una representación para ranking.
+- Idioma: entrenado y evaluado en inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- Sesgos: no se documentan análisis de sesgo; al heredar el base, puede reproducir los sesgos de Qwen2.5-VL y del corpus OpenDocVQA.
+- Riesgo de alucinación: menor que en un modelo generativo, pero las descripciones generadas durante el entrenamiento podrían introducir ruido en la señal de supervisión si el VLM alucina regiones.
+- Licencia MIT para el adaptador; conviene verificar los términos del modelo base Qwen2.5-VL-7B-Instruct antes de uso comercial en producción.
+- Documentación escasa: la model card no detalla hiperparámetros de entrenamiento, composición del dataset ni métricas; para producción es imprescindible revisar el paper y el repositorio GitHub.
+- Madurez: 52 descargas y 3 likes en el momento de la consulta; ecosistema pequeño y poca validación comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yanghaoir/ReAlign-Qwen
-- Paper (arXiv): https://arxiv.org/abs/2604.07419
-- Página del paper en HF: https://huggingface.co/papers/2604.07419
+- Paper (arXiv): https://huggingface.co/papers/2604.07419
+- DOI SIGIR 2026: https://doi.org/10.1145/3805712.3809602
 - Repositorio GitHub: https://github.com/NEUIR/ReAlign
-- Colección ReAlign en HF: https://huggingface.co/collections/yanghaoir/realign
-- Variante ReAlign-Phi3v: https://huggingface.co/yanghaoir/ReAlign-Phi3v
+- Colección ReAlign en Hugging Face: https://huggingface.co/collections/yanghaoir/realign
+- Variante sobre Phi-3-vision: https://huggingface.co/yanghaoir/ReAlign-Phi3v
 - Dataset de entrenamiento: https://huggingface.co/datasets/yanghaoir/ReAlign-Trainset
+- Corpus OpenDocVQA: https://huggingface.co/datasets/NTT-hil-insight/OpenDocVQA-Corpus
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
+- Contacto: yanghao123@mails.neu.edu.cn

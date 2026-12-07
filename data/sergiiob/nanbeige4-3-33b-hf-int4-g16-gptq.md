@@ -2,66 +2,66 @@
 
 ## Resumen
 
-Nanbeige4.3-33B-HF-INT4-G16-GPTQ es una cuantización de 4 bits del modelo Nanbeige4.3-33B (desarrollado por Nanbeige), publicada por el usuario SergiioB. No se trata de un modelo nuevo, sino de un checkpoint convertido para inferencia eficiente en hardware Intel Arc mediante un formato propietario denominado HF-INT4-G16 (`hf_int4_g16/1`, `xe2_dpas_native_v1`). El modelo base es un transformer de aproximadamente 33.000 millones de parámetros lógicos; el repositorio empaqueta los pesos INT4 en tensores `int32` (8 valores por cada `int32`), por lo que el Hub muestra unos 6.700 millones de elementos físicos aunque el recuento lógico sea el del modelo original.
+Nanbeige4.3-33B-HF-INT4-G16-GPTQ es una cuantización de 4 bits del modelo Nanbeige/Nanbeige4.3-33B, publicada por el usuario SergiioB. No se trata de un modelo nuevo, sino de un checkpoint convertido con GPTQ de Hessiana completa secuencial (full_h_uncentered_gptq_v1) a un formato propietario denominado HF-INT4-G16 (hf_int4_g16/1, xe2_dpas_native_v1), pensado específicamente para servir el modelo sobre GPUs Intel Arc mediante el runtime Xe y el binario nativo xe-serve o el plugin vLLM XPU.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización GPTQ con rotación Had128 y grupo de tamaño 16 sobre las 364 capas lineales del decodificador (embeddings y `lm_head` se mantienen en BF16); por otro, sirve como referencia de despliegue en GPUs Intel Arc Pro B70 (32 GB) mediante un plugin fuera del árbol de vLLM XPU. La licencia del modelo base es Apache 2.0, lo que facilita su uso comercial, si bien el formato de pesos es incompatible con motores estándar como llama.cpp, GPTQ nativo o AWQ.
+El checkpoint mantiene los pesos lógicos completos del modelo base de 33B, aunque el badge de Hugging Face muestra solo unos 6.700 millones de elementos físicos porque el formato empaqueta 8 pesos INT4 en cada int32 (q_pack). Las 364/364 capas lineales del decodificador están cuantizadas a 4 bits con tamaño de grupo 16 y rotación Had128; los embeddings y el lm_head permanecen en BF16.
 
-El checkpoint está pensado para servir únicamente a través del plugin `vllm-hf-int4-g16-xpu` sobre vLLM XPU, con soporte de tool calling y modo de razonamiento. No es un formato de intercambio: otros motores no pueden cargarlo. Esta restricción, junto con la ausencia de resultados en tensor-parallel o en hardware distinto del B70, delimita claramente su ámbito de aplicación.
+Su relevancia es acotada pero clara: permite ejecutar un modelo de 33B en una única Intel Arc Pro B70 de 32 GB con velocidades de decodificación medidas de 23-27 tok/s según la longitud del prompt, algo que no es posible con los formatos estándar GGUF, AWQ o GPTQ de intercambio. El repositorio tiene 55 descargas y ninguna interacción social, lo que indica un proyecto de nicho orientado a hardware Intel.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Nanbeige4.3-33B); cuantización GPTQ con rotación Had128 y grupo de tamaño 16 |
-| Parametros totales | ~33.000 millones lógicos (6.717.873.152 elementos físicos en safetensors por el empaquetado INT4) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | hasta 36.864 tokens en la configuración de servicio documentada (`--max-model-len 36864`); no se han probado contextos superiores a 32K |
-| Tipos de cuantizacion | W4A16 y W4A8 (prefill), grupo de tamaño 16, Had128, sin `bias_corr`; embeddings y `lm_head` en BF16 |
-| Idiomas soportados | no disponible (la model card no los detalla) |
+| Arquitectura | Transformer decoder-only (modelo base Nanbeige4.3-33B); cuantizacion GPTQ de Hessiana completa secuencial |
+| Parametros totales | 33B logicos (6.717.873.152 elementos fisicos en safetensors por el empaquetado INT4) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 131.072 tokens configurables via `--max-seq` (por defecto 32.768; probado a 36.864 en vLLM) |
+| Tipos de cuantizacion | INT4 con group size 16 y rotacion Had128 en las 364 capas lineales del decoder; embeddings y lm_head en BF16; W4A16 y W4A8 en prefill |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con empaquetado propietario `hf_int4_g16` (INT4 en `int32`); no compatible con GPTQ o AWQ estándar |
+| Formato de pesos | safetensors con formato propietario HF-INT4-G16 (no es GGUF, AWQ ni GPTQ estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-33B es un transformer decoder-only de aproximadamente 33.000 millones de parámetros. Esta publicación no entrena el modelo: aplica una conversión GPTQ secuencial de Hessiana completa (`full_h_uncentered_gptq_v1`) sobre las 364 capas lineales del decodificador, dejando embeddings y `lm_head` en BF16. La cuantización emplea grupo de tamaño 16 y una rotación Had128, y no incluye tensores `bias_corr`. El corpus de calibración se construyó con el plugin 0.4.0, cuyas filas no llevaban token BOS; el plugin 0.4.1 posterior añade BOS y rechaza corpus heredados sin BOS, por lo que no se ha repetido la calibración con BOS para este checkpoint.
+El modelo base Nanbeige4.3-33B es un transformer decoder-only de 33.000 millones de parametros. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO; esa informacion corresponderia a la model card del modelo base, que no se incluye en la informacion proporcionada.
 
-La innovación técnica principal no está en el modelo sino en el formato: `hf_int4_g16` empaqueta ocho pesos INT4 en cada `int32` (`q_pack`), lo que reduce el tamaño físico y permite aprovechar las DPAS nativas de las GPUs Intel Xe2 (Battlemage). El checkpoint solo se sirve a través del plugin `vllm-hf-int4-g16-xpu` sobre vLLM XPU estándar. No se dispone de información sobre el dataset de entrenamiento del modelo base (número de tokens, composición, RLHF/DPO) en la documentación proporcionada.
+La innovacion tecnica de este checkpoint es el proceso de cuantizacion: GPTQ de Hessiana completa secuencial (full_h_uncentered_gptq_v1) con calibracion en corpus sin token BOS (generado con el plugin 0.4.0). Todas las 364 capas lineales del decodificador se cuantizan a 4 bits con grupo de 16 y rotacion Had128, sin tensores bias_corr. El resultado se empaqueta en el formato hf_int4_g16, que agrupa 8 pesos INT4 por cada int32 para aprovechar las DPAS nativas de las GPUs Intel Xe2 (Battlemage). El checkpoint incluye un manifiesto tensor_sha256_manifest.json con los SHA-256 de los 1.199 tensores y de todos los ficheros no-peso para verificacion de integridad.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo thinking (la model card menciona muestreo con `temperature 0.6`, `top_p 0.95` y etiquetas think).
-- Generación de código: la batería de calidad incluye 2/2 en pruebas de código.
-- Soporte de tool calling / function calling: el servicio documentado usa `--enable-auto-tool-choice --tool-call-parser qwen3_coder`; la batería reporta 9/12 en herramientas.
-- Conversaciones multiturno: 3/3 en la batería determinista.
-- Respuestas exactas y transformaciones de cadenas: 2/5 en respuestas exactas, con fallos en aritmética larga y una transformación de cadena.
-- Capacidades multilingües: no disponibles en la documentación (la batería menciona un fallo con un carácter cirílico en una dirección de correo, pero no se detallan idiomas soportados).
-- Vision y audio: no disponibles.
+- Generacion de texto y razonamiento con modo thinking (la model card menciona etiquetas think y muestreo con temperature 0.6 y top_p 0.95).
+- Generacion de codigo: la bateria de calidad interna obtiene 2/2 en tareas de codigo.
+- Soporte de tool calling / function calling: 9/12 en la bateria interna, con parser qwen3_coder en vLLM.
+- Razonamiento multi-turno: 3/3 en la bateria interna.
+- Respuestas exactas y transformaciones de cadenas: 2/5, con fallos en aritmetica larga y una transformacion de cadena.
+- Capacidades multilingues: no disponibles en la informacion proporcionada (un fallo detectado fue introducir un caracter cirilico "а" en una direccion de correo).
+- Capacidad especial: integracion nativa con Intel Xe2 mediante xe-serve y vLLM XPU; decodificacion especulativa Suffix-4 en xe-serve.
 
 ## Casos de uso
 
-- Asistente de código en producción: el modelo soporta tool calling y parser `qwen3_coder`, por lo que puede integrarse en pipelines de CI/CD para generar parches, revisar diffs o invocar herramientas de test; su cuantización W4A16 permite servirlo en una única GPU Arc Pro B70.
-- Automatización de atención al cliente multiturno: con hasta 36.864 tokens de contexto y buen rendimiento en pruebas multiturno (3/3), puede gestionar conversaciones largas con historial extenso.
-- Agentes con razonamiento multi-paso: el modo thinking y el soporte de tool calling permiten encadenar llamadas a herramientas; conviene validar el parser y el formato de las respuestas de herramienta, dado el fallo observado en una dirección de correo con carácter cirílico.
-- Generación de documentación técnica y resúmenes: el modelo mantiene buena fidelidad de logprobs (4/4 en la batería) y perplejidad servida cercana a la referencia offline (WT2 34,42 frente a 34,62; código 6,797 frente a 6,780).
-- Despliegue en infraestructura Intel Arc: es una de las pocas opciones documentadas para servir un modelo de 33B en una GPU Arc Pro B70 de 32 GB con vLLM XPU y caché KV en FP8.
-- Evaluación de técnicas de cuantización: sirve como referencia reproducible (manifiesto SHA-256 de 1.199 tensores) para comparar GPTQ frente a RTN en KL y top-1 sobre ventanas de texto y código.
-- Prototipado de asistentes con contexto largo: la configuración documentada admite 36.864 tokens, útil para análisis de documentos extensos, aunque no se han validado contextos por encima de 32K.
+- Despliegue de un modelo de 33B en una unica GPU Intel Arc Pro B70 de 32 GB: el formato HF-INT4-G16 permite cargar los pesos completos en 21,1 GB de repositorio y servir con xe-serve (6,3 s de carga en caliente desde NVMe) o vLLM XPU, sin necesidad de multi-GPU.
+- Generacion de codigo en pipelines internos: la bateria interna obtiene 2/2 en tareas de codigo y el modelo soporta tool calling, por lo que puede integrarse en flujos de autocompletado o generacion de funciones Python con contexto de hasta 32.768 tokens.
+- Asistentes conversacionales multi-turno: 3/3 en la bateria de multiturno y contexto configurable hasta 131.072 tokens permiten mantener conversaciones largas con historial extenso.
+- Agentes con llamadas a herramientas: 9/12 en tool calling y soporte de `--enable-auto-tool-choice` con parser qwen3_coder en vLLM permiten construir agentes que invocan APIs externas, con la cautela de los 3 fallos detectados en la bateria.
+- Evaluacion de cuantizacion en hardware Intel: el checkpoint incluye metricas KL frente a BF16 (0,0477 en WT2 y 0,0458 en codigo) y un manifiesto de hashes, lo que lo hace util como referencia reproducible para comparar estrategias de cuantizacion en GPUs Xe2.
+- Prototipado en entornos con GPU Intel Battlemage: xe-serve ofrece una API compatible con OpenAI (HTTP/SSE) en un unico binario C++20 sin Python, adecuado para entornos de produccion ligeros donde no se quiere desplegar el stack de vLLM.
+- Inferencia con prompts largos en local: con 32.578 tokens de prompt el modelo mantiene 23,19 tok/s de decodificacion y 27,85 s de TTFT en una B70, lo que permite procesar documentos extensos en una sola GPU de consumo profesional.
 
 ## Benchmarks y rendimiento
 
-Calidad frente a BF16 (offline, causal; KL sobre ventanas retenidas, 2 x 2.044 tokens puntuados, intervalos bootstrap del 95% por bloques de 32 tokens):
+Calidad frente a BF16 (offline, causal, ventanas retenidas de 2 x 2.044 tokens puntuados, intervalos bootstrap del 95%):
 
 | Arm | WT2 KL | WT2 top-1 | Code KL | Code top-1 |
 |---|---:|---:|---:|---:|
 | RTN W4A16 | 0,1277 | 84,78% | 0,1195 | 88,55% |
 | Este checkpoint, W4A16 | 0,0477 | 90,75% | 0,0458 | 92,47% |
-| Este checkpoint, W4A8 (prefill servido) | 0,0644 | 89,29% | 0,0538 | 91,88% |
+| Este checkpoint, W4A8 (prefill) | 0,0644 | 89,29% | 0,0538 | 91,88% |
 
-Frente a RTN, GPTQ reduce KL un 62,6% (WT2) y un 61,7% (código) en W4A16, y un 49,6% / 55,0% en W4A8. Todos los intervalos excluyen cero. La perplejidad servida en `HF_INT4_G16_MODE=auto` coincide con el brazo W4A8 offline dentro del margen del 1%: WT2 34,42 servido frente a 34,62 offline (0,58%), código 6,797 frente a 6,780 (0,26%).
+Frente a RTN, GPTQ reduce la KL un 62,6% (WT2) y un 61,7% (codigo) en W4A16, y un 49,6% / 55,0% en W4A8. Todos los intervalos excluyen el cero. La perplejidad servida en modo auto coincide con el brazo W4A8 offline dentro del margen del 1%: WT2 34,42 servido frente a 34,62 offline (0,58%), codigo 6,797 frente a 6,780 (0,26%).
 
-Batería determinista de 26 ítems (greedy, thinking off): 20/26. Código 2/2, logprob 4/4, multiturno 3/3, herramientas 9/12, respuestas exactas 2/5. No se ejecutó una batería BF16 en la misma sesión, por lo que los fallos no se atribuyen a la cuantización.
+Bateria de calidad determinista de 26 items (greedy, thinking off): 20/26. Codigo 2/2, logprob 4/4, multiturno 3/3, herramientas 9/12, respuestas exactas 2/5. No se ejecuto una bateria BF16 en la misma sesion, por lo que los fallos no se atribuyen a la cuantizacion.
 
-Velocidad (una B70 a 230 W, vLLM XPU v0.31.0, plugin `f55e547`, concurrencia 1, `--max-model-len 36864`, KV FP8, sin prefix cache, 512 tokens de salida, n=3):
+Velocidad en una Intel Arc Pro B70 (32 GB) a 230 W, vLLM XPU v0.31.0, plugin commit f55e547, concurrencia 1, `--max-model-len 36864`, KV fp8, prefix cache off, 512 tokens de salida, n=3:
 
 | Prompt tokens | Decode tok/s | TTFT |
 |---:|---:|---:|
@@ -69,40 +69,42 @@ Velocidad (una B70 a 230 W, vLLM XPU v0.31.0, plugin `f55e547`, concurrencia 1, 
 | 8.002 | 26,35 | 4,35 s |
 | 32.578 | 23,19 | 27,85 s |
 
-Todas las celdas se detuvieron en el límite de 512 tokens dentro del razonamiento, por lo que son tasas de decodificación de tokens de razonamiento, no de respuesta finalizada.
+Todas las celdas se detuvieron en el limite de 512 tokens dentro del razonamiento, por lo que son tasas de decodificacion de tokens de razonamiento, no throughput de respuesta final. Con xe-serve: 26,3 tok/s en serie y 29,8 tok/s con `--suffix-draft 4`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 21,1 GB; en una Arc Pro B70 de 32 GB se sirve con `--gpu-memory-utilization 0.90` y caché KV en FP8.
-- GPU recomendadas: Intel Arc Pro B70 (32 GB) es la única validada. No hay resultados en B60, tensor-parallel ni otras GPUs.
-- GPU de consumo: no se ha validado en GPUs de consumo; el formato requiere el plugin XPU y DPAS nativas de Xe2.
-- Opciones de despliegue: exclusivamente vLLM XPU con el plugin `vllm-hf-int4-g16-xpu` (versión documentada v0.4.1, commit `f55e547`). No es compatible con llama.cpp, Ollama, TGI, GPTQ nativo ni AWQ.
-- Latencia y throughput: 23,19-27,63 tok/s de decodificación y TTFT de 0,10 s a 27,85 s según longitud de prompt (concurrencia 1).
+- VRAM estimada: el repositorio ocupa 21,1 GB; con KV cache fp8 y contexto de 36.864 tokens cabe en una GPU de 32 GB con `--gpu-memory-utilization 0.90`.
+- GPU recomendadas: Intel Arc Pro B70 (32 GB) es la unica hardware con mediciones publicadas. No existe resultado para B60 ni para otras GPUs en este checkpoint.
+- Cabe en GPU de consumo: si, en Intel Arc Pro B70; no hay datos para GPUs de consumo de NVIDIA o AMD, ya que el formato es especifico de Intel Xe2.
+- Opciones de despliegue: xe-serve v0.2.0+ (binario C++20 nativo, sin Python, API compatible con OpenAI) y vLLM XPU con el plugin vllm-hf-int4-g16-xpu. No es compatible con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 6,3 s de carga en caliente desde NVMe en xe-serve; 26,3 tok/s en serie y 29,8 tok/s con Suffix-4; en vLLM, 27,63 tok/s con prompt de 92 tokens y 23,19 tok/s con prompt de 32.578 tokens.
+- Requisitos de sistema: Linux con runtime de computo Intel (intel-level-zero-gpu / libze-dev), cmake >= 3.20, g++ con C++20 y huggingface_hub.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware |
 |---|---|---|---|---|---|
-| Nanbeige4.3-33B-HF-INT4-G16-GPTQ | ~33B lógicos | 36.864 (probado hasta 32K) | `hf_int4_g16` propietario | Apache 2.0 | Solo vLLM XPU + plugin |
-| Nanbeige4.3-33B (BF16) | ~33B | no disponible | safetensors BF16 | Apache 2.0 | vLLM, TGI y otros motores estándar |
-| Cuantizaciones GPTQ/AWQ estándar de modelos de ~33B | ~33B | según modelo base | GPTQ/AWQ | según modelo base | llama.cpp, vLLM, TGI, etc. |
+| Nanbeige4.3-33B-HF-INT4-G16-GPTQ | 33B | hasta 131.072 (probado 36.864) | INT4 g16 GPTQ propietario | Apache 2.0 | Intel Arc Pro B70 |
+| Nanbeige/Nanbeige4.3-33B (BF16) | 33B | no disponible | BF16 | Apache 2.0 | Multi-GPU |
+| RTN W4A16 (referencia de la model card) | 33B | no disponible | INT4 RTN | no disponible | no disponible |
 
-No se dispone de datos de benchmarks del modelo base BF16 en la información proporcionada, por lo que no es posible comparar rendimiento absoluto entre alternativas.
+No se dispone de datos de benchmarks estandar (MMLU, HumanEval, GSM8K) ni de modelos comparables de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El formato `hf_int4_g16` es propietario: no es un formato de intercambio GPTQ o AWQ y otros motores no pueden cargarlo.
-- Solo se ha validado en una Intel Arc Pro B70 (32 GB) a 230 W; no hay resultados en B60, tensor-parallel ni contextos superiores a 32K.
-- La calibración se hizo sin token BOS (plugin 0.4.0); no se ha repetido con BOS para este checkpoint, aunque la perplejidad de referencia BF16 (WT2 32,47) indica un régimen normal.
-- La batería de 26 ítems da 20/26 y no es un aprobado limpio: fallos en aritmética larga, una transformación de cadena, dos respuestas post-herramienta que reformatearon un número y una llamada a herramienta con un carácter cirílico en una dirección de correo.
-- No se ejecutó una batería BF16 en la misma sesión, por lo que los fallos no se atribuyen a la cuantización.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; deben evaluarse por separado para el modelo base.
-- Idiomas soportados: no disponibles en la documentación.
-- Licencia Apache 2.0 permite uso comercial, pero la dependencia del plugin y del hardware Intel limita la portabilidad en producción.
+- La bateria de calidad de 26 items obtiene 20/26; la propia model card lo califica como "no un aprobado limpio". Los fallos incluyen dos respuestas de aritmetica larga, una transformacion de cadena, dos respuestas post-herramienta que reformatearon un numero y una llamada a herramienta que introdujo un caracter cirilico en una direccion de correo.
+- No se ejecuto una bateria BF16 en la misma sesion, por lo que los fallos no pueden atribuirse a la cuantizacion ni descartarse.
+- El formato HF-INT4-G16 no es interoperable: no es GGUF, AWQ ni GPTQ estandar. Solo funciona con xe-serve y el plugin vLLM XPU, ambos del mismo autor.
+- Solo hay mediciones en una Intel Arc Pro B70 a 230 W; no hay datos para B60 ni otras GPUs.
+- El corpus de calibracion se construyo con el plugin 0.4.0, sin token BOS; el plugin 0.4.1 rechaza corpus sin BOS, lo que limita la reproducibilidad con versiones nuevas.
+- Las tasas de decodificacion publicadas corresponden a tokens de razonamiento dentro del limite de 512 tokens, no a throughput de respuestas completas.
+- Idiomas soportados no disponibles; el fallo con caracteres cirilicos sugiere posibles problemas en la generacion de texto no latino.
+- Licencia Apache 2.0 permite uso comercial, pero la dependencia de un formato y un runtime propietarios de facto condiciona el despliegue en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SergiioB/Nanbeige4.3-33B-HF-INT4-G16-GPTQ
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Plugin de vLLM: https://github.com/SergiioB/vllm-hf-int4-g16-xpu
-- Receipts de evaluación: https://github.com/SergiioB/intel-arc-pro-b70-inference-cookbook/tree/master/results/nanbeige43-33b/hf-int4-g16-v2-20261130
+- Repositorio xe-serve: https://github.com/SergiioB/xe-serve
+- Plugin vLLM XPU: https://github.com/SergiioB/vllm-hf-int4-g16-xpu

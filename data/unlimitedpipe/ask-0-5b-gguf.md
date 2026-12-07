@@ -2,107 +2,115 @@
 
 ## Resumen
 
-unlimitedpipe/ask-0.5b es un fine-tune de Qwen2.5-0.5B-Instruct especializado en una unica tarea: responder a preguntas usando exclusivamente fuentes numeradas que se le pasan en el prompt, citando con marcadores del tipo `[1]` la fuente concreta que utiliza y rechazando de forma explicita cuando las fuentes no cubren la pregunta. Con 494.032.768 parametros y un peso cuantizado de 531 MB en 8 bits, es un modelo pensado para ejecutarse en cualquier maquina dentro del ecosistema de UnlimitedPipe mediante Ollama, sin GPU dedicada.
+unlimitedpipe/ask-0.5b es un ajuste fino mediante LoRA del modelo Qwen2.5-0.5B-Instruct, desarrollado por unlimitedpipe, disenado especificamente para responder preguntas a partir de fuentes numeradas y citar las que utiliza con el formato `[1]`. Su proposito no es el razonamiento general, sino la generacion de respuestas extractivas y verificables en el contexto de la herramienta `ask` de UnlimitedPipe, evitando inventar datos y admitiendo explicitamente cuando las fuentes no cubren la pregunta. Se distribuye en formato GGUF para su uso con Ollama.
 
-El problema que resuelve es el de la atribucion en pipelines RAG: los modelos pequenos tienden a inventar cifras y a no citar, y los modelos grandes explican mejor pero citan peor. El autor entreno el modelo sobre 6.974 ejemplos del dataset publico `unlimitedpipe/ask-sft-public`, construido unicamente con datos publicos de agencias federales de Estados Unidos y frases redactadas por UnlimitedPipe a partir de datos abiertos, sin articulos de prensa. Un unico pase de LoRA (r=16, todas las capas lineales) durante unos 30 minutos en una T4 fue suficiente para el objetivo.
+El modelo tiene 494 millones de parametros, hereda la licencia Apache 2.0 de su base y esta entrenado para funcionar en ingles y tailandes. Su principal atractivo es la relacion entre tamano y rendimiento en su tarea concreta: con 0,5B parametros supera en las evaluaciones del autor a modelos de 2B a 5B en la tarea de citar fuentes correctamente, lo que lo hace viable en CPU y en maquinas sin GPU dedicada.
 
-Su relevancia es acotada pero clara: demuestra que una habilidad muy concreta (citar y no inventar) se puede ensenar a un modelo de 0,5B con un dataset pequeno, y que el resultado generaliza a dominio no visto. La model card reporta un 87% de acierto en citacion correcta sobre noticias que el modelo nunca vio, frente al 5% del modelo base, y un 98% sobre los datos publicos de entrenamiento. Soporta ingles y tailandes. La licencia es Apache 2.0, igual que la de su modelo base.
+Esta es la build 4 (27 de septiembre de 2026), que corrige las carencias de la build 3 priorizando el ingles y respondiendo con listas a preguntas de tema amplio. El modelo esta pensado para integrarse en un pipeline RAG concreto, no como modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), con adaptadores LoRA fusionados sobre el modelo base |
-| Parametros totales | 494.032.768 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No indicada en la model card. Heredada del modelo base Qwen2.5-0.5B-Instruct (32.768 tokens segun su ficha oficial), sin confirmacion por parte del autor |
-| Tipos de cuantizacion | GGUF; el autor menciona una variante de 8 bits de 531 MB. No se detallan los niveles de cuantizacion publicados en el repositorio |
+| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino con LoRA (r=16, todas las capas lineales) |
+| Parametros totales | 494.032.768 (0,5B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF de 8 bits (531 MB segun la model card); otras cuantizaciones no disponibles |
 | Idiomas soportados | Ingles (en) y tailandes (th) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio de inferencia) y safetensors (contaje de parametros del modelo base fine-tuneado) |
-| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
-| Dataset de entrenamiento | unlimitedpipe/ask-sft-public |
-| Tamano del repositorio | 0,5 GB |
-| Pipeline | text-generation |
+| Formato de pesos | GGUF (repo de 1,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de 494 millones de parametros, sin mezcla de expertos ni componentes de estado recurrente. El autor no describe modificaciones estructurales: el modelo final es el modelo base con un ajuste LoRA de rango 16 aplicado a todas las capas lineales, entrenado en un unico pase sobre 6.974 ejemplos del dataset `unlimitedpipe/ask-sft-public`. El entrenamiento completo requirio aproximadamente 30 minutos en una unica GPU T4, lo que da una idea del coste computacional del proyecto.
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5B parametros, y se ajusta con LoRA de rango 16 aplicado a todas las capas lineales. El entrenamiento consistio en una sola pasada sobre 17.785 ejemplos del dataset `unlimitedpipe/ask-sft-public`, compuesto por el prompt exacto que envia la herramienta `ask` y una respuesta redactada a partir de las fuentes mediante plantillas. El entrenamiento completo requirio 147 minutos en una unica GPU T4.
 
-El dato interesante esta en la composicion y el formato del dataset, no en la arquitectura. Cada ejemplo contiene exactamente el prompt que envia la herramienta `ask` de UnlimitedPipe y una respuesta redactada por plantillas a partir de las fuentes incluidas en ese prompt. Las fuentes son exclusivamente datos publicos: obras del gobierno federal de Estados Unidos (SEC, Federal Register, OFAC, USGS, NOAA, NASA, CISA, FDA, DOJ, Reserva Federal, Casa Blanca, Departamento de Estado) y frases escritas por UnlimitedPipe a partir de datos abiertos. No hay articulos de prensa. El modelo aprende por tanto el formato de citacion y la politica de rechazo, no un catalogo de temas, que es lo que explica que rinda casi igual sobre noticias nunca vistas que un modelo entrenado especificamente con noticias (87% frente a 91%). No se menciona RLHF, DPO ni ninguna otra fase de alineamiento posterior al SFT.
+Las fuentes de entrenamiento son exclusivamente datos publicos: obras del gobierno federal de EE. UU. (SEC, Federal Register, OFAC, USGS, NOAA, NASA, CISA, FDA, DOJ, Federal Reserve, Casa Blanca, Departamento de Estado) y frases redactadas por UnlimitedPipe a partir de datos abiertos. No se incluyen articulos de prensa. La innovacion principal no es arquitectonica sino de comportamiento: el modelo aprende a responder con las palabras literales de las fuentes (titulares y resumenes), lo que limita la alucinacion a costa de renunciar a la explicacion y al razonamiento.
 
 ## Capacidades
 
-- Generacion de respuestas extractivas ancladas a fuentes numeradas, con cita explicita del indice de la fuente utilizada (`[1]`, `[2]`, etc.).
-- Politica de rechazo explicito cuando las fuentes proporcionadas no cubren la pregunta, en lugar de responder con conocimiento parametrico.
-- Respuestas con las propias palabras de las fuentes (titulares y resumenes), no parafrasis libre y no razonamiento.
-- Multilingue limitado a ingles y tailandes; las respuestas en tailandes conservan los titulares de las fuentes en ingles tal cual.
-- Integracion con Ollama mediante el nombre `hf.co/unlimitedpipe/ask-0.5b-GGUF` y deteccion automatica por parte de la herramienta `ask`.
-- Formato conversacional e compatibilidad con endpoints (`endpoints_compatible` en las etiquetas del repositorio).
-- No hay soporte documentado de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido (thinking). El modelo responde a un unico formato de prompt y con otros formatos se comporta como el Qwen 0.5B original.
+- Generacion de respuestas extractivas a partir de fuentes numeradas, citando las utilizadas con el formato `[1]`.
+- Enumeracion de todos los elementos coincidentes cuando la pregunta es de tema amplio (por ejemplo, "que hay de nuevo con X").
+- Abtencion explicita: indica cuando las fuentes no cubren la pregunta en lugar de inventar.
+- Respuesta en ingles y tailandes, manteniendo los titulares de fuentes en ingles dentro de las respuestas en tailandes.
+- Integracion directa con Ollama y con la herramienta `ask` de UnlimitedPipe.
+- No soporta tool calling ni function calling de forma nativa para fines generales.
+- No dispone de modo de razonamiento (thinking) ni capacidades de vision o audio.
+- Capacidad multilingue limitada a los dos idiomas de entrenamiento.
 
 ## Casos de uso
 
-- Asistente de preguntas sobre documentacion regulatoria: con un indice de documentos del Federal Register, la SEC o el DOJ troceados y numerados, el modelo devuelve la respuesta citando el fragmento exacto, lo que permite auditar de donde sale cada afirmacion.
-- Verificacion de grounding en un pipeline RAG: colocado como ultimo paso tras el recuperador, el modelo decide si las fuentes recuperadas bastan para responder; si no lo hacen, emite un rechazo en lugar de rellenar el hueco, lo que reduce falsos positivos.
-- Resumen de boletines y avisos de agencias (CISA, FDA, NOAA, USGS): dado un feed de avisos numerados, genera un resumen atribuido. La model card advierte que en este caso tiende a citar un solo item cuando habia dos o tres disponibles.
-- Despliegue en entornos aislados o sin GPU: con 531 MB en 8 bits y arquitectura de 0,5B, se ejecuta en CPU sobre cualquier maquina con Ollama, lo que cubre escenarios de red air-gapped donde no se puede llamar a una API externa.
-- Atencion al cliente con base documental cerrada: integrado en un bot de soporte, responde solo con lo que hay en la base de conocimiento y deriva al operador cuando no hay cobertura documental, en lugar de improvisar una respuesta.
-- Aplicaciones en tailandes con fuentes en ingles: para organizaciones tailandesas que trabajan con documentacion estadounidense o internacional, el modelo responde en tailandes manteniendo los titulares de origen en ingles y citandolos.
-- Prototipado rapido de productos RAG: sirve como linea base de bajo coste para medir la calidad de un recuperador antes de invertir en un modelo mayor, ya que su comportamiento de citacion es facil de evaluar automaticamente.
-- Investigacion sobre atribucion y calibracion: el modelo y el dataset `ask-sft-public` permiten estudiar como se comporta un modelo diminuto cuando se le ensena a decir "no lo se" en lugar de generar.
+- Respuestas con citas en asistentes RAG: el modelo recibe un conjunto de fuentes numeradas y devuelve una respuesta que cita las relevantes, lo que permite verificar cada afirmacion contra el documento original.
+- Resumen de novedades por tema: ante preguntas como "novedades de criptomonedas esta semana", enumera todos los elementos coincidentes de las fuentes en lugar de elegir uno solo.
+- Despliegue en hardware modesto: con 531 MB en 8 bits funciona en CPU de dos nucleos, lo que permite ofrecer un asistente documental en entornos sin GPU.
+- Filtrado de preguntas fuera de alcance: su capacidad de declarar que las fuentes no cubren la pregunta lo hace util como primera capa en un pipeline que deriva a un modelo mayor cuando no hay cobertura.
+- Monitorizacion de fuentes regulatorias: con fuentes de la SEC, Federal Register, OFAC o FDA, puede responder consultas sobre publicaciones recientes citando el documento concreto.
+- Integracion en herramientas CLI: el comando `unlimited ask` lo detecta automaticamente, lo que facilita su uso en flujos de linea de comandos para consultas sobre un catalogo publico.
+- Base para ajustes especificos de dominio: al ser un LoRA sobre Qwen2.5-0.5B con licencia Apache 2.0, puede reentrenarse con otras fuentes manteniendo el formato de citas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles proceden de la evaluacion incluida en la model card, realizada con el banco de pruebas `research/ask` del repositorio de UnlimitedPipe. El protocolo es decodificacion greedy con 150 tokens nuevos para todos los modelos, y se evaluan cuatro criterios: cita correcta, que solo se citen fuentes reales, que no se inventen cifras, y respuestas en tailandes a preguntas en tailandes, ademas de rechazos claros.
+Evaluacion del autor sobre preguntas redactadas como las escribe la gente, pasadas por la busqueda de `ask` sobre el catalogo publico del 27 de septiembre de 2026, con decodificacion greedy (hasta 200 tokens nuevos, thinking desactivado). Criterios: citar una fuente que responde (tres para listas), no citar todas, admitir cuando no hay respuesta, no inventar numeros, no citar fuentes inexistentes y responder en tailandes cuando corresponde.
 
-| Modelo | Noticias nunca vistas (92) | Datos publicos (84) |
-|---|---|---|
-| Qwen2.5 0.5B Instruct (modelo base) | 5 (5%) | 5 (6%) |
-| unlimitedpipe/ask-0.5b (este modelo) | 80 (87%) | 82 (98%) |
-| Misma receta entrenada con noticias (no publicado) | 84 (91%) | 81 (96%) |
+| Modelo | Parametros | Preguntas reales (70) | Mas ingles (45) |
+|---|---|---|---|
+| unlimitedpipe/ask-0.5b, build 4 (este modelo) | 0,5B | 67 (95%) | 45 (100%) |
+| Qwen3.5 4B | 4,2B | 56 (80%) | 39 (86%) |
+| unlimitedpipe/ask-0.5b, build 3 | 0,5B | 57 (81%) | 27 (60%) |
+| Phi-4 mini | 3,8B | 42 (60%) | 34 (75%) |
+| Qwen3.5 2B | 1,9B | 45 (64%) | 29 (64%) |
+| Llama 3.2 3B | 3,2B | 37 (53%) | 29 (64%) |
+| Gemma 4 E2B | 5,1B (2B activos) | 43 (61%) | no disponible |
+| Granite 4.1 3B | 3,4B | 42 (60%) | no disponible |
+| LFM2.5 1.2B | 1,2B | 37 (53%) | no disponible |
+| unlimitedpipe/ask-0.5b, build 2 | 0,5B | 36 (51%) | no disponible |
+| SmolLM3 3B | 3,1B | 35 (50%) | no disponible |
+| Qwen3.5 0.8B | 0,8B | 22 (31%) | no disponible |
+| Llama 3.2 1B | 1,2B | 21 (30%) | no disponible |
+| Gemma 3 1B | 1,0B | 9 (13%) | no disponible |
+| Qwen2.5 0.5B Instruct (base) | 0,5B | 0 (0%) | no disponible |
 
-No se han publicado resultados en benchmarks generalistas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor senala que donde el modelo falla es por incompletitud, no por incorreccion: ante un feed con varios elementos nuevos, suele citar uno solo.
+En 40 preguntas ciegas escritas despues de la build 4 y no usadas para ningun modelo, la build 4 acierta 35 (87%), igual que Qwen3.5 2B; Phi-4 mini obtiene 34 (85%), Qwen3.5 4B 31 (77%) y Llama 3.2 3B 25 (62%). El autor advierte que las preguntas de la tabla no son ciegas para la build 4: las 70 revelaron las carencias de la build 3 y las 45 se escribieron despues para cubrirlas, por lo que la build 4 se diseno para corregir exactamente esos casos.
 
 ## Requisitos de hardware
 
-- Peso del modelo: 531 MB en la cuantizacion de 8 bits indicada por el autor. En el repositorio GGUF, una cuantizacion de 4 bits quedaria por debajo de los 400 MB. En fp16, los 494 millones de parametros ocuparian aproximadamente 1 GB.
-- VRAM estimada para inferencia: por debajo de 1 GB con la cuantizacion de 8 bits, sumando una cache KV minima. Cualquier GPU con 2 GB o mas es suficiente, incluidas GTX 1050 Ti, GTX 1650 o integradas modernas.
-- GPU recomendadas: no se requiere GPU. Una T4, una RTX 3060 o incluso una iGPU reciente ofrecen margen de sobra. Las A100 o H100 no aportan nada relevante a esta escala.
-- Ejecucion en CPU: viable en cualquier portatil actual gracias al tamano del modelo y al formato GGUF.
-- Opciones de despliegue: Ollama es la via documentada por el autor (`ollama pull hf.co/unlimitedpipe/ask-0.5b-GGUF`), y el propio comando `unlimited setup` lo instala. Al ser GGUF, tambien es compatible con llama.cpp y con cualquier runtime que lea ese formato. No hay instrucciones publicadas para vLLM o TGI, aunque el modelo base en safetensors es servible con esos motores.
-- Latencia y throughput: no disponible. No se publican mediciones de tokens por segundo ni de latencia por peticion. El unico dato temporal es el entrenamiento: unos 30 minutos de LoRA sobre 6.974 ejemplos en una unica T4.
+- VRAM estimada: aproximadamente 531 MB para la cuantizacion de 8 bits indicada en la model card; suficiente para ejecucion en CPU.
+- GPU recomendadas: no requiere GPU dedicada; el entrenamiento se realizo en una T4. Para inferencia, cualquier GPU con al menos 1 GB de VRAM libre es suficiente.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4060, GTX 1650, etc.) y en iGPU con memoria compartida.
+- Opciones de despliegue: Ollama (`ollama pull hf.co/unlimitedpipe/ask-0.5b-GGUF`), llama.cpp y cualquier runtime compatible con GGUF. No se mencionan vLLM ni TGI.
+- Latencia: aproximadamente 15 a 20 segundos por respuesta con listas en una CPU de dos nucleos, frente a unos 9 segundos cuando la respuesta es de un solo elemento. No se proporcionan datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en citacion (datos publicos) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tarea de citas (70 preguntas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| unlimitedpipe/ask-0.5b | 494 M | No indicado (base Qwen2.5: 32.768) | 82/84 (98%) | Apache 2.0 | Publico en Hugging Face, GGUF y Ollama |
-| Qwen2.5 0.5B Instruct (base) | 494 M | 32.768 | 5/84 (6%) | Apache 2.0 | Publico en Hugging Face |
-| Misma receta entrenada con noticias | No disponible | No disponible | 81/84 (96%) | No publicada | No publicado |
+| unlimitedpipe/ask-0.5b build 4 | 0,5B | no disponible | 67/70 (95%) | Apache 2.0 | GGUF en Hugging Face, Ollama |
+| Qwen2.5 0.5B Instruct (base) | 0,5B | no disponible | 0/70 (0%) | Apache 2.0 | safetensors y GGUF |
+| Qwen3.5 2B | 1,9B | no disponible | 45/70 (64%) | no disponible | no disponible |
+| Phi-4 mini | 3,8B | no disponible | 42/70 (60%) | no disponible | no disponible |
+| Llama 3.2 3B | 3,2B | no disponible | 37/70 (53%) | no disponible | no disponible |
 
-No se han encontrado en la informacion proporcionada otros modelos publicos comparables especializados en respuesta extractiva con citas a esta escala. Los resultados de la tabla anterior proceden de la propia evaluacion del autor, que no es una comparacion independiente.
+La comparacion se limita a la tarea especifica de citacion de fuentes evaluada por el autor; no hay datos de benchmarks estandar (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Limitaciones y advertencias
 
-- El modelo responde con las palabras literales de las fuentes (titulares y resumenes). Esto es lo que impide que invente, pero tambien implica que no explica, no sintetiza y no razona. El propio autor lo senala: un modelo general mayor explica mejor y cita peor.
-- Fue entrenado para un unico formato de prompt, el de la herramienta `ask`. Con cualquier otro formato, el comportamiento es el de un Qwen 0.5B Instruct sin ajustar.
-- Tendencia a la incompletitud: ante un conjunto de fuentes con varias novedades, suele devolver una sola cita cuando habia dos o tres elementos relevantes.
-- Las respuestas en tailandes mantienen los titulares de las fuentes en ingles, lo que puede resultar inadecuado en productos donde se espera localizacion completa.
-- Solo cubre ingles y tailandes. No hay evaluacion publicada sobre otras lenguas, incluido el castellano.
-- Uso comercial permitido bajo Apache 2.0, la misma licencia que el modelo base Qwen2.5-0.5B-Instruct. No se mencionan clausulas adicionales ni restricciones especificas del autor.
-- Riesgo de alucinacion reducido por diseno, pero no eliminado: el modelo podria citar un indice equivocado o fusionar contenido de fuentes distintas. La evaluacion del autor mide citacion correcta, no fidelidad semantica completa.
-- Sesgos: el corpus de entrenamiento son datos publicos de agencias federales de Estados Unidos, lo que introduce un sesgo tematico e institucional claro hacia ese dominio. No hay documentacion sobre sesgos demograficos o linguisticos.
-- Los numeros de la model card proceden de la evaluacion del propio autor con su propio banco de pruebas; no hay verificacion independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 27 de septiembre de 2026. Es un modelo reciente y sin adopcion publica demostrada, lo que limita la evidencia de robustez en produccion.
-- No hay informacion sobre rendimiento en contextos largos, saturacion de la ventana, ni comportamiento con prompts que excedan la longitud soportada.
+- Responde con las palabras literales de las fuentes (titulares y resumenes): no explica ni razona, por lo que un modelo general de mayor tamano ofrece mejores explicaciones.
+- Tiende a enumerar en exceso: una pregunta sobre un unico elemento que varias fuentes mencionan puede devolver una lista.
+- Las listas alargan las respuestas y aumentan la latencia (15-20 s en CPU de dos nucleos frente a 9 s para un solo elemento).
+- Entrenado con un unico formato de prompt, el de `ask`; con otros prompts se comporta como el Qwen 0.5B original.
+- En tailandes mantiene los titulares de fuentes en ingles sin traducir.
+- Errores documentados por el autor: "nasa image of the day" devuelve una lista cuando se esperaba un solo elemento, y en dos ocasiones respondio cuando debia indicar que las fuentes no cubrian la pregunta ("python 4 release date", "kaspa price").
+- Las preguntas de la evaluacion principal no son ciegas para la build 4, lo que puede inflar los resultados; la evaluacion ciega de 40 preguntas arroja un 87%.
+- Riesgo de alucinacion reducido por diseno, pero no eliminado: el modelo podria citar fuentes inexistentes o inventar numeros en casos limite no cubiertos por el entrenamiento.
+- Licencia Apache 2.0, que permite uso comercial sin restricciones adicionales, igual que el modelo base.
+- El dataset de entrenamiento se limita a fuentes gubernamentales estadounidenses y datos abiertos, lo que puede introducir sesgo de cobertura geografica y tematica.
+- No apto para tareas generales de generacion, codigo, matematicas o razonamiento multi-paso.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/unlimitedpipe/ask-0.5b-GGUF
+- Modelo en Hugging Face: https://huggingface.co/unlimitedpipe/ask-0.5b-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/unlimitedpipe/ask-sft-public
+- Repositorio de UnlimitedPipe: https://github.com/Fuyuki0/unlimitedpipe
+- Codigo y evaluaciones de `ask`: https://github.com/Fuyuki0/unlimitedpipe/tree/main/research/ask
+- Modelo sucesor: https://huggingface.co/unlimitedpipe/decide-0.5b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio de UnlimitedPipe en GitHub: https://github.com/Fuyuki0/unlimitedpipe
-- Banco de pruebas de evaluacion: https://github.com/Fuyuki0/unlimitedpipe/tree/main/research/ask
-
-Nota: la busqueda web realizada no devolvio resultados relevantes sobre el modelo; los enlaces anteriores proceden de la model card y de los metadatos del repositorio de Hugging Face.

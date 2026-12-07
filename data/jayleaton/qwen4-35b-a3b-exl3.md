@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3 es una cuantización EXL3 del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario jayleaton. El modelo base es un transformer de tipo Mixture of Experts (MoE) de Qwen, con 256 expertos enrutados por capa y activación top-8, al que se le añaden componentes poco habituales: una tabla de embeddings n-grama de gran tamaño, una capa MTP (multi-token prediction) y una torre de visión. Esta versión cuantizada reduce el peso de los shards destinados a GPU a 20,1 GB, lo que permite ejecutar un modelo de esa categoría en hardware de consumo con suficiente VRAM.
+Qwen4-35B-A3B-EXL3 es una cuantización EXL3 del modelo Qwen4-35B-A3B, publicada por el usuario jayleaton. El modelo original lo desarrolla el equipo Qwen de Alibaba, y esta versión lo adapta para su uso con el runtime exllamav3, empleando cuantización EXL3 de 4,08 bits por peso de media. El resultado es un conjunto de pesos de 20,1 GB en tres shards que cabe en GPUs de consumo alto, frente a los 104 GB del repositorio completo (que incluye la tabla de embeddings n-gram en BF16 y la torre de visión).
 
-La relevancia de esta ficha es doble. Por un lado, demuestra el estado del arte en cuantización de modelos MoE con EXL3, con una pérdida de calidad medida (KL de 0,0219 frente al BF16 de referencia y un 95,85% de acuerdo top-1). Por otro, expone una limitación práctica importante: la versión actual de exllamav3 (v1.6.9) no reconoce el nombre de arquitectura `Qwen4MoeForConditionalGeneration`, por lo que el repositorio no se puede cargar tal cual sin parchear el runtime.
+La arquitectura es un transformer de tipo mezcla de expertos (MoE) con 256 expertos enrutados por capa y top-8 activos, complementado con una capa MTP (multi-token prediction), una torre de visión y una tabla de embeddings n-gram. El nombre comercial indica 35B de parámetros totales, aunque los safetensors reales suman 10.495.511.024 parámetros (10,5B), lo que supone una discrepancia notable respecto a la nomenclatura del modelo base que conviene tener en cuenta.
 
-El modelo está pensado para inferencia local en GPU con exllamav3, no para despliegues estándar con transformers, vLLM o llama.cpp. Su licencia Apache-2.0 facilita el uso comercial, pero la madurez del ecosistema de ejecución es todavía limitada.
+Es relevante ahora porque demuestra un flujo de cuantización de un MoE grande con calibración selectiva por experto, manteniendo una fidelidad alta (KL de 0,0192 frente al BF16 de referencia, 95,80% de acuerdo top-1) y reduciendo el peso en GPU a unos 20 GB. No obstante, el runtime exllamav3 v1.6.9 todavía no reconoce el nombre de arquitectura `Qwen4MoeForConditionalGeneration`, por lo que requiere un mapeo manual para cargar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-MoE) con Gated DeltaNet, capa MTP y torre de visión |
-| Parametros totales | 10.495.511.024 (según safetensors del repo cuantizado); el nombre del modelo base indica 35B |
-| Parametros activos | No disponible (top-8 de 256 expertos enrutados por capa) |
+| Arquitectura | Transformer MoE (qwen4_moe), 256 expertos enrutados por capa, top-8, con capa MTP, torre de visión y tabla de embeddings n-gram |
+| Parámetros totales | 10.495.511.024 (según safetensors); el nombre del modelo base indica 35B |
+| Parámetros activos | No disponible (top-8 de 256 expertos por capa, pero sin cifra oficial de parámetros activos) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | EXL3: 4,0 bpw en expertos enrutados y capa MTP; 6,0 bpw en atención, Gated DeltaNet y expertos compartidos; 8,0 bpw en `lm_head`; embeddings de token en 16 bits; tabla n-grama y torre de visión en BF16 |
+| Tipos de cuantización | EXL3: 4,0 bpw en expertos enrutados y capa MTP; 6,0 bpw en atención, Gated DeltaNet y expertos compartidos; 8,0 bpw en `lm_head`; embeddings de tokens en 16 bits; tabla n-gram en BF16 (opcional int8) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (EXL3), más `model-vision.safetensors` y `ngram_embedding.safetensors` en BF16 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (EXL3), con `quantization_config.json` por tensor |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 256 expertos enrutados por capa y activación top-8, combinado con capas de atención y Gated DeltaNet. Incorpora además una capa de multi-token prediction (MTP) y una tabla de embeddings n-grama independiente, lo que sugiere un diseño orientado a mejorar la eficiencia de decodificación y el modelado de secuencias largas. La torre de visión es un componente separado en BF16.
+El modelo base es un transformer de mezcla de expertos con 256 expertos enrutados por capa y enrutamiento top-8, lo que permite activar solo una fracción de los parámetros en cada token. Incorpora además una capa MTP (multi-token prediction), una torre de visión (config `qwen4_moe_vision`) y una tabla de embeddings n-gram de 41,0 GB en BF16 que se consulta por token y está pensada para residir en RAM del host o en NVMe mapeado en memoria, no en VRAM. La atención y los bloques Gated DeltaNet se cuantizan a 6,0 bpw, mientras que los expertos enrutados bajan a 4,0 bpw.
 
-Esta publicación no entrena el modelo: es una cuantización EXL3 del checkpoint BF16 de Qwen (revisión `c06f0c19d9411aba77f8d5948f69ae825c7161cb`). La calibración se realizó con 250 filas de 2.048 tokens formateadas con la plantilla de chat del modelo, y los expertos enrutados se calibraron únicamente con los tokens que les fueron asignados. 23 expertos enrutados no recibieron tokens de calibración, por lo que su `down_proj` se cuantizó sin calibrar; sus `gate_proj` y `up_proj` sí se calibraron con las estadísticas de entrada de la capa. El comando de conversión fue `convert.py -b 4.0 --hq -hb 8 -mb 4 -ngb 16 -rc -cb mul1 -cr 250 -cc 2048`, ejecutado con exllamav3 1.6.4 y soporte añadido para Qwen4-MoE.
+El proceso de cuantización emplea calibración selectiva: 1.062 filas de hasta 8.192 tokens (1.078.236 tokens en total) extraídas de un pool mezclado de código, razonamiento de código, tool calls, matemáticas, chat, texto multilingüe, texto web, Wikipedia y trazas de razonamiento científico. Los expertos enrutados se calibran solo con los tokens que les corresponden, y solo 2 expertos quedaron sin calibración (frente a 23 en la versión v1). La conversión se hizo con exllamav3 1.6.4 y el comando `convert.py -b 4.0 --hq -hb 8 -mb 4 -ngb 16 -rc -cb mul1 -cr 1062 -cc 8192`. No se documentan datos sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B.
-- Capacidades de visión: la torre de visión en BF16 está incluida y, según el autor, describió correctamente dos imágenes de prueba, aunque la calidad de imagen no se ha medido más allá de eso.
-- Predicción multi-token (MTP): la capa MTP está cuantizada a 4,0 bpw e incluida en los shards de GPU.
-- Modelado n-grama: tabla de embeddings n-grama de 41,0 GB en BF16, pensada para residir en RAM de host o en NVMe con memory-mapping.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto y razonamiento general, según la mezcla de calibración (chat, web, Wikipedia, ciencia).
+- Razonamiento de código y matemáticas, con datos de calibración específicos de code reasoning y math reasoning.
+- Soporte de tool calling y function calling, presente en los datos de calibración.
+- Capacidad de visión experimental mediante torre BF16; el autor reporta que describió correctamente dos imágenes de prueba, sin medición de calidad más allá de eso.
+- Capacidad de predicción multi-token (capa MTP) para decodificación especulativa.
+- Tabla de embeddings n-gram para enriquecer la representación de tokens.
+- Capacidades multilingües: no disponible el detalle de idiomas soportados.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de gran VRAM: el modelo cabe en 20,1 GB de pesos en GPU, por lo que una RTX 4090 (24 GB) o una RTX 5090 pueden alojarlo, dejando margen para caché KV según contexto.
-- Investigación en cuantización MoE: sirve como referencia para estudiar el impacto de cuantizar expertos enrutados a 4,0 bpw frente a atención y expertos compartidos a 6,0 bpw, con métricas KL y acuerdo top-1 publicadas.
-- Evaluación de runtimes exllamav3: útil para probar el soporte de arquitecturas Qwen4-MoE y el mapeo de `Qwen4MoeForConditionalGeneration` en versiones parcheadas del runtime.
-- Prototipado de asistentes multimodales: la torre de visión permite experimentar con descripción de imágenes en local, aunque con soporte experimental y sin métricas de calidad publicadas.
-- Procesamiento de documentos largos con memoria externa: la tabla n-grama en RAM o NVMe permite explorar técnicas de recuperación léxica sin consumir VRAM.
-- Despliegue en estaciones de trabajo con CPU y GPU combinadas: al mantener la tabla n-grama fuera de la GPU, el modelo se adapta a equipos con 24 GB de VRAM y 64 GB o más de RAM.
+- Inferencia local en GPU de consumo alto: con 20,1 GB de pesos en GPU, el modelo puede ejecutarse en una RTX 4090 (24 GB) o similar, dejando la tabla n-gram en RAM del host, lo que permite desplegar un MoE grande en una sola máquina.
+- Generación de código en pipelines de desarrollo: el soporte de tool calling y la calibración con datos de código lo hacen apto para asistentes de programación integrados en editores o CI/CD, siempre que se resuelva el mapeo de arquitectura en el runtime.
+- Razonamiento matemático y científico: la calibración incluye trazas de math reasoning y science reasoning, útil para asistentes de análisis técnico o tutoría.
+- Atención al cliente multilingüe: la mezcla de calibración incluye chat y texto multilingüe, aunque la longitud de contexto no está documentada y debe verificarse antes de usarlo en conversaciones largas.
+- Procesamiento de documentos con imagen: la torre de visión, aunque experimental, permite extraer descripciones de imágenes o capturas en flujos de digitalización, con la advertencia de que la calidad no está medida.
+- Decodificación especulativa con MTP: la capa MTP cuantizada a 4,0 bpw permite acelerar la generación en runtimes que la aprovechen, útil en servicios de inferencia con requisitos de latencia.
+- Investigación en cuantización de MoE: el repositorio documenta el proceso de calibración por experto y las métricas KL, lo que lo convierte en referencia para estudiar el impacto de la cuantización en modelos de mezcla de expertos.
 
 ## Benchmarks y rendimiento
 
 | Modelo | KL medio vs HF BF16 | Acuerdo top-1 |
 |---|---|---|
-| EXL3 4,08 bpw (este repo) | 0,0219 | 95,85% |
+| EXL3 4,08 bpw v2 (este repo) | 0,0192 | 95,80% |
+| EXL3 4,08 bpw v1 (versión anterior) | 0,0219 | 95,85% |
 | Deriva de referencia: exllamav3 con pesos BF16 sin cuantizar | 0,0134 | 96,85% |
 
-La comparación cubre 16.384 tokens (8 secuencias de 2.048 tokens) y solo la ruta de texto; la torre de visión y la capa MTP no se evaluaron. Parte del KL de 0,0219 corresponde a la deriva entre runtimes (0,0134), no a la cuantización.
+La comparación cubre 16.384 tokens (8 secuencias de 2.048 tokens) y solo la ruta de texto; la torre de visión y la capa MTP no se evaluaron. Parte del KL de 0,0192 corresponde a deriva entre runtimes (0,0134), no a pérdida por cuantización. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 20,1 GB para los shards de pesos en GPU (texto y capa MTP). Hay que sumar la caché KV, que depende del contexto y no se especifica.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 5090 (32 GB), A100 40/80 GB, H100. En GPUs de 24 GB el margen para contexto es ajustado.
-- Cabe en GPU de consumo: sí, en RTX 4090 o superiores, siempre que se mantenga la tabla n-grama fuera de la GPU.
-- RAM/NVMe: la tabla n-grama ocupa 41,0 GB en BF16 y debe residir en RAM de host o en NVMe con memory-mapping; se recomiendan 64 GB de RAM o más.
-- Opciones de despliegue: exclusivamente exllamav3 (versión parcheada para reconocer `Qwen4MoeForConditionalGeneration` y `qwen4_moe_vision`). No hay soporte indicado para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: unos 20,1 GB para los shards de pesos en GPU; la tabla n-gram (41,0 GB en BF16 o 21,8 GB en int8) debe residir en RAM del host o en NVMe mapeado en memoria.
+- GPU recomendadas: A100 40/80 GB, H100, RTX 4090 (24 GB) o RTX 3090 (24 GB) para los pesos; la tabla n-gram requiere RAM del sistema adicional.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con 24 GB, siempre que la tabla n-gram se mantenga fuera de VRAM.
+- Opciones de despliegue: exllamav3 (runtime nativo, versión 1.6.4 o superior con soporte Qwen4-MoE), con la salvedad de que v1.6.9 no reconoce el nombre de arquitectura y requiere mapeo manual. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-EXL3 (este repo) | 10,5B en safetensors del repo; nombre del base 35B | No disponible | EXL3 4,08 bpw | Apache-2.0 | Hugging Face, requiere exllamav3 parcheado |
-| Qwen/Qwen4-35B-A3B (base) | 35B según nombre | No disponible | BF16 | Apache-2.0 | Hugging Face |
-| Otras cuantizaciones del mismo base | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen4-35B-A3B-EXL3 (este repo) | 10,5B (safetensors); nombre indica 35B | No disponible | EXL3 4,08 bpw | Apache 2.0 | Hugging Face, requiere exllamav3 con mapeo |
+| Qwen4-35B-A3B (base) | No disponible | No disponible | BF16 | Apache 2.0 | Hugging Face |
+| Versión v1 del mismo repo | 10,5B | No disponible | EXL3 4,08 bpw | Apache 2.0 | Hugging Face (revisión 7905abf6) |
 
-No se dispone de datos de benchmarks comparativos con modelos alternativos en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El runtime exllamav3 v1.6.9 no reconoce el nombre de arquitectura `Qwen4MoeForConditionalGeneration`; el repositorio no se carga tal cual sin modificar el runtime.
-- El soporte de visión es experimental y solo se validó con dos imágenes de prueba; no hay métricas de calidad de imagen.
-- 23 expertos enrutados se cuantizaron sin calibrar en su `down_proj`, lo que puede introducir degradación localizada no medida.
-- Las métricas de precisión cubren solo la ruta de texto; la capa MTP y la visión no se evaluaron.
-- La tabla n-grama de 41,0 GB exige RAM o NVMe adicionales y una gestión cuidadosa del memory-mapping.
-- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto.
-- La licencia Apache-2.0 permite uso comercial, pero la ausencia de soporte en runtimes maduros limita su uso en producción.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria independiente.
+- El runtime exllamav3 v1.6.9 no reconoce la arquitectura `Qwen4MoeForConditionalGeneration`, por lo que el repositorio no carga tal cual; requiere que el runtime mapee ese nombre al soporte `qwen4_exp` existente.
+- La torre de visión es experimental y su calidad no se ha medido más allá de dos imágenes de prueba; además, el runtime debe reconocer `qwen4_moe_vision`.
+- Las métricas de fidelidad cubren solo la ruta de texto; no hay evaluación de visión ni de la capa MTP.
+- Dos expertos enrutados (capa 10, experto 8; capa 11, experto 193) se cuantizaron sin calibración en `down_proj`, lo que puede afectar a su comportamiento en dominios poco representados.
+- Discrepancia entre el nombre del modelo (35B) y los parámetros reales en safetensors (10,5B); conviene verificar la configuración antes de dimensionar hardware.
+- Longitud de contexto e idiomas soportados no documentados; riesgo de comportamiento degradado en contextos largos o idiomas no representados en la calibración.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de sesgo.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el modelo base y su cumplimiento recae en el usuario.
+- La tabla n-gram de 41 GB exige planificación de memoria del host; si se usa la versión int8 opcional, hay que dequantizarla o disponer de un runtime que la lea directamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jayleaton/Qwen4-35B-A3B-EXL3
+- Repositorio Hugging Face: https://huggingface.co/jayleaton/Qwen4-35B-A3B-EXL3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Repositorio exllamav3: https://github.com/turboderp-org/exllamav3
-- Perfil X del autor: https://x.com/jayleaton
-- Apoyo al autor: https://buymeacoffee.com/jayleaton y https://ko-fi.com/jayleaton
+- Revisión v1: https://huggingface.co/jayleaton/Qwen4-35B-A3B-EXL3/tree/7905abf6584937037450b8e42b690a86a9898421
+- Perfil del autor en X: https://x.com/jayleaton

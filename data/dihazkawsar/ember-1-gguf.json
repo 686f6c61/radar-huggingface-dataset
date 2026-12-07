@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "dihazkawsar/Ember-1-GGUF",
+  "slug": "dihazkawsar-ember-1-gguf",
+  "author": "dihazkawsar",
+  "url": "https://huggingface.co/dihazkawsar/Ember-1-GGUF",
+  "created_at": "2026-12-07T12:52:06.000Z",
+  "updated_at": "2026-12-07T12:52:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "ember",
+    "ember-1",
+    "llama-cpp",
+    "ollama",
+    "imatrix",
+    "deepseek-v41",
+    "moe",
+    "engram",
+    "dspark",
+    "256k-context",
+    "reasoning",
+    "tool-calling",
+    "coding",
+    "cybersecurity",
+    "svg",
+    "3d",
+    "bangladesh",
+    "open-source",
+    "text-generation",
+    "en",
+    "base_model:dihazkawsar/Ember-1",
+    "base_model:finetune:dihazkawsar/Ember-1",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "dihazkawsar/Ember-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Glenn White - Controls Engineer, Toyota Material Handling | LinkedIn",
+      "url": "https://www.linkedin.com/in/glenndwhite",
+      "snippet": "View Glenn White’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
+}

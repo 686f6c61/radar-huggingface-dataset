@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "ilchats/tatar-ppmi-svd200-word2vec",
+  "slug": "ilchats-tatar-ppmi-svd200-word2vec",
+  "author": "ilchats",
+  "url": "https://huggingface.co/ilchats/tatar-ppmi-svd200-word2vec",
+  "created_at": "2026-12-07T12:29:09.000Z",
+  "updated_at": "2026-12-07T12:41:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "tt"
+  ],
+  "tags": [
+    "word2vec",
+    "tt",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 380436075,
+  "storage_human": "380 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "truezfy",
   "url": "https://huggingface.co/truezfy/termbench-verl-a6000",
   "created_at": "2026-12-06T16:51:20.000Z",
-  "updated_at": "2026-12-06T16:51:21.000Z",
+  "updated_at": "2026-12-06T17:51:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -14,6 +14,7 @@
     "en"
   ],
   "tags": [
+    "safetensors",
     "agent",
     "reinforcement-learning",
     "tool-use",
@@ -29,19 +30,21 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 11962203021,
+  "storage_human": "12.0 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-0.8B",
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "truezfy/terminal-agent-post-training-gpu-poor-edition",
+  "renamed_at": "2026-12-07T13:16:44.815Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-`alalgoat/llm-course-hw3-dora` es un modelo de generacion de texto publicado en Hugging Face por el usuario `alalgoat`. El identificador y los tags del repositorio (`mistral`, `llm-course-hw3-dora`, `dora`) sugieren que se trata de un ejercicio academico de un curso de LLM: un ajuste fino de un modelo base de la familia Mistral mediante la tecnica DoRA (Weight-Decomposed Low-Rank Adaptation), una variante de LoRA que descompone los pesos en magnitud y direccion para mejorar la adaptacion con pocos parametros entrenables.
+DoRA — классификация тональности твитов es un ajuste fino (fine-tuning) del modelo base `OuteAI/Lite-Oute-1-300M-Instruct`, desarrollado por el usuario alalgoat en el contexto de una tarea académica sobre PEFT (Parameter-Efficient Fine-Tuning). El modelo resuelve una tarea concreta: clasificar tweets en inglés en tres clases de sentimiento (`negative`, `neutral`, `positive`). No es un modelo de propósito general, sino un adaptador especializado que se apoya en un modelo base de 300 millones de parámetros.
 
-El modelo cuenta con 300.049.792 parametros totales segun los metadatos de safetensors, lo que lo situa en el rango de los modelos pequenos (aproximadamente 300M). El repositorio ocupa 1,2 GB y se distribuye en formato safetensors compatible con la libreria `transformers`. La model card es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva sobre entrenamiento, datos, licencia o evaluacion.
+La relevancia de esta ficha es limitada: se trata de un artefacto educativo que demuestra la implementación manual de DoRA (Weight-Decomposed Low-Rank Adaptation) en PyTorch, una técnica que descompone la actualización de pesos en dirección (matrices LoRA de bajo rango) y magnitud (vector entrenable independiente). El resultado es un modelo que supera el umbral de Macro F1 = 0.5 en el conjunto de test de `cardiffnlp/tweet_eval` (configuración `sentiment`), partiendo de un F1 de 0.16 en el modelo base.
 
-La relevancia de este modelo es limitada fuera de su contexto original: se trata de un artefacto de aprendizaje con cero descargas y cero likes en el momento de la consulta, sin documentacion tecnica publicada. Resulta util como referencia para quienes estudian tecnicas de ajuste eficiente de parametros (PEFT) sobre arquitecturas Mistral, pero no como modelo de produccion.
+El modelo tiene 300.049.792 parámetros totales (según safetensors) y un tamaño de repositorio de 1.2 GB. Está publicado bajo la librería `transformers` y la licencia no está especificada. Su uso previsto es la clasificación de sentimiento en tweets en inglés, no la generación de texto abierta, a pesar de que el pipeline declarado sea `text-generation`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Mistral, segun tags del repositorio) |
+| Arquitectura | Transformer decoder-only (modelo base Lite-Oute-1-300M-Instruct) con adaptadores DoRA en capas `k_proj` y `v_proj` |
 | Parametros totales | 300.049.792 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo pesos safetensors en el repositorio) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | inglés (tweets en inglés según la model card) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Tamano del repositorio | 1,2 GB |
-| Tecnica de ajuste | DoRA (inferida del nombre del modelo) |
 
 ## Arquitectura y entrenamiento
 
-Los tags del repositorio indican `mistral`, `text-generation` y `conversational`, lo que apunta a una arquitectura transformer decoder-only de la familia Mistral adaptada para generacion de texto conversacional. El nombre `hw3-dora` sugiere un tercer trabajo practico de un curso, con ajuste mediante DoRA. No se dispone de informacion publicada sobre el numero de capas, dimensiones ocultas, mecanismo de atencion (GQA, sliding window attention) ni vocabulario.
+El modelo parte de `OuteAI/Lite-Oute-1-300M-Instruct`, un transformer decoder-only de 300M de parámetros. Sobre él se aplican adaptadores DoRA (Weight-Decomposed Low-Rank Adaptation) implementados manualmente en PyTorch. DoRA descompone la actualización de pesos en dos componentes: dirección, mediante matrices LoRA de bajo rango, y magnitud, mediante un vector entrenable separado. Los adaptadores se aplican únicamente a las capas `k_proj` y `v_proj` de la atención, manteniendo congelados los pesos originales del modelo base.
 
-No hay datos sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no documenta hiperparametros, regimen de precision (fp16, bf16, fp32) ni infraestructura de computo. Toda la seccion de entrenamiento de la model card original permanece como `[More Information Needed]`.
+El entrenamiento se realizó sobre el dataset `cardiffnlp/tweet_eval` (configuración `sentiment`), con 10.000 ejemplos de entrenamiento, 3 épocas, batch size 16, learning rate 5e-4, optimizador AdamW con weight decay 0.01, rank 8 y alpha 16. La métrica objetivo fue Macro F1 en test. No se documenta el número total de tokens vistos, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables a una tarea de clasificación).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva segun el pipeline declarado (`text-generation`).
-- Uso conversacional, segun el tag `conversational`.
-- Compatibilidad con `transformers` y con text-generation-inference (tags `text-generation-inference` y `endpoints_compatible`).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Clasificación de sentimiento en tweets en inglés en tres clases: `negative`, `neutral`, `positive`.
+- Ajuste eficiente de parámetros mediante DoRA sobre un modelo base instruct.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe: no disponible (la model card solo menciona tweets en inglés).
+- No se documenta modo thinking, visión ni audio.
+- El pipeline declarado es `text-generation`, pero el uso real documentado es clasificación.
 
 ## Casos de uso
 
-- Experimentacion academica con DoRA: el modelo sirve como referencia para reproducir un flujo de ajuste eficiente de parametros sobre una base Mistral y comparar el comportamiento frente a LoRA clasico en tareas de generacion.
-- Prototipado rapido de interfaces conversacionales: al ser un modelo de 300M de parametros y 1,2 GB en safetensors, puede cargarse en entornos de desarrollo modestos para probar pipelines de `transformers` o text-generation-inference antes de escalar a modelos mayores.
-- Evaluacion de tecnicas PEFT en cursos y talleres: permite a estudiantes inspeccionar los pesos resultantes, comparar la descomposicion magnitud-direccion de DoRA y medir el impacto en la perplejidad sobre un corpus de validacion propio.
-- Pruebas de integracion con endpoints compatibles: los tags `endpoints_compatible` y `text-generation-inference` permiten desplegarlo en infraestructura de inferencia estandar para validar pipelines de despliegue sin coste de GPU elevado.
-- Generacion de texto de dominio acotado tras un nuevo ajuste fino: dado su tamano reducido, es viable reentrenarlo con DoRA sobre un corpus especifico (por ejemplo, respuestas de soporte tecnico) en una unica GPU consumer.
-- Benchmarking de infraestructura: por su tamano, resulta util para medir latencia y throughput de frameworks de inferencia (vLLM, TGI, llama.cpp) en configuraciones de hardware pequenas antes de trasladar las pruebas a modelos de mayor escala.
+- Análisis de sentimiento en redes sociales: el modelo puede clasificar tweets en inglés en las tres clases documentadas, útil para monitorización de marca o estudios de opinión sobre `tweet_eval`.
+- Investigación académica sobre PEFT: sirve como referencia reproducible de una implementación manual de DoRA sobre un modelo de 300M, útil para comparar con LoRA en condiciones controladas.
+- Prototipado educativo: adecuado para demostrar el flujo completo de fine-tuning con adaptadores en PyTorch y `transformers`.
+- Filtrado de comentarios en inglés: puede emplearse para preclasificar reseñas o comentarios cortos antes de un análisis más profundo.
+- Baseline en experimentos de clasificación: su Macro F1 de 0.51 sobre `tweet_eval` permite usarlo como punto de partida en comparaciones con modelos mayores.
+- Docencia en cursos de LLM: el repositorio y el notebook asociado permiten ilustrar la diferencia entre LoRA y DoRA y el efecto del rank y alpha en el rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Macro F1 (tweet_eval sentiment) |
+|---|---|
+| Modelo base (OuteAI/Lite-Oute-1-300M-Instruct) | 0.16 |
+| DoRA (este modelo) | 0.51 |
+| LoRA (referencia en la model card) | 0.52 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La comparación con LoRA está limitada por diferencias en volumen y duración del entrenamiento, según la propia model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 0,6 GB solo para pesos (300M parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, alrededor de 1-2 GB.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,3 GB para pesos.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 0,15 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en GPUs de gama de entrada y en CPU para inferencia lenta.
-- Cabe en GPU consumer: si, con amplio margen.
-- Opciones de despliegue: `transformers` (soporte nativo declarado), text-generation-inference (tag del repositorio), y herramientas compatibles con safetensors como vLLM. El soporte de llama.cpp u Ollama requeriria conversion a GGUF, no incluida en el repositorio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1.2 GB en fp32 para los pesos completos (300M parámetros); en fp16 o bf16, alrededor de 0.6 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer modernas (GTX 1650 en adelante).
+- Opciones de despliegue: `transformers` (librería declarada), `vLLM`, `llama.cpp` (previa conversión a GGUF), `Ollama` (previa conversión), `TGI`.
+- Latencia y throughput estimados: no disponibles. Por el tamaño (300M) se espera una latencia de milisegundos por petición en GPU consumer, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| alalgoat/llm-course-hw3-dora | 300.049.792 | no disponible | no disponible | Hugging Face (0 descargas) |
-| Mistral-7B (base de la familia) | 7.000M aprox. | no disponible en esta ficha | Apache 2.0 (segun la familia Mistral) | Hugging Face |
-| Modelos PEFT de curso comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Macro F1 (tweet_eval) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DoRA (este modelo) | 300M | no disponible | 0.51 | no disponible | Hugging Face |
+| LoRA sobre el mismo base | 300M | no disponible | 0.52 | no disponible | no disponible |
+| Modelo base Lite-Oute-1-300M-Instruct | 300M | no disponible | 0.16 | no disponible | Hugging Face |
+| `cardiffnlp/twitter-roberta-base-sentiment-latest` | ~125M | 512 | no disponible en esta ficha | no disponible | Hugging Face |
 
-La comparacion directa con alternativas de la misma categoria (adaptadores DoRA o LoRA de ~300M sobre Mistral) no es posible con la informacion disponible, ya que no se han publicado resultados de evaluacion ni se identifican modelos equivalentes en la documentacion consultada.
+No se dispone de datos de benchmarks de alternativas en la información proporcionada; la comparación con LoRA y con el modelo base procede de la propia model card.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla autogenerada: no hay informacion sobre sesgos, datos de entrenamiento ni evaluacion de riesgos.
-- Riesgo de alucinacion: no cuantificado; al ser un ajuste academico sin alineacion documentada, es probable que genere contenido inexacto o incoherente.
-- Licencia no especificada: no se puede confirmar el uso comercial; debe contactarse con el autor antes de cualquier despliegue en produccion.
-- Idiomas soportados no declarados: se desconoce la cobertura multilingue real.
-- Contexto maximo no documentado: no se puede planificar su uso en tareas de contexto largo.
-- Modelo sin traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de validacion por parte de la comunidad.
-- El tag `arxiv:1910.09700` corresponde a la calculadora de impacto ambiental de Lacoste et al. citada en la plantilla, no a un paper del modelo.
-- No se recomienda su uso en produccion sin una evaluacion propia de calidad, sesgos y seguridad.
+- El modelo está entrenado exclusivamente para tweets en inglés; su rendimiento fuera de ese dominio o idioma no está documentado.
+- Puede fallar en casos de sarcasmo, sentimiento mixto y formulaciones ambiguas, según reconoce la model card.
+- Riesgo de alucinación: aunque la tarea es de clasificación, el pipeline declarado es `text-generation`, lo que puede inducir a un uso incorrecto del modelo como generador.
+- La licencia no está especificada, por lo que no se puede garantizar el uso comercial sin consultar al autor.
+- El modelo es un artefacto académico con 55 descargas y 0 likes; no hay evidencia de validación en producción.
+- El umbral Macro F1 = 0.5 se supera por un margen estrecho (0.51), lo que limita su fiabilidad en aplicaciones críticas.
+- No se documenta la longitud de contexto del modelo base ni la composición exacta del dataset de entrenamiento.
+- La comparación con LoRA (0.52) sugiere que DoRA no supera a LoRA en este experimento concreto, aunque las condiciones no son directamente comparables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alalgoat/llm-course-hw3-dora
-- Paper de DoRA (Weight-Decomposed Low-Rank Adaptation): no disponible en la informacion proporcionada
-- Paper de la calculadora de impacto ambiental citada en la model card: https://arxiv.org/abs/1910.09700
-- Calculadora ML Impact: https://mlco2.github.io/impact
-- Repositorio o demo adicional: no disponible
+- Modelo base: https://huggingface.co/OuteAI/Lite-Oute-1-300M-Instruct
+- Dataset: https://huggingface.co/datasets/cardiffnlp/tweet_eval
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

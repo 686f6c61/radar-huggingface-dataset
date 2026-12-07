@@ -2,86 +2,94 @@
 
 ## Resumen
 
-cctype-ct-punc-zh es una conversión a Core ML del modelo de puntuación CT-Transformer de FunASR, desarrollado originalmente por Tongyi Lab (Alibaba). Su función es añadir signos de puntuación (，。？、) a texto chino que carece de ellos, admitiendo también palabras en inglés intercaladas. El modelo base es `iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch`, publicado en ModelScope, y esta versión ha sido convertida por Sixlab para cctype, una aplicación nativa de dictado para macOS, como complemento del modelo de reconocimiento de voz `cctype-seaco-paraformer-zh`.
+cctype-ct-punc-zh es una conversión a Core ML del modelo de puntuación CT-Transformer de FunASR (Tongyi Lab, Alibaba). Su función es restaurar los signos de puntuación (，。？、) en texto chino que carece de ellos, admitiendo además palabras en inglés intercaladas. No es un modelo generativo: es un clasificador de tokens que asigna a cada token de entrada una de seis clases (desconocido, sin puntuación, coma, punto, interrogación, pausa enumerativa).
 
-Se trata de un modelo de clasificación de tokens (token-classification) que asigna a cada token de entrada una de seis clases: desconocido, sin puntuación, coma, punto, interrogación o enumeración. La arquitectura subyacente es un CT-Transformer (Continuous-Token Transformer), una variante de transformer diseñada específicamente para la predicción de puntuación sobre secuencias de tokens de ASR. El paquete Core ML ocupa aproximadamente 71 MB con pesos cuantizados a 8 bits.
+El modelo lo publica SIXlabdesign como componente del pipeline de ccVox, una aplicación nativa de dictado para macOS. Se usa como complemento del reconocedor de voz ccvox-seaco-paraformer-zh: el ASR produce texto sin puntuar y este modelo se encarga de segmentarlo. La relevancia es práctica: permite ejecutar la puntuación en local sobre Apple Silicon mediante Core ML, sin depender de servicios en la nube.
 
-Su relevancia radica en que resuelve un problema muy concreto en pipelines de reconocimiento de voz: los transcriptores ASR suelen producir texto sin puntuar, y este modelo restaura la legibilidad añadiendo signos de forma automática. La conversión a Core ML permite ejecutarlo de forma nativa y eficiente en macOS, sin depender de PyTorch ni de infraestructura Python en el dispositivo.
+El repositorio pesa 0,4 GB e incluye dos variantes de pesos: FP32 (unos 280 MB) y 8 bits con cuantización lineal simétrica (unos 71 MB). La longitud máxima de entrada es de 512 tokens y el modelo base es el CT-Transformer chino-inglés de FunASR con vocabulario de 272.727 entradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CT-Transformer (transformer para clasificación de tokens) |
+| Arquitectura | CT-Transformer (transformer para etiquetado de tokens) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana de entrada (L ≤ 512); clasificación en ventanas de 20 palabras |
-| Tipos de cuantizacion | Pesos 8 bits (cuantización lineal simétrica), cómputo FP32 |
-| Idiomas soportados | Chino (zh), inglés (en) |
+| Longitud de contexto | 512 tokens de entrada (L ≤ 512) |
+| Tipos de cuantizacion | FP32 y 8 bits (cuantizacion lineal simetrica de pesos, computo en FP32) |
+| Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (`.mlpackage`); vocabulario en `tokens.json` |
+| Formato de pesos | Core ML (.mlpackage) |
+| Tamano del repositorio | 0,4 GB (FP32 ~280 MB, 8 bits ~71 MB) |
+| Pipeline | token-classification |
+| Modelo base | iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch |
+| Vocabulario | 272.727 entradas (tokens.json, identico al de FunASR) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un CT-Transformer, una arquitectura transformer orientada a la clasificación token a token para la inserción de puntuación en transcripciones ASR. La entrada son identificadores de token con forma `[1, L]` y la salida es una clase por token con la misma forma `[1, L]`, con seis posibles etiquetas: 0 `<unk>`, 1 sin puntuación, 2 coma (，), 3 punto (。), 4 interrogación (？) y 5 enumeración (、). La tokenización sigue el esquema de FunASR sin jieba: las secuencias de caracteres ASCII se tratan como una palabra y cada carácter restante como una palabra independiente.
+El modelo original es un CT-Transformer de FunASR, un transformer encoder disenado para etiquetado de secuencias token a token. La tarea es de clasificacion multiclase: cada token recibe una etiqueta entre seis posibles (0 desconocido, 1 sin puntuacion, 2 coma, 3 punto, 4 interrogacion, 5 pausa enumerativa). El vocabulario combina caracteres chinos y palabras en ingles en minusculas.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La conversión a Core ML aplica cuantización lineal simétrica de pesos a 8 bits manteniendo el cómputo en FP32, con un tamaño resultante de aproximadamente 71 MB. El autor indica que la salida es idéntica a la del modelo original de FunASR en los textos de referencia. El procesamiento se realiza clasificando 20 palabras cada vez y arrastrando las frases incompletas a la ventana siguiente.
+La tokenizacion replica el comportamiento de FunASR sin jieba: las secuencias contiguas de caracteres ASCII se tratan como una palabra y cada caracter no ASCII como una palabra independiente. El proceso de inferencia clasifica ventanas de 20 palabras y arrastra la frase incompleta a la ventana siguiente, de forma que el contexto se mantiene entre fragmentos. La conversion a Core ML mantiene el computo en FP32 en ambas variantes; la version de 8 bits solo comprime los pesos. El autor declara que ambas variantes producen una salida identica a la del modelo original de FunASR sobre los textos de referencia. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo ajuste por RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de puntuación sobre texto chino sin puntuar, insertando coma, punto, interrogación y enumeración.
-- Manejo de palabras en inglés intercaladas en texto chino.
-- Clasificación token a token con ventanas de hasta 512 tokens de entrada.
-- Procesamiento por ventanas deslizantes de 20 palabras con continuidad de frase entre ventanas.
-- Ejecución nativa en macOS mediante Core ML.
-- No soporta tool calling, function calling ni razonamiento multi-step.
-- No dispone de modo de pensamiento (thinking mode), visión ni audio.
-- Capacidad multilingüe limitada a chino e inglés.
+- Restauracion de puntuacion en texto chino sin puntuar, insertando coma, punto, interrogacion y pausa enumerativa.
+- Manejo de palabras en ingles intercaladas en el texto chino.
+- Etiquetado a nivel de token con seis clases discretas.
+- Procesamiento por ventanas de 20 palabras con arrastre de contexto entre ventanas.
+- Inferencia local en macOS sobre Core ML (Apple Silicon y CPUs compatibles).
+- No genera texto, no razona, no responde a instrucciones y no soporta tool calling ni agentes.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Puntuación de transcripciones ASR en chino: tras un pipeline de reconocimiento de voz, el modelo recibe la secuencia de tokens sin puntuar y devuelve la misma secuencia con signos insertados, mejorando la legibilidad del texto generado.
-- Aplicaciones de dictado en macOS: integrado en cctype como complemento del modelo Paraformer, permite que el texto dictado aparezca puntuado en tiempo real sin salir del dispositivo.
-- Preprocesado de subtítulos: para generar subtítulos legibles a partir de audio transcrito automáticamente, el modelo añade puntuación que facilita la segmentación y lectura.
-- Limpieza de corpus de texto: normalización de transcripciones masivas sin puntuación antes de indexarlas o analizarlas, aprovechando la ventana de 512 tokens y el procesamiento por bloques de 20 palabras.
-- Procesamiento en local sin conexión: al ser un paquete Core ML de 71 MB, puede ejecutarse en dispositivos macOS sin depender de servicios en la nube, lo que resulta adecuado para aplicaciones con requisitos de privacidad.
-- Integración en herramientas de accesibilidad: conversión de voz a texto puntuado para usuarios que dependen de dictado, con latencia baja al ejecutarse de forma nativa en el dispositivo.
+- Puntuacion de transcripciones de dictado: integrado en ccVox tras el reconocedor Paraformer, convierte la salida cruda del ASR en texto legible con comas y puntos, ejecutandose en local en el Mac del usuario.
+- Postprocesado de subtitulos generados por ASR: añade puntuacion a ficheros de subtitulos en chino para mejorar la legibilidad antes de publicarlos.
+- Limpieza de corpus de voz: en pipelines de datos, normaliza transcripciones sin puntuar procedentes de motores ASR antes de almacenarlas o entrenar otros modelos.
+- Preprocesado para traduccion automatica: segmentar y puntuar texto chino sin puntuacion mejora la calidad de sistemas de traduccion que dependen de fronteras de frase.
+- Indexacion y busqueda: la puntuacion permite dividir documentos transcritos en frases para motores de busqueda o sistemas de recuperacion (RAG) sobre audio transcrito.
+- Aplicaciones de accesibilidad: dictado en tiempo real en macOS con salida puntuada, sin enviar audio ni texto a servidores externos.
+- Prototipado en Swift: al ser un .mlpackage, se integra directamente en proyectos Xcode para experimentar con puntuacion en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente indica que la salida es idéntica a la del modelo original de FunASR en los textos de referencia, sin aportar métricas cuantitativas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente afirma que la salida es identica a la del modelo original de FunASR sobre los textos de referencia, sin cifras de precision, recall o F1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional; el paquete Core ML ocupa aproximadamente 71 MB en disco y se ejecuta en el dispositivo.
-- GPU recomendadas: cualquier Mac con soporte Core ML; no se especifican modelos concretos de GPU (A100, H100, RTX 4090) porque el modelo está orientado a ejecución nativa en macOS.
-- Cabe en hardware de consumo: sí, al estar diseñado para macOS y ocupar 71 MB.
-- Opciones de despliegue: Core ML en macOS; el modelo original de FunASR puede desplegarse con las herramientas de FunASR en Python.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: no aplica; es un modelo Core ML para macOS, no requiere GPU dedicada.
+- Memoria: la variante de 8 bits ocupa unos 71 MB en disco y la FP32 unos 280 MB; la huella en memoria es reducida y apta para equipos con 8 GB de RAM.
+- GPU recomendadas: no aplica en el sentido de GPU de servidor; se ejecuta sobre la Neural Engine o la GPU integrada de los chips Apple Silicon (M1 en adelante) y sobre CPU.
+- Cabe en cualquier Mac moderno con Apple Silicon; no esta pensado para CUDA ni para GPUs de escritorio NVIDIA.
+- Despliegue: Core ML (framework nativo de Apple), integrado en apps Swift/Objective-C. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Tipo | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| cctype-ct-punc-zh | CT-Transformer | 512 tokens (ventanas de 20 palabras) | zh, en | Apache 2.0 | Core ML |
-| iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch (modelo base) | CT-Transformer | no disponible | zh, en | Apache 2.0 | PyTorch |
-| cctype-seaco-paraformer-zh | Paraformer (ASR) | no disponible | zh | no disponible | Core ML |
+| cctype-ct-punc-zh (este) | CT-Transformer, Core ML | 512 tokens | zh, en | Apache 2.0 | .mlpackage |
+| iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch (base) | CT-Transformer, PyTorch | no disponible | zh, en | Apache 2.0 | PyTorch |
+| Otros modelos de puntuacion FunASR | CT-Transformer, PyTorch/ONNX | no disponible | zh | Apache 2.0 | PyTorch/ONNX |
 
-El modelo base comparte arquitectura y licencia con esta conversión, pero se distribuye en PyTorch y no está optimizado para ejecución nativa en macOS. El modelo cctype-seaco-paraformer-zh es un modelo de reconocimiento de voz, no de puntuación, y se usa como complemento en el mismo pipeline.
+La diferencia principal frente al modelo base es el formato: este repositorio ofrece pesos Core ML listos para macOS, mientras que el original requiere PyTorch. No se dispone de datos de rendimiento comparativo entre ambos.
 
 ## Limitaciones y advertencias
 
-- El modelo solo inserta cuatro signos de puntuación (，。？、); no genera comillas, paréntesis, dos puntos ni otros signos.
-- La cobertura lingüística se limita a chino e inglés; no se garantiza un comportamiento correcto en otros idiomas.
-- No se dispone de información sobre sesgos conocidos ni sobre la tasa de alucinación en la documentación proporcionada.
-- El procesamiento por ventanas de 20 palabras con arrastre de frases incompletas puede introducir errores en fronteras de ventana si la implementación no replica exactamente la lógica de FunASR.
-- La licencia Apache 2.0 permite uso comercial, pero el autor señala que el modelo original es obra de Tongyi Lab / FunASR y este repositorio solo realiza la conversión.
-- Al ser una conversión a Core ML, el despliegue está restringido al ecosistema Apple; para otros entornos debe usarse el modelo original en PyTorch.
+- Solo cubre chino e ingles; no es util para otros idiomas.
+- Solo inserta cuatro signos (，。？、); no genera comillas, parentesis, signos de exclamacion ni otros.
+- Es un clasificador de tokens, no un modelo generativo: no comprende instrucciones ni produce texto libre.
+- Limite de 512 tokens de entrada por invocacion; textos mas largos deben trocearse.
+- Depende de la tokenizacion especifica de FunASR (sin jieba); un tokenizador distinto degradara los resultados.
+- Riesgo de errores en fronteras de frase o en texto con mezcla inusual de idiomas; no se documentan tasas de error.
+- Ligado al ecosistema Apple: no se puede ejecutar en Linux ni en Windows sin conversion adicional.
+- Licencia Apache 2.0, permisiva para uso comercial, pero el autor no ofrece garantias sobre el modelo convertido.
+- El modelo original es obra de Tongyi Lab / FunASR; este repositorio solo realiza la conversion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SIXlabdesign/cctype-ct-punc-zh
-- Modelo base en ModelScope: https://modelscope.cn/models/iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch
-- Modelo complementario de ASR: https://huggingface.co/SIXlabdesign/cctype-seaco-paraformer-zh
-- Repositorio FunASR: no disponible en la información proporcionada
-- Repositorio cctype (scripts de conversión en `Tools/punctuation`): no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/SIXlabdesign/cctype-ct-punc-zh
+- Modelo base (ModelScope): https://modelscope.cn/models/iic/punc_ct-transformer_zh-cn-common-vocab272727-pytorch
+- Reconocedor complementario: https://huggingface.co/SIXlabdesign/ccvox-seaco-paraformer-zh
+- Repositorio ccVox (scripts de conversion en Tools/punctuation): no disponible como enlace directo en la informacion proporcionada
+- FunASR: no disponible como enlace directo en la informacion proporcionada

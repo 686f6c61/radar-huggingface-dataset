@@ -2,114 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-4.08bpw-hq-ng4 es una cuantizacion EXL3 de alta precision del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario murphy01242. Se trata de una version comprimida del checkpoint original en BF16 (113,7 GB) que reduce el peso del tronco del modelo a unos 19,3 GiB, manteniendo una tabla N-gram adicional de 9,84 GiB que se transmite desde SSD sin ocupar VRAM. La cuantizacion se realizo directamente desde el checkpoint BF16 original, evitando la doble cuantizacion FP8 y preservando la calidad del modelo base.
+Qwen4-35B-A3B-EXL3-4.08bpw-hq-ng4 es una cuantización EXL3 de 4,08 bits por peso del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario murphy01242. Se trata de una conversión directa desde el checkpoint original en BF16 (113,7 GB) mediante ExLlamaV3, evitando la doble cuantización FP8→EXL3 y reduciendo así el error acumulado. El resultado es un artefacto de 29,2 GiB que cabe en una GPU de 32 GB con contexto completo de 1.048.576 tokens.
 
-El modelo base es un transformer MoE (mixture of experts) con vision nativa, contexto de 1.048.576 tokens y un cabezal MTP (multi-token prediction) para decodificacion especulativa. La cuantizacion emplea 4,08 bits por peso en promedio, promoviendo a 6,0 bpw las capas sensibles a la precision: atencion completa QSA, atencion lineal GatedDeltaNet, expertos compartidos, lm_head y la torre de vision de 27 capas.
+El modelo base es un transformer MoE bilingüe (chino/inglés) con visión nativa, atención lineal GatedDeltaNet combinada con atención completa QSA, y una cabeza MTP (multi-token prediction) para decodificación especulativa. Incorpora además una tabla N-gram/PLE de 20B parámetros cuantizada a 4 bits que se transmite desde NVMe sin ocupar VRAM.
 
-Es relevante porque demuestra que un modelo MoE de gran contexto y con vision puede ejecutarse en una unica GPU de 32 GB (RTX 5090) con contexto completo de 1M tokens, o en GPUs de 24 GB con contextos de hasta 256K, manteniendo velocidades de decodificacion de 45,5 tok/s incluso a 1M de contexto.
+La relevancia de esta ficha radica en que demuestra que un MoE de 35B con visión y contexto de 1M puede desplegarse en hardware de consumo (RTX 5090 de 32 GB) o en plataformas unificadas como DGX Spark GB10, manteniendo velocidades de decodificación estables (~45 tok/s) incluso a longitud máxima de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (QSA full attention + GatedDeltaNet linear attention), vision tower nativa de 27 capas, cabezal MTP |
-| Parametros totales | 10.265.124.480 (segun safetensors del repo cuantizado); el checkpoint BF16 original pesa 113,7 GB |
-| Parametros activos | No disponible (el nombre indica 3B activos, pero no se confirma en la informacion) |
-| Longitud de contexto | 1.048.576 tokens (1M) nativo, con cache KV K8V4 |
-| Tipos de cuantizacion | EXL3 4,08 bpw promedio; expertos MoE enrutados a 4,0 bpw; capas sensibles a 6,0 bpw; tabla N-gram a 4 bits (trellis K=4, dim=128) |
-| Idiomas soportados | Bilingue: chino (zh) e ingles (en); calibracion equilibrada 50% EN/codigo/tecnico + 50% CN |
+| Arquitectura | Transformer MoE con atención híbrida QSA (full attention) + GatedDeltaNet (linear attention), torre de visión nativa de 27 capas y cabeza MTP |
+| Parametros totales | 35B (modelo base); 10.265.124.480 parámetros en safetensors del trunk cuantizado |
+| Parametros activos | 3B (MoE, según nomenclatura A3B) |
+| Longitud de contexto | 1.048.576 tokens (1M) nativo |
+| Tipos de cuantizacion | EXL3 4,08 bpw promedio: expertos enrutados a 4,0 bpw; QSA, GDN, expertos compartidos, lm_head y torre de visión a 6,0 bpw; cabeza MTP a 4,0 bpw; tabla N-gram a 4 bits (trellis K=4, dim=128) |
+| Idiomas soportados | Bilingüe chino (zh) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3), libreria exllamav3 |
+| Formato de pesos | safetensors (formato EXL3 para ExLlamaV3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas que combina atencion completa QSA con atencion lineal GatedDeltaNet (GDN), lo que permite manejar contextos de hasta 1M tokens con un coste de cache KV reducido (formato K8V4). Incorpora un indice QSAIndexer con budget de 2048 y una torre de vision nativa de 27 capas, ademas de un cabezal MTP para decodificacion especulativa.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 35B parámetros totales y 3B activos por token. Combina capas de atención completa QSA con capas de atención lineal GatedDeltaNet (GDN), lo que permite escalar el contexto hasta 1M tokens sin degradación del throughput de decodificación. Incluye una torre de visión nativa de 27 capas y una cabeza MTP para decodificación especulativa. La cuantización EXL3 se realizó desde el checkpoint BF16 original con `-b 4.0 -hq 1`, promoviendo a 6,0 bpw todas las capas sensibles a la precisión (QSA, GDN, expertos compartidos, lm_head, visión) y manteniendo los expertos enrutados a 4,0 bpw. El SQNR medido oscila entre 41,7 y 58,1 dB en las 40 capas.
 
-La cuantizacion EXL3 se realizo directamente desde el checkpoint BF16 original, con un SQNR de 41,7 a 58,1 dB en las 40 capas. La calibracion de afinidad de enrutamiento MoE (--moe_affinity_eps 0.01) se hizo sobre un dataset bilingue balanceado que incluye ChatML y razonamiento con etiquetas think, de modo que tanto los expertos enrutados para ingles/codigo como los de chino reciben cobertura Hessiana dedicada. La tabla N-gram/PLE de 20B se cuantizo a 4 bits con trellis tail-biting y se transmite desde NVMe en modo trellis_disk. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre si hubo RLHF/DPO.
+La calibración se realizó con un dataset bilingüe equilibrado al 50% (inglés/código/técnico) y 50% chino universal (ChatML y razonamiento con etiquetas think), aplicando `--moe_affinity_eps 0.01` para que los expertos enrutados de ambos idiomas reciban cobertura Hessiana dedicada. La tabla N-gram/PLE de 20B parámetros se cuantizó a 4 bits con trellis tail-biting y se almacena en disco (`trellis_disk`), transmitiéndose desde NVMe con 0 GB de VRAM. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si se aplicó RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino e ingles.
-- Razonamiento multi-paso con modo thinking (etiquetas think).
-- Generacion de codigo en Python, Rust y otros lenguajes.
-- Razonamiento matematico.
-- Vision: procesamiento image-text-to-text con torre de vision de 27 capas (OCR de graficos, lectura de colores y valores maximos verificados).
-- Tool calling / function calling (tareas EN_Tool y CN_Tool evaluadas).
-- Capacidades de agente y razonamiento multi-paso.
-- Contexto largo nativo de 1M tokens con recuperacion NIAH verificada 6/6.
-- Decodificacion especulativa mediante cabezal MTP nativo incluido en el repo.
-- Capacidades bilingues calibradas (chino e ingles).
+- Generación de texto conversacional en chino e inglés.
+- Razonamiento multi-paso con modo de pensamiento (etiquetas think nativas).
+- Generación de código en Python, Rust y otros lenguajes.
+- Razonamiento matemático.
+- Tool calling / function calling (tareas EN_Tool y CN_Tool verificadas).
+- Comprensión de imágenes: OCR de gráficos de barras múltiples, verificación de colores y valores máximos (torre de visión a 6 bpw, PASS 100%).
+- Contexto largo nativo de hasta 1M tokens con recuperación tipo NIAH verificada en 6/6 longitudes (16K, 64K, 128K, 256K, 512K, 1M).
+- Decodificación especulativa mediante cabeza MTP nativa (factor de aceptación de longitud media 2,29).
+- Capacidades bilingües equilibradas (perplejidad EN 7,16; CN 12,71).
 
 ## Casos de uso
 
-- Analisis de documentos extensos: el modelo puede procesar hasta 1M tokens de contexto en una sola GPU de 32 GB, lo que permite analizar libros completos, expedientes o bases de codigo sin fragmentacion, con recuperacion NIAH verificada al 100%.
-- Generacion de codigo en produccion: soporta tool calling y decodificacion especulativa via MTP, con velocidades de 62-78 tok/s en tareas de codigo y herramientas, adecuado para integrarse en pipelines de CI/CD o asistentes de IDE.
-- Atencion al cliente bilingue: gestiona conversaciones multi-turno en chino e ingles con contexto largo, manteniendo coherencia gracias a la calibracion bilingue de los expertos enrutados.
-- Procesamiento de documentos con vision: la torre de vision de 6 bpw permite OCR de graficos, tablas y verificacion de valores, util para digitalizacion de informes financieros o tecnicos.
-- Razonamiento matematico y tecnico: el modo thinking y las velocidades de 68 tok/s en matematicas lo hacen apto para resolver problemas paso a paso en entornos educativos o de investigacion.
-- Despliegue en hardware de consumo: cabe en una RTX 4090 (24 GB) con contextos de hasta 256K, o en una RTX 5090 (32 GB) con 1M completo, lo que permite prototipado local sin infraestructura de datacenter.
-- Agentes autonomos con contexto largo: la combinacion de tool calling, contexto de 1M y decodificacion especulativa permite construir agentes que mantienen estado prolongado y ejecutan multiples pasos con latencia controlada.
+- **Atención al cliente bilingüe automatizada**: el modelo gestiona conversaciones multi-turno en chino e inglés con contexto de hasta 1M tokens, lo que permite mantener historiales completos de cliente sin truncamiento y con velocidad de decodificación estable (~45 tok/s a 1M).
+- **Análisis de documentos extensos con OCR**: la torre de visión a 6 bpw permite procesar gráficos, tablas e imágenes dentro de documentos largos, combinando comprensión visual y contexto masivo para auditoría de informes financieros o técnicos.
+- **Generación de código en producción**: soporta tool calling y puede integrarse en pipelines de CI/CD para generación y revisión de código en Python y Rust, con velocidades de 62,2 y 59,5 tok/s respectivamente usando MTP.
+- **Agentes autónomos multi-paso**: la combinación de tool calling, razonamiento con etiquetas think y contexto de 1M permite construir agentes que mantienen estado a largo plazo y ejecutan cadenas de herramientas sin perder el hilo.
+- **Asistente de investigación bilingüe**: investigadores que trabajan con fuentes en chino e inglés pueden usar el modelo para resumir, traducir y razonar sobre corpus extensos, aprovechando la calibración bilingüe de los expertos enrutados.
+- **Despliegue en hardware de consumo**: con 17,9-21,5 GiB de VRAM en una RTX 3090/4090 (contexto 16K-256K) o ~29,5 GiB en una RTX 5090 (1M completo), es viable ejecutar un MoE de 35B con visión en estaciones de trabajo individuales.
+- **Verificación de gráficos y datos visuales**: el modo de verificación de gráficos de barras múltiples con OCR, color y valor máximo permite automatizar la extracción y validación de datos en informes visuales.
+- **Procesamiento de código y matemáticas en modo batch**: el throughput de 68,0 tok/s en matemáticas y 78,0 tok/s en tool calling con MTP lo hace adecuado para tareas de generación masiva en servidor.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Dataset / Test | Resultado |
 |---|---|---|
-| Perplejidad en ingles | WikiText-2 (131.072 tokens) | 7,1609 |
-| Perplejidad en chino | Universal CN held-out (98.304 tokens) | 12,7146 |
-| Vision tower 6 bpw | OCR de graficos multi-barra + color + valor maximo | PASS (100%), VRAM pico 18,27 GiB |
-| NIAH 16K-1M | Passkey al 35% de profundidad | 6/6 PASS (100%) |
-| Tiempo de carga en frio | Carga completa desde NVMe | ~5,0 s |
+| Perplejidad inglesa | WikiText-2 (64 x 2048 = 131.072 tokens) | 7,1609 |
+| Perplejidad china | Universal CN held-out (48 x 2048 = 98.304 tokens) | 12,7146 |
+| Torre de visión 6 bpw | OCR de gráfico multi-barra + color + valor máximo | PASS 100% (VRAM pico 18,27 GiB, +0,36 GiB) |
+| NIAH 16K→1M | Passkey al 35% de profundidad en 6 longitudes | 6/6 PASS (100%) |
+| Tiempo de carga en frío | Carga completa desde NVMe (trellis_disk) | ~5,0 s |
 
-Rendimiento de decodificacion (NVIDIA GB10, 16K K8V4, T=0.0):
+Throughput bilingüe en 12 tareas (NVIDIA GB10, 16K K8V4, T=0.0):
 
-| Modo | VRAM | Decode medio (tok/s) | EN/Code/Math (tok/s) | CN (tok/s) | AL medio | TTFT medio |
+| Modo | VRAM | Decode medio (tok/s) | EN/Code/Math (tok/s) | CN universal (tok/s) | AL agrupado | TTFT medio |
 |---|---:|---:|---:|---:|---:|---:|
-| Baseline sin especulacion | 17,91 GiB | 55,70 | 55,27 | 56,12 | 1,00 | 104,3 ms |
-| MTP nativo 4bpw (incluido) | 18,48 GiB | 62,41 | 64,52 | 60,30 | 2,29 | 126,9 ms |
-| DFlash2 BF16 | 18,68 GiB | 57,02 | 63,20 | 50,85 | 2,11 | 130,8 ms |
-| DFlash2 EXL3-4bpw | 18,42 GiB | 59,45 | 65,53 | 53,37 | 2,06 | 174,1 ms |
+| Baseline sin decodificación especulativa | 17,91 GiB | 55,70 | 55,27 | 56,12 | 1,00 | 104,3 ms |
+| MTP nativo Qwen4 (4 bpw, incluido) | 18,48 GiB | 62,41 | 64,52 | 60,30 | 2,29 | 126,9 ms |
 
-Escalado de contexto largo (K8V4, VRAM total 29,49 GiB):
+Escalado de contexto largo (K8V4):
 
-| Contexto | Prefill (tok/s) | Decode baseline (tok/s) | Decode especulativo (tok/s) | NIAH |
+| Contexto | VRAM total | Prefill | Decode baseline | NIAH |
 |---|---:|---:|---:|---|
-| 16K | 2339 | 36,86 | 31,50 | PASS |
-| 64K | 2802 | 38,70 | 33,88 | PASS |
-| 128K | 2719 | 42,54 | 34,48 | PASS |
-| 256K | 2628 | 43,06 | 28,63 | PASS |
-| 512K | 2459 | 41,34 | 25,27 | PASS |
-| 1M | 2223 | 45,46 | 38,90 | PASS |
+| 16K | 29,49 GiB | 2339 tok/s (7,0 s) | 36,86 tok/s | PASS |
+| 64K | 29,49 GiB | 2802 tok/s (23,4 s) | 38,70 tok/s | PASS |
+| 128K | 29,49 GiB | 2719 tok/s (48,2 s) | 42,54 tok/s | PASS |
+| 256K | 29,49 GiB | 2628 tok/s (99,7 s) | 43,06 tok/s | PASS |
+| 512K | 29,49 GiB | 2459 tok/s (213,2 s) | 41,34 tok/s | PASS |
+| 1M | 29,49 GiB | 2223 tok/s (449,9 s) | 45,46 tok/s | PASS |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,9-21,5 GiB para contextos de 16K-256K en GPU de 24 GB; ~29,1-29,5 GiB para 1M completo en GPU de 32 GB. La tabla N-gram (9,84 GiB) se transmite desde NVMe y no ocupa VRAM.
-- GPU recomendadas: RTX 5090 (32 GB) para 1M completo; RTX 3090/4090 (24 GB) para hasta 256K; DGX Spark GB10 (128 GB unificada) o Mac para 1M sin swap; RTX 5080 Laptop (16 GB) con split de capas y 32 GB de RAM del sistema para 16K-64K.
-- Cabe en GPU de consumo: si, en RTX 3090, 4090, 5090 y portatiles con 16 GB mediante gpu_split.
-- Opciones de despliegue: ExLlamaV3 (libreria nativa, con trellis_disk para la tabla N-gram); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato EXL3.
-- Latencia y throughput: 55,70 tok/s de decode medio en baseline y 62,41 tok/s con MTP nativo en GB10; TTFT de 104-127 ms a 16K; prefill de 2223-2802 tok/s segun contexto; carga en frio de ~5,0 s desde NVMe.
+- **VRAM estimada**: 17,9-21,5 GiB para contexto 16K-256K en GPU de 24 GB; ~29,1-29,5 GiB para contexto completo de 1M en GPU de 32 GB o memoria unificada.
+- **GPU recomendadas**: RTX 3090/4090 (24 GB) para hasta 256K; RTX 5090 (32 GB) para 1M completo; DGX Spark GB10 (128 GB unificada) o Mac para 1M sin swap; RTX 5080 Laptop (16 GB) + 32 GB RAM para 16K-64K con `gpu_split`.
+- **Cabe en GPU de consumo**: sí, en RTX 3090/4090/5090 y en plataformas unificadas. La tabla N-gram se transmite desde NVMe sin ocupar VRAM.
+- **Opciones de despliegue**: ExLlamaV3 (librería nativa, `exllamav3`), con soporte de `gpu_split` para reparto entre GPU y RAM. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- **Latencia y throughput**: TTFT medio de 104,3 ms (baseline) y 126,9 ms (MTP) a 16K; decode de 55,7 tok/s baseline y 62,4 tok/s con MTP; prefill de 2223-2802 tok/s según longitud de contexto; carga en frío ~5,0 s.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Vision | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-EXL3-4.08bpw-hq-ng4 (este) | 10,27B (safetensors cuantizado) | 1M | Si | Apache 2.0 | safetensors EXL3 | Cuantizacion 4,08 bpw con MTP y tabla N-gram |
-| Qwen/Qwen4-35B-A3B (base BF16) | 113,7 GB en disco | 1M | Si | Apache 2.0 | safetensors BF16 | Checkpoint original sin cuantizar |
-| DFlash2 BF16 (RadixArk) | No disponible | No disponible | No disponible | No disponible | BF16 | Decodificacion especulativa alternativa; 57,02 tok/s vs 62,41 del MTP nativo |
-| DFlash2 EXL3-4bpw (RadixArk) | No disponible | No disponible | No disponible | No disponible | EXL3 | 59,45 tok/s; TTFT mas alto (174,1 ms) |
+| Qwen4-35B-A3B-EXL3-4.08bpw-hq-ng4 (este) | 35B totales / 3B activos | 1M | Sí (27 capas) | Apache 2.0 | safetensors EXL3 | Cuantización 4,08 bpw con MTP y tabla N-gram en disco |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1M | Sí | Apache 2.0 | BF16 (113,7 GB) | Checkpoint original sin cuantizar; requiere ~114 GB |
+| Otras cuantizaciones EXL3 del mismo base | 35B totales / 3B activos | 1M | Sí | Apache 2.0 | safetensors EXL3 | No disponible en la información proporcionada |
+
+No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo bilingue: la calibracion y los idiomas declarados son chino e ingles; el rendimiento en castellano u otros idiomas no esta verificado y puede degradarse.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir contenido incorrecto, especialmente en contextos muy largos donde la recuperacion NIAH es buena pero la sintesis puede fallar.
-- Dependencia de ExLlamaV3: el formato EXL3 solo es compatible con la libreria exllamav3; no es portable a vLLM, llama.cpp u otros runners sin conversion.
-- Requiere NVMe para la tabla N-gram: el modo trellis_disk necesita almacenamiento NVMe rapido; sin el, la tabla de 9,84 GiB debe residir en VRAM o RAM, alterando los requisitos.
-- Cuantizacion de 4 bits: aunque se preservan capas sensibles a 6 bpw, la perdida de precision frente al BF16 original existe (SQNR 41,7-58,1 dB); para tareas de altisima precision conviene validar contra el modelo base.
-- Repo con 0 descargas y 0 likes: no hay validacion comunitaria independiente de esta cuantizacion concreta.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener terminos adicionales que deben revisarse.
-- El numero de parametros activos (3B segun el nombre) no se confirma en la informacion disponible; el dato de safetensors (10,27B) corresponde al checkpoint cuantizado, no al total del modelo base.
+- **Idiomas**: el modelo está calibrado y orientado a chino e inglés; el rendimiento en castellano u otros idiomas no está verificado y probablemente sea inferior.
+- **Sesgos**: no se documentan sesgos específicos en la información disponible; al ser un modelo bilingüe EN/ZH, puede reflejar sesgos culturales de esos corpus.
+- **Alucinación**: no se han publicado métricas de tasa de alucinación; como todo modelo generativo, requiere verificación en producción, especialmente en tool calling y matemáticas.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe cumplir sus propios términos; verificar la licencia del base antes de desplegar comercialmente.
+- **Hardware**: la tabla N-gram requiere almacenamiento NVMe con latencia adecuada; en discos lentos el rendimiento puede degradarse. El modo `trellis_disk` asume acceso a SSD.
+- **Cuantización**: aunque el SQNR es alto (41,7-58,1 dB), la cuantización a 4,08 bpw introduce pérdida respecto al BF16; las tareas de precisión extrema (cálculo numérico fino) pueden verse afectadas.
+- **Dependencia de ExLlamaV3**: el formato EXL3 solo es compatible con la librería `exllamav3`; no es portable a vLLM, llama.cpp u otros runners sin reconversión.
+- **Contexto de 1M**: el prefill a 1M tarda ~450 s; para aplicaciones interactivas conviene limitar el contexto o usar prefill por chunks.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/murphy01242/Qwen4-35B-A3B-EXL3-4.08bpw-hq-ng4
+- Modelo en Hugging Face: https://huggingface.co/murphy01242/Qwen4-35B-A3B-EXL3-4.08bpw-hq-ng4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- ExLlamaV3 (GitHub): https://github.com/turboderp-org/exllamav3
+- Repositorio ExLlamaV3: https://github.com/turboderp-org/exllamav3

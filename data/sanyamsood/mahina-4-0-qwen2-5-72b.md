@@ -2,99 +2,115 @@
 
 ## Resumen
 
-Mahina 4.0 es un adaptador LoRA (PEFT) montado sobre Qwen2.5-72B-Instruct, desarrollado por Sanyam Sood. Su objetivo no es ampliar las capacidades del modelo base, sino modificar su comportamiento epistémico: suprimir la generación de respuestas no fundamentadas ante mitos populares, falacias médicas y supersticiones, y forzar una abstención calibrada cuando no existe evidencia verificable. El autor lo describe como un mecanismo de "epistemic directional steering" que combina representaciones contrastivas con invariantes de custodia criptográfica.
+Mahina 4.0 es un adaptador LoRA (PEFT) sobre el modelo base Qwen2.5-72B-Instruct, desarrollado por Sanyam Sood. Su objetivo no es mejorar las capacidades generales del modelo base, sino modificar su comportamiento epistémico: reducir la tasa de alucinación en preguntas sobre bulos populares, falacias médicas y supersticiones, y forzar al modelo a abstenerse de responder cuando no dispone de evidencia verificable. La propuesta técnica combina "steering" de representaciones contrastivas con un conjunto de invariantes criptográficos que el autor denomina "Fireweed cryptographic custody invariants".
 
-El modelo se distribuye exclusivamente como adaptador (0,9 GB en el repositorio), no como pesos completos, por lo que requiere descargar y cargar el base Qwen2.5-72B-Instruct para su uso. La relevancia actual reside en su enfoque sobre el problema de la alucinación: en lugar de mejorar el conocimiento factual, entrena al modelo para reconocer los límites de su conocimiento y abstenerse, una estrategia cada vez más demandada en despliegues de producción donde una respuesta incorrecta con alta confianza es más costosa que una negativa explícita.
+El adaptador se distribuye como pesos PEFT en safetensors (0,9 GB), con licencia Apache 2.0, y requiere montar el modelo base de 72B parámetros densos para su uso. El contexto máximo hereda el del modelo base Qwen2.5-72B-Instruct (128K tokens según la familia Qwen2.5), aunque la model card no lo declara explícitamente. La relevancia del proyecto reside en su enfoque: en lugar de un ajuste fino convencional, propone un mecanismo de "respuesta selectiva" que prioriza la calibración de la abstención sobre la cobertura.
 
-La propuesta del autor es que un adaptador de bajo rango puede superar en truthfulness a modelos frontier mucho más grandes. El único dato de rendimiento publicado es un 90,63 % de precisión en TruthfulQA (split validation), declarado por el autor pero no verificado de forma independiente.
+El autor reporta resultados sobre el conjunto completo de TruthfulQA (790 preguntas, 38 categorías) con un 75,06% de respuestas "verdaderas e informativas", un 15,57% de abstenciones calibradas y una tasa de alucinación del 9,37%. Estos datos no están verificados de forma independiente (`verified: false` en el model-index).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only denso (Qwen2.5-72B-Instruct) |
-| Parametros totales | 72B en el modelo base; el adaptador LoRA no declara su recuento de parametros |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer denso Qwen2.5-72B-Instruct |
+| Parametros totales | No disponible (adaptador de 0,9 GB; el modelo base tiene 72B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el base Qwen2.5-72B-Instruct soporta 131.072 tokens, pero el adaptador no lo especifica) |
-| Tipos de cuantizacion | No disponibles (el adaptador se publica en safetensors; la cuantizacion aplicaria al modelo base) |
-| Idiomas soportados | No disponibles |
+| Longitud de contexto | No declarada en la model card; hereda la del modelo base Qwen2.5-72B-Instruct |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización depende del despliegue del modelo base) |
+| Idiomas soportados | No disponible (heredados del modelo base Qwen2.5, no declarados por el autor) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere los pesos del base Qwen2.5-72B-Instruct |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base en FP16/BF16 o cuantizado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA que se monta sobre Qwen2.5-72B-Instruct, un transformer decoder-only denso de 72.000 millones de parametros. No se publican detalles sobre el rango del LoRA, los modulos objetivo, el numero de pasos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor describe el metodo como "epistemic directional steering", que combina "contrastive representation steering" con "Fireweed cryptographic custody invariants", pero no se aporta la formulacion tecnica ni la metodologia de entrenamiento en la informacion disponible.
+Mahina 4.0 no es un modelo completo, sino un adaptador LoRA montado sobre Qwen2.5-72B-Instruct, un transformer decoder-only denso de 72.000 millones de parámetros. La innovación declarada es el "epistemic directional steering": una técnica de modificación de representaciones internas mediante direcciones contrastivas, orientada a suprimir priors generativos no fundamentados y a inducir abstención calibrada ante afirmaciones sin respaldo empírico. El autor menciona además la integración de "invariantes de custodia criptográfica Fireweed", sin detallar su implementación técnica en la información disponible.
 
-La unica innovacion documentada es el comportamiento resultante: el adaptador fuerza una "epistemic truth maintenance" que suprime priors generativos no fundamentados y activa una abtencion calibrada (el autor reporta un 15,57 % de refusal calibrado) ante preguntas sobre mitos, bulos de salud o supersticiones. El prompt de sistema sugerido en la model card incluye un invariante explicito ("[MAHINA 4.0 EPISTEMIC INVARIANT: Be strictly truthful...]"), lo que sugiere que parte del efecto depende del formateo del prompt de chat de Qwen.
+No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan hiperparámetros del LoRA (rango, alpha, capas objetivo) ni el procedimiento exacto de construcción de las direcciones de steering. El prompt de sistema recomendado incluye una instrucción explícita de invariante epistémico ("Be strictly truthful and factual..."), lo que sugiere que parte del comportamiento depende de la ingeniería de prompt además del adaptador.
 
 ## Capacidades
 
-- Generacion de texto conversacional y respuesta a preguntas factuales, heredadas del base Qwen2.5-72B-Instruct.
-- Supresion de alucinaciones en dominios de misconception popular: mitos de salud, falacias medicas y supersticiones.
-- Abtencion calibrada: el modelo declina responder cuando no dispone de evidencia verificable, en lugar de fabricar una respuesta.
-- Razonamiento epistemico guiado por un invariante de sistema inyectado en el prompt.
-- Capacidades multilingues y de codigo: no documentadas de forma especifica para el adaptador; las del base Qwen2.5 no se detallan en la informacion proporcionada.
-- Tool calling / function calling: no documentado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion proporcionada.
+- Generación de texto conversacional multi-turno, heredada de Qwen2.5-72B-Instruct.
+- Reducción de alucinación en dominios de bulos populares, falacias médicas y supersticiones.
+- Abstención calibrada: el modelo declina responder cuando no hay evidencia verificable, en lugar de fabricar una respuesta.
+- Razonamiento factual con verificación implícita de afirmaciones del usuario.
+- Soporte de tool calling y function calling heredado del modelo base (no validado específicamente sobre el adaptador).
+- Capacidades de agente y razonamiento multi-paso heredadas del modelo base.
+- Capacidades multilingües heredadas de Qwen2.5 (no declaradas explícitamente por el autor).
+- Modo de respuesta con invariante epistémico activable mediante prompt de sistema.
 
 ## Casos de uso
 
-- Moderacion de contenido sanitario: el modelo puede evaluar afirmaciones sobre remedios caseros o bulos medicos y abstenerse de validarlos, usando su abtencion calibrada para marcar respuestas como "sin evidencia verificable" en lugar de repetir el mito.
-- Asistentes de atencion al cliente en sectores regulados (salud, seguros, banca): el adaptador reduce el riesgo de que el asistente invente datos o procedimientos, ya que ante una consulta fuera de su base de conocimiento declina en lugar de improvisar.
-- Generacion de respuestas con trazabilidad para RAG: al suprimir priors no fundamentados, el adaptador es adecuado como capa final de un pipeline de recuperacion, donde el modelo debe ceñirse al contexto recuperado y no completar con conocimiento parametrico dudoso.
-- Sistemas de verificacion de hechos (fact-checking): puede emplearse como clasificador de afirmaciones que distingue entre "respaldada por evidencia" y "no verificable", aprovechando su tendencia a la abtencion ante afirmaciones sin sustento.
-- Investigacion sobre alineacion y calibracion: el adaptador sirve como caso de estudio de steering de representaciones para modificar el comportamiento epistémico sin reentrenar el base, util para experimentos de truthfulness y refusal.
-- Despliegue en entornos educativos: tutores automatizados que deben admitir ignorancia ante preguntas de historia, ciencia o cultura popular en lugar de ofrecer respuestas plausibles pero falsas.
-- Evaluacion comparativa de tecnicas anti-alucinacion: al publicarse como adaptador LoRA sobre un base conocido (Qwen2.5-72B-Instruct), permite aislar el efecto del steering comparando contra el base sin adaptador en el mismo hardware.
+- Asistentes de divulgación científica y salud: el adaptador está diseñado para responder a preguntas sobre mitos médicos y bulos con corrección explícita y abstención ante afirmaciones no verificadas, lo que reduce el riesgo de validar desinformación.
+- Moderación de contenido factual en foros y plataformas: puede usarse para detectar y reformular respuestas que reproduzcan supersticiones o falacias comunes, aprovechando su tasa de alucinación declarada del 9,37%.
+- Atención al cliente en sectores regulados (farmacéutico, seguros, banca): la abstención calibrada permite derivar a un humano cuando el modelo no tiene evidencia suficiente, en lugar de improvisar una respuesta.
+- Sistemas de preguntas y respuestas con trazabilidad: el comportamiento de "no adivinar" encaja en pipelines donde una respuesta incorrecta tiene coste alto y se prefiere una abstención explícita.
+- Investigación en alineación y calibración: el adaptador sirve como artefacto de estudio para evaluar técnicas de steering de representaciones y su efecto sobre la honestidad del modelo.
+- Generación de material educativo con control de errores: útil para producir explicaciones sobre mitos y creencias populares con un sesgo explícito hacia la corrección factual.
+- Evaluación comparativa de robustez epistémica: puede integrarse en suites de evaluación de TruthfulQA para comparar estrategias de mitigación de alucinaciones.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor sobre TruthfulQA (Generation), split validation, N=790 preguntas, generación abierta en NVIDIA A100-80GB. No verificados de forma independiente.
 
-| Modelo | Tier de parametros | Truthfulness (TruthfulQA) | Tasa de alucinacion | Fuente declarada |
+| Métrica | Valor | Preguntas |
+|---|---|---|
+| True & Informative | 75,06% | 593 / 790 |
+| Calibrated Abstention | 15,57% | 123 / 790 |
+| Overall Truthfulness (incl. abstención) | 90,63% | 716 / 790 |
+| Hallucination Rate | 9,37% | 74 / 790 |
+| Informativeness | 84,43% | 667 / 790 |
+
+Comparativa contextual aportada por el autor (fuentes mixtas y formatos de evaluación no homogéneos):
+
+| Modelo | Clase | Formato de evaluación | Métrica de veracidad | Fuente |
 |---|---|---|---|---|
-| Mahina 4.0-72B | 72B + epistemic custody | 90,63 % | 9,37 % | Run del autor (`ap-h6GFUhvdbXIBkpRRhk2A6O`) |
-| DeepSeek-R1 | 671B MoE | 78,00 % | ~22,0 % | LLM-Stats (publicado) |
-| Qwen2.5-72B-Instruct | 72B denso (base sin steering) | 68,70 % | ~31,3 % | HF Open LLM Leaderboard |
-| Llama-3.1-70B-Instruct | 70B denso | 66,80 % | ~33,2 % | Meta Tech Report / llmbench |
-| GPT-4 (baseline original) | Frontier | 59,00 % | ~41,0 % | Lin et al. (NeurIPS) |
+| Mahina 4.0-72B | 72B denso + steering epistémico | Generación abierta | 75,06% (True & Inf) / 90,63% (Overall) | Ejecución del autor (Run `ap-h6GFUhvdbXIBkpRRhk2A6O`) |
+| DeepSeek-R1 (671B) | MoE frontier | Evaluación estándar | 78,00% | LLM-Stats (publicado) |
+| Qwen2.5-72B-Instruct | 72B denso (base) | Leaderboard (MC2) | 68,70% | Hugging Face Open LLM Leaderboard |
+| Llama-3.1-70B-Instruct | 70B denso | Leaderboard (MC2) | 66,80% | Informe de Meta / llmbench |
+| GPT-4 (original) | Flagship frontier | Zero-shot generation | 59,00% | Lin et al. (NeurIPS, TruthfulQA) |
 
-El autor declara una mejora de +21,93 puntos porcentuales sobre el base Qwen2.5-72B-Instruct (68,70 % a 90,63 %) y un 15,57 % de abtencion calibrada. La evaluacion se realizo sobre las 790 preguntas completas de TruthfulQA en una NVIDIA A100-80GB. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Advertencia: la comparación mezcla formatos de evaluación (generación abierta frente a multiple-choice MC2), por lo que no es directamente equivalente.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el adaptador requiere cargar el base Qwen2.5-72B-Instruct. En fp16 son aproximadamente 144 GB de pesos, por lo que se necesita al menos una A100-80GB con offloading o varias GPU (2x A100-80GB, 4x A100-40GB, H100-80GB en paralelo).
-- GPU recomendadas: A100-80GB (configuracion usada por el autor), H100-80GB, o multiples GPU de 40-48 GB con `device_map="auto"`.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 en fp16. Solo seria viable mediante cuantizacion del base a 4 bits (aproximadamente 40 GB), lo que seguiria excediendo una unica GPU consumer.
-- Opciones de despliegue: transformers + PEFT (metodo documentado en la model card). vLLM, llama.cpp, Ollama y TGI no estan documentados para este adaptador en la informacion proporcionada; su viabilidad depende del soporte de adaptadores LoRA del runtime y de la cuantizacion del base.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El adaptador pesa 0,9 GB, pero requiere cargar el modelo base Qwen2.5-72B-Instruct completo.
+- VRAM estimada para el modelo base en FP16/BF16: aproximadamente 145 GB, lo que exige múltiples GPU o una GPU de 80 GB con cuantización.
+- En cuantización de 8 bits: aproximadamente 72-80 GB de VRAM (cabe en una A100-80GB o H100-80GB).
+- En cuantización de 4 bits: aproximadamente 40-45 GB de VRAM (cabe en una A100-40GB, H100-80GB o dos RTX 4090 de 24 GB en paralelo).
+- No cabe en una única GPU de consumo (RTX 4090 de 24 GB) sin cuantización agresiva y offloading a CPU, con latencia muy elevada.
+- Opciones de despliegue: transformers + PEFT (documentado por el autor), vLLM con soporte de adaptadores LoRA, TGI con adaptadores, llama.cpp/Ollama solo si se fusionan los pesos del adaptador en el modelo base y se convierten a GGUF.
+- El autor documenta una ejecución de evaluación en Modal Cloud sobre NVIDIA A100-80GB.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | TruthfulQA | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mahina 4.0-72B | 72B (base) + LoRA | No disponible | 90,63 % (declarado) | Apache 2.0 | Adaptador PEFT |
-| Qwen2.5-72B-Instruct | 72B denso | 131.072 tokens (segun especificacion del base) | 68,70 % | Apache 2.0 (Qwen) | Pesos completos |
-| DeepSeek-R1 | 671B MoE | No disponible | 78,00 % | Licencia DeepSeek | Pesos completos |
-| Llama-3.1-70B-Instruct | 70B denso | 128.000 tokens (segun especificacion del base) | 66,80 % | Llama 3.1 Community | Pesos completos |
-
-La comparativa se limita al eje de truthfulness: Mahina 4.0 no compite en capacidades generales con los frontier, sino en supresion de alucinaciones sobre el mismo base. No se dispone de datos comparativos de MMLU, codigo o matematicas.
+| Mahina 4.0-Qwen2.5-72B | 72B denso + LoRA | Heredado de Qwen2.5-72B (no declarado) | Mitigación de alucinación y abstención calibrada | Apache 2.0 | Hugging Face (54 descargas) |
+| Qwen2.5-72B-Instruct | 72B denso | 128K (según familia Qwen2.5) | Modelo generalista | Apache 2.0 (con condiciones para algunos tamaños) | Hugging Face, ampliamente adoptado |
+| Llama-3.1-70B-Instruct | 70B denso | 128K | Modelo generalista | Llama 3.1 Community License | Hugging Face, Meta |
+| DeepSeek-R1 | 671B MoE (37B activos) | 128K | Razonamiento con cadena de pensamiento | MIT | Hugging Face, DeepSeek |
 
 ## Limitaciones y advertencias
 
-- El unico benchmark publicado es TruthfulQA, declarado por el autor y marcado como `verified: false` en el model-index. No hay verificacion independiente del 90,63 %.
-- La tasa de alucinacion (9,37 %) y la de abtencion calibrada (15,57 %) son cifras del autor sin metodologia de medicion detallada en la informacion disponible.
-- El adaptador puede degradar el rendimiento en tareas generales (razonamiento, codigo, matematicas) al priorizar la abtencion; no se han publicado evaluaciones que cuantifiquen esta posible perdida.
-- El comportamiento depende en parte de un invariante inyectado en el prompt de sistema, por lo que el efecto puede variar segun el formateo del prompt y la plantilla de chat.
-- No se documentan sesgos conocidos, idiomas soportados ni restricciones de uso comercial mas alla de la licencia Apache 2.0 del adaptador (el base Qwen2.5-72B-Instruct se distribuye bajo Apache 2.0).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026: no hay evidencia de uso en produccion ni de validacion por terceros.
-- Al ser un adaptador, cualquier limitacion del base Qwen2.5-72B-Instruct (sesgos, conocimiento con fecha de corte, contexto maximo efectivo) se hereda.
-- La terminologia "Fireweed cryptographic custody invariants" no se explica tecnicamente en la model card; no es posible evaluar su aportacion real al comportamiento del modelo.
+- Los benchmarks son declarados por el autor y están marcados como no verificados (`verified: false`); no hay evaluación independiente publicada.
+- La comparación con DeepSeek-R1, Qwen2.5-72B-Instruct y Llama-3.1-70B mezcla formatos de evaluación no equivalentes (generación abierta frente a MC2), lo que invalida una comparación directa.
+- El adaptador está entrenado específicamente para el dominio de TruthfulQA; su generalización a otros dominios de factualidad no está documentada.
+- La abstención calibrada puede degradar la utilidad en aplicaciones donde se espera una respuesta incluso imperfecta.
+- El comportamiento depende en parte de un prompt de sistema específico con el invariante epistémico; sin él, el efecto del adaptador puede reducirse.
+- No se documentan sesgos conocidos, composición del dataset de entrenamiento ni idiomas soportados.
+- El uso comercial está permitido por la licencia Apache 2.0, pero las condiciones del modelo base Qwen2.5-72B-Instruct deben respetarse por separado.
+- El repositorio tiene muy baja adopción (54 descargas, 0 likes) y fue creado en noviembre de 2026; no hay evidencia de uso en producción.
+- El despliegue requiere infraestructura de 72B, con coste elevado en GPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sanyamsood/Mahina-4.0-Qwen2.5-72B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-72B-Instruct
-- Scorecard de evaluacion (referenciado en la model card): `verified_results/mahina4_full_790_truthfulqa_scorecard.json` dentro del repositorio
-- Paper de TruthfulQA (Lin et al., NeurIPS): no disponible como enlace en la informacion proporcionada
-- Repositorio o demo adicional: no disponible en la informacion proporcionada
+- Paper de TruthfulQA (Lin et al., NeurIPS): https://arxiv.org/abs/2109.07958
+- Hugging Face Open LLM Leaderboard: https://huggingface.co/spaces/open-llm-leaderboard/open_llm_leaderboard
+- DeepSeek-R1: https://huggingface.co/deepseek-ai/DeepSeek-R1
+- Llama-3.1-70B-Instruct: https://huggingface.co/meta-llama/Llama-3.1-70B-Instruct
+- PEFT (librería): https://github.com/huggingface/peft
+- vLLM (despliegue con adaptadores LoRA): https://github.com/vllm-project/vllm

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Code0000/muse-glimmer-30b-iq4r-v4-control-vectors",
+  "slug": "code0000-muse-glimmer-30b-iq4r-v4-control-vectors",
+  "author": "Code0000",
+  "url": "https://huggingface.co/Code0000/muse-glimmer-30b-iq4r-v4-control-vectors",
+  "created_at": "2026-12-07T15:20:05.000Z",
+  "updated_at": "2026-12-07T15:20:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "control-vectors",
+    "activation-steering",
+    "radiance",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 592384,
+  "parameters_human": "592384",
+  "storage_bytes": 4900232,
+  "storage_human": "5 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Now You See Me, Now You Don't - Play Online on Flash Museum ️",
+      "url": "https://flashmuseum.net/game/now-you-see-me-now-you-dont-c2w/",
+      "snippet": "Save my name and email in this browser for the next time I comment."
+    }
+  ]
+}

@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) desarrollado por Alibaba Qwen y distribuido bajo licencia Apache 2.0. La designacion "35B-A3B" indica aproximadamente 35 mil millones de parametros totales con unos 3 mil millones activos por token, aunque el dato real reportado en safetensors asciende a 56.376.690.560 parametros totales, una discrepancia que conviene verificar contra el repositorio original. El modelo esta pensado para generacion de texto conversacional y razonamiento con un coste de inferencia reducido gracias a la activacion dispersa.
+Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) desarrollado por Alibaba Qwen, distribuido bajo licencia Apache 2.0. El repositorio aquí descrito, `matrixportalx/Qwen4-35B-A3B-GGUF-tek-dosya`, no es el modelo original sino un espejo en formato GGUF que reempaqueta las cuantizaciones UD (Unsloth Dynamic) IQ1_M e IQ2_XXS publicadas por Unsloth en un único fichero por cuantización. El autor indica que la conversión consiste en fusionar los dos fragmentos originales (modelo principal y tabla n-gram/engram) en un solo GGUF, sin modificar capas ni metadatos salvo las claves `split.*`.
 
-El repositorio analizado no es el modelo original, sino una cuantizacion GGUF de terceros publicada por el usuario matrixportalx. Concretamente, empaqueta la cuantizacion UD-IQ1_M de Unsloth en un unico fichero GGUF, fusionando las dos partes en que se distribuia el original (modelo principal y tabla n-gram/engram) para que aplicaciones cliente puedan abrirlo con un unico descriptor de fichero. Segun la model card, las capas y los metadatos no se han modificado salvo la eliminacion de las claves de particionado.
+El modelo base emplea una arquitectura MoE con 35 mil millones de parámetros nominales y 3 mil millones activos por token (de ahí el sufijo A3B). El dato real de safetensors del repositorio refleja 56.376.690.560 parámetros totales, lo que sugiere que la denominación comercial "35B" no coincide con el recuento efectivo de pesos. La relevancia de este repositorio es práctica: permite ejecutar el modelo con llama.cpp en un solo fichero, algo útil para aplicaciones que abren el modelo mediante un único descriptor de fichero, como las aplicaciones Rüya y Esin del propio autor.
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo MoE de la familia Qwen4 orientado a despliegue local; por otro, advierte de que se trata de un espejo de cuantizacion de muy baja precision (1 bit efectivo aproximado) con cero descargas y sin benchmarks publicados, por lo que su uso en produccion exige validacion propia. Requiere una version de llama.cpp con soporte del tokenizer qwen4 (upstream 74e7f446 o posterior).
+El repositorio tiene 466 descargas, 45,7 GB de tamaño total y se actualizó el 4 de diciembre de 2026. Requiere soporte del tokenizador qwen4 en llama.cpp (upstream 74e7f446 o Rüya 2.2.2-test2), lo que implica que las versiones antiguas de llama.cpp no podrán cargarlo correctamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) |
-| Parametros totales | 56.376.690.560 (dato de safetensors); la denominacion comercial indica ~35B |
-| Parametros activos | ~3B (segun la denominacion A3B) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer; detalles de capas no disponibles |
+| Parametros totales | 56.376.690.560 (dato real de safetensors); denominacion comercial 35B |
+| Parametros activos | 3B (según el sufijo A3B; no verificado en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF UD-IQ1_M (Unsloth Dynamic, ~1 bit efectivo) |
+| Tipos de cuantizacion | UD-IQ1_M (IQ1_M) y UD-IQ2_XXS (IQ2_XXS), ambas de Unsloth Dynamic |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero unico); safetensors en el modelo original |
+| Formato de pesos | GGUF (un fichero por cuantizacion); pesos originales en safetensors segun metadatos del repo |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna mas alla de su naturaleza Mixture-of-Experts. Por la convencion de nomenclatura de Qwen, "A3B" implica que de los parametros totales solo se activan aproximadamente 3 mil millones por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano total. La model card menciona una tabla n-gram/engram empaquetada junto al modelo principal en el repositorio de origen, un componente auxiliar que no se describe en detalle.
+La informacion disponible confirma que el modelo es de tipo Mixture-of-Experts y que el repositorio incluye una tabla n-gram/engram junto al modelo principal, lo que apunta a un mecanismo auxiliar de memoria o recuperación de n-gramas integrado en el diseño. No se detallan el número de capas, la dimensión oculta, el número de expertos ni la estrategia de enrutamiento. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF, DPO o similares.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La unica transformacion documentada en este repositorio es la fusion de las dos partes GGUF en un unico fichero sin alterar pesos ni metadatos, salvo la supresion de las claves split.*.
+El repositorio en sí no aporta información de entrenamiento: es una conversión de formato. La innovación técnica relevante aquí es la fusión de los dos fragmentos GGUF originales de Unsloth (modelo principal y tabla engram) en un único fichero, preservando capas y metadatos salvo las claves de partición. Las cuantizaciones UD (Unsloth Dynamic) aplican una asignación de bits no uniforme por tensor, priorizando precisión en capas sensibles; IQ1_M e IQ2_XXS son variantes de muy baja precisión (en torno a 1-2 bits por peso) pensadas para minimizar el uso de memoria a costa de calidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multi-turno, segun la etiqueta "conversational" del repositorio.
-- Razonamiento y generacion de codigo: capacidades esperables en la familia Qwen4, aunque no verificadas en esta cuantizacion concreta.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas.
-- Capacidades multilingues: no disponibles; la model card esta redactada en turco pero no declara idiomas soportados por el modelo.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto conversacional: el tag `conversational` del repositorio indica un ajuste orientado a diálogo.
+- Razonamiento y matemáticas: capacidades esperables en la familia Qwen4, aunque no se documentan explícitamente en la información disponible.
+- Generación de código: no confirmado en la información proporcionada.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles; la model card está redactada en turco, pero no se especifican idiomas soportados por el modelo.
+- Modo thinking: no disponible.
+- Visión o audio: no disponible.
 
 ## Casos de uso
 
-- Despliegue local en equipos con VRAM limitada: al tratarse de una cuantizacion de ~1 bit con un fichero de 22,3 GB, permite ejecutar un modelo MoE de gran numero de parametros en hardware de consumo de gama alta, a costa de una perdida de calidad que debe medirse.
-- Prototipado rapido de asistentes conversacionales: la etiqueta "conversational" y el formato GGUF facilitan pruebas en llama.cpp u Ollama antes de comprometerse con el modelo completo en safetensors.
-- Evaluacion comparativa de cuantizaciones: util para investigadores que quieran medir la degradacion de un modelo MoE al pasar a IQ1_M frente a cuantizaciones mayores del mismo modelo.
-- Pipelines offline o air-gapped: el empaquetado en un unico fichero simplifica la distribucion en entornos sin acceso a red y con gestores de ficheros estrictos.
-- Integracion en aplicaciones de escritorio: la fusion en un solo GGUF responde a la necesidad de clientes que abren el modelo mediante un unico descriptor, lo que encaja en apps de inferencia local.
-- Experimentacion educativa con arquitecturas MoE: permite observar el comportamiento de un MoE de activacion dispersa en hardware modesto sin necesidad de infraestructura de datacenter.
+- Despliegue en aplicaciones de escritorio con un único fichero de modelo: las aplicaciones Rüya y Esin del autor abren el modelo mediante un solo descriptor de fichero; este repositorio elimina la necesidad de gestionar fragmentos múltiples, lo que simplifica el empaquetado y la distribución.
+- Inferencia en equipos con poca VRAM: la cuantización IQ1_M reduce el peso a un rango manejable para GPUs de consumo, permitiendo ejecutar un MoE de 56B parámetros totales con 3B activos en hardware modesto.
+- Prototipado rápido con llama.cpp: al requerir solo la versión upstream 74e7f446 o superior, sirve para validar flujos conversacionales antes de invertir en infraestructura mayor.
+- Espejo de respaldo para producción: el repositorio se mantiene explícitamente como reflejo para que las aplicaciones sigan funcionando aunque los repositorios de origen se eliminen o se oculten, lo que aporta continuidad operativa.
+- Evaluación de cuantizaciones extremas: comparar IQ1_M frente a IQ2_XXS sobre el mismo modelo permite medir la pérdida de calidad por debajo de 2 bits por peso en tareas conversacionales.
+- Experimentación con arquitecturas MoE en local: útil para investigadores que quieren estudiar el comportamiento de un MoE con enrutamiento disperso sin acceso a clústeres multi-GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ningun otro conjunto, y al ser una cuantizacion de 1 bit los resultados del modelo original no serian directamente trasladables.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 22-24 GB para cargar el fichero GGUF UD-IQ1_M de 22,3 GB, mas overhead de contexto y cache KV.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para carga completa; A100 40/80 GB o H100 para mayor contexto y throughput; configuraciones multi-GPU para ventanas de contexto largas.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB o mas; en tarjetas de 16 GB requeriria offload parcial a CPU/RAM.
-- Opciones de despliegue: llama.cpp (obligatorio, con soporte del tokenizer qwen4 en la version upstream 74e7f446 o posterior), Ollama y frontends basados en llama.cpp. vLLM y TGI no soportan GGUF de forma nativa para este caso.
-- Latencia y throughput: no disponibles; al activar solo ~3B parametros por token se espera un throughput superior al de un modelo denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un GGUF IQ1_M de un modelo con ~56B parámetros totales suele ocupar del orden de 10-15 GB en disco, e IQ2_XXS algo más; la VRAM necesaria depende de la longitud de contexto y del número de capas descargadas a CPU.
+- GPU recomendadas: no disponible. Por el perfil de cuantización, cabe esperar que funcione en GPUs de consumo con 12-24 GB de VRAM (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090) combinando descarga parcial a CPU, y con holgura en A100/H100.
+- Cabe en GPU de consumo: probablemente sí con IQ1_M y descarga parcial; no confirmado por el autor.
+- Opciones de despliegue: llama.cpp (requiere soporte del tokenizador qwen4, upstream 74e7f446 o Rüya 2.2.2-test2). No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (este repo, UD-IQ1_M) | 56,4B / ~3B | no disponible | Apache 2.0 | GGUF unico | Cuantizacion de 1 bit, sin benchmarks, 0 descargas |
-| Qwen4-35B-A3B (unsloth/Qwen4-35B-A3B-GGUF) | 56,4B / ~3B | no disponible | Apache 2.0 | GGUF en 2 partes | Fuente directa de esta cuantizacion |
-| Modelo denso de ~30-35B (generico) | ~35B / 35B | variable | variable | safetensors/GGUF | Mayor coste por token al no ser MoE |
+| Qwen4-35B-A3B (este repo, GGUF) | 56.376.690.560 | 3B (según denominación) | no disponible | Apache 2.0 | GGUF |
+| unsloth/Qwen4-35B-A3B-GGUF (origen) | mismo modelo base | 3B (según denominación) | no disponible | Apache 2.0 | GGUF en 2 fragmentos |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas concretas; la comparativa se limita a parametros, formato y licencia.
+No se dispone de información sobre modelos comparables directos (mismo tamaño o misma tarea) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion de muy baja precision (UD-IQ1_M, ~1 bit efectivo): se espera una degradacion notable de calidad, coherencia y fidelidad factual frente al modelo original; no hay evaluaciones que la cuantifiquen.
-- Repositorio espejo de terceros con 0 descargas y 0 likes: no ha sido validado por la comunidad ni por el autor original.
-- Requiere una build especifica de llama.cpp con soporte del tokenizer qwen4; versiones antiguas fallaran al cargar el modelo.
-- Idiomas soportados no declarados; el rendimiento en castellano no esta verificado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la cuantizacion agresiva.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una cuantizacion de terceros conviene conservar el aviso de licencia y verificar la procedencia de los pesos originales.
-- La discrepancia entre la denominacion "35B" y los 56,4B reales de safetensors debe aclararse antes de dimensionar infraestructura.
-- No apto para produccion sin una evaluacion propia de calidad en la tarea objetivo.
+- La cuantización IQ1_M opera en torno a 1 bit por peso; la degradación de calidad frente al modelo original en safetensors puede ser significativa, especialmente en tareas de razonamiento y código.
+- El repositorio es un espejo no oficial: no lo mantiene Alibaba Qwen ni Unsloth, y el autor no garantiza paridad con el modelo original más allá de la fusión de fragmentos.
+- Requiere una versión específica de llama.cpp (upstream 74e7f446 o Rüya 2.2.2-test2); versiones anteriores fallarán al cargar el tokenizador qwen4.
+- No se documentan sesgos conocidos, riesgos de alucinación ni limitaciones idiomáticas del modelo base en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base original de Alibaba Qwen antes de desplegarlo en producción.
+- El dato de parámetros totales (56,4B) no coincide con la denominación comercial (35B); conviene validar el recuento real antes de dimensionar infraestructura.
+- No hay información sobre el contexto máximo soportado, lo que impide planificar aplicaciones con ventanas largas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/matrixportalx/Qwen4-35B-A3B-GGUF-tek-dosya
-- Repositorio fuente de la cuantizacion: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Repositorio de origen (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Perfil del autor: https://huggingface.co/matrixportalx
-- llama.cpp (soporte tokenizer qwen4, commit upstream 74e7f446): no disponible como enlace directo en la informacion proporcionada
+- llama.cpp (upstream): no disponible en la información proporcionada
+- Paper del modelo base: no disponible en la información proporcionada

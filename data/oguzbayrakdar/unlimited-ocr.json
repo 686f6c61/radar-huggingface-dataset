@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - baidu/Unlimited-OCR: Unlimited OCR Works: Welcome the Era of ...",
-      "url": "https://github.com/baidu/Unlimited-OCR",
-      "snippet": "Unlimited OCR Works Welcome the Era of One-shot Long-horizon Parsing. Release [2026/07/21] 🤝 Thanks to the ms-swift community for their support, our model now supports training with ms-swift. [2026/07/03] 🤝 Thanks to the Baidu Cloud team for their support. Our model is now available on Baidu Cloud."
-    },
-    {
-      "title": "unlimited-ocr/README.md at main · Marulab-Design/unlimited-ocr",
-      "url": "https://github.com/Marulab-Design/unlimited-ocr/blob/main/README.md",
-      "snippet": "Unlimited OCR Works Welcome the Era of One-shot Long-horizon Parsing. Release [2026/07/21] 🤝 Thanks to the ms-swift community for their support, our model now supports training with ms-swift. [2026/07/03] 🤝 Thanks to the Baidu Cloud team for their support. Our model is now available on Baidu Cloud."
-    },
-    {
-      "title": "Unlimited OCR_Baiduwiki - 百度百科",
-      "url": "https://baike.baidu.com/en/item/Unlimited%20OCR/2567993",
-      "snippet": "Unlimited OCR is an open-source OCR model developed by Baidu based on the DeepSeek OCR technology. Its original development purpose was to address the core bottlenecks of memory and speed degradation in long-document OCR processing."
-    },
-    {
-      "title": "baidu/Unlimited-OCR · Hugging Face",
-      "url": "https://huggingface.co/baidu/Unlimited-OCR",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Unlimited-OCR - Learn AI",
-      "url": "https://ai.miraheze.org/wiki/Unlimited-OCR",
-      "snippet": "Unlimited-OCR is an open-source optical character recognition model developed by Baidu and released on June 22, 2026. Built as a three-billion-parameter Mixture of experts architecture with only five hundred million parameters active at any given time, the model introduces a novel attention mechanism called Reference Sliding Window Attention ..."
-    }
-  ]
+  "sources": []
 }

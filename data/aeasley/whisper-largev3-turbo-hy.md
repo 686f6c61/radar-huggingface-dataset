@@ -2,104 +2,108 @@
 
 ## Resumen
 
-whisper-largev3-turbo-hy es un ajuste fino (fine-tuning) del modelo de reconocimiento automático del habla openai/whisper-large-v3-turbo, publicado por el usuario aeasley en Hugging Face. El modelo está especializado en armenio (código de idioma `hy`) y mantiene la arquitectura encoder-decoder transformer propia de la familia Whisper de OpenAI. Con 808.878.080 parámetros totales, es una variante optimizada del Whisper large-v3 turbo, pensada para transcripción de audio en armenio con mayor precisión que el modelo base.
+Whisper large-v3-turbo-hy es un ajuste fino (fine-tuning) del modelo de reconocimiento automático del habla openai/whisper-large-v3-turbo, especializado en armenio (código de idioma `hy`). Lo desarrolla el usuario aeasley y se distribuye bajo licencia MIT. El modelo parte de la arquitectura encoder-decoder transformer de Whisper, con aproximadamente 809 millones de parámetros, y ha sido reentrenado sobre los conjuntos de datos Common Voice 20.0 Armenian y Google FLEURS Armenian para mejorar la transcripción en ese idioma.
 
-El problema que resuelve es la baja cobertura de idiomas menos representados en los modelos ASR multilingües. Whisper large-v3 turbo, aunque soporta decenas de idiomas, tiene un rendimiento desigual en lenguas de bajos recursos como el armenio. Este ajuste fino busca reducir la tasa de error de palabra (WER) en ese idioma concreto mediante entrenamiento supervisado sobre un conjunto de datos no especificado en la model card.
+El problema que resuelve es concreto: el armenio es un idioma de bajos recursos en el ecosistema ASR, y los modelos multilingües generalistas suelen presentar tasas de error elevadas en él. Este ajuste fino reduce la tasa de error de palabras (WER) hasta un 16,94 % en el conjunto de evaluación declarado por el autor, partiendo de un WER de 24,15 % en el primer punto de control registrado.
 
-Es relevante ahora porque los modelos ASR especializados por idioma permiten desplegar transcripción de alta calidad en mercados y comunidades lingüísticas desatendidas, y porque el tamaño del modelo (menos de 1.000 millones de parámetros) lo hace viable en hardware de consumo. La licencia MIT facilita su uso comercial sin restricciones adicionales, a diferencia de otros modelos ASR con licencias más restrictivas.
+Es relevante para desarrolladores que necesiten transcripción de audio en armenio con un modelo de tamaño medio, desplegable en hardware asequible y con licencia permisiva. No obstante, la información publicada es escasa: la model card está generada automáticamente y no detalla composición del dataset, horas de audio ni metodología de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3 turbo) |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
 | Parametros totales | 808.878.080 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 segundos, herencia de Whisper) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion via transformers/bitsandbytes, no documentada por el autor) |
-| Idiomas soportados | armenio (`hy`) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, propia de Whisper) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | armenio (hy) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de OpenAI Whisper large-v3 turbo: un encoder transformer que procesa espectrogramas mel de audio y un decoder autorregresivo que genera tokens de transcripción. La variante "turbo" de Whisper reduce el número de capas del decoder respecto a large-v3, lo que disminuye el coste computacional de inferencia a costa de una ligera pérdida de precisión en el modelo original. El ajuste fino se realizó sobre esta base congelada o parcialmente descongelada (no se detalla en la model card).
+El modelo hereda la arquitectura Whisper large-v3-turbo: un encoder transformer que procesa espectrogramas mel de audio y un decoder autorregresivo que genera tokens de transcripción. La variante turbo de Whisper reduce el número de capas del decoder respecto a large-v3, lo que disminuye el coste de inferencia manteniendo el encoder completo. El modelo ajustado conserva los 808,9 millones de parámetros del checkpoint base.
 
-Los hiperparámetros de entrenamiento documentados son: learning rate de 1e-05, batch size de 16 (entrenamiento y evaluación), optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-08, scheduler lineal con 500 pasos de warmup, 4.000 pasos totales, precisión mixta nativa (AMP) y semilla 42. El entrenamiento se ejecutó con Transformers 5.22.0, PyTorch 2.11.0+cu130, Datasets 5.1.0 y Tokenizers 0.23.3. No se especifica el conjunto de datos de entrenamiento (la model card indica "None dataset"), ni el número de tokens de audio, ni si hubo aumento de datos o limpieza previa.
+El entrenamiento se realizó con los datasets Chillarmo/common_voice_20_armenian y google/fleurs sobre la configuración armenia. Los hiperparámetros declarados son: learning rate de 1e-5, batch size de 16, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal con 500 pasos de warmup, 4000 pasos totales, semilla 42 y precisión mixta nativa (AMP). El autor no especifica el número de tokens de audio, la composición exacta del dataset ni si se aplicaron técnicas de aumento de datos o RLHF (no aplicable en ASR supervisado).
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en armenio: transcripción de audio a texto.
-- Generación de transcripciones con puntuación y mayúsculas (heredado de Whisper).
-- Soporte de audio de hasta 30 segundos por segmento (ventana nativa de Whisper); para audios más largos se requiere segmentación externa.
-- No soporta tool calling ni function calling (es un modelo ASR, no un LLM conversacional).
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al armenio según la model card; el modelo base soporta más idiomas, pero el ajuste fino puede degradar el rendimiento en otros.
-- No dispone de modo "thinking", visión ni audio más allá de la transcripción.
+- Reconocimiento automático del habla (ASR) en armenio, con salida de texto plano.
+- Transcripción de audio de hasta 30 segundos por segmento, con posibilidad de segmentación externa para audios más largos.
+- Detección y etiquetado de idioma heredado del modelo base (aunque el ajuste se centra en armenio).
+- Generación de marcas de tiempo a nivel de segmento (capacidad propia de la familia Whisper).
+- No soporta tool calling ni function calling: es un modelo puramente de transcripción.
+- No dispone de modo de razonamiento ni de capacidades de agente multi-paso.
+- Capacidades multilingües limitadas al armenio tras el ajuste; el resto de idiomas del modelo base pueden degradarse.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en armenio: el modelo convierte audio de hasta 30 segundos por segmento en texto, adecuado para actas y documentación interna en organizaciones armenias.
-- Subtitulado automático de vídeo en armenio: integrado en pipelines de procesamiento de audio (ffmpeg + segmentación + inferencia por lotes) para generar subtítulos SRT.
-- Atención al cliente basada en voz: transcripción de llamadas o mensajes de voz en armenio para su posterior análisis o enrutamiento, gracias a la licencia MIT que permite uso comercial.
-- Archivado y búsqueda de contenido audiovisual: indexación de grabaciones históricas o emisiones en armenio para búsqueda por texto.
-- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en contenido en armenio.
-- Investigación lingüística: corpus de texto transcrito a partir de audio en armenio para estudios fonéticos o de frecuencia léxica, con la advertencia de un WER del 16,9 % que requiere revisión humana.
+- Transcripción de reuniones y entrevistas en armenio: el modelo convierte audio de hasta 30 segundos por segmento en texto, adecuado para actas y documentación interna cuando se segmenta el audio previamente.
+- Subtitulado automático de vídeo en armenio: combinado con un segmentador de audio (por ejemplo, VAD), permite generar subtítulos con marcas de tiempo para plataformas de contenido.
+- Atención al cliente por voz en armenio: integrado en un pipeline ASR + LLM, transcribe las llamadas para su análisis posterior o para alimentar un sistema de respuesta.
+- Archivado y búsqueda de contenido audiovisual: transcripción masiva de fondos de audio en armenio para indexación y búsqueda por texto.
+- Investigación lingüística y corpus: generación de transcripciones para estudios de fonética, morfología o análisis de discurso en armenio.
+- Accesibilidad: conversión de audio a texto para personas con discapacidad auditiva en entornos donde el armenio es la lengua principal.
+- Evaluación comparativa de ASR: como referencia ajustada para medir la mejora frente al modelo base en tareas concretas de armenio.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los declarados por el autor en la model card durante el entrenamiento. No se han publicado resultados de benchmarks estándar (MLU, HumanEval, GSM8K no aplican a ASR; no hay comparación con otros modelos ASR).
+Los únicos datos disponibles son los declarados por el autor en la model card. La evaluación se realizó sobre el conjunto de validación del propio entrenamiento, no sobre un benchmark externo independiente.
 
 | Metrica | Valor |
 |---|---|
-| Loss (evaluacion final) | 0.0902 |
-| WER (evaluacion final) | 16.9355 % |
-| Loss validacion paso 1000 | 0.1134 |
-| WER validacion paso 1000 | 24.1524 % |
-| Loss validacion paso 2000 | 0.0960 |
-| WER validacion paso 2000 | 20.0846 % |
-| Loss validacion paso 3000 | 0.0898 |
-| WER validacion paso 3000 | 17.9110 % |
+| Loss (evaluacion final) | 0,0902 |
+| WER (evaluacion final) | 16,9355 % |
 
-No se especifica el conjunto de evaluación, por lo que estos valores no son directamente comparables con otros modelos.
+Evolución durante el entrenamiento:
+
+| Paso | Epoca | Training loss | Validation loss | WER (%) |
+|---|---|---|---|---|
+| 1000 | 0,8681 | 0,0905 | 0,1134 | 24,1524 |
+| 2000 | 1,7361 | 0,0505 | 0,0960 | 20,0846 |
+| 3000 | 2,6042 | 0,0274 | 0,0898 | 17,9110 |
+| 4000 | 3,4722 | 0,0136 | 0,0902 | 16,9355 |
+
+No se han publicado resultados de benchmarks en la informacion disponible más allá de estos datos de validación interna. No hay comparación con el modelo base ni con otros modelos ASR en armenio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 3,2 GB solo para pesos (808 M parámetros × 4 bytes), más overhead de activaciones y buffers de audio; en la práctica, 4-6 GB.
-- VRAM estimada en fp16/bf16: aproximadamente 1,6 GB para pesos; 3-4 GB en total.
-- VRAM estimada en int8: aproximadamente 0,8 GB para pesos; 2-3 GB en total.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (RTX 3050, RTX 4060, T4). Para lotes grandes o mayor throughput, A10G, L4, A100 o H100.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares con al menos 4 GB de VRAM en fp16.
-- Opciones de despliegue: transformers (pipeline `automatic-speech-recognition`), vLLM no soporta ASR de forma nativa, llama.cpp no aplica a Whisper, faster-whisper (requiere conversión a CTranslate2), WhisperX, Hugging Face Inference Endpoints (tag `endpoints_compatible`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp16: aproximadamente 1,6-2 GB para los pesos, más overhead de activaciones y buffers de audio; en la práctica, unos 3-4 GB con batch pequeño.
+- VRAM estimada en fp32: alrededor de 3,2 GB solo para pesos, más overhead; unos 5-6 GB en total.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM. Funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, en modelos como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o superiores; también en GPUs de 8 GB con cuantización o batch reducido.
+- Opciones de despliegue: transformers (Pipeline de automatic-speech-recognition), vLLM no aplica para ASR de Whisper de forma estándar, llama.cpp no soporta Whisper, TGI no soporta Whisper de forma nativa, faster-whisper (compatible con pesos convertidos) y WhisperX para pipelines con diarización.
+- Latencia y throughput: no disponibles en la información proporcionada. La variante turbo del modelo base está diseñada para reducir la latencia frente a large-v3, pero no hay mediciones publicadas para este ajuste.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Idiomas | Licencia | WER armenio |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | WER armenio |
 |---|---|---|---|---|---|
-| aeasley/whisper-largev3-turbo-hy | 808,9 M | 30 s | hy | MIT | 16,94 % (evaluación propia) |
-| openai/whisper-large-v3-turbo | 809 M | 30 s | multilingüe | MIT | no disponible |
-| openai/whisper-large-v3 | 1.550 M | 30 s | multilingüe | MIT | no disponible |
-| openai/whisper-small | 244 M | 30 s | multilingüe | MIT | no disponible |
+| aeasley/whisper-largev3-turbo-hy | 808,9 M | 30 s por segmento | hy | MIT | 16,94 % (validacion propia) |
+| openai/whisper-large-v3-turbo | 809 M | 30 s por segmento | multilingue (99 idiomas) | MIT | no disponible |
+| openai/whisper-large-v3 | 1.550 M | 30 s por segmento | multilingue (99 idiomas) | MIT | no disponible |
+| openai/whisper-small | 244 M | 30 s por segmento | multilingue | MIT | no disponible |
 
-No se dispone de datos de WER en armenio para los modelos comparables en la información proporcionada, por lo que la comparación de rendimiento no es posible.
+La comparación con alternativas específicas para armenio no está disponible en la información proporcionada. No se han publicado métricas del modelo base en el mismo conjunto de evaluación, por lo que no es posible cuantificar la mejora real frente a openai/whisper-large-v3-turbo.
 
 ## Limitaciones y advertencias
 
-- El WER del 16,94 % en evaluación es elevado para producción sin revisión humana; implica que aproximadamente una de cada seis palabras se transcribe incorrectamente.
-- El conjunto de evaluación no está documentado, por lo que el WER podría no ser representativo de dominios distintos (ruido, acentos, jerga técnica).
-- El modelo está especializado en armenio; su rendimiento en otros idiomas puede haberse degradado respecto al modelo base.
-- La ventana de audio nativa es de 30 segundos; audios más largos requieren segmentación manual, lo que puede introducir errores en los límites.
-- Riesgo de alucinación en pasajes de silencio o ruido: Whisper tiende a generar texto inventado cuando no hay habla clara.
-- Sesgos: al no documentarse el dataset de entrenamiento, no se pueden evaluar sesgos de género, dialecto o registro.
-- Licencia MIT: permite uso comercial, modificación y redistribución sin restricciones, pero el autor no ofrece garantías.
-- La model card está generada automáticamente y contiene secciones vacías ("More information needed"), lo que indica falta de documentación sobre datos, procedencia y evaluación.
-- No se especifica si el ajuste fino usó el dataset completo o un subconjunto, ni si se aplicaron técnicas de regularización.
+- La model card está generada automáticamente y no documenta la composición del dataset, el número de horas de audio ni la metodología de evaluación; la reproducibilidad es limitada.
+- El WER del 16,94 % se mide sobre el conjunto de validación del propio entrenamiento, lo que puede sobreestimar el rendimiento en datos reales no vistos.
+- El ajuste se centra exclusivamente en armenio; el rendimiento en otros idiomas del modelo base puede haberse degradado y no está documentado.
+- Riesgo de alucinación: como todos los modelos Whisper, puede generar texto plausible en segmentos con silencio, ruido o audio ininteligible.
+- Sensibilidad a la calidad del audio: acentos regionales, ruido de fondo, solapamiento de hablantes y audio telefónico pueden aumentar el WER de forma significativa.
+- Sesgos: no se han documentado análisis de sesgo por género, edad o dialecto; el modelo puede tener peor rendimiento en variedades dialectales del armenio poco representadas en Common Voice y FLEURS.
+- Licencia MIT: permite uso comercial y modificación, pero se recomienda verificar las condiciones de los datasets de entrenamiento (Common Voice y FLEURS tienen sus propias licencias).
+- Solo 58 descargas y 0 likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad ni de uso en producción.
+- No soporta tool calling ni integración directa en pipelines de agentes sin un componente externo de segmentación y orquestación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aeasley/whisper-largev3-turbo-hy
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Repositorio de Whisper (OpenAI): https://github.com/openai/whisper
+- Dataset Common Voice 20.0 Armenian: https://huggingface.co/datasets/Chillarmo/common_voice_20_armenian
+- Dataset Google FLEURS: https://huggingface.co/datasets/google/fleurs
+- Repositorio oficial de Whisper (OpenAI): https://github.com/openai/whisper
 - Paper de Whisper: https://arxiv.org/abs/2212.04356
-- Documentación de Transformers para ASR: https://huggingface.co/docs/transformers/tasks/asr

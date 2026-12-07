@@ -2,96 +2,93 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3-Nano-30B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por NVIDIA, del cual Xylolabs publica una cuantizacion GGUF Q4_K_M para su uso con llama.cpp. El modelo base cuenta con 31.577.940.288 parametros totales (aproximadamente 31,6 mil millones) y, segun la nomenclatura "A3B", activa alrededor de 3 mil millones de parametros por token, lo que permite un equilibrio entre capacidad y coste computacional en inferencia.
+NVIDIA-Nemotron-3-Nano-30B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por NVIDIA, publicado originalmente en BF16 y distribuido aquí en formato GGUF por Xylolabs. Con 31.577.940.288 parámetros totales (aproximadamente 31,6 mil millones) y 3 mil millones de parámetros activos por token, está diseñado para ofrecer un equilibrio entre capacidad de razonamiento y eficiencia computacional en inferencia. La arquitectura combina capas de atención con mecanismos tipo Mamba2, según indican las etiquetas del repositorio, lo que apunta a un diseño híbrido orientado a contextos largos y eficiencia en memoria.
 
-La arquitectura combina capas transformer con componentes Mamba2, segun las etiquetas de la model card, lo que lo situa en la categoria de modelos hibridos orientados a eficiencia en contextos largos. El modelo esta entrenado principalmente para generacion de texto en ingles y coreano, y su licencia es la NVIDIA Nemotron Open Model License, que impone condiciones especificas para uso comercial.
+La relevancia de esta ficha concreta reside en que Xylolabs publica una cuantización Q4_K_M optimizada con matriz de importancia (imatrix) para `llama.cpp`, reduciendo el peso de 22,4 GB y permitiendo su ejecución en GPU de consumo como la RTX 4090 (24 GB) o la RTX 5090 (32 GB) con ventanas de contexto de hasta 32K tokens. El modelo está pensado para generación de texto conversacional y soporta los idiomas inglés y coreano según los metadatos declarados.
 
-Esta ficha se centra en la version GGUF Q4_K_M publicada por Xylolabs, que ocupa 22.422 GB y esta pensada para ejecutarse en GPUs de consumo como la RTX 4090 (24 GB) o la RTX 5090 (32 GB), con soporte de contexto de hasta 32K tokens segun la tabla de hardware del autor. Es relevante ahora porque permite desplegar un modelo MoE de 30B en hardware asequible sin renunciar a una calidad de cuantizacion verificada mediante metricas de divergencia KL frente a los pesos BF16.
+El repositorio incluye métricas de fidelidad respecto al modelo BF16 (KL de 0,009271 en WikiText-2 y 95,534 % de acuerdo top-1), lo que facilita evaluar la pérdida de calidad introducida por la cuantización antes de desplegarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con Mamba2 (MoE) |
-| Parametros totales | 31.577.940.288 (aprox. 31,6B) |
-| Parametros activos | Aproximadamente 3B (segun nomenclatura A3B; no confirmado en la informacion disponible) |
-| Longitud de contexto | 32K tokens (segun tabla de hardware del autor); 8192 en el ejemplo de llama-cli |
-| Tipos de cuantizacion | Q4_K_M (unico archivo de pesos publicado en este repo); se comparan otras cuantizaciones de terceros en la tabla de precision |
-| Idiomas soportados | Ingles (en) y coreano (ko) |
+| Arquitectura | Transformer MoE con mecanismos tipo Mamba2 (híbrida, según etiquetas del autor) |
+| Parametros totales | 31.577.940.288 (aproximadamente 31,6 mil millones) |
+| Parametros activos | 3 mil millones (A3B) |
+| Longitud de contexto | 32K tokens (según tabla de hardware del repositorio GGUF) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); el modelo base está en BF16 |
+| Idiomas soportados | Inglés (en) y coreano (ko) |
 | Licencia | NVIDIA Nemotron Open Model License (etiquetada como "other") |
-| Formato de pesos | GGUF (llama.cpp), con tokenizer y chat template originales |
+| Formato de pesos | GGUF (llama.cpp); el base en safetensors/BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts con componentes Mamba2, segun las etiquetas de la model card, lo que sugiere una arquitectura hibrida que combina atencion transformer con capas de espacio de estados (SSM) para mejorar la eficiencia en secuencias largas. La nomenclatura "A3B" indica que se activan aproximadamente 3 mil millones de parametros por token sobre un total de 31,6 mil millones, lo que reduce el coste computacional en inferencia frente a un modelo denso del mismo tamano.
+El modelo es una mezcla de expertos (MoE) con 31,6 mil millones de parámetros totales y 3 mil millones activos por token, lo que reduce el coste computacional de la inferencia manteniendo una capacidad de parámetros elevada. Las etiquetas del repositorio indican componentes Mamba2, lo que sugiere una arquitectura híbrida que combina atención con capas de espacio de estados para mejorar la eficiencia en secuencias largas. El modelo base es `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, y esta versión es una cuantización Q4_K_M realizada por Xylolabs con `llama.cpp` (commit cd959ba), preservando el tokenizador y la plantilla de chat originales.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card del repo cuantizado no incluye esta informacion; se referencia el modelo base nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 y dos papers (arXiv:2512.20848 y arXiv:2512.20856) que probablemente contienen los detalles tecnicos, pero su contenido no esta disponible en esta ficha. La cuantizacion Q4_K_M se ha generado con una imatrix (imatrix.gguf, 55.326 MB) y se ha validado con metricas de divergencia KL y top-1 frente a los pesos BF16 en WikiText-2.
+El repositorio no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esa información correspondería a la model card upstream de NVIDIA, referenciada pero no incluida en los datos disponibles. La innovación técnica destacable de esta distribución es el uso de una matriz de importancia (`imatrix.gguf`, 55,3 MB) para guiar la cuantización, con métricas de fidelidad publicadas frente al BF16: KL de 0,009271 y 95,534 % de coincidencia top-1 en WikiText-2, y KL de 0,011444 y 95,363 % en el conjunto held-out. La versión del 4 de diciembre de 2026 redujo el tamaño de 24,515 GB a 22,422 GB y mejoró el KL medio de dos textos de 0,0302745 a 0,0103575.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y coreano.
-- Razonamiento multi-turno gracias al soporte de chat template original y contexto de hasta 32K tokens.
-- Inferencia eficiente mediante arquitectura MoE con aproximadamente 3B parametros activos.
-- Compatibilidad con llama.cpp mediante el flag `--jinja` para aplicar el chat template.
-- Soporte de offload de expertos a CPU con `--n-cpu-moe` para ajustar el modelo en GPUs de 24 GB.
-- Capacidad de ejecucion en hardware de consumo (RTX 4090, RTX 5090) y en sistemas Apple Silicon con memoria unificada.
-- No se dispone de informacion sobre soporte de tool calling, function calling, vision, audio ni modo thinking en la documentacion proporcionada.
+- Generación de texto conversacional multi-turno, con plantilla de chat original preservada.
+- Razonamiento y respuesta a instrucciones en inglés y coreano.
+- Ejecución eficiente en CPU/GPU mediante `llama.cpp`, con soporte de offload de expertos a CPU (`--n-cpu-moe`).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) para integración en servicios de inferencia.
+- Soporte de contexto de hasta 32K tokens según la tabla de hardware del repositorio.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling o modo de razonamiento explícito; estos datos corresponderían a la model card upstream de NVIDIA.
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles o coreano: el modelo puede mantener conversaciones multi-turno con contexto de hasta 32K tokens, adecuado para despliegues en estaciones de trabajo con una RTX 4090 o RTX 5090 sin depender de la nube.
-- Generacion de texto en aplicaciones de escritorio: al ejecutarse con llama.cpp y un unico archivo GGUF de 22,4 GB, se integra facilmente en herramientas de escritorio que requieran inferencia local sin conexion.
-- Prototipado de agentes conversacionales: la ventana de contexto de 32K permite incluir historiales largos y documentos de referencia en el prompt, util para pruebas de concepto de asistentes especializados.
-- Procesamiento de documentos en coreano e ingles: el soporte bilingue permite resumir o extraer informacion de textos en ambos idiomas en un mismo pipeline.
-- Despliegue en servidores con una sola GPU H100 o H200: la cuantizacion Q4_K_M de 22,4 GB deja margen de VRAM para el contexto y permite servir peticiones concurrentes con llama-server.
-- Evaluacion comparativa de cuantizaciones: la tabla de precision incluida (KL y top-1 frente a BF16) permite elegir el nivel de cuantizacion adecuado segun el compromiso entre tamano y calidad para un caso concreto.
-- Experimentacion en Apple Silicon: con memoria unificada de 128 GB o superior (Mac Studio M5 Max/Ultra), el modelo se ejecuta integramente en GPU sin necesidad de hardware NVIDIA.
+- Asistente conversacional en inglés o coreano: el modelo puede mantener diálogos multi-turno con hasta 32K tokens de contexto, adecuado para atención al cliente o soporte técnico donde se requiere recordar el historial de la conversación.
+- Despliegue en estación de trabajo con GPU de consumo: con la cuantización Q4_K_M (22,4 GB) cabe en una RTX 4090 (24 GB) o RTX 5090 (32 GB), permitiendo prototipado local sin infraestructura de centro de datos.
+- Servicio de inferencia en servidor con múltiples GPUs: en configuraciones de 48 GB (RTX 6000 Ada o 2 x 24 GB) o una H100 de 80 GB, se puede servir con contexto completo de 32K para aplicaciones de resumen de documentos largos.
+- Offload de expertos a CPU en equipos con poca VRAM: mediante `llama-server --n-cpu-moe 52` se puede ejecutar el modelo repartiendo expertos a memoria del sistema, útil en portátiles o estaciones con GPU modesta.
+- Generación de texto en pipelines de `llama.cpp`: al ser un GGUF compatible con la librería, se integra en herramientas como `llama-cli` o `llama-server` para tareas de generación por lotes o APIs locales.
+- Evaluación de cuantizaciones: las métricas de KL y top-1 publicadas permiten comparar la fidelidad de esta Q4_K_M frente a otras cuantizaciones antes de adoptarla en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye unicamente metricas de fidelidad de cuantizacion frente a los pesos BF16 en WikiText-2:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El repositorio incluye únicamente métricas de fidelidad de la cuantización frente al BF16:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Held-out KL | Top-1 |
-|---|---:|---:|---:|---:|---:|
-| Q4_K_M (Xylolabs) | 22.422 GB | 0.009271 | 95.534% | 0.011444 | 95.363% |
-| Q8_0 (ggml-org) | 33.586 GB | 0.004560 | 97.010% | 0.006003 | 96.647% |
-| Q6_K (llama.cpp) | 33.508 GB | 0.006065 | 96.544% | 0.008143 | 96.098% |
-| Q5_K_M (bartowski) | 26.151 GB | 0.010633 | 95.402% | 0.013928 | 95.078% |
-| Q4_K_M (bartowski) | 24.656 GB | 0.016228 | 93.877% | 0.021382 | 93.588% |
-| Q3_K_M (llama.cpp) | 19.849 GB | 0.090981 | 86.779% | 0.091236 | 86.706% |
-
-La cuantizacion Q4_K_M de Xylolabs muestra una divergencia KL de 0.009271 y un acuerdo top-1 del 95.534% frente a BF16, comparable a otras cuantizaciones Q4_K_M de terceros y claramente superior a cuantizaciones de 2 y 3 bits en fidelidad.
+| Metrica | Q4_K_M (Xylolabs) |
+|---|---|
+| Tamano | 22,422 GB |
+| WikiText-2 KL | 0,009271 |
+| WikiText-2 top-1 | 95,534 % |
+| Held-out KL | 0,011444 |
+| Held-out top-1 | 95,363 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 22,4 GB para los pesos Q4_K_M, mas memoria adicional para el contexto KV (variable segun longitud y configuracion).
-- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) con offload parcial; RTX 5090 (32 GB); RTX 6000 Ada o 2 x 24 GB (48 GB); H100 (80 GB); H200 (141 GB); B200 (192 GB); B300 (288 GB).
-- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) mediante offload de expertos a CPU con `--n-cpu-moe 52`, y en RTX 5090 (32 GB) de forma mas holgada.
-- Opciones de despliegue: llama.cpp (version cd959ba o posterior), llama-cli y llama-server. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Sistemas Apple Silicon: Mac Studio M5 Max (128 GB unificada), M5 Ultra (256 GB y 512 GB unificada) y DGX Spark (128 GB unificada).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 22,4 GB para el archivo Q4_K_M completo; con contexto de 32K se requiere margen adicional para la caché KV.
+- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) con offload; RTX 5090 (32 GB); RTX 6000 Ada o 2 x 24 GB (48 GB); H100 (80 GB); H200 (141 GB); B200 (192 GB); B300 (288 GB).
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y RTX 5090, con contexto de 32K según la tabla del autor.
+- Opciones de despliegue: `llama.cpp` (commit cd959ba o posterior), `llama-cli` y `llama-server`; también en equipos con memoria unificada como Mac Studio M5 Max/Ultra y DGX Spark (128 GB).
+- Offload de expertos: `llama-server -m ... -c 32768 --n-cpu-moe 52` para configuraciones con VRAM limitada.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La model card unicamente compara la cuantizacion Q4_K_M de Xylolabs con otras cuantizaciones del mismo modelo base (bartowski, ggml-org, llama.cpp), no con otros modelos. Por tanto, la comparativa con alternativas de la misma categoria se indica como no disponible.
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada para establecer una comparativa rigurosa. La comparación más directa posible es con el propio modelo base en BF16 (`nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`), respecto al cual esta cuantización reduce el tamaño a 22,4 GB con una fidelidad top-1 del 95,5 % en WikiText-2. Para alternativas de la misma categoría (MoE de aproximadamente 30B totales con pocos parámetros activos) no hay datos disponibles en el material consultado.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados: el modelo solo declara soporte para ingles y coreano; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Licencia restrictiva: la NVIDIA Nemotron Open Model License impone condiciones especificas para uso comercial; es necesario revisar el archivo LICENSE y el NOTICE antes de desplegar en produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinacion en la informacion disponible.
-- Contexto limitado a 32K tokens segun la tabla de hardware; el ejemplo de llama-cli usa 8192, por lo que configuraciones superiores requieren ajuste manual.
-- Cuantizacion Q4_K_M: aunque la fidelidad frente a BF16 es alta (KL 0.009271, top-1 95.534%), existe una perdida medible de calidad respecto al modelo original en BF16.
-- Offload de expertos a CPU: en GPUs de 24 GB es necesario recurrir a `--n-cpu-moe`, lo que reduce el throughput frente a una ejecucion completamente en GPU.
-- No se dispone de informacion sobre sesgos conocidos, soporte de tool calling ni capacidades multimodales.
-- El repositorio tiene 0 likes y 700 descargas en el momento de la consulta, lo que indica una adopcion limitada y poca validacion por parte de la comunidad.
+- Sesgos conocidos: no documentados en la información disponible; deben evaluarse según la model card upstream de NVIDIA.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad en este repositorio.
+- Limitaciones de idioma: solo se declaran inglés y coreano; el rendimiento en castellano no está garantizado ni evaluado.
+- Restricciones de licencia: la licencia es la NVIDIA Nemotron Open Model License (etiquetada como "other"), por lo que es imprescindible revisar los términos antes de un uso comercial; el repositorio incluye un archivo LICENSE y un NOTICE con atribuciones.
+- Pérdida por cuantización: aunque la fidelidad top-1 es del 95,5 %, existe una divergencia respecto al BF16 (KL de 0,009271) que puede afectar a tareas sensibles a la precisión.
+- Compatibilidad: requiere `llama.cpp` en el commit cd959ba o posterior; versiones anteriores pueden no cargar correctamente el modelo.
+- Contexto: la ventana de 32K indicada depende de la memoria disponible; en configuraciones con offload a CPU el rendimiento puede degradarse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-GGUF
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- Licencia: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-GGUF/blob/main/LICENSE
-- llama.cpp (version cd959ba): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Paper 1: https://arxiv.org/abs/2512.20848
-- Paper 2: https://arxiv.org/abs/2512.20856
-- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio GGUF: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-GGUF
+- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
+- Model card upstream (commit referenciado): https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/blob/bf77c3174f68ad409e1c2aa60daeb46e32d1c606/README.md
+- Paper (arXiv 2512.20848): https://arxiv.org/abs/2512.20848
+- Paper adicional (arXiv 2512.20856): https://arxiv.org/abs/2512.20856
+- `llama.cpp` (commit cd959ba): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Demo en NVIDIA Build: https://build.nvidia.com/nvidia/nemotron-3-nano-30b-a3b
+- Página de desarrollador Nemotron: https://developer.nvidia.com/nemotron
+- Datasets de preentrenamiento: https://huggingface.co/collections/nvidia/nemotron-pre-training-datasets
+- Datasets de postentrenamiento v3: https://huggingface.co/collections/nvidia/nemotron-post-training-v3

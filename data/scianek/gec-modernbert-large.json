@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "scianek/gec-modernbert-large",
+  "slug": "scianek-gec-modernbert-large",
+  "author": "scianek",
+  "url": "https://huggingface.co/scianek/gec-modernbert-large",
+  "created_at": "2026-12-07T17:38:19.000Z",
+  "updated_at": "2026-12-07T17:42:48.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gec_tagger",
+    "grammatical-error-correction",
+    "gec",
+    "sequence-tagging",
+    "gector",
+    "clang-8",
+    "gec-tagger",
+    "en",
+    "base_model:answerdotai/ModernBERT-large",
+    "base_model:finetune:answerdotai/ModernBERT-large",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 399911820,
+  "parameters_human": "399.9M",
+  "storage_bytes": 1599665408,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

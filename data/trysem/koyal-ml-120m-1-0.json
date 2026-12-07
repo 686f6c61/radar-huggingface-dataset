@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "trysem/koyal-ml-120m",
+  "renamed_at": "2026-12-07T13:17:25.416Z",
   "benchmarks": [],
   "sources": []
 }

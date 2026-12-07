@@ -2,115 +2,132 @@
 
 ## Resumen
 
-Indic Tiny TTS English es un modelo de síntesis de voz (text-to-speech) de dominio público desarrollado por sulabhkatiyar, diseñado específicamente para inglés indio (Indian English). Con 8,9 millones de parámetros según los pesos en safetensors (la model card declara 22,5 millones, discrepancia que conviene verificar), es un modelo extremadamente compacto orientado a inferencia en CPU y dispositivos sin GPU. Forma parte de la colección INDIC TINY TTS MODELS, que agrupa 12 modelos pequeños, uno por idioma, para 11 lenguas indias y el inglés indio.
+Indic Tiny TTS English es un modelo de sintesis de voz (text-to-speech) de muy reducido tamano desarrollado por sulabhkatiyar, orientado especificamente al ingles indio. Forma parte de la coleccion INDIC TINY TTS MODELS, compuesta por doce modelos ligeros, uno por idioma, que cubren once lenguas indias y el ingles indio. El modelo convierte texto en latin script en audio a 24 kHz con dos voces disponibles, femenina y masculina, y esta disenado para ejecutarse en CPU sin necesidad de GPU.
 
-El modelo resuelve el problema de la síntesis de voz de calidad para inglés con acento indio en entornos con recursos limitados. Según la model card, en frases de noticias de FLORES-200 obtiene un 1,08 % de tasa de error de caracteres (CER), mejor que cuatro modelos abiertos de inglés indio comparados, y en 300 frases de test retenidas logra un 2,94 % de CER. Su relevancia actual radica en que ofrece una alternativa de 22,5 M de parámetros que iguala en tasa de error a modelos hasta 42 veces más grandes, con una velocidad de 38 veces tiempo real en un solo hilo de CPU Apple M1.
+El modelo destaca por su eficiencia: con aproximadamente 22,5 millones de parametros (aunque el recuento real en safetensors es de 8.932.873 parametros), alcanza una tasa de error de caracteres (CER) del 1,08 % en frases de noticias de FLORES-200, inferior a la de otros cuatro modelos abiertos de ingles indio evaluados. Se distribuye en formatos PyTorch y ONNX, con pesos en safetensors, y su licencia CC-BY-4.0 permite uso comercial con atribucion.
 
-El modelo lee únicamente script latino, dispone de voces femenina y masculina, y se distribuye en formatos PyTorch y ONNX Runtime. Está entrenado sobre las voces inglesas del corpus LIMMITS / SYSPIN del Indian Institute of Science, a 24 kHz, y se publica bajo licencia CC-BY-4.0.
+Su relevancia actual reside en la combinacion de calidad competitiva, tamano minimo y velocidad de inferencia muy superior al tiempo real en hardware de consumo, lo que lo hace adecuado para despliegues en dispositivos, aplicaciones embebidas y servicios de sintesis de voz a gran escala donde el coste computacional es critico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS; la model card no detalla la arquitectura interna) |
-| Parámetros totales | 8.932.873 según safetensors; la model card declara 22,5 M (dato discrepante) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantización | no disponible (se distribuye en PyTorch y ONNX Runtime; no se documentan cuantizaciones) |
-| Idiomas soportados | en (inglés, con acento indio; solo script latino) |
-| Licencia | cc-by-4.0 |
+| Arquitectura | No disponible (modelo TTS ligero; probablemente VITS o similar, no confirmado en la informacion) |
+| Parametros totales | 8.932.873 (segun safetensors); la model card indica 22,5 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no de texto generativo) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (ingles indio) |
+| Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors, ONNX |
+| Frecuencia de muestreo | 24 kHz |
+| Voces | Femenina y masculina |
+| Script de entrada | Latin script |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura interna del modelo (no se indica si es un VITS, un modelo basado en difusión, un transformer acústico o un híbrido). Lo que sí se documenta es que el modelo funciona tanto en PyTorch como en ONNX Runtime, que opera a 24 kHz y que dispone de dos voces seleccionables mediante el parámetro `voice` (`female` y `male`). El tamaño del repositorio es de 0,2 GB, coherente con un modelo de menos de 10 millones de parámetros en safetensors.
+La informacion disponible no detalla la arquitectura interna del modelo mas alla de que se trata de un sistema de sintesis de voz ligero con pesos en safetensors y exportacion a ONNX. No se especifica si emplea un esquema VITS, FastSpeech, o una arquitectura hibrida. El modelo fue entrenado sobre el dataset sulabhkatiyar/indic-tts-mini-24k, que contiene las voces femenina y masculina en ingles del corpus LIMMITS / SYSPIN del Indian Institute of Science, muestreado a 24 kHz. Tambien se referencia el dataset iAkashPaul/limmits-2024.
 
-El entrenamiento se realizó sobre el dataset sulabhkatiyar/indic-tts-mini-24k, que corresponde a las voces femenina y masculina en inglés del corpus LIMMITS / SYSPIN del Indian Institute of Science, muestreado a 24 kHz. También se referencia el dataset iAkashPaul/limmits-2024. No se documentan en la información disponible el número de tokens, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (poco habituales en TTS). No se mencionan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras optimizaciones posteriores. La model card menciona que el modelo lee texto en latin script y que fue evaluado con frases de noticias de FLORES-200 y con un conjunto de test reservado de 300 frases, lo que sugiere un enfoque de entrenamiento supervisado sobre pares texto-audio.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en inglés con acento indio, en script latino.
+- Sintesis de voz a partir de texto en ingles indio, con salida de audio a 24 kHz.
 - Dos voces seleccionables: femenina (`voice="female"`) y masculina (`voice="male"`).
-- Salida de audio a 24 kHz.
-- Inferencia en CPU sin necesidad de GPU, con soporte para PyTorch y ONNX Runtime.
-- Ejecución en dispositivos de recursos limitados (on-device), gracias a su tamaño reducido.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-step (no aplica a un modelo TTS).
-- No se documentan capacidades multilingües más allá del inglés; el modelo solo lee script latino.
-- No se documentan capacidades de visión, audio de entrada ni modo thinking.
+- Lectura de texto en latin script.
+- Ejecucion en CPU sin GPU, con soporte para PyTorch y ONNX Runtime.
+- Inferencia en dispositivos (on-device) gracias a su reducido tamano.
+- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso ni vision.
+- No se mencionan capacidades multilingues mas alla del ingles indio.
 
 ## Casos de uso
 
-- Síntesis de voz en dispositivos móviles y embebidos: el modelo cabe en menos de 0,2 GB y funciona en CPU, por lo que puede integrarse en aplicaciones Android o iOS para lectura de texto sin conexión, sin depender de servicios en la nube.
-- Accesibilidad y lectores de pantalla: con 38× tiempo real en un hilo de CPU M1, puede narrar contenido largo (artículos, notificaciones) con latencia baja y sin GPU, lo que lo hace adecuado para lectores de pantalla en portátiles modestos.
-- Generación de audio para contenido informativo con acento indio: suitable para noticias, boletines o podcasts automatizados dirigidos a audiencias del subcontinente indio, donde el acento nativo mejora la naturalidad percibida.
-- Atención al cliente automatizada por voz: puede generar respuestas habladas en inglés indio en sistemas IVR o asistentes telefónicos, donde el coste por inferencia en CPU es mínimo y no requiere infraestructura GPU.
-- Pruebas y prototipado de pipelines TTS: al ser un modelo pequeño con licencia CC-BY-4.0, sirve para validar arquitecturas de síntesis, integración con ONNX Runtime o comparativas de calidad antes de escalar a modelos mayores.
-- Sistemas de anuncios y señalética hablada: en entornos como estaciones, aeropuertos o comercios de India, puede generar anuncios pregrabados o dinámicos en inglés indio con una huella de hardware mínima.
-- Investigación en TTS de bajos recursos: su tamaño y su licencia permisiva lo convierten en una línea base reproducible para experimentos de destilación, cuantización o evaluación de CER en inglés indio.
+- **Lectura de noticias y articulos en voz alta**: el modelo sintetiza frases de noticias con una CER del 1,08 % en FLORES-200, lo que lo hace adecuado para aplicaciones de lectura automatica de contenido periodistico en ingles indio.
+- **Asistentes de voz en dispositivos moviles o embebidos**: al ejecutarse 38 veces mas rapido que el tiempo real en un solo hilo de CPU Apple M1 y 7 veces en un hilo x86, puede integrarse en aplicaciones sin GPU para respuestas habladas.
+- **Accesibilidad para personas con discapacidad visual**: sintesis de texto a voz en tiempo real en lectores de pantalla y aplicaciones de accesibilidad que funcionan en hardware de bajo coste.
+- **Sistemas de atencion al cliente automatizada**: generacion de respuestas habladas en ingles indio para IVR y chatbots telefonicos, con dos voces para personalizar la interaccion.
+- **Generacion de audio para contenido educativo**: conversion de material didactico escrito a audio para plataformas de aprendizaje en linea, con la ventaja de no requerir GPU.
+- **Prototipado rapido de interfaces de voz**: gracias a su tamano de 0,2 GB y a la exportacion ONNX, permite iterar rapidamente en el desarrollo de productos de voz sin infraestructura costosa.
+- **Sintesis por lotes en servidores CPU**: con un factor de tiempo real de 0,136 en un solo hilo x86, puede procesar grandes volumenes de texto a audio en servidores sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados de CER (character error rate, menor es mejor) publicados en la model card:
+### FLORES-200 (100 frases de noticias)
 
-| Modelo | Tamaño | CER FLORES-200 (%) | CER test retenido (%) |
-|---|---:|---:|---:|
-| **Indic Tiny TTS English** | 22,5 M | **1,08** | **2,94** |
-| hexgrad/Kokoro-82M (af_heart, am_fenrir) | 81,8 M | 0,46 | 2,06 |
-| ai4bharat/indic-parler-tts | 937,8 M | 1,06 | no disponible |
-| AI4Bharat/Indic-TTS (en.zip) | 65,6 M | 2,09 | 6,10 |
-| myshell-ai/MeloTTS-English (EN_INDIA) | 152,4 M | 3,07 | 7,99 |
-| coqui/XTTS-v2 | 466,9 M | 3,60 | no disponible |
-| facebook/mms-tts-eng | 29 M | 4,22 | 9,02 |
-| SYSPIN/vits_English_Female + Male | 29,1 M | 14,82 | 14,01 |
+| Modelo | Tamano | CER, % | Resultado frente a este modelo |
+|---|---:|---:|---|
+| **Este modelo** | 22,5 M | **1,08** | — |
+| hexgrad/Kokoro-82M (af_heart, am_fenrir) | 81,8 M | 0,46 | Mejor el suyo |
+| ai4bharat/indic-parler-tts | 937,8 M | 1,06 | Igual |
+| github.com/AI4Bharat/Indic-TTS (en.zip) | 65,6 M | 2,09 | Mejor el nuestro |
+| myshell-ai/MeloTTS-English (EN_INDIA) | 152,4 M | 3,07 | Mejor el nuestro |
+| coqui/XTTS-v2 | 466,9 M | 3,60 | Igual |
+| facebook/mms-tts-eng | 29 M | 4,22 | Mejor el nuestro |
+| SYSPIN/vits_English_Female + Male | 29,1 M | 14,82 | Mejor el nuestro |
 
-En las 40 frases retenidas comparadas con modelos mayores, el modelo obtiene un 2,80 % de CER frente al 3,79 % de coqui/XTTS-v2 y el 3,22 % de ai4bharat/indic-parler-tts, diferencias no significativas según los intervalos de confianza publicados.
+### Conjunto de test reservado (300 frases)
 
-Velocidad declarada:
+| Modelo | Tamano | CER, % | Resultado frente a este modelo |
+|---|---:|---:|---|
+| **Este modelo** | 22,5 M | **2,94** | — |
+| hexgrad/Kokoro-82M (af_heart, am_fenrir) | 81,8 M | 2,06 | Mejor el suyo |
+| github.com/AI4Bharat/Indic-TTS (en.zip) | 65,6 M | 6,10 | Mejor el nuestro |
+| myshell-ai/MeloTTS-English (EN_INDIA) | 152,4 M | 7,99 | Mejor el nuestro |
+| facebook/mms-tts-eng | 29 M | 9,02 | Mejor el nuestro |
+| SYSPIN/vits_English_Female + Male | 29,1 M | 14,01 | Mejor el nuestro |
 
-| Hardware | Configuración | Factor de tiempo real | Veces más rápido que tiempo real |
+### Modelos de mayor tamano, mismas frases reservadas
+
+| Modelo | Tamano | Frases | CER, % | Este modelo, mismas frases, % | Resultado |
+|---|---:|---:|---:|---:|---|
+| coqui/XTTS-v2 | 466,9 M | 40 | 3,79 | 2,80 | Igual |
+| ai4bharat/indic-parler-tts | 937,8 M | 40 | 3,22 | 2,80 | Igual |
+
+### Velocidad
+
+| Hardware | Configuracion | Mas rapido que tiempo real | Factor de tiempo real |
 |---|---|---:|---:|
-| CPU x86 (Intel Xeon @ 2,20 GHz, 4 vCPU) | PyTorch, 1 hilo | 0,136 | 7× |
-| Apple M1, CPU | PyTorch, 1 hilo | 0,026 | 38× |
-| NVIDIA T4, GPU | PyTorch | 0,016 | 62× |
+| CPU x86 (Intel Xeon @ 2,20 GHz, 4 vCPU) | PyTorch, 1 hilo | 7x | 0,136 |
+| Apple M1, CPU | PyTorch, 1 hilo | 38x | 0,026 |
+| NVIDIA T4 GPU | PyTorch | 62x | 0,016 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; en caso de usarla, el modelo ocupa menos de 0,2 GB en pesos, por lo que cualquier GPU con 2 GB o más es suficiente.
-- GPU recomendadas: NVIDIA T4 (62× tiempo real según la model card), A100 o H100 para despliegues de alto throughput; RTX 4090 también válida pero sobredimensionada.
-- Cabe en cualquier GPU de consumo, e incluso en CPU: 7× tiempo real en un solo hilo de Intel Xeon y 38× en un hilo de Apple M1.
-- Opciones de despliegue: PyTorch nativo y ONNX Runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de este tipo).
-- Latencia y throughput: factor de tiempo real de 0,136 en CPU x86 de 1 hilo, 0,026 en M1 y 0,016 en T4; el modelo es aproximadamente 110× más rápido que indic-parler-tts en T4 según la model card.
+- **VRAM estimada para inferencia**: no requiere GPU; en CPU el modelo ocupa aproximadamente 0,2 GB en disco y una fraccion minima de RAM (los pesos son de ~9 M de parametros en safetensors).
+- **GPU recomendadas**: no son necesarias; el modelo esta disenado para CPU. En caso de usar GPU, una NVIDIA T4 ofrece un factor de tiempo real de 0,016 (62x mas rapido que tiempo real).
+- **Cabe en GPU de consumo**: si, en cualquier GPU consumer, aunque su uso previsto es CPU.
+- **Opciones de despliegue**: PyTorch, ONNX Runtime. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
+- **Latencia y throughput**: 7x tiempo real en un hilo de CPU x86 (Intel Xeon @ 2,20 GHz), 38x en un hilo de CPU Apple M1, 62x en GPU T4. El factor de tiempo real es de 0,136 en x86, 0,026 en M1 y 0,016 en T4 (menor es mas rapido).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | CER FLORES-200 (%) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | CER (FLORES-200) | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| **Indic Tiny TTS English** | 22,5 M (safetensors: 8,9 M) | en (indio) | 1,08 | CC-BY-4.0 | Hugging Face, ONNX |
-| hexgrad/Kokoro-82M | 81,8 M | en (varios acentos) | 0,46 | no disponible en la información | Hugging Face |
-| ai4bharat/indic-parler-tts | 937,8 M | lenguas indias + en | 1,06 | no disponible en la información | Hugging Face |
-| facebook/mms-tts-eng | 29 M | en | 4,22 | no disponible en la información | Hugging Face |
-| coqui/XTTS-v2 | 466,9 M | multilingüe | 3,60 | no disponible en la información | Hugging Face |
+| **Indic Tiny TTS English** | 8,9 M (real) / 22,5 M (card) | No aplica (TTS) | 1,08 % | CC-BY-4.0 | Hugging Face |
+| hexgrad/Kokoro-82M | 81,8 M | No aplica (TTS) | 0,46 % | No disponible en la informacion | Hugging Face |
+| ai4bharat/indic-parler-tts | 937,8 M | No aplica (TTS) | 1,06 % | No disponible en la informacion | Hugging Face |
+| facebook/mms-tts-eng | 29 M | No aplica (TTS) | 4,22 % | No disponible en la informacion | Hugging Face |
+
+La comparativa se limita a la tarea de sintesis de voz en ingles indio. Indic Tiny TTS English ofrece una calidad cercana a modelos mucho mayores (indic-parler-tts, 937,8 M) con un tamano 42 veces menor y una velocidad aproximadamente 110 veces superior en T4, segun la model card. Kokoro-82M obtiene mejor CER pero es casi cuatro veces mas grande y no esta especializado en ingles indio.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de tamaño: los safetensors indican 8.932.873 parámetros, mientras que la model card declara 22,5 M; conviene verificar cuál es el recuento real antes de citar cifras.
-- Solo lee script latino y solo inglés con acento indio; no soporta otras escrituras ni otros idiomas.
-- El CER en frases de test retenidas (2,94 %) es superior al de Kokoro-82M (2,06 %), por lo que no es el modelo de menor error en todos los conjuntos.
-- Riesgo de errores de pronunciación en nombres propios, siglas, números y palabras no nativas del inglés indio; la model card no documenta un mecanismo de normalización de texto.
-- No se documentan sesgos específicos, pero al entrenarse sobre un corpus de hablantes concretos (voces femenina y masculina del corpus LIMMITS/SYSPIN), la diversidad de voces es limitada a dos.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar al autor y la licencia en productos derivados.
-- No se documentan garantías de calidad en dominios distintos al de entrenamiento (noticias y frases de test), por lo que en producción conviene evaluar con un conjunto propio.
-- La model card marca `inference: false` en los metadatos, lo que puede indicar que el widget de Hugging Face no está habilitado, no que el modelo no sea inferible.
+- **Sesgos conocidos**: no se documentan sesgos especificos en la informacion disponible; al estar entrenado con voces del corpus LIMMITS/SYSPIN, puede reflejar las caracteristicas de los hablantes de dicho corpus.
+- **Riesgo de alucinacion**: no aplica en el sentido de generacion de texto; sin embargo, la sintesis puede producir errores de pronunciacion en palabras fuera del dominio de entrenamiento (nombres propios, terminos tecnicos, siglas).
+- **Limitaciones de contexto o idioma**: el modelo solo soporta ingles indio y lectura en latin script; no se ha evaluado en otros idiomas ni en otros scripts.
+- **Restricciones de licencia**: CC-BY-4.0 permite uso comercial con atribucion; es necesario citar al autor y la licencia.
+- **Caveats para produccion**: el modelo esta marcado con `inference: false` en la model card, lo que puede indicar que la inferencia no esta habilitada en el Hub o que requiere configuracion adicional. No se dispone de informacion sobre el proceso de entrenamiento ni sobre la arquitectura interna, lo que limita la capacidad de modificar o ajustar el modelo. La discrepancia entre los parametros reportados (22,5 M en la card frente a 8,9 M en safetensors) debe tenerse en cuenta al planificar recursos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-english
-- Colección INDIC TINY TTS MODELS: https://huggingface.co/collections/sulabhkatiyar/indic-tiny-tts-models-6aeae36f954418631a68676d
-- Dataset de entrenamiento: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-mini-24k
-- Dataset LIMMITS 2024: https://huggingface.co/datasets/iAkashPaul/limmits-2024
-- Modelo comparable Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Modelo comparable indic-parler-tts: https://huggingface.co/ai4bharat/indic-parler-tts
-- Modelo comparable MeloTTS-English: https://huggingface.co/myshell-ai/MeloTTS-English
-- Modelo comparable XTTS-v2: https://huggingface.co/coqui/XTTS-v2
-- Modelo comparable mms-tts-eng: https://huggingface.co/facebook/mms-tts-eng
-- Repositorio Indic-TTS de AI4Bharat: https://github.com/AI4Bharat/Indic-TTS
+- [Modelo en Hugging Face](https://huggingface.co/sulabhkatiyar/indic-tiny-tts-english)
+- [Coleccion INDIC TINY TTS MODELS](https://huggingface.co/collections/sulabhkatiyar/indic-tiny-tts-models-6aeae36f954418631a68676d)
+- [Dataset sulabhkatiyar/indic-tts-mini-24k](https://huggingface.co/datasets/sulabhkatiyar/indic-tts-mini-24k)
+- [Dataset iAkashPaul/limmits-2024](https://huggingface.co/datasets/iAkashPaul/limmits-2024)
+- [Repositorio AI4Bharat/Indic-TTS](https://github.com/AI4Bharat/Indic-TTS)
+- [Modelo hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
+- [Modelo ai4bharat/indic-parler-tts](https://huggingface.co/ai4bharat/indic-parler-tts)
+- [Modelo myshell-ai/MeloTTS-English](https://huggingface.co/myshell-ai/MeloTTS-English)
+- [Modelo coqui/XTTS-v2](https://huggingface.co/coqui/XTTS-v2)
+- [Modelo facebook/mms-tts-eng](https://huggingface.co/facebook/mms-tts-eng)

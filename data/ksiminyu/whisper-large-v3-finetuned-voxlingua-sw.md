@@ -2,85 +2,97 @@
 
 ## Resumen
 
-El modelo `ksiminyu/whisper-large-v3-finetuned-voxlingua-sw` es un ajuste fino (fine-tuning) de Whisper large-v3, el modelo de reconocimiento automático del habla (ASR) de OpenAI, publicado por el usuario ksiminyu en Hugging Face. Por el identificador y la nomenclatura del repositorio, el ajuste se ha realizado sobre el conjunto de datos VoxLingua, orientado a la identificación y clasificación de idiomas, con el sufijo `sw` que apunta al suajili (swahili, código ISO 639-1 `sw`). El modelo se distribuye bajo licencia MIT.
+Whisper large-v3 finetuned voxlingua sw es un modelo de reconocimiento automatico del habla (ASR) especializado en kiswahili (`sw`), obtenido mediante ajuste fino de `openai/whisper-large-v3` sobre el subconjunto suajili del dataset VoxLingua-107 (variante DVoice). Lo desarrolla el usuario ksiminyu y se publica bajo licencia MIT, lo que permite uso comercial sin restricciones adicionales. El modelo resuelve el problema de la transcripcion de audio en suajili, un idioma con cobertura limitada en los sistemas ASR generalistas.
 
-La relevancia de este tipo de publicación es acotada pero concreta: Whisper large-v3 es un modelo multilingüe entrenado con datos masivos, y los ajustes finos sobre idiomas de bajos recursos o con menor representación en el corpus original buscan mejorar la precisión en esas lenguas. En este caso, el objetivo declarado por la estructura del repositorio sería reforzar el rendimiento en suajili, un idioma con cobertura limitada en muchos sistemas ASR comerciales.
+La arquitectura es la de Whisper large-v3: un transformer encoder-decoder de tipo seq2seq con 1.543.490.560 parametros totales, entrenado originalmente por OpenAI sobre 680.000 horas de audio supervisado y con una ventana de contexto de audio de 30 segundos. El ajuste fino parte de esos pesos y adapta el modelo al dominio acustico y lexico del suajili.
 
-No obstante, la model card publicada es prácticamente vacía: solo contiene la declaración de licencia. No se documentan datos de entrenamiento, hiperparámetros, métricas de evaluación, idiomas soportados ni detalles de uso. Con 0 descargas y 0 likes en el momento de la consulta, se trata de un artefacto recién publicado y sin validación comunitaria. Cualquier evaluación de su calidad debe hacerse empíricamente antes de considerarlo para producción.
+Es relevante ahora porque demuestra que un ajuste fino ligero (1.500 pasos sobre apenas 10,59 horas de entrenamiento) sobre un modelo base grande puede alcanzar un WER de 0,0227 en el split de test, un resultado muy bajo para un idioma de bajos recursos. La contrapartida es que el conjunto de evaluacion procede del mismo corpus de YouTube, por lo que el rendimiento en audio telefonico o de campo puede degradarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3, según el nombre del modelo; no confirmado en la model card) |
-| Parametros totales | no disponible (Whisper large-v3 tiene 1550 M según la documentación oficial de OpenAI, no verificado en este repositorio) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3) |
+| Parametros totales | 1.543.490.560 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper large-v3 procesa ventanas de audio de 30 s; no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el sufijo `sw` sugiere suajili; no confirmado) |
+| Longitud de contexto | 30 segundos de audio por ventana (heredado de Whisper large-v3) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; compatible con cuantizacion a 8 y 4 bits mediante herramientas externas) |
+| Idiomas soportados | suajili (`sw`) como idioma objetivo del ajuste fino |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 6,2 GB |
+| Modelo base | openai/whisper-large-v3 |
+| Dataset de entrenamiento | kazeric/DVoice-VoxLingua107 (subconjunto suajili) |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona información sobre la arquitectura ni sobre el proceso de entrenamiento. Por el nombre del repositorio, se infiere que parte de Whisper large-v3, un transformer encoder-decoder con 32 capas de encoder y 32 de decoder, atención multi-cabeza y procesamiento de audio en ventanas de 30 segundos convertidas a espectrogramas log-Mel de 128 canales. Whisper large-v3 emplea 1280 dimensiones de modelo y 20 cabezas de atención, con aproximadamente 1550 millones de parámetros.
+El modelo conserva la arquitectura completa de Whisper large-v3: un encoder que procesa espectrogramas log-Mel de 80 canales y un decoder autorregresivo que genera tokens de texto, con atencion multi-cabeza estandar y normalizacion pre-LN. No se introducen modificaciones estructurales; el ajuste fino actualiza todos los pesos del modelo base.
 
-El ajuste fino se habría realizado sobre VoxLingua, un corpus de identificación de idioma basado en grabaciones de habla espontánea de múltiples lenguas, con el subconjunto correspondiente a suajili. Sin embargo, no se especifican el número de horas de audio, la composición exacta del dataset, la técnica de ajuste (full fine-tuning o LoRA), la tasa de aprendizaje, el número de épocas ni si se aplicaron técnicas de regularización o aumentación de datos. Tampoco se documenta si hubo evaluación sobre un conjunto de validación independiente ni qué métrica se optimizó (WER, accuracy de identificación de idioma, etc.).
+El entrenamiento se realizo sobre el subconjunto suajili de VoxLingua-107 (DVoice), compuesto por segmentos de audio extraidos de videos de YouTube localizados con busquedas derivadas de Wikipedia en kiswahili. Los splits son: 10,59 horas de entrenamiento, 3,51 horas de desarrollo y 3,48 horas de test, con una duracion media de clip de aproximadamente 9,3 segundos. Los hiperparametros se seleccionaron mediante busqueda en rejilla con Optuna (`GridSampler`, 1.000 pasos por trial) sobre tasa de aprendizaje, weight decay, scheduler y variante de Whisper. La mejor configuracion se entreno con tasa de aprendizaje 5e-05, weight decay 0,01, scheduler lineal, batch de 32 por dispositivo, precision bf16 y AdamW (β1=0,9, β2=0,99, ε=1e-08), con early stopping (paciencia 5) sobre `eval_wer`. El entrenamiento se detuvo a los 1.500 pasos de un maximo de 10.000. El hardware utilizado fue una unica NVIDIA B300 SXM6 AC de 135 GB.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto), heredado de la arquitectura Whisper large-v3.
-- Identificación de idioma, dado que el ajuste se basa en VoxLingua, un corpus orientado a esta tarea.
-- Procesamiento de audio en ventanas de hasta 30 segundos por segmento (característica de Whisper large-v3; no confirmada en la model card).
-- Posible especialización en suajili, según el sufijo `sw` del identificador; no verificado.
-- No se documentan capacidades de traducción, diarización de hablantes, tool calling ni agentes. Whisper no soporta function calling de forma nativa.
+- Transcripcion de voz a texto en suajili (`sw`) para audio de hasta 30 segundos por ventana, con manejo de audio mas largo mediante segmentacion.
+- Reconocimiento de habla continua con puntuacion y mayusculas inferidas por el decoder.
+- Capacidad multilingue residual del modelo base: al derivar de Whisper large-v3, conserva parte del conocimiento de otros idiomas, aunque el ajuste fino esta orientado a suajili.
+- No soporta tool calling ni function calling: es un modelo puramente ASR, sin interfaz de instrucciones.
+- No dispone de modo de razonamiento extendido ni etiquetas think.
+- No tiene capacidades de vision, audio generativo ni sintesis de voz; solo transcribe audio de entrada.
+- Compatible con el pipeline `automatic-speech-recognition` de Transformers y con el ecosistema de Whisper (faster-whisper, whisper.cpp mediante conversion).
 
 ## Casos de uso
 
-- Transcripción de audio en suajili para servicios de subtitulado: si el ajuste fino ha mejorado el WER en suajili respecto al Whisper large-v3 base, podría emplearse para generar subtítulos automáticos en contenido audiovisual en esa lengua, aunque requiere validación previa con un conjunto de prueba propio.
-- Identificación de idioma en pipelines de enrutamiento: el modelo podría clasificar segmentos de audio según el idioma hablado, útil en centros de atención telefónica multilingües que necesiten derivar llamadas al agente adecuado.
-- Archivado y búsqueda de grabaciones: transcripción de reuniones o entrevistas en suajili para indexación y búsqueda textual posterior, siempre que la calidad de transcripción se valide empíricamente.
-- Investigación lingüística: generación de transcripciones para corpus de suajili con fines de análisis fonético o léxico, con la advertencia de que los errores del ASR deben corregirse manualmente.
-- Evaluación comparativa de ASR de bajos recursos: uso como punto de referencia en estudios sobre ajuste fino de Whisper para lenguas africanas, comparando su WER con el del modelo base.
-- Prototipado de asistentes de voz en suajili: integración en un pipeline ASR + LLM + TTS para demostraciones, con la salvedad de que la falta de métricas publicadas obliga a medir la latencia y precisión antes de cualquier despliegue real.
+- Transcripcion de reuniones y entrevistas en suajili: el modelo convierte grabaciones de hasta 30 segundos por fragmento en texto, adecuado para actas y notas en entornos corporativos de Africa Oriental.
+- Subtitulado automatico de contenido audiovisual: se puede integrar en pipelines que segmentan video y generan subtitulos SRT en kiswahili, aprovechando la licencia MIT para uso comercial.
+- Atencion al cliente por voz en suajili: transcripcion de llamadas grabadas para analisis de calidad y mineria de conversaciones, con la advertencia de que el audio telefonico puede degradar el WER.
+- Investigacion linguistica y corpus: generacion de transcripciones para construir corpus de suajili hablado, dado el bajo WER reportado en el dominio de YouTube.
+- Accesibilidad: conversion de contenido hablado en suajili a texto para personas con discapacidad auditiva.
+- Archivado y busqueda de material audiovisual: indexacion de archivos de audio en suajili para busqueda por texto, desplegando el modelo en lote sobre colecciones de medios.
+- Prototipado rapido de asistentes de voz: al ser un modelo de 1,5 mil millones de parametros con pesos en safetensors, se puede servir con vLLM o TGI y conectar a un LLM posterior para tareas de comprension.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Valor |
+|---|---|
+| WER (test) | 0,0227 |
+| CER (test) | 0,009 |
+
+No se han publicado resultados comparativos con otros modelos en la informacion disponible. Los valores anteriores corresponden al split de test del subconjunto suajili de VoxLingua-107 y no deben extrapolarse a otros dominios acusticos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia, Whisper large-v3 en precisión fp16 requiere aproximadamente 10 GB de VRAM; en cuantización int8, alrededor de 5-6 GB. Estas cifras corresponden al modelo base y no han sido verificadas para este ajuste fino.
-- GPU recomendadas: no disponible. Para Whisper large-v3 se suelen emplear A100, H100, L40S o RTX 4090; una RTX 3090 o 4080 también puede ejecutarlo en fp16.
-- Cabe en GPU de consumo: previsiblemente sí, en modelos con 12 GB o más de VRAM en fp16, o con 8 GB en cuantización int8, sujeto a verificación.
-- Opciones de despliegue: no documentadas. Para modelos Whisper se suelen usar `transformers`, `faster-whisper`, `whisper.cpp`, `vLLM` (con soporte experimental de audio) o `TGI`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,1 GB solo para pesos, mas activaciones y cache; en la practica se recomienda al menos 6-8 GB.
+- En cuantizacion a 8 bits: alrededor de 1,5-2 GB de pesos; en 4 bits, en torno a 0,8-1 GB.
+- GPU recomendadas: NVIDIA A100, H100 o B300 para throughput alto en lote; RTX 4090, RTX 3090 y RTX 4080 para inferencia individual.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en fp16 (RTX 3060 Ti, RTX 4060 Ti, RTX 3070) y en tarjetas con 4-6 GB si se cuantiza.
+- Opciones de despliegue: Transformers con pipeline `automatic-speech-recognition`, faster-whisper (requiere conversion), whisper.cpp (requiere conversion a GGML), TGI y vLLM con soporte de audio.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependeran del hardware y del backend.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ksiminyu/whisper-large-v3-finetuned-voxlingua-sw | no disponible (base: 1550 M) | no disponible (base: 30 s) | no disponible (sugerido: suajili) | MIT | Hugging Face, 0 descargas |
-| openai/whisper-large-v3 | 1550 M | 30 s | 99 idiomas | MIT | Hugging Face, ampliamente usado |
-| openai/whisper-large-v3-turbo | 809 M | 30 s | 99 idiomas | MIT | Hugging Face, ampliamente usado |
-| Modelos ASR específicos para suajili | no disponible | no disponible | suajili | variable | variable |
+| ksiminyu/whisper-large-v3-finetuned-voxlingua-sw | 1.543.490.560 | 30 s por ventana | suajili (objetivo) | MIT | Hugging Face, 52 descargas |
+| openai/whisper-large-v3 | 1.543.490.560 | 30 s por ventana | multilingue (99 idiomas) | MIT | Hugging Face, ampliamente usado |
+| openai/whisper-large-v3-turbo | no disponible en la informacion | 30 s por ventana | multilingue | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo para este ajuste fino frente a alternativas.
+La comparativa directa con otros ajustes finos de suajili no esta disponible en la informacion proporcionada. Frente a Whisper large-v3 sin ajustar, este modelo deberia mejorar el WER en suajili a costa de perder parte de la cobertura multilingue original; frente a whisper-large-v3-turbo, el modelo aqui descrito es mas pesado pero potencialmente mas preciso en el dominio especifico.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta datos de entrenamiento, métricas ni idiomas soportados; no es posible verificar la calidad del ajuste fino sin una evaluación empírica.
-- Riesgo de sobreajuste al corpus VoxLingua: si el ajuste se realizó solo con datos de identificación de idioma, el modelo podría degradar su capacidad de transcripción general respecto al Whisper large-v3 original.
-- Sesgos desconocidos: no se documenta la composición demográfica, acentos o variedades dialectales del corpus de entrenamiento, por lo que el rendimiento podría variar según el hablante.
-- Riesgo de alucinación en pasajes de audio con ruido o silencios, comportamiento conocido en la familia Whisper; no se ha evaluado en este ajuste.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad de validación recae en el usuario.
-- Sin descargas ni validación comunitaria: el repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de revisión por terceros.
-- Fecha de creación y actualización idénticas (2026-11-18), sin historial de versiones que permita rastrear cambios.
+- El conjunto de entrenamiento y evaluacion procede de YouTube; el rendimiento en audio telefonico, grabaciones de campo ruidosas o microfonos de baja calidad puede ser notablemente peor que el WER reportado.
+- El WER de 0,0227 se ha medido sobre el mismo corpus de origen, por lo que existe riesgo de sobreajuste al dominio y de que no se generalice a otros registros del suajili.
+- El modelo solo se ha ajustado para suajili; aunque conserva capacidades multilingues residuales, no se han validado y pueden degradarse respecto al modelo base.
+- Riesgo de alucinacion: como todo modelo seq2seq de ASR, puede generar texto plausible que no corresponde al audio, especialmente en silencios o ruido.
+- Sesgos potenciales derivados de los videos de YouTube utilizados: posible sobrerrepresentacion de determinados acentos, generos y registros.
+- La licencia MIT permite uso comercial sin restricciones, pero no se ofrece ninguna garantia sobre la precision en produccion.
+- No se han publicado datos de cuantizacion ni de latencia, por lo que el despliegue en produccion requiere validacion propia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ksiminyu/whisper-large-v3-finetuned-voxlingua-sw
-- Modelo base Whisper large-v3 (OpenAI): https://huggingface.co/openai/whisper-large-v3
-- Repositorio de Whisper en GitHub: https://github.com/openai/whisper
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Dataset VoxLingua (referencia): https://www.openslr.org/105/
+- Modelo en Hugging Face: https://huggingface.co/ksiminyu/whisper-large-v3-finetuned-voxlingua-sw
+- Modelo base: https://huggingface.co/openai/whisper-large-v3
+- Dataset: https://huggingface.co/datasets/kazeric/DVoice-VoxLingua107
+- Repositorio de Whisper (OpenAI): https://github.com/openai/whisper
+- Paper de Whisper: https://arxiv.org/abs/2212.04356

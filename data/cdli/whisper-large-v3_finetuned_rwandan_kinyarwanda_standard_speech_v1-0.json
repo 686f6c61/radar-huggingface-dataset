@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "cdli/whisper-large-v3_finetuned_rwandan_kinyarwanda_standard_speech_v1.0",
+  "slug": "cdli-whisper-large-v3_finetuned_rwandan_kinyarwanda_standard_speech_v1-0",
+  "author": "cdli",
+  "url": "https://huggingface.co/cdli/whisper-large-v3_finetuned_rwandan_kinyarwanda_standard_speech_v1.0",
+  "created_at": "2026-08-13T06:21:27.000Z",
+  "updated_at": "2026-12-07T19:44:15.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "rw"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "non-standard-speech",
+    "rw",
+    "dataset:ElizabethMwangi/kinyarwanda_afrivoice_all_domains_v0.2",
+    "license:cc-by-sa-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 41,
+  "trending_score": 0,
+  "parameters": 1543490560,
+  "parameters_human": "1.54B",
+  "storage_bytes": 6174112072,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home - Cuneiform Digital Library Initiative",
+      "url": "https://cdli.earth/",
+      "snippet": "The CDLI Collection By making the form and content of cuneiform texts available online, the CDLI is opening pathways to the rich …"
+    },
+    {
+      "title": "CDLI - Welcome to CDLI!",
+      "url": "https://www.cdli.ca/",
+      "snippet": "CDLI develops and delivers senior high school distance education to students in Newfoundland and Labrador."
+    },
+    {
+      "title": "Home - Cuneiform Digital Library Initiative - cdli.earth",
+      "url": "https://cdli.earth/browse",
+      "snippet": "Dispersed categories A Abbreviations Archives Artifact types Authors C CDLI tablet D Dynasties E External resources J Journals"
+    },
+    {
+      "title": "Le Contrat départemental lecture itinérance - Ministère de la Culture",
+      "url": "https://www.culture.gouv.fr/regions/drac-grand-est/services/idc/livre-lecture/developpement-de-la-lecture-publique/le-contrat-departemental-lecture-itinerance2",
+      "snippet": "Fondés sur une immersion de plusieurs jours dans un lieu d'un territoire rural, les projets soutenus dans le cadre du CDLI se …"
+    },
+    {
+      "title": "Cuneiform Digital Library Initiative — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Cuneiform_Digital_Library_Initiative",
+      "snippet": "La Cuneiform Digital Library Initiative (CDLI) est une bibliothèque numérique internationale sans but lucratif 1 visant à mettre à …"
+    }
+  ]
+}

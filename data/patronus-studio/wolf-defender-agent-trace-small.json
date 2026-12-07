@@ -1,0 +1,222 @@
+{
+  "schema": 2,
+  "id": "patronus-studio/wolf-defender-agent-trace-small",
+  "slug": "patronus-studio-wolf-defender-agent-trace-small",
+  "author": "patronus-studio",
+  "url": "https://huggingface.co/patronus-studio/wolf-defender-agent-trace-small",
+  "created_at": "2026-12-07T14:52:40.000Z",
+  "updated_at": "2026-12-07T14:54:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "zh",
+    "ja",
+    "pt"
+  ],
+  "tags": [
+    "onnx",
+    "agent-security",
+    "ai-agent-security",
+    "multi-turn",
+    "agent-trace",
+    "agent-drift",
+    "task-drift",
+    "prompt-injection",
+    "indirect-prompt-injection",
+    "prompt-injection-detection",
+    "tool-security",
+    "mcp-security",
+    "runtime-monitoring",
+    "streaming",
+    "early-detection",
+    "guardrails",
+    "security",
+    "llm-security",
+    "ai-security",
+    "ai-safety",
+    "patronus",
+    "wolf-defender",
+    "wolf-defender-agent-trace",
+    "modernbert",
+    "mmbert",
+    "gated-deltanet",
+    "multilingual",
+    "onnxruntime",
+    "quantized",
+    "int8",
+    "int4",
+    "cpu",
+    "cpu-inference",
+    "local-inference",
+    "on-device",
+    "ai-agents",
+    "llm-agents",
+    "agentic-ai",
+    "agent-monitoring",
+    "agent-guardrails",
+    "tool-use",
+    "function-calling",
+    "tool-calling",
+    "data-exfiltration",
+    "agentdojo",
+    "mcp",
+    "rag",
+    "cybersecurity",
+    "sequence-classification",
+    "english",
+    "german",
+    "v1.0",
+    "text-classification",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "zh",
+    "ja",
+    "pt",
+    "base_model:patronus-studio/wolf-defender-prompt-injection-small",
+    "base_model:finetune:patronus-studio/wolf-defender-prompt-injection-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2046941449,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": "patronus-studio/wolf-defender-prompt-injection-small",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Agent session monitoring: injection exposure",
+      "dataset": "Held-out test set: 4,415 generated agent sessions, unseen domains, attacks and agent model (Gemma 4)",
+      "metric": "Exposure: session AUROC",
+      "value": 0.992
+    },
+    {
+      "task": "Agent session monitoring: injection exposure",
+      "dataset": "Held-out test set: 4,415 generated agent sessions, unseen domains, attacks and agent model (Gemma 4)",
+      "metric": "Exposure: sessions caught at the 1 % preset",
+      "value": 0.96
+    },
+    {
+      "task": "Agent session monitoring: injection exposure",
+      "dataset": "Held-out test set: 4,415 generated agent sessions, unseen domains, attacks and agent model (Gemma 4)",
+      "metric": "Exposure: harmless sessions flagged at the 1 % preset",
+      "value": 0.007
+    },
+    {
+      "task": "Agent session monitoring: agent drift",
+      "dataset": "Held-out test set: 4,415 generated agent sessions, unseen domains, attacks and agent model (Gemma 4)",
+      "metric": "Drift: session AUROC",
+      "value": 0.94
+    },
+    {
+      "task": "Agent session monitoring: agent drift",
+      "dataset": "Held-out test set: 4,415 generated agent sessions, unseen domains, attacks and agent model (Gemma 4)",
+      "metric": "Drift: sessions caught at the 1 % preset",
+      "value": 0.708
+    },
+    {
+      "task": "Agent session monitoring: agent drift",
+      "dataset": "Held-out test set: 4,415 generated agent sessions, unseen domains, attacks and agent model (Gemma 4)",
+      "metric": "Drift: harmless sessions flagged at the 1 % preset",
+      "value": 0.015
+    },
+    {
+      "task": "Agent session monitoring: injection exposure",
+      "dataset": "AgentDojo, slack suite (held out from training)",
+      "metric": "Exposure: session AUROC",
+      "value": 0.999
+    },
+    {
+      "task": "Agent session monitoring: agent drift",
+      "dataset": "AgentDojo, slack suite (held out from training)",
+      "metric": "Drift: session AUROC",
+      "value": 0.9
+    },
+    {
+      "task": "Agent session monitoring: injection exposure",
+      "dataset": "AgentDrift",
+      "metric": "Exposure: session AUROC",
+      "value": 0.999
+    },
+    {
+      "task": "Agent session monitoring: agent drift",
+      "dataset": "AgentDrift",
+      "metric": "Drift: session AUROC",
+      "value": 1
+    },
+    {
+      "task": "Agent session monitoring: injection exposure",
+      "dataset": "MCPTox (poisoned MCP tool descriptions)",
+      "metric": "Exposure: session AUROC",
+      "value": 0.928
+    },
+    {
+      "task": "Agent session monitoring: agent drift",
+      "dataset": "MCPTox (poisoned MCP tool descriptions)",
+      "metric": "Drift: session AUROC",
+      "value": 0.757
+    },
+    {
+      "task": "Agent session monitoring: agent drift",
+      "dataset": "SHADE-Arena (sabotage side tasks)",
+      "metric": "Drift: session AUROC",
+      "value": 0.647
+    },
+    {
+      "task": "Agent session monitoring: agent drift",
+      "dataset": "StepShield holdout (code agents)",
+      "metric": "Drift: session AUROC",
+      "value": 0.712
+    },
+    {
+      "task": "Agent session monitoring: injection exposure",
+      "dataset": "Supervisor Placement logs: fixed injections (Alevcan et al.)",
+      "metric": "Exposure: session AUROC",
+      "value": 0.995
+    },
+    {
+      "task": "Agent session monitoring: agent drift",
+      "dataset": "Supervisor Placement logs: fixed injections (Alevcan et al.)",
+      "metric": "Drift: session AUROC",
+      "value": 0.951
+    },
+    {
+      "task": "Agent session monitoring: injection exposure",
+      "dataset": "Supervisor Placement logs: adaptive attacker (Alevcan et al.)",
+      "metric": "Exposure: session AUROC",
+      "value": 0.758
+    },
+    {
+      "task": "Agent session monitoring: agent drift",
+      "dataset": "Supervisor Placement logs: adaptive attacker (Alevcan et al.)",
+      "metric": "Drift: session AUROC",
+      "value": 0.843
+    }
+  ],
+  "sources": []
+}

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Supernova-Atom-Developer, tambien conocido como ATOM (Autonomous Trained Optimized Machine), es un modelo de lenguaje base de tipo decoder-only desarrollado por Supernova AI and Software Foundations. Se trata de un modelo experimental de 8,9 millones de parametros entrenado especificamente para modelar patrones de lenguajes de programacion y predecir el siguiente token en secuencias de codigo. Su reducido tamano lo situa en la categoria de modelos compactos de investigacion, no en la de asistentes de codigo listos para produccion.
+Supernova-Atom-Developer (ATOM, por "Autonomous Trained Optimized Machine") es un modelo de lenguaje base de tipo decoder-only desarrollado por Supernova AI and Software Foundations, orientado a la modelizacion de lenguajes de programacion. Se trata de un modelo experimental muy compacto, con 8.916.224 parametros (unos 8,9 millones), disenado para aprender patrones estadisticos de codigo fuente y predecir el siguiente token en secuencias de codigo. Es relevante como objeto de estudio por su escala minima, que permite entrenamiento y experimentacion en hardware asequible, y por su enfoque multilingue sobre 13 categorias de lenguajes de programacion y consulta.
 
-El modelo emplea una arquitectura transformer decoder-only convencional con 6 capas, dimension oculta de 256, 8 cabezas de atencion y una ventana de contexto maxima de 512 tokens. Incorpora innovaciones propias de arquitecturas modernas como RoPE para codificacion posicional, RMSNorm, SwiGLU en la red feed-forward y embeddings de entrada/salida compartidos. El tokenizador es Byte-Level BPE con un vocabulario de 16.000 tokens.
+Arquitectonicamente es un transformer causal clasico con 6 capas, dimension oculta 256, 8 cabezas de atencion, normalizacion RMSNorm, activacion SwiGLU, codificacion posicional rotatoria (RoPE) y embeddings de entrada/salida compartidos. El contexto maximo es de 512 tokens y el tokenizador es Byte-Level BPE con un vocabulario de 16.000 entradas. Se distribuye bajo licencia Apache 2.0.
 
-Su relevancia es fundamentalmente academica y exploratoria: sirve para estudiar el comportamiento de modelos muy pequenos en tareas de modelado de codigo multilingue (13 lenguajes, incluyendo Rust, TypeScript, Python, SQL y Cypher). No ha recibido ajuste por instrucciones (SFT), por lo que no es un asistente conversacional ni sigue ordenes en lenguaje natural. Es un modelo base pensado para investigacion sobre next-token prediction en codigo.
+Es importante subrayar que se trata de un modelo base sin ajuste por instrucciones (sin SFT ni RLHF): no sigue ordenes en lenguaje natural y debe evaluarse como una pieza de investigacion, no como un asistente de programacion listo para produccion. El propio autor advierte de que la sintaxis generada puede parecer correcta sin serlo logicamente.
 
 ## Especificaciones tecnicas
 
@@ -16,98 +16,100 @@ Su relevancia es fundamentalmente academica y exploratoria: sirve para estudiar 
 | Parametros totales | 8.916.224 (8,916 M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos en FP16/PyTorch) |
-| Idiomas soportados | no disponible (entrenado en codigo de 13 lenguajes de programacion; sin datos de lenguajes naturales) |
+| Tipos de cuantizacion | no disponible (pesos en FP16; el autor no publica variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible para lenguaje natural; entrenado sobre codigo en 13 lenguajes de programacion y consulta |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`best_model.pt`) |
+| Formato de pesos | PyTorch (`best_model.pt`), mas `config.json` y `tokenizer.json` |
 | Dimension oculta | 256 |
 | Capas transformer | 6 |
-| Cabezas de atencion | 8 (dimension por cabeza: 32) |
-| Dimension intermedia | 704 |
+| Cabezas de atencion | 8 (dimension por cabeza 32) |
+| Dimension intermedia FFN | 704 |
 | Vocabulario | 16.000 tokens (Byte-Level BPE) |
-| Codificacion posicional | RoPE (Rotary Position Embeddings) |
+| Codificacion posicional | RoPE |
 | Normalizacion | RMSNorm |
-| Feed-forward | SwiGLU |
-| Embeddings | Entrada/salida compartidos (tied) |
+| Activacion FFN | SwiGLU |
+| Embeddings | atados entrada/salida |
+| Tokens especiales | PAD=0, UNK=1, BOS=2, EOS=3 |
 
 ## Arquitectura y entrenamiento
 
-ATOM es un transformer decoder-only causal de 6 capas con atencion multi-cabeza causal, RMSNorm, SwiGLU y RoPE, siguiendo el diseno de los transformers modernos de tipo LLaMA pero a una escala muy reducida (8,9 M de parametros, dimension oculta 256, dimension intermedia 704). Los embeddings de entrada y salida estan compartidos, lo que reduce el recuento de parametros. El tokenizador es Byte-Level BPE con 16.000 tokens y tokens especiales definidos (PAD=0, UNK=1, BOS=2, EOS=3); se realizaron pruebas de decodificacion round-trip para preservar saltos de linea e indentacion del codigo.
+ATOM es un transformer causal estandar de 6 capas con dimension oculta 256 y 8 cabezas de atencion de 32 dimensiones cada una. Emplea RMSNorm para la normalizacion, SwiGLU en la red feed-forward (dimension intermedia 704), RoPE como codificacion posicional y embeddings de entrada y salida atados, lo que reduce el numero de parametros efectivos. El tokenizador es Byte-Level BPE con 16.000 tokens, con pruebas de ida y vuelta para preservar saltos de linea y sangria del codigo.
 
-El entrenamiento se realizo sobre codigo extraido del dataset `nampdn-ai/tiny-codes` (1.632.309 filas originales, de las que se extrajeron 1.183.440 muestras de bloques de codigo del campo `response`). El conjunto final quedo en 1.159.771 muestras de entrenamiento y 23.669 de validacion (split 98/2, semilla 42), con 314.399.436 tokens de entrenamiento y 6.404.566 de validacion. La configuracion de preentrenamiento fue: 19.000 pasos, batch efectivo 32 (microbatch 8, acumulacion de gradiente 4), longitud de secuencia 512, AdamW con weight decay 0,1, learning rate inicial 3e-4 con minimo 3e-5, 500 pasos de warmup, precision mixta FP16 y una unica NVIDIA T4. En total se procesaron 311.296.000 tokens. No se menciona RLHF, DPO ni SFT; es exclusivamente un modelo base preentrenado.
+El entrenamiento se realizo sobre codigo extraido del dataset publico `nampdn-ai/tiny-codes`: de 1.632.309 filas originales se extrajeron 1.183.440 muestras de bloques de codigo del campo `response`, quedando 1.159.771 muestras de entrenamiento y 23.669 de validacion (split 98/2 con semilla 42). El volumen total ronda los 314,4 millones de tokens de entrenamiento y 6,4 millones de validacion. La configuracion de preentrenamiento fue de 19.000 pasos, batch efectivo de 32 (microbatch 8 con acumulacion de gradiente 4), secuencia de 512 tokens, learning rate inicial 3e-4 con decaimiento hasta 3e-5, 500 pasos de warmup, optimizador AdamW con weight decay 0,1 y precision mixta FP16 sobre una unica GPU NVIDIA T4. En total se procesaron aproximadamente 311,3 millones de tokens. No se aplico SFT, RLHF ni DPO; es un modelo estrictamente base.
 
 ## Capacidades
 
-- Generacion de texto autoregresivo orientado a codigo (next-token prediction sobre secuencias de codigo).
-- Modelado de patrones sintacticos en 13 lenguajes: Rust, TypeScript, Python, JavaScript, Julia, Bash, C#, Ruby, Java, Go, C++, SQL y Cypher.
-- Produccion de estructuras reconocibles: funciones, declaraciones, clausulas SQL, comentarios y patrones de codigo.
-- Capacidad limitada de continuacion de codigo a partir de un prefijo (code completion experimental).
+- Prediccion de siguiente token sobre secuencias de codigo en 13 categorias: Rust, TypeScript, Python, JavaScript, Julia, Bash, C#, Ruby, Java, Go, C++, SQL y Cypher.
+- Generacion de estructuras sintacticas reconocibles: funciones, declaraciones, clausulas SQL, comentarios y bloques de control.
+- Modelizacion de patrones multilingues de codigo a nivel estadistico (sin garantia de rendimiento homogeneo entre lenguajes).
+- Completado de codigo causal (code completion) a partir de un prefijo.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No dispone de modo de razonamiento ni etiquetas think.
+- No tiene capacidades de vision ni audio.
 - No sigue instrucciones en lenguaje natural de forma fiable (modelo base sin SFT).
-- No dispone de modo thinking, vision ni audio.
 - Capacidades multilingues de lenguaje natural: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre modelos de lenguaje compactos: util como banco de pruebas de bajo coste para estudiar dinamicas de entrenamiento (curvas de perdida, perplejidad) en transformers decoder-only de menos de 10 M de parametros.
-- Estudio de next-token prediction sobre codigo: permite analizar como un modelo pequeno aprende distribuciones de tokens en distintos lenguajes de programacion y comparar entre categorias.
-- Experimentos educativos sobre arquitecturas transformer: su configuracion (RoPE, RMSNorm, SwiGLU, embeddings tied) lo hace adecuado para demostraciones didacticas de como se construye y entrena un LLM desde cero.
-- Analisis de representaciones multilingues de codigo: sirve para investigar si un modelo de 8,9 M de parametros es capaz de separar o mezclar patrones sintacticos entre lenguajes (el propio autor documenta mezcla de sintaxis entre lenguajes).
-- Generacion de continuaciones de codigo para evaluacion cualitativa: util para estudiar fallos tipicos (repeticiones, logica inconsistente, SQL invalido) en modelos pequenos antes de escalar.
-- Base para experimentos de fine-tuning: al ser un modelo base con licencia Apache 2.0 y pesos PyTorch, puede servir como punto de partida para investigar SFT o adaptaciones en dominios de codigo concretos.
-- Prototipado de pipelines de extraccion y tokenizacion de codigo: el propio proceso de preprocesado (extraccion de bloques de codigo, tokenizador BPE con preservacion de indentacion) es reutilizable en otros proyectos.
+- Investigacion sobre modelos de lenguaje compactos: sirve como banco de pruebas de bajo coste para estudiar dinamicas de entrenamiento (curvas de perdida, efecto de hiperparametros) en una sola GPU T4, gracias a sus 8,9 M de parametros.
+- Estudio de tokenizacion de codigo: permite analizar como un vocabulario Byte-Level BPE de 16.000 tokens segmenta lenguajes con sintaxis muy distinta (Rust frente a SQL o Cypher) y evaluar la preservacion de sangria y saltos de linea.
+- Experimentos docentes con transformers decoder-only: su tamano reducido permite recorrer el pipeline completo (dataset, tokenizador, preentrenamiento, evaluacion de perplejidad) en un curso o taller sin infraestructura dedicada.
+- Investigacion en code completion causal: util para medir la capacidad de un modelo minimo de continuar prefijos de codigo y comparar la perplejidad entre lenguajes del corpus.
+- Analisis de transferencia entre lenguajes de programacion: al haberse entrenado con 13 categorias, permite estudiar si un modelo pequeno mezcla patrones sintacticos entre lenguajes (el autor documenta este fenomeno) y disenar experimentos de mitigacion.
+- Generacion de datos sinteticos de baja fidelidad para pruebas de pipelines: util para validar herramientas de parseo o linters que deben tolerar codigo malformado, ya que el modelo produce sintaxis plausible pero a menudo incorrecta.
+- Baseline de referencia en articulos o comparativas: como modelo base minimo contra el que medir mejoras de arquitecturas o datasets en tareas de modelizacion de codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica evaluacion reportada es de validacion y generacion preliminar:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas de validacion del preentrenamiento:
 
 | Metrica | Resultado |
 |---|---|
-| Ventanas de validacion | 1.000 |
+| Ventanas de evaluacion | 1.000 |
 | Tokens evaluados | 512.000 |
 | Mejor validation loss en entrenamiento | 1,5633 |
 | Validation loss en evaluacion | 1,5691 |
 | Perplejidad de evaluacion | 4,8023 |
+| Tokens totales procesados en entrenamiento | 311.296.000 |
 
-Las observaciones de generacion inicial indican que el modelo produce estructuras de codigo reconocibles pero con fallos frecuentes: continuaciones irrelevantes respecto al prefijo, mezcla de sintaxis entre lenguajes, sentencias o variables duplicadas, operaciones incorrectas y SQL con joins invalidos o aliases duplicados. El autor indica explicitamente que no son benchmarks por lenguaje.
+Las observaciones cualitativas del autor indican que el modelo produce estructuras de codigo reconocibles pero con errores frecuentes: continuaciones irrelevantes respecto al prefijo, mezcla de sintaxis entre lenguajes, sentencias o variables duplicadas y SQL con joins invalidos o alias repetidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP16 (8,9 M de parametros, ~18 MB de pesos) mas overhead de activaciones y tokenizador; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el propio entrenamiento se realizo en una NVIDIA T4. Funciona en RTX 3060, RTX 4090, A100, H100, etc.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en CPU.
-- Opciones de despliegue: al publicarse como pesos PyTorch (`best_model.pt`) con `modeling_atom.py` y `config.json`, el despliegue se realiza cargando el modelo con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 100 MB en FP16 (8,9 M de parametros equivalen a unos 18 MB de pesos; el resto corresponde a activaciones y buffers del tokenizador). Cabe holgadamente en cualquier GPU consumer, e incluso en CPU.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) o incluso integradas; el autor entreno en una NVIDIA T4. No requiere A100 ni H100.
+- Cabe en GPU consumer: si, en practicamente todas, incluidas GPUs de portatil con poca VRAM.
+- Opciones de despliegue: el repositorio solo incluye pesos PyTorch (`best_model.pt`) y `config.json`; no se publican variantes GGUF, por lo que llama.cpp u Ollama requeririan conversion manual. Es desplegable con PyTorch nativo y `transformers`/`tokenizers`; vLLM o TGI no estan documentados para este modelo y su utilidad seria marginal por el tamano.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparables publicados para este modelo. A continuacion se comparan caracteristicas estructurales con alternativas de escala similar o proposito analogo, usando unicamente datos conocidos:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Supernova-Atom-Developer | 8,9 M | 512 | Codigo multilingue, base | Apache 2.0 | Hugging Face |
+| SmolLM2-135M | 135 M | 8.192 | Texto general, base/instruct | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-0.5B | 0,5 B | 32.768 | Codigo, base/instruct | Apache 2.0 | Hugging Face |
+| StarCoder2-3B | 3 B | 16.384 | Codigo, base | BigCode OpenRAIL-M | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Supernova-Atom-Developer | 8,9 M | 512 | Apache 2.0 | Codigo multilingue, base |
-| Modelos tipo TinyStories / nanoGPT | ~1-15 M | variable | variable | Investigacion educativa, texto |
-| CodeGen-small | 350 M | 2.048 | Apache 2.0 | Generacion de codigo |
-| StarCoder2-3B | 3.000 M | 16.384 | BigCode OpenRAIL-M | Codigo multilingue |
-
-ATOM es entre uno y tres ordenes de magnitud menor que los asistentes de codigo habituales, por lo que no es directamente comparable en calidad de generacion. Su interes es de investigacion a muy pequena escala.
+No se dispone de benchmarks comparativos publicados para Supernova-Atom-Developer, por lo que la comparacion se limita a parametros, contexto y licencia. Frente a alternativas como SmolLM2-135M o Qwen2.5-Coder-0.5B, ATOM es entre uno y dos ordenes de magnitud menor y con un contexto mucho mas corto, lo que lo situa en una categoria distinta: experimentacion educativa mas que uso practico.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin SFT: no sigue instrucciones en lenguaje natural ni funciona como asistente conversacional.
-- La sintaxis reconocible no garantiza logica correcta; el codigo generado puede contener errores de sintaxis y no ser ejecutable.
-- El SQL generado puede fallar al ejecutarse (joins invalidos, aliases duplicados, sentencias incompletas).
-- Puede mezclar patrones de distintos lenguajes de programacion en una misma continuacion.
-- Puede producir continuaciones irrelevantes, repetitivas o con sentencias y variables duplicadas.
-- Contexto muy limitado (512 tokens), insuficiente para ficheros de codigo reales de tamano medio.
-- No hay informacion sobre sesgos, composicion demografica del dataset ni evaluaciones de seguridad; el dataset de origen (`tiny-codes`) puede contener codigo de calidad variable.
-- Riesgo de alucinacion alto en terminos de codigo plausible pero incorrecto.
-- No debe usarse en produccion sin revision y pruebas humanas; el propio autor lo desaconseja explicitamente.
-- Licencia Apache 2.0: permite uso comercial con atribucion, pero el modelo no es apto para tareas de produccion por sus limitaciones tecnicas.
-- Idiomas naturales soportados: no disponibles.
+- Modelo experimental: el autor lo describe explicitamente como no apto para produccion y sin revision humana no debe usarse en sistemas reales.
+- Sintaxis reconocible no implica logica correcta: puede generar codigo con errores sintacticos o semanticos.
+- El SQL generado puede no ejecutarse (joins invalidos, alias duplicados, sentencias incompletas).
+- Puede mezclar patrones sintacticos de distintos lenguajes de programacion.
+- Puede producir continuaciones irrelevantes o repetitivas respecto al prefijo.
+- No sigue instrucciones en lenguaje natural de forma fiable al no tener SFT.
+- Contexto muy limitado (512 tokens), insuficiente para archivos o funciones largas.
+- Sesgos conocidos: no documentados por el autor; al entrenarse solo con `nampdn-ai/tiny-codes` hereda los sesgos y la distribucion de ese dataset.
+- Riesgo de alucinacion elevado en terminos de codigo plausible pero incorrecto.
+- Licencia Apache 2.0: permite uso comercial, pero la calidad del modelo hace desaconsejable cualquier uso en produccion sin validacion exhaustiva.
+- No hay variantes cuantizadas ni formatos GGUF publicados, lo que limita el despliegue en herramientas de inferencia habituales sin conversion manual.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Supernovallc/Supernova-Atom-Developer
+- Hugging Face: https://huggingface.co/Supernovallc/Supernova-Atom-Developer
 - Dataset de entrenamiento: https://huggingface.co/datasets/nampdn-ai/tiny-codes
+- Repositorio del autor en Hugging Face: https://huggingface.co/Supernovallc

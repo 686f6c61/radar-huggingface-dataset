@@ -2,104 +2,113 @@
 
 ## Resumen
 
-modernbert-ja-130m-economy-sentiment es un clasificador de sentimiento económico y empresarial en japonés, desarrollado por tsubu-ai, que asigna a un texto corto una de cinco etiquetas de valoración de la coyuntura: `bad`, `slightly_bad`, `unchanged`, `slightly_good` y `good`. Se obtiene por ajuste fino del modelo base sbintuitions/modernbert-ja-130m, un transformer de arquitectura ModernBERT de 132,4 millones de parámetros, sobre comentarios de la encuesta oficial del Gabinete de Japón (景気ウォッチャー調査, Economy Watchers Survey).
+modernbert-ja-130m-economy-sentiment es un clasificador de sentimiento economico y empresarial en japones, desarrollado por tsubu-ai. Se trata de un ajuste fino (fine-tuning) del modelo base sbintuitions/modernbert-ja-130m, un encoder de la familia ModernBERT con 132,4 millones de parametros, especializado en asignar a textos breves en japones una de cinco etiquetas de coyuntura: `bad`, `slightly_bad`, `unchanged`, `slightly_good` y `good`.
 
-El modelo resuelve un problema concreto: convertir comentarios breves en primera persona sobre ventas, clientes, pedidos, precios o contratación en una señal cuantificable de clima de negocio, sin necesidad de analizadores morfológicos como MeCab. Está pensado para agregar series de sentimiento a partir de notas de prensa, informes diarios o encuestas, y para construir índices de difusión similares a los de la propia encuesta oficial.
+El modelo resuelve un problema concreto: la clasificacion automatica del tono de negocio en comentarios de primera persona sobre ventas, clientes, pedidos, precios, contratacion o perspectivas. Se entrena con comentarios de la Encuesta de Observadores de la Economia (景気ウォッチャー調査) del Gabinete del Gobierno de Japon, lo que lo orienta a la agregacion de indicadores de sentimiento economico a partir de texto, en lugar del analisis de sentimiento generico de opiniones o redes sociales.
 
-Es relevante porque los modelos de sentimiento general en japonés, entrenados sobre reseñas o tuits, rinden mal fuera de dominio en texto económico: en la evaluación del autor, los clasificadores genéricos comparables obtienen en torno a 0,55-0,58 de exactitud en tres clases, frente a 0,745 del modelo especializado. La ventana de contexto, el número de tokens de entrenamiento y los detalles completos de la arquitectura ModernBERT no se detallan en la información disponible.
+Su relevancia practica radica en que no requiere un analizador morfologico externo como MeCab, ofrece versiones ONNX (fp32 e int8) para inferencia en CPU y navegador, y publica una evaluacion con particion temporal estricta (entrenamiento hasta 2024-08, test de 2025-10 a 2026-10), lo que aporta una medida realista de su capacidad de generalizacion fuera del periodo de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder), ajustada para clasificación de secuencias |
+| Arquitectura | ModernBERT (encoder transformer), ajustado para clasificacion de texto |
 | Parametros totales | 132.405.765 (132,4 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; entrenamiento con longitud máxima de 192 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras) |
-| Idiomas soportados | japonés (ja) |
+| Longitud de contexto | no disponible como spec oficial; el entrenamiento y la inferencia usan max_length 192 tokens |
+| Tipos de cuantizacion | ONNX dynamic int8 (`onnx/model_quantized.onnx`); pesos PyTorch fp32; ONNX fp32 |
+| Idiomas soportados | japones (ja) |
 | Licencia | CC BY 4.0 (pesos); modelo base MIT; datos de entrenamiento CC BY 4.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Etiquetas de salida | 5 clases: bad, slightly_bad, unchanged, slightly_good, good |
+| Tamano del repositorio | 1,2 GB |
+| Libreria | transformers (probado con transformers 5.23) |
+| Pipeline | text-classification |
+| Modelo base | sbintuitions/modernbert-ja-130m |
+| Dataset de entrenamiento | retarfi/economy-watchers-survey |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, derivado de sbintuitions/modernbert-ja-130m, con una cabeza de clasificación de cinco clases. No requiere segmentación morfológica: el tokenizador es un `PreTrainedTokenizerFast` que procesa directamente el texto japonés. El autor indica compatibilidad probada con transformers 5.23 y que la configuración del tokenizador permite cargar el modelo también en transformers 4.57.
+El modelo parte de ModernBERT, una arquitectura de encoder transformer con atencion bidireccional, pensada para tareas de comprension y clasificacion. Sobre esa base se anade una cabeza de clasificacion de cinco clases. El ajuste fino se realizo sobre 60.000 comentarios muestreados (semilla 0) del split de entrenamiento del dataset retarfi/economy-watchers-survey, correspondientes al periodo 2015-01 a 2024-08, fusionando los juicios "current" y "future". Se eliminaron los textos que tambien aparecian en validacion o test para evitar fuga de datos.
 
-El ajuste fino se realizó sobre 60.000 comentarios muestreados (semilla 0) del tramo 2015-01 a 2024-08 del split de entrenamiento del dataset retarfi/economy-watchers-survey, fusionando las valoraciones «actual» y «futura» y eliminando textos presentes en validación o test. Se entrenó durante 3 épocas con tasa de aprendizaje 5e-5, tamaño de lote 32, longitud máxima de 192 tokens y semilla 0. Los scripts empleados (`prep.py`, `train_classifier.py`, `compare.py`) se citan en la model card. No se documenta uso de RLHF, DPO ni otras técnicas de alineación, algo esperable en un clasificador.
+Los hiperparametros de entrenamiento fueron 3 epocas, learning rate 5e-5, batch de 32, longitud maxima de 192 tokens y semilla 0. Los scripts empleados (`prep.py`, `train_classifier.py`, `compare.py`) estan referenciados en la model card. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales, algo coherente con una tarea supervisada de clasificacion. La innovacion destacable es la exportacion a ONNX con cuantizacion dinamica int8, que reduce el tamano de 530 MB a 133 MB y el tiempo de inferencia en CPU de 19,1 ms a 9,7 ms por texto en un Apple M1 Max, manteniendo la precision.
 
 ## Capacidades
 
-- Clasificación de sentimiento económico en cinco niveles sobre texto japonés corto (mediana de 53 caracteres en el corpus de entrenamiento).
-- Detección de la valoración del autor sobre la coyuntura de su negocio: ventas, clientes, pedidos, precios, contratación y perspectivas.
-- Funcionamiento sin analizador morfológico externo (sin MeCab ni similares).
-- Salida de cinco probabilidades, a partir de las cuales puede calcularse un valor esperado (0 = bad … 4 = good) análogo al índice de difusión de la encuesta oficial.
-- Procesamiento por lotes mediante el pipeline `text-classification` de transformers.
-- Compatibilidad declarada con text-embeddings-inference y endpoints compatibles.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento: es un clasificador, no un modelo generativo.
-- Capacidad multilingüe limitada al japonés.
+- Clasificacion de sentimiento economico en japones en cinco niveles, orientada a comentarios sobre coyuntura empresarial.
+- Procesamiento de textos cortos de primera persona (mediana de 53 caracteres) sin necesidad de analizador morfologico.
+- Calculo de una puntuacion continua mediante el valor esperado de las cinco probabilidades (0 = bad ... 4 = good), analogo al indice de difusion de la encuesta original.
+- Inferencia en CPU y navegador mediante ONNX (fp32 e int8) y compatibilidad con Transformers.js (no probada por el autor).
+- Compatibilidad con text-embeddings-inference y endpoints de Hugging Face.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido; es un clasificador puro.
+- Capacidad multilingue limitada al japones; no se documenta soporte para otros idiomas.
 
 ## Casos de uso
 
-- Construcción de índices de coyuntura propios: clasificar lotes de comentarios o notas internas y agregar el valor esperado de las cinco probabilidades para obtener una serie mensual comparable al índice de difusión oficial.
-- Análisis de informes diarios o semanales de establecimientos: procesar los comentarios de responsables de tienda y detectar deterioro o mejora de la actividad antes de que aparezca en datos de ventas.
-- Monitorización de notas de prensa y comunicados de resultados: etiquetar el tono sobre la coyuntura en titulares y párrafos breves, con la advertencia de que el dominio de entrenamiento son comentarios en primera persona y no titulares.
-- Procesamiento de encuestas abiertas: codificar respuestas de texto libre de encuestas a empresas en las cinco categorías para su tabulación estadística.
-- Señal auxiliar en modelos de previsión económica: incorporar la proporción de comentarios `bad`/`slightly_bad` como variable explicativa en modelos de nowcasting.
-- Análisis sectorial o regional: agrupar los comentarios por sector o prefectura y comparar la distribución de etiquetas entre segmentos.
-- Filtrado y priorización de alertas: marcar automáticamente los comentarios con valoración negativa extrema para revisión humana en equipos de análisis de mercado.
+- Agregacion de indices de coyuntura: procesar lotes de comentarios de encuestas o informes internos y convertir cada texto en una etiqueta de cinco niveles para construir un indice de difusion propio, replicando la metodologia de la Encuesta de Observadores de la Economia.
+- Analisis de informes de ventas y diarios de tienda: clasificar comentarios de responsables de tienda o comerciales sobre afluencia, ticket medio o pedidos para detectar deterioro o mejora de la actividad por region o sector.
+- Monitorizacion de noticias y comunicados economicos: etiquetar titulares o notas breves sobre precios, empleo o demanda y generar alertas cuando la proporcion de etiquetas negativas supera un umbral.
+- Procesamiento de encuestas abiertas: sustituir o complementar la codificacion manual de respuestas de texto libre en cuestionarios de satisfaccion o clima empresarial, con la ventaja de no requerir MeCab ni infraestructura de NLP compleja.
+- Analisis de resenas y feedback B2B: aplicar el modelo a comentarios de clientes corporativos sobre suministro, plazos o costes para priorizar cuentas con senales de deterioro, siempre que el texto se ajuste al dominio de comentarios breves de negocio.
+- Despliegue ligero en el borde o en navegador: usar la version ONNX int8 (133 MB, 9,7 ms por texto en CPU M1 Max) para clasificar en tiempo real en un panel web o en un dispositivo sin GPU.
+- Enriquecimiento de series temporales economicas: generar una variable de sentimiento a partir de texto para alimentar modelos de previsions o estudios academicos sobre la relacion entre lenguaje y ciclo economico.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 5.000 comentarios de test del propio dataset, con partición temporal estricta (entrenamiento 2015-01 a 2024-08; test 2025-10 a 2026-10; todos los meses de test posteriores a los de entrenamiento), semilla 0 y las mismas filas para todos los modelos. La métrica de 3 clases agrupa `bad`+`slightly_bad` / `unchanged` / `slightly_good`+`good`.
+Evaluacion con particion temporal del dataset: entrenamiento de 2015-01 a 2024-08, test de 2025-10 a 2026-10 (todos los meses de test posteriores a los de entrenamiento). Se usan 5.000 comentarios de test muestreados con semilla 0, las mismas filas para todos los modelos. La metrica de 3 clases agrupa bad+slightly_bad / unchanged / slightly_good+good.
 
-| Modelo | Parámetros | Exactitud / macro-F1 (5 clases) | Exactitud / macro-F1 (3 clases) |
+| Modelo | Parametros | 5 clases acc / macro-F1 | 3 clases acc / macro-F1 |
 |---|---|---|---|
 | tsubu-ai/modernbert-ja-130m-economy-sentiment (este) | 132,4 M | 0,679 / 0,504 | 0,745 / 0,753 |
 | tsubu-ai/modernbert-ja-70m-economy-sentiment | 70,2 M | 0,677 / 0,513 | 0,743 / 0,751 |
 | koheiduck/bert-japanese-finetuned-sentiment | 110,6 M | no disponible | 0,578 / 0,591 |
 | christian-phu/bert-finetuned-japanese-sentiment | 111,2 M | no disponible | 0,547 / 0,541 |
-| Línea base «siempre unchanged» | — | 0,468 / no disponible | 0,468 / no disponible |
+| Siempre `unchanged` (baseline) | no aplica | 0,468 / no disponible | 0,468 / no disponible |
 
-Los dos modelos de sentimiento general en japonés se entrenaron con otros datos (reseñas y tuits) y solo tienen tres clases, por lo que su uso aquí es fuera de dominio. El autor señala además que la exactitud en cinco niveles tiene un techo bajo, porque la etiqueta es el juicio global del encuestado y una misma frase puede quedar en niveles contiguos según la persona.
+Rendimiento por variante de inferencia (mismos 5.000 comentarios de test; latencia en CPU Apple M1 Max, batch 1, 100 comentarios, mediana de 3 rondas):
+
+| Variante | Fichero | 5 clases acc / macro-F1 | 3 clases acc / macro-F1 | ms/texto en CPU |
+|---|---|---|---|---|
+| PyTorch fp32 | model.safetensors (530 MB) | 0,679 / 0,504 | 0,745 / 0,753 | 56,6 |
+| ONNX fp32 | onnx/model.onnx (530 MB) | 0,679 / 0,504 | 0,745 / 0,753 | 19,1 |
+| ONNX int8 | onnx/model_quantized.onnx (133 MB) | 0,682 / 0,499 | 0,747 / 0,754 | 9,7 |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU perfectamente viable: con 132,4 M de parámetros y pesos safetensors en fp32, el modelo ocupa aproximadamente 0,5 GB, el tamaño del repositorio.
-- En fp16 el peso ronda los 0,26 GB; en int8, unos 0,13 GB, aunque no se documentan cuantizaciones publicadas.
-- Cabe en cualquier GPU de consumo, incluidas GTX 1650, RTX 3060, RTX 4060 o superiores; la VRAM necesaria es inferior a 2 GB incluso con lotes grandes.
-- GPU de datacenter (A100, H100, L4, T4) innecesarias para el tamaño del modelo, aunque útiles para alto throughput por lotes.
-- Despliegue mediante transformers (`pipeline("text-classification")`), text-embeddings-inference y endpoints compatibles; no se documentan integraciones con vLLM, llama.cpp u Ollama, y el formato safetensors no es directamente compatible con llama.cpp.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo es muy pequeno. En fp32 ocupa aproximadamente 530 MB de pesos; en ONNX int8, unos 133 MB. Con overhead de runtime, cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo. La inferencia en CPU es plenamente viable.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas, e incluso en CPU y en navegador.
+- Opciones de despliegue: transformers con pipeline de text-classification, onnxruntime (CPU), text-embeddings-inference, endpoints de Hugging Face y Transformers.js (no probado por el autor).
+- Latencia y throughput: 56,6 ms/texto en PyTorch fp32, 19,1 ms/texto en ONNX fp32 y 9,7 ms/texto en ONNX int8, medidos en CPU Apple M1 Max con batch 1. No se publican datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (3 clases) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Rendimiento 3 clases (acc/F1) |
 |---|---|---|---|---|---|
-| tsubu-ai/modernbert-ja-130m-economy-sentiment | 132,4 M | no disponible (entrenado a 192 tokens) | 0,745 acc / 0,753 macro-F1 | CC BY 4.0 | Hugging Face, transformers |
-| tsubu-ai/modernbert-ja-70m-economy-sentiment | 70,2 M | no disponible | 0,743 acc / 0,751 macro-F1 | no disponible | Hugging Face |
-| koheiduck/bert-japanese-finetuned-sentiment | 110,6 M | no disponible | 0,578 acc / 0,591 macro-F1 | no disponible | Hugging Face |
-| christian-phu/bert-finetuned-japanese-sentiment | 111,2 M | no disponible | 0,547 acc / 0,541 macro-F1 | no disponible | Hugging Face |
+| tsubu-ai/modernbert-ja-130m-economy-sentiment | 132,4 M | 192 tokens en entrenamiento | CC BY 4.0 | Sentimiento economico japones, 5 niveles | 0,745 / 0,753 |
+| tsubu-ai/modernbert-ja-70m-economy-sentiment | 70,2 M | 192 tokens en entrenamiento | no disponible en la informacion | Sentimiento economico japones, 5 niveles | 0,743 / 0,751 |
+| koheiduck/bert-japanese-finetuned-sentiment | 110,6 M | no disponible | no disponible en la informacion | Sentimiento general japones, 3 niveles | 0,578 / 0,591 |
+| christian-phu/bert-finetuned-japanese-sentiment | 111,2 M | no disponible | no disponible en la informacion | Sentimiento general japones, 3 niveles | 0,547 / 0,541 |
 
-La comparación con la variante de 70 M es especialmente informativa: con casi la mitad de parámetros obtiene métricas prácticamente idénticas, lo que sugiere que el techo lo marca la tarea y el etiquetado, no la capacidad del modelo. Frente a los clasificadores genéricos, la especialización en dominio aporta entre 15 y 20 puntos de exactitud en tres clases.
+La comparativa muestra que los modelos de sentimiento general japones, entrenados con resenas o tuits, rinden muy por debajo en texto economico (uso fuera de dominio), mientras que la variante de 70M de tsubu-ai alcanza practicamente el mismo rendimiento que la de 130M con la mitad de parametros.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: comentarios breves en primera persona de responsables de comercio, personal de empresa y agencias de empleo; titulares de prensa, informes de analistas y redes sociales quedan fuera y deben validarse sobre datos propios.
-- Evalúa condiciones de negocio, no emoción general: frases como «me encantó esta película» están fuera de alcance.
-- Las clases extremas son raras en la encuesta (`good` en torno al 2 %, `bad` entre el 6 y el 9 %), por lo que se predicen con menos fiabilidad que las tres centrales.
-- Riesgo de deriva temporal: el periodo cubre la COVID-19 y la inflación reciente, y la formulación sobre shocks futuros puede leerse peor.
-- El techo de exactitud en cinco clases es bajo por ambigüedad intrínseca de la etiqueta; conviene usar la versión de tres clases o el valor esperado para decisiones sensibles.
-- No es asesoramiento de inversión ni previsión de mercado; el autor lo indica explícitamente.
-- Licencia CC BY 4.0 en los pesos: permite uso comercial con atribución. El modelo base es MIT y los datos de entrenamiento son CC BY 4.0 (Gabinete de Japón vía retarfi/economy-watchers-survey); el Gabinete no respalda el modelo.
-- Sin datos publicados de sesgos demográficos o geográficos; la composición de la encuesta condiciona los sesgos del clasificador.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas confiadas en textos fuera de distribución.
+- Dominio restringido: entrenado con comentarios breves de primera persona de responsables de tienda, personal de empresa y agentes de empleo (mediana de 53 caracteres). Titulares de noticias, informes de analistas y redes sociales son dominios distintos y deben validarse con datos propios.
+- Evalua condiciones de negocio, no emocion general: "El tifon cerro la tienda tres dias" se clasifica como `bad`, mientras que "Me encanto esta pelicula" queda fuera de alcance.
+- Las clases extremas `good` (aproximadamente 2%) y `bad` (aproximadamente 6-9%) son raras en la encuesta, por lo que se predicen con menos fiabilidad que las tres centrales; el macro-F1 de 5 clases (0,504) refleja esta dificultad.
+- Deriva linguistica y de precios: el periodo de la encuesta cubre la COVID-19 y la inflacion reciente; la redaccion sobre shocks futuros puede leerse peor.
+- Solo japones; no se documenta soporte para otros idiomas.
+- No es asesoramiento financiero ni previsions de mercado.
+- Licencia CC BY 4.0 en los pesos: permite uso comercial con atribucion. El modelo base es MIT y los datos de entrenamiento son CC BY 4.0, con la salvedad de que el Gabinete del Gobierno de Japon no respalda el modelo.
+- La version Transformers.js no fue probada por el autor; la compatibilidad es una expectativa, no una garantia.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificaciones erroneas en textos ambiguos o fuera de dominio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tsubu-ai/modernbert-ja-130m-economy-sentiment
 - Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-130m
 - Dataset de entrenamiento: https://huggingface.co/datasets/retarfi/economy-watchers-survey
-- Paper de referencia del dataset: https://arxiv.org/abs/2407.14727 (Suzuki & Sakaji, 2024)
-- Variante de 70 M: https://huggingface.co/tsubu-ai/modernbert-ja-70m-economy-sentiment
-- Modelo comparativo general: https://huggingface.co/koheiduck/bert-japanese-finetuned-sentiment
-- Modelo comparativo general: https://huggingface.co/christian-phu/bert-finetuned-japanese-sentiment
+- Paper de referencia del dataset (Suzuki & Sakaji 2024): https://arxiv.org/abs/2407.14727
+- Variante de 70M del mismo autor: https://huggingface.co/tsubu-ai/modernbert-ja-70m-economy-sentiment
+- Documentacion de Transformers.js: https://huggingface.co/docs/transformers.js

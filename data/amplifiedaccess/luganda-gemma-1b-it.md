@@ -2,94 +2,107 @@
 
 ## Resumen
 
-Luganda-gemma-1b-it es un adaptador LoRA (QLoRA) publicado por AmplifiedAccess sobre el modelo base google/gemma-3-1b-it, orientado a traduccion bidireccional ingles-luganda y a conversacion en luganda. El luganda es una lengua bantu hablada principalmente en Uganda con recursos digitales muy limitados, por lo que el modelo aborda el problema de la traduccion automatica de calidad en un par de idiomas de bajos recursos donde los sistemas genericos rinden muy por debajo de lo aceptable.
+Luganda-gemma-1b-it es un adaptador LoRA (QLoRA) sobre el modelo instruction-tuned google/gemma-3-1b-it, desarrollado por AmplifiedAccess para traduccion bidireccional ingles-luganda y conversacion en luganda. El luganda es una lengua bantu hablada por mas de 10 millones de personas en Uganda, y la mayoria de los LLM generalistas apenas la cubren: el modelo base Gemma 3 1B obtiene un BLEU de 0,06 en ingles-luganda, practicamente ruido. Este adaptador eleva esa cifra a 13,85 BLEU y 46,59 chrF++, lo que demuestra que un ajuste fino eficiente sobre un modelo de 1B puede abrir una lengua de bajos recursos a tareas de traduccion y asistencia conversacional.
 
-El modelo no introduce una arquitectura nueva: hereda el transformer decoder-only de Gemma 3 1B Instruct (aproximadamente 1.000 millones de parametros) y anade un adaptador de solo 52 MB, con 13,05 millones de parametros entrenables (2,0 % del total). Se entreno con QLoRA en 4 bits NF4 durante una epoca sobre unos 94.542 ejemplos derivados de aproximadamente 24.000 pares de frases paralelas del corpus Sunbird SALT, en unas 8 horas sobre una unica Tesla T4.
+El modelo no modifica la arquitectura del base: es un adaptador PEFT de 52 MB (13,05M parametros entrenables, el 2,0% del total) que se aplica sobre los pesos base cuantizados en 4 bits NF4. El entrenamiento se hizo con 94.542 ejemplos derivados de 42.019 pares paralelos limpios (SALT y corpus Kimera), en una sola epoca sobre una Tesla T4 en unas 8 horas. Es, por tanto, un artefacto ligero, reproducible y desplegable en hardware de consumo.
 
-Su relevancia actual es practica: demuestra que con un presupuesto minimo de computo (una GPU consumer o una T4 en cloud) se puede pasar de un BLEU de 0,06 en el modelo base a 13,85 en el adaptador afinado, manteniendo licencia Apache 2.0 y un formato de despliegue compatible con el ecosistema PEFT/Transformers.
+Su relevancia actual es doble: por un lado, demuestra un patron replicable para lenguas africanas de bajos recursos con presupuesto minimo; por otro, advierte de una dependencia critica: los pesos LoRA se entrenaron contra pesos base en 4 bits, de modo que cargar el modelo en 8 bits o en precision completa degrada la calidad de traduccion. Es un modelo para evaluar y prototipar, no un sistema listo para produccion sin validacion adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Gemma 3 1B Instruct) con adaptador LoRA |
-| Parametros totales | ~1.000 millones (modelo base) + 13,05 millones entrenables en el adaptador |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (entrenamiento con max sequence length de 256 tokens) |
-| Tipos de cuantizacion | 4 bits NF4 (obligatoria para inferencia segun el autor); bf16 en entrenamiento |
-| Idiomas soportados | en (ingles), lg (luganda) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base google/gemma-3-1b-it |
+| Parametros totales | No disponible con precision; el adaptador anade 13,05M parametros entrenables (2,0% del total) sobre un base de 1B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; el entrenamiento uso secuencias de 256 tokens como maximo |
+| Tipos de cuantizacion | Base entrenado y recomendado para inferencia en 4-bit NF4 con doble cuantizacion y compute dtype bf16; 8-bit y precision completa no recomendados |
+| Idiomas soportados | Ingles (en) y luganda (lg) |
+| Licencia | Gemma (terminos de uso de Google para la familia Gemma) |
+| Formato de pesos | Adaptador PEFT en safetensors (repo de 0,1 GB); requiere el base google/gemma-3-1b-it |
+| Metodo de ajuste | QLoRA, rango 16, alpha 32, dropout 0,05 |
+| Modulos objetivo | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Dataset de entrenamiento | Sunbird SALT (23.943 pares) + Kimera English-Luganda Parallel Corpus (18.076 pares tras deduplicar) |
+| Epocas | 1 |
+| Learning rate | 2e-4 con schedule coseno |
+| Batch efectivo | 16 (8 x 2 acumulacion de gradiente) |
+| Precision de entrenamiento | bf16 |
+| Optimizador | paged AdamW 8-bit |
+| Perdida final | Entrenamiento 1,55; validacion 1,26 |
+| Tiempo de entrenamiento | ~8 horas en Tesla T4 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un transformer decoder-only de Gemma 3 1B Instruct. El entrenamiento uso QLoRA: cuantizacion 4 bits NF4 con doble cuantizacion y tipo de computo bf16, mas adaptadores LoRA de rango 16, alpha 32 y dropout 0,05 sobre los modulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Se entreno durante 1 epoca con batch efectivo de 16 (8 x 2 de acumulacion de gradientes), learning rate 2e-4 con schedule coseno, optimizador paged AdamW 8-bit y longitud maxima de secuencia de 256 tokens. El coste total fue de aproximadamente 8 horas en una Tesla T4, con perdida final de entrenamiento de 1,55 y de validacion de 1,26.
+El modelo hereda la arquitectura del Gemma 3 1B Instruct de Google, un transformer decoder-only instruction-tuned con tokenizer propio. Sobre el se entrena un adaptador LoRA de rango 16 y alpha 32 aplicado a las siete proyecciones lineales del bloque (atencion y MLP), con dropout de 0,05. El base se mantiene congelado en 4 bits NF4 durante el entrenamiento, de ahi la denominacion QLoRA. No hay cambios en la atencion, ni decodificacion especulativa, ni modulos nuevos: es un ajuste fino parametro-eficiente puro y duro.
 
-Los datos provienen del corpus Sunbird SALT (corpus paralelo multilingue traducido profesionalmente, con tematica de agricultura, salud, sociedad y otros dominios localmente relevantes). A partir de unas 24.000 frases paralelas limpias se generaron 94.542 ejemplos de entrenamiento en tres tareas: traduccion ingles-luganda, traduccion luganda-ingles y conversacion en luganda, con particion 90/5/5. No se menciona RLHF ni DPO; el ajuste es SFT supervisado. La innovacion destacable no es arquitectonica sino de eficiencia: un adaptador de 52 MB que se puede servir junto al modelo base cuantizado en 4 bits en hardware muy modesto.
+El corpus de entrenamiento se construye a partir de 42.019 pares paralelos ingles-luganda: 23.943 del dataset SALT de Sunbird (traduccion profesional multilingue sobre agricultura, salud y sociedad) y 18.076 del corpus Kimera tras eliminar duplicados. A partir de esos pares se generan 94.542 ejemplos repartidos en tres tareas: traduccion ingles-luganda, traduccion luganda-ingles y conversacion en luganda. El split es 90/5/5. Se entrena una sola epoca con batch efectivo 16, learning rate 2e-4 y secuencias de 256 tokens. La curva de perdida muestra convergencia estable: de 2,07 en el paso 500 a 1,24-1,29 en el paso 5.500, con la validacion siguiendo de cerca (1,26 final), sin senales claras de sobreajuste. No se menciona RLHF ni DPO; es SFT supervisado.
+
+La innovacion practica no esta en la arquitectura sino en la receta: demostrar que con 52 MB de adaptador, una T4 y 8 horas se obtiene una mejora de dos ordenes de magnitud en BLEU para una lengua de bajos recursos. El detalle critico es la coherencia de cuantizacion: como el adaptador se entreno contra pesos base en 4 bits, la inferencia debe replicar esa configuracion.
 
 ## Capacidades
 
-- Traduccion automatica bidireccional ingles-luganda, con BLEU 13,85 y chrF++ 46,59 en el conjunto de prueba SALT.
-- Conversacion en luganda: responde a instrucciones del tipo "Respond in Luganda", "Answer in Luganda" o "Yogera mu Luganda".
-- Robustez a multiples plantillas de prompt: acepta variantes como "Translate to Luganda", "Convert this to Luganda", "English to Luganda" o "How do you say this in Luganda?" y sus equivalentes inversos.
-- Generacion de texto general heredada del modelo base Gemma 3 1B Instruct (razonamiento basico, respuesta a preguntas, codigo elemental), aunque el ajuste esta centrado en traduccion y conversacion en luganda.
-- Capacidad multilingue limitada a ingles y luganda; no hay evidencia de soporte fiable para otras lenguas.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso orientado a agentes en la informacion disponible.
-- No se documenta vision, audio ni modo thinking explicito.
+- Traduccion bidireccional ingles-luganda con multiples plantillas de prompt ("Translate to Luganda:", "Convert this to English:", etc.).
+- Conversacion en luganda cuando se le pide responder en ese idioma ("Respond in Luganda:", "Yogera mu Luganda:").
+- Generacion de texto conversacional multi-turno heredada del base Gemma 3 1B Instruct.
+- Comprension de instrucciones en ingles y en luganda, con capacidad de seguir formatos de prompt variados gracias al entrenamiento con plantillas multiples.
+- No se documenta soporte de tool calling ni function calling especifico para este adaptador.
+- No se documenta modo thinking, vision ni audio; el base Gemma 3 1B es texto.
+- Capacidad multilingue limitada a los dos idiomas del entrenamiento; no hay evidencia de transferencia a otras lenguas bantu.
 
 ## Casos de uso
 
-- Traduccion de documentacion sanitaria y agricola al luganda: el corpus SALT cubre precisamente salud y agricultura, por lo que el modelo es adecuado para traducir materiales divulgativos, folletos y guias de campo del ingles al luganda con terminologia alineada con el dominio de entrenamiento.
-- Localizacion de interfaces y contenido web: integrable en un pipeline de traduccion por lotes que reciba cadenas en ingles y devuelva luganda, con decodificacion determinista (`do_sample=False`) para mantener consistencia entre versiones de la interfaz.
-- Atencion al ciudadano en luganda: el modelo puede mantener conversaciones multi-turno sencillas en luganda dentro de la ventana de contexto del modelo base, util para prototipos de asistentes de servicios publicos en Uganda.
-- Traduccion inversa luganda-ingles para analisis de feedback: permite procesar opiniones o mensajes de usuarios escritos en luganda y convertirlos a ingles para su clasificacion o analisis posterior con herramientas existentes.
-- Investigacion en PLN de bajos recursos: sirve como linea base reproducible y ligera (adaptador de 52 MB, entrenamiento en T4) para experimentos de traduccion en lenguas bantu, comparando con otros corpus como JW300 o Kimera.
-- Despliegue en hardware limitado: al requerir solo el modelo base de 1B en 4 bits mas un adaptador de 52 MB, es viable en una unica GPU consumer o incluso en entornos con una T4, lo que facilita pilotos de traduccion en organizaciones con presupuesto reducido.
-- Generacion de pares de entrenamiento aumentados: el modelo puede producir traducciones candidatas al luganda que, tras revision humana, amplien corpus paralelos para futuros ajustes.
+- Traduccion de documentacion sanitaria y agricola: el corpus SALT cubre explicitamente salud, agricultura y sociedad, por lo que el modelo es adecuado para traducir materiales de extension agraria o folletos de salud publica del ingles al luganda con revision humana posterior.
+- Localizacion de interfaces y contenido web: con prompts estables y decodificacion determinista (do_sample=False) se pueden traducir cadenas cortas de UI y articulos, integrando el adaptador en un pipeline de pre-traduccion que un revisor nativo pule.
+- Asistente conversacional en luganda para atencion ciudadana: el modelo responde en luganda cuando se le indica, lo que permite prototipar bots de informacion publica para hablantes que no dominan el ingles.
+- Herramienta de apoyo a traductores: como generador de borradores con chrF++ 46,59, sirve para producir una primera version que el traductor humano edita, reduciendo tiempo frente a traducir desde cero.
+- Investigacion en NLP de bajos recursos: el adaptador y la receta QLoRA son una linea base reproducible para experimentar con otras lenguas bantu o ampliar el corpus con mas pares.
+- Educacion y preservacion linguistica: generacion de material didactico bilingue y ejercicios de practica de luganda para escuelas y programas de revitalizacion.
+- Prototipado rapido en hardware de consumo: al necesitar solo una GPU con 4 bits y 52 MB de adaptador, permite iterar en local antes de invertir en infraestructura mayor.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model-index y en la model card (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente) sobre 100 ejemplos reservados del split de test, mezclando ingles-luganda y luganda-ingles, procedentes de SALT y del corpus Kimera. No es una evaluacion FLORES, por lo que no es directamente comparable con modelos evaluados en ese benchmark.
 
 | Modelo | BLEU | chrF++ |
 |---|---|---|
 | Gemma 3 1B base (sin ajuste) | 0,06 | 8,84 |
 | Luganda-gemma-1b-it | 13,85 | 46,59 |
 
-Evaluacion sobre 100 ejemplos reservados del split de test de SALT, mezclando prompts ingles-luganda y luganda-ingles. El autor advierte explicitamente que no es una evaluacion FLORES y que las puntuaciones no son directamente comparables con sus modelos de suajili evaluados en FLORES.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base de 1B en 4 bits NF4 ocupa del orden de 1 GB de pesos; con overhead de activaciones y contexto, cabe holgadamente en GPUs con 4-6 GB de VRAM. El adaptador anade solo 52 MB.
-- Cuantizacion obligatoria: el autor indica que la inferencia debe hacerse en 4 bits, porque los pesos LoRA se entrenaron contra pesos base cuantizados en 4 bits; cargar en 8 bits o precision completa degrada las traducciones.
-- GPU recomendadas: Tesla T4 (la usada en entrenamiento), RTX 3060/4060 y superiores; cualquier GPU consumer con al menos 4-6 GB de VRAM es suficiente.
-- Despliegue: via Transformers + PEFT + bitsandbytes (ruta documentada por el autor). No se documentan recetas para vLLM, llama.cpp, Ollama o TGI en la informacion disponible; al ser un adaptador PEFT sobre un modelo base con cuantizacion bitsandbytes, el camino soportado es el stack Transformers/PEFT.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento completo tardo unas 8 horas en una T4 para 1 epoca.
+- VRAM estimada para inferencia: el base Gemma 3 1B en 4-bit NF4 ocupa del orden de 1 GB de pesos; con overhead de activaciones y contexto, cabe holgadamente en GPUs de 4-8 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; el autor entreno en una Tesla T4.
+- Cabe en GPU consumer: si, es uno de sus puntos fuertes; el adaptador pesa 52 MB y el base cuantizado es minimo.
+- Opciones de despliegue: transformers + peft + bitsandbytes es la via documentada; llama.cpp u Ollama requeririan fusionar el adaptador con el base y cuantizar a GGUF, lo que no esta documentado por el autor y podria alterar la calidad por la dependencia de la cuantizacion 4-bit original.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el entrenamiento de 8 horas en T4 da una idea del orden de magnitud, pero no hay cifras de inferencia publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Luganda-gemma-1b-it | ~1B + 13,05M adaptador | no disponible | Traduccion en-luganda y conversacion | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| google/gemma-3-1b-it (base) | ~1B | no disponible | Modelo general instruct | Gemma Terms of Use | Hugging Face |
-| Modelos de traduccion en-luganda de AmplifiedAccess evaluados en FLORES (suajili) | no disponible | no disponible | Traduccion de lenguas africanas | no disponible | no disponible |
+| Luganda-gemma-1b-it | 1B + 13,05M adaptador | No disponible (entrenado a 256) | QLoRA sobre Gemma 3 1B para en-luganda | Gemma | Hugging Face, 55 descargas |
+| Gemma 3 1B Instruct (base) | 1B | No disponible en esta ficha | Modelo generalista instruction-tuned | Gemma | Hugging Face, ampliamente usado |
+| Modelos Swahili de AmplifiedAccess (mencionados en la model card) | No disponible | No disponible | Ajuste para swahili evaluado en FLORES | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de resultados de otros sistemas de traduccion ingles-luganda comparables en el mismo conjunto SALT, por lo que la comparativa cuantitativa con alternativas queda como no disponible.
+La comparacion directa con otros adaptadores para luganda no esta disponible en la informacion proporcionada; el propio autor advierte que sus modelos swahili se evaluaron en FLORES y estos resultados no son comparables. Frente al base Gemma 3 1B, la mejora es de 13,79 puntos de BLEU y 37,75 de chrF++, lo que constituye la referencia mas solida.
 
 ## Limitaciones y advertencias
 
-- Entrenado principalmente sobre el corpus Sunbird SALT; el rendimiento fuera de los dominios cubiertos (agricultura, salud, sociedad) puede degradarse notablemente.
-- Solo 1 epoca de entrenamiento; el propio autor senala que 3 o mas epocas y fuentes adicionales (JW300, corpus Kimera) probablemente mejorarian los resultados.
-- Longitud maxima de secuencia en entrenamiento de 256 tokens: las traducciones o conversaciones largas pueden truncarse o perder calidad.
-- Requiere cuantizacion 4 bits NF4 en inferencia; usar 8 bits o precision completa produce traducciones degradadas, lo que limita su integracion en stacks que no soporten bitsandbytes.
-- Riesgo de alucinacion y de traducciones plausibles pero incorrectas, especialmente en terminologia especializada no vista en entrenamiento; se recomienda revision humana en contextos criticos (sanidad, legal).
-- Sesgos potenciales heredados del modelo base Gemma 3 1B y del corpus SALT, cuya composicion demografica y tematica no se detalla en la informacion disponible.
-- Soporte limitado a ingles y luganda; no debe asumirse calidad en otras lenguas, incluidas otras lenguas bantu cercanas.
-- Evaluacion con solo 100 ejemplos y metricas no verificadas de forma independiente; los valores de BLEU y chrF++ deben tomarse como orientativos.
-- Licencia Apache 2.0 para el adaptador, pero el uso del modelo base esta sujeto adicionalmente a los terminos de Gemma; conviene revisar ambas condiciones antes de un despliegue comercial.
+- Dependencia critica de la cuantizacion: los pesos LoRA se entrenaron contra el base en 4-bit NF4; cargar en 8-bit o precision completa degrada las traducciones segun el autor.
+- Evaluacion limitada: solo 100 ejemplos reservados y no es FLORES, por lo que los numeros no son comparables con benchmarks estandar ni verificados de forma independiente.
+- Riesgo de alucinacion: como todo modelo generativo de 1B, puede inventar terminos, nombres propios o cifras en la traduccion; requiere revision humana en contextos sensibles (salud, legal, administrativo).
+- Cobertura de dominio sesgada al corpus: SALT y Kimera cubren agricultura, salud y sociedad; el rendimiento en dominios tecnicos, juridicos o cientificos no esta evaluado.
+- Contexto de entrenamiento corto (256 tokens): las entradas largas pueden degradar la calidad aunque el base soporte mas contexto.
+- Solo dos idiomas: no hay evidencia de transferencia a otras lenguas bantu ni de calidad conversacional multi-turno mas alla de lo anecdótico.
+- Licencia Gemma: el uso comercial esta sujeto a los terminos de uso de Google para Gemma, que imponen restricciones y obligaciones de atribucion; revisar antes de desplegar.
+- Sin datos de sesgos: no se ha publicado analisis de sesgos de genero, etnicos o dialectales en luganda.
+- Madurez baja: 55 descargas, 0 likes y creado en 2026; no hay senales de uso en produccion ni mantenimiento a largo plazo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AmplifiedAccess/Luganda-gemma-1b-it
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/Sunbird/salt
+- Dataset SALT: https://huggingface.co/datasets/Sunbird/salt
+- Corpus Kimera English-Luganda: https://github.com/kimrichies/English-Luganda-Parallel-corpus

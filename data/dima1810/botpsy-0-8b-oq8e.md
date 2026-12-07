@@ -2,83 +2,84 @@
 
 ## Resumen
 
-BotPsy-0.8B-oQ8e es una versión cuantizada del modelo BotPsy-0.8B, publicada por el usuario dima1810 en Hugging Face. Se trata de un checkpoint de aproximadamente 853 millones de parámetros, derivado de la familia arquitectónica qwen3_5 (según los tags del repositorio), que incorpora un componente de visión de unos 101 millones de parámetros, lo que lo convierte en un modelo multimodal de pequeño tamaño. El checkpoint se ha cuantizado con la herramienta oQ (oMLX v0.8.0rc1) en precisión mixta, con un promedio efectivo de 9,389 bits por peso.
+BotPsy-0.8B-oQ8e es una versión cuantizada del modelo base qvac/BotPsy-0.8B, publicada por el usuario dima1810. Se trata de un checkpoint de aproximadamente 853 millones de parámetros totales (852.985.920 según los safetensors) que combina un componente de lenguaje y un componente de visión, lo que indica que el modelo base tiene capacidades multimodales. La cuantización se ha realizado con la herramienta oQ (oMLX v0.8.0rc1) en precisión mixta, con un promedio efectivo de 9,389 bits por peso.
 
-La relevancia de esta publicación radica en su enfoque de despliegue: está empaquetada en formato MLX, la librería de Apple para ejecución de modelos en silicio de la serie M, lo que la orienta a inferencia local en equipos Mac. Al mantener en BF16 el 11,851 % de los pesos (principalmente el módulo de visión) y cuantizar en 8 bits afines con grupo de 64 el resto, busca un equilibrio entre calidad y huella de memoria: el repositorio ocupa 1,0 GB.
+El interés de esta ficha reside en que ilustra un caso de cuantización mixta sobre un modelo pequeño de la familia Qwen 3.5 (según el tag `qwen3_5`), orientado presumiblemente a inferencia en hardware Apple Silicon mediante la librería MLX. El resultado es un checkpoint de 1,0 GB que mantiene el 11,851% de los pesos en BF16 (principalmente el codificador visual) y el 88,149% en affine 8-bit con grupo de 64, lo que permite ejecutar el modelo en equipos con memoria unificada limitada.
 
-No obstante, la información pública disponible es muy limitada: no se especifican licencia, idiomas, pipeline ni detalles de entrenamiento, y el modelo no registra descargas ni interacciones en el momento de la consulta. Esta ficha documenta exclusivamente los datos verificables del repositorio y marca como no disponible todo aquello que el autor no ha publicado.
+No obstante, la información pública disponible es muy escasa: la model card solo documenta el proceso de cuantización y la distribución de bits, sin detallar la arquitectura del modelo base, los datos de entrenamiento, los idiomas soportados ni la licencia. Esta ficha refleja fielmente esa limitación y marca como "no disponible" todo aquello que no se puede verificar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia qwen3_5 según tags), con módulo de lenguaje y módulo de visión |
-| Parametros totales | 852.985.920 (0,853 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (tag `qwen3_5` sugiere familia Qwen 3.5; estructura interna no documentada) |
+| Parámetros totales | 852.985.920 (0,853B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantización mixta oQ: affine 8-bit con grupo de 64 (88,149 % de los pesos) y BF16 (11,851 %); promedio efectivo 9,389 bits/peso |
+| Tipos de cuantización | Mixta: affine 8-bit con grupo de 64 (0,752B, 88,149%) + BF16 (0,101B, 11,851%); promedio efectivo 9,389 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, librería MLX (formato de cuantización oQ) |
+| Formato de pesos | safetensors (librería mlx) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint sigue la arquitectura qwen3_5, un transformer con un módulo de lenguaje de 0,752 B de parámetros lógicos y un módulo de visión de 0,101 B. La distribución de precisión es deliberada: el 88,149 % de los pesos (0,752 B) se almacena en affine 8-bit con grupo de 64 (8,50 bits/peso efectivos, 0,744 GiB), mientras que el 11,851 % restante (0,101 B), correspondiente al componente de visión, se conserva en BF16 (16,00 bits/peso, 0,188 GiB). El resultado es un checkpoint de 0,932 GiB (1,001 GB) con un promedio de 9,389 bits por peso.
+La información proporcionada no detalla la arquitectura interna del modelo base qvac/BotPsy-0.8B. El tag `qwen3_5` apunta a que deriva de la familia Qwen 3.5, y el desglose de almacenamiento de la model card confirma una estructura multimodal con dos componentes: un modelo de lenguaje de 0,752B parámetros lógicos (0,800 GB) y un módulo de visión de 0,101B parámetros (0,201 GB). No se especifica si el componente de lenguaje emplea atención completa, atención lineal o una mezcla, ni el número de capas, cabezas o dimensión oculta.
 
-No se dispone de información sobre el proceso de entrenamiento del modelo base: ni el número de tokens, ni la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones técnicas de inferencia (decodificación especulativa, atención lineal, etc.). La única información técnica verificable es la relativa al proceso de cuantización, realizado con oQ (oMLX v0.8.0rc1), una herramienta de cuantización de precisión mixta para MLX.
+Respecto al entrenamiento, no hay datos sobre el número de tokens, la composición del dataset, el uso de RLHF/DPO ni técnicas de alineación. La única información técnica verificable es el proceso de cuantización: oQ (oMLX v0.8.0rc1) aplica precisión mixta, manteniendo el módulo de visión en BF16 (16 bits) y cuantizando el modelo de lenguaje a affine 8-bit con tamaño de grupo 64, lo que da un promedio de 9,389 bits por peso. Esta decisión de conservar la visión en BF16 sugiere que la cuantización agresiva del codificador visual degradaba la calidad, un patrón habitual en modelos multimodales pequeños.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el módulo de lenguaje de 0,752 B permite generación autoregresiva estándar, aunque no hay evaluación publicada de su calidad.
-- Procesamiento de visión: el módulo de visión de 0,101 B en BF16 sugiere capacidades de comprensión de imágenes, si bien no se documentan tareas concretas (VQA, OCR, captioning).
+- Generación de texto y razonamiento conversacional, heredadas del modelo base (no verificadas de forma independiente).
+- Procesamiento de imágenes: el checkpoint incluye un módulo de visión de 0,101B parámetros, por lo que se espera soporte de entrada visual (VLM).
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, audio, etc.): no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con silicio de Apple: al estar empaquetado en MLX y ocupar 1,0 GB, el modelo puede cargarse en un Mac con 8 GB de memoria unificada, lo que permite probar un modelo multimodal pequeño sin GPU dedicada.
-- Prototipado de aplicaciones multimodales en local: el módulo de visión permite experimentar con pipelines imagen-texto en un equipo de desarrollo antes de escalar a modelos mayores.
-- Evaluación de cuantización mixta: útil como caso de estudio para comparar la pérdida de calidad del esquema oQ (8-bit affine grupo 64 + BF16 selectivo) frente al modelo base en BF16.
-- Pruebas de integración con MLX: sirve para validar flujos de carga, tokenización e inferencia en la librería MLX antes de desplegar modelos de mayor tamaño.
-- Experimentos educativos: por su tamaño reducido, es adecuado para estudiar el comportamiento de un transformer multimodal cuantizado en entornos con recursos limitados.
-- Desarrollo de demos offline: aplicaciones de escritorio en Mac que requieran procesamiento de texto e imagen sin conexión a servicios en la nube.
+- Inferencia local en Apple Silicon: al estar empaquetado para MLX y ocupar 1,0 GB, el modelo se puede cargar en Macs con memoria unificada de 8 GB o más, permitiendo prototipado rápido de asistentes conversacionales sin GPU dedicada.
+- Procesamiento de documentos con imágenes en el dispositivo: el módulo de visión permite extraer información de capturas, diagramas o formularios en flujos de trabajo locales donde no se quiere enviar datos a la nube.
+- Asistente personal offline: su tamaño reducido facilita ejecutarlo de forma persistente en un portátil, gestionando conversaciones multi-turno de baja latencia.
+- Pruebas de concepto de pipelines multimodales: sirve como modelo de referencia para validar integraciones de visión-lenguaje antes de escalar a modelos mayores.
+- Filtrado y clasificación de contenido visual: tareas de etiquetado de imágenes o moderación básica en entornos con recursos limitados.
+- Educación e investigación: útil para estudiar el impacto de la cuantización mixta (8-bit + BF16) en la calidad de un VLM pequeño, comparando contra el checkpoint original qvac/BotPsy-0.8B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 1,0 GB para los pesos; con overhead de ejecución (KV cache, activaciones) se recomienda un mínimo de 2-4 GB, aunque no hay cifras oficiales.
-- GPU recomendadas: el formato MLX está orientado a Apple Silicon (series M1, M2, M3, M4). No se documenta soporte para CUDA.
-- Cabe en GPU de consumo: sí, en cualquier Mac con silicio de Apple y 8 GB o más de memoria unificada.
-- Opciones de despliegue: MLX y oMLX; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI (el formato oQ es específico de MLX).
+- VRAM/memoria estimada para inferencia: aproximadamente 1,0 GB de pesos en disco; en memoria, sumar overhead de activaciones y KV cache (no cuantificado en la documentación). Para contexto corto, un presupuesto de 1,5-2,5 GB de memoria unificada es razonable.
+- GPU recomendadas: al ser un checkpoint MLX, el destino principal es Apple Silicon (series M1/M2/M3/M4). No se documenta compatibilidad con CUDA.
+- ¿Cabe en GPU de consumo? Sí, en cualquier Mac con memoria unificada de 8 GB o superior; en GPUs NVIDIA de consumo requeriría conversión previa a otro formato (no incluida en el repo).
+- Opciones de despliegue: MLX (librería nativa), oMLX para la carga del checkpoint cuantizado. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| BotPsy-0.8B-oQ8e | 0,853 B | no disponible | Texto + visión | no disponible | MLX (oQ, safetensors) |
-| Qwen2.5-VL-3B | 3 B | 32.768 tokens (según documentación pública de Qwen) | Texto + visión | Apache 2.0 (según documentación pública) | safetensors, GGUF |
-| SmolVLM-500M | 0,5 B | 8.192 tokens (según documentación pública) | Texto + visión | Apache 2.0 (según documentación pública) | safetensors, GGUF |
-| Gemma 3 1B | 1 B | 32.768 tokens (según documentación pública) | Texto | Gemma Terms (según documentación pública) | safetensors, GGUF |
+| BotPsy-0.8B-oQ8e | 0,853B | no disponible | no disponible | safetensors (MLX) | Cuantización mixta 8-bit/BF16, multimodal |
+| qvac/BotPsy-0.8B (base) | 0,853B (aprox.) | no disponible | no disponible | no disponible | Checkpoint original sin cuantizar |
+| Qwen2.5-VL-3B | 3B | 32K (aprox.) | Apache 2.0 | safetensors, GGUF | Alternativa multimodal mayor, más recursos |
+| SmolVLM-500M | 0,5B | 8K (aprox.) | Apache 2.0 | safetensors | Alternativa multimodal pequeña con licencia clara |
 
-Nota: los datos de los modelos comparables provienen de su documentación pública y pueden variar; los de BotPsy-0.8B-oQ8e son los únicos verificados en el repositorio. No se dispone de métricas de rendimiento comparables para este checkpoint.
+La comparativa con Qwen2.5-VL-3B y SmolVLM-500M se ofrece como referencia de categoría (VLM pequeños), pero no se dispone de datos de rendimiento del modelo evaluado para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: sin licencia explícita, el uso comercial y la redistribución quedan en un limbo legal; conviene contactar con el autor antes de cualquier despliegue en producción.
-- Falta de documentación: no hay información sobre datos de entrenamiento, idiomas, contexto ni evaluación, lo que impide estimar sesgos, calidad o robustez.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño, agravado por la ausencia de benchmarks que cuantifiquen su fiabilidad.
-- Cuantización agresiva: el esquema de 8 bits con grupo de 64 puede degradar tareas sensibles a la precisión numérica (matemáticas, código) respecto al modelo base en BF16.
-- Dependencia de plataforma: el formato MLX limita su uso a Apple Silicon; no es portable a CUDA ni a CPU genérica sin reconversión.
-- Modelo sin tracción: cero descargas y cero interacciones en el momento de la consulta, lo que reduce la validación comunitaria y el soporte disponible.
-- Sin garantías de mantenimiento: el repositorio se creó y actualizó en el mismo día (17 de noviembre de 2026), sin historial posterior.
+- Información pública insuficiente: no se documentan arquitectura, datos de entrenamiento, idiomas ni licencia, lo que impide evaluar su idoneidad para producción.
+- Licencia no disponible: no se puede confirmar el uso comercial; hay que contactar con el autor del modelo base (qvac) antes de desplegarlo.
+- Riesgo de alucinación: inherente a modelos de 0,8B, especialmente en tareas de razonamiento o matemáticas.
+- Cuantización agresiva del LM (8-bit con grupo 64): puede degradar la calidad frente al checkpoint original, sobre todo en generación larga o instrucciones complejas.
+- Dependencia de MLX: el checkpoint no es directamente utilizable en ecosistemas CUDA sin conversión.
+- Sin datos de benchmarks ni evaluaciones independientes: no hay evidencia publicada de su rendimiento real.
+- Modelo con muy pocas descargas (55) y sin likes: ecosistema y soporte comunitario prácticamente inexistentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dima1810/BotPsy-0.8B-oQ8e
+- Modelo base: https://huggingface.co/qvac/BotPsy-0.8B
 - Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx

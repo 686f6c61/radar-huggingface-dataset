@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-AWQ-GPTQ-W4A8-FP8 es una cuantización de 4 bits del modelo mixto de expertos Qwen/Qwen3.6-35B-A3B, publicada por el usuario synaptex bajo licencia Apache 2.0. El modelo base es un transformer MoE con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, distribuidos en 256 expertos de los cuales 8 se activan por token. Esta versión cuantizada reduce el peso del repositorio a 21,5 GB, lo que permite servir el modelo en una única GPU de 48 GB con vLLM.
+Qwen3.6-35B-A3B-AWQ-GPTQ-W4A8-FP8 es una cuantizacion de 4 bits de la mezcla de expertos Qwen/Qwen3.6-35B-A3B, publicada por el usuario synaptex bajo licencia Apache 2.0. El modelo base declara 35.000 millones de parametros con unos 3.000 millones activos por token (256 expertos, 8 activos por token), y esta pensado para inferencia en vLLM con pesos int4 y entrada fp8 a traves del kernel Marlin W4A8-FP8. La ficha del repositorio lo etiqueta como image-text-to-text, lo que implica que conserva la torre de vision del modelo original.
 
-La receta de cuantización combina AWQ (smoothing) y GPTQ sobre la herramienta llm-compressor 0.15, con un esquema W4A8: pesos int4 simétricos con grupo 128 y activaciones de entrada en fp8, apoyándose en el kernel Marlin W4A8-FP8 de vLLM. La cabeza de salida se cuantiza a int8 por canal y el módulo MTP (multi-token prediction) se mantiene en int8 por grupos, con routers y torre de visión en bf16.
+La relevancia de esta publicacion es practica: reduce el peso del modelo a un repositorio de 41,3 GB (frente a los aproximadamente 70 GB en bf16) y permite servirlo en una sola GPU de 48 GB con cache KV en fp8 y decodificacion especulativa MTP. El autor reporta 445 tokens/s con un flujo y 2.194 tokens/s con 16 flujos, cifras entre un 30 y un 40 por ciento superiores a la version FP8 oficial en su propio banco de pruebas.
 
-El modelo está orientado a inferencia multimodal (image-text-to-text) con soporte declarado de ruso e inglés, e incluye decodificación especulativa mediante MTP. Su relevancia práctica radica en que ofrece un equilibrio medido entre velocidad (441 tok/s en un flujo, 2.149 tok/s en 16 flujos) y calidad frente a la versión oficial FP8 y otras cuantizaciones alternativas.
+El proceso de cuantizacion es inusual por su cuidado: combina suavizado AWQ y GPTQ con calibracion especifica por experto, cuantiza la cabeza en int8 con busqueda de recorte de canal y mantiene en bf16 los enrutadores y la torre de vision. La model card documenta ademas una revision del 26.11.2026 que recuantizo la cabeza tras detectar errores de redondeo en el empaquetador de compressed-tensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_5_moe) con atención, GDN, 256 expertos y experto compartido; incluye torre de visión y módulo MTP |
-| Parametros totales | 35B (según model card); 19.143.149.424 parámetros reales en safetensors del repo cuantizado |
-| Parametros activos | ~3B por token (8 de 256 expertos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A8-FP8: pesos int4 simétrico grupo 128, entrada fp8 (kernel Marlin); cabeza int8 por canal; MTP int8 por grupos; routers y visión bf16 |
-| Idiomas soportados | ru, en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Arquitectura | Mezcla de expertos (MoE) transformer con atencion, capas GDN y torre de vision; derivada de Qwen3.6-35B-A3B |
+| Parametros totales | 19.143.149.424 segun safetensors del repositorio (el autor declara 35.000 millones en el modelo base) |
+| Parametros activos | Aproximadamente 3.000 millones por token (8 de 256 expertos) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | W4A8-FP8: cuerpo int4 simetrico grupo 128 con entrada fp8; cabeza int8 por canal; expertos y enrutador del borrador MTP en bf16; enrutadores del cuerpo y torre de vision en bf16 |
+| Idiomas soportados | Ruso (ru) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors con compressed-tensors; compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura MoE con 256 expertos y 8 activos por token, más un experto compartido, sobre la que se aplica atención y capas GDN (gated delta network, según la nomenclatura de la model card). Incluye además una torre de visión para entrada image-text-to-text y un módulo MTP (multi-token prediction) que actúa como cabecera de decodificación especulativa.
+El modelo base es una mezcla de expertos con 256 expertos y 8 activos por token, que combina capas de atencion con capas GDN (probablemente una variante de atencion lineal o de estado recurrente, aunque la model card no lo detalla) y una torre de vision que habilita la modalidad image-text-to-text. Incluye un borrador MTP (multi-token prediction) que se usa como mecanismo de decodificacion especulativa en vLLM.
 
-El proceso de cuantización parte de llm-compressor 0.15 con dos pasadas completas de calibración: primero smoothing AWQ sobre todos los layers y después GPTQ, que construye las matrices de Hessian sobre la entrada ya suavizada. La calibración de expertos es específica: AWQ usa el enrutamiento normal (8 de 256), mientras que en la pasada GPTQ todos los expertos ven todos los tokens, pero la Hessian de cada experto se construye con sus propios tokens ponderados por el router (w²) más un 0,3 de la matriz global. Según el autor, esto reduce el error de salida de los expertos entre un 12 % y un 21 % sobre tokens retenidos. El damping GPTQ es 0,05 y el orden de columnas sigue el peso. La calibración usa 392 secuencias de 2.048 tokens (802.816 tokens) con textos predominantemente rusos, web en inglés, imágenes de documentos con prompt OCR, llamadas de herramientas y respuestas con esquema JSON. Los multiplicadores de normalización y la pérdida de rejilla AWQ se calculan en fp32 en lugar de bf16.
+El entrenamiento del modelo original no se documenta en la informacion disponible. Lo que si se detalla es el proceso de cuantizacion: llm-compressor 0.15 aplica primero suavizado AWQ con enrutamiento normal (8 de 256 expertos) y despues GPTQ, donde cada experto ve todos los tokens pero su matriz de Hessian se construye con sus propios tokens ponderados por el cuadrado del peso del enrutador mas un 0,3 de la matriz global. El autor afirma que este esquema reduce el error de salida de los expertos entre un 12 y un 21 por ciento frente a la calibracion estandar de llm-compressor. El amortiguamiento GPTQ es 0,05 y el orden de columnas sigue el peso. La calibracion usa 392 secuencias de 2.048 tokens (802.816 tokens) con textos predominantemente rusos, web en ingles, imagenes de documentos con prompt OCR, llamadas a herramientas y respuestas segun esquema JSON. Los calculos de precision (multiplicadores de normalizacion, perdida de rejilla AWQ y niveles de empaquetado) se hacen en float32 en lugar de bf16. Un script de auditoria, verify_moe.py, comprueba que todos los tensores del modelo original estan presentes y correctamente empaquetados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en ruso e inglés.
-- Procesamiento multimodal image-text-to-text mediante torre de visión (documentos, OCR con prompt específico).
-- Llamada a herramientas (tool calling) y respuestas estructuradas conforme a esquema JSON, incluidas en el conjunto de calibración.
-- Razonamiento agéntico multi-paso: la model card reporta cadenas de llamadas a herramientas en ruso.
-- Decodificación especulativa con MTP (3 tokens especulativos en la configuración recomendada).
-- Comprensión de documentos con extracción de coordenadas (evaluado en el benchmark propio del autor).
-- No se declara soporte de audio ni otras modalidades distintas de texto e imagen.
+- Generacion de texto y conversacion multi-turno en ruso e ingles.
+- Razonamiento y respuesta a preguntas de conocimiento (evaluado con ruMMLU y ARC).
+- Matematicas y resolucion de problemas numericos (GSM8K y mgsm_ru en el banco del autor).
+- Comprension de imagenes y documentos: el pipeline es image-text-to-text y la calibracion incluye OCR de documentos.
+- Llamada a herramientas y funciones (tool calling), con calibracion especifica sobre llamadas a habilidades.
+- Generacion de salidas estructuradas segun esquema JSON.
+- Razonamiento agentico multi-paso: el autor evalua cadenas de llamadas a herramientas en ruso.
+- Decodificacion especulativa mediante borrador MTP integrado (3 tokens especulativos en la configuracion recomendada).
+- Capacidades multilingues limitadas a ruso e ingles segun los metadatos declarados.
 
 ## Casos de uso
 
-- Extracción de datos de documentos con OCR y localización de coordenadas: el modelo se calibró con imágenes de documentos y prompts OCR, y el autor reporta 56 aciertos de 72 en coordenadas frente a 49 de la alternativa AutoRound, lo que lo hace adecuado para digitalización de facturas, formularios y escaneos.
-- Asistentes conversacionales en ruso con contexto multimodal: al declarar ruso como idioma principal y soportar image-text-to-text, puede gestionar diálogos multi-turno donde el usuario adjunta capturas o documentos.
-- Pipelines agénticos con llamadas a herramientas: la calibración incluye tool calls y respuestas JSON, y el modelo se evaluó en cadenas de invocación de habilidades en ruso (106 de 156 en el conjunto agéntico), por lo que encaja en orquestadores de agentes que requieran salida estructurada.
-- Servicio de inferencia de alta concurrencia en una sola GPU: con 2.149 tok/s a 16 flujos en una GPU de 48 GB (sm89) y caché KV en fp8, es viable para endpoints con múltiples usuarios simultáneos.
-- Despliegue con decodificación especulativa en producción: la configuración con MTP 3 y `VLLM_MARLIN_INPUT_DTYPE=fp8` está documentada y medida, lo que permite reducir latencia por token en tareas de generación larga.
-- Sustitución de la versión FP8 oficial cuando el presupuesto de VRAM es limitado: el repo de 21,5 GB permite servir el modelo en GPUs de 48 GB donde la FP8 oficial deja menos margen para caché KV y contexto.
-- Evaluación comparativa de técnicas de cuantización: los scripts de construcción y comparación están publicados en el proyecto Santify (carpeta `Docker/LLM/Qwen36-35B-A3B`), útiles para reproducir la receta AWQ+GPTQ frente a AutoRound.
+- Atencion al cliente en ruso: el modelo puede mantener conversaciones multi-turno con llamadas a herramientas para consultar pedidos o estados, y su calibracion incluye explicitamente textos rusos y respuestas JSON, lo que reduce el riesgo de formatos invalidos en produccion.
+- Procesamiento de documentos escaneados: al conservar la torre de vision y haberse calibrado con imagenes de documentos y prompt OCR, sirve para extraer campos estructurados de facturas o formularios en un pipeline image-text-to-text.
+- Agentes de automatizacion con function calling: las pruebas agenticas del autor (102 de 156 y 210 de 312 en datos nuevos) lo sitúan como opcion viable para cadenas de llamadas a herramientas en ruso, con la ventaja de que el borrador MTP acelera la generacion de secuencias largas de llamadas.
+- Asistente de codigo y matematicas en ingles: con 474 de 500 en GSM8K y 476 de 500 en ARC, es adecuado para tareas de resolucion de problemas y generacion de fragmentos de codigo en entornos donde el ruso no sea requisito.
+- Despliegue en una sola GPU de 48 GB: su tamano de repositorio (41,3 GB) y el soporte de vLLM con cache KV fp8 permiten servirlo en una A6000, L40S o similar, lo que lo hace apto para equipos con hardware limitado que necesiten un MoE con vision.
+- Backend de agentes con latencia ajustada: los 2.194 tokens/s con 16 flujos y los 445 tokens/s en un flujo permiten atender cargas concurrentes moderadas en una unica tarjeta, util para prototipos y entornos de investigacion.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye scripts de build y comparacion (catalogo Docker/LLM/Qwen36-35B-A3B del proyecto Santify), lo que lo convierte en referencia para estudiar AWQ+GPTQ frente a AutoRound o FP8.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en una GPU de 48 GB (sm89), vLLM 0.33, caché KV fp8, MTP 3 y entrada fp8 en capas int4:
+Resultados publicados por el autor en una GPU de 48 GB (sm89) con vLLM 0.33, cache KV fp8, MTP 3 y entrada fp8 en las capas int4:
 
-| Ensamblado | tok/s 1 flujo | tok/s 16 flujos | Perplejidad | ruMMLU | ARC | GSM8K | mgsm_ru | Tareas laborales | Agénticas | Agénticas, otro mundo |
+| Compilacion | Tok/s 1 flujo | Tok/s 16 flujos | Perplejidad | ruMMLU | ARC | GSM8K | mgsm_ru | Trabajo | Agentico | Agentico, otro mundo |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Esta (AWQ+GPTQ W4A8-FP8) | 441 | 2.149 | 6,208 | 1573/2000 | 482/500 | 474/500 | 229/250 | 37/39 | 106/156 | 207/312 |
+| Esta (AWQ+GPTQ W4A8-FP8) | 445 | 2.194 | 6,208 | 1581/2000 | 476/500 | 474/500 | 224/250 | 37/39 | 102/156 | 210/312 |
 | AutoRound W4A8-FP8 | 420 | 2.155 | 6,207 | 1581/2000 | 471/500 | 473/500 | 227/250 | 35/39 | 98/156 | 198/312 |
 | Qwen3.6-35B-A3B-FP8 oficial | 320 | 1.543 | 6,122 | 1592/2000 | 479/500 | 480/500 | 228/250 | 36/39 | 94/156 | 183/312 |
 | AWQ de terceros (asimétrica, entrada bf16) | 310 | 1.729 | 6,172 | 1596/2000 | 475/500 | 476/500 | 226/250 | 37/39 | 110/156 | 226/312 |
 
-Según el autor, frente a AutoRound W4A8-FP8 la diferencia es significativa en ARC (p = 0,019) y en coordenadas de documentos (56 frente a 49 de 72, p = 0,016), con un 5 % más de velocidad por mejor aceptación del borrador MTP. Frente a la FP8 oficial, la mejora en tareas agénticas de otro mundo es significativa (207 frente a 183, p < 0,001). La AWQ asimétrica de terceros supera a esta en tareas agénticas de otro mundo (226 frente a 207, p = 0,004), pero usa entrada bf16 y es un 30 % más lenta. No se han publicado resultados de benchmarks independientes en la información disponible.
+El autor aplica la prueba exacta de McNemar para comparaciones pareadas: frente a AutoRound W4A8-FP8 obtiene mejor precision en coordenadas de documentos (57 frente a 49 de 72, p = 0,021) y un 6 por ciento mas de velocidad; frente a la FP8 oficial mejora en tareas agenticas sobre datos nuevos (210 frente a 183, p < 0,001); frente a la AWQ asimetrica de terceros pierde en ese mismo conjunto (210 frente a 226, p = 0,029) pero es un 30 por ciento mas rapido. No se han publicado resultados de benchmarks independientes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 21,5 GB, por lo que la inferencia requiere al menos ~24 GB solo para pesos; con caché KV fp8 y contexto adicional, una GPU de 48 GB es el escenario medido por el autor.
-- GPU recomendadas: el autor valida en una GPU de 48 GB con arquitectura sm89 (por ejemplo, L40S o RTX 6000 Ada); A100 y H100 de 80 GB son compatibles por capacidad, aunque no se aportan mediciones específicas.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) con la configuración completa medida; requeriría reducir contexto o usar una cuantización más agresiva, no documentada en esta ficha.
-- Despliegue: vLLM 0.33 con `--trust-remote-code`, `VLLM_MARLIN_INPUT_DTYPE=fp8`, `--kv-cache-dtype fp8` y `--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`. El autor advierte que vLLM aplica `VLLM_MARLIN_INPUT_DTYPE` a todas las capas WNA16, incluidas la cabeza int8 y el MTP; su plugin Santify `ru_guard` mantiene la entrada bf16 en esas capas.
-- Throughput medido: 441 tok/s con un flujo y 2.149 tok/s con 16 flujos en la GPU de 48 GB sm89. No se publican cifras de latencia por petición.
+- VRAM estimada: el repositorio ocupa 41,3 GB, por lo que la inferencia requiere al menos 48 GB para pesos mas cache KV en fp8; con contexto largo o mayor concurrencia conviene una GPU de 80 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB, A6000 48 GB. El autor valida explicitamente una tarjeta de 48 GB con arquitectura sm89.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) en esta cuantizacion; seria necesario un formato GGUF con cuantizacion mas agresiva, no disponible en este repositorio.
+- Opciones de despliegue: vLLM 0.33 con `--trust-remote-code`, `VLLM_MARLIN_INPUT_DTYPE=fp8`, `--kv-cache-dtype fp8` y `--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`. El autor menciona un plugin Santify ru_guard que mantiene la entrada bf16 en la cabeza int8 y el borrador MTP, porque el vLLM estandar aplica fp8 a todas las capas WNA16. llama.cpp, Ollama y TGI no estan documentados para este repositorio.
+- Latencia y throughput: 445 tokens/s con un flujo y 2.194 tokens/s con 16 flujos en una GPU de 48 GB sm89, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Calidad (referencia) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta cuantización (AWQ+GPTQ W4A8-FP8) | 35B totales / ~3B activos | no disponible | ruMMLU 1573/2000, GSM8K 474/500, ARC 482/500 | Apache 2.0 | Hugging Face, 0 descargas |
-| AutoRound W4A8-FP8 (synaptex) | 35B totales / ~3B activos | no disponible | ruMMLU 1581/2000, GSM8K 473/500, ARC 471/500 | Apache 2.0 (heredada del base) | Hugging Face |
-| Qwen3.6-35B-A3B-FP8 oficial | 35B totales / ~3B activos | no disponible | ruMMLU 1592/2000, GSM8K 480/500, ARC 479/500 | Apache 2.0 | Hugging Face |
-| AWQ de terceros (asimétrica, entrada bf16) | 35B totales / ~3B activos | no disponible | ruMMLU 1596/2000, GSM8K 476/500, ARC 475/500 | Apache 2.0 (heredada del base) | Hugging Face |
+| Qwen3.6-35B-A3B-AWQ-GPTQ-W4A8-FP8 (este) | 35B totales / 3B activos (declarado) | No disponible | W4A8-FP8 | Apache 2.0 | Hugging Face, 51 descargas |
+| Qwen3.6-35B-A3B-FP8 oficial | 35B totales / 3B activos | No disponible | FP8 | Apache 2.0 | Hugging Face |
+| Qwen3.6-35B-A3B-AutoRound-W4A8-FP8 | 35B totales / 3B activos | No disponible | W4A8-FP8 | Apache 2.0 | Hugging Face |
+| AWQ de terceros (asimétrica, entrada bf16) | 35B totales / 3B activos | No disponible | AWQ int4 asimetrica | No disponible | Hugging Face |
+
+La comparativa se limita a variantes de cuantizacion del mismo modelo base, ya que no se dispone de datos de otros MoE comparables en la informacion proporcionada. En rendimiento, la version FP8 oficial es ligeramente superior en ruMMLU (1592 frente a 1581), ARC (479 frente a 476) y GSM8K (480 frente a 474), mientras que esta cuantizacion compensa con mayor velocidad y mejor comportamiento en tareas agenticas sobre datos nuevos.
 
 ## Limitaciones y advertencias
 
-- La model card está redactada en ruso y el modelo declara únicamente ruso e inglés; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Los benchmarks son autoinformados por el autor con su propio conjunto de evaluación; no hay validación independiente ni resultados de terceros.
-- La perplejidad de esta cuantización (6,208) es ligeramente superior a la de la FP8 oficial (6,122), lo que indica una pérdida medible de fidelidad respecto al modelo sin cuantizar.
-- El despliegue recomendado depende de un plugin externo (Santify `ru_guard`) para evitar que `VLLM_MARLIN_INPUT_DTYPE` se aplique a capas int8; sin él, el comportamiento de la cabeza y el MTP puede degradarse.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni reportes de la comunidad.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; deben asumirse los del modelo base Qwen3.6-35B-A3B.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base y de las herramientas de cuantización (llm-compressor, kernels Marlin) antes de un uso comercial.
-- El contexto máximo no se especifica en la información disponible, lo que impide dimensionar la caché KV para cargas de contexto largo.
+- Idiomas: los metadatos solo declaran ruso e ingles; el rendimiento en castellano u otros idiomas no esta evaluado y probablemente sea inferior.
+- Precision: la cuantizacion int4 introduce perdida medible; la perplejidad sube de 6,122 (FP8 oficial) a 6,208 y se pierden entre 6 y 11 puntos en ARC y GSM8K respecto a la version FP8.
+- Alucinacion: no se documentan evaluaciones de factualidad ni de tasas de alucinacion; al ser un modelo de 3B parametros activos, el riesgo en dominios especializados es relevante.
+- Dependencia de vLLM: el repositorio esta pensado para vLLM 0.33 con kernel Marlin W4A8-FP8 y requiere `--trust-remote-code`; no hay soporte documentado para llama.cpp, Ollama ni TGI.
+- Plugin necesario para precision optima: sin el plugin Santify ru_guard, el vLLM estandar aplica entrada fp8 a la cabeza int8 y al borrador MTP, lo que puede degradar la calidad.
+- Licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen/Qwen3.6-35B-A3B, que conviene revisar por separado.
+- Madurez: 51 descargas y 0 likes en el momento de la consulta; es una publicacion reciente (25-26 de noviembre de 2026) sin validacion independiente.
+- Inconsistencia de parametros: safetensors reporta 19.143.149.424 parametros mientras la model card declara 35.000 millones; la discrepancia puede deberse al empaquetado de expertos y conviene verificarla antes de dimensionar infraestructura.
+- Contexto: la longitud de contexto no se especifica en la informacion disponible, lo que impide planificar cargas con ventanas largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/synaptex/Qwen3.6-35B-A3B-AWQ-GPTQ-W4A8-FP8
+- Repositorio Hugging Face: https://huggingface.co/synaptex/Qwen3.6-35B-A3B-AWQ-GPTQ-W4A8-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Cuantización AutoRound comparable: https://huggingface.co/synaptex/Qwen3.6-35B-A3B-AutoRound-W4A8-FP8
-- Proyecto Santify (scripts de construcción y comparación, carpeta `Docker/LLM/Qwen36-35B-A3B`): no disponible como URL en la información proporcionada
+- Variante AutoRound W4A8-FP8 del mismo autor: https://huggingface.co/synaptex/Qwen3.6-35B-A3B-AutoRound-W4A8-FP8
+- Proyecto Santify (scripts de build y comparacion, catalogo Docker/LLM/Qwen36-35B-A3B): no disponible como URL en la informacion proporcionada
 - Paper, blog o demo adicionales: no disponible

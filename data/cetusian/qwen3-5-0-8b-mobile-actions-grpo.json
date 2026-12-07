@@ -51,6 +51,13 @@
   "removal_pattern": null,
   "renamed_to": "cetusian/mantix-0.8b",
   "renamed_at": "2026-12-05T07:00:26.360Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "function calling",
+      "dataset": "google/mobile-actions eval (961 requests)",
+      "metric": "exact match",
+      "value": 85.3
+    }
+  ],
   "sources": []
 }

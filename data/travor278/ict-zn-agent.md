@@ -2,99 +2,111 @@
 
 ## Resumen
 
-El modelo `Travor278/ict-zn-agent` no es un modelo de lenguaje, sino un conjunto de pesos de visión por computador para la detección de cortocircuitos en placas de zinc durante el proceso de electrólisis (electrowinning). Lo publica el usuario Travor278 y está construido sobre YOLO11 de Ultralytics, concretamente sobre el backbone YOLO11s con entrada de 1280 píxeles. El problema que aborda es la inspección automática de cubas electrolíticas a partir de imágenes térmicas en falso color, clasificando cada placa en tres niveles de severidad: leve (`slight`), media (`middle`) y grave (`serious`).
+`Travor278/ict-zn-agent` es un paquete de pesos para la deteccion de cortocircuitos en placas de electrolisis de zinc a partir de imagenes termicas infrarrojas en falso color. Lo publica el usuario Travor278 y esta vinculado a un trabajo academico (se compara con la tesis de grado de Zhou Canzong). No es un modelo de lenguaje: es un conjunto de detectores de objetos y modelos auxiliares de un sistema de inspeccion ("agente") que localiza placas en cortocircuito y las clasifica en tres niveles de gravedad (leve, medio y grave).
 
-El repositorio no contiene solo el detector, sino un pequeño sistema de decisión en cascada: un detector principal, un detector aumentado con imágenes sintéticas de interferencia (módulo ElecAug), un libro de evidencias (`ledger.pkl`), un regrador térmico (`grader.pkl`) y un modelo de predicción de empeoramiento (`forecast.pkl`). Este conjunto se presenta como un "agente de inspección" que combina detección, evidencia y umbrales calibrados para reducir falsos positivos y mejorar la detección de placas graves.
+El nucleo es un detector YOLO11s entrenado con la libreria Ultralytics sobre 1193 fotogramas anotados de 16 cubas de una planta de zinc (mayo de 2023, un fotograma cada 30 minutos). Sobre el detector se apoyan un libro de evidencias con calibracion de probabilidad, un regrador termico y un modelo de prediccion de agravamiento. El paquete incluye ademas detectores de comparacion (Faster R-CNN, DETR, RT-DETR-L, YOLO11m) y variantes con particion aleatoria frente a particion por fechas.
 
-Es relevante ahora porque demuestra un patrón práctico de integración de un detector YOLO en un pipeline industrial con lógica de decisión posterior, y porque publica métricas honestas separando detección pura de sistema completo. El tamaño del repositorio es de 0,2 GB y la licencia es AGPL-3.0, lo que condiciona su uso comercial.
+Su relevancia es metodologica: documenta con detalle como la particion aleatoria por fotogramas adyacentes infla las metricas (mAP@0.5:0.95 pasa de 77,1 a 23,3 al cambiar a particion por fechas en YOLO11s), y publica resultados de test limpios. La licencia es AGPL-3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11s (Ultralytics), detector de objetos de una etapa; el sistema incluye además modelos auxiliares de scikit-learn en pickles |
-| Parametros totales | no disponible (YOLO11s, orden de magnitud de millones, no especificado por el autor) |
+| Arquitectura | YOLO11s (detector principal); incluye YOLO11m, RT-DETR-L, Faster R-CNN R50-FPN y DETR R50 como comparativas |
+| Parametros totales | no disponible (no se indica el recuento de parametros) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión); entrada de imagen a 1280 px |
-| Tipos de cuantizacion | no disponible (pesos `.pt` de PyTorch; no se documentan versiones ONNX, TensorRT ni GGUF) |
-| Idiomas soportados | no aplica (visión); etiquetas en inglés (`slight`, `middle`, `serious`) |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | `.pt` (PyTorch/Ultralytics) y `.pkl` (pickle de Python con objetos de scikit-learn y clases del proyecto) |
+| Longitud de contexto | no aplica (deteccion de objetos; entrada de imagen a 1280 px) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | AGPL-3.0 (YOLO11 y RT-DETR-L); los pesos Faster R-CNN y DETR conservan BSD-3-Clause y Apache-2.0 respectivamente |
+| Formato de pesos | `.pt` (PyTorch/Ultralytics), `.pkl` (pickle de scikit-learn y clases del proyecto), `.npy`, `.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es YOLO11s de Ultralytics, un detector de objetos de una etapa con entrada de 1280 píxeles, afinado desde pesos preentrenados. Se publican varias variantes: el detector principal de tres clases, un detector de una sola clase (`short`), un detector YOLO11m de tres clases, un detector entrenado con aumento de datos sintéticos de interferencia (ElecAug, 1316 imágenes) y cuatro pliegues de validación cruzada por días de entrenamiento. Sobre estas salidas se ajustan modelos auxiliares: un libro de evidencias con umbrales de parada por etapa, un regrador térmico y un modelo de predicción de empeoramiento.
+El detector principal es un YOLO11s de Ultralytics afinado para tres clases (`slight`, `middle`, `serious`) con entrada de 1280 px. Se entrenaron dos variantes: una base y otra aumentada con 1316 imagenes sinteticas de interferencia generadas por un modulo propio llamado ElecAug; la confianza de esta segunda actua como "segundo experto" en el libro de evidencias. La particion es por fechas: entrenamiento del 1 al 16 de mayo, validacion del 17 al 19 y test del 20 al 31 (419 fotogramas). Todos los umbrales y modelos se seleccionaron solo con los primeros 19 dias.
 
-Los datos de entrenamiento provienen de un único horno de zinc: 16 cubas de mayo de 2023, con una imagen térmica en falso color cada 30 minutos y 1193 fotogramas etiquetados en leve, media y grave. La partición es temporal por fechas (1–16 de mayo para entrenamiento, 17–19 para validación, 20–31 para test), lo que evita la fuga de información entre fotogramas adyacentes. El autor advierte explícitamente de que una partición aleatoria (7:1,5:1,5) infla las métricas porque fotogramas separados solo 30 minutos caen en train y test; esa variante se publica como control. No se documenta uso de RLHF, DPO ni técnicas de alineación, al no ser un modelo generativo. La innovación destacable es el componente de aumento sintético de interferencias y la calibración de la confianza del detector como "segunda opinión" dentro del libro de evidencias.
+El sistema completo anade tres componentes no neuronales o auxiliares: un libro de evidencias con cascada por etapas y calibracion de visualizacion (`ledger.pkl`), un regrador termico que reasigna la gravedad segun la evidencia de la imagen termica (`grader.pkl`) y un modelo de prediccion de agravamiento (`forecast.pkl`). Tambien se incluyen una tabla de busqueda color falso a indice de calor (`palette_lut.npy`) y el paso de placa por cuba (`pitch.json`). Para el caso del cobre (solo demostracion, sin modelo entrenado) se aportan reglas y plantillas geometricas.
 
 ## Capacidades
 
-- Detección de placas de zinc en imágenes térmicas en falso color, con cajas delimitadoras y clase de severidad (leve, media, grave).
-- Detección de una sola clase de cortocircuito (`short`) mediante el modelo de control `y11s_1cls`.
-- Clasificación de severidad en tres niveles y regrado térmico posterior a partir de la evidencia de la imagen.
-- Predicción de empeoramiento: ordenación de placas con probabilidad de pasar a grave en el siguiente intervalo.
-- Combinación de dos detectores (principal y aumentado) como expertos en un libro de evidencias con umbrales de parada por etapa.
-- Extracción de un índice de calor relativo mediante la tabla `palette_lut.npy`, que mapea falso color a intensidad térmica (sin escala absoluta, al no haber barra de color).
-- Corrección de perspectiva de las cubas mediante `pitch.json`, que da la separación entre placas tras el enderezado.
-- No soporta tool calling, agentes conversacionales, razonamiento multi-paso en lenguaje natural ni capacidades multilingües: es un sistema de visión y decisión, no un LLM.
+- Deteccion de placas en cortocircuito sobre imagenes termicas infrarrojas en falso color, con tres niveles de gravedad.
+- Modo de clase unica (`short`) para localizar cortocircuitos sin clasificar gravedad.
+- Reclasificacion termica de la gravedad mediante el regrador.
+- Prediccion de agravamiento a corto plazo con probabilidad de visualizacion.
+- Cascada de evidencias con umbrales de parada por etapa y calibracion de confianza.
+- Comparativas reproducibles con Faster R-CNN, DETR y RT-DETR-L bajo el mismo protocolo.
+- Reglas de demostracion para electrolisis de cobre (sin modelo entrenado, solo parametros).
+- No soporta tool calling, agentes linguisticos ni capacidades multilingues: es un sistema de vision por computador.
 
 ## Casos de uso
 
-- Inspección automática de cubas electrolíticas: el detector principal procesa una imagen térmica cada 30 minutos y devuelve cajas y severidad por placa, sustituyendo la revisión visual manual de 16 cubas.
-- Priorización de mantenimiento: el modelo `forecast.pkl` ordena las placas con mayor probabilidad de pasar a grave, de modo que el operario revisa primero las tres primeras de cada fotograma (cobertura del 69 % frente al 22 % aleatorio en test).
-- Reducción de falsos positivos en producción: el libro de evidencias combina el detector principal y el aumentado con umbrales calibrados, bajando de 1227 a 949 falsos positivos por fotograma en el conjunto de test.
-- Detección temprana de cortocircuitos: el modelo de una clase (`short`) alcanza un mAP50 de 0,85 en test, adecuado para alertar de la presencia de cortocircuito aunque no se requiera graduar la severidad.
-- Monitorización de deriva térmica: la tabla `palette_lut.npy` permite convertir la imagen en falso color a un índice de calor relativo y seguir su evolución por placa a lo largo del turno.
-- Integración en un sistema de alertas de planta: los `.pkl` y los pesos `.pt` pueden cargarse desde un servicio de inferencia que consulte la cámara cada 30 minutos y emita alertas solo cuando el libro de evidencias supere sus umbrales.
-- Reentrenamiento con nuevas cámaras o paletas: al estar los pesos en formato Ultralytics, se pueden afinar con imágenes de otra instalación, siempre que se respete la licencia AGPL-3.0.
+- Inspeccion automatica de cubas de zinc: procesar fotogramas termicos cada 30 minutos y generar alertas de placas en cortocircuito con nivel de gravedad, sustituyendo la revision manual de 16 cubas.
+- Priorizacion de mantenimiento: usar el modelo de prediccion de agravamiento para ordenar las placas candidatas a intervencion; en el test, la cobertura de las 3 primeras placas por fotograma sube del 22 % (azar) al 69 %.
+- Triaje en planta con deteccion de clase unica: cuando solo interesa localizar el cortocircuito sin graduarlo, la variante `y11s_1cls` alcanza mAP50 de 0,85 en test.
+- Auditoria de calidad de anotaciones: comparar el detector base con el aumentado (ElecAug) para detectar fotogramas donde la evidencia termica contradice la etiqueta.
+- Investigacion sobre fugas de datos: reutilizar las particiones por fecha y aleatoria incluidas para cuantificar el sesgo de metricas por fotogramas adyacentes.
+- Prototipado en electrolisis de cobre: aplicar la cadena de reglas y plantillas geometricas sobre las 1282 imagenes de demostracion para explorar deteccion sin entrenamiento.
+- Integracion en un pipeline de inspeccion: cargar los `.pt` con Ultralytics y los `.pkl` con el codigo del proyecto para construir un servicio de alertas por cuba.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en los días de test (20–31 de mayo, 419 fotogramas):
+Resultados en los dias de test (20-31 de mayo, 419 fotogramas):
 
-| Metrica | Deteccion pura | Sistema con agente |
+| Metrica | Deteccion sola | Sistema con agente |
 |---|---|---|
-| Falsos positivos por placa | 1227 | 949 |
-| Recuperacion (recall) de placas | 0,823 | 0,820 |
+| Falsos positivos de placa | 1227 | 949 |
+| Recuperacion de placas | 0,823 | 0,820 |
 | Recuperacion de placas graves | 0,4 % | 33,5 % |
-| Cobertura de las 3 primeras placas en alerta de empeoramiento | 22 % (azar) | 69 % |
+| Cobertura de las 3 primeras placas (prediccion de agravamiento) | 22 % (azar) | 69 % |
 
-Además, el detector principal obtiene un mAP50 de 0,48 en las tres clases en test, y el detector de una clase alcanza 0,85. El autor señala que localizar el cortocircuito es sencillo, pero graduar su severidad es la parte difícil. No se publican comparaciones con otros detectores genéricos (por ejemplo, Faster R-CNN o DETR) en la información disponible.
+Comparativa de detectores (mAP@0.5:0.95 / @0.75 / @0.5), protocolo de la tesis:
+
+| Modelo | Particion aleatoria | Particion por fechas |
+|---|---|---|
+| Faster R-CNN | 74,2 / 78,5 / 90,8 | 19,3 / 13,1 / 40,7 |
+| DETR | 48,8 / 51,9 / 80,9 | 8,2 / 4,0 / 21,3 |
+| RT-DETR-L | 75,9 / 80,3 / 89,4 | 21,6 / 16,4 / 44,1 |
+| YOLO11s | 77,1 / 83,4 / 92,5 | 23,3 / 18,2 / 47,6 |
+
+El detector principal obtiene mAP50 de 0,48 en las tres clases y 0,85 en clase unica (calculo de Ultralytics). El autor advierte que el 47,6 de la tabla y el 0,48 difieren por el metodo de interpolacion de AP, y que no son comparables con la tabla 5-5 de la tesis (otro conjunto de 1000 imagenes y correccion de distorsion previa).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; para un YOLO11s a 1280 px se espera un consumo moderado, pero el autor no lo especifica.
-- GPU recomendadas: no disponibles; por el tamaño del modelo, una GPU de consumo media-alta sería suficiente, pero no hay dato oficial.
-- ¿Cabe en GPU de consumo? Probablemente sí, al tratarse de un YOLO11s, pero no se confirma en la documentación.
-- Opciones de despliegue: la única vía documentada es Ultralytics (`from ultralytics import YOLO`). No se publican exportaciones a ONNX, TensorRT, OpenVINO ni formatos GGUF; los `.pkl` requieren el código del proyecto, que no está publicado.
+- VRAM estimada: no disponible de forma explicita; un YOLO11s a 1280 px es ligero y cabe con holgura en GPUs de consumo, pero el paquete no publica cifras.
+- GPU recomendadas: no disponibles; por tamano del modelo, una RTX 4090 o superior permite inferencia a 1280 px con margen. Para los modelos de comparacion (Faster R-CNN, DETR, RT-DETR-L) se requiere mas memoria.
+- GPU de consumo: el detector YOLO11s es apto para GPU de consumo; el resto de comparativas, no confirmado.
+- Despliegue: Ultralytics (carga directa de `.pt`); los `.pkl` requieren el codigo del proyecto, que no esta publicado. No se documentan opciones como vLLM, llama.cpp ni TGI (no aplican).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | mAP@0.5:0.95 (fechas) | Licencia |
 |---|---|---|---|---|---|
-| Travor278/ict-zn-agent (YOLO11s) | Detector de objetos sobre térmicas | no disponible | 1280 px | AGPL-3.0 | Pesos en HF |
-| YOLO11s (Ultralytics, genérico) | Detector de objetos | no disponible | configurable | AGPL-3.0 | Pesos y código públicos |
-| YOLO11m (variante incluida) | Detector de objetos | no disponible | 1280 px | AGPL-3.0 | Pesos en el mismo repo |
-| Detectores genéricos tipo Faster R-CNN / DETR | Detector de objetos | variable | variable | variable | Públicos |
+| YOLO11s (este paquete) | Detector de objetos | no disponible | no aplica | 23,3 | AGPL-3.0 |
+| RT-DETR-L | Detector transformer | no disponible | no aplica | 21,6 | AGPL-3.0 |
+| Faster R-CNN R50-FPN | Detector de dos etapas | no disponible | no aplica | 19,3 | BSD-3-Clause (pesos base) |
+| DETR R50 | Detector transformer | no disponible | no aplica | 8,2 | Apache-2.0 (pesos base) |
 
-La comparación útil es contra el YOLO11s genérico de Ultralytics, del que este modelo es un afinamiento vertical para un dominio muy concreto (térmicas de electrólisis de zinc). No se dispone de comparaciones numéricas con detectores alternativos en la información proporcionada.
+Las cuatro alternativas se entrenaron con el mismo protocolo y conjunto de datos, por lo que la comparacion es directa dentro de este dominio.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado con datos de una sola planta y un solo periodo (mayo de 2023); no hay garantía de generalización a otras cámaras, paletas de falso color u hornos.
-- La entrada debe ser la imagen en falso color de la misma cámara; el autor indica que cambiar de cámara o de paleta exige reentrenar.
-- El índice de calor es relativo, no absoluto, porque las imágenes no incluyen barra de color.
-- La graduación de severidad es el punto débil: mAP50 de 0,48 en tres clases y recuperación de placas graves del 33,5 % incluso con el sistema completo.
-- El sistema completo reduce falsos positivos (de 1227 a 949) pero no los elimina; en producción habrá todavía muchas alertas espurias.
-- Los `.pkl` contienen objetos pickle de scikit-learn y clases definidas en el proyecto, cuyo código no se ha publicado; solo deben cargarse desde fuentes de confianza.
-- Licencia AGPL-3.0: cualquier uso en red o distribución del modelo modificado obliga a liberar el código bajo la misma licencia, lo que puede ser incompatible con productos comerciales cerrados.
-- No se documentan sesgos demográficos (no aplica), pero sí un posible sesgo de dominio por la partición temporal y la escasez de datos (1193 fotogramas etiquetados).
-- No hay información sobre latencia, cuantización ni exportación a formatos de producción, lo que dificulta una integración industrial directa sin trabajo adicional.
+- El conjunto de datos no es publico; solo se distribuyen pesos y parametros, lo que impide reproducir el entrenamiento.
+- El codigo del proyecto no esta publicado: los `.pkl` contienen clases propias y objetos de scikit-learn, y solo deben cargarse desde fuentes de confianza por el riesgo de ejecucion arbitraria de pickle.
+- El modelo depende del paleta de color falso de una camara concreta; cambiar de camara o de paleta exige reentrenar.
+- El indice de calor es una magnitud relativa, no una temperatura absoluta.
+- La recuperacion de placas graves es baja (33,5 % con el sistema completo, 0,4 % sin el), por lo que no debe usarse como unico criterio de seguridad.
+- El caso del cobre es solo una demostracion con reglas ajustadas sobre 100 segmentos anotados manualmente y sin validacion de campo; sus resultados estan sesgados al alza y solo pueden calificarse como "sospecha de cortocircuito".
+- La particion aleatoria produce metricas infladas por fuga entre fotogramas adyacentes; cualquier evaluacion debe hacerse por fechas.
+- La licencia AGPL-3.0 impone obligaciones de copyleft para uso en red; los pesos derivados de Faster R-CNN y DETR mantienen ademas sus licencias originales.
+- No se documentan sesgos demograficos ni linguisticos (no aplica), pero si un posible sesgo de dominio: el modelo solo se ha evaluado en una planta y un periodo concretos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Travor278/ict-zn-agent
-- Ultralytics YOLO11 (framework base): https://github.com/ultralytics/ultralytics
-- Documentación de Ultralytics: https://docs.ultralytics.com/
-- No se han encontrado en la información proporcionada papers, blogs, demos ni repositorios adicionales del autor.
+- Ultralytics (libreria y pesos base YOLO11): https://github.com/ultralytics/ultralytics
+- RT-DETR (Ultralytics): https://docs.ultralytics.com/models/rtdetr/
+- Faster R-CNN (torchvision): https://pytorch.org/vision/stable/models/faster_rcnn.html
+- DETR (facebook/detr-resnet-50): https://huggingface.co/facebook/detr-resnet-50
+- Tesis de referencia (Zhou Canzong): no disponible como enlace
+- Codigo del proyecto: no disponible

@@ -2,80 +2,87 @@
 
 ## Resumen
 
-El repositorio `Sid2623/Indian_STT_int8_onnx_models`, publicado por el usuario Sid2623 en Hugging Face, es una coleccion de artefactos de reconocimiento automatico del habla (STT, speech-to-text) distribuidos en formato ONNX y aparentemente cuantizados a int8, segun se deduce de la propia denominacion del repositorio. El nombre sugiere que los modelos estan orientados a lenguas de la India, aunque la model card no confirma el listado concreto de idiomas. La licencia declarada es Apache 2.0, lo que permite uso comercial sin restricciones adicionales mas alla de las habituales de atribucion.
+`Sid2623/Indian_STT_int8_onnx_models` es un conjunto de pesos de un modelo de reconocimiento automático del habla (STT, *speech-to-text*) para lenguas de la India, publicado por el usuario Sid2623 en Hugging Face bajo licencia Apache 2.0. El repositorio no es un modelo entrenado desde cero ni una arquitectura nueva: se trata de una conversión a formatos ONNX y GGUF con cuantización INT8 de un modelo previo, presumiblemente orientado a la transcripción de audio en hindi y otras lenguas indias. El número de parámetros declarado en los metadatos de safetensors es de 1.229.910.528 (aproximadamente 1,23 mil millones), lo que sitúa al modelo en la gama media de los sistemas ASR modernos.
 
-La relevancia de este tipo de publicacion radica en el formato: los pesos en ONNX con cuantizacion int8 estan pensados para inferencia en CPU y en hardware de borde, sin necesidad de GPUs dedicadas ni de frameworks de aprendizaje profundo completos en tiempo de ejecucion. Esto encaja con escenarios de transcripcion de voz en dispositivo, servicios de bajo coste o despliegues con requisitos estrictos de latencia y memoria.
+La relevancia del repositorio es fundamentalmente práctica: los formatos ONNX e INT8 permiten ejecutar el modelo en CPU y en hardware modesto, sin depender de GPUs de gran capacidad, algo crítico para el despliegue de ASR en dispositivos y en entornos con recursos limitados. El tamaño del repositorio (6,9 GB) sugiere que incluye varias variantes de cuantización de los mismos pesos, no un único artefacto.
 
-Ahora bien, la informacion disponible es minima. La model card unicamente contiene el bloque de metadatos con la licencia, sin descripcion tecnica, sin detalles de arquitectura, sin datos de entrenamiento y sin resultados de evaluacion. El repositorio ocupa 4,5 GB, tiene cero descargas y cero likes en el momento de la consulta, y no declara pipeline ni idiomas en los metadatos de Hugging Face. Por tanto, la mayor parte de las especificaciones que siguen deben considerarse no disponibles.
+La información pública disponible es muy escasa: la model card está prácticamente vacía (solo contiene la etiqueta de licencia), no se declaran idiomas soportados, no hay pipeline asignado y no se han publicado resultados de benchmarks. Por tanto, esta ficha se limita a documentar lo que los metadatos permiten afirmar con certeza y marca explícitamente como "no disponible" todo lo demás.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (los artefactos se distribuyen en formato ONNX) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica / no confirmado (no hay evidencia de que sea un modelo MoE) |
-| Longitud de contexto | no disponible (modelo orientado a reconocimiento de voz, no a texto generativo) |
-| Tipos de cuantizacion | int8 (segun la denominacion del repositorio; no confirmado en la model card) |
-| Idiomas soportados | no disponible en la model card; el nombre del repositorio apunta a lenguas de la India |
+| Arquitectura | no disponible (modelo de reconocimiento automático del habla, STT) |
+| Parámetros totales | 1.229.910.528 (~1,23 mil millones) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (en ASR, la ventana de audio efectiva no se declara) |
+| Tipos de cuantización | INT8 (indicado en el nombre del repositorio); también se ofrecen pesos en formato GGUF |
+| Idiomas soportados | no disponible (el nombre sugiere lenguas de la India, sin listado oficial) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (segun tags y denominacion del repositorio) |
-| Tamano del repositorio | 4,5 GB |
-| Fecha de publicacion | 24 de septiembre de 2026 (ultima actualizacion: 24 de septiembre de 2026) |
+| Formato de pesos | ONNX (INT8) y GGUF; el repositorio incluye además metadatos de safetensors |
+| Tamaño del repositorio | 6,9 GB |
+| Pipeline declarado | no disponible |
+| Descargas | 55 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna de los modelos. La model card no incluye descripcion tecnica, diagrama, referencia a un paper ni mencion al tipo de red empleada (por ejemplo, Conformer, wav2vec 2.0, Whisper o similar). Tampoco se documenta si se trata de un unico modelo o de varios artefactos agrupados bajo un mismo repositorio, aunque el propio identificador usa el plural "models" y el tamano total de 4,5 GB resulta compatible con un conjunto de varios ficheros.
+No se ha publicado información sobre la arquitectura interna del modelo. El nombre del repositorio y los formatos de exportación (ONNX y GGUF) indican que se trata de un modelo de ASR convertido para inferencia optimizada, pero no se especifica si la arquitectura subyacente es un transformer encoder-decoder tipo Whisper, un modelo CTC tipo wav2vec 2.0 o una arquitectura híbrida. Tampoco se detallan los datos de entrenamiento: no hay información sobre horas de audio, composición del corpus, idiomas incluidos ni si se aplicaron técnicas de ajuste fino supervisado o decodificación con modelo de lenguaje externo.
 
-Del mismo modo, se desconoce por completo la composicion del dataset de entrenamiento, el numero de horas de audio utilizadas, si hubo etapas de ajuste fino supervisado, destilacion o cuantizacion post-entrenamiento (PTQ) frente a cuantizacion consciente del entrenamiento (QAT). La unica innovacion tecnica verificable a partir de los metadatos es el propio pipeline de conversion a ONNX con precision int8, que habitualmente persigue reducir el uso de memoria y acelerar la inferencia en CPU mediante operadores optimizados de ONNX Runtime.
+La innovación técnica documentable es la propia conversión: la exportación a ONNX con cuantización INT8 y a GGUF permite ejecutar el modelo con `onnxruntime` y `llama.cpp` respectivamente, reduciendo los requisitos de memoria y habilitando inferencia en CPU. No obstante, al no publicarse la model card original ni el proceso de conversión, no es posible verificar la fidelidad de la cuantización ni la degradación de precisión respecto al modelo en punto flotante.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla: la finalidad declarada por el nombre del repositorio es la transcripcion de audio a texto, previsiblemente para lenguas de la India.
-- Ejecucion en formato ONNX: los modelos pueden cargarse con ONNX Runtime, lo que habilita despliegue multiplataforma (Windows, Linux, macOS, Android, iOS) sin depender del ecosistema PyTorch en produccion.
-- Inferencia en precision int8: orientada a reducir huella de memoria y a aprovechar aceleraciones de CPU (VNNI, AVX-512) o de aceleradores de borde.
-- Capacidades adicionales (generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes, modo thinking, audio generativo): no disponibles. No hay ninguna evidencia en la informacion proporcionada de que el modelo soporte estas funciones.
-- Cobertura multilingue concreta: no disponible. No se especifica la lista de lenguas ni el rendimiento por idioma.
+- Transcripción de audio a texto (ASR) para lenguas de la India, según se deduce del nombre del repositorio; el listado exacto de idiomas no está disponible.
+- Inferencia en CPU mediante ONNX Runtime con pesos INT8, lo que facilita el despliegue en servidores sin GPU.
+- Inferencia mediante llama.cpp u otros motores compatibles con GGUF, si bien la idoneidad de estos motores para modelos ASR depende de la arquitectura subyacente y no está confirmada.
+- No se documenta soporte de *tool calling*, razonamiento multi-paso, visión, audio generativo ni modo de pensamiento.
+- No se documentan capacidades multilingües más allá de la referencia genérica a lenguas indias.
 
 ## Casos de uso
 
-- Transcripcion de voz en servidores sin GPU: los modelos en ONNX int8 pueden ejecutarse sobre CPU con ONNX Runtime, lo que permite montar servicios de transcripcion en infraestructura generalista abaratando costes frente a despliegues con aceleradores.
-- Subtitulado de contenido audiovisual en lenguas de la India: integrado en una cadena de procesamiento de audio, el modelo permitiria generar subtitulos automaticos para videos, podcasts o retransmisiones dirigidas a audiencias de ese mercado.
-- Asistentes de voz en dispositivos de borde: por su formato y cuantizacion, encaja en dispositivos con memoria limitada, como televisiones inteligentes, altavoces o terminales moviles, para reconocimiento de comandos y dictado.
-- Atencion al cliente mediante voz: transcripcion de llamadas en tiempo real o diferido para su analisis posterior, indexacion y busqueda en sistemas de CRM, siempre que se valide antes la calidad por idioma.
-- Accesibilidad y documentacion clinica o legal: dictado de informes y notas por parte de profesionales, con la transcripcion almacenada como texto para su revision y firma.
-- Analitica de audio a gran escala: procesamiento por lotes de archivos de audio historicos para construir corpus textuales, buscadores o sistemas de mineria de datos, aprovechando la eficiencia de int8 en CPU.
-- Sistemas de subtitulado en directo de baja latencia: en combinacion con un servidor de streaming, si la latencia del modelo resulta aceptable, aunque este dato no se ha publicado.
+- Transcripción de reuniones y notas de voz en lenguas indias: el modelo puede convertir audio grabado en texto para actas automáticas, aprovechando la cuantización INT8 para ejecutarse en servidores de CPU sin GPU dedicada.
+- Subtitulado automático de vídeo: integrado en un pipeline de procesamiento por lotes con ONNX Runtime, permite generar subtítulos para contenido en hindi u otras lenguas indias antes de una revisión humana.
+- Atención al cliente por voz: como primer eslabón de un sistema de voz a texto, transcribe las llamadas para su análisis posterior o para alimentar un chatbot; la licencia Apache 2.0 facilita su integración comercial.
+- Archivado y búsqueda de audio: transcripción masiva de archivos de audio históricos para indexarlos y permitir búsqueda por texto en bibliotecas de medios.
+- Accesibilidad: generación de transcripciones en directo para personas con discapacidad auditiva en entornos con hardware limitado, gracias a la inferencia en CPU.
+- Investigación en ASR para lenguas de la India: el modelo sirve como línea base cuantizada para comparar técnicas de decodificación o para experimentar con ajuste fino sobre dominios específicos.
+- Despliegue en dispositivos periféricos o *edge*: la variante INT8 y el formato ONNX permiten empaquetar el modelo en aplicaciones locales sin conexión, siempre que el hardware disponga de suficiente memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de tasa de error de palabra (WER), tasa de error de caracter (CER), latencia ni comparaciones con otros sistemas de reconocimiento de voz.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el numero de parametros de cada modelo, no es posible derivar una cifra fiable. El dato objetivo disponible es el tamano total del repositorio (4,5 GB), que incluye todos los artefactos y no equivale necesariamente al peso de un unico modelo en memoria.
-- GPU recomendadas: no disponibles. Al ser artefactos ONNX int8, el diseno apunta a ejecucion en CPU o en aceleradores de borde, pero no se documenta soporte ni rendimiento sobre GPUs concretas.
-- Compatibilidad con GPU de consumo: no confirmada. No hay informacion sobre ejecucion en tarjetas como RTX 4090, RTX 3060 u otras.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML, TensorRT, OpenVINO) es la via natural dado el formato de los pesos. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama o TGI, herramientas que ademas estan orientadas a modelos de lenguaje y no a reconocimiento de voz.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: con ~1,23 mil millones de parámetros, los pesos en FP32 ocuparían unos 4,9 GB; en INT8, alrededor de 1,2 GB. El repositorio de 6,9 GB sugiere que contiene varias variantes, por lo que el peso de cada artefacto individual debe verificarse antes del despliegue.
+- GPU recomendadas: no se especifican. Por tamaño, una GPU con 4-8 GB de VRAM (RTX 3060, RTX 4060, T4) sería suficiente para la variante INT8, aunque no hay confirmación del fabricante.
+- Compatibilidad con GPU de consumo: probable para la variante INT8 en GPUs con al menos 4 GB de VRAM; la ejecución en CPU es viable con 2-4 GB de RAM libre.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio), llama.cpp u otros motores GGUF para la variante GGUF. No se documenta compatibilidad con vLLM ni TGI, que no están orientados a modelos ASR.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica la arquitectura base, el tamano de parametros ni la lista de idiomas, por lo que no es posible establecer una comparacion rigurosa con alternativas de la misma categoria (por ejemplo, modelos STT multilingues de codigo abierto). Cualquier comparacion seria especulativa.
+| Modelo | Parámetros | Contexto | Licencia | Formatos | Notas |
+|---|---|---|---|---|---|
+| Sid2623/Indian_STT_int8_onnx_models | ~1,23 mil millones | no disponible | Apache 2.0 | ONNX INT8, GGUF | Sin model card ni benchmarks; idiomas no listados |
+| OpenAI Whisper (variante medium) | ~769 millones | 30 s de audio | MIT | PyTorch, ONNX, GGML | Referencia ASR multilingüe ampliamente evaluada; no específico de lenguas indias |
+| AI4Bharat IndicWav2Vec / IndicWhisper | ~300 millones a ~1,5 mil millones | variable | MIT / Apache 2.0 | PyTorch | Modelos públicos especializados en lenguas indias, con evaluaciones publicadas |
+
+La comparación es aproximada: no se dispone de datos de rendimiento del modelo de Sid2623 que permitan una comparación cuantitativa con Whisper o con los modelos de AI4Bharat. La ventaja diferencial del repositorio es la disponibilidad de pesos ONNX INT8 listos para inferencia en CPU; su desventaja es la ausencia total de documentación y evaluación.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, datos ni evaluacion, lo que impide auditar el modelo o anticipar su comportamiento en produccion.
-- Idiomas no confirmados: aunque el nombre del repositorio indica "Indian STT", no se especifica que lenguas cubre ni con que calidad. Es imprescindible validar con audio real antes de cualquier despliegue.
-- Riesgo de alucinacion y errores de transcripcion: inherente a cualquier sistema STT, especialmente en audio con ruido, acentos, cambios de hablante o vocabulario tecnico. No hay metricas publicadas que permitan acotar ese riesgo.
-- Posible perdida de precision por la cuantizacion: la conversion a int8 suele introducir una degradacion de la calidad respecto al modelo en punto flotante. No se indica si esa perdida se ha medido ni cual es su magnitud.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible evaluar sesgos de genero, dialecto, edad o procedencia geografica.
-- Trazabilidad limitada: el repositorio no tiene descargas ni interacciones registradas y carece de referencias externas, lo que dificulta contrastar su procedencia.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de copyright y la licencia. No se han declarado restricciones adicionales.
-- Fechas de publicacion inusuales: los metadatos indican 2026, un dato que conviene verificar directamente en el repositorio antes de citarlo.
+- La model card está vacía: no hay información sobre arquitectura, datos de entrenamiento, idiomas exactos ni proceso de conversión, lo que impide evaluar su calidad antes de usarlo.
+- No se han publicado métricas de error (WER/CER) ni comparaciones con modelos de referencia, por lo que no se puede afirmar que el modelo sea preciso.
+- La cuantización INT8 puede degradar la precisión de transcripción respecto al modelo original; no se documenta el impacto.
+- No se especifican los sesgos del modelo ni la composición demográfica o dialectal de los datos de entrenamiento.
+- Riesgo de alucinación y de transcripciones incorrectas, especialmente en audio con ruido, acentos no representados o idiomas no cubiertos.
+- La licencia Apache 2.0 permite uso comercial, pero al no conocerse la procedencia del modelo original convertido, conviene verificar que la licencia del modelo base sea compatible.
+- El repositorio tiene muy poca tracción (55 descargas, 0 likes) y no hay garantía de mantenimiento o soporte.
+- No se documenta la longitud máxima de audio procesable ni el comportamiento con audio de larga duración.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Sid2623/Indian_STT_int8_onnx_models
-
-No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo o demostraciones.
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código o demos.

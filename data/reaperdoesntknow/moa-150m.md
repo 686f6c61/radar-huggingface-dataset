@@ -2,84 +2,89 @@
 
 ## Resumen
 
-MoA-150M es un modelo de lenguaje causal compacto de aproximadamente 150 millones de parámetros desarrollado por el usuario independiente reaperdoesntknow (Convergent). Su principal particularidad es que sustituye la atención por producto escalar estándar por una atención nativa de métrica (L2, coseno o Mahalanobis diagonal) y añade BlackHoleRoPE, una variante aprendible de RoPE con rotaciones unitarias en Q/K y ganancia de energía acotada en V. El modelo se presenta como apto para entrenamiento e inferencia en CPU (FP32 sobre AVX2/AVX-512), lo que lo sitúa en una categoría poco habitual: investigación de sesgos geométricos en atención con requisitos de hardware mínimos.
+MoA-150M (publicado bajo el nombre MoA-Metric-LM-150M Convergent) es un modelo de lenguaje causal compacto de aproximadamente 150 millones de parámetros desarrollado por el usuario independiente reaperdoesntknow. Su propuesta diferencial no es el rendimiento bruto, sino la arquitectura: sustituye la atención de producto escalar estándar por una atención "métrica" basada en distancias (L2, coseno o Mahalanobis diagonal) y añade un esquema posicional propio denominado BlackHoleRoPE, junto con un bloque Mixture-of-Architectures que enruta cada token entre cuatro cabezas especializadas.
 
-La arquitectura incorpora un bloque MoA (Mixture-of-Architectures) con un router por token que mezcla cuatro cabezas: convolución local depthwise, atención multi-cabeza métrica, mezcla de canales (MLP) y atención multi-query métrica con K/V compartidos. El FFN combina SwiGLU, una SepConv1d y una ruta de bajo rango. Se entrenó con presupuestos de tokens modestos (cientos de miles) sobre datasets de contenido, CoT, matemáticas y escritura larga, con SFT adicional.
+El modelo está pensado para entrenar y ejecutar en hardware modesto, con especial énfasis en CPU (FP32 sobre AVX2/AVX-512), y se distribuye con licencia Apache-2.0. Está orientado a investigación sobre sesgos inductivos geométricos y atención basada en distancias, además de servir como asistente compacto para tareas de lectura, QA y razonamiento matemático de estilo paso a paso.
 
-Es relevante ahora por dos motivos: por un lado, explora una línea de investigación (atención basada en distancias frente a producto escalar) con un coste de cómputo muy bajo; por otro, su licencia Apache-2.0 y su compatibilidad con transformers lo hacen fácilmente reproducible en entornos sin GPU. No obstante, su escala y su volumen de entrenamiento lo limitan a tareas ligeras y a experimentación, no a producción de alta exigencia.
+Es relevante ahora porque explora una línea alternativa a la atención tradicional en un momento en que la eficiencia y la estabilidad del entrenamiento en modelos pequeños son áreas activas de experimentación. No obstante, conviene subrayar que se trata de un modelo de investigación con presupuestos de entrenamiento reducidos (cientos de miles de tokens), no de un modelo de producción a gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con bloques MoA (LocalConv, MetricMHAttention, ChannelMix, MetricMQA); FFN HyperFFN (SwiGLU + SepConv1d + ruta de bajo rango) |
+| Arquitectura | Transformer causal con atención métrica (L2/coseno/Mahalanobis diagonal), bloque Mixture-of-Architectures (LocalConv, MetricMHAttention, ChannelMix, MetricMQA) y BlackHoleRoPE |
 | Parametros totales | ~150 M (el conteo exacto depende del vocabulario; ver config.json) |
-| Parametros activos | no disponible (no es MoE; el router MoA mezcla cabezas, no expertos) |
+| Parametros activos | No es MoE denso; el router mezcla cuatro cabezas por token de forma suave (no se especifica conteo activo) |
 | Longitud de contexto | Entrenado principalmente a 512-1024 tokens; la configuración permite hasta 2048 |
-| Tipos de cuantizacion | no disponible (la model card solo menciona FP32 en entrenamiento e inferencia FP32/BF16/FP16) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No se documentan cuantizaciones publicadas; inferencia en FP32/BF16/FP16 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 2.5 GB, libreria transformers) |
+| Formato de pesos | safetensors vía transformers (repo de 2,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal de 12 a 24 capas (según variante) con atención nativa de métrica. Cada cabeza puntúa con L2 (`-||q-k||²/sqrt(d)`), coseno normalizado o Mahalanobis diagonal por cabeza, con logits escalados por un α aprendible y una máscara opcional de poda por radio. La ruta de valores incluye proyectores Up/Down con gating. La atención MetricMQA comparte una única proyección de K y V entre cabezas, lo que reduce memoria y aumenta throughput. BlackHoleRoPE aplica rotaciones de módulo unitario solo a Q/K (preservando normas) y una amplificación de energía acotada en V, con parámetros sintetizados a partir de una base de Fourier pequeña para mejorar la extrapolación de longitud y reducir el tamaño de caché. Un regularizador de desigualdad triangular penaliza violaciones sobre triplas aleatorias para evitar geometrías métricas degeneradas.
+La arquitectura sustituye la puntuación por producto escalar de la atención multi-cabeza por puntuaciones de distancia: L2 (-||q-k||² / sqrt(d)), coseno normalizado y escalado, o Mahalanobis diagonal con escala por dimensión y cabeza. Los logits se escalan con un alfa aprendible y se ofrece una máscara opcional de poda por radio para eficiencia. La ruta de valores incluye proyectores Up/Down con gating. Además, la variante MetricMQA comparte proyecciones de K y V (multi-query) manteniendo las queries multi-cabeza, lo que reduce memoria y mejora el throughput. El bloque MoA incorpora un TokenRouter que mezcla suavemente, token a token, cuatro cabezas: LocalConv (convolución depthwise local), MetricMHAttention, ChannelMix (MLP) y MetricMQA.
 
-El entrenamiento se realizó en CPU en FP32 con AdamW (β₁=0.9, β₂ entre 0.95 y 0.999), LR coseno o warmup lineal, y lotes de [2-4, 512-1024]. Los datasets incluyen WeMake/Intelligent-Content-Understanding (~256k tokens), QingyiSi/Alpaca-CoT (~128k tokens), HuggingFaceH4/MATH-500 (~256k tokens), zai-org/LongWriter-6k (~128k tokens) y SFT sobre prithivMLmods/Deepthink-Reasoning (~128.512 tokens, pérdida final 0.3200). El presupuesto total de tokens es de cientos de miles, muy por debajo de los estándares actuales, lo que condiciona fuertemente las capacidades resultantes. No se documenta RLHF ni DPO.
+El esquema posicional BlackHoleRoPE aplica rotación de módulo unitario solo a Q y K (preservando normas), mientras que V recibe una amplificación de energía acotada entre energy_min y energy_max, opcionalmente modulada por una señal de discrepancia. Los parámetros se sintetizan desde una base de Fourier pequeña, lo que reduce el tamaño de caché y favorece la extrapolación de longitud. Se añade un regularizador de desigualdad triangular (TI) que penaliza violaciones sobre tripletas aleatorias para evitar geometrías métricas degeneradas. El FFN es un HyperFFN que combina SwiGLU, SepConv1d y una ruta de bajo rango, mezclados por el router.
+
+El entrenamiento se realizó en CPU en FP32 con AdamW/Adam (beta1=0,9; beta2 entre 0,95 y 0,999), LR coseno o warmup lineal, y lotes de [2-4, 512-1024]. Los datos provienen de WeMake/Intelligent-Content-Understanding (~256k tokens), QingyiSi/Alpaca-CoT (~128k tokens), HuggingFaceH4/MATH-500 (~256k tokens), zai-org/LongWriter-6k (~128k tokens) y una fase SFT con prithivMLmods/Deepthink-Reasoning (~128.512 tokens, pérdida final 0,3200). El presupuesto total de tokens es de cientos de miles, muy por debajo de los estándares de modelos de escala comparable.
 
 ## Capacidades
 
-- Generación de texto causal en inglés con soporte de razonamiento paso a paso (estilo CoT) y matemáticas básicas de tipo escolar.
-- Resolución de problemas aritméticos y algebraicos sencillos, entrenado parcialmente sobre MATH-500.
-- Escritura de contenido y respuestas de comprensión lectora sobre documentos moderadamente largos (hasta 1024-2048 tokens).
-- Conversación multi-turno básica (pipeline `text-generation` y `conversational`).
-- Inferencia en CPU en FP32, BF16 o FP16, compatible con `transformers` y `pipeline`.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking explícito.
-- Capacidad multilingüe limitada al inglés; no hay evidencia de rendimiento en otros idiomas.
+- Generación de texto causal en inglés con decodificación por muestreo (top-p, temperatura) o greedy.
+- Razonamiento matemático de estilo paso a paso, orientado por el dataset MATH-500 y la fase SFT de razonamiento.
+- Lectura y QA sobre contexto moderado (512-1024 tokens de entrenamiento, hasta 2048 en configuración).
+- Escritura de contenido y redacción larga, apoyada en LongWriter-6k y DeepWriting-20K.
+- Conversación multi-turno básica (pipeline conversational declarado en los tags).
+- Compatibilidad con el ecosistema transformers (AutoModelForCausalLM, pipeline de text-generation) y endpoints compatibles.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking explícito.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Asistente compacto en dispositivos sin GPU: el modelo corre en CPU con AVX2/AVX-512 en FP32, lo que permite desplegarlo en portátiles o servidores de bajo coste para respuestas conversacionales breves.
-- Investigación sobre atención basada en distancias: sirve como banco de pruebas reproducible para comparar atención métrica (L2, coseno, Mahalanobis) frente a producto escalar en tareas controladas.
-- Experimentos con BlackHoleRoPE: su diseño extrapolable y su caché reducida permiten estudiar generalización de longitud y estabilidad numérica en contextos de 512-2048 tokens.
-- Tutor de matemáticas elementales: entrenado sobre MATH-500 y Deepthink-Reasoning, puede generar pasos intermedios para problemas aritméticos y algebraicos sencillos en entornos educativos de bajo riesgo.
-- Comprensión lectora y resumen de documentos cortos: con contexto de hasta 1024-2048 tokens, adecuado para resumir artículos o responder preguntas sobre textos acotados.
-- Generación de texto creativo breve: el dataset DeepWriting-20K y LongWriter-6k permiten producir párrafos y borradores de escritura en inglés.
-- Prototipado rápido de pipelines de `transformers`: al ser ligero y Apache-2.0, es útil para validar integraciones (tokenizadores, `pipeline`, `device_map`) antes de migrar a modelos mayores.
+- Investigación sobre atención basada en distancias: el modelo sirve como banco de pruebas reproducible en CPU para comparar atención métrica frente a producto escalar, gracias a sus cabezas L2, coseno y Mahalanobis conmutables y al regularizador TI.
+- Estudio de esquemas posicionales: BlackHoleRoPE permite experimentar con extrapolación de longitud y estabilidad numérica de Q/K en entornos de recursos limitados.
+- Asistente compacto en dispositivos sin GPU: al ejecutarse en FP32 sobre AVX2/AVX-512, puede desplegarse en servidores de CPU o portátiles para tareas de generación de texto de baja exigencia.
+- Prototipado rápido de pipelines de generación: su integración directa con transformers y pipeline permite validar flujos de inferencia antes de migrar a modelos mayores.
+- Razonamiento matemático elemental: con prompts de estilo "Reasoning:", puede resolver ecuaciones simples y problemas aritméticos de pocos pasos, útil como ejemplo didáctico.
+- Generación de texto y redacción breve: adecuado para borradores y resúmenes de documentos cortos dentro de su ventana de contexto.
+- Educación e investigación docente: sirve para ilustrar arquitecturas alternativas (MoA, atención métrica) en cursos y talleres sin requerir clústeres GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una pérdida final de SFT de 0.3200 sobre 128.512 tokens del dataset Deepthink-Reasoning, sin métricas estandarizadas (MMLU, HumanEval, GSM8K) ni comparaciones numéricas.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una pérdida final de SFT de 0,3200 sobre 128.512 tokens, sin métricas estandarizadas (MMLU, HumanEval, GSM8K u otras).
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~0,6 GB en FP32 para 150 M de parámetros; ~0,3 GB en FP16/BF16. El repo ocupa 2,5 GB por incluir pesos y posibles checkpoints adicionales.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobredimensionada; el modelo está pensado para CPU.
-- Cabe en cualquier GPU consumer e incluso en iGPU con suficiente memoria compartida; también en CPU con AVX2/AVX-512.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `pipeline`; no se documenta soporte explícito de vLLM, llama.cpp, Ollama o TGI, y la atención métrica personalizada probablemente requiera código propio.
-- Latencia y throughput: no disponibles. La model card indica entrenamiento en CPU con lotes [2-4, 512-1024] y FP32, lo que sugiere velocidades de decodificación del orden de decenas de tokens por segundo en CPU moderna, pero no se aportan cifras.
+- VRAM estimada para inferencia: ~0,6 GB en FP32 para 150 M de parámetros; ~0,3 GB en BF16/FP16 (sin contar caché KV ni overhead del runtime).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; el modelo está diseñado prioritariamente para CPU.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna (GTX 1050 Ti en adelante, RTX 3060, RTX 4090, etc.), aunque el autor lo optimiza para CPU.
+- CPU: FP32 sobre AVX2/AVX-512; el entrenamiento de referencia se realizó íntegramente en CPU.
+- Opciones de despliegue: transformers (AutoModelForCausalLM, pipeline), accelerate; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados.
+- Latencia y throughput: no disponibles; el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| MoA-150M | ~150 M | 512-1024 (hasta 2048) | Apache-2.0 | Atención métrica + BlackHoleRoPE, CPU-first |
-| GPT-2 small | 124 M | 1024 | MIT | Referencia clásica de atención por producto escalar, sin router MoA |
-| Qwen2.5-0.5B | 494 M | 32.768 | Apache-2.0 | Mayor escala y contexto, entrenado con muchos más tokens |
-| SmolLM2-135M | 135 M | 8.192 | Apache-2.0 | Alternativa moderna compacta con contexto largo y entrenamiento extensivo |
+| MoA-150M | ~150 M | 512-2048 | Apache-2.0 | Atención métrica, BlackHoleRoPE, MoA, orientado a CPU |
+| SmolLM2-135M | 135 M | 8192 | Apache-2.0 | Transformer estándar, entrenado con billones de tokens, disponible en GGUF |
+| Qwen2.5-0.5B | 494 M | 32768 | Apache-2.0 | Mayor escala y contexto, multilingüe, ampliamente desplegable |
+| GPT-2 small | 124 M | 1024 | MIT | Referencia histórica, solo inglés, sin instrucciones |
 
-La comparación es orientativa: no hay benchmarks publicados de MoA-150M que permitan contrastar rendimiento real frente a estas alternativas. La diferencia principal es arquitectónica (atención métrica, router MoA, BlackHoleRoPE) y de filosofía de despliegue (CPU-first), no de escala.
+La comparación de rendimiento con estos modelos no está disponible porque MoA-150M no publica benchmarks. La diferencia principal es arquitectónica y de propósito: MoA-150M es un vehículo de investigación, mientras que las alternativas están orientadas a uso general con entrenamiento a gran escala.
 
 ## Limitaciones y advertencias
 
-- Entrenado con un presupuesto de tokens muy reducido (cientos de miles), lo que limita conocimiento factual, fluidez y coherencia en comparación con modelos de tamaño similar entrenados con billones de tokens.
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- Riesgo alto de alucinación en preguntas factuales y de conocimiento general; la model card lo desaconseja explícitamente para QA factual a escala web.
-- Contexto efectivo limitado a 512-1024 tokens en entrenamiento; el uso más allá de 2048 no está validado y depende de la extrapolación de BlackHoleRoPE.
-- No apto para usos críticos de seguridad ni para dominios que requieran precisión garantizada.
-- La atención métrica personalizada puede no ser compatible con herramientas estándar de inferencia optimizada (vLLM, llama.cpp, TGI) sin adaptaciones.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene evaluar el modelo en el dominio concreto antes de desplegarlo.
-- Posibles problemas de estabilidad numérica (NaN/Inf) en muestreo si las máscaras no son aditivas 0/-inf o si hay filas totalmente enmascaradas, según advierte la propia model card.
+- Presupuesto de entrenamiento muy reducido (cientos de miles de tokens), lo que limita gravemente la calidad factual y la coherencia frente a modelos entrenados con billones de tokens.
+- Riesgo elevado de alucinación en QA factual y en dominios especializados; el propio autor desaconseja su uso para QA factual a escala web.
+- Solo inglés; no hay soporte multilingüe declarado.
+- Contexto efectivo limitado a 512-1024 tokens en entrenamiento; el rendimiento más allá de esas longitudes depende del hardware y los datos, pese a la extrapolabilidad teórica de BlackHoleRoPE.
+- No apto para usos críticos de seguridad ni para dominios que exijan precisión garantizada.
+- No se documentan sesgos específicos ni evaluaciones de alineación o seguridad.
+- Licencia Apache-2.0 permite uso comercial, pero la calidad del modelo hace desaconsejable su despliegue en producción sin evaluación exhaustiva.
+- La model card menciona variantes (400 M) y ejemplos de código que referencian otros repositorios; conviene verificar el config.json del repositorio concreto antes de usarlo.
+- El nombre del modelo y la variante pueden inducir a confusión (MoA-150M frente a MoA-Metric-LM-150M); el ejemplo de pipeline de la model card apunta a un repositorio distinto.
 
 ## Enlaces
 

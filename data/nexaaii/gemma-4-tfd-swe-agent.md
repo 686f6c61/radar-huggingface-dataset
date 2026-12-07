@@ -2,91 +2,85 @@
 
 ## Resumen
 
-nexaaii/gemma-4-tfd-swe-agent es un adaptador LoRA (PEFT) publicado por el usuario nexaaii sobre el modelo base google/gemma-4-31b-it. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion (repo de 3,8 GB en formato safetensors) que debe cargarse junto con el modelo base para poder utilizarse. La nomenclatura del repositorio ("swe-agent") sugiere un ajuste orientado a tareas de agente de ingenieria de software, aunque la model card no confirma ni detalla esta finalidad.
+`nexaaii/gemma-4-tfd-swe-agent` es un adaptador LoRA (PEFT) publicado por el usuario nexaaii sobre el modelo base `google/gemma-4-31b-it`. El adaptador se ha entrenado mediante SFT (supervised fine-tuning) con las librerías TRL y Unsloth, y está orientado a tareas de agente de ingeniería de software (SWE, software engineering), según indica el propio nombre del repositorio. No se trata de un modelo completo, sino de un conjunto de pesos delta que debe cargarse junto al modelo base para su uso.
 
-El adaptador se ha entrenado mediante SFT (supervised fine-tuning) con el stack TRL + Unsloth, segun las etiquetas del repositorio. El base_model declarado en las etiquetas apunta a un checkpoint cuantizado a w4a16 con QAT (quantization-aware training) alojado en Kaggle, lo que indica un flujo de trabajo de ajuste sobre pesos ya cuantizados en 4 bits.
+El modelo base es Gemma 4 31B en su variante instruct (`gemma-4-31b-it`), un transformer denso de 31.000 millones de parámetros desarrollado por Google. El adaptador se ha entrenado sobre una versión cuantizada del base (referenciada en los tags como `gemma-4-31b-it-qat-w4a16-ct`, es decir, cuantización de 4 bits con activaciones de 16 bits y quantisation-aware training), lo que condiciona el formato y las condiciones de carga del adaptador.
 
-La relevancia del modelo es limitada por el momento: cuenta con 0 descargas y 0 "likes", y la model card esta practicamente vacia (todos los apartados marcados como "[More Information Needed]"). No se dispone de datos sobre licencia, idiomas, contexto, dataset de entrenamiento, hiperparametros ni evaluaciones. Los resultados de busqueda web proporcionados no contienen informacion relevante sobre el modelo. Todo lo no documentado se marca como "no disponible".
+La relevancia de esta ficha es limitada por la escasez de documentación: la model card es una plantilla sin rellenar y el autor no ha publicado datos de entrenamiento, hiperparámetros, benchmarks ni licencia. El repositorio tiene 50 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 9,8 GB, lo que sugiere que contiene los pesos del adaptador (y posiblemente artefactos adicionales) pero no el modelo base completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA/PEFT sobre un transformer; arquitectura del modelo base no especificada) |
-| Parametros totales | no disponible (el modelo base se identifica como "31b" en su nombre, es decir, ~31.000 millones; el numero exacto de parametros entrenables del adaptador no se especifica) |
-| Parametros activos | no aplica (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | el checkpoint base referenciado usa cuantizacion w4a16 (QAT); el adaptador se publica en safetensors sin cuantizar |
+| Arquitectura | Transformer denso (modelo base Gemma 4 31B); adaptador LoRA sobre el base |
+| Parametros totales | 31.000 millones (modelo base); el adaptador LoRA no declara su numero de parametros |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base Gemma 4 31B) |
+| Tipos de cuantizacion | El base referenciado usa QAT w4a16 (4 bits pesos, 16 bits activaciones); el adaptador se distribuye en safetensors |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base en transformers |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es un adaptador LoRA entrenado mediante PEFT (version 0.20.0 segun la model card), lo que implica que la arquitectura subyacente es la del modelo base google/gemma-4-31b-it, sin que el autor detalle ninguna modificacion estructural. Las etiquetas indican el uso de LoRA, SFT, transformers, TRL y Unsloth, lo que describe un pipeline de ajuste supervisado estandar sobre un modelo instruct ya existente.
+El adaptador se construye sobre Gemma 4 31B instruct, un transformer denso de 31.000 millones de parámetros. El adaptador en sí es un LoRA (low-rank adaptation) entrenado con PEFT 0.20.0, TRL y Unsloth, según los metadatos del repositorio. La presencia de Unsloth sugiere un entrenamiento optimizado en memoria, probablemente con cuantización del base durante el fine-tuning.
 
-El base_model referenciado en las etiquetas es un checkpoint cuantizado a w4a16 con QAT alojado en una ruta de Kaggle, lo que sugiere que el ajuste se realizo sobre pesos en 4 bits en lugar de sobre el modelo en precision completa. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.). La model card no aporta ningun dato en estas secciones.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos, la existencia de RLHF/DPO posterior, ni los hiperparámetros (rango del LoRA, alpha, learning rate, épocas). La model card no rellena ninguna de las secciones de detalles de entrenamiento. El tag `base_model:adapter:/kaggle/input/models/thomasplocher/gemma-4-31b-w4a16-ct-mirror/...` indica que el adaptador se entrenó contra una copia espejo del base cuantizado alojada en Kaggle, lo que puede afectar a la compatibilidad exacta al cargarlo sobre otras versiones del base.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el pipeline declarado (text-generation) y la etiqueta "conversational".
-- Ajuste orientado a tareas de agente de ingenieria de software, inferido unicamente del nombre del repositorio ("swe-agent"); no confirmado en la model card.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de razonamiento multi-paso o modos de agentes mas alla de lo que sugiera el nombre.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
-- Rendimiento en codigo, matematicas o razonamiento: no disponible.
+- Generación de texto conversacional, heredada del base instruct.
+- Razonamiento y resolución de tareas de ingeniería de software (el nombre del repo indica SWE agent), presumiblemente con formato de tool calling o edición de código, aunque no se documenta el esquema exacto.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible; depende de las capacidades del base y del formato de entrenamiento del adaptador.
+- Razonamiento multi-paso y uso como agente: el nombre del repositorio lo sugiere, pero no hay ejemplos ni documentación que lo verifiquen.
+- Capacidades multilingües: no disponibles.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-Dado que la model card no documenta la finalidad del ajuste, los casos siguientes se plantean como hipotesis de uso derivadas del nombre "swe-agent" y de la categoria del modelo base, no como capacidades confirmadas por el autor.
-
-- Resolucion automatica de issues en repositorios de software: un agente construido sobre este adaptador podria recibir un issue en lenguaje natural, localizar los ficheros relevantes y proponer un parche; el ajuste especifico de tipo "swe-agent" apuntaria precisamente a este escenario.
-- Generacion y reparacion de tests: el adaptador podria integrarse en un pipeline que, ante un fallo de CI, genere o corrija las pruebas unitarias correspondientes.
-- Refactoring asistido: aplicar cambios estructurales en un codebase (renombrado de simbolos, extraccion de funciones, eliminacion de codigo muerto) bajo supervision humana.
-- Revision de codigo automatizada: comentar pull requests con sugerencias de estilo, posibles bugs o mejoras de rendimiento.
-- Migracion de dependencias o APIs: actualizar llamadas a librerias tras cambios de version rompientes.
-- Documentacion tecnica de codigo: generar docstrings, comentarios y documentacion de modulos a partir del codigo fuente.
-- Automatizacion de tareas en terminal: un agente con acceso a shell podria ejecutar comandos, inspeccionar salidas y encadenar acciones para completar una tarea de mantenimiento.
-- Asistencia en entornos de desarrollo integrados: autocompletado contextual de mayor alcance o explicaciones de fragmentos de codigo dentro del IDE.
-
-Advertencia: ninguno de estos casos esta validado por el autor ni respaldado por benchmarks publicados.
+- Agente de resolución de issues en repositorios: el adaptador está orientado a tareas SWE y podría emplearse para leer un issue, localizar los ficheros relevantes y proponer un parche, siempre que se valide contra el base y se documente el prompt de entrenamiento.
+- Asistente de revisión de código en CI: integrado en un pipeline que reciba el diff y devuelva comentarios o correcciones, aprovechando el fine-tuning sobre tareas de ingeniería.
+- Generación de tests unitarios a partir de una función o de un issue, como paso previo a la ejecución en el pipeline.
+- Explicación y refactorización de fragmentos de código en un IDE o chat interno, apoyándose en la ventana de contexto del base.
+- Automatización de tareas de mantenimiento (actualización de dependencias, migraciones de API) mediante un agente que planifica y ejecuta pasos con herramientas.
+- Evaluación comparativa de adaptadores SWE en investigación: útil como punto de partida para reproducir o comparar fine-tunings LoRA sobre Gemma 4 31B.
+- Prototipado de asistentes de documentación técnica que combinen recuperación de contexto y generación de parches.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio deja la seccion "Evaluation" integramente como "[More Information Needed]" y no se ha encontrado ningun dato de evaluacion en la busqueda web.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Estimaciones basadas en el tamano del modelo base (~31.000 millones de parametros) y en el tamano del adaptador (3,8 GB). No son cifras oficiales del autor.
-
-- Inferencia en BF16/FP16 del modelo base: aproximadamente 62 GB de VRAM solo para pesos, mas memoria para el contexto y el KV cache.
-- Inferencia en INT8: aproximadamente 31 GB de VRAM.
-- Inferencia en 4 bits: aproximadamente 18-20 GB de VRAM.
-- GPU de centro de datos: A100 (40 o 80 GB), H100 (80 GB) y equivalentes, con holgura suficiente para BF16 y contextos largos.
-- GPU de consumo: en cuantizacion de 4 bits el modelo podria caber en tarjetas con 24 GB (RTX 3090, RTX 4090) con margen ajustado; en BF16 no cabe en ninguna GPU de consumo actual.
-- El adaptador en si (3,8 GB) anade un coste de memoria reducido frente al modelo base, siempre que se aplique mediante PEFT en lugar de fusionarlo.
-- Opciones de despliegue: vLLM o TGI para servir el modelo base con el adaptador, transformers + PEFT para uso directo, llama.cpp u Ollama si se convierte el modelo fusionado a GGUF (no hay GGUF publicado en el repositorio).
+- El adaptador LoRA es ligero en comparación con el base, pero requiere cargar Gemma 4 31B para inferencia.
+- VRAM estimada para el base en bf16: aproximadamente 62 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización de 4 bits (w4a16) baja a unos 16-20 GB de pesos, con overhead adicional.
+- GPU recomendadas: A100 80 GB, H100 80 GB o múltiples GPUs para bf16; una RTX 4090 (24 GB) puede ser suficiente con cuantización de 4 bits y contexto moderado, pero el margen es ajustado.
+- Cabe en GPU de consumo (RTX 3090/4090, 24 GB) solo con cuantización agresiva y contextos cortos.
+- Opciones de despliegue: transformers + PEFT para cargar el adaptador; vLLM y TGI si se fusiona el adaptador con el base y se sirve el modelo resultante; llama.cpp/Ollama solo si se convierte a GGUF, lo que requiere fusionar previamente el LoRA.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye benchmark alguno ni modelos comparables declarados por el autor. El unico punto de referencia objetivo es el modelo base google/gemma-4-31b-it, sobre el que este repositorio se limita a anadir un adaptador LoRA; no se dispone de datos que permitan cuantificar la mejora o degradacion respecto al base.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nexaaii/gemma-4-tfd-swe-agent | 31B (base) + LoRA | no disponible | Adaptador LoRA SWE | no disponible | Hugging Face (50 descargas) |
+| google/gemma-4-31b-it | 31B | no disponible en esta ficha | Modelo base instruct | licencia Gemma (no verificada aquí) | Hugging Face |
+| Adaptadores SWE sobre bases abiertos (p. ej. variantes Qwen-Coder) | variable | variable | LoRA/full fine-tune | variable | Hugging Face |
+
+No se dispone de datos de rendimiento del adaptador que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el autor no documenta analisis de sesgos y la model card esta vacia en la seccion de riesgos.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje generativos; no cuantificado para este adaptador, y especialmente relevante en tareas de agente de software, donde una alucinacion puede traducirse en un parche o comando incorrecto.
-- Limitaciones de contexto e idioma: no disponibles. No se especifica la longitud de contexto soportada ni los idiomas cubiertos.
-- Licencia: no disponible. Al ser un adaptador derivado de google/gemma-4-31b-it, el uso comercial probablemente queda sujeto a los terminos del modelo base, pero este dato no se confirma en el repositorio.
-- Trazabilidad: la model card es una plantilla sin rellenar; no hay informacion sobre dataset, hiperparametros, procedimiento de entrenamiento ni evaluacion.
-- Madurez: el repositorio registra 0 descargas y 0 "likes", sin historial de uso conocido.
-- Idoneidad para produccion: no verificable con la informacion disponible. Se recomienda no desplegar en entornos productivos sin una evaluacion propia previa.
-- El base_model declarado en las etiquetas remite a una ruta local de Kaggle, lo que puede complicar la reproducibilidad del ajuste por terceros.
+- La model card está sin rellenar: no hay información sobre datos, sesgos, riesgos ni uso previsto.
+- No se declara licencia; el uso comercial queda sin aclarar y debe verificarse contra la licencia del modelo base Gemma.
+- El adaptador se entrenó contra una copia espejo cuantizada del base en Kaggle; cargarlo sobre otras versiones o cuantizaciones puede degradar el comportamiento.
+- Riesgo de alucinación y de parches de código incorrectos: no hay evaluación publicada que lo mitigue.
+- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
+- El repositorio tiene muy poca tracción (50 descargas, 0 likes) y no hay demos ni issues que permitan validar su calidad.
+- Para producción se recomienda fusionar el adaptador, evaluar en un conjunto propio de tareas SWE y servir con vLLM o TGI.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nexaaii/gemma-4-tfd-swe-agent
-- Modelo base declarado: google/gemma-4-31b-it
-- Referencia bibliografica citada en las etiquetas: https://arxiv.org/abs/1910.09700 (Lacoste et al., 2019, sobre estimacion de impacto ambiental; citada en la plantilla de la model card, no como paper del modelo)
-- Repositorios, papers, blogs o demos adicionales: no disponibles en la informacion proporcionada.
+- [Hugging Face: nexaaii/gemma-4-tfd-swe-agent](https://huggingface.co/nexaaii/gemma-4-tfd-swe-agent)
+- [Modelo base: google/gemma-4-31b-it](https://huggingface.co/google/gemma-4-31b-it)
+- [Paper de PEFT (Lacoste et al., 2019, citado en la model card)](https://arxiv.org/abs/1910.09700)

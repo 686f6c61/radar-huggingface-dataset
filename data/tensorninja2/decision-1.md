@@ -2,124 +2,97 @@
 
 ## Resumen
 
-`decision-1` es un adaptador de decisión para el modelo base Qwen3.8-27B, desarrollado por el usuario tensorninja2 y publicado bajo licencia Apache-2.0. No es un modelo generativo al uso: combina un adaptador LoRA (rango 16, alpha 32) con una cabeza de puntero (*pointer head*) que lee un estado textual y un conjunto de preguntas tipadas, y devuelve una probabilidad calibrada para cada opción. La inferencia se resuelve únicamente en la fase de prefill, sin generar ni un solo token de texto, lo que reduce la latencia a decenas de milisegundos.
+`qwen3.8-27b-decision-1` es un adaptador de decisión desarrollado por tensorninja2 sobre el modelo base Qwen3.8-27B. No es un modelo generativo al uso: combina un adaptador LoRA con una cabeza de puntero (pointer head) que, a partir de un estado textual y un conjunto de preguntas tipadas, devuelve una probabilidad para cada opción mediante una única pasada de prefill, sin generar texto. El resultado es un clasificador probabilístico de alta resolución que reutiliza los mismos pesos y el mismo proceso que el modelo de chat.
 
-El modelo se distribuye como un fichero `.ninfer` de 89.716.300 bytes (SHA-256 `14015d18…341a39`) y solo puede servirse con el motor NInfer-4090 del mismo autor, que expone dos protocolos sobre el mismo proceso y los mismos pesos: OpenAI Decisions (`POST /v1/decisions`, compatible con el SDK de OpenAI 3.26.0 o superior) y TypeSafe System One (`POST /typesafe/v1/systemone`, para el SDK TypeSafe 0.6 y 0.7). No es un fichero PEFT, de Transformers ni GGUF, lo que condiciona por completo su adopción.
+El adaptador está empaquetado en formato propietario `.ninfer` (89.716.300 bytes) y requiere el motor NInfer-4090, que lo sirve sobre dos protocolos: OpenAI Decisions (`POST /v1/decisions`) y TypeSafe System One (`POST /typesafe/v1/systemone`). No es compatible con PEFT, Transformers ni GGUF, lo que limita su uso al ecosistema del autor.
 
-Su relevancia actual está en el nicho de los modelos de decisión ligeros y calibrados que sustituyen a llamadas de clasificación con LLM generativo: en la partición de test bloqueada del corpus decision-v7 alcanza una precisión de 0,856 con un ECE de 0,020, y el autor lo integra como motor de decisión de su agente de código Caudra. Es un artefacto muy reciente (creado el 22 de octubre de 2026), con cero descargas y un único *like*, sin validación independiente.
+Su relevancia radica en el enfoque: sustituye la generación de tokens por una lectura calibrada del estado oculto, con latencias de unos 25 ms por pregunta en una RTX 4090 con estado cacheado. Está pensado como motor de decisión local para agentes de código (Caudra), con aplicaciones en enrutado de subagentes, cribado de permisos y reranking. Existe una versión posterior, `decision-2`, que lo sustituye.
 
-## Especificaciones técnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | Adaptador de decisión sobre Qwen3.8-27B: LoRA (rango 16, alpha 32) + cabeza de puntero de 256 dimensiones sobre el hidden state tras la final-norm (anchura 5.120). El base incluye capas Gated DeltaNet además de atención estándar (el LoRA se aplica también a la salida de Gated DeltaNet) |
-| Parametros totales | Base Qwen3.8-27B: 27.000 millones (según denominación del modelo). Adaptador: fichero de 89.716.300 bytes |
-| Parametros activos | No aplica (no es MoE); no disponible |
-| Longitud de contexto | 32.768 tokens con caché KV en BF16 en el ejemplo de despliegue del autor; los modos de KV rotado incluyen una variante `rk4v4` de 262K de contexto |
-| Tipos de cuantizacion | Entrenamiento QLoRA sobre base cuantizado en NF4; en servicio se admite KV en `bf16` e `int8` (los únicos que cumplen la tolerancia por pregunta) y modos de KV rotado (`rk4v4`, 262K). La cuantización de los pesos del artefacto NInfer no se publica |
-| Idiomas soportados | No disponible (la model card no declara idiomas; el entrenamiento fue sobre corpus en texto, idioma no especificado) |
-| Licencia | Apache-2.0 para el adaptador y la cabeza; el base Qwen3.8-27B es Apache-2.0; los datasets del corpus decision-v7 conservan sus propias licencias |
-| Formato de pesos | `.ninfer` (`decision-1.lora.ninfer`); explícitamente no es PEFT, Transformers ni GGUF |
-
-Otros parámetros relevantes:
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Temperatura de calibración | 1,414 |
-| Capas objetivo del LoRA | query, output gate, key, value, attention output, Gated DeltaNet output, MLP down projection |
-| Cabeza de puntero | Proyecciones query y key de 256 dimensiones sobre hidden state de anchura 5.120 |
-| Carga de adaptadores | `--lora-slots 2` (dos ranuras simultáneas) |
-| Tarea declarada (pipeline) | text-classification |
+| Arquitectura | Adaptador LoRA sobre transformer Qwen3.8-27B con cabeza de puntero |
+| Parametros totales | 27B (modelo base); adaptador de 89.716.300 bytes |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens configurados en el ejemplo de servicio (`--max-context 32768`); el modo KV rotado `rk4v4` alcanza 262K pero no cumple la tolerancia de probabilidad |
+| Tipos de cuantizacion | Base cuantizada NF4 durante entrenamiento (QLoRA); inferencia cualificada en KV BF16 e INT8; activaciones de estado en INT8 en el motor actual |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (adaptador, cabeza y modelo base) |
+| Formato de pesos | `.ninfer` (adaptador LoRA + cabeza de puntero); no es PEFT, Transformers ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen3.8-27B, un transformer con capas de atención clásica y capas Gated DeltaNet (atención lineal con compuertas), a juzgar por los módulos que el LoRA modifica: query, key, value, output gate, attention output, Gated DeltaNet output y la proyección down del MLP. El LoRA tiene rango 16 y alpha 32, y se acompaña de una cabeza de puntero que proyecta el hidden state de anchura 5.120, tras la normalización final, en dos vectores de 256 dimensiones (query y key por pregunta y por opción). La decisión se obtiene comparando esas proyecciones y aplicando una temperatura fija de 1,414, sin decodificación autoregresiva: todo el cálculo ocurre en el prefill, lo que explica la latencia de decenas de milisegundos.
+El adaptador se entrena con QLoRA sobre una base Qwen3.8-27B cuantizada en NF4. El LoRA tiene rango 16 y alpha 32, y se aplica sobre las proyecciones query, output gate, key, value, attention output, Gated DeltaNet output y MLP down projection. La cabeza de puntero añade proyecciones query y key de 256 dimensiones sobre el estado oculto tras la normalización final, de anchura 5.120, y produce una probabilidad por opción con temperatura 1.414. La inferencia se resuelve por prefill, sin decodificación autorregresiva.
 
-El entrenamiento consistió en QLoRA más la cabeza de puntero sobre Qwen3.8-27B cuantizado en NF4, durante una sola época sobre la partición de entrenamiento del corpus decision-v7, dentro del repositorio `llm-datasets`. La conversión del directorio PEFT y la cabeza a formato `.ninfer` se hizo con `tools/convert/qwen3_8_27b/convert_lora.py --decision-head`. No se documentan en la información disponible el volumen de tokens, la composición del dataset, ni si hubo fases de RLHF o DPO; tampoco se describe ninguna innovación de decodificación especulativa, ya que el modelo no decodifica.
+El entrenamiento consistió en una época sobre el split de entrenamiento del corpus decision-v7. La conversión desde el directorio PEFT y la cabeza al formato `.ninfer` se realiza con `tools/convert/qwen3_8_27b/convert_lora.py --decision-head`. La innovación técnica principal es el uso de la cabeza de puntero para convertir el estado oculto en distribuciones calibradas (ECE de 0,020 en test), evitando la generación de texto y reduciendo la latencia a decenas de milisegundos.
 
 ## Capacidades
 
-- Evaluación de predicados binarios: dada una frase y una instrucción del tipo «¿este mensaje trata de facturación?», devuelve una probabilidad calibrada (0,939 en el ejemplo del autor).
-- Preguntas de tipo `choice`: selección entre varias opciones con distribución de probabilidad (0,913 de precisión en la partición de test).
-- Preguntas de tipo `noul` (respuesta única sin elección explícita): 0,929 de precisión en test, el tipo con mejor rendimiento.
-- Preguntas de tipo `score`: puntuación numérica o graduada, el tipo más débil (0,596 de precisión en test).
-- Salida estructurada por pregunta, con probabilidad individual por opción; no genera texto libre ni justificaciones.
-- Soporte de dos protocolos de servicio: OpenAI Decisions (`/v1/decisions`) y TypeSafe System One (`/typesafe/v1/systemone`), con resolución de `jev-latest` al único adaptador de decisión del servidor.
-- Integración con agentes: el agente de código Caudra lo usa para consejo de permisos, cribado en modo Auto, predicción del efecto de comandos de shell, cribado de contenido de resultados de herramientas, enrutado de subagentes y reranking; expone `decisions.decide()` y `decisions.rerank()` dentro de fragmentos de código.
-- Reutilización de la misma instancia y los mismos pesos que el modelo de chat servido, con recarga de KV cacheada para amortizar el coste entre preguntas.
-- Capacidad multimodal: NInfer acepta imágenes en OpenAI Decisions, pero no hay precisión ni calibración establecidas para este adaptador en tareas de imagen.
-- Sin detección de rechazo (*refusal detection*): no implementa esa funcionalidad.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Clasificación probabilística de estados textuales contra preguntas tipadas (`predicate`, `choice`, `noul`, `score`), devolviendo una probabilidad por opción.
+- Inferencia por prefill sin generación de texto, con latencias de ~25 ms por pregunta y ~100 ms para seis preguntas en RTX 4090 con estado cacheado.
+- Servicio sobre dos protocolos desde el mismo proceso y pesos: OpenAI Decisions y TypeSafe System One.
+- Integración con el agente de código Caudra como motor de decisión local: asesoramiento de permisos, cribado en modo Auto, predicción de efectos de shell, cribado de contenido de resultados de herramientas, enrutado de subagentes y reranking.
+- Soporte de llamadas `decisions.decide()` y `decisions.rerank()` dentro de snippets de código en Caudra.
+- Acepta imágenes en OpenAI Decisions a nivel de motor, aunque no hay exactitud ni calibración establecidas para tareas de imagen con este adaptador.
+- No dispone de detección de rechazo ni reproduce la calibración de los modelos de decisión alojados de OpenAI o TypeSafe.
 
 ## Casos de uso
 
-- **Clasificación de tickets de soporte con umbral calibrado**: enviar el texto del ticket como `state` y una pregunta `predicate` por categoría (facturación, incidencia técnica, cancelación). Como la salida es una probabilidad calibrada (ECE 0,020 en test), se pueden fijar umbrales de derivación a humano sin recalibrar y resolver la mayoría de casos en unos 25 ms por pregunta.
-- **Enrutado de subagentes en un agente de código**: usar preguntas `choice` para decidir qué subagente debe atender una tarea (búsqueda en repositorio, ejecución de tests, refactor), aprovechando que la decisión se resuelve en prefill y comparte proceso con el modelo de chat, sin una segunda instancia ni una llamada de red adicional.
-- **Cribado de contenido de resultados de herramientas**: antes de inyectar en el contexto del agente la salida de un comando o una respuesta HTTP, evaluar predicados sobre contenido peligroso, credenciales expuestas o datos personales. La latencia de ~100 ms para seis preguntas permite aplicar varios predicados en paralelo sobre el mismo estado cacheado.
-- **Consejo de permisos y predicción de efectos de comandos de shell**: clasificar si un comando va a modificar ficheros, tocar la red o requerir privilegios, y devolver la probabilidad de cada efecto para que el agente pida confirmación solo por encima de un umbral. Es exactamente el uso que Caudra hace del modelo según la model card.
-- **Reranking de candidatos**: emplear `decisions.rerank()` para reordenar resultados de búsqueda o propuestas de parche con una puntuación probabilística, en lugar de un cross-encoder dedicado, reutilizando la misma caché KV del estado.
-- **Moderación y guardrails en pipelines de CI/CD**: integrar el endpoint `/v1/decisions` como paso de un job que marque issues, pull requests o mensajes de commit según predicados configurables (¿incluye datos sensibles?, ¿es una petición de cambio de licencia?), con la ventaja de no generar texto y, por tanto, no exponer contenido sintético en los logs.
-- **Screening en modo automático de agentes**: decidir si una acción propuesta puede ejecutarse sin intervención humana, con una probabilidad explícita y auditable en lugar de una respuesta binaria de un LLM generativo.
+- Enrutado de subagentes en un agente de código: el adaptador evalúa el estado de la conversación y las preguntas tipadas para decidir qué subagente debe atender una tarea, con latencias de ~25 ms que permiten encadenar decisiones sin penalizar el bucle del agente.
+- Cribado de permisos y modo Auto: Caudra lo usa para asesorar sobre si una acción requiere confirmación del usuario, aprovechando la calibración (ECE 0,020) para fijar umbrales de probabilidad fiables.
+- Predicción de efectos de comandos de shell: dado el estado y una pregunta sobre el efecto de un comando, devuelve la probabilidad de cada consecuencia, útil para bloquear operaciones destructivas antes de ejecutarlas.
+- Cribado de contenido de resultados de herramientas: clasifica la salida de herramientas externas contra preguntas de seguridad o relevancia antes de incorporarla al contexto del agente.
+- Reranking de candidatos: mediante `decisions.rerank()`, ordena opciones (por ejemplo, fragmentos recuperados o parches propuestos) según la probabilidad asignada a cada una, sin generar texto.
+- Clasificación de intención en atención al cliente: con el ejemplo de la model card, detecta si un mensaje trata de facturación (probabilidad 0,939) y permite enrutar tickets con un clasificador calibrado sobre preguntas tipadas.
+- Filtrado previo en pipelines de agentes: al compartir proceso y pesos con el modelo de chat en NInfer-4090, evita cargar un segundo modelo para tareas de decisión binaria o multietiqueta.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre las preguntas claramente resolubles del corpus decision-v7, con KV en BF16; la partición de test bloqueada se puntuó una sola vez.
+Evaluado con KV BF16 sobre las preguntas "knowable" del corpus decision-v7 de kev; la partición de test bloqueada se puntuó una sola vez.
 
 | Split | Preguntas | Accuracy | Brier | NLL | ECE |
 |---|---:|---:|---:|---:|---:|
 | Development | 1.264 | 0,871 | 0,184 | 0,356 | 0,024 |
-| Test bloqueado | 1.200 | 0,856 | 0,190 | 0,355 | 0,020 |
+| Locked test | 1.200 | 0,856 | 0,190 | 0,355 | 0,020 |
 
-Precisión por tipo de pregunta en la partición de test:
-
-| Tipo de pregunta | Accuracy |
-|---|---:|
-| `noul` | 0,929 |
-| `choice` | 0,913 |
-| `score` | 0,596 |
+Comparación con Kev-27B, que adapta todas las capas lineales y entrenó sobre un superconjunto de estos datos: 0,866 y 0,870 de accuracy en los mismos splits. En el split de test, las preguntas de tipo `score` son las más débiles (0,596 de accuracy), frente a 0,913 para `choice` y 0,929 para `noul`.
 
 ## Requisitos de hardware
 
-- **VRAM del adaptador**: 89,7 MB (fichero `.ninfer`). La VRAM del artefacto NInfer del base Qwen3.8-27B no se publica.
-- **GPU validadas**: el autor reporta ejecución en una RTX 4090 (24 GB, sm_89) con el binario `build-sm89`; implica que el artefacto del base cabe en 24 GB, pero no se documenta la cuantización de pesos empleada.
-- **Otras GPU**: no hay datos publicados para A100, H100 ni GPU de menor VRAM.
-- **Cabe en GPU de consumo**: sí, al menos en RTX 4090 según el autor; no se documentan otras.
-- **Motor de despliegue**: exclusivamente NInfer-4090 (`ninfer-serve`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, y el fichero no es PEFT, Transformers ni GGUF. Requiere descargar además el artefacto `tensorninja2/Qwen3.8-27B-NInfer`.
-- **Comando de referencia**: `./build-sm89/apps/ninfer-serve models/qwen3_8_27b.ninfer --kv-dtype bf16 --max-context 32768 --lora-dir lora --lora-slots 2`.
-- **Latencia**: en RTX 4090 con estado cacheado, ~25 ms para una pregunta y ~100 ms para seis preguntas, con KV en BF16.
-- **Throughput**: no disponible (no se publican peticiones por segundo ni concurrencia soportada).
+- VRAM estimada: no disponible de forma explícita; el modelo base es de 27B parámetros y el adaptador ocupa ~90 MB. El ejemplo de servicio usa `--lora-slots 2` y KV BF16, lo que implica un consumo de VRAM considerable para el base.
+- GPU recomendadas: RTX 4090 (plataforma de referencia del motor NInfer-4090, compilado para `sm89`); otras GPU no están documentadas.
+- Cabe en GPU de consumo: sí, al menos en RTX 4090 según la model card; no se detallan otros modelos.
+- Opciones de despliegue: exclusivamente NInfer-4090 (`ninfer-serve`) con el artefacto Qwen3.8-27B-NInfer; no compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: ~25 ms por pregunta y ~100 ms para seis preguntas en RTX 4090 con estado cacheado. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Accuracy dev | Accuracy test | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| decision-1 | 27B (base) + adaptador de 89,7 MB | 32.768 (BF16); hasta 262K con KV rotado `rk4v4` | 0,871 | 0,856 | Apache-2.0 | Solo motor NInfer-4090 |
-| Kev-27B | 27B (base) | No disponible | 0,866 | 0,870 | No disponible | Adapta todas las capas lineales; entrenado sobre un superconjunto de estos datos |
-| Qwen3.8-27B (base, sin adaptador) | 27B | No disponible | No disponible | No disponible | Apache-2.0 | Público en Hugging Face |
-
-Kev-27B es el único comparable con datos numéricos en la información proporcionada: pierde 0,005 puntos de accuracy en development y gana 0,014 en test frente a `decision-1`, con la salvedad de que adapta todas las capas lineales y se entrenó sobre un superconjunto del corpus. No se dispone de comparaciones con modelos de decisión propietarios (OpenAI, TypeSafe) más allá de la advertencia del autor de que este adaptador no reproduce sus salidas ni su calibración.
+| Modelo | Parametros | Contexto | Accuracy (dev/test) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| qwen3.8-27b-decision-1 | 27B + LoRA r16 | 32.768 (262K en rk4v4, no cualificado) | 0,871 / 0,856 | Apache-2.0 | Hugging Face, formato `.ninfer` |
+| Kev-27B | 27B (adapta todas las capas lineales) | no disponible | 0,866 / 0,870 | no disponible | no disponible |
+| qwen3.8-27b-decision-2 | 27B + LoRA | no disponible | no disponible | Apache-2.0 | Hugging Face, sustituye a decision-1 |
 
 ## Limitaciones y advertencias
 
-- **Dependencia total del motor NInfer-4090**: el adaptador no funciona en Transformers, PEFT, llama.cpp, vLLM ni Ollama. La portabilidad es nula fuera del stack del autor.
-- **Tipo `score` poco fiable**: 0,596 de precisión en test frente a 0,913 en `choice` y 0,929 en `noul`; no conviene usar preguntas graduadas sin un umbral conservador.
-- **Modos de KV rotado**: solo `bf16` e `int8` cumplen la tolerancia por pregunta; los modos rotados, incluido `rk4v4` de 262K de contexto, fallan el listón de probabilidad en algunas preguntas. La ventana larga, por tanto, no está garantizada en calibración.
-- **Sesgos conocidos**: no disponible; la model card no documenta análisis de sesgo ni composición del corpus de entrenamiento.
-- **Riesgo de alucinación**: bajo en el sentido generativo (no produce texto), pero las probabilidades pueden ser erróneas o estar mal calibradas en dominios alejados de decision-v7; el propio autor advierte que no reproduce la calibración de los modelos de decisión alojados de OpenAI o TypeSafe.
-- **Sin detección de rechazo**: no implementa `refusal detection`, por lo que no debe usarse como única barrera de seguridad.
-- **Multimodalidad no validada**: aunque el protocolo acepta imágenes, no hay precisión ni calibración establecidas para tareas de imagen.
-- **Idiomas no declarados**: no se especifica en qué idiomas se entrenó; el ejemplo de la model card está en inglés. No hay garantía para castellano.
-- **Temperatura fija de 1,414**: la calibración reportada está ligada a ese valor; alterarlo invalida las métricas de Brier, NLL y ECE publicadas.
-- **Madurez**: modelo creado el 22 de octubre de 2026, 0 descargas, 1 like y ningún tercero independiente que haya replicado la evaluación. Todo el soporte depende de un único autor.
-- **Licencias**: adaptador y base son Apache-2.0, lo que permite uso comercial, pero los datasets del corpus decision-v7 conservan sus propias licencias y hay que verificarlas antes de un despliegue en producción.
+- Con activaciones de estado BF16, las decisiones cumplen la tolerancia por pregunta de kev en KV `bf16` e `int8`; los modos KV rotados, incluido `rk4v4` de 262K de contexto, fallan el umbral de probabilidad en algunas preguntas.
+- El motor actual ejecuta los chunks de estado con activaciones INT8, cualificadas sobre KV `bf16` con decision-2, no con decision-1.
+- El adaptador se entrenó solo con texto; aunque NInfer acepta imágenes en OpenAI Decisions, no hay exactitud ni calibración establecidas para tareas de imagen.
+- No hay detección de rechazo y no reproduce los resultados ni la calibración de los modelos de decisión alojados de OpenAI o TypeSafe.
+- Las preguntas de tipo `score` son claramente más débiles (0,596 de accuracy en test), por lo que no son adecuadas para umbrales estrictos.
+- Dependencia total del motor NInfer-4090 y del formato `.ninfer`: no es un archivo PEFT, Transformers ni GGUF, lo que impide usarlo con el stack estándar.
+- El adaptador está sustituido por `decision-2`; su uso en producción nueva no está recomendado por el propio autor.
+- Los datasets del corpus decision-v7 tienen sus propias licencias, independientes de la Apache-2.0 del adaptador y del base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tensorninja2/decision-1
+- Versión posterior: https://huggingface.co/tensorninja2/qwen3.8-27b-decision-2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Artefacto NInfer del base: https://huggingface.co/tensorninja2/Qwen3.8-27B-NInfer
-- Repositorio del motor NInfer-4090 (protocolos, latencias y límites): https://github.com/tensorninja/ninfer-4090
-- Sección de decisiones de NInfer-4090: https://github.com/tensorninja/ninfer-4090#decisions-openai-and-typesafe-system-one
+- Motor NInfer-4090: https://github.com/tensorninja/ninfer-4090
+- Documentación de Decisions (OpenAI y TypeSafe System One): https://github.com/tensorninja/ninfer-4090#decisions-openai-and-typesafe-system-one
 - Integración con Caudra: https://github.com/tensorninja/ninfer-4090#use-it-from-caudra
-- Caudra (agente de código): https://caudra.ai
-- Corpus kev (decision-v7): https://github.com/jaredpalmer/kev
+- Caudra: https://caudra.ai
+- Corpus kev: https://github.com/jaredpalmer/kev

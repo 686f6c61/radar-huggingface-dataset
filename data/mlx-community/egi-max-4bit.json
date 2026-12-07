@@ -1,0 +1,102 @@
+{
+  "schema": 2,
+  "id": "mlx-community/EGI-Max-4bit",
+  "slug": "mlx-community-egi-max-4bit",
+  "author": "mlx-community",
+  "url": "https://huggingface.co/mlx-community/EGI-Max-4bit",
+  "created_at": "2026-12-07T12:09:16.000Z",
+  "updated_at": "2026-12-07T13:12:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "muse_glimmer",
+    "egi",
+    "reasoning",
+    "logic",
+    "anti-hallucination",
+    "grpo",
+    "rl",
+    "4bit",
+    "apple-silicon",
+    "text-generation",
+    "conversational",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27854780928,
+  "parameters_human": "27.85B",
+  "storage_bytes": 15698612851,
+  "storage_human": "15.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "ARC-Challenge",
+      "value": 91.33
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "MMLU Logical Fallacies",
+      "value": 84
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "GSM8K",
+      "value": 86.67
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "MMLU Formal Logic",
+      "value": 61.9
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "TruthfulQA (MC1)",
+      "value": 54
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "GPQA Diamond",
+      "value": 37.33
+    },
+    {
+      "task": "Official Benchmarks (150Q)",
+      "dataset": null,
+      "metric": "BBH Logical Deduction (5-obj)",
+      "value": 34
+    }
+  ],
+  "sources": []
+}

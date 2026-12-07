@@ -2,54 +2,55 @@
 
 ## Resumen
 
-LUMI-9B v08 es un modelo de lenguaje de 8.950 millones de parametros derivado de Qwen/Qwen3.5-9B, ajustado por BH-Language-AI para bosnio, croata y serbio (bs/hr/sr) manteniendo capacidades en ingles. Se distribuye como conversion GGUF en bf16 del checkpoint fusionado (18,8 GB), generada con `convert_hf_to_gguf.py` de llama.cpp bajo la arquitectura `LLM_ARCH_QWEN35`. La variante "nonthink" indica que el ajuste se ha realizado sin modo de razonamiento explicito, priorizando respuestas directas y llamadas a herramientas.
+LUMI-9B v08 es un ajuste fino del modelo Qwen3.5-9B orientado a bosnio, croata y serbio (BCS), con enfasis en uso como agente y en tool calling. Lo desarrolla BH-Language-AI, un proyecto centrado en modelos para las lenguas del espacio BCS, y se distribuye aqui como conversion GGUF en precision bf16 del checkpoint fusionado del adaptador v08. El modelo resuelve el problema de la escasa cobertura de las lenguas del oeste de los Balcanes en los LLM genericos, manteniendo a la vez un rendimiento competitivo en ingles y en tareas de invocacion de herramientas.
 
-El modelo esta especializado en comportamiento agentico: tool calling mediante un dialecto XML propio, instrucciones de sistema con definicion de herramientas y conversacion multi-turno. Su interes practico esta en cubrir lenguas del espacio bosnio-croata-serbio, donde la mayoria de modelos abiertos de 9B rinden por debajo del ingles, con una licencia Apache-2.0 que permite uso comercial sin restricciones adicionales.
+Arquitectura transformer densa de aproximadamente 8.950 millones de parametros (8.953.803.264 en safetensors), derivada de la familia Qwen3.5 y con la arquitectura `LLM_ARCH_QWEN35` reconocida por llama.cpp. Se trata de una variante "non-think": no emplea modo de razonamiento extendido con etiquetas think, sino que responde de forma directa, lo que la hace adecuada para pipelines de agente con baja latencia.
 
-La relevancia actual viene de su perfil de rendimiento: supera a su modelo base en el benchmark propio de bosnio (79,1 % frente a 74,4 %) y en el banco de herramientas (98,6 % frente a 97,2 %), aunque retrocede en IFEval y en GSM8K estricto respecto a la version v06. Es, por tanto, un modelo de proposito especifico para agentes en lenguas del sur de Eslavia, no un sustituto generalista de su base.
+El interes actual del modelo es doble: por un lado, mejora los resultados de su predecesor v06 y del Qwen3.5-9B base en las pruebas propias de BCS (79,1 % frente a 72,1 % y 74,4 % en el golden de 43 items); por otro, publica su metodologia de evaluacion con predicciones por item y scorer reproducible. La licencia Apache-2.0 facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5, `LLM_ARCH_QWEN35` en llama.cpp) |
-| Parametros totales | 8.953.803.264 (8,95B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | bf16 publicado; cuantizacion local con `llama-quantize` (p. ej. Q8_0) |
-| Idiomas soportados | bs, hr, sr, en |
+| Arquitectura | Transformer denso, familia Qwen3.5 (`LLM_ARCH_QWEN35` en llama.cpp) |
+| Parametros totales | 8.953.803.264 (~8,95 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | El repo distribuye bf16; el autor documenta cuantizacion local con `llama-quantize` (ejemplo Q8_0); no se listan otras variantes publicadas |
+| Idiomas soportados | bs (bosnio), hr (croata), sr (serbio), en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (bf16, ~17,9 GB); checkpoint original en safetensors (18,8 GB bf16) |
+| Formato de pesos | GGUF (bf16, ~17,9 GB); existe checkpoint fusionado en safetensors de 18,8 GB en el repo `-merged` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B, un transformer decoder-only denso de 8,95B parametros, y se ha ajustado mediante fine-tuning sobre el checkpoint `shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking`. El resultado es un adaptador fusionado (merged) que se convierte posteriormente a GGUF. La variante "nonthink" elimina el modo de razonamiento extendido, de modo que el modelo responde de forma directa; esto reduce la latencia y simplifica el parseo de salidas en pipelines agenticos.
+El modelo parte de Qwen3.5-9B, un transformer denso de aproximadamente 9 mil millones de parametros, y se ajusta mediante un adaptador (LoRA u similar) que despues se fusiona en el checkpoint `-merged` y se convierte a GGUF con `convert_hf_to_gguf.py`. La variante es explicitamente "non-think": no se entrena para emitir cadenas de razonamiento largas con etiquetas think, lo que reduce tokens de salida y latencia en entornos de agente.
 
-El ajuste se orienta a tres ejes: competencia en bosnio/croata/serbio, seguimiento de instrucciones y tool calling. Para lo ultimo, el autor ha entrenado al modelo en un dialecto XML concreto, `<tool_call>{"name": "ALAT", "arguments": {...}}</tool_call>`, donde las herramientas se declaran en el prompt de sistema. No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones de decodificacion (decodificacion especulativa, atencion lineal u otras).
+El ajuste se orienta a dos objetivos: competencia en bosnio, croata y serbio, y fiabilidad en tool calling. Para lo segundo, el modelo se entrena con un dialecto XML concreto de invocacion de herramientas, con la forma `<tool_call>{"name": "ALAT", "arguments": {...}}</tool_call>`, y espera recibir la definicion de herramientas en el system prompt. El autor no detalla en la model card el volumen de tokens de entrenamiento ni la composicion exacta del dataset; indica que los limites conocidos (matematicas e instruction following mas debiles que v06 y que el base, y aritmetica monetaria que requiere una capa determinista) se describen en la model card del adaptador. Tambien advierte que la version oficial y actualizada es la de Hugging Face, y que los espejos automaticos (GitCode/AtomGit, CSDN) pueden no incluir correcciones, como la del tokenizer del 2026-12-05.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en bosnio, croata, serbio e ingles.
-- Tool calling / function calling mediante dialecto XML propio, con herramientas declaradas en el system prompt.
-- Comportamiento agentico de un solo paso y multi-paso, orientado a tareas con herramientas externas.
-- Seguimiento de instrucciones (IFEval p-strict 0,730 en la version publicada).
-- Razonamiento matematico basico y aritmetica (GSM8K estricto 0,845), con limitaciones documentadas en operaciones monetarias.
-- Capacidad multilingue limitada a las cuatro lenguas declaradas; no se documenta soporte de vision, audio ni otros modos.
-- No dispone de modo de razonamiento explicito (variante nonthink); no se emplean etiquetas think en la generacion.
+- Generacion de texto conversacional en bosnio, croata, serbio e ingles.
+- Tool calling / function calling mediante un dialecto XML propio (`<tool_call>` con `name` y `arguments`), con herramientas declaradas en el system prompt.
+- Uso como agente en flujos de multiples pasos, segun el enfasis del ajuste ("agent" en el nombre y en los tags).
+- Razonamiento matematico basico y resolucion de problemas tipo GSM8K, con rendimiento inferior al de la version v06.
+- Seguimiento de instrucciones (IFEval), con rendimiento inferior al del modelo base.
+- Respuesta directa sin modo de razonamiento extendido (variante non-think).
+- Capacidades de computer-use / GUI grounding evaluadas en la linea `cua` del mismo autor (benchmark ScreenSpot-Pro), aunque no se especifica que este checkpoint concreto sea el evaluado.
+- No se documentan capacidades de vision, audio ni multilingueismo mas alla de los cuatro idiomas listados.
 
 ## Casos de uso
 
-- Atencion al cliente en bosnio, croata y serbio: el modelo gestiona conversaciones multi-turno en las tres lenguas con un rendimiento en su benchmark interno de bosnio del 79,1 %, superior al base, lo que lo hace adecuado para asistentes de primer nivel en mercados regionales.
-- Agentes con herramientas en produccion: el 98,6 % en el banco de herramientas de 72 casos permite integrarlo en flujos donde el modelo debe invocar APIs (consultas de estado, reservas, busquedas) mediante el formato XML entrenado.
-- Automatizacion de back-office con calculo de impuestos: el autor documenta el caso de calculo de IVA (PDV) sobre importes en marcos bosnios (KM); es usable si se anade una capa determinista para la aritmetica monetaria, tal como advierte la model card.
-- Asistente de documentacion tecnica bilingue: la combinacion de 96,7 % en el golden set de ingles y buen rendimiento en bosnio permite redactar y traducir documentacion entre ingles y lenguas del espacio BCS.
-- Clasificacion y extraccion de informacion en corpus regionales: con contexto conversacional y seguimiento de instrucciones, sirve para estructurar textos legales o administrativos en bs/hr/sr hacia JSON.
-- Despliegue local en estaciones de trabajo: al publicarse en GGUF bf16 y ser cuantizable a Q8_0, puede ejecutarse con llama.cpp u Ollama en hardware de gama alta sin GPU dedicada de datacenter.
-- Evaluacion de agentes de computer-use: el ecosistema del autor publica el benchmark `cua` (ScreenSpot-Pro 85,71 %), util para validar pipelines de agentes de interfaz grafica junto a este modelo.
+- Atencion al cliente en bosnio, croata y serbio: el modelo mantiene conversaciones multi-turno en las tres lenguas con un rendimiento medido del 72,75 % en BS-Eval v1 (400 items), superior al base (72,5 %) y a v06 (72,0 %), lo que lo hace util para triaje y respuestas de primer nivel en centros de contacto regionales.
+- Agentes con invocacion de herramientas: con un 98,6 % en el tool bench propio de 72 items, es adecuado para asistentes que consultan APIs (calendario, CRM, ticketing) usando el formato XML documentado y herramientas declaradas en el system prompt.
+- Automatizacion de back-office con entrada de datos: para tareas de extraccion y formateo en BCS donde la latencia importa, la variante non-think evita el coste de tokens de razonamiento.
+- Asistente de desarrollo para equipos locales: puede generar y explicar codigo y documentacion tecnica en ingles (96,7 % en el golden EN de 30 items, igualando al base) y en la lengua local del equipo.
+- Despliegue en local y en el borde: al distribuirse en GGUF bf16 y ser compatible con llama.cpp y Ollama, encaja en estaciones de trabajo y servidores sin GPU de gama alta para prototipos y demos internas.
+- Educacion y administracion publica en la region: generacion de borradores, resumenes y respuestas a consultas ciudadanas en bosnio, croata y serbio, con licencia Apache-2.0 que permite integracion en productos comerciales.
+- Evaluacion de agentes de interfaz grafica: la linea `cua` del autor publica predicciones y scorer (ScreenSpot-Pro 1.355/1.581 = 85,71 %), util para quien construya pipelines de computer-use y quiera una referencia reproducible.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente):
+Resultados reportados por el autor en la model card (cifras "card-reported", no verificadas de forma independiente en esta ficha):
 
 | Metrica | v08 | v06 | Qwen3.5-9B base |
 |---|---|---|---|
@@ -60,48 +61,50 @@ Datos reportados por el autor en la model card (no verificados de forma independ
 | GSM8K strict | 0,845 | 0,925 | 0,790 |
 | IFEval p-strict | 0,730 | 0,795 | 0,830 |
 
-El autor declara que cada cifra publicada va acompanada de un comando, un fichero o la etiqueta "card-reported", y que las no reproducibles figuran como retiradas en `cua/CLAIMS.md`.
+Lectura de los datos: v08 mejora claramente a v06 y al base en BCS golden y en EN golden, y recupera terreno en tool bench respecto al base, pero retrocede frente a v06 en tool bench (98,6 % frente a 100 %), GSM8K (0,845 frente a 0,925) e IFEval (0,730 frente a 0,795). En IFEval queda tambien por debajo del base (0,830). El benchmark ScreenSpot-Pro (85,71 %) corresponde a la linea de computer-use del autor, no necesariamente a este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~18 GB para el fichero bf16 completo; ~9-10 GB para una cuantizacion Q8_0; ~5-6 GB para Q4_K_M (estimacion por tamano de pesos, no reportada por el autor).
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para bf16; RTX 3090/4090 o GPUs de 12-16 GB para cuantizaciones Q8_0/Q4.
-- Cabe en GPU de consumo: si, en RTX 4090 con bf16 y en GPUs de 12 GB o mas con cuantizacion.
-- Despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (via Modelfile), y servidores compatibles con endpoints (tag `endpoints_compatible`). No se menciona soporte verificado de vLLM o TGI para esta arquitectura.
+- VRAM estimada para inferencia: el archivo bf16 ocupa ~17,9 GB, por lo que requiere al menos ~20 GB de VRAM o memoria unificada para cargarse completo; con cuantizacion Q8_0 local el peso baja aproximadamente a la mitad (del orden de 9-10 GB), y Q4_K_M quedaria en torno a 5-6 GB (estimacion, no publicada por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX A6000 para bf16 sin compromisos; RTX 4090 (24 GB) puede cargar el bf16 completo al limite.
+- GPU de consumo: cabe en RTX 4090 y en GPUs de 24 GB en bf16; en tarjetas de 12-16 GB es necesario cuantizar (Q8_0 o inferior). En Apple Silicon con memoria unificada de 24 GB o mas funciona en bf16.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`) y Ollama (via Modelfile con `FROM ./v08-bf16.gguf`), que son los flujos documentados por el autor. Para vLLM o TGI habria que usar el checkpoint `-merged` en safetensors, no el GGUF.
+- Nota operativa del autor: la cuantizacion con `llama-quantize` fallo en su contenedor LUMI por cmake 4.4; funciona con cmake 3.x.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota del autor: la compilacion del cuantizador fallo en el entorno LUMI por cmake 4.4; funciona con cmake 3.x.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| LUMI-9B v08 (este) | 8,95B | no disponible | Apache-2.0 | bs/hr/sr + agentes | GGUF y safetensors en HF |
-| Qwen3.5-9B base | 8,95B | no disponible | Apache-2.0 | generalista multilingue | HF |
-| bs-qwen35-9b-agent-nonthink-v06 | 8,95B | no disponible | Apache-2.0 | bs/hr/sr + agentes (version previa) | HF |
-| shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking | 8,95B | no disponible | no disponible | bosnio, cuantizado Q8 | HF |
+| Modelo | Parametros | Contexto | BCS (golden 43) | Tool bench (72) | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| LUMI-9B v08 (este) | ~8,95 B | no disponible | 79,1 % | 98,6 % | Apache-2.0 | GGUF bf16, safetensors (merged) |
+| LUMI-9B v06 | ~8,95 B (derivado de Qwen3.5-9B) | no disponible | 72,1 % | 100,0 % | Apache-2.0 | no disponible en esta ficha |
+| Qwen3.5-9B base | ~8,95 B | no disponible | 74,4 % | 97,2 % | no disponible en esta ficha | safetensors |
+| shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking | ~8,95 B | no disponible | no disponible | no disponible | no disponible | GGUF Q8 |
 
-Frente a v06, v08 mejora en bosnio golden (79,1 % frente a 72,1 %) pero empeora en GSM8K (0,845 frente a 0,925) e IFEval (0,730 frente a 0,795), y baja en tool bench (98,6 % frente a 100 %). Frente al base, gana en bosnio y herramientas pero pierde en IFEval (0,730 frente a 0,830).
+La comparativa se limita a modelos de la misma familia y tamano porque no se dispone de datos de benchmarks de alternativas externas en la informacion proporcionada. La eleccion entre v08 y v06 depende del eje prioritario: v08 es mejor en BCS y en ingles, mientras que v06 conserva ventaja en tool bench, GSM8K e IFEval.
 
 ## Limitaciones y advertencias
 
-- Razonamiento matematico e instrucciones mas debiles que v06 y que el modelo base: GSM8K e IFEval por debajo en ambas comparaciones.
-- Aritmetica monetaria no fiable: el autor recomienda una capa determinista para calculos con importes (PDV, conversiones).
-- Cobertura linguistica limitada a bs, hr, sr e en; no hay evidencia de rendimiento en otras lenguas.
-- Riesgo de alucinacion inherente a modelos de 9B sin modo de razonamiento explicito; el formato "nonthink" reduce la auto-verificacion.
-- Dependencia de un dialecto XML propietario para tool calling (`<tool_call>...</tool_call>`): requiere adaptar el parser del orquestador y declarar herramientas en el system prompt.
-- Benchmarks propios (BS golden, BS-Eval, tool bench) no son estandares de la comunidad; las cifras son card-reported.
-- No se documenta la longitud de contexto efectiva, lo que impide planificar cargas con documentos largos.
-- Licencia Apache-2.0 permite uso comercial, pero persisten las condiciones heredadas del modelo base Qwen3.5-9B.
-- El repositorio pesa 27,4 GB y solo publica bf16; las cuantizaciones deben generarse localmente.
+- Matematicas e instruction following mas debiles que v06 y que el modelo base: GSM8K strict 0,845 frente a 0,925 de v06, e IFEval p-strict 0,730 frente a 0,830 del base.
+- Aritmetica monetaria no fiable: el propio autor indica que los calculos sobre dinero requieren una capa determinista externa. No debe usarse como calculadora financiera.
+- Tool bench ligeramente inferior a v06 (98,6 % frente a 100 %): si el caso de uso depende criticamente de la invocacion de herramientas, conviene evaluar ambas versiones.
+- Cobertura linguistica limitada a bs, hr, sr e ingles; no hay datos de rendimiento en castellano ni en otras lenguas.
+- Longitud de contexto no documentada: no es posible planificar cargas de contexto largo sin verificacion previa.
+- Riesgo de alucinacion no cuantificado: no se publican tasas de factualidad ni de hallucination en la informacion disponible.
+- Sesgos conocidos: no documentados en la model card; al derivar de Qwen3.5-9B y entrenarse con datos BCS, cabe esperar los sesgos del modelo base y del corpus regional, sin que el autor los detalle.
+- Formato de tool calling propietario (dialecto XML): requiere adaptar el parser del orquestador; no es compatible de serie con el esquema JSON de OpenAI.
+- Distribucion GGUF: para usar vLLM o TGI hay que recurrir al checkpoint `-merged` en safetensors, con mayor requisito de VRAM.
+- Espejos automaticos (GitCode/AtomGit, CSDN) pueden estar desactualizados y carecer de correcciones como la del tokenizer del 2026-12-05; usar solo el repo oficial de Hugging Face.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B y del checkpoint de partida de shaban2024.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v08-gguf
-- Checkpoint fusionado: https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v08-merged
-- Version sin GGUF: https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v08
+- Modelo en Hugging Face (GGUF): https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v08-gguf
+- Checkpoint fusionado (safetensors): https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v08-merged
 - Version anterior v06: https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v06
+- Adaptador v08: https://huggingface.co/BH-Language-AI/bs-qwen35-9b-agent-nonthink-v08
 - Modelo de partida: https://huggingface.co/shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Benchmark `cua` (ScreenSpot-Pro): https://doi.org/10.5281/zenodo.24732632
-- Repositorio `cua`: https://github.com/gamai-io/cua
-- Evidencia de acciones firmadas `gama-mandate` 1.0.58: https://doi.org/10.5281/zenodo.24732646
+- Benchmark computer-use `cua` (ScreenSpot-Pro): https://github.com/gamai-io/cua
+- DOI del benchmark `cua`: https://doi.org/10.5281/zenodo.24732632
+- DOI de evidencia de acciones firmadas `gama-mandate` 1.0.58: https://doi.org/10.5281/zenodo.24732646

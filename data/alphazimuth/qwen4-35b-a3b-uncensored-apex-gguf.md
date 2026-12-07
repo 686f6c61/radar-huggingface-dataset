@@ -2,98 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-APEX-GGUF es un conjunto de cuantizaciones GGUF publicadas por alphaZimuth a partir del checkpoint BF16 OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez deriva del modelo original Qwen/Qwen4-35B-A3B de Qwen. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros nominales (55.518.065.792 parametros totales segun el recuento de safetensors) y aproximadamente 3.000 millones de parametros activos por token, segun la nomenclatura A3B. La variante "Uncensored" elimina las capas de rechazo del modelo original.
+Qwen4-35B-A3B-Uncensored-APEX-GGUF es una coleccion de cuantizaciones GGUF del checkpoint Qwen4-35B-A3B-Uncensored, publicado por el usuario alphaZimuth a partir del modelo BF16 de OpenUncensored. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con capacidad de vision, derivado de la familia Qwen4, y reempaquetado en cinco niveles de cuantizacion (Balanced, Quality, Compact, Mini y Nano) optimizados para llama.cpp.
 
-Esta publicacion no introduce pesos nuevos: es un trabajo de cuantizacion con recetas por tensor (APEX-I) calibradas con imatrix sobre 279.552 tokens, mas un fichero companion opcional para decodificacion especulativa mediante multi-token prediction (MTP) nativo. Se ofrecen cuatro niveles (Quality, Compact, Mini, Nano) entre 23,89 GB y 43,94 GB en disco, todos ejecutables en llama.cpp con soporte de la arquitectura `qwen4exp` y `draft-mtp`.
+El modelo resuelve el problema de desplegar un MoE de gran tamano en hardware de consumo: los pesos originales en BF16 ocupan cientos de gigabytes, mientras que las variantes APEX-I reducen el peso en disco desde 47,98 GB (Balanced) hasta 23,89 GB (Nano). Incorpora ademas un encoder de vision BF16 compartido y un fichero opcional de prediccion multi-token (MTP) para decodificacion especulativa.
 
-Su relevancia practica es doble: permite desplegar un MoE de 55.000 millones de parametros en hardware de consumo con offload parcial de expertos a CPU, y anade decodificacion especulativa MTP para acelerar la generacion. El checkpoint base incluye innovaciones como hyper-connections y una tabla de embeddings n-gram por capa (PLE), que las recetas de cuantizacion tratan con precision diferenciada.
+Es relevante ahora porque permite ejecutar un modelo multimodal de ~55.500 millones de parametros totales con activacion dispersa en GPUs de consumo como la RTX 5090, manteniendo entrada de imagen y generacion de texto en un unico stack de llama.cpp. La licencia Apache 2.0 facilita su uso comercial, si bien el caracter "uncensored" del checkpoint base exige controles adicionales en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura `qwen4exp` en llama.cpp), con hyper-connections y tabla PLE por capa |
-| Parametros totales | 55.518.065.792 |
-| Parametros activos | Aproximadamente 3.000 millones (nomenclatura A3B; cifra exacta no disponible) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la verificacion local uso 1.024 tokens) |
-| Tipos de cuantizacion | Q6_K, Q8_0, Q5_0, IQ4_XS, Q4_K, Q5_K, Q4_0, IQ3_XXS, IQ3_S, Q3_K, IQ2_XXS, Q2_K (segun nivel APEX-I) |
-| Idiomas soportados | No disponibles (el corpus de calibracion incluye prosa multilingue, codigo y conversaciones) |
+| Arquitectura | Transformer MoE con atencion y expertos enrutados y compartidos, hiper-conexiones y embeddings n-gram por capa (PLE); arquitectura llama.cpp `qwen4exp` |
+| Parametros totales | 55.518.065.792 (~55,5 mil millones) |
+| Parametros activos | 35B-A3B segun denominacion del modelo base (aproximadamente 3 mil millones activos por token, dato no verificado en la informacion disponible) |
+| Longitud de contexto | no disponible (los ejemplos de prueba usan `-c 1024` y `-c 2048`, no el maximo del modelo) |
+| Tipos de cuantizacion | Q6_K, Q5_K, Q5_0, Q4_K, Q4_0, IQ4_XS, IQ3_XXS, IQ3_S, Q3_K, IQ2_XXS, Q2_K, Q8_0 (segun nivel APEX-I) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el checkpoint base) |
+| Formato de pesos | GGUF (llama.cpp); encoder de vision y MTP en GGUF BF16 y Q8_0 respectivamente |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos: de los 55.518 millones de parametros totales, solo alrededor de 3.000 millones se activan por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. La arquitectura `qwen4exp` incorpora ademas hyper-connections y una tabla de embeddings n-gram por capa (PLE), que en estas cuantizaciones recibe tratamiento especifico (Q5_0 en Quality, Q4_0 en el resto de niveles). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
+El modelo base es un transformer de tipo Mixture of Experts con expertos enrutados y expertos compartidos, hiper-conexiones y una tabla de embeddings n-gram por capa (PLE). La cuantizacion APEX-I aplica recetas por tensor diferenciadas: los expertos enrutados reciben Q6_K en los bloques iniciales y finales y Q5_K en los intermedios (Balanced), o Q6_K completo (Quality), mientras que las proyecciones de atencion y los expertos compartidos usan Q8_0 y la tabla PLE se reduce a Q5_0 o Q4_0. Los niveles Mini y Nano reservan mayor precision para bloques frontera y para bloques que contienen expertos no observados durante la calibracion.
 
-El trabajo de alphaZimuth se centra en la cuantizacion: genero un GGUF BF16 de calibracion en Q4_K_M, calculo una imatrix con 546 bloques de 512 tokens (279.552 tokens en total) compuestos por prosa multilingue, codigo y 137 conversaciones renderizadas con la plantilla de chat de Qwen4, incluyendo tool calls. La calibracion observo 10.234 de los 10.240 expertos enrutados (99,94%); Mini y Nano reservan mayor precision para bloques frontera y bloques con expertos no observados. Los tensores MTP nativos se extraen del mismo snapshot BF16 y se publican como fichero Q8_0 separado de 2,01 GB, compartido por los cuatro niveles.
+La calibracion imatrix proceso 546 bloques de 512 tokens (279.552 tokens en total) con prosa multilingue, codigo y 137 conversaciones renderizadas con la plantilla de chat de Qwen4, incluyendo tool calls. Se observaron 10.234 de los 10.240 expertos enrutados (99,94%). El encoder de vision consta de 27 capas y se distribuye como fichero BF16 independiente (0,90 GB), y el modulo MTP se publica como GGUF Q8_0 de 2,01 GB. No se detalla en la informacion disponible el volumen de tokens de preentrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno con plantilla de chat de Qwen4.
-- Razonamiento y generacion de codigo (el corpus de calibracion incluye codigo y tool calls).
-- Soporte de tool calling / function calling, segun la plantilla de chat empleada en la calibracion.
-- Decodificacion especulativa mediante MTP nativo con el fichero companion (`--spec-type draft-mtp`).
-- Capacidad multilingue: la calibracion incluye prosa multilingue y se verifico una explicacion en chino; el inventario exacto de idiomas no esta disponible.
-- Modo "uncensored": el checkpoint base elimina las capas de rechazo del modelo original, lo que amplia el rango de respuestas pero incrementa el riesgo de contenido inapropiado.
-- No se documentan capacidades de vision ni audio en la informacion disponible.
+- Entrada de imagen mediante encoder de vision de 27 capas y proyector BF16 (pipeline image-text-to-text).
+- Prediccion multi-token (MTP) nativa para decodificacion especulativa con `--spec-type draft-mtp`.
+- Soporte de tool calling y function calling, presente en el corpus de calibracion.
+- Razonamiento multi-paso y uso como agente en flujos con llama-server.
+- Generacion de codigo, segun la composicion del corpus de calibracion (prosa, codigo y conversaciones).
+- Capacidades multilingues: el corpus de calibracion incluye prosa multilingue, aunque la lista oficial de idiomas no esta disponible.
+- Modo "uncensored": el checkpoint base elimina restricciones de contenido, lo que habilita respuestas sin filtros pero exige salvaguardas propias.
 
 ## Casos de uso
 
-- Despliegue local de un MoE de gran tamano: con el nivel Compact (32,48 GB) y offload de 18 capas de expertos a CPU (`-ncmoe 18`), el modelo cabe en una GPU de consumo de gama alta con memoria suficiente, permitiendo inferencia privada sin servicios en la nube.
-- Generacion de codigo asistida en estaciones de trabajo: el soporte de tool calling y la plantilla de chat de Qwen4 permiten integrarlo en asistentes de IDE o pipelines de revision que invocan funciones externas.
-- Aceleracion de inferencia en produccion: el fichero MTP Q8_0 habilita decodificacion especulativa; en las pruebas del autor se aceptaron 49 de 60 borradores en el prompt de lista de enteros, lo que reduce el numero de pasos de decodificacion.
-- Experimentacion con contenido sin filtros: la variante Uncensored es adecuada para investigacion sobre seguridad, red teaming y evaluacion de sesgos, siempre en entornos controlados.
-- Prototipado de agentes multi-paso: la ventana de contexto (no documentada) y el soporte de tool calls permiten cadenas de razonamiento con llamadas a herramientas, aunque la verificacion local se limito a 1.024 tokens.
-- Despliegue en servidores con llama-server: la configuracion probada (`--lazy-mode on`, `-ngl 99`, `-fa on`) permite servir el modelo con lectura bajo demanda de la tabla PLE, util para equipos con memoria limitada.
+- Asistente conversacional autoalojado: el modelo gestiona dialogos multi-turno con contexto ampliable mediante `-c`, adecuado para equipos que quieren evitar dependencias de API externas y mantener los datos en local.
+- Analisis de imagenes en local: con `--mmproj` se pueden enviar imagenes via `image_url` para descripcion, extraccion de texto o respuesta a preguntas visuales, sin salir del stack de llama.cpp.
+- Generacion de codigo en pipelines internos: su soporte de tool calling y su naturaleza MoE permiten integrarlo en asistentes de IDE o revision de codigo con latencia contenida en GPUs de consumo.
+- Agentes multi-paso: la decodificacion especulativa con MTP acelera la generacion de secuencias largas tipicas de bucles de agente (planificacion, llamada a herramienta, sintesis).
+- Investigacion sobre modelos sin censura: util para estudiar comportamiento, sesgos y alineacion en modelos sin filtros, comparando variantes Balanced frente a Quality.
+- Despliegue en hardware modesto: las variantes Mini (27,84 GB) y Nano (23,89 GB) permiten ejecutar el modelo con offload parcial de expertos a CPU en equipos con una sola GPU de 24 GB.
+- Prototipado multimodal en estaciones de trabajo: el par Compact + mmproj BF16 ofrece entrada de imagen con un peso en disco de 32,48 GB, manejable en un SSD NVMe convencional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta una verificacion local cualitativa con decodificacion especulativa:
+La model card menciona una comparativa "Strata" de 100 tareas entre las variantes Quality y UD-Q5_K_XL, pero no se publican los resultados numericos en la informacion disponible.
 
-| Nivel | Lista de enteros (formato) | Borradores aceptados (lista) | Borradores aceptados (explicacion en chino) |
-|---|---|---|---|
-| Quality | Pass | 49 / 60 | 89 / 208 |
-| Compact | Pass | 49 / 60 | 83 / 225 |
-| Mini | Pass | 49 / 60 | 90 / 205 |
-| Nano | Pass | 49 / 60 | 88 / 207 |
-
-Pruebas realizadas con thinking desactivado, temperatura 0 y contexto de 1.024 tokens. La explicacion en chino supero la frase unica solicitada y alcanzo el limite de 160 tokens de salida en todos los niveles.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente el tamano del fichero GGUF mas overhead de contexto y cache KV. Quality 43,94 GB, Compact 32,48 GB, Mini 27,84 GB, Nano 23,89 GB; el fichero MTP anade 2,01 GB.
-- GPU probada por el autor: RTX 5090 D v2 en Windows con llama.cpp b12973.
-- Offload de expertos a CPU probado: `-ncmoe 30` (Quality), `-ncmoe 18` (Compact y Mini), `-ncmoe 14` (Nano).
-- GPU de consumo: Nano y Mini pueden caber en GPUs de 24-32 GB con offload parcial; Compact y Quality requieren 32 GB o mas, o bien offload adicional a RAM.
-- Opciones de despliegue: llama.cpp con soporte de `qwen4exp` y `draft-mtp` (probado con `llama-server`). No se documenta compatibilidad con vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles; la decodificacion especulativa MTP mejora la tasa de aceptacion de borradores (49/60 en el caso medido), pero no se publican tokens por segundo.
+- VRAM estimada: depende del nivel. Balanced (47,98 GB) y Quality (43,94 GB) requieren offload de expertos a CPU o multiples GPUs; Compact (32,48 GB) cabe en GPUs de 48 GB o con `-ncmoe 18`; Mini (27,84 GB) y Nano (23,89 GB) son las opciones para GPUs de 24 GB con offload parcial.
+- GPU recomendadas: RTX 5090 D v2 (probada por el autor con Quality, Compact, Mini y Nano); A100 80 GB o H100 para ejecucion integra en GPU; RTX 4090 24 GB viable con Mini o Nano y offload.
+- Cabe en GPU de consumo: si, con Mini y Nano en RTX 4090 o RTX 5090; Balanced se probo en CPU.
+- Opciones de despliegue: llama.cpp (build b12973 o superior con soporte `qwen4exp` y `draft-mtp`), llama-server; no se mencionan vLLM, TGI ni Ollama.
+- Ajustes probados: `-ncmoe 30` (Quality), `18` (Compact y Mini), `14` (Nano); Balanced en CPU con `-ngl 0 -ngld 0 -ncmoe 40 --fit off`.
+- Latencia y throughput: no disponibles de forma numerica; el autor indica que Balanced decodifica mas rapido que Quality en la comparativa Strata.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-APEX-GGUF (este) | 55.518.065.792 | ~3.000 millones | No disponible | Apache 2.0 | GGUF |
-| Qwen/Qwen4-35B-A3B (original) | 35.000 millones (nominal) | ~3.000 millones | No disponible | No disponible en la informacion | Safetensors |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | No disponible | ~3.000 millones | No disponible | No disponible en la informacion | Safetensors (BF16) |
+| Qwen4-35B-A3B-Uncensored-APEX (este) | ~55,5B totales | no disponible | Si (mmproj BF16) | Apache 2.0 | GGUF |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | ~55,5B totales | no disponible | Si | Apache 2.0 | BF16 safetensors |
+| Variante UD-Q5_K_XL (mencionada en Strata) | ~55,5B totales | no disponible | no disponible | no disponible | GGUF |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la eliminacion de capas de rechazo aumenta el riesgo de generar contenido inapropiado, danino o ilegal; requiere moderacion externa en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de factualidad.
-- Contexto: la verificacion local se limito a 1.024 tokens y no se especifica la longitud maxima soportada.
-- Idiomas: el inventario exacto no esta disponible; la calidad fuera de los idiomas del corpus de calibracion no esta verificada.
-- La cuantizacion agresiva (Nano, IQ2_XXS) puede degradar la calidad frente a Quality; el autor no publica metricas de perplejidad por nivel.
-- Requiere una build de llama.cpp que soporte `qwen4exp` y `draft-mtp` (probada b12973); versiones anteriores no cargaran el modelo.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Uncensored puede estar sujeto a las condiciones del modelo original de Qwen, no detalladas en la informacion disponible.
-- El fichero MTP es opcional; sin el, se pierde la aceleracion por decodificacion especulativa.
+- El checkpoint base es "uncensored": puede generar contenido sin filtros, lo que exige moderacion y politicas de uso en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad.
+- La lista de idiomas soportados no esta disponible; el rendimiento fuera de los idiomas del corpus de calibracion puede degradarse.
+- Las cuantizaciones Mini y Nano pierden precision de forma notable (IQ2/IQ3) y pueden degradar tareas complejas de razonamiento o codigo.
+- Requiere builds recientes de llama.cpp con soporte `qwen4exp` y `draft-mtp`; versiones antiguas no cargaran el modelo.
+- La tabla PLE es grande y requiere `--lazy-mode on` para lecturas bajo demanda; sin ello el consumo de memoria crece.
+- El autor probo el modelo en Windows con llama.cpp b12973; no hay validacion publicada en otros backends (vLLM, TGI).
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del checkpoint base y las implicaciones legales del contenido sin censura.
 
 ## Enlaces
 
-- [alphaZimuth/Qwen4-35B-A3B-Uncensored-APEX-GGUF en Hugging Face](https://huggingface.co/alphaZimuth/Qwen4-35B-A3B-Uncensored-APEX-GGUF)
-- [OpenUncensored/Qwen4-35B-A3B-Uncensored](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored)
-- [Revision BF16 fijada del checkpoint base](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored/tree/e347b9c6954e6a2277e6805247cc8497488b2c2a)
-- [Qwen/Qwen4-35B-A3B (checkpoint original)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- [llama.cpp release b12973](https://github.com/ggml-org/llama.cpp/releases/tag/b12973)
-- [Corpus de calibracion](https://gist.github.com/bartowski1182/e26453c0404e24eb317543ec5360f87a)
+- Hugging Face: https://huggingface.co/alphaZimuth/Qwen4-35B-A3B-Uncensored-APEX-GGUF
+- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Revision BF16 fijada: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored/tree/e347b9c6954e6a2277e6805247cc8497488b2c2a
+- Release de llama.cpp probada: https://github.com/ggml-org/llama.cpp/releases/tag/b12973
+- Definiciones de perfiles APEX: https://github.com/localai-org/apex-quant/blob/main/scripts/generate_config.sh
+- Corpus de calibracion: https://gist.github.com/bartowski1182/e26453c0404e24eb317543ec5360f87a

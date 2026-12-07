@@ -2,92 +2,97 @@
 
 ## Resumen
 
-TinyLlama-1.1B-LLM-Study-Buddy-qlora es un ajuste fino (fine-tuning) del modelo TinyLlama-1.1B, publicado en Hugging Face por el usuario marudhupandiyan. El nombre del repositorio indica que se trata de una adaptacion orientada a asistencia de estudio ("Study Buddy") realizada mediante QLoRA, una tecnica de ajuste eficiente en parametros que combina cuantizacion de 4 bits del modelo base con adaptadores de bajo rango (LoRA). El modelo se distribuye en formato safetensors y es compatible con la libreria transformers.
+TinyLlama-1.1B LLM Study Buddy es un adaptador QLoRA de 25,3 MB publicado por el usuario marudhupandiyan sobre el modelo base TinyLlama/TinyLlama-1.1B-Chat-v1.0. No se trata de un modelo completo, sino de un conjunto de pesos LoRA (r=16, alpha=32) entrenados mediante SFT con la librería TRL sobre un dataset propio de 742 pares pregunta-respuesta centrados en fundamentos de LLM. Su objetivo es reestilizar las respuestas del modelo base para que explique conceptos de IA con un tono cercano, estructurado y didáctico ("study buddy"), con negritas, viñetas y resúmenes de una línea.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card sustantiva (la existente es la plantilla autogenerada por Hugging Face, con todos los campos marcados como "[More Information Needed]"), no declara licencia, idiomas ni pipeline, y registra cero descargas y cero likes en el momento de la consulta. El tamano del repositorio aparece como 0.0 GB, lo que sugiere que los pesos podrian no estar efectivamente alojados o que la informacion esta incompleta.
+El experimento es deliberadamente modesto: se entrenó en una GPU T4 gratuita de Google Colab durante unos 21 minutos (3 épocas, 126 pasos, 933K tokens). La model card es transparente sobre sus límites: el adaptador aprende bien el estilo, pero no corrige las lagunas factuales del modelo base de 1.1B, que llega a confundir RAG con "Recurrent Attention Graph". Es relevante ahora como ejemplo reproducible de pipeline QLoRA de bajo coste y como caso de estudio de la diferencia entre estilo y conocimiento en SFT con pocos datos.
 
-TinyLlama-1.1B es un transformer decoder-only de aproximadamente 1.100 millones de parametros, preentrenado sobre unos 3 billones (3T) de tokens segun la documentacion publica del modelo base original. Este ajuste concreto hereda esa arquitectura y ese conocimiento, pero anade una especializacion declarada hacia tareas de estudio que no esta documentada tecnicamente en el repositorio. Se recomienda tratar esta ficha como una evaluacion del modelo base con un ajuste no verificado.
+Por su tamaño y naturaleza (adaptador sobre TinyLlama), su utilidad práctica es limitada fuera de entornos educativos, demos y experimentación. La licencia del adaptador es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de TinyLlama-1.1B) |
-| Parametros totales | ~1.100 millones (modelo base TinyLlama-1.1B); parametros del adaptador QLoRA no disponibles |
+| Arquitectura | Transformer decoder-only (TinyLlama-1.1B) con adaptador LoRA/QLoRA |
+| Parametros totales | 1,11B (modelo base) + 12,6M entrenables en el adaptador (1,13%) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en el repositorio (el modelo base TinyLlama soporta 2048 tokens) |
-| Tipos de cuantizacion | QLoRA implica cuantizacion de 4 bits durante el entrenamiento; cuantizaciones de inferencia no declaradas |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 0.0 GB (segun Hugging Face) |
-| Descargas / likes | 0 / 0 |
+| Longitud de contexto | 1024 tokens (longitud máxima de secuencia usada en entrenamiento; el modelo base soporta 2048) |
+| Tipos de cuantizacion | Entrenado en 4-bit nf4 con doble cuantizacion; el adaptador se publica en safetensors y se aplica sobre el base en fp16/fp32 o cuantizado |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base aparte |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a TinyLlama-1.1B, un transformer decoder-only con atencion multi-cabeza estandar, normalizacion RMSNorm, activacion SwiGLU y RoPE para codificacion posicional. El modelo base fue preentrenado por el proyecto TinyLlama sobre aproximadamente 3 billones de tokens, con un contexto de 2048 tokens. Este repositorio concreto aplica un ajuste fino supervisado mediante QLoRA, tecnica que congela los pesos del modelo base cuantizados a 4 bits y entrena adaptadores LoRA de bajo rango.
+El adaptador se entrena sobre TinyLlama-1.1B-Chat-v1.0, un transformer decoder-only de 1,1B parámetros. La técnica empleada es QLoRA en 4 bits (nf4, doble cuantización, cómputo en float16), con configuración LoRA de r=16, lora_alpha=32, lora_dropout=0,05 y target_modules="all-linear". Se usó paged_adamw_8bit con learning rate 2e-4 y schedule coseno, batch efectivo de 16 (batch_size=2 × grad_accum=8), longitud máxima de 1024 tokens y 3 épocas sobre el dataset marudhupandiyan/llm-fundamentals-sft (742 pares Q&A, split 90/10).
 
-No se dispone de informacion sobre el dataset de ajuste, el numero de pasos, la tasa de aprendizaje, el rango de los adaptadores, la composicion de los datos ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no documenta ningun detalle del procedimiento de entrenamiento, y los tags del repositorio no aportan pistas adicionales mas alla de la referencia generica al paper de Lacoste et al. (2019) sobre emisiones de carbono, que aparece en la plantilla por defecto.
+El entrenamiento completo requirió aproximadamente 21 minutos en una T4 de 15 GB. La pérdida de validación bajó de 2,197 (época 1) a 2,076 (época 3), con una brecha final respecto al train de 0,026, sin señales claras de sobreajuste. La precisión media de token alcanzó el 56,7%. No se documenta uso de RLHF ni DPO; es SFT puro. La innovación destacable no es arquitectónica, sino metodológica: un pipeline completo y reproducible de ajuste instructivo con recursos gratuitos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base TinyLlama-1.1B.
-- Razonamiento basico y respuesta a preguntas de dominio general, con la calidad propia de un modelo de 1.1B parametros.
-- Capacidad declarada (por el nombre del repositorio) de asistencia al estudio, sin documentacion tecnica que la respalde.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el modelo base esta entrenado predominantemente en ingles).
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Generación de texto en inglés con estilo didáctico: explicaciones con negritas, viñetas y "stickies" de una línea.
+- Explicación de conceptos fundamentales de LLM (tokens, embeddings, atención, etc.) dentro del alcance del dataset de entrenamiento.
+- Formato conversacional mediante chat template del modelo base (apply_chat_template).
+- No soporta tool calling ni function calling de forma nativa.
+- No está orientado a razonamiento multi-paso ni a uso como agente.
+- Capacidades multilingües muy limitadas: entrenado y evaluado en inglés.
+- No dispone de modo thinking, visión ni audio.
+- Razonamiento y matemáticas: heredados del modelo base de 1.1B, con calidad baja.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: al ser un modelo de 1.1B parametros, puede ejecutarse en hardware modesto para validar flujos de dialogo antes de migrar a modelos mayores. Adecuado por su bajo coste computacional, no por su calidad de respuesta.
-- Experimentacion academica con QLoRA: el repositorio sirve como ejemplo practico de ajuste eficiente en parametros sobre un modelo pequeno, util para cursos y talleres de fine-tuning.
-- Despliegue en entornos con recursos muy limitados: cabe en GPUs de consumo e incluso en CPU con cuantizacion adecuada, lo que permite pruebas offline o en dispositivos edge.
-- Generacion de texto de relleno o borradores: para tareas donde la precision no es critica (resumenes preliminares, esquemas), el modelo puede aportar un primer borrador que un humano revise.
-- Base para ajustes posteriores: al ser un checkpoint pequeno, puede servir como punto de partida para fine-tunings especificos en dominios acotados con presupuesto reducido.
-- Educacion sobre ciclo de vida de modelos: util para demostrar el flujo completo de publicacion en Hugging Face, desde el ajuste hasta la subida del repositorio, incluyendo las carencias tipicas de documentacion.
+- Demo educativa de QLoRA: sirve como ejemplo reproducible de ajuste fino con PEFT y TRL en una GPU gratuita, útil para talleres y tutoriales.
+- Asistente de estudio de fundamentos de LLM: responde preguntas básicas sobre tokens, embeddings y atención con un formato claro y amigable, adecuado para principiantes.
+- Generación de material didáctico estilizado: produce resúmenes con viñetas y negritas a partir de apuntes, gracias al estilo aprendido.
+- Prototipado rápido de chatbots con tono personalizado: permite validar ideas de UX conversacional antes de invertir en modelos mayores.
+- Comparativa estilo vs. hechos en SFT: caso de estudio para investigar cómo el ajuste con pocos datos modifica la forma pero no el conocimiento.
+- Base para experimentos de RAG: la propia model card sugiere emparejarlo con recuperación para mitigar alucinaciones en dominios técnicos.
+- Entorno de pruebas de bajo coste: útil para validar pipelines de despliegue (transformers + PEFT) antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones propias ni referencias a las del modelo base. Para contextualizar, TinyLlama-1.1B reporta en su documentacion oficial resultados en MMLU, HellaSwag, ARC y GSM8K, pero este ajuste concreto no aporta mediciones que permitan verificar si el fine-tuning ha mejorado o degradado dichas cifras.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo reporta métricas de entrenamiento:
+
+| Epoca | Training loss | Validation loss | Precision media de token |
+|---|---|---|---|
+| 1 | 2,327 | 2,197 | 54,9% |
+| 2 | 2,082 | 2,090 | 56,5% |
+| 3 | 2,050 | 2,076 | 56,7% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 2,2 GB solo para pesos, mas overhead de activaciones y cache KV (en torno a 3-4 GB en total).
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 0,7-1 GB para pesos, con un total practico de 1,5-2 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (GTX 1650, RTX 3050, RTX 4060); para 4 bits basta con 2 GB (GTX 1050 Ti, integradas modernas con suficiente memoria compartida).
-- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas de los ultimos ocho anos, y en CPU con llama.cpp.
-- Opciones de despliegue: transformers (nativo), llama.cpp con conversion a GGUF, Ollama, vLLM (soporte de modelos pequenos), TGI.
-- Latencia y throughput estimados: no disponibles para este checkpoint concreto; en un modelo de 1.1B se esperan decenas de tokens por segundo en GPU de consumo y unos pocos tokens por segundo en CPU.
+- VRAM estimada para inferencia: en fp16, el modelo base de 1,1B ocupa aproximadamente 2,2 GB de pesos, más overhead de activaciones y KV cache; en la práctica cabe en GPUs de 4-6 GB.
+- En cuantización 4-bit (por ejemplo, GGUF Q4), el modelo base ronda 0,7-0,9 GB y puede ejecutarse en CPU o GPUs integradas.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es más que suficiente; también funciona en T4 (la usada para entrenar).
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU dedicada con 6 GB o más; incluso en 4 GB con cuantización.
+- Opciones de despliegue: transformers + PEFT (como muestra la model card), llama.cpp/Ollama (fusionando el adaptador con el base y convirtiendo a GGUF), vLLM y TGI (previo merge del adaptador).
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño del modelo, se espera una latencia baja en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| TinyLlama-1.1B-LLM-Study-Buddy-qlora | ~1,1B | No disponible | No disponible | Hugging Face (0 descargas) | Ajuste QLoRA no documentado |
-| TinyLlama-1.1B (base) | ~1,1B | 2048 | Apache 2.0 | Hugging Face, ampliamente usado | Modelo original, documentado y con benchmarks |
-| Qwen2.5-1.5B | ~1,5B | 32.768 | Apache 2.0 | Hugging Face | Mayor contexto y rendimiento, multilingue |
-| SmolLM2-1.7B | ~1,7B | 8192 | Apache 2.0 | Hugging Face | Alternativa moderna con mejor soporte de tool calling |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| TinyLlama-1.1B-LLM-Study-Buddy-qlora (este) | 1,1B + adaptador 12,6M | 1024 (entrenamiento) | Apache 2.0 | Adaptador QLoRA educativo, inglés, estilo didáctico |
+| TinyLlama/TinyLlama-1.1B-Chat-v1.0 (base) | 1,1B | 2048 | Apache 2.0 | Modelo base sin el estilo aprendido; más conocimiento general |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32K | Apache 2.0 | Alternativa sugerida por el propio autor; mejor conocimiento factual |
+| SmolLM2-1.7B-Instruct | 1,7B | 8K | Apache 2.0 | Modelo pequeño instructivo con mejor rendimiento general |
 
-La comparativa evidencia que este repositorio no ofrece ventajas verificables frente al modelo base del que deriva ni frente a alternativas contemporaneas de tamano similar, todas ellas con licencia clara, documentacion completa y benchmarks publicados.
+No se dispone de comparaciones cuantitativas de benchmarks entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla autogenerada, sin informacion sobre datos, entrenamiento, evaluacion ni uso previsto.
-- Licencia no declarada: no es posible determinar si el uso comercial esta permitido; esto bloquea su adopcion en produccion.
-- Idiomas no declarados: se desconoce si el ajuste conserva el sesgo hacia el ingles del modelo base o si se ha entrenado en castellano.
-- Riesgo elevado de alucinacion: los modelos de 1.1B parametros tienen capacidad limitada de razonamiento y factualidad, y el ajuste no documentado puede haber degradado aun mas el modelo base.
-- Sesgos desconocidos: al no documentarse el dataset de ajuste, no se pueden evaluar sesgos introducidos por el fine-tuning.
-- Repositorio con 0.0 GB: posible que los pesos no esten completos o que el repositorio solo contenga configuracion y adaptadores; verificar antes de descargar.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- No apto para produccion sin evaluacion previa: se recomienda auditar el checkpoint, verificar la integridad de los pesos y ejecutar evaluaciones propias antes de cualquier despliegue.
+- Alucinaciones factuales: el autor documenta explícitamente que el adaptador no corrige las lagunas del modelo base (ejemplo: confunde RAG con "Recurrent Attention Graph").
+- Alcance estrecho: solo cubre los temas del dataset de 742 pares Q&A; fuera de ese dominio, el comportamiento es el del TinyLlama base.
+- Idioma: únicamente inglés; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
+- Contexto limitado: entrenado con secuencias de 1024 tokens; conversaciones largas pueden degradar la calidad.
+- Sesgos: no documentados por el autor; hereda los sesgos del modelo base y del dataset, sin evaluación específica.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset deben verificarse por separado; el dataset no tiene licencia indicada en la información disponible.
+- Escaso soporte comunitario: 53 descargas y 1 like en el momento de la consulta; no hay garantías de mantenimiento.
+- No apto para producción crítica sin RAG o verificación factual: el propio autor recomienda emparejarlo con recuperación o migrar a un modelo base mayor.
+- Sin benchmarks publicados: no es posible comparar su rendimiento de forma objetiva con alternativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/marudhupandiyan/TinyLlama-1.1B-LLM-Study-Buddy-qlora
-- Modelo base TinyLlama-1.1B: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
-- Paper de referencia sobre emisiones (citado en la plantilla): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental ML: https://mlco2.github.io/impact
-- Documentacion de QLoRA (paper original): https://arxiv.org/abs/2305.14314
+- Modelo en Hugging Face: https://huggingface.co/marudhupandiyan/TinyLlama-1.1B-LLM-Study-Buddy-qlora
+- Modelo base: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
+- Dataset de entrenamiento: https://huggingface.co/datasets/marudhupandiyan/llm-fundamentals-sft
+- Alternativa sugerida por el autor: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

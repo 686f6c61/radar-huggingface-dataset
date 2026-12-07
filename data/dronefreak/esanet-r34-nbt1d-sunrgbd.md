@@ -2,92 +2,92 @@
 
 ## Resumen
 
-ESANet (ResNet34-NBt1D) es un modelo de segmentación semántica RGB-D diseñado específicamente para la comprensión de escenas de interior. Lo desarrolla el grupo de Neuroinformática y Robótica Cognitiva de la TU Ilmenau (Daniel Seichter et al.) y se presentó en el paper "Efficient RGB-D Semantic Segmentation for Indoor Scene Analysis" (ICRA 2021). El repositorio analizado es un espejo no oficial en Hugging Face que redistribuye los pesos originales sin modificaciones, añadiendo una copia en formato safetensors y un `config.json`.
+ESANet (Efficient RGB-D Semantic Segmentation for Indoor Scene Analysis) es un modelo de segmentacion semantica que combina informacion de color (RGB) y profundidad (depth) para interpretar escenas de interior. Lo desarrollaron Daniel Seichter, Mona Kohler, Benjamin Lewandowski, Tim Wengefeld y Horst-Michael Gross en el laboratorio de Neuroinformatica y Robotica Cognitiva de la TU Ilmenau, y se presento en la ICRA 2021. El checkpoint aqui descrito es un espejo no oficial en Hugging Face de los pesos originales publicados por los autores, con licencia Apache-2.0.
 
-El modelo resuelve el problema de asignar una clase semántica a cada píxel de una imagen de interior combinando información de color (RGB) y de profundidad (D). Su arquitectura emplea dos codificadores ResNet34-NBt1D independientes, uno para RGB y otro para profundidad, fusionados mediante un módulo de atención. Con 47.000.056 parámetros y 37 clases de salida, está pensado para robótica móvil y análisis de escenas donde el coste computacional importa.
+El modelo resuelve la segmentacion densa de 37 clases semanticas sobre el dataset SUN RGB-D, un corpus de referencia para comprension de escenas interiores. Su interes radica en el equilibrio entre precision y eficiencia: con 47 millones de parametros y dos codificadores ResNet34-NBt1D (uno para RGB y otro para profundidad) mas una fusion basada en atencion, esta pensado para ejecutarse en plataformas roboticas y de tiempo real, no solo en servidores de altas prestaciones.
 
-Es relevante porque ofrece un equilibrio entre precisión y eficiencia para despliegue en plataformas con recursos limitados, y porque el espejo facilita el acceso a unos pesos que originalmente solo se distribuían vía Google Drive. No es un modelo de lenguaje: no genera texto ni soporta tool calling; su única salida es un mapa de segmentación por píxel.
+Este repositorio concreto no aporta pesos nuevos: reproduce bit a bit el `state_dict` original en formato safetensors y anade un `config.json` con metadatos de arquitectura, dataset y procedencia. Es relevante para quien quiera cargar los pesos sin depender de Google Drive y con un formato compatible con el ecosistema moderno de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ESANet: dos codificadores ResNet34-NBt1D (RGB y profundidad) con fusión basada en atención y decodificador |
+| Arquitectura | ESANet: dos codificadores ResNet34-NBt1D (RGB y profundidad) con fusion por atencion y decodificador de segmentacion |
 | Parametros totales | 47.000.056 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen RGB-D) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones en la información proporcionada) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), PyTorch (`r34_NBt1D.pth`), checkpoint de encoder ImageNet (`pretrained/imagenet_r34_NBt1D.pth`) |
+| Formato de pesos | safetensors (`model.safetensors`) y PyTorch (`r34_NBt1D.pth`) |
+| Tarea | Segmentacion semantica RGB-D |
+| Clases | 37 clases semanticas (SUN RGB-D) |
+| Dataset de entrenamiento | SUN RGB-D |
+| Preentrenamiento del encoder | ImageNet |
+| Tamano del repositorio | 0,4 GB |
+| Libreria | PyTorch |
 
 ## Arquitectura y entrenamiento
 
-ESANet es una red neuronal convolucional para segmentación semántica densa. Consta de dos ramas codificadoras basadas en ResNet34-NBt1D (una variante de ResNet34 con bloques preactivados y normalización por lotes adaptada), una para la imagen RGB y otra para el mapa de profundidad. Las características de ambas ramas se combinan mediante un módulo de fusión con atención, y un decodificador reconstructor genera el mapa de segmentación a la resolución de entrada. Los codificadores se inicializan con pesos preentrenados en ImageNet, cuyo checkpoint también se incluye en el repositorio.
+ESANet es una red totalmente convolucional de tipo encoder-decoder con dos ramas de entrada. Cada rama emplea un codificador ResNet34 con bloques NBt1D (normalizacion por lotes y convoluciones 1D en los bloques residuales), uno para la imagen RGB y otro para el mapa de profundidad. Las caracteristicas de ambas ramas se combinan mediante modulos de fusion con atencion (attention-based fusion) en varias escalas del codificador, y el decodificador reconstruye la mascara de segmentacion a la resolucion de entrada. Los codificadores se inicializan con pesos preentrenados en ImageNet.
 
-El modelo se entrena sobre el dataset SUN RGB-D, con 37 clases semánticas de interiores (suelo, pared, silla, mesa, etc.). La información proporcionada no detalla el número de tokens ni la composición exacta del dataset más allá de su procedencia, ni indica si se aplicaron técnicas de RLHF/DPO (no aplicables a este tipo de modelo). La innovación principal es la fusión multimodal RGB-D con atención manteniendo un coste computacional bajo, orientada a robots móviles y sistemas embebidos.
+El entrenamiento se realiza sobre SUN RGB-D con 37 clases semanticas. La model card no detalla el numero de tokens ni la composicion exacta del dataset, ni menciona tecnicas de RLHF/DPO (no aplicables a un modelo de vision). El objetivo de diseno del paper es la eficiencia computacional para robotica: la arquitectura busca reducir el coste frente a alternativas mas pesadas manteniendo una precision competitiva en segmentacion de interiores.
 
 ## Capacidades
 
-- Segmentación semántica densa de imágenes RGB-D en 37 clases de interiores.
-- Fusión multimodal de color y profundidad mediante atención.
-- Comprensión de escenas de interior (suelo, paredes, mobiliario, objetos).
-- Inferencia eficiente apta para plataformas con recursos limitados (diseño orientado a robótica).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües (no procesa texto).
-- No dispone de modo thinking, visión general ni audio; su única modalidad es imagen RGB-D.
+- Segmentacion semantica densa de escenas interiores a partir de pares RGB + profundidad.
+- Clasificacion de cada pixel en una de las 37 clases de SUN RGB-D (suelo, pared, silla, mesa, cama, etc.).
+- Fusion multimodal RGB-D mediante atencion, lo que mejora la delimitacion de objetos frente a modelos solo RGB.
+- Inferencia en tiempo real en hardware moderado gracias a su tamano contenido (47 M de parametros).
+- Integracion con el codigo oficial de TUI-NICR para evaluacion y despliegue.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un modelo de vision por computador.
 
 ## Casos de uso
 
-- Robótica móvil de interior: el modelo segmenta el suelo, paredes y obstáculos a partir de RGB-D para que un robot navegue de forma segura en entornos domésticos u oficinas, aprovechando su bajo coste computacional.
-- Asistencia a personas con movilidad reducida: un robot o silla inteligente puede identificar superficies transitables y objetos cercanos en tiempo real gracias a la fusión RGB-D.
-- Mapeo semántico 3D: integrando las predicciones por píxel en una nube de puntos o mapa de ocupación, se obtienen mapas etiquetados de interiores para planificación de trayectorias.
-- Análisis de escenas para realidad aumentada: identificar mobiliario y superficies para anclar objetos virtuales sobre el suelo o mesas detectadas.
-- Automatización de inventario en interiores: segmentar estanterías, cajas y productos en imágenes capturadas con cámaras RGB-D para tareas de recuento o localización.
-- Investigación en visión por computador: servir como línea base reproducible para experimentos de segmentación RGB-D, ya que los pesos originales están disponibles y el espejo incluye safetensors.
-- Preprocesado para pipelines de manipulación robótica: aislar la región de una mesa o un objeto antes de aplicar un detector o un planificador de agarre.
+- Robotica movil de interior: el modelo permite a un robot identificar suelo transitable, obstaculos y mobiliario en tiempo real usando su camara RGB-D, lo que facilita la navegacion segura en entornos domesticos y de oficina.
+- Asistencia a personas mayores o dependientes: la segmentacion de escenas interiores ayuda a un robot asistencial a reconocer objetos y contextos (cama, silla, mesa) para interactuar de forma segura.
+- Realidad aumentada y reconstruccion de interiores: la mascara semantica por pixel permite etiquetar superficies y objetos para aplicaciones de AR, inventario de espacios o modelado 3D.
+- Analisis de imagenes de vigilancia en interiores: deteccion y clasificacion de elementos de la escena para sistemas de monitorizacion.
+- Automatizacion de tareas de limpieza robotica: identificacion de zonas (suelo, alfombra, muebles) para planificar rutas y evitar colisiones.
+- Investigacion en percepcion 3D: punto de partida reproducible para experimentos de segmentacion RGB-D y comparacion de arquitecturas, gracias a los pesos originales y al codigo oficial.
+- Etiquetado asistido de datasets: generacion de mascaras semanticas preliminares que luego se revisan manualmente, acelerando la anotacion.
 
 ## Benchmarks y rendimiento
 
+Los unicos datos publicados en la informacion disponible son los reportados por los autores:
+
 | Metrica | Valor |
 |---|---|
-| mIoU (SUN RGB-D test) | 48.17 |
+| mIoU (SUN RGB-D test) | 48,17 |
 
-Dato reportado por los autores del paper original. No se han publicado en la información disponible otros resultados comparativos (por ejemplo frente a modelos similares) más allá de este valor.
+No se han publicado en la informacion disponible resultados de otros benchmarks (por ejemplo, NYUv2) ni comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 47 M de parámetros en FP32 el peso ronda los 188 MB, por lo que la VRAM necesaria es modesta (del orden de 1-2 GB incluyendo activaciones a resoluciones habituales, estimación orientativa).
-- GPU recomendadas: no se especifican en la información; por tamaño, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en A100/H100 para lotes grandes.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM (estimación orientativa, no confirmada por el autor).
-- Opciones de despliegue: el código oficial (TUI-NICR/ESANet) usa PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo). Se puede exportar a ONNX/TensorRT por cuenta propia, aunque no está documentado.
-- Latencia y throughput: no disponibles en la información proporcionada; el paper original referencia velocidades de inferencia en su README, pero no se incluyen aquí.
+- VRAM estimada para inferencia: al tratarse de un modelo de 47 M de parametros, la huella en memoria es reducida; una estimacion conservadora en FP32 ronda los 0,2 GB solo para pesos, mas las activaciones intermedias de las dos ramas. No se dispone de cifras oficiales de VRAM.
+- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4090, A100 o H100 pueden ejecutarlo con holgura y a alta velocidad.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer reciente puede ejecutar la inferencia.
+- Opciones de despliegue: el codigo oficial de TUI-NICR (PyTorch) es la via recomendada; tambien es posible exportar a ONNX o TensorRT para despliegue en produccion, aunque no se documenta en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el paper original describe el modelo como eficiente para robotica, pero no se aportan cifras concretas en este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | mIoU SUN RGB-D | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ESANet (ResNet34-NBt1D) | 47,0 M | Imagen RGB-D | 48,17 | Apache-2.0 | Hugging Face (espejo) y GitHub oficial |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de datos de otros modelos de segmentación RGB-D (por ejemplo, variantes de ESANet con EfficientNet, o arquitecturas como SA-Gate o CMX) para establecer una comparación rigurosa con cifras verificadas.
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos alternativos de segmentacion RGB-D (por ejemplo, variantes de ESANet con otros encoders, o arquitecturas como SA-Gate o CMX) que permitan una comparacion rigurosa. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Es un espejo no oficial: los pesos son idénticos a los originales, pero el mantenimiento y la garantía corren a cargo de un tercero, no de la TU Ilmenau.
-- Entrenado exclusivamente en SUN RGB-D: puede generalizar mal a dominios distintos (exteriores, iluminación atípica, sensores con otra calibración).
-- Depende de disponer de mapa de profundidad alineado con la imagen RGB; sin profundidad, la rama D no puede explotarse correctamente.
-- Riesgo de errores en clases poco representadas o en objetos ocluidos; el mIoU de 48,17 indica margen de mejora sustancial.
-- No es un modelo de lenguaje: no admite texto, tool calling ni razonamiento; usarlo para esas tareas es un error de categoría.
-- Licencia Apache-2.0 permite uso comercial, pero conviene citar el paper original según pide el autor.
-- No se documentan sesgos específicos ni evaluaciones de robustez más allá del benchmark SUN RGB-D.
-- Para producción, verificar la compatibilidad exacta entre el `state_dict` del espejo y la versión del código oficial, ya que pequeñas divergencias en la fábrica del modelo pueden romper la carga.
+- Es un espejo no oficial: los pesos son identicos a los originales, pero el repositorio no esta mantenido por los autores. Cualquier cambio o retirada depende de la comunidad.
+- Dominio limitado: entrenado exclusivamente en SUN RGB-D (escenas de interior); su rendimiento en exteriores u otros dominios puede degradarse notablemente.
+- Requiere entrada RGB-D: necesita un mapa de profundidad alineado con la imagen RGB; no funciona solo con RGB sin adaptaciones.
+- 37 clases cerradas: no reconoce categorias fuera del vocabulario de SUN RGB-D.
+- Riesgo de error en objetos pequenos, oclusiones o condiciones de iluminacion adversas, comun en segmentacion semantica.
+- Sesgos del dataset: SUN RGB-D tiene una distribucion sesgada hacia ciertos tipos de habitaciones y entornos geograficos; el modelo puede fallar en escenas atipicas.
+- Licencia Apache-2.0: permite uso comercial y modificacion, pero conviene citar a los autores originales segun pide la model card.
+- No es un modelo generativo ni de lenguaje: no debe evaluarse con criterios de LLM (alucinacion textual, contexto, etc.).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dronefreak/esanet-r34-nbt1d-sunrgbd
+- Repositorio oficial de codigo: https://github.com/TUI-NICR/ESANet
 - Paper (arXiv): https://arxiv.org/abs/2011.06961
-- Repositorio oficial: https://github.com/TUI-NICR/ESANet
-- Dataset (espejo en Hub): https://huggingface.co/datasets/dronefreak/SUN-RGBD
-- Resultados y pesos oficiales: https://github.com/TUI-NICR/ESANet#results--weights
+- Dataset SUN RGB-D (espejo en el Hub): https://huggingface.co/datasets/dronefreak/SUN-RGBD

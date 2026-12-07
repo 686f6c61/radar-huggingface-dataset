@@ -2,90 +2,103 @@
 
 ## Resumen
 
-El modelo `gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1-ft` es un ajuste fino (fine-tuning) del modelo base Llama 3.2 de 3.000 millones de parametros, publicado por el grupo de investigacion GPLSI. Por la nomenclatura del identificador, el entrenamiento se ha orientado a una tarea muy concreta de ingenieria ontologica: la seleccion de terminos (TDSelect) y la extraccion de axiomas de ontologia (OBI) a partir de la ontologia DBpedia Archivo, con un top-10 de candidatos y una epoca de entrenamiento (e1).
+El modelo `gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1-ft` es un clasificador binario de secuencias especializado en la deteccion de relaciones de subclase (taxonomicas) entre conceptos ontologicos del dominio biomedico OBI (Ontology for Biomedical Investigations). Lo desarrolla el grupo GPLSI de la Universidad de Alicante como parte de la tesis doctoral de Miquel Canal Esteve sobre seleccion eficiente de datos para la adaptacion semantica de modelos de lenguaje al conocimiento ontologico.
 
-Se trata, por tanto, de un modelo especializado y de nicho, no de un modelo de proposito general. Su relevancia es limitada fuera del ambito de la construccion y enriquecimiento automatico de ontologias y grafos de conocimiento, donde puede emplearse como componente de un pipeline de aprendizaje de ontologias (ontology learning) a partir de texto.
+El modelo parte de `meta-llama/Llama-3.2-3B`, al que se le aplico una epoca de preentrenamiento continuado (CPT) sobre un subconjunto seleccionado del snapshot de DBpedia Archivo (15 de julio de 2025) en formato Turtle, y posteriormente un ajuste fino supervisado con pares dirigidos de subclase del benchmark LLMs4OL 2025 Task C. La innovacion principal no esta en la arquitectura (es un transformer decoder estandar de 3.212 millones de parametros), sino en la metodologia de seleccion del corpus de CPT (Top10) basada en metricas ontologicas, textuales y semanticas correlacionadas con el F1 downstream.
 
-La informacion publicada por el autor es minima: la model card no incluye descripcion, datos de entrenamiento, hiperparametros ni resultados de evaluacion. Los datos tecnicos disponibles se reducen a los metadatos del repositorio de Hugging Face y al recuento real de parametros en los ficheros safetensors.
+Es relevante porque demuestra que una seleccion cuidadosa de datos ontologicos para CPT mejora el rendimiento en descubrimiento de taxonomias frente al ajuste fino directo sobre el modelo base: F1 de 0.421 frente a 0.375 en el split de test de OBI. El modelo se distribuye como clasificador de dos clases con cabeza de `AutoModelForSequenceClassification`, no como modelo generativo listo para chat.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2), ajuste fino supervisado |
+| Arquitectura | Transformer decoder (Llama 3.2) con cabeza de clasificacion binaria de secuencias |
 | Parametros totales | 3.212.755.968 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3.2 3B soporta 128.000 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors; sin versiones GGUF/ONNX publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens en entrenamiento CPT; inferencia con truncacion a 512 tokens en el ejemplo de la model card |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors en precision original) |
+| Idiomas soportados | no disponible (el dominio de uso es terminologia ontologica en ingles) |
+| Licencia | Llama 3.2 Community License |
 | Formato de pesos | safetensors |
+| Tamano del repo | 6,4 GB |
+| Pipeline | text-classification |
+| Modelo base | gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama 3.2 3B, un transformer decoder-only denso con atencion por grupos (GQA) y tokenizador BPE de la familia Llama 3. El ajuste fino se ha realizado sobre la tarea de seleccion de terminos para aprendizaje de ontologias (TDSelect) y extraccion de axiomas (OBI), usando la ontologia DBpedia Archivo como fuente de referencia. El sufijo `Top10` sugiere que el modelo se entrena para elegir entre los 10 mejores candidatos, y `e1` indica una sola epoca de entrenamiento.
+La arquitectura es la de Llama 3.2 3B: un transformer decoder con atencion causal, adaptado mediante `AutoModelForSequenceClassification` para producir dos logits (no subclase / subclase). El entrenamiento se divide en dos fases. Primero, preentrenamiento continuado con objetivo de modelado de lenguaje causal sobre una ventana de 8.192 tokens, usando el corpus Top10 seleccionado del snapshot de DBpedia Archivo del 15 de julio de 2025 en formato Turtle. El corpus se fragmento y filtro para declaraciones explicitas de subclase coincidentes con los pares dirigidos del benchmark; los ficheros se rankearon por dominio segun metricas ontologicas, textuales y semanticas ponderadas por su asociacion con el F1 downstream. Top10 agrupa los ficheros mejor rankeados hasta aproximadamente el 10 % del corpus filtrado por numero de tokens, con predominio del Gazetteer (GAZ) y NCBI Taxonomy.
 
-No se dispone de informacion publica sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). Tampoco se detalla si el ajuste fue supervisado clasico (SFT) o con tecnicas de preferencia; por la naturaleza de la tarea, lo mas probable es un SFT sobre pares entrada-salida de seleccion de terminos.
+Despues, ajuste fino supervisado completo sobre pares dirigidos de subclase del benchmark LLMs4OL 2025 Task C (dominio OBI), con negativos duros extraidos de padres candidatos cercanos. La entrada incluye los nombres del hijo y del padre junto con sus definiciones textuales. En evaluacion, el clasificador puntua hasta 100 candidatos a padre recuperados semanticamente por cada hijo y aplica un umbral de decision calibrado en el split de desarrollo. No se menciona RLHF ni DPO. El codigo de seleccion esta en el repositorio OntoSelect4CPT y el de CPT en LMTK (rama deterministic).
 
 ## Capacidades
 
-- Generacion de texto y clasificacion de candidatos en el dominio de ontologias y terminologia.
-- Seleccion de terminos (term selection) a partir de listas de candidatos top-10 para la construccion de ontologias.
-- Extraccion de axiomas de ontologia (OBI) a partir de texto de entrada.
-- Razonamiento de un solo paso orientado a tareas de ingenieria del conocimiento.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se especifican idiomas en la model card).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Clasificacion binaria de relaciones de subclase entre conceptos ontologicos (predice si un padre propuesto es superclase de un hijo dado).
+- Puntuacion de pares dirigidos a partir de nombres y definiciones textuales de los conceptos.
+- Descubrimiento de taxonomias (taxonomy discovery) en el dominio biomedico OBI.
+- Integracion con etapas de recuperacion semantica de candidatos (hasta 100 candidatos por hijo en la evaluacion).
+- No es un modelo generativo de proposito general: no soporta tool calling, agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponible; el entrenamiento y evaluacion se realizan sobre terminologia ontologica en ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Construccion automatica de ontologias a partir de corpus textuales: el modelo puede usarse como selector de terminos en un pipeline de ontology learning, eligiendo los candidatos mas relevantes de una lista top-10 para poblar clases y relaciones.
-- Enriquecimiento de grafos de conocimiento: integrado en un proceso que propone axiomas OBI a partir de descripciones textuales, reduciendo el trabajo manual de los ingenieros ontologicos.
-- Curacion de taxonomias en dominios verticales: seleccion de terminos candidatos para taxonomias sectoriales (salud, legal, industria) a partir de vocabularios controlados.
-- Asistencia a la documentacion semantica: generacion de candidatos de axiomas para revision humana en proyectos de datos enlazados (linked data).
-- Investigacion en procesamiento de lenguaje natural aplicado a ontologias: modelo de referencia para experimentos de TDSelect y OBI sobre DBpedia Archivo, comparable con otras variantes del mismo grupo.
-- Prototipado de pipelines de extraccion de conocimiento: al ser un modelo de 3B con licencia Apache 2.0, puede desplegarse en infraestructura modesta para pruebas de concepto antes de escalar a modelos mayores.
+- Construccion y mantenimiento de ontologias biomedicas: dado un hijo candidato y varios padres propuestos, el modelo puntua cada par para sugerir jerarquias en OBI, reduciendo el trabajo manual de curacion.
+- Enriquecimiento de grafos RDF/OWL: clasificar pares de conceptos extraidos de un grafo para proponer nuevas relaciones `rdfs:subClassOf` antes de validacion humana.
+- Alineamiento entre ontologias: usar el clasificador como filtro final sobre candidatos generados por similitud semantica entre terminos de dos vocabularios distintos.
+- Auditoria de taxonomias existentes: detectar posibles relaciones de subclase omitidas evaluando pares no declarados dentro de una ontologia en produccion.
+- Pipeline de recuperacion mas clasificacion: combinar un retriever semantico (que propone hasta 100 padres por hijo) con este clasificador como re-ranker, tal como se describe en la evaluacion del benchmark.
+- Investigacion en adaptacion de LLM a dominios ontologicos: servir como referencia reproducible para experimentos de CPT selectivo frente a ajuste fino directo (comparativa 0.421 vs 0.375 de F1).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en el split de test de OBI (LLMs4OL 2025 Task C), con el mismo protocolo supervisado y hasta 100 candidatos a padre recuperados semanticamente por hijo, umbral calibrado en desarrollo:
+
+| Configuracion | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Modelo base original con ajuste fino supervisado | 0.287 | 0.543 | 0.375 |
+| CPT Top10, una epoca, seguido de ajuste fino supervisado | 0.346 | 0.537 | 0.421 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 6,4 GB solo para pesos, mas overhead de activaciones y cache KV (en torno a 8-10 GB en la practica).
-- VRAM estimada en cuantizacion 8 bits: aproximadamente 3,5-4 GB.
-- VRAM estimada en cuantizacion 4 bits: aproximadamente 2-2,5 GB (requiere convertir los pesos a GGUF, no incluidos en el repo).
-- GPU recomendadas: A100 40 GB, H100 80 GB para lotes grandes; RTX 4090 (24 GB), RTX 3090 (24 GB) y RTX 4080 (16 GB) para inferencia en FP16.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en FP16 (por ejemplo RTX 3070/4060 Ti 8 GB) con lotes pequenos, y en 4-6 GB si se cuantiza a 4 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (previa conversion a GGUF), Ollama (previa conversion), Transformers con `AutoModelForCausalLM`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision original (fp16/bf16): aproximadamente 6,5-7 GB solo para pesos, mas overhead de activaciones y tokenizador; en la practica conviene reservar 8-10 GB.
+- Cabe en GPUs de consumo con 12 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) en fp16; en 8 bits o 4 bits cabria en GPUs de 6-8 GB, aunque no se documentan cuantizaciones oficiales.
+- GPUs de datacenter recomendadas para lotes grandes: A100, H100, L40S.
+- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification` (metodo documentado); el tag `text-embeddings-inference` y `endpoints_compatible` sugiere compatibilidad con TEI y endpoints gestionados, aunque no se detalla configuracion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1-ft | 3.212.755.968 | no disponible | Apache 2.0 | Hugging Face |
-| meta-llama/Llama-3.2-3B | 3.210.000.000 (aprox.) | 128.000 tokens | Llama 3.2 Community License | Hugging Face |
-| meta-llama/Llama-3.2-1B | 1.240.000.000 (aprox.) | 128.000 tokens | Llama 3.2 Community License | Hugging Face |
-| gplsi (otras variantes TDSelect/OBI) | ~3.200.000.000 | no disponible | Apache 2.0 | Hugging Face (repos del autor) |
+| Modelo | Parametros | Contexto | F1 en OBI (test) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Este modelo (Top10 CPT + SFT) | 3,21 B | 8.192 (CPT) | 0.421 | Llama 3.2 Community | Hugging Face (gplsi) |
+| Base con SFT (sin CPT) | 3,21 B | 8.192 (CPT) | 0.375 | Llama 3.2 Community | Hugging Face (gplsi) |
+| Otros sistemas del benchmark LLMs4OL 2025 Task C | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con modelos de la misma categoria (aprendizaje de ontologias) no esta disponible, ya que no se han publicado resultados de evaluacion de este modelo ni de sus alternativas directas en la informacion proporcionada.
+No se dispone de datos publicados de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al derivar de Llama 3.2, hereda los sesgos del modelo base, que no han sido evaluados en este ajuste.
-- Riesgo de alucinacion: alto en tareas generativas abiertas; el modelo esta especializado en una tarea acotada y no debe usarse como asistente general sin validacion.
-- Limitaciones de contexto e idioma: no se especifican idiomas ni longitud de contexto efectiva tras el ajuste; el modelo base soporta 128.000 tokens, pero el ajuste puede haber reducido el contexto util.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Llama 3.2 esta sujeto a la Llama 3.2 Community License, cuyos terminos pueden aplicar en la practica; conviene revisar la compatibilidad antes de un despliegue comercial.
-- Caveat de produccion: el repositorio no incluye tokenizador configurado, plantilla de chat ni ejemplos de uso; es necesario revisar los ficheros del repo antes de integrarlo.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- La fecha de creacion (2026-11-24) es posterior a la fecha actual de referencia; verificar la integridad del repositorio antes de usarlo.
+- Modelo especializado: no es utilizable como modelo generativo, de chat ni para tareas fuera de la clasificacion de pares de subclase en ontologias.
+- El benchmark LLMs4OL 2025 Task C se uso tanto para el ajuste fino como para informar la seleccion del corpus de CPT, por lo que los resultados miden rendimiento dentro de ese entorno experimental y pueden sobreestimar la generalizacion.
+- La cobertura depende de la etapa de recuperacion de candidatos: si el padre correcto no esta entre los candidatos recuperados, el clasificador no puede acertar.
+- Precision moderada (0.346) incluso en la mejor configuracion: el modelo genera falsos positivos con frecuencia y requiere validacion humana en produccion.
+- Rendimiento limitado al dominio OBI y a terminologia en ingles; no hay evidencia de transferencia a otros dominios ontologicos.
+- Riesgo de sesgo derivado del corpus DBpedia Archivo (predominio de Gazetteer y NCBI Taxonomy), lo que puede favorecer ciertos tipos de conceptos.
+- Licencia Llama 3.2 Community: restricciones de uso comercial y obligaciones de atribucion ("Built with Llama"); revisar los terminos antes de desplegar en producto.
+- No se documentan cuantizaciones oficiales ni resultados de latencia, lo que complica la planificacion de despliegues a gran escala.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1-ft
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B
-- Organizacion GPLSI: https://huggingface.co/gplsi
-- DBpedia Archivo: https://archivo.dbpedia.org/
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1-ft
+- Modelo base (CPT): https://huggingface.co/gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-OBI-Top10-e1
+- Modelo original Llama 3.2 3B: https://huggingface.co/meta-llama/Llama-3.2-3B
+- Licencia Llama 3.2: https://huggingface.co/meta-llama/Llama-3.2-3B/blob/main/LICENSE.txt
+- Dataset OBI Full: https://huggingface.co/datasets/gplsi/DBpediaOntoTrain-for-TaxonomyDiscovery-OBI-Full
+- Dataset OBI Top10: https://huggingface.co/datasets/gplsi/DBpediaOntoTrain-for-TaxonomyDiscovery-OBI-Top10
+- Pipeline de seleccion (OntoSelect4CPT): https://github.com/gplsi/OntoSelect4CPT
+- Codigo de CPT (LMTK): https://github.com/gplsi/LMTK/tree/deterministic
+- Codigo de ajuste fino e inferencia: https://github.com/gplsi/decoder-taxonomy-discovery-ft/tree/main/src/OBI
+- Benchmark LLMs4OL 2025 Task C (OBI): https://github.com/sciknoworg/LLMs4OL-Challenge/tree/main/2025/TaskC-TaxonomyDiscovery/OBI
+- DBpedia Archivo: https://www.dbpedia.org/resources/archivo/

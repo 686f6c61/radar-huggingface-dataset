@@ -2,108 +2,115 @@
 
 ## Resumen
 
-`kumargulshan/wav2vec2-base-noise-robust-asr` es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por el autor kumargulshan en el marco de un proyecto del DS & AI Lab (noviembre de 2026). Se trata de un ajuste fino de `facebook/wav2vec2-base` (95 M de parámetros) con una cabeza CTC a nivel de carácter, entrenado específicamente para mejorar la robustez frente al ruido mediante aumentación de datos agresiva. El modelo se presenta como el mejor modelo individual de un estudio sobre ASR robusto al ruido con marcado de errores a nivel de palabra.
+El modelo `kumargulshan/wav2vec2-base-noise-robust-asr` es un sistema de reconocimiento automático del habla (ASR) en inglés, desarrollado por el autor independiente kumargulshan en el marco de un proyecto del DS & AI Lab (noviembre de 2026). Se trata de un ajuste fino de `facebook/wav2vec2-base`, un transformer convolucional-recurrente de 94,4 millones de parámetros, sobre las 960 horas completas de LibriSpeech con un esquema agresivo de aumento de datos basado en ruido.
 
-La arquitectura es la de wav2vec2: un codificador convolucional de características seguido de un transformer con atención, sobre el que se aplica una cabeza de clasificación CTC. Acepta audio mono a 16 kHz y emite directamente secuencias de caracteres en mayúsculas (sin puntuación ni capitalización contextual), usando el mismo vocabulario de 32 símbolos que `wav2vec2-base-960h`.
+El problema que aborda es la fragilidad de los sistemas ASR clásicos ante condiciones acústicas adversas: ruido de fondo, reverberación, limitación de banda telefónica o velocidad alterada. El autor entrena en dos etapas (primero con 464 horas y luego con las 960 horas completas) mezclando el 80 % de los enunciados con ruido a relaciones señal-ruido de entre 0 y 20 dB, además de aplicar reverberación simulada y perturbación de velocidad.
 
-Su relevancia radica en el entrenamiento en dos etapas con aumentación de ruido (ruido blanco, rosa y MUSAN, reverberación simulada, perturbación de velocidad y limitación de banda telefónica) y en la evaluación sistemática bajo 17 condiciones de ruido, incluyendo tipos nunca vistos en entrenamiento (ruido marrón y sonidos ESC-50). Con 95 M de parámetros y 0,4 GB de pesos, es un candidato ligero para despliegue en entornos con recursos limitados.
+Es relevante porque demuestra que un modelo de tan solo 95 millones de parámetros, con un decodificador CTC y un LM de 4-gramas, puede mantener un WER del 9,16 % en condiciones ruidosas agrupadas, incluyendo tipos de ruido nunca vistos en entrenamiento (ruido marrón y sonidos ESC-50). Su licencia Apache-2.0 y su reducido tamaño lo hacen apto para despliegues en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (CNN feature encoder + transformer + cabeza CTC a nivel de carácter) |
-| Parametros totales | 94.396.320 (~95 M) |
+| Arquitectura | Wav2Vec2 (encoder convolucional + transformer + cabeza CTC) |
+| Parametros totales | 94.396.320 (aproximadamente 94,4 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de entrada definida por la longitud del audio, sin límite documentado) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers, no documentada por el autor) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Longitud de contexto | no disponible (ventana de audio de aproximadamente 10 s por segmento a 16 kHz, sin límite explícito documentado) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de PyTorch, no documentada por el autor) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (librería transformers) |
+| Modelo base | facebook/wav2vec2-base |
+| Vocabulario de salida | 32 símbolos (A-Z, apóstrofo, delimitador de palabra) |
+| Frecuencia de muestreo | 16 kHz, mono |
+| Tamaño del repositorio | 0,4 GB |
+| Fecha de publicación | 2026-11-19 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `facebook/wav2vec2-base`, un transformer con codificador convolucional de características congelado durante el ajuste fino y LayerDrop 0.1. La cabeza es CTC a nivel de carácter con el vocabulario de 32 símbolos de `wav2vec2-base-960h` (A–Z, apóstrofo y delimitador de palabra `|`). El entrenamiento se realizó en dos etapas: la primera (modelo B460) sobre LibriSpeech train-clean-100 + 360 (464 h) durante 80k pasos con lr 1e-4; la segunda, este modelo, continúa desde la etapa 1 sobre las 960 h completas de LibriSpeech durante 40k pasos (≈ 6,8 épocas), con lr pico 5e-5, warm-up del 5 %, decaimiento lineal y semilla 42.
+La arquitectura es la de Wav2Vec2: un codificador convolucional de características (CNN) que convierte la forma de onda cruda a 16 kHz en representaciones latentes, seguido de un transformer de 12 capas con atención multi-cabeza y una cabeza lineal CTC sobre un vocabulario de 32 caracteres. El codificador CNN se mantiene congelado durante el ajuste fino, una práctica habitual para preservar las representaciones acústicas de bajo nivel.
 
-La aumentación es el elemento diferenciador: el 80 % de los enunciados se mezclan con ruido a SNR 0–20 dB (blanco, rosa, MUSAN noise y MUSAN music), el 20 % se mantiene limpio; se aplica reverberación de sala simulada (p 0,3), perturbación de velocidad 0,9/1,1 (p 0,3) y limitación de banda telefónica (p 0,1). La regularización incluye masking estilo SpecAugment (tiempo p 0,4/span 10, frecuencia p 0,1/span 64). Optimizador AdamW (β 0,9/0,98, weight decay 0,005), gradient clipping 1,0, bf16 y lotes agrupados por duración de hasta 640 s de audio. El checkpoint se seleccionó por el menor WER medio de dev (dev-clean + dev-other, limpio y ruidoso): paso 38000, WER de dev 9,87 %. Entrenado en 1 × NVIDIA L40S.
+El entrenamiento se realizó en dos etapas. La primera partió de `facebook/wav2vec2-base` y usó LibriSpeech train-clean-100 más train-clean-360 (464 horas) durante 80.000 pasos con learning rate 1e-4. La segunda etapa, que corresponde a este modelo, continuó desde ese checkpoint sobre las 960 horas completas de LibriSpeech durante 40.000 pasos (aproximadamente 6,8 épocas), con learning rate máximo de 5e-5, warm-up del 5 %, decaimiento lineal y semilla 42. La selección del checkpoint se hizo por el menor WER medio de desarrollo (dev-clean más dev-other, limpio y ruidoso), resultando el paso 38.000 con un WER de desarrollo del 9,87 %.
+
+El aumento de datos es el elemento diferenciador: el 80 % de los enunciados se mezclaron con ruido a SNR de 0 a 20 dB (ruido blanco, rosa, MUSAN noise y MUSAN music), el 20 % restante se mantuvo limpio; además se aplicó reverberación de sala simulada (p = 0,3), perturbación de velocidad 0,9/1,1 (p = 0,3) y limitación de banda telefónica (p = 0,1). Como regularización se usó enmascaramiento estilo SpecAugment (tiempo p = 0,4 con span 10, características p = 0,1 con span 64), LayerDrop 0,1 y AdamW con bf16, clipping de gradiente 1,0 y lotes agrupados por duración de hasta 640 s de audio. Todo el entrenamiento se ejecutó en una única NVIDIA L40S.
 
 ## Capacidades
 
-- Reconocimiento de voz en inglés (ASR) con salida CTC a nivel de carácter en mayúsculas, sin puntuación ni capitalización.
-- Robustez frente a ruido: entrenado explícitamente con ruido blanco, rosa y MUSAN (noise y music) a SNR 0–20 dB, reverberación y limitación de banda telefónica.
-- Generalización a tipos de ruido no vistos en entrenamiento (ruido marrón y sonidos ambientales ESC-50), con degradación controlada.
-- Decodificación con modelo de lenguaje externo: compatible con KenLM de 4-gramas de LibriSpeech vía `pyctcdecode` (alpha 0,8, beta 2,0, beam 50).
-- Entrada de audio mono a 16 kHz (requiere remuestreo previo si la fuente difiere).
-- No soporta tool calling, function calling, agentes, visión, audio de salida ni modo de razonamiento; es un modelo puramente acústico-lingüístico de transcripción.
+- Reconocimiento de voz en inglés a nivel de carácter con salida en mayúsculas y apóstrofos, sin puntuación ni distinción de mayúsculas/minúsculas.
+- Robustez ante ruido aditivo: entrenado con ruido blanco, rosa, MUSAN y música a SNR de 0 a 20 dB.
+- Robustez ante reverberación de sala simulada y limitación de banda telefónica.
+- Tolerancia a perturbaciones de velocidad del habla (factores 0,9 y 1,1).
+- Decodificación CTC con y sin modelo de lenguaje externo (KenLM de 4-gramas de LibriSpeech vía `pyctcdecode`, alpha 0,8, beta 2,0, beam 50).
+- Procesamiento de audio mono a 16 kHz; requiere remuestreo previo si la entrada tiene otra frecuencia.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá del audio de entrada y texto de salida.
+- No soporta otros idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Transcripción de audiolibros y contenido narrado: el modelo está entrenado sobre LibriSpeech (voz de audiolibro) y ofrece WER de 4,63 % en test-clean y 9,95 % en test-other sin LM, adecuado para digitalización de archivos narrados con calidad de estudio.
-- Preprocesado de ASR en entornos ruidosos: gracias a la aumentación con ruido blanco, rosa y MUSAN, es apropiado para transcribir grabaciones con ruido de fondo moderado (SNR ≥ 5 dB) en llamadas, entrevistas o notas de voz.
-- Integración en pipelines de subtitulado con LM: combinado con un KenLM de 4-gramas vía `pyctcdecode`, reduce el WER a 2,97 % en test-clean, útil para generación de subtítulos en bruto que luego se posprocesan.
-- Despliegue en dispositivos con recursos limitados: con 95 M de parámetros y 0,4 GB de pesos en safetensors, puede ejecutarse en CPU o GPU de gama baja, lo que permite transcripción local sin depender de servicios en la nube.
-- Investigación en robustez al ruido: sirve como línea base reproducible (semilla 42, hardware documentado, aumentación detallada) para estudios comparativos de ASR bajo condiciones acústicas adversas.
-- Detección de errores de transcripción a nivel de palabra: el proyecto original incluye marcado de errores a nivel de palabra; el modelo puede usarse como primer paso de un sistema que señale segmentos de baja confianza para revisión humana.
-- Evaluación comparativa con modelos de la misma familia: al compartir vocabulario y arquitectura con `wav2vec2-base-960h`, permite comparaciones controladas de robustez al ruido sin cambiar el pipeline de decodificación.
+- Transcripción de audiolibros y pódcasts en inglés: el modelo está entrenado sobre LibriSpeech, que es precisamente lectura de audiolibros, por lo que su dominio principal es el habla leída y clara; se usaría con decodificación KenLM para maximizar precisión en producción.
+- Subtitulado automático de contenido grabado en entornos con ruido de fondo moderado: gracias al entrenamiento con ruido blanco, rosa y MUSAN, tolera grabaciones no ideales sin necesidad de preprocesado agresivo.
+- Preprocesado de pipelines de datos de voz para investigación: al ser un modelo de 95 M de parámetros y 0,4 GB, puede ejecutarse en lote sobre grandes corpus para generar transcripciones preliminares o etiquetas débiles.
+- Sistemas de dictado en aplicaciones de escritorio o móvil con recursos limitados: su tamaño reducido permite inferencia en CPU o GPU de gama baja, con latencia aceptable para segmentos de audio cortos.
+- Análisis de llamadas telefónicas grabadas: el entrenamiento incluye limitación de banda telefónica (p = 0,1), lo que lo hace adecuado para audio de telefonía con ancho de banda reducido.
+- Detección de errores a nivel de palabra en pipelines de control de calidad: el proyecto original del autor se centra en el marcado de errores a nivel de palabra, por lo que el modelo puede integrarse en flujos que comparen transcripciones y señalen discrepancias.
+- Evaluación comparativa de robustez acústica: sirve como referencia base (baseline) para estudios de ASR en condiciones ruidosas, dado que el autor publica resultados bajo 17 condiciones controladas con semillas fijas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente, `verified: false`). WER en porcentaje sobre LibriSpeech test-clean y test-other.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Condicion | WER greedy (%) | WER + LM 4-gramas (%) |
+| Condicion | WER greedy (%) | WER con LM 4-gramas (%) |
 |---|---|---|
-| test-clean | 4,63 | 2,97 |
-| test-other | 9,95 | 7,01 |
-| Todas las condiciones ruidosas (agregado) | no disponible | 9,16 |
-| Ruido blanco, 0–5 dB | 23,39 | 18,47 |
-| Ruido rosa, 0–5 dB | 18,18 | 13,92 |
-| Ruido marrón, 0–5 dB (tipo no visto) | 7,49 | 5,11 |
-| Sonidos ESC-50, 0–5 dB (tipo no visto) | 15,39 | 11,75 |
+| LibriSpeech test-clean | 4,63 | 2,97 |
+| LibriSpeech test-other | 9,95 | 7,01 |
+| Todas las condiciones ruidosas agrupadas | no disponible | 9,16 |
+| Ruido blanco, 0-5 dB | 23,39 | 18,47 |
+| Ruido rosa, 0-5 dB | 18,18 | 13,92 |
+| Ruido marron, 0-5 dB (tipo no visto) | 7,49 | 5,11 |
+| Sonidos ESC-50, 0-5 dB (tipo no visto) | 15,39 | 11,75 |
 
-La evaluación cubrió 5.559 enunciados bajo 17 condiciones (limpio, ruido blanco/rosa/marrón y sonidos ambientales ESC-50 a 0, 5, 10, 15 y 20 dB SNR), totalizando 94.503 condiciones-enunciado y 182,7 h de audio. El ruido se mezcló con semillas fijas por enunciado para que todos los modelos vieran el mismo audio.
+La evaluación se realizó sobre LibriSpeech test-clean y test-other (5.559 enunciados) bajo 17 condiciones: limpio, ruido blanco, rosa y marrón, y sonidos ambientales ESC-50 a SNR de 0, 5, 10, 15 y 20 dB, totalizando 94.503 condiciones-enunciado y 182,7 horas de audio. El ruido marrón y ESC-50 no se usaron en entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene ~95 M de parámetros; en fp32 ocupa ~0,38 GB de pesos y en bf16/fp16 ~0,19 GB. Con activaciones y buffers, la inferencia cabe holgadamente en menos de 2 GB de VRAM para audios de duración moderada.
-- GPU recomendadas: cualquier GPU con ≥ 4 GB de VRAM es suficiente; el autor entrenó en 1 × NVIDIA L40S, pero para inferencia bastan RTX 3060, RTX 4060, RTX 4090, A100 o H100 (estas últimas sobredimensionadas para este tamaño).
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para audios cortos.
-- Opciones de despliegue: `transformers` (Wav2Vec2Processor + Wav2Vec2ForCTC), `pyctcdecode` con KenLM para decodificación con LM, y exportación a ONNX o TorchScript para producción. No se documenta soporte específico de vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a CTC de ASR).
-- Latencia y throughput: no disponibles en la información proporcionada. El tamaño reducido sugiere inferencia en tiempo real en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en fp32 para los pesos (94,4 M de parámetros), más memoria de activaciones; en la práctica, menos de 2 GB para segmentos de audio de hasta 10 s.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entrenó en una NVIDIA L40S, pero para inferencia basta una GTX 1650, RTX 3060, RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna con 4 GB o más de VRAM; también puede ejecutarse en CPU con latencia mayor.
+- Opciones de despliegue: transformers (PyTorch) con `Wav2Vec2ForCTC` y `Wav2Vec2Processor`; decodificación con `pyctcdecode` y KenLM para el modo con LM; compatible con endpoints de Hugging Face (tag `endpoints_compatible`); no se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | WER test-clean | WER test-other | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER test-clean (greedy) | WER test-other (greedy) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| kumargulshan/wav2vec2-base-noise-robust-asr | ~95 M | audio 16 kHz | 4,63 (greedy) / 2,97 (+LM) | 9,95 (greedy) / 7,01 (+LM) | apache-2.0 | Hugging Face |
-| facebook/wav2vec2-base-960h | ~95 M | audio 16 kHz | no disponible en la información | no disponible en la información | apache-2.0 | Hugging Face |
-| kumargulshan/wav2vec2-base-ls460-noise-aug (B460) | ~95 M | audio 16 kHz | no disponible en la información | no disponible en la información | apache-2.0 | Hugging Face |
-| kumargulshan/wav2vec2-base-ls100-clean (A_clean) | ~95 M | audio 16 kHz | no disponible en la información | no disponible en la información | apache-2.0 | Hugging Face |
+| kumargulshan/wav2vec2-base-noise-robust-asr | 94,4 M | no disponible | 4,63 % | 9,95 % | Apache-2.0 | Hugging Face |
+| facebook/wav2vec2-base-960h | 94,4 M | no disponible | no disponible en la informacion | no disponible en la informacion | Apache-2.0 | Hugging Face |
+| kumargulshan/wav2vec2-base-ls960-noise-robust-seed7 | 94,4 M | no disponible | no disponible en la informacion | no disponible en la informacion | Apache-2.0 | Hugging Face |
+| kumargulshan/wav2vec2-base-ls100-clean | 94,4 M | no disponible | no disponible en la informacion | no disponible en la informacion | Apache-2.0 | Hugging Face |
 
-No se dispone de resultados de benchmarks de los modelos comparables en la información proporcionada; solo se documentan los de este modelo. El modelo base `facebook/wav2vec2-base-960h` es el comparable natural por arquitectura, vocabulario y tamaño, pero sus métricas no se incluyen en la información disponible.
+Los modelos de la misma familia del autor (B460, B_noisy, B2_lr1e-4, A_clean y el miembro de ensamblado con semilla 7) forman parte del mismo estudio y comparten arquitectura y licencia; las diferencias están en las horas de entrenamiento y el esquema de aumento de datos. No se dispone de resultados numéricos de esos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce inglés y está entrenado exclusivamente con LibriSpeech (voz de audiolibro); el habla conversacional, con acento marcado o de campo lejano no ha sido evaluada.
-- El ruido es añadido de forma sintética; no se evaluaron grabaciones con hablantes solapados (overlapping speakers).
-- SNR muy bajo (≤ 0 dB) con ruido de banda ancha sigue siendo difícil: WER de 23,39 % (greedy) en ruido blanco a 0–5 dB.
-- La salida no tiene puntuación ni capitalización; requiere posprocesado para texto legible.
-- Riesgo de alucinación: como todo modelo CTC, puede producir transcripciones plausibles pero incorrectas en segmentos de baja relación señal-ruido; el WER agregado en condiciones ruidosas (9,16 % con LM) implica errores no despreciables.
-- Sesgos: al entrenarse solo con LibriSpeech (audiolibros en inglés, dominio y acento limitados), puede tener peor rendimiento en variedades dialectales no representadas.
-- Licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento (LibriSpeech, CC BY 4.0, y MUSAN) tienen sus propias condiciones que conviene revisar.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false`); úsense con cautela en comparaciones de producción.
-- El modelo fue creado en noviembre de 2026 según los metadatos; verificar la vigencia de los enlaces y del repositorio antes de integrarlo.
+- Dominio restringido: entrenado únicamente con habla leída de audiolibros en inglés (LibriSpeech); el habla conversacional, con acentos marcados o en campo lejano no ha sido evaluada.
+- Ruido sintético: las condiciones de ruido se generan artificialmente; no se evaluaron grabaciones con hablantes solapados (cocktail party).
+- SNR muy baja: con ruido de banda ancha a 0 dB o menos el rendimiento se degrada notablemente (WER del 23,39 % en ruido blanco a 0-5 dB sin LM).
+- Sin puntuación ni mayúsculas/minúsculas: la salida es en mayúsculas y no incluye signos de puntuación, lo que limita su uso directo en subtitulado de calidad.
+- Riesgo de alucinación: como todo modelo CTC, puede producir transcripciones plausibles pero incorrectas en segmentos de baja energía o ruido extremo; se recomienda validación con LM y umbrales de confianza.
+- Sesgos: no documentados por el autor; al entrenar solo con LibriSpeech, hereda los sesgos demográficos y de estilo de ese corpus (hablantes de audiolibros, principalmente inglés estadounidense).
+- Licencia: Apache-2.0 permite uso comercial, pero los datos de entrenamiento incluyen LibriSpeech (CC BY 4.0) y MUSAN, cuyas condiciones deben respetarse en la redistribución de derivados.
+- Sin soporte multilingüe: solo inglés; no debe usarse con otros idiomas sin un ajuste fino adicional.
+- Fecha de creación inusual (2026-11-19): conviene verificar la vigencia y el mantenimiento del repositorio antes de adoptarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kumargulshan/wav2vec2-base-noise-robust-asr
 - Modelo base: https://huggingface.co/facebook/wav2vec2-base
-- Modelo base con cabeza CTC: https://huggingface.co/facebook/wav2vec2-base-960h
 - Etapa 1 (B460): https://huggingface.co/kumargulshan/wav2vec2-base-ls460-noise-aug
-- Miembro del ensemble (semilla 7): https://huggingface.co/kumargulshan/wav2vec2-base-noise-robust-asr-seed7
-- Modelo B_noisy (100 h + aumentación): https://huggingface.co/kumargulshan/wav2vec2-base-ls100-noise-aug
-- Modelo B2_lr1e-4: https://huggingface.co/kumargulshan/wav2vec2-base-ls100-noise-aug-lr1e-4
-- Modelo A_clean (línea base limpia): https://huggingface.co/kumargulshan/wav2vec2-base-ls100-clean
+- Miembro de ensamblado (semilla 7): https://huggingface.co/kumargulshan/wav2vec2-base-ls960-noise-robust-seed7
+- Modelo B (100 h con ruido): https://huggingface.co/kumargulshan/wav2vec2-base-ls100-noise-aug
+- Modelo B2 (100 h, lr 1e-4): https://huggingface.co/kumargulshan/wav2vec2-base-ls100-noise-aug-lr1e-4
+- Baseline limpio (Modelo A): https://huggingface.co/kumargulshan/wav2vec2-base-ls100-clean
 - Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
-- Librería pyctcdecode (decodificación con KenLM): https://github.com/kensho-technologies/pyctcdecode
-- Dataset MUSAN: no disponible como enlace en la información proporcionada
-- Paper o blog del estudio: no disponible en la información proporcionada
+- Repositorio de pyctcdecode: no disponible en la informacion proporcionada
+- Paper o blog del estudio: no disponible en la informacion proporcionada

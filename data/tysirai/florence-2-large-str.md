@@ -2,87 +2,104 @@
 
 ## Resumen
 
-Florence-2-large-STR es un modelo alojado (hosted) publicado por TysirAI que expone la tarea de reconocimiento de texto en escena (scene text recognition, STR) mediante una interfaz tipada sobre los pesos originales de Florence-2-large. No se trata de un entrenamiento nuevo: el repositorio no contiene pesos (tamano del repo de 0.0 GB) y el grafo carga los pesos de `florence-community/Florence-2-large` en el commit `4271c66b88cd`, por lo que el modelo subyacente es el VLM de Microsoft Research presentado en el paper Florence-2 (Xiao et al., CVPR 2024, arXiv:2311.06242).
+Florence-2-large-STR es una especializacion del modelo vision-lenguaje Florence-2-large, publicada por el usuario tysirai en Hugging Face, orientada especificamente al reconocimiento de texto en escena (scene text recognition, STR). El modelo parte de la arquitectura Florence-2 de Microsoft (referencia arXiv 2311.06242) y ha sido ajustado para la tarea de image-to-text centrada en la transcripcion de texto contenido en imagenes, un subproblema critico dentro del OCR moderno.
 
-El valor anadido del repositorio es la encapsulacion: define un contrato de entrada (`images`, tipo image) y dos salidas (`text:labels` como texto y `text:clean` como tensor booleano por muestra), con una configuracion de decodificacion fija tomada del estudio DeepTextRecognition (DTR): decodificacion greedy, maximo de 16 tokens nuevos, pesos en bfloat16 y limpieza de espacios en blanco y de los caracteres `'.,\!?` en los extremos de la respuesta.
+La relevancia de esta variante radica en que el reconocimiento de texto en escena sigue siendo un cuello de botella en pipelines de digitalizacion, accesibilidad y analisis documental, especialmente en condiciones no controladas (perspectiva, curvatura, iluminacion adversa). El autor publica resultados en un conjunto amplio de benchmarks estandar de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y los subconjuntos de Union14M-L), lo que permite evaluar el rendimiento por regimen de dificultad.
 
-Es relevante ahora porque permite invocar un VLM consolidado para STR zero-shot a traves de una API uniforme (`tysirai.load(...)`), sin gestionar prompts ni postprocesado. Conviene tener presente que el modelo es una capa de conveniencia sobre Florence-2-large: sus capacidades reales, sesgos y limitaciones son las del modelo base, y su utilidad practica queda acotada a la tarea de lectura de texto en imagen.
+El repositorio tiene un tamano declarado de 0.0 GB y 54 descargas en el momento de la consulta, lo que sugiere que los pesos podrian no estar alojados de forma completa o que el modelo se distribuye como endpoint hosted a traves de la libreria propietaria `tysirai`. La licencia de los pesos es MIT, mientras que el codigo se declara Apache-2.0 y los datos de entrenamiento como no divulgados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM basada en Florence-2-large (transformer vision-language con encoder de vision y decoder de lenguaje unificado); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Florence-2 (vision-lenguaje, transformer encoder-decoder con base en DaViT y seq2seq) |
+| Parametros totales | no disponible (la variante large de Florence-2 ronda los 0.77B, dato no confirmado para este checkpoint) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; la configuracion de referencia usa bfloat16 |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento no revelados |
-| Formato de pesos | safetensors (tag del repo); los pesos no se copian, se cargan desde `florence-community/Florence-2-large` |
+| Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento no divulgados |
+| Formato de pesos | safetensors (tag del repo); tamano del repo declarado 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo: es un grafo hosted que referencia los pesos de Florence-2-large en un commit concreto y los ejecuta con una receta fija de inferencia. Florence-2, descrito en el paper arXiv:2311.06242, es un modelo vision-language unificado que trata tareas de vision como generacion secuencial de texto; la model card no aporta detalles adicionales sobre la arquitectura interna, el numero de tokens de entrenamiento ni la composicion del dataset.
+El modelo hereda la arquitectura Florence-2, un transformer vision-lenguaje que combina un encoder visual (DaViT) con un decoder seq2seq basado en BART, entrenado originalmente por Microsoft con un enfoque multitarea unificado (captioning, deteccion, grounding, OCR, segmentacion). Sobre esta base, el autor ha realizado un ajuste especifico para la tarea `str/recognition`, es decir, la transcripcion de texto en imagen a secuencia de caracteres.
 
-No se documenta RLHF, DPO ni ninguna fase de alineamiento adicional en este repositorio. La innovacion tecnica declarada es la envoltura: interfaz tipada con salidas `text:labels` y `text:clean`, decodificacion greedy con limite de 16 tokens nuevos, bfloat16 y una normalizacion de la respuesta (eliminacion de espacios y de `'.,\!?` en los extremos). La model card indica que los datos de entrenamiento no se revelan y que la fidelidad de las salidas se verifico en una GPU NVIDIA L4 con bfloat16, advirtiendo que otro dispositivo o version de libreria puede producir respuestas distintas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas de RLHF o DPO. La model card declara explicitamente que los datos de entrenamiento son "undisclosed" (no divulgados). La innovacion tecnica destacable es el uso de un VLM generativo para una tarea tradicionalmente resuelta con modelos especializados (CRNN, SVTR), lo que permite potencialmente unificar deteccion y reconocimiento en un solo paso, aunque los resultados publicados sugieren que el ajuste no alcanza el estado del arte en escenarios no controlados.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR) zero-shot sobre imagenes, devolviendo el texto detectado en `text:labels`.
-- Salida de calidad/limpieza por muestra en `text:clean` (tensor booleano), util para filtrar lecturas poco fiables.
-- Procesamiento por lotes: la interfaz declara dimension de batch `B` tanto en la entrada como en las salidas.
-- Normalizacion integrada de la respuesta: recorte de espacios y de los caracteres `'.,\!?` en los extremos.
-- Inferencia en bfloat16 con decodificacion greedy y limite de 16 tokens nuevos.
-- Capacidades heredadas de Florence-2-large (deteccion, captioning, grounding, etc.) no se exponen en esta interfaz; solo se declara la tarea `str/recognition`.
-- Soporte de tool calling, agentes, modo thinking, audio o vision adicional: no disponible en la informacion proporcionada.
+- Reconocimiento de texto en escena (STR): transcripcion de texto contenido en imagenes a secuencia de caracteres.
+- Procesamiento image-to-text en el pipeline declarado (`image-to-text`).
+- Capacidad base de Florence-2 para captioning, deteccion y grounding (heredada, aunque el ajuste se centra en STR).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (no declaradas).
+- Capacidades especiales (thinking mode, vision, audio): vision si (entrada de imagen); thinking mode no disponible.
 
 ## Casos de uso
 
-- Digitalizacion de tickets y facturas: enviar la imagen del documento al modelo y usar `text:labels` como transcripcion del texto de escena; el limite de 16 tokens nuevos lo hace adecuado para cadenas cortas (importes, fechas, numeros de referencia) mas que para parrafos completos.
-- Lectura de matricula o identificadores en imagenes de camara: el modelo devuelve la cadena leida en una sola llamada, y `text:clean` permite descartar automaticamente las lecturas marcadas como no limpias antes de enviarlas a un sistema posterior.
-- Control de calidad en pipelines de OCR: usar `text:clean` como senal de confianza por muestra para decidir si se acepta la lectura del VLM o se deriva a un OCR determinista.
-- Extraccion de rotulos en imagenes de producto o estanteria: procesar lotes de imagenes (`images` con dimension B) y obtener las etiquetas de texto en una unica inferencia.
-- Preprocesado para busqueda multimodal: transcribir el texto visible en imagenes de un catalogo para indexarlo y permitir busquedas por texto sobre el contenido visual.
-- Prototipado rapido de funciones STR: al cargarse con `tysirai.load("hf://tysirai/Florence-2-large-STR@v1")`, sirve para validar una tarea de lectura de texto sin escribir prompts ni postprocesado propio, antes de decidir si se integra Florence-2-large directamente.
+- Digitalizacion de carteles y rotulos: el modelo puede transcribir texto en fotografias de senalizacion urbana; su rendimiento en IIIT5K (71.33% word accuracy) lo hace viable para imagenes relativamente limpias y frontales.
+- Accesibilidad visual: lectura en voz alta de texto presente en imagenes capturadas por camara; util en aplicaciones de asistencia para personas con discapacidad visual, con la cautela de que en escenas complejas (IC15, SVTP) la precision cae por debajo del 31%.
+- Extraccion de texto en documentos escaneados de buena calidad: para capturas tipo IIIT5K o IC13 (62.19% word accuracy) puede integrarse en pipelines de indexacion documental.
+- Preprocesado en sistemas OCR multi-etapa: uso como modulo de reconocimiento cuando el detector previo ya ha recortado la region de texto, aprovechando el ajuste especifico a STR.
+- Analisis de imagenes de recibos y tickets en condiciones controladas: adecuado si la captura es frontal y con buena iluminacion; no recomendado para angulos extremos.
+- Investigacion en STR: el checkpoint y los resultados publicados en el leaderboard TysirAI permiten reproducir y comparar variantes de Florence-2 ajustadas a reconocimiento de texto.
+- Filtrado y moderacion de contenido visual: deteccion de texto en imagenes subidas por usuarios para aplicar politicas, aceptando la tasa de error en escenas no controladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de fidelidad declarada es la comparacion de la salida `text:labels` contra un conjunto de referencia (`fidelity`) con tolerancias `atol = 0` y `rtol = 0`, es decir, coincidencia exacta; no se aportan cifras de exactitud, MMLU, HumanEval ni similares.
+Resultados declarados por el autor (no verificados; fuente: TysirAI str board 2026.3, run b65649fed250ed4e):
+
+| Dataset | Word accuracy (%) | 1 - NED (%) |
+|---|---|---|
+| IIIT5K | 71.33 | 85.61 |
+| SVT | 54.40 | 74.54 |
+| IC03 | 56.94 | 74.87 |
+| IC13 | 62.19 | 79.13 |
+| IC15 | 30.67 | 53.59 |
+| SVTP | 29.77 | 52.82 |
+| CUTE80 | 50.35 | 72.34 |
+| SVHN | 31.15 | 31.19 |
+| COCO-Text-V2 (valid) | 17.71 | 37.62 |
+| TextZoom | 43.40 | 63.65 |
+| Union14M-L curve | 29.35 | 64.64 |
+| Union14M-L multi-oriented | 11.61 | 33.63 |
+| Union14M-L artistic | 23.89 | 58.85 |
+
+El patron de resultados es coherente con un modelo generativo ajustado a STR: buen rendimiento en datasets de texto limpio y frontal (IIIT5K, IC13) y degradacion marcada en escenas no controladas (IC15, SVTP) y en subconjuntos dificiles de Union14M-L (multi-oriented, artistic). No se han publicado resultados de benchmarks en la informacion disponible para comparativas con modelos especializados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo base se ejecuta en bfloat16 y la fidelidad se verifico en una NVIDIA L4 (24 GB), lo que sugiere que cabe en GPU de gama profesional con al menos esa memoria, aunque no se confirma el consumo exacto.
-- GPU recomendadas: NVIDIA L4 (entorno de referencia); A100 y H100 son opciones razonables por memoria, pero no estan validadas en la model card.
-- GPU de consumo: no disponible; no se confirma que quepa en RTX 4090 u otras tarjetas consumer.
-- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo Florence-2-large en fp16 se situaria en torno a 1.5-2 GB, aunque este dato no esta confirmado para el checkpoint.
+- GPU recomendadas: no disponible. Por tamano de la familia Florence-2, una GPU consumer de gama media-alta seria suficiente, pero no hay confirmacion oficial.
+- Cabe en GPU consumer: probablemente si, segun el tamano de la familia base; no confirmado.
+- Opciones de despliegue: la libreria declarada es `tysirai` (propietaria) y el modelo esta marcado como `hosted`, por lo que el acceso podria ser via endpoint en lugar de inferencia local. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento STR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/Florence-2-large-STR | no disponible (hereda Florence-2-large) | no disponible | STR zero-shot con interfaz tipada | MIT (pesos), Apache-2.0 (codigo) | Hosted via `tysirai` |
-| florence-community/Florence-2-large | no disponible en la informacion proporcionada | no disponible | VLM multitarea (incluye OCR/STR) | MIT | Pesos en Hugging Face |
-| Otros modelos STR/VLM | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Florence-2-large-STR (este) | no disponible | no disponible | Ver tabla de benchmarks | MIT (pesos) | Hugging Face, hosted |
+| Florence-2-large (Microsoft, base) | ~0.77B | no disponible | No especializado en STR | MIT | Hugging Face |
+| SVTR / CRNN especializados | variable (tipicamente <100M) | no aplica | Estado del arte en STR clasico | variable | Multiples repos |
 
-La comparacion relevante es contra el propio modelo base: este repositorio anade la interfaz tipada, el limite de 16 tokens y la normalizacion de salida, pero no mejora las capacidades del VLM subyacente. No se dispone de datos para comparar con alternativas de la misma categoria.
+No se dispone de datos de benchmarks comparativos directos en la informacion proporcionada; la comparativa se limita a caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: cualquier mejora o regresion respecto a Florence-2-large se debe a la receta de decodificacion, no a nuevos pesos.
-- El limite de 16 tokens nuevos restringe la salida a cadenas cortas; textos largos o parrafos quedaran truncados.
-- La limpieza de `'.,\!?` en los extremos puede eliminar puntuacion legitima del texto reconocido.
-- La model card advierte que las respuestas pueden variar segun dispositivo o version de libreria; la fidelidad solo se verifico en NVIDIA L4 con bfloat16.
-- Riesgo de alucinacion inherente a un VLM generativo: puede producir texto plausible que no aparezca en la imagen; `text:clean` es una senal auxiliar, no una garantia.
-- Sesgos: no documentados en la informacion proporcionada; al heredarse de Florence-2-large, aplican los del modelo base.
-- Idiomas soportados: no disponibles; no se confirma cobertura multilingue del reconocimiento.
-- Datos de entrenamiento no revelados, lo que dificulta evaluar procedencia y posibles sesgos del modelo base.
-- Licencia MIT para los pesos y Apache-2.0 para el codigo, pero la licencia de los datos de entrenamiento queda sin declarar; conviene revisar la licencia de `florence-community/Florence-2-large` antes de un uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
+- Rendimiento bajo en escenas no controladas: word accuracy del 30.67% en IC15, 29.77% en SVTP y 11.61% en multi-oriented de Union14M-L, lo que desaconseja su uso en produccion para texto en escena complejo sin un detector y post-proceso robustos.
+- Datos de entrenamiento no divulgados: imposibilita evaluar sesgos de dominio, cobertura idiomatica y riesgo de sobreajuste a los benchmarks publicados.
+- Resultados no verificados: el campo `verified` es `false` en todos los benchmarks del model-index.
+- Riesgo de alucinacion: al ser un modelo generativo, puede producir transcripciones plausibles pero incorrectas, especialmente con texto degradado.
+- Restricciones de licencia: pesos MIT permiten uso comercial; el codigo es Apache-2.0; los datos de entrenamiento no divulgados pueden implicar riesgos legales no evaluables.
+- Tamano del repo declarado 0.0 GB: posiblemente los pesos no esten alojados en el repositorio y el acceso dependa del servicio hosted del autor.
+- Idiomas no declarados: no hay garantia de soporte multilingue ni de alfabetos no latinos.
+- Dependencia de la libreria `tysirai`: puede limitar la portabilidad y la integracion con stacks estandar.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/tysirai/Florence-2-large-STR
-- Pesos originales: https://huggingface.co/florence-community/Florence-2-large
-- Paper de Florence-2: https://arxiv.org/abs/2311.06242
+- Hugging Face: https://huggingface.co/tysirai/Florence-2-large-STR
+- Paper de Florence-2 (referencia arXiv): https://arxiv.org/abs/2311.06242
+- Leaderboard de resultados STR: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3

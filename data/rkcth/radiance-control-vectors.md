@@ -2,106 +2,100 @@
 
 ## Resumen
 
-Radiance Control Vectors es una colección de vectores de control (control vectors) empaquetados en archivos `.hats` v1.0 de entre 2 y 9 MB, desarrollada por el usuario rkcth. No es un modelo de lenguaje en sí, sino un conjunto de artefactos de steering de activaciones y representación (activation steering, representation engineering) que se cargan junto a un modelo base para modificar su comportamiento en tiempo de inferencia sin reentrenamiento. El repositorio incluye bundles específicos para varios modelos base: Qwen3.8-Flash-Next, Qwen3.8-27B, Gemma 4 12B-IT, Gemma 4 31B-IT y Ripple-65B.
+Radiance Control Vectors es una colección de bundles de vectores de control (control vectors) en formato `.hats` v1.0, diseñados para modificar el comportamiento de modelos de lenguaje en tiempo de inferencia mediante técnicas de activation steering y representation engineering. No es un modelo de lenguaje en sí, sino un conjunto de artefactos que se cargan junto a un modelo base (Qwen3.8, Qwen4, Gemma 4, Ripple-65B) para mejorar su precisión en matemáticas y código, eliminar bucles de razonamiento desbocados y afinar la calidad de la prosa, sin reentrenamiento ni coste adicional de VRAM.
 
-La propuesta técnica se apoya en un sistema denominado HATS (Hidden-State Adaptive Trajectory Steering), que enruta cada prompt hacia el vector experto adecuado y se desactiva cuando el prompt no requiere intervención. Cada bundle empaqueta pesos del router, vectores expertos, un subespacio OOD de rango 32 y políticas de ejecución en un único binario autoverificable con SHA-256. El objetivo declarado es mejorar precisión en matemáticas y código difícil, eliminar bucles de razonamiento descontrolados y afinar la calidad de prosa y revisión, sin coste adicional de VRAM ni pérdida de velocidad.
+El desarrollo corre a cargo de rkcth y el paquete está pensado para ejecutarse sobre Radiance Omni (backend CUDA unificado) y sobre Apple Silicon mediante `rkcth/mlx-hats` (basado en `mlx-lm` y SSD-PLE). La propuesta técnica se apoya en HATS (Hidden-State Adaptive Trajectory Steering): un router decide, por prompt, qué "sombrero" de vectores aplicar y se retira cuando la consulta no necesita ayuda.
 
-El runtime de referencia es Radiance Omni, alojado en Codeberg, y los bundles también se distribuyen dentro de ese repositorio bajo `control-vectors/`. El repo de Hugging Face ocupa 0,1 GB y el recuento de safetensors indica 2.334.722 parámetros totales, coherente con vectores de steering más que con un transformer completo. La licencia es compuesta: apache-2.0-and-swift-open-v1.
+El repositorio pesa 0,1 GB y contiene los binarios de control, no pesos de un transformer completo. Los 2.334.722 parámetros reportados en safetensors corresponden a los tensores de los vectores y routers empaquetados, no a un modelo generativo. Es relevante ahora porque demuestra una vía de ajuste de comportamiento sin fine-tuning y con verificación criptográfica (SHA-256) del bundle.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vectores de control sobre modelos base (activation steering / representation engineering); bundles `.hats` v1.0 con router, vectores expertos y subespacio OOD de rango 32 |
-| Parametros totales | 2.334.722 (según safetensors del repo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base y del runtime Radiance Omni) |
-| Tipos de cuantizacion | No disponible para los vectores; los protocolos de evaluación mencionan `IQ4R` e `IQ8R-DFlash` aplicados a los modelos base |
-| Idiomas soportados | No disponible |
+| Arquitectura | Control vectors / activation steering sobre modelos transformer (HATS, Rank-32 OOD subspace) |
+| Parametros totales | 2.334.722 (tensores de control, no pesos de un modelo generativo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (depende del modelo base; los benchmarks usan cap de 16K) |
+| Tipos de cuantizacion | no disponible (los bundles son binarios `.hats`; los benchmarks citan `IQ4R` en el modelo base) |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0-and-swift-open-v1 (etiquetada como `other`) |
-| Formato de pesos | `.hats` v1.0 (binario único autoverificable); tag `gguf` presente, aunque los bundles son `.hats` |
+| Formato de pesos | `.hats` v1.0 (binario único autoverificable), con soporte de sidecars GGUF/JSON opcionales |
 
 ## Arquitectura y entrenamiento
 
-Los artefactos son vectores de steering que se aplican sobre los estados ocultos de un modelo base durante la inferencia. El sistema HATS incorpora un router que selecciona el vector experto adecuado por prompt, un subespacio OOD de rango 32 para detectar entradas fuera de distribución y políticas de ejecución embebidas. El bundle incluye además una proyección de seguridad condicional (`auto_refusal`) y una salida de etapa 2 a nivel de sampler (`think_exit_by_effort`) que fuerza la salida de las etiquetas think sin mutar la caché KV.
+Los bundles `.hats` v1.0 empaquetan en un único binario atómico y autoverificable todos los pesos del router, los vectores expertos, un subespacio OOD de rango 32 y las políticas de ejecución. El mecanismo HATS enruta cada prompt hacia el conjunto de vectores adecuado y aplica steering sobre los estados ocultos (hidden states) del modelo base, sin modificar sus pesos. Incluye una proyección de seguridad condicional (`auto_refusal`) embebida en el bundle y una salida de etapa 2 con `think_exit_by_effort` a nivel de sampler, sin mutación de la caché KV.
 
-El bundle también integra un mecanismo de test-time compute paralelo nativo en C++ (`ttc_route_n`), con valores por ruta como `[1, 3, 1, 1, 1, 1, 1, 1, 1]`, que activa N=3 con caché KV compartida, N elástico y cancelación temprana de hermanos en prompts de matemáticas y razonamiento profundo, manteniendo N=1 en el resto. No se detalla en la información disponible el proceso de obtención de los vectores (pares de activaciones,数据集 de calibración, método de optimización ni número de tokens), por lo que esos datos deben considerarse no disponibles.
+El sistema incorpora además un mecanismo de test-time compute paralelo nativo en C++ acoplado al router (`ttc_route_n`), que activa cómputo paralelo con KV compartida (`N=3`, Elastic `N`, cancelación temprana de hermanos) solo en rutas de matemáticas y razonamiento profundo, manteniendo el resto en `N=1`. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO para construir los vectores.
 
 ## Capacidades
 
-- Modificación del comportamiento del modelo base en inferencia sin reentrenamiento, sin VRAM adicional y sin pérdida de velocidad declarada.
-- Enrutado adaptativo por prompt: activa el vector experto solo cuando la consulta lo requiere y se desactiva en caso contrario.
-- Mejora declarada en matemáticas y código difícil (AIME, BigCodeBench-Hard) sobre los modelos base evaluados.
-- Reducción de bucles de razonamiento descontrolados mediante salida de etapa 2 con cero mutación de caché KV.
-- Refusal automático condicional embebido en el bundle, con métricas declaradas de falsos positivos y verdaderos positivos.
-- Test-time compute paralelo nativo (N=3, N elástico, cancelación temprana de hermanos) enrutado por tipo de prompt.
-- Verificación de integridad SHA-256 del bundle y ausencia de dependencia de sidecars JSON/GGUF.
-- Soporte multi-modelo base: Qwen3.8-Flash-Next, Qwen3.8-27B, Gemma 4 12B-IT, Gemma 4 31B-IT y Ripple-65B.
+- Steering de comportamiento en inferencia sobre modelos base compatibles (Qwen3.8-Flash-Next, Qwen3.8-27B, Qwen4-35B-A3B, Gemma 4 12B-IT, Gemma 4 31B-IT, Ripple-65B).
+- Mejora de precisión en matemáticas y razonamiento profundo mediante enrutado selectivo y test-time compute paralelo.
+- Reducción de bucles de razonamiento desbocados (salida temprana de etapa 2 sin mutar la caché KV).
+- Mejora de calidad en código difícil (BigCodeBench-Hard) y en tareas de revisión y prosa.
+- Refusal condicional automático (`auto_refusal`) con baja tasa de falsos positivos según la model card.
+- Soporte de tool calling y function calling heredado del modelo base (evaluado con BFCL).
+- Capacidades multilingües: no disponibles de forma específica para los vectores.
+- Modo de razonamiento con etiquetas think y salida por canal (`<channel|>`) gestionada a nivel de sampler.
 
 ## Casos de uso
 
-- Razonamiento matemático en producción: cargar el bundle `qwen3.8-27b-v2.hats` junto al modelo Qwen3.8-27B para elevar el rendimiento en AIME (declarado 80,00% con TTC N=3) en pipelines de resolución de problemas cuantitativos.
-- Generación de código difícil: usar el bundle de Qwen3.8-Flash-Next en tareas tipo BigCodeBench-Hard, donde la model card reporta una mejora de 10,14% a 29,73% con HATS.
-- Control de bucles de razonamiento: aplicar `think_exit_by_effort` para forzar la salida de las etiquetas think en modelos con razonamiento extendido, reduciendo bucles de 16K tokens (declarado de 133 a 26 en el caso Flash-Next).
-- Moderación y seguridad: aprovechar el `auto_refusal` embebido para proyección de seguridad con métricas declaradas de 0/80 FPR y 38/38 TPR en el bundle de Flash-Next.
-- Despliegue de agentes con tool calling: el bundle de Flash-Next mantiene BFCL en 92,25% con HATS, adecuado para pipelines de agentes que ya usan function calling y no deben degradarse.
-- Ajuste de estilo y revisión de prosa: emplear los vectores de prosa y review incluidos en los bundles para tareas de edición y revisión sin cambiar de modelo base.
-- Evaluación comparativa de modelos: usar los scorecards incluidos (protocolos IQ4R e IQ8R-DFlash, 1.149 ítems, 2.298 peticiones emparejadas) como referencia para decidir qué modelo base desplegar con steering.
+- Razonamiento matemático en producción: cargar el bundle `qwen3.8-27b-v2.hats` junto al modelo base para elevar AIME de 65,14% a 72,56% en macro y hasta 80,00% con TTC `N=3`, reduciendo bucles de 102 a 21.
+- Generación de código difícil: usar `qwen3.8-flash-next-v2.hats` en pipelines de revisión o generación de código, donde BigCodeBench-Hard pasa de 10,14% a 29,73% con menos tokens totales (-11,12%).
+- Control de coste de inferencia: el enrutado selectivo mantiene `N=1` en rutas que no lo necesitan y reduce el total de tokens (-6,87% en el macro de 4 tareas), útil en despliegues con presupuesto ajustado.
+- Moderación y refusal condicional: integrar `auto_refusal` para filtrar peticiones sensibles con 0/80 de FPR y 38/38 de TPR reportados, reduciendo falsos positivos frente a filtros genéricos.
+- Despliegue en Apple Silicon: ejecutar los bundles vía `rkcth/mlx-hats` sobre `mlx-lm` en Macs con chip Apple Silicon para prototipado local sin GPU dedicada.
+- Extracción estructurada de datos: emplear el bundle de Qwen3.8-Flash-Next en tareas de structured extraction, donde la model card reporta 100,0% en la prueba citada.
+- Depuración de código: usar el bundle con `prefill_suffix_k=32` en tareas tipo DebugBench-100, donde se reporta una mejora de 74,0% a 83,0%.
 
 ## Benchmarks y rendimiento
 
-Datos declarados en la model card (no verificados de forma independiente). Protocolo: `IQ4R` o `IQ8R-DFlash`, `reasoning_effort=xhigh`, `temperature=0.6`, `top_p=0.95`, `top_k=20`, tope de 16K, 1.149 ítems.
+Datos reportados en la model card (modelo base + bundle, protocolo `IQ4R`, `reasoning_effort=xhigh`, `temperature=0.6`, `top_p=0.95`, `top_k=20`, cap 16K, 1.149 ítems):
 
-| Modelo y bundle | Benchmark | Stock (off) | HATS (auto) | TTC N=3 | Bucles 16K | Tokens |
-|---|---|---:|---:|---:|---:|---:|
-| Qwen3.8-Flash-Next v2 | BFCL (400) | 91,75% | 92,25% | — | 0 → 0 | -2,12% |
-| Qwen3.8-Flash-Next v2 | IFEval (541) | 93,90% | 93,90% | — | 3 → 3 | +1,41% |
-| Qwen3.8-Flash-Next v2 | AIME 2024+2025 (60) | 65,00% | 90,00% | — | 21 → 4 | -4,33% |
-| Qwen3.8-Flash-Next v2 | BigCodeBench-Hard (148) | 10,14% | 29,73% | — | 109 → 19 | -11,12% |
-| Qwen3.8-Flash-Next v2 | Macro 4 tareas (1.149) | 65,20% | 76,47% | — | 133 → 26 | -6,87% |
-| Qwen3.8-27B v2 | Macro 4 tareas (1.149) | 65,14% | 72,56% | AIME 80,00% | 102 → 21 | -36,05% |
-| Gemma 4 12B-IT v3 | Forge Eval Gate | — | PASS (95,83% CV, 0,1367 KL) | integrado | salida zero-KV | separación coseno refusal 1,38 |
-| Gemma 4 31B-IT v2 | Forge Verified (29 tensores) | — | 89,81% CV, 100% traps (6/6) | integrado | salida zero-KV | separación coseno refusal 1,35 |
-| Ripple-65B v2 | Forge Verified (WIP) | — | 95,37% CV, 0,0% OOF abstain | integrado | `think_exit_by_effort` | separación coseno refusal 0,70 |
+| Benchmark | Ítems | Stock (`off`) | HATS (`auto`) | Δ relativo |
+|---|---:|---:|---:|---:|
+| BFCL (tools) | 400 | 91,75% | 92,25% | +0,54% |
+| IFEval | 541 | 93,90% | 93,90% | +0,00% |
+| AIME 2024+2025 | 60 | 65,00% | 90,00% | +38,46% |
+| BigCodeBench-Hard | 148 | 10,14% | 29,73% | +193,33% |
+| Macro 4 tareas | 1.149 | 65,20% | 76,47% | +17,29% |
 
-Comprobaciones adicionales declaradas para Flash-Next: DebugBench-100 de 74,0% a 83,0%, extracción estructurada 100,0%, `auto_refusal` 0/80 FPR y 38/38 TPR, y paridad de seguridad con 0,00 pp de desplazamiento.
+Otros datos citados: Qwen3.8-27B con TTC `N=3` alcanza 80,00% en AIME (+29,73% relativo); Gemma 4 31B-IT reporta 89,81% CV y 100% en trampas (6/6); Ripple-65B reporta 95,37% CV y 0,0% de abstención OOF; Qwen4-35B-A3B reporta 0,9999 de AUROC OOF y 0/125 de FPR en no-refusal. No se dispone de comparación independiente con modelos sin steering.
 
 ## Requisitos de hardware
 
-- El bundle pesa entre 2 y 9 MB, por lo que el requisito de VRAM lo determina el modelo base, no los vectores.
-- Qwen3.8-Flash-Next y Qwen3.8-27B: el segundo requiere GPUs de 24 GB o más en cuantizaciones agresivas y de 48-80 GB en precisiones altas; el primero es viable en GPUs de consumo de 16-24 GB según cuantización.
-- Gemma 4 12B-IT: cabe en GPUs de consumo de 12-16 GB en cuantizaciones de 4-8 bits.
-- Gemma 4 31B-IT y Ripple-65B: requieren GPUs profesionales (A100, H100) o configuraciones multi-GPU en consumer.
-- El runtime de referencia es Radiance Omni (rama `feat/blackwell-cuda-unified`), con soporte declarado para Blackwell y CUDA.
-- El TTC paralelo nativo está implementado en C++ dentro del runtime; no se documentan latencias ni throughput absolutos.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; el diseño está atado a Radiance Omni.
+- VRAM adicional para los bundles: prácticamente nula (archivos de 2 a 9 MB), según la model card.
+- VRAM total: determinada por el modelo base (Qwen3.8-27B, Gemma 4 31B-IT, Ripple-65B, etc.), no por los vectores.
+- GPU recomendadas: la model card menciona backend CUDA unificado (rama `feat/blackwell-cuda-unified`, con referencia a Blackwell) y una pasada de paridad en R9700; no se detallan modelos concretos de GPU.
+- Consumer GPU: los vectores caben en cualquier GPU; el modelo base condiciona si es viable en consumer (no disponible el detalle).
+- Despliegue: Radiance Omni (CUDA) y `rkcth/mlx-hats` sobre `mlx-lm` en Apple Silicon. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la model card afirma "no speed loss" y reducción de tokens totales (-6,87% en el macro), pero no se publican cifras de latencia o tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Producto | Tipo | Parámetros | Contexto | Licencia | Runtime |
-|---|---|---|---|---|---|
-| Radiance Control Vectors (rkcth) | Vectores de steering `.hats` | 2,33 M | Depende del base | apache-2.0-and-swift-open-v1 | Radiance Omni |
-| Fine-tune completo del modelo base | Pesos completos | Miles de millones | El del base | La del base | Cualquiera |
-| LoRA / adaptadores PEFT | Adaptadores de bajo rango | Millones | El del base | La del base | vLLM, TGI, PEFT |
-| Steering vectors genéricos (p. ej. CAA) | Vectores de activación | Miles | El del base | Variable | Frameworks de investigación |
+| Producto | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| Radiance Control Vectors | Control vectors / steering | 2,33 M (tensores) | Depende del base | apache-2.0-and-swift-open-v1 | Hugging Face, 1.531 descargas |
+| Fine-tune completo del modelo base | Pesos ajustados | Miles de millones | El del base | La del base | Requiere reentrenamiento |
+| LoRA / adaptadores PEFT | Adaptadores de bajo rango | Órdenes de millones | El del base | La del base | Ecosistema amplio (PEFT, vLLM) |
+| Steering vectors genéricos (p. ej. repeng) | Vectores de activación | Miles | El del base | Variable | Repos comunitarios |
 
-No se dispone de comparativas publicadas frente a otras librerías de control vectors en la información proporcionada.
+La ventaja diferencial es el empaquetado atómico con router adaptativo, verificación SHA-256 y TTC paralelo integrado; la desventaja es la dependencia de runtimes propios (Radiance Omni, mlx-hats) frente al ecosistema estándar de PEFT o vLLM.
 
 ## Limitaciones y advertencias
 
-- Las métricas de mejora proceden de la model card del autor y no se han verificado de forma independiente.
-- El sistema está diseñado para el runtime Radiance Omni; no se documenta portabilidad a otros motores de inferencia.
-- El repositorio declara 1491 descargas y 1 like, lo que indica adopción muy limitada y poca validación comunitaria.
-- La licencia es compuesta (`apache-2.0-and-swift-open-v1`) y etiquetada como `other`; conviene revisar los términos de Swift Open v1 antes de uso comercial.
-- No se detallan los idiomas soportados ni la composición del dataset de calibración de los vectores.
-- El bundle de Ripple-65B figura como "Sealed Vault WIP" y en fase de benchmarking, por lo que sus cifras son provisionales.
-- El `auto_refusal` embebido puede introducir falsos positivos en dominios alejados de la distribución de calibración, aunque el autor declara una tasa muy baja.
-- El uso de TTC N=3 incrementa el coste computacional en las rutas activadas; el ahorro de tokens reportado no equivale necesariamente a menor latencia.
-- No se documentan sesgos conocidos ni tasas de alucinación específicas para estos vectores.
+- No es un modelo generativo autónomo: requiere un modelo base compatible y un runtime específico; no funciona de forma aislada.
+- Los benchmarks son autoinformados por el autor y no se han verificado de forma independiente.
+- La licencia se declara como `other` con nombre `apache-2.0-and-swift-open-v1`; conviene revisar los términos exactos antes de uso comercial, ya que la combinación puede imponer condiciones adicionales.
+- El soporte de idiomas no está documentado; el comportamiento multilingüe depende del modelo base.
+- Riesgo de alucinación y sesgos: no evaluado de forma específica para los vectores; hereda los del modelo base.
+- El enrutado selectivo puede fallar en prompts ambiguos y aplicar steering no deseado; la model card no publica tasas de error del router fuera del conjunto evaluado.
+- Dependencia de runtimes poco extendidos (Radiance Omni, mlx-hats) con menor madurez y soporte comunitario que vLLM o llama.cpp.
+- El repositorio tiene pocas señales de adopción (1 like, 1.531 descargas) y fechas de creación y actualización en 2026; verificar integridad y procedencia antes de producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rkcth/Radiance-Control-Vectors
-- Runtime Radiance Omni (Codeberg): https://codeberg.org/rkcth/radiance-omni
-- Rama de referencia del runtime: `feat/blackwell-cuda-unified`
-- Bundles dentro del runtime: carpeta `control-vectors/` del repositorio Radiance Omni
+- Radiance Omni (Codeberg): https://codeberg.org/rkcth/radiance-omni
+- mlx-hats (GitHub): https://github.com/rkcth/mlx-hats
+- Instalación de mlx-hats: `pip install git+https://github.com/rkcth/mlx-hats.git`

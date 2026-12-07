@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "iCUE Software | Drivers - CORSAIR",
-      "url": "https://www.corsair.com/us/en/s/icue",
-      "snippet": "CORSAIR iCUE software connects all your compatible products together in a single interface. Control RGB lighting and fan speeds, …"
-    },
-    {
-      "title": "iCUE Software | Treiber - CORSAIR",
-      "url": "https://www.corsair.com/de/de/s/icue",
-      "snippet": "Die CORSAIR iCUE-Software vernetzt Ihre mit kompatiblen Produkte über eine zentrale Schnittstelle. Steuern Sie RGB-Beleuchtung …"
-    },
-    {
-      "title": "iCUE: Anleitung: CORSAIR iCUE installieren – Corsair",
-      "url": "https://help.corsair.com/hc/de/articles/360045605351-iCUE-Anleitung-CORSAIR-iCUE-installieren",
-      "snippet": "Dieser Artikel zeigt Ihnen, wie Sie iCUE installieren. Sie können das iCUE-Installationsprogramm finden, indem Sie die Corsair iCUE …"
-    },
-    {
-      "title": "iCUE: How to: Install CORSAIR iCUE",
-      "url": "https://help.corsair.com/hc/en-us/articles/360045605351-iCUE-How-to-Install-CORSAIR-iCUE",
-      "snippet": "Mar 12, 2026 · With CORSAIR iCUE, you can quickly edit the lighting and performances of your CORSAIR devices. This article will …"
-    },
-    {
-      "title": "Corsair iCUE Download - ComputerBase",
-      "url": "https://www.computerbase.de/downloads/systemtools/corsair-utility-engine/",
-      "snippet": "Corsair iCUE (ehemals CUE bzw. Corsair Utility Engine) ist eine Software, mit der sich Peripherie (Tastaturen, Mäuse, Headsets) des …"
-    }
-  ]
+  "sources": []
 }

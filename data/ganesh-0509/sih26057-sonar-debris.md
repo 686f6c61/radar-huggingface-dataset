@@ -2,100 +2,108 @@
 
 ## Resumen
 
-Sonar-debris (identificador de repositorio `sih26057-sonar-debris`) es un modelo de deteccion de objetos basado en YOLOv8, entrenado especificamente para localizar escombros marinos, residuos y anomalias peligrosas en imagenes de sonar de barrido lateral (side-scan sonar, SSS). Lo publica el usuario Ganesh-0509 en Hugging Face y se enmarca en el proyecto SIH26057, asociado al Ministerio de Ciencias de la Tierra (Ministry of Earth Sciences) de la India, segun la propia model card.
+SIH26057 Sonar Debris Intelligence es un modelo de deteccion de objetos e instancia-segmentacion basado en YOLOv8s-seg, entrenado especificamente para identificar escombros y peligros submarinos en imagenes de sonar de barrido lateral (side-scan sonar). Lo desarrolla Ganesh-0509 en el contexto del Smart India Hackathon 2026, con vinculacion declarada a MoES (Ministry of Earth Sciences) y NIOT (National Institute of Ocean Technology) de la India. El modelo resuelve un problema operativo concreto: la revision manual de miles de fotogramas de sonar en campanas de prospeccion marina, que el autor estima reducible en un 80 por ciento mediante deteccion automatica.
 
-El modelo resuelve un problema muy concreto: la inspeccion manual de imagenes de sonar submarino es lenta y depende de operadores expertos. Al automatizar la deteccion, permite procesar grandes volumenes de barridos y priorizar la revision humana. Trabaja sobre una taxonomia cerrada de cinco clases: `shipwreck` (pecios), `natural_object` (formaciones rocosas y anomalias naturales), `pipe` (tuberias y conductos), `cylinder` (objetos cilindricos de tipo mina) y `fishing_gear` (redes y artes de pesca fantasma).
+Tecnicamente es una red convolucional YOLOv8s-seg con salida de cajas delimitadoras, mascaras poligonales y puntuaciones de confianza, con entrada de 640x640 pixeles y cinco clases: tuberias (Pipe), pecios (Shipwreck), cilindros (Cylinder), objetos naturales (Natural Object) y aparejos de pesca (Fishing Gear). El repositorio ocupa 0,1 GB y distribuye pesos en formato ONNX (aproximadamente 22 MB), lo que facilita el despliegue en dispositivos de borde como Jetson Nano, Raspberry Pi 4 o Coral Edge TPU.
 
-Es relevante porque los modelos de deteccion en dominio sonar son escasos y muy especificos: la mayoria de los detectores disponibles estan entrenados sobre imagen optica (COCO, ImageNet) y generalizan mal a la textura acustica del SSS. Aqui se ofrece un ajuste fino sobre cinco conjuntos de datos del dominio, con pesos en PyTorch y exportacion ONNX para inferencia en CPU o dispositivos de borde. El repositorio es pequeno (0,1 GB) y su adopcion es todavia marginal: 6 descargas y 0 likes en el momento de la consulta.
+Su relevancia actual radica en la combinacion de un caso de uso de alto impacto (seguridad de navegacion, integridad de infraestructura offshore, limpieza de aparejos fantasma) con un conjunto de validacion disenado para evitar fuga de datos entre fotogramas de la misma prospeccion, un detalle metodologico poco habitual en modelos de este tipo. La licencia AGPL-3.0 condiciona fuertemente su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8 (detector de objetos CNN, una sola etapa, Ultralytics) |
-| Parametros totales | no disponible (no se especifica la variante n/s/m/l/x) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de deteccion de objetos; la entrada es una imagen de sonar) |
-| Tipos de cuantizacion | no disponible (se distribuye ONNX, que admite cuantizacion posterior, pero no se documentan variantes cuantizadas) |
-| Idiomas soportados | en (etiquetas de clase y documentacion en ingles) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (`best.pt`) y ONNX (`model.onnx`) |
+| Arquitectura | YOLOv8s-seg (CNN, deteccion de objetos con instancia-segmentacion) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 640x640 px) |
+| Tipos de cuantizacion | ONNX (opset 12); cuantizacion para Edge TPU mencionada, sin detalle de esquemas |
+| Idiomas soportados | en (etiquetas y documentacion) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | ONNX (aproximadamente 22 MB); libreria Ultralytics |
+| Entrada | 640x640 px, RGB o escala de grises |
+| Clases | 5 (Pipe, Shipwreck, Cylinder, Natural Object, Fishing Gear) |
+| Salida | Cajas, mascaras poligonales y confianza |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un ajuste fino de YOLOv8, la familia de detectores de una sola etapa de Ultralytics. La model card no especifica la escala concreta (nano, small, medium, large o xlarge), por lo que no es posible determinar el numero de parametros ni el coste computacional exacto. El tamano del repositorio (0,1 GB) es compatible con una variante compacta de la familia, aunque esto es una inferencia a partir del artefacto publicado y no un dato declarado por el autor.
+El modelo emplea la variante pequena de YOLOv8 con cabeza de segmentacion (YOLOv8s-seg), una CNN de una sola etapa que produce simultaneamente cajas delimitadoras y mascaras poligonales por instancia. La entrada se normaliza a 640x640 pixeles y el modelo acepta tanto imagenes RGB como en escala de grises, lo que encaja con la naturaleza monocromatica habitual del sonar de barrido lateral. No se especifica el numero de parametros ni la configuracion exacta de la cabeza de segmentacion.
 
-El entrenamiento se realizo sobre cinco conjuntos de datos del dominio marino y sonar: SeabedObjects-KLSG, Marine_PULSE, SubPipe, Figshare-Mine-Detection y GhostVision. No se documentan el numero de imagenes, la composicion exacta del dataset ni el reparto entre entrenamiento, validacion y prueba, ni si hubo aumentos de datos o tecnicas de regularizacion especificas. Tampoco se indica si se aplico alguna fase de ajuste adicional, destilacion o calibracion. La model card menciona dos versiones: una v1 de cuatro clases y una v2 reentrenada de cinco clases, sin detallar los cambios de composicion entre ambas.
+El entrenamiento se realizo sobre 4.450 imagenes procedentes de cinco conjuntos publicos: SeabedObjects-KLSG (1.874 imagenes, Alemania), SubPipe (842, Reino Unido), Marine_PULSE (515, Armada de EE. UU.), GhostVision (3.225, Delaware Bay) y China Offshore SSS-AI (668, China), sumando 11.223 imagenes totales con particiones de entrenamiento (4.450), validacion (901) y test (1.872). La innovacion metodologica destacable es la division por grupos disjuntos por prospeccion, con cero solapamiento de fotogramas entre train y validacion, auditada en un informe de fuga de datos publicado en el repositorio. La aumentacion se limita a transformaciones geometricas (volteo, rotacion, escala) e de intensidad (brillo, contraste), con un maximo de dos aplicaciones por imagen para evitar sobreajuste sintetico. No se documenta uso de RLHF ni de tecnicas de alineacion, algo esperable en un modelo de vision supervisado.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de sonar de barrido lateral, con cajas delimitadoras y clase asociada.
-- Taxonomia cerrada de cinco clases: `shipwreck`, `natural_object`, `pipe`, `cylinder` y `fishing_gear`.
-- Inferencia en GPU mediante PyTorch a traves de la libreria Ultralytics.
-- Inferencia en CPU y dispositivos de borde mediante el grafo ONNX exportado.
-- Integracion directa con el ecosistema Ultralytics (`YOLO('best.pt')`, `model.predict()`, `results[0].show()`).
-- No dispone de generacion de texto, razonamiento, codigo ni matematicas: es exclusivamente un modelo de vision.
-- No soporta tool calling, function calling ni flujos de agentes.
-- No es multilingue ni procesa lenguaje natural; unicamente la imagen de entrada.
+- Deteccion de objetos en imagenes de sonar de barrido lateral con cinco clases predefinidas.
+- Instancia-segmentacion con mascaras poligonales, no solo cajas delimitadoras.
+- Puntuacion de confianza por deteccion, configurable mediante umbral (por ejemplo, conf=0.5).
+- Procesamiento de imagenes individuales y de tiras largas de sonar (500x5000 px) en inferencia por fragmentos.
+- Exportacion a ONNX para despliegue en dispositivos de borde (Jetson, Raspberry Pi, Coral Edge TPU).
+- Integracion con el ecosistema Ultralytics (API `YOLO`, `predict`, `export`).
+- Generacion de informes geoespaciales (GeoJSON, PDF) a traves del sistema completo del repositorio, no del modelo en si.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Cartografiado de pecios: procesar barridos de sonar de una campana de prospeccion y generar un listado georreferenciado de posibles naufragios para que un arqueologo maritimo los valide con buceo o sonar multihaz.
-- Deteccion de minas y objetos cilindricos: prefiltrar imagenes SSS en tareas de desminado o de evaluacion de riesgos, senalando candidatos de clase `cylinder` para revision por personal especializado, nunca como decision autonoma.
-- Localizacion de tuberias submarinas: auditar trazados de conducciones y detectar tramos expuestos o desenterrados en inspecciones periodicas de infraestructura.
-- Retirada de redes fantasma: identificar `fishing_gear` (nasas y redes abandonadas) para planificar campanas de limpieza y reducir la mortalidad por enredamiento.
-- Discriminacion entre objeto natural y artificial: usar la clase `natural_object` como clase de descarte para reducir falsos positivos geologicos antes de la inspeccion visual.
-- Procesamiento en embarcacion o vehiculo no tripulado: al disponer de ONNX, el modelo puede ejecutarse en CPU de bajo consumo o en aceleradores embebidos a bordo, sin conexion a internet.
-- Curacion de grandes archivos historicos: pasar lotes de imagenes de sonar ya archivadas para etiquetar automaticamente y construir un indice buscable por clase.
-- Preetiquetado para anotacion humana: generar detecciones iniciales que un anotador corrige, reduciendo el coste de ampliar el dataset en un dominio donde anotar es caro.
+- Prospeccion marina automatizada: el modelo procesa lotes de imagenes de sonar de barrido lateral y reduce la revision manual de mas de 10.000 fotogramas a unos 2.000 marcados, segun la estimacion del autor, lo que acelera campanas de cartografiado del fondo marino.
+- Seguridad de navegacion: deteccion de pecios y cilindros (posible material explosivo) para actualizar cartas nauticas y mantener canales seguros, con la clase Shipwreck alcanzando 0,823 AP50.
+- Monitorizacion de integridad de tuberias offshore: la clase Pipe obtiene 0,978 AP50, lo que la hace adecuada para revision automatizada de conducciones submarinas en inspecciones periodicas de operadores energeticos.
+- Limpieza de aparejos de pesca fantasma: identificacion de trampas de cangrejo abandonadas (clase Fishing Gear, 0,386 AP50) para planificar operaciones de retirada, con la advertencia de que no cubre redes.
+- Despliegue en vehiculos submarinos no tripulados: la exportacion ONNX permite ejecutar inferencia a bordo en Jetson Nano (aproximadamente 1,2 s por imagen) o Coral Edge TPU (aproximadamente 0,3 s), reduciendo la dependencia de enlace de comunicaciones.
+- Deteccion de municion sin explosionar (UXO): la clase Cylinder (0,728 AP50) sirve como primer filtro en operaciones de desminado y evaluacion de riesgos en zonas de ejercicios navales.
+- Analisis geoespacial en GIS: el sistema asociado genera GeoJSON y PDF georreferenciados que se integran en plataformas SIG para planificacion de dragados y rutas de cable.
 
 ## Benchmarks y rendimiento
 
-El unico dato publicado por el autor es el siguiente:
+Resultados declarados por el autor en la model card (no verificados de forma independiente), sobre el conjunto de validacion SIH26057 de 901 imagenes con divisiones sin solapamiento:
 
-| Metrica | Valor declarado | Notas |
-|---|---|---|
-| mAP50 (validacion retenida) | ~0,747 | Correspondiente a la v1 de 4 clases, segun la model card |
-| mAP50 (v2, 5 clases) | no disponible | Se menciona reentrenamiento sin cifra asociada |
+| Clase | AP50 | Precision | Recall |
+|---|---|---|---|
+| Pipe | 0,978 | 0,946 | 0,914 |
+| Shipwreck | 0,823 | 0,824 | 0,832 |
+| Cylinder | 0,728 | 0,666 | 0,684 |
+| Natural Object | 0,539 | 0,499 | 0,568 |
+| Fishing Gear | 0,386 | 0,670 | 0,248 |
+| Global (mAP50) | 0,691 | 0,721 | 0,649 |
 
-No se han publicado resultados de mAP50-95, precision, recall, curvas precision-recall, F1 ni comparaciones con otros detectores en la informacion disponible. Tampoco se detalla el protocolo de validacion ni el conjunto de prueba empleado.
+Rendimiento de inferencia declarado: aproximadamente 0,4 s por imagen de 640 px y 4 s por tira de 500x5000 px en CPU; aproximadamente 1,2 s en Jetson Nano (GPU), 5 s en Raspberry Pi 4 (CPU) y 0,3 s en Coral Edge TPU cuantizado. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el numero de parametros. Para una variante compacta de YOLOv8 la inferencia suele ser de pocos cientos de MB en FP32 y menos de 1 GB en FP16, pero es una estimacion no confirmada por el autor.
-- GPU recomendadas: no especificadas. Cualquier GPU compatible con PyTorch o con el runtime ONNX elegido es en principio utilizable.
-- Compatibilidad con GPU de consumo: muy probable en tarjetas tipo RTX 3060, RTX 4060 o RTX 4090 si se trata de una variante pequena o mediana de YOLOv8, dado el tamano reducido del repositorio (0,1 GB). No confirmado por el autor.
-- Opciones de despliegue: Ultralytics (PyTorch) directamente; ONNX Runtime para CPU y borde; TensorRT, OpenVINO o similar previa conversion del ONNX. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision.
-- Latencia y throughput: no disponibles. No se publican mediciones por imagen, FPS ni tiempos de preprocesado.
+- VRAM estimada: no disponible con precision; el peso ONNX de aproximadamente 22 MB sugiere un consumo muy bajo, compatible con GPUs de gama baja y aceleradores de borde.
+- GPU recomendadas: cualquier GPU con soporte CUDA para Ultralytics; el modelo esta pensado para despliegue en borde mas que en servidor.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna; tambien en Jetson Nano y Coral Edge TPU.
+- Opciones de despliegue: Ultralytics (Python), ONNX Runtime, Docker con docker-compose del repositorio (backend en el puerto 8000, frontend en el 3000), exportacion a formatos de borde.
+- Latencia estimada: 0,4 s por imagen en CPU, 1,2 s en Jetson Nano, 0,3 s en Edge TPU cuantizado; no se documenta throughput por lotes ni latencia en GPU de servidor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de otros detectores entrenados especificamente sobre sonar de barrido lateral con esta taxonomia en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible.
-
-| Modelo | Parametros | Contexto / entrada | mAP50 | Licencia | Disponibilidad |
+| Modelo | Tarea | Parametros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sonar-debris (SIH26057) | no disponible | imagen de sonar SSS | ~0,747 (v1, 4 clases) | MIT | Hugging Face, `.pt` y `.onnx` |
-| Alternativas de deteccion en sonar | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Detectores genericos sobre imagen optica (COCO) | no disponible | imagen RGB | no disponible | no disponible | no disponible |
+| SIH26057 Sonar Debris (YOLOv8s-seg) | Deteccion y segmentacion en sonar | no disponible | 640x640 px | AGPL-3.0 | Hugging Face, ONNX |
+| YOLOv8s-seg generico (Ultralytics) | Deteccion y segmentacion COCO | no disponible | 640x640 px | AGPL-3.0 | Ultralytics, ampliamente disponible |
+| Mask R-CNN (COCO) | Deteccion y segmentacion de instancias | no disponible | variable | MIT (Detectron2) | Ampliamente disponible |
+| Otros detectores especificos de sonar | Deteccion en sonar | no disponible | variable | variable | no disponible |
 
-Como referencia cualitativa, los detectores genericos entrenados sobre imagen optica no suelen transferir bien al dominio acustico del sonar de barrido lateral, que es precisamente la razon de ser de este ajuste fino. No obstante, no hay datos en la informacion disponible que permitan cuantificar esa diferencia.
+La comparacion con YOLOv8s-seg generico es la mas directa: mismo esqueleto y licencia, pero el modelo especializado incorpora cinco clases de dominio marino y validacion por prospeccion disjunta. Frente a Mask R-CNN, YOLOv8s-seg prioriza velocidad y despliegue en borde. No se dispone de datos publicados de otros detectores especificos de sonar para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el modelo solo es valido para imagenes de sonar de barrido lateral. Aplicarlo a imagen optica, sonar multihaz o ecosonda monohaz no esta respaldado por ninguna evaluacion.
-- Taxonomia cerrada de cinco clases: cualquier objeto fuera de esas categorias se forzara a una de ellas o se ignorara, lo que puede generar falsos positivos sistematicos.
-- Riesgo de alucinacion en sentido amplio: como cualquier detector, puede producir cajas espurias sobre texturas de fondo, reverberacion o artefactos del sensor. En un dominio de seguridad (deteccion de minas) esto es critico y exige siempre revision humana.
-- Sin datos de sesgo: no se documenta la distribucion geografica, la profundidad, el tipo de fondo ni el sensor empleado en los conjuntos de entrenamiento, por lo que se desconoce su comportamiento fuera de esa distribucion.
-- Sin cifras de mAP50-95, precision ni recall: el unico dato es un mAP50 aproximado de la version anterior de 4 clases, que no es directamente comparable con la version de 5 clases redistribuida en el repositorio.
-- Idoneidad en produccion no demostrada: 6 descargas y 0 likes, sin historial de uso, mantenedor unico y sin prueba de regresion publicada.
-- Caveat de licencia: el repositorio declara MIT, pero YOLOv8 y el codigo de Ultralytics se distribuyen habitualmente bajo AGPL-3.0. Conviene verificar la compatibilidad de la licencia de los pesos derivados antes de un uso comercial o de integrarlo en un producto propietario.
-- Ausencia de fechas y procedencia de datos: no se detalla el solapamiento entre los cinco datasets, lo que impide descartar fuga de informacion entre entrenamiento y validacion.
+- Ausencia de datos operativos de sonar indio: el entrenamiento usa datos del Mediterraneo, mar del Norte y Delaware Bay, por lo que se espera un desplazamiento de dominio en frecuencia y resolucion.
+- Clase Fishing Gear muy debil (0,386 AP50, recall 0,248): solo cubre trampas de cangrejo, no redes de pesca.
+- Clase Natural Object limitada (0,539 AP50): rocas y formaciones del fondo pueden generar falsos positivos o detecciones incompletas.
+- No apto para video en tiempo real: esta optimizado para imagenes estaticas.
+- No soporta sonar batimetrico, solo sonar de barrido lateral.
+- No detecta objetivos biologicos (peces, mamiferos marinos): no fue entrenado para ello.
+- Riesgo de alucinacion entendido como falsos positivos y falsos negativos, especialmente en clases con bajo recall; requiere umbral de confianza ajustado y revision humana.
+- Licencia AGPL-3.0: el uso comercial exige cumplir obligaciones de copyleft, incluida la publicacion del codigo modificado si se ofrece como servicio en red; conviene revisar con asesoria legal antes de integrarlo en productos propietarios.
+- Sesgos de dataset: predominio de imagenes de prospecciones de Alemania, Reino Unido y EE. UU., con posible infrarrepresentacion de condiciones tropicales o de aguas turbias.
+- Resultados no verificados de forma independiente: las metricas proceden de la model card del autor y no de una evaluacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ganesh-0509/sih26057-sonar-debris
-- Conjuntos de datos citados en la model card (sin enlace facilitado): SeabedObjects-KLSG, Marine_PULSE, SubPipe, Figshare-Mine-Detection, GhostVision
-- Paper, blog o repositorio adicional: no disponible
-- Demo publica: no disponible
-
-Nota: la busqueda web realizada no ha devuelto resultados tecnicos relacionados con el modelo; los unicos resultados obtenidos corresponden a la divinidad hindu Ganesha y no guardan relacion con este repositorio.
+- Repositorio del proyecto: https://github.com/Ganesh-0509/SIH26057
+- Documentacion completa: https://github.com/Ganesh-0509/SIH26057/tree/main/docs
+- Guia de Docker: https://github.com/Ganesh-0509/SIH26057/blob/main/docs/DOCKER_SETUP.md
+- Informe de auditoria de fuga de datos: https://github.com/Ganesh-0509/SIH26057/blob/main/ml/reports/leakage_audit/LEAKAGE_AUDIT.md
+- Demo en vivo: https://github.com/Ganesh-0509/SIH26057

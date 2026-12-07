@@ -2,103 +2,107 @@
 
 ## Resumen
 
-`faxenoff/code-daemon-relation-v1` es un clasificador de relaciones entre entidades de 117 millones de parametros, desarrollado por Fedor Aksenov (faxenoff) como componente de un sistema de inteligencia de codigo. Dado un pasaje con dos entidades marcadas mediante tokens especiales, el modelo devuelve en una unica pasada directa una de cuatro clases: `NO_RELATION`, `semantically_similar_to`, `invalidates_with` o `depends_on`. Sustituye la extraccion de relaciones tipicamente realizada por un LLM generativo token a token por una clasificacion unica, lo que permite barrer corpus completos a alta velocidad: unas 2 900 parejas por segundo en una GPU portatil RTX 5060.
+code-daemon-relation-v1 es un clasificador de relaciones de 117 millones de parametros desarrollado por el usuario faxenoff, disenado especificamente para construir grafos de conocimiento a partir de documentacion tecnica. El modelo recibe un pasaje de texto en el que se han marcado dos entidades mediante las etiquetas `[E1]…[/E1]` y `[E2]…[/E2]`, y responde en un unico paso hacia delante como se relacionan: semanticamente similares, una reemplaza o contradice a la otra, una depende de la otra, o ninguna relacion.
 
-El modelo parte del cross-encoder multilingue `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (XLM-RoBERTa, 12 capas, 384 dimensiones ocultas) y se afina mediante destilacion a nivel de secuencia: un LLM instruido (Claude) lee documentacion real y emite tuplas de relacion ancladas al pasaje, que tras varios filtros se convierten en objetivos de entrenamiento. La cabeza de clasificacion no usa el vector `[CLS]`, sino que hace media de los estados ocultos en las posiciones de los marcadores de entidad, concatenando ambos vectores y pasandolos por una capa lineal. Esto permite puntuar la relacion directamente entre las dos entidades, preservando la direccion (intercambiar los marcadores cambia la entrada).
+La propuesta diferencial frente al enfoque habitual es de eficiencia: la extraccion de relaciones tipadas suele delegarse a un modelo generativo grande que emite la respuesta token a token, mientras que este modelo la resuelve como una clasificacion unica de cuatro clases, lo que lo hace lo bastante barato como para barrer un corpus completo (del orden de 2 900 pares por segundo en una GPU de portatil RTX 5060). Su cabeza de clasificacion lee directamente las dos entidades marcadas en lugar de resumir todo el pasaje, de modo que puntua la relacion entre ellas y respetando el orden.
 
-Publicado bajo licencia MIT, el repositorio incluye motores TensorRT, OpenVINO y ONNX, con longitudes de secuencia de 64, 128, 256 y 320 tokens. Es un componente especializado, no un asistente general: fuera de su distribucion de tareas su comportamiento no esta definido.
+El modelo se distribuye bajo licencia MIT, con pesos en safetensors y artefactos compilados para TensorRT, ONNX, OpenVINO y CoreML. La version actual de los pesos (reemplazada el 12 de octubre de 2026) usa como backbone `hotchpotch/mMiniLMv2-L12-H384`, tambien MIT, y alcanza un macro-F1 de 0,598 en el conjunto de validacion retenido, frente al 0,57 de la version anterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (cross-encoder) con cabeza de clasificacion por marcadores de entidad |
-| Parametros totales | ~117M (96M corresponden a la tabla de embeddings multilingue) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 256 tokens en los motores publicados; tambien se proporcionan variantes de 64, 128 y 320 |
-| Tipos de cuantizacion | FP16 (TensorRT, OpenVINO), FP32 (ONNX Runtime) |
-| Idiomas soportados | Multilingue (codigo y prosa, via backbone XLM-R) |
+| Arquitectura | Transformer cross-encoder (XLM-R / mMiniLMv2-L12-H384), clasificacion de 4 clases |
+| Parametros totales | 117.497.476 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (ventana practica; buckets de 64, 128 y 256) |
+| Tipos de cuantizacion | FP16 (TensorRT, OpenVINO), FP32 (ONNX); otras no disponibles |
+| Idiomas soportados | multilingue (prosa y comentarios de codigo en varios idiomas) y codigo |
 | Licencia | MIT |
-| Formato de pesos | TensorRT, OpenVINO, ONNX (tambien safetensors del modelo base) |
+| Formato de pesos | safetensors, ONNX, TensorRT engine, OpenVINO, CoreML |
+| Modelo base | hotchpotch/mMiniLMv2-L12-H384 |
+| Pipeline | text-classification |
+| Tamano del repositorio | 30,5 GB (incluye motores compilados por plataforma) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en XLM-RoBERTa con 12 capas, 384 unidades ocultas, 12 cabezas de atencion y una red feed-forward de 1536 unidades. El vocabulario ampliado contiene 250 006 piezas SentencePiece: las 250 002 originales de XLM-R mas cuatro tokens de marcado `[E1]`, `[/E1]`, `[E2]` y `[/E2]` (ids 250002-250005). La entrada se compone de `input_ids` y `attention_mask`; no se usa `token_type_ids`. La salida son logits de dimension `[batch, 4]`.
+El modelo es un cross-encoder basado en el backbone XLM-R `mMiniLMv2-L12-H384` (12 capas, dimension oculta 384), sobre el que se anade una cabeza de clasificacion de cuatro clases. La entrada se construye como un par (consulta vacia, pasaje marcado), donde las entidades van envueltas en tokens especiales `[E1]`/`[E2]` que forman parte del tokenizador. A diferencia de un bi-encoder, el cross-encoder procesa conjuntamente pasaje y entidades, lo que permite que la atencion modele la interaccion entre ambas y su orden.
 
-La cabeza de clasificacion aplica *entity-marker pooling*: hace la media de los estados ocultos en las posiciones de los tokens `[E1]` y `[E2]`, concatena ambos vectores y los pasa por una unica capa lineal. A diferencia del pooling con `[CLS]`, que resume todo el pasaje, este metodo entrega a la cabeza los dos argumentos directamente y en orden, de modo que la relacion se puntua entre las entidades y no se infiere de una representacion global. La direccionalidad queda implicita: intercambiar los marcadores cambia la entrada.
-
-El entrenamiento comienza con un warm-start desde el cross-encoder de ranking multilingue `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, sustituyendo su logit unico por la cabeza de 4 clases. Despues se afina mediante destilacion a nivel de secuencia: un LLM instruido (Claude) lee documentacion real y emite tuplas de relacion ancladas al pasaje. Esas tuplas pasan por varios filtros: anclaje (los nombres de entidad deben resolverse dentro del fragmento, eliminando argumentos alucinados), ventaneado (el pasaje se recorta para que ambos marcadores sobrevivan a la truncacion), fusion (las 8 etiquetas originales se colapsan a las 4 finales), negativos sinteticos (pares de entidades co-ocurrentes pero sin tupla, para entrenar la abstencion) y ajuste de logits por prior de clase (el profesor emite "similar" con mucha mas frecuencia que "depende de").
+La taxonomia se simplifico deliberadamente de ocho a cuatro clases porque, segun el autor, las fronteras mas finas (por ejemplo `replaced_by` frente a `contradicts`, o `depends_on` frente a `configured_by`) no estaban respaldadas por el contexto disponible. El entrenamiento emplea destilacion de conocimiento (tag `knowledge-distillation`) sobre el backbone destilado mMiniLMv2. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de relaciones entre dos entidades marcadas en un pasaje, con cuatro clases: `NO_RELATION` (abstencion), `semantically_similar_to`, `invalidates_with` y `depends_on`.
-- Lectura de prosa y comentarios de codigo en multiples idiomas gracias al backbone XLM-R.
-- Salida en una unica pasada directa (sin generacion token a token), lo que permite procesar corpus completos a alta velocidad.
-- Regla de decision configurable: `argmax != NO_RELATION` y `1 - softmax[NO_RELATION] >= tau`, donde tau es un umbral ajustable. Esta regla es mas robusta que umbralizar la probabilidad de la clase ganadora cuando la masa de una relacion real se reparte entre dos clases plausibles.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un clasificador puntual, no un modelo generativo.
-- No tiene modo de pensamiento ni capacidades de vision o audio.
+- Clasificacion de relaciones tipadas entre dos entidades marcadas en un pasaje: `semantically_similar_to`, `supersedes_or_conflicts`, `depends_on` y `NO_RELATION` (abstencion).
+- Lectura de contexto en prosa y en comentarios de codigo, en varios idiomas (backbone multilingue XLM-R).
+- Extraccion en un unico paso hacia delante por par, con logits deterministas por bucket de longitud (el padding esta enmascarado).
+- Regla de decision configurable: aceptar cuando `argmax != NO_RELATION` y `1 − softmax[NO_RELATION] ≥ tau` (tau recomendado en torno a 0,7).
+- Despliegue compilado para TensorRT (FP16), ONNX Runtime (CUDA/CPU), OpenVINO (CPU/iGPU) y CoreML (Neural Engine de Apple).
+- No incluye deteccion de entidades: clasifica pares que ya se le proporcionan.
+- No soporta tool calling, agentes ni generacion de texto; es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Construccion de grafos de conocimiento a partir de documentacion tecnica: el modelo puede barrer miles de paginas de documentacion, marcar pares de entidades (APIs, modulos, conceptos) y clasificar su relacion, alimentando un grafo que un sistema de recomendacion o busqueda semantica pueda consultar.
-- Analisis de dependencias en repositorios de codigo: dado un fragmento con dos simbolos o modulos, el modelo determina si uno depende del otro, si lo invalida o si son semanticamente similares, ayudando a detectar conflictos de versiones o codigo duplicado.
-- Deteccion de contradicciones en documentacion: al marcar dos afirmaciones o especificaciones, el modelo identifica si una invalida a la otra, util para mantener manuales y guias coherentes.
-- Deduplicacion de entidades: marcar dos nombres o descripciones de productos, funciones o conceptos y clasificarlos como `semantically_similar_to` permite fusionar entradas duplicadas en bases de conocimiento.
-- Enriquecimiento de motores de busqueda: integrar el clasificador como paso posterior a un reranker para extraer relaciones entre resultados y consultas, mejorando la precision de respuestas a preguntas relacionales.
-- Monitorizacion de cambios en APIs: al comparar descripciones de versiones antiguas y nuevas de una API, el modelo detecta si una version invalida a la anterior, facilitando la gestion de migraciones.
-- Filtrado de ruido en pipelines de extraccion: la clase `NO_RELATION` actua como abstencion explicita, permitiendo descartar pares de entidades co-ocurrentes pero sin relacion real antes de invertir recursos en procesamiento posterior.
+- Construccion de grafos de conocimiento sobre documentacion tecnica: se extraen pares de entidades (APIs, librerias, configuraciones) y el modelo etiqueta cada arista como dependencia, sustitucion o similitud, generando un grafo navegable a partir de manuales y guias.
+- Deteccion de APIs obsoletas: al clasificar pares como `supersedes_or_conflicts`, se pueden marcar funciones o endpoints reemplazados por alternativas mas recientes en una base de codigo o documentacion.
+- Analisis de compatibilidad de dependencias: la clase `depends_on` permite inferir que un componente requiere o configura a otro, util para mapas de dependencias en pipelines de integracion.
+- Indexacion masiva de corpus: con un rendimiento de hasta ~2 160 pares/s dentro de un indice real, es viable barrer repositorios completos de documentacion en minutos en una sola GPU de consumo.
+- Enriquecimiento de bases de conocimiento internas: agregar aristas tipadas y con peso de confianza a wikis corporativas o bases de datos de ingenieria, filtrando por `tau` para obtener solo relaciones de alta precision.
+- Pre-filtrado antes de un modelo generativo: usar el clasificador como primera etapa barata para descartar pares sin relacion y reservar el modelo grande solo para los candidatos prometedores, reduciendo coste computacional.
+- Analisis de comentarios de codigo multilingues: al leer comentarios en varios idiomas, puede relacionar entidades descritas en distintos idiomas dentro de un mismo repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El modelo no es un LLM generativo, sino un clasificador de relaciones, por lo que las metricas habituales de razonamiento o generacion no aplican.
+Resultados sobre el mismo conjunto retenido de 691 pares, mismo mapeo de 4 clases y misma maquina:
 
-El autor proporciona mediciones de velocidad en un portatil con Intel Core Ultra 9 275HX y NVIDIA RTX 5060 Laptop:
+| Modelo | Parametros | macro-F1 | F1 "tiene relacion" | Precision | Recall | pares/s |
+|---|---:|---:|---:|---:|---:|---:|
+| code-daemon-relation-v1 | 117M | 0,598 | 0,798 | 0,786 | 0,811 | 351 |
+| mDeBERTa-v3-xnli (zero-shot) | 279M | 0,194 | 0,699 | 0,538 | 0,997 | 61 |
+| Siempre `NO_RELATION` | — | 0,158 | — | — | — | — |
 
-| Lane | Batch x seq | Tiempo por batch | Throughput | Tiempo por pareja |
-|---|---|---|---|---|
-| TensorRT FP16, RTX 5060 Laptop | 16 x 256 | 5.44 ms | 2 942 pares/s | 0.34 ms |
-| OpenVINO FP16, iGPU (OV 2026.3) | 16 x 256 | 143 ms | 111 pares/s | 8.96 ms |
-| OpenVINO FP16, CPU (OV 2026.3) | 16 x 256 | 366 ms | 44 pares/s | 22.9 ms |
-| ONNX Runtime FP32, CPU | 16 x 256 | 380 ms | 42 pares/s | 23.7 ms |
+F1 por clase del modelo (mismo conjunto): `NO_RELATION` 0,76; `semantically_similar_to` 0,64; `supersedes_or_conflicts` 0,47; `depends_on` 0,52.
 
-Por bucket de longitud (OpenVINO 2026.3, mismo portatil, pares/s en solitario):
+Rendimiento por plataforma (batch 16, secuencia 256, equipo Intel Core Ultra 9 275HX + RTX 5060):
 
-| Bucket | Batch x seq | CPU FP16 | iGPU FP16 |
-|---|---|---|---|
-| s | 16 x 64 | 159 | 508 |
-| m | 16 x 128 | 85 | 245 |
-| l | 16 x 256 | 44 | 111 |
-| xl | 16 x 320 | 34 | 85 |
+| Plataforma | pares/s |
+|---|---:|
+| TensorRT FP16, RTX 5060 | 2 942 |
+| OpenVINO FP16, iGPU Intel | 111 |
+| OpenVINO FP16, CPU | 44 |
+| Apple M4 Neural Engine (seq 64 / 128 / 256) | 1 909 / 829 / 275 |
 
-La iGPU es aproximadamente 2.6 veces mas rapida que la CPU en todos los buckets. Usando ambos dispositivos a la vez se obtiene alrededor del 87 % de la suma de sus tasas individuales, debido al controlador de memoria compartido. La GPU dedicada es unas 67 veces mas rapida que la CPU.
+Dentro de un indice real con lotes amplios, el daemon sostiene ~2 160 pares/s y crea 1 000–1 350 relaciones/s; a ese ancho, el cuello de botella pasa a ser la tokenizacion, no la GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene ~117M de parametros; en FP16 ocupa aproximadamente 234 MB de pesos, mas overhead de activaciones. Cabe en cualquier GPU moderna con al menos 2 GB de VRAM.
-- GPU recomendadas: RTX 5060 Laptop (medida por el autor), cualquier GPU NVIDIA con soporte TensorRT (serie 20 en adelante). Tambien funciona en iGPU Intel con OpenVINO y en CPU.
-- Cabe en GPUs de consumo: si, incluso en las mas modestas. No requiere GPU de datacenter.
-- Opciones de despliegue: TensorRT (libreria principal del repositorio), OpenVINO (para CPU e iGPU), ONNX Runtime (CPU). No se menciona soporte para vLLM, llama.cpp u Ollama, ya que no es un modelo generativo.
-- Latencia y throughput: 0.34 ms por pareja en TensorRT FP16 con batch 16 x 256 en RTX 5060 Laptop; 8.96 ms por pareja en iGPU; 22.9 ms en CPU. Para corpus grandes, el autor recomienda rutear la extraccion a la iGPU si no hay GPU discreta.
+- VRAM estimada: no disponible de forma explicita; con 117M de parametros, la inferencia en FP16 requiere del orden de centenares de MB, muy por debajo de cualquier GPU moderna.
+- GPU recomendadas: RTX 5060 (referencia del autor, 2 942 pares/s con TensorRT FP16); cualquier GPU NVIDIA con soporte TensorRT u ONNX Runtime CUDA.
+- Cabe holgadamente en GPU de consumo; tambien funciona en iGPU Intel (OpenVINO, 111 pares/s), CPU (44 pares/s) y Neural Engine de Apple M4.
+- Opciones de despliegue: TensorRT, ONNX Runtime (CPU/CUDA), OpenVINO, CoreML; el tokenizador se carga con Transformers (`AutoTokenizer`).
+- Latencia y throughput: ver tabla de benchmarks; se recomienda enrutar pasajes cortos a motores de secuencia 64 (en iGPU, 4,6x mas rapido que secuencia 256).
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos directamente comparables en la misma categoria (clasificadores de relaciones entre entidades con marcadores y destilacion desde LLM). El modelo base `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` es un cross-encoder de ranking, no un clasificador de relaciones, por lo que no es una alternativa funcional. Otros modelos de extraccion de relaciones (por ejemplo, REBEL o SpERT) no aparecen en la informacion proporcionada, por lo que no se puede establecer una comparativa fiable. Se indica "no disponible".
+| Modelo | Parametros | Contexto | macro-F1 (4 clases) | Licencia | Enfoque |
+|---|---:|---:|---:|---|---|
+| code-daemon-relation-v1 | 117M | 256 | 0,598 | MIT | Clasificador cross-encoder entrenado |
+| mDeBERTa-v3-xnli | 279M | no disponible | 0,194 | MIT (mDeBERTa) | NLI zero-shot por clase |
+| Modelo generativo grande para extraccion | no disponible | no disponible | no disponible | variable | Generacion token a token |
+
+El autor solo proporciona comparacion directa con mDeBERTa-v3-xnli en modo zero-shot; no hay datos publicados frente a otros clasificadores entrenados especificamente para extraccion de relaciones.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: su comportamiento esta definido solo para la tarea de clasificacion de relaciones entre entidades marcadas. Fuera de esa distribucion, los resultados no son fiables.
-- Taxonomia gruesa: solo tres relaciones positivas mas abstencion. La distincion entre pares cercanos (p. ej., `semantically_similar_to` vs `shares_purpose_with`) se elimino deliberadamente porque no era separable de forma fiable desde el contexto.
-- Riesgo de alucinacion en el profesor: las tuplas de entrenamiento las genera un LLM (Claude) y, aunque se aplican filtros de anclaje, puede haber errores residuales en los datos de entrenamiento.
-- Longitud de contexto limitada: 256 tokens en los motores principales (64, 128 y 320 en variantes). Pasajes mas largos requieren ventaneado, lo que puede perder contexto relevante.
-- Sin capacidad generativa: no puede explicar sus decisiones ni producir texto; solo emite logits de 4 clases.
-- Dependencia de la calidad del marcado: el rendimiento depende de que las entidades esten correctamente envueltas con los tokens `[E1]`/`[/E1]` y `[E2]`/`[/E2]`; un marcado incorrecto degrada la clasificacion.
-- Licencia MIT: permite uso comercial sin restricciones, pero el modelo se distribuye sin garantias.
+- Taxonomia gruesa: solo tres tipos de relacion mas abstencion; no apta para ontologias finas.
+- No detecta entidades: clasifica pares ya extraidos; el paso de NER/NEL debe hacersepreviamente.
+- Entidades separadas por mas de 256 tokens no pueden clasificarse; es necesario que ambas marcas sobrevivan al truncamiento.
+- macro-F1 global de 0,60 con clases desbalanceadas; `supersedes_or_conflicts` (0,47) y `depends_on` (0,52) son las mas debiles, con fronteras genuinamente ambiguas.
+- Pensada para un punto de operacion de alta precision: es necesario ajustar `tau` y revisar por muestreo las aristas generadas.
+- Riesgo de alucinacion de relaciones: el modelo puede asignar una clase a pares sin relacion real si el contexto es ambiguo; la compuerta sobre `NO_RELATION` mitiga pero no elimina el problema.
+- Licencia MIT permite uso comercial, pero no se documentan sesgos especificos ni evaluacion por idioma o dominio.
+- Los motores compilados de versiones anteriores de los pesos ya no estan en el repositorio; hay que recompilar si se usaban artefactos previos al 12 de octubre de 2026.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/faxenoff/code-daemon-relation-v1
-- Modelo base: https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
-- Perfil del autor en Hugging Face: https://huggingface.co/faxenoff
-- Repositorios del autor en GitHub: https://github.com/faxenoff?tab=repositories
-- Modelo relacionado del mismo autor (resumen): https://huggingface.co/faxenoff/code-daemon-summary-v1
-- Modelo relacionado del mismo autor (reranker): https://huggingface.co/faxenoff/code-daemon-reranker-v1
+- Modelo base: https://huggingface.co/hotchpotch/mMiniLMv2-L12-H384

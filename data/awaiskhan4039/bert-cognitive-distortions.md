@@ -2,98 +2,90 @@
 
 ## Resumen
 
-awaiskhan4039/bert-cognitive-distortions es un modelo publicado en Hugging Face por el usuario awaiskhan4039. La informacion disponible es minima: la model card esta practicamente vacia (unicamente la declaracion de licencia apache-2.0), no consta pipeline declarado, no se indican idiomas soportados, y el repositorio registra 0 descargas y 0 likes en el momento de la consulta. No se ha publicado informacion sobre arquitectura, numero de parametros, datos de entrenamiento ni resultados de evaluacion.
+`awaiskhan4039/bert-cognitive-distortions` es un ajuste fino de BERT publicado por el usuario awaiskhan4039 en Hugging Face. Por el identificador y el nombre del repositorio, el modelo está orientado a la deteccion de distorsiones cognitivas, una tarea de clasificacion de texto propia del ambito de la salud mental y la psicologia clinica computacional. El modelo cuenta con 109.486.854 parametros, lo que corresponde a la arquitectura BERT-base (aproximadamente 110 millones de parametros), y se distribuye en formato safetensors con un tamano de repositorio de 0,9 GB.
 
-Por la convencion de nombres empleada ("bert" + tarea de "cognitive distortions"), es razonable inferir que se trata de un ajuste fino de un encoder de la familia BERT orientado a la clasificacion de distorsiones cognitivas en texto, probablemente en ingles. Esta inferencia procede exclusivamente del identificador del repositorio y no esta confirmada por ninguna documentacion del autor, por lo que debe tratarse como una hipotesis de trabajo y no como un dato verificado. La busqueda web realizada no devolvio ningun resultado relevante sobre el modelo: los enlaces recuperados no guardan relacion con el proyecto ni con la tarea.
+La relevancia de este modelo es limitada y muy especifica: se trata de un artefacto de ajuste fino de un unico autor, con 54 descargas y ningun "like", sin model card sustantiva (unicamente la declaracion de licencia), sin pipeline declarado y sin resultados de evaluacion publicados. No debe confundirse con un modelo fundacional ni con una herramienta lista para produccion; su interes es el de un ejemplo de adaptacion de BERT a una tarea de clasificacion especializada.
 
-En consecuencia, esta ficha recoge los pocos datos confirmados y marca explicitamente como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier equipo que considere usar este modelo en produccion deberia contactar con el autor o inspeccionar directamente los ficheros del repositorio antes de tomar una decision.
+Dado que la informacion disponible es minima, esta ficha documenta lo que puede verificarse (arquitectura base, numero de parametros, licencia y formato) y marca explicitamente como no disponible todo aquello que el autor no ha publicado: datos de entrenamiento, idiomas, metricas, pipeline y limitaciones declaradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre del repositorio sugiere familia BERT, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no hay indicios de que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | BERT (encoder transformer, ajuste fino sobre BERT-base) |
+| Parametros totales | 109.486.854 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (la arquitectura BERT-base admite tipicamente 512 tokens, pero el autor no lo declara) |
+| Tipos de cuantizacion | no disponible (el repositorio solo contiene safetensors en fp32/fp16) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors ni GGUF) |
-
-Datos adicionales confirmados: autor awaiskhan4039, identificador awaiskhan4039/bert-cognitive-distortions, fecha de creacion y ultima actualizacion 2026-10-07T18:25:36.000Z, 0 descargas, 0 likes, etiquetas region:us y license:apache-2.0.
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no contiene descripcion tecnica alguna mas alla del campo de licencia, y no se ha encontrado documentacion adicional (paper, blog o repositorio de codigo) en la busqueda realizada. No consta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF, DPO o fine-tuning supervisado clasico.
+El modelo se basa en BERT, un encoder transformer bidireccional. El recuento de parametros (109.486.854) coincide con el de BERT-base, es decir, 12 capas, 768 dimensiones ocultas y 12 cabezas de atencion, con una cabeza de clasificacion anadida para la tarea de distorsiones cognitivas. Al ser un encoder, no genera texto de forma autorregresiva: produce representaciones contextuales y, con la cabeza de clasificacion, etiquetas o probabilidades sobre clases.
 
-Por la nomenclatura del repositorio cabe suponer un encoder tipo transformer bidireccional (familia BERT) adaptado mediante fine-tuning a una tarea de clasificacion de texto, previsiblemente la deteccion de distorsiones cognitivas (categorias habituales en la literatura: catastrofizacion, pensamiento dicotomico, sobregeneralizacion, lectura de mente, etc.). Esta suposicion no esta respaldada por ninguna evidencia publicada por el autor y debe verificarse inspeccionando la configuracion del modelo en el repositorio.
+No hay informacion publicada sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset, si se aplicaron tecnicas de RLHF/DPO (poco habituales en un encoder de clasificacion) ni sobre el procedimiento de ajuste fino (hiperparametros, epocas, congelacion de capas). Tampoco se documenta ninguna innovacion tecnica adicional. Todo ello debe considerarse no disponible.
 
 ## Capacidades
 
-- Generacion de texto: no aplicable en principio si se confirma que es un encoder de clasificacion; no disponible.
-- Clasificacion de texto: capacidad hipotetica derivada del nombre del repositorio (deteccion de distorsiones cognitivas), sin confirmar.
+- Clasificacion de texto: el uso previsto, segun el nombre del repositorio, es la deteccion o categorizacion de distorsiones cognitivas en textos.
+- Representaciones contextuales: al ser un encoder BERT, puede emplearse para extraer embeddings de frases para tareas downstream.
+- Generacion de texto: no soportada de forma nativa (no es un modelo causal).
 - Tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el autor no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-
-No se ha publicado ninguna lista de capacidades verificada. La unica fuente es el identificador del modelo.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; el autor no declara idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que no se dispone de especificaciones confirmadas, los casos siguientes son escenarios plausibles condicionados a que el modelo sea efectivamente un clasificador de distorsiones cognitivas en texto. Deben validarse antes de cualquier uso real.
+- Prototipado de investigacion en psicologia clinica computacional: usar el modelo como punto de partida para clasificar fragmentos de texto segun categorias de distorsion cognitiva, validando antes su comportamiento con un conjunto de test propio.
+- Etiquetado asistido de corpus terapeuticos: preanotar conversaciones o diarios de pacientes para su revision posterior por un profesional, reduciendo el coste de anotacion manual.
+- Filtrado y triaje en plataformas de salud mental: detectar mensajes que contengan patrones linguisticos asociados a distorsiones cognitivas para derivarlos a revision humana.
+- Linea base en experimentos de clasificacion: comparar un ajuste fino de BERT frente a modelos mayores (LLM) en tareas de clasificacion de texto corto, dado su bajo coste de inferencia.
+- Extraccion de embeddings para clustering: generar representaciones de textos y agruparlos para explorar temas o patrones en un corpus clinico.
+- Educacion y demostraciones: ilustrar en un curso o taller como adaptar BERT-base a un dominio especifico mediante ajuste fino supervisado.
 
-- Triaje en plataformas de salud mental digital: un clasificador de distorsiones cognitivas podria etiquetar entradas de diario o mensajes de usuario para derivar casos a revision profesional. Requiere validacion clinica y cumplimiento de normativa de datos de salud (RGPD, categorias especiales del articulo 9).
-- Apoyo a terapeutas en terapia cognitivo-conductual: etiquetado automatico de transcripciones de sesion para identificar patrones cognitivos recurrentes y apoyar la formulacion del caso.
-- Analisis de foros y comunidades de apoyo: deteccion agregada de patrones de pensamiento distorsionado para estudios observacionales, siempre sobre datos anonimizados.
-- Moderacion y senalizacion de riesgo: combinado con reglas adicionales, podria contribuir a sistemas de alerta temprana, aunque un modelo de este tipo no es suficiente por si solo para evaluar riesgo.
-- Investigacion en psicologia computacional: uso como etiquetador auxiliar para anotar corpus a escala y comparar con anotacion humana, midiendo acuerdo inter-anotador.
-- Filtrado previo en pipelines de contenido: clasificacion de baja latencia como primera etapa antes de un modelo mayor, si el modelo resulta ser un encoder pequeno.
-- Educacion y autoayuda: retroalimentacion formativa en aplicaciones de bienestar, con avisos claros de que no constituye diagnostico ni tratamiento.
-
-En todos los casos, la ausencia de model card, de datos de evaluacion y de informacion sobre el dataset de entrenamiento impide evaluar sesgos, cobertura linguistica o calidad real del modelo.
+En todos los casos debe tenerse en cuenta que el modelo no cuenta con evaluacion publicada ni documentacion de entrenamiento, por lo que cualquier uso requiere validacion empirica previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas (accuracy, F1, precision, recall) ni evaluaciones sobre conjuntos de referencia. Tampoco se han encontrado publicaciones externas que reporten resultados de este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se conoce el numero de parametros ni el formato de pesos.
-- GPU recomendadas: no disponible por la misma razon.
-- Viabilidad en GPU de consumo: no disponible. Si finalmente se trata de un encoder de la familia BERT en su configuracion base (hipotesis sin confirmar), cabria en GPU de consumo con 4-8 GB de VRAM, pero esto es una estimacion condicional, no un dato verificado.
-- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput: no disponible.
-
-Se recomienda inspeccionar el repositorio (tamano de los ficheros de pesos, presencia de config.json) para acotar estos valores antes de planificar un despliegue.
+- VRAM estimada para inferencia: en fp32, aproximadamente 0,44 GB solo para los pesos (109,5 M de parametros); en fp16, unos 0,22 GB. Con activaciones y overhead, un entorno de inferencia por lotes pequenos cabe holgadamente en 2-4 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); tambien funciona en CPU para inferencia por lotes pequenos.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas, e incluso en CPU.
+- Opciones de despliegue: transformers (PyTorch) es la via natural; tambien es posible exportar a ONNX o cuantizar a int8 para CPU. No se documenta compatibilidad con vLLM, llama.cpp u Ollama (herramientas orientadas a modelos generativos).
+- Latencia y throughput: no disponibles; al tratarse de un encoder BERT-base, la inferencia es del orden de milisegundos por muestra en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa fiable porque se desconocen los parametros, el contexto, el rendimiento y la tarea exacta del modelo. A modo de referencia contextual, la tabla siguiente recoge encoders genericos de clasificacion de texto habitualmente usados como linea base, pero el modelo objeto de esta ficha no puede compararse numericamente con ellos por falta de datos.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| awaiskhan4039/bert-cognitive-distortions | 109,5 M | no disponible | Clasificacion de distorsiones cognitivas | Apache 2.0 | Hugging Face (54 descargas) |
+| google-bert/bert-base-uncased | 110 M | 512 tokens | Modelo base generalista (encoder) | Apache 2.0 | Hugging Face (ampliamente usado) |
+| roberta-base | 125 M | 512 tokens | Modelo base generalista (encoder) | MIT | Hugging Face |
+| MentalBERT | ~110 M | 512 tokens | Dominio de salud mental (encoder) | MIT (verificar en el repositorio) | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Datos publicos de rendimiento |
-|---|---|---|---|---|
-| awaiskhan4039/bert-cognitive-distortions | no disponible | no disponible | apache-2.0 | no disponible |
-| bert-base-uncased (Google) | 110 M | 512 tokens | apache-2.0 | disponibles en el repositorio original |
-| roberta-base (Meta) | 125 M | 512 tokens | MIT | disponibles en el repositorio original |
-| deberta-v3-base (Microsoft) | 184 M | 512 tokens | MIT | disponibles en el repositorio original |
-
-La fila de modelos de referencia se incluye unicamente como orientacion de categoria y no implica similitud de tarea ni de calidad con el modelo analizado.
+La comparacion es estructural: este modelo es un ajuste fino de BERT-base, por lo que su tamano y coste son equivalentes a los de la familia BERT. La diferencia frente a MentalBERT u otros encoders de dominio es que no hay evidencia publicada de su rendimiento ni de la calidad de sus datos de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay documentacion sobre datos de entrenamiento, hiperparametros, metricas ni limitaciones declaradas por el autor.
-- Sesgos conocidos: no disponible. Sin informacion sobre el corpus de entrenamiento no puede evaluarse el sesgo demografico, linguistico o cultural.
-- Riesgo de alucinacion: no aplicable si se confirma que es un clasificador; en caso contrario, no evaluado.
-- Limitaciones de contexto e idioma: no disponible. El autor no declara idiomas soportados ni longitud de contexto.
-- Licencia: apache-2.0, que permite uso comercial y modificacion con atribucion y conservacion del aviso de licencia. No obstante, la licencia del modelo no exime del cumplimiento de la normativa aplicable a los datos tratados.
-- Caveat critico para produccion: 0 descargas y 0 likes, ausencia de pipeline declarado y ausencia total de evaluacion. El modelo no ha sido validado por la comunidad.
-- Uso en salud mental: cualquier aplicacion en este ambito exige validacion clinica, supervision humana y cumplimiento estricto del RGPD, dado que los datos de salud son categoria especial.
-- La busqueda web no aporto ninguna fuente fiable sobre el modelo; los resultados recuperados eran irrelevantes y no se han incluido como referencias.
+- Ausencia de evaluacion: no hay metricas, conjunto de test ni validacion publicada; no es posible afirmar su calidad.
+- Documentacion minima: la model card solo declara la licencia; se desconoce el dataset, el procedimiento de entrenamiento y los idiomas.
+- Riesgo de alucinacion y falsos positivos: en clasificacion de salud mental, los errores pueden tener consecuencias; no debe usarse como unico criterio en decisiones clinicas.
+- Sesgos: al no documentarse el corpus, se desconocen los sesgos demograficos, linguisticos o culturales del ajuste fino.
+- Ambito limitado: es un encoder de clasificacion, no un modelo conversacional ni generativo; no debe emplearse para generar respuestas terapeuticas.
+- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero la falta de garantias sobre el rendimiento y la procedencia de los datos exige una auditoria propia antes de integrarlo en produccion.
+- Confidencialidad: cualquier uso con textos de pacientes requiere cumplimiento de normativa de proteccion de datos (RGPD) y revision etica.
+- Baja adopcion: 54 descargas y cero "like" indican que el modelo no ha sido validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/awaiskhan4039/bert-cognitive-distortions
+- Modelo base de referencia (BERT): https://huggingface.co/google-bert/bert-base-uncased
+- Paper original de BERT: https://arxiv.org/abs/1810.04805
 
-No se han encontrado papers, blogs, repositorios de codigo ni demos asociados al modelo en la busqueda realizada.
+No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo concreto.

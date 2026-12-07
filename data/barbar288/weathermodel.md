@@ -2,108 +2,88 @@
 
 ## Resumen
 
-WeatherModel es un modelo especializado en la prediccion de variaciones meteorologicas diarias para una ubicacion concreta, desarrollado por el usuario BarBar288. Se trata de un fine-tuning de google/flan-t5-base, un transformer encoder-decoder de tipo text2text, combinado con un componente LightGBM que, segun la model card, predice deltas (variaciones) de valores meteorologicos a partir de datos historicos. El modelo cuenta con 247.577.856 parametros totales y se distribuye bajo licencia Apache 2.0.
+WeatherModel es un ajuste fino de google/flan-t5-base publicado por el usuario BarBar288 en Hugging Face. Segun la model card, el modelo se ha entrenado sobre el dataset WeatherRecords para predecir deltas (variaciones) de valores meteorologicos a partir de datos historicos de una ubicacion concreta en Fort Wayne, Indiana. El autor lo describe como un sistema hibrido que combina el modelo T5 ajustado con LightGBM, aunque los pesos publicados en safetensors corresponden unicamente al componente transformer.
 
-El modelo esta pensado exclusivamente para pronosticar cambios meteorologicos de un solo dia en una unica localizacion (Fort Wayne, Indiana, EE. UU.), y el propio autor advierte que no esta disenado para predecir areas extensas ni incorpora datos meteorologicos de fuentes externas o de estaciones cercanas. Su entrenamiento se realiza de forma diaria sobre el dataset BarBar288/WeatherRecords, lo que lo convierte en un experimento de pronostico local mas que en un modelo de proposito general.
+El modelo parte de la arquitectura T5 (encoder-decoder) en su variante base, con 247.577.856 parametros totales, lo que coincide con el tamano de flan-t5-base. Esta orientado a la generacion de texto condicionada (text2text-generation) y su uso previsto es la prediccion meteorologica de un solo dia en una unica localizacion, no la prevision de areas extensas ni la integracion de datos meteorologicos de nivel superior.
 
-Es relevante por su caracter de caso practico de fine-tuning de bajo coste sobre un modelo T5 pequeno para una tarea de regresion/transformacion de series temporales meteorologicas, asi como por su publicacion con licencia permisiva. No obstante, la informacion publica es escasa y la model card esta generada automaticamente por el Trainer, por lo que muchas especificaciones no estan documentadas.
+Es relevante como ejemplo de ajuste fino de bajo coste sobre un modelo pequeno y con licencia permisiva (Apache 2.0) para una tarea de nicho. No obstante, la informacion publicada es muy limitada: no hay benchmarks declarados, la model card fue generada automaticamente y el repositorio ocupa 197,1 GB pese a que los pesos del transformer son de aproximadamente 1 GB, lo que sugiere artefactos adicionales no documentados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5), fine-tuning de google/flan-t5-base; pipeline declarada text-classification y text2text-generation; componente adicional LightGBM segun la model card |
+| Arquitectura | Transformer encoder-decoder (T5), ajuste fino de google/flan-t5-base |
 | Parametros totales | 247.577.856 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (flan-t5-base soporta hasta 512 tokens de entrada, dato no declarado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el repo incluye tambien joblib para el componente LightGBM) |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | no disponible (flan-t5-base admite hasta 512 tokens de entrada, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin variantes GGUF/ONNX documentadas) |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y joblib |
+| Formato de pesos | safetensors (tag del repo); la model card tambien menciona joblib por el componente LightGBM |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/flan-t5-base, un transformer encoder-decoder de tipo T5 con 247,6 millones de parametros, afinado para tareas de generacion texto-a-texto. Segun la model card, WeatherModel combina este backbone con un modelo LightGBM que predice deltas de valores a partir de datos historicos, aunque no se detalla como se orquestan ambos componentes ni cual es el papel exacto de cada uno en la inferencia final.
+El modelo se basa en flan-t5-base, un transformer encoder-decoder con atencion completa y mecanismo de text-to-text. El ajuste fino se realizo con el Trainer de Transformers 5.24.0 sobre PyTorch 2.14.1+cu130, con un learning rate de 1e-4, batch size de 4 (entrenamiento y evaluacion), optimizador AdamW fused, scheduler lineal y semilla 42. El entrenamiento se detuvo tras 18 epocas configuradas, aplicando early stopping cuando no se redujo la perdida de validacion durante 5 epocas; el mejor valor registrado fue 1,0929 en la epoca 6, y el valor final reportado en la model card es una perdida de evaluacion de 1,2812.
 
-El entrenamiento se realizo sobre el dataset BarBar288/WeatherRecords, con datos recogidos de una ubicacion de Fort Wayne, Indiana, y se reentrena diariamente. Los hiperparametros declarados son: learning rate 1e-4, train batch size 4, eval batch size 4, semilla 42, optimizador AdamW fused con betas (0.9, 0.999) y epsilon 1e-08, scheduler lineal y 18 epocas. La perdida de validacion minima registrada fue 0.8588 en la epoca 6, y la perdida final reportada en el conjunto de evaluacion es 0.9690. No se documentan el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+Segun la descripcion del autor, el sistema completo combina el T5 ajustado con LightGBM para predecir deltas de valores meteorologicos a partir de datos historicos. Los datos de entrenamiento proceden de una ubicacion de Fort Wayne, Indiana, y el reentrenamiento se realiza diariamente. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto condicionada a datos meteorologicos historicos para predecir variaciones diarias de valores.
-- Prediccion de deltas (variaciones) mas que de valores absolutos, segun la descripcion del autor.
-- Integracion con un componente LightGBM para el modelado de series de datos historicos.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto condicionada (text2text-generation) orientada a la prediccion de variaciones meteorologicas diarias.
+- Prediccion de deltas de valores a partir de series historicas de una unica localizacion.
+- Capacidad multilingue limitada al ingles segun la model card; el modelo base flan-t5 tiene cobertura multilingue parcial, pero no se ha validado en este ajuste.
+- Soporte de tool calling o function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles (language: en).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Reentrenamiento diario previsto por el autor sobre datos nuevos.
+- Modo thinking, vision o audio: no disponible.
+- Integracion con un componente LightGBM para el pipeline completo de prediccion, segun la descripcion del autor.
 
 ## Casos de uso
 
-- Pronostico meteorologico local de un dia: el modelo predice la variacion de variables meteorologicas para una ubicacion concreta (Fort Wayne) a partir del historico, adecuado para estaciones o estaciones meteorologicas personales que quieran una estimacion de cambio diario.
-- Automatizacion de boletines diarios: integrado en un script que se ejecuta cada dia, puede generar la prediccion de deltas que alimente un boletin o panel informativo local.
-- Investigacion sobre fine-tuning de T5 para series temporales: sirve como referencia metodologica para experimentos de adaptacion de flan-t5-base a datos tabulares/secuenciales con pocos recursos.
-- Prototipado de pipelines de pronostico con componentes hibridos: util para estudiar la combinacion de un transformer con LightGBM en tareas de regresion sobre datos historicos.
-- Docencia y experimentacion: por su tamano contenido (247,6 M de parametros) y licencia Apache 2.0, es apto para practicas de fine-tuning y despliegue en entornos academicos.
-- Base para modelos locales similares: puede servir de punto de partida para adaptar la misma receta a otras ubicaciones, siempre que se disponga de historicos equivalentes.
-- No se recomienda su uso en produccion critica ni en areas extensas, segun las propias limitaciones declaradas por el autor.
+- Prediccion meteorologica diaria local: el modelo estima deltas de variables meteorologicas para un dia y una ubicacion concreta (Fort Wayne), usando el historico como entrada; es adecuado por su ajuste especifico sobre datos de esa localizacion.
+- Prototipado de pipelines de prevision con modelos pequenos: sirve como componente de bajo coste en experimentos academicos o pruebas de concepto donde no se requiere cobertura geografica amplia.
+- Demostracion de ajuste fino de T5 para series temporales: util como referencia docente o de investigacion sobre como adaptar un modelo text-to-text a una tarea de regresion de deltas.
+- Integracion en sistemas de alerta temprana de nicho: combinado con el componente LightGBM, puede alimentar avisos de cambio de temperatura o precipitacion en una estacion concreta, siempre con validacion humana.
+- Generacion de resumenes textuales de variaciones meteorologicas: el formato text2text permite producir descripciones en lenguaje natural de los deltas predichos para informes internos.
+- Base para reentrenamiento diario automatizado: el autor indica que el entrenamiento se realiza a diario, por lo que el modelo puede formar parte de un ciclo de actualizacion continua con datos de la misma estacion.
 
 ## Benchmarks y rendimiento
 
-La model card declara un model-index con la entrada WeatherModel pero sin resultados (results: []). El unico dato de rendimiento publicado es la perdida de validacion durante el entrenamiento:
-
-| Epoca | Perdida de validacion |
-|---|---|
-| 1 | 1.6134 |
-| 2 | 1.1983 |
-| 3 | 1.0436 |
-| 4 | 0.9395 |
-| 5 | 0.8899 |
-| 6 | 0.8588 |
-| 7 | 0.8790 |
-| 8 | 0.8999 |
-| 9 | 0.9033 |
-| 10 | 0.9382 |
-| 11 | 0.9699 |
-| 12 | 0.9690 |
-
-Perdida final en el conjunto de evaluacion: 0.9690. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El model-index de la model card declara el modelo WeatherModel con una lista de resultados vacia. No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la perdida de evaluacion de 1,2812 y el mejor valor de validacion de 1,0929 en la epoca 6.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano del backbone (247,6 M de parametros), la inferencia en fp32 requiere aproximadamente 1 GB de pesos, y en fp16/bf16 alrededor de 0,5 GB, a lo que hay que sumar el componente LightGBM y el overhead del runtime.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente para el backbone; para entrenamiento o reentrenamiento diario, una GPU con al menos 8-12 GB de VRAM facilita el proceso.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM para el backbone.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints compatibles segun los tags; llama.cpp/Ollama no estan confirmados para este modelo concreto, y el componente joblib (LightGBM) requiere un runtime Python adicional.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp32: aproximadamente 1 GB para los pesos del transformer (247,6 M de parametros); en fp16, alrededor de 0,5 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM puede ejecutar el modelo en fp16; una RTX 3060, RTX 4060 o superior es mas que suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: transformers con PyTorch, text-generation-inference (tag endpoints_compatible), y potencialmente llama.cpp u Ollama si se generan pesos GGUF, aunque no se documentan conversiones oficiales.
+- Latencia y throughput: no disponibles; el modelo es pequeno, por lo que se espera baja latencia en GPU, pero no hay mediciones publicadas.
+- Nota: el repositorio ocupa 197,1 GB, muy por encima del tamano de los pesos del transformer, lo que sugiere artefactos adicionales (posiblemente relacionados con el componente LightGBM o checkpoints intermedios) que pueden afectar al almacenamiento necesario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeatherModel (BarBar288) | 247,6 M | no disponible | Pronostico meteorologico local (deltas) | Apache 2.0 | Hugging Face |
-| google/flan-t5-base | 247,6 M | 512 tokens (segun documentacion de T5) | Generacion texto-a-texto general | Apache 2.0 | Hugging Face |
-| google/flan-t5-large | 783 M | 512 tokens (segun documentacion de T5) | Generacion texto-a-texto general | Apache 2.0 | Hugging Face |
-| Modelos de pronostico meteorologico dedicados (p. ej. GraphCast, FourCastNet) | no disponible | no disponible | Pronostico global de gran escala | varía | publicaciones y repos |
+| WeatherModel (BarBar288) | 247,6 M | no disponible | perdida eval 1,2812 | Apache 2.0 | Hugging Face |
+| google/flan-t5-base | 247,6 M | 512 tokens (entrada) | benchmarks publicos en MMLU, GSM8K, etc. | Apache 2.0 | Hugging Face |
+| google/flan-t5-large | 783 M | 512 tokens (entrada) | superior a base en tareas generativas | Apache 2.0 | Hugging Face |
+| t5-base | 220 M | 512 tokens (entrada) | sin ajuste instruccional | Apache 2.0 | Hugging Face |
 
-La comparativa con modelos meteorologicos dedicados no es directa: WeatherModel opera a escala de una unica ubicacion y un unico dia, mientras que los sistemas de pronostico global trabajan con rejillas espaciales y horizontes temporales mayores. Los datos de rendimiento de esos sistemas no estan disponibles en la informacion proporcionada.
+La comparacion con flan-t5-base es directa porque WeatherModel es un ajuste fino del mismo. No se dispone de benchmarks del ajuste que permitan comparar su rendimiento con el modelo base en tareas meteorologicas.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que el modelo NO esta pensado para pronosticar areas extensas y que no incorpora datos meteorologicos de fuentes externas ni de estaciones cercanas.
-- Entrenado con datos de una unica ubicacion (Fort Wayne, Indiana), por lo que su validez fuera de ese emplazamiento es dudosa.
-- Horizonte temporal limitado a un solo dia.
-- Idiomas: solo ingles.
-- Riesgo de alucinacion y de predicciones poco fiables fuera del rango de los datos historicos de entrenamiento.
-- La model card esta generada automaticamente y no documenta sesgos, composicion del dataset ni procedimientos de evaluacion independientes.
-- El pipeline declarado (text-classification) no coincide con la descripcion de la model card (prediccion de deltas con LightGBM), lo que puede generar confusion en la integracion.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre la idoneidad para produccion.
-- No se recomienda su uso en sistemas criticos de seguridad o aviacion sin validacion independiente.
-- El repositorio ocupa 168,3 GB, un tamano desproporcionado para 247,6 M de parametros, lo que sugiere la presencia de artefactos adicionales (checkpoints, datos o el componente LightGBM) y complica su descarga y despliegue.
+- Uso previsto restringido a la prevision de cambios meteorologicos de un solo dia y una unica ubicacion (Fort Wayne, Indiana); no es adecuado para areas extensas.
+- No incorpora datos meteorologicos de nivel superior (upstream), lo que limita su precision frente a sistemas que si los integran.
+- Model card generada automaticamente: falta documentacion sobre composicion del dataset, numero de tokens y metodologia de evaluacion.
+- No hay benchmarks publicados, por lo que no es posible validar su calidad frente a alternativas.
+- Riesgo de alucinacion inherente a los modelos T5 en generacion de texto; las predicciones numericas deben validarse con el componente LightGBM y con datos reales.
+- Sesgos potenciales derivados de entrenar con datos de una unica localizacion geografica, no documentados por el autor.
+- Idiomas: solo ingles declarado; no se ha validado su comportamiento en castellano.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el repositorio de 197,1 GB puede implicar costes de almacenamiento y descarga considerables.
+- El pipeline declarado en Hugging Face es text-classification, mientras que los tags indican text2text-generation; esta inconsistencia puede afectar a la integracion automatica en algunos frameworks.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BarBar288/WeatherModel
 - Modelo base: https://huggingface.co/google/flan-t5-base
 - Dataset de entrenamiento: https://huggingface.co/datasets/BarBar288/WeatherRecords
-- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales.

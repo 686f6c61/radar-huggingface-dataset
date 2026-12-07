@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "ChuckMcSneed/Hy4-GGUF",
+  "slug": "chuckmcsneed-hy4-gguf",
+  "author": "ChuckMcSneed",
+  "url": "https://huggingface.co/ChuckMcSneed/Hy4-GGUF",
+  "created_at": "2026-12-07T08:21:07.000Z",
+  "updated_at": "2026-12-07T14:12:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "base_model:tencent/Hy4",
+    "base_model:quantized:tencent/Hy4",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 13,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 208755442720,
+  "storage_human": "208.8 GB",
+  "context_length": null,
+  "base_model": "tencent/Hy4",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

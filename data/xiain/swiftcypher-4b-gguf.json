@@ -42,7 +42,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1023,
+  "downloads_30d": 1039,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -66,19 +66,25 @@
       "task": "Text-to-Cypher Live Graph Execution (Bilingual + Direction Traps)",
       "dataset": "SwiftCypher-Kuzu-Live-300",
       "metric": "Execution Accuracy (System + 1-Shot Guardrail)",
-      "value": 72.08
+      "value": 70.83
+    },
+    {
+      "task": "Text-to-Cypher Live Graph Execution (Bilingual + Direction Traps)",
+      "dataset": "SwiftCypher-Kuzu-Live-300",
+      "metric": "Chinese GraphRAG Execution Accuracy",
+      "value": 79.17
     },
     {
       "task": "Text-to-Cypher Live Graph Execution (Bilingual + Direction Traps)",
       "dataset": "SwiftCypher-Kuzu-Live-300",
       "metric": "Asymmetric Direction-Trap EX",
-      "value": 61.67
+      "value": 60
     },
     {
       "task": "Text-to-Cypher Live Graph Execution (Bilingual + Direction Traps)",
       "dataset": "SwiftCypher-Kuzu-Live-300",
       "metric": "Anti-Hallucination Refusal F1",
-      "value": 89.26
+      "value": 88
     },
     {
       "task": "Text-to-Cypher Live Graph Execution (Bilingual + Direction Traps)",
@@ -90,13 +96,19 @@
       "task": "Text-to-Cypher Schema & Structural Evaluation",
       "dataset": "neo4j/text2cypher-2025v1",
       "metric": "Schema & Direction Whitelist Valid Rate (System)",
-      "value": 95.6
+      "value": 95.4
+    },
+    {
+      "task": "Text-to-Cypher Schema & Structural Evaluation",
+      "dataset": "neo4j/text2cypher-2025v1",
+      "metric": "OpenCypher AST Syntax Valid Rate (Standalone)",
+      "value": 98.2
     },
     {
       "task": "Text-to-Cypher Schema & Structural Evaluation",
       "dataset": "neo4j/text2cypher-2025v1",
       "metric": "Structural Cypher F1",
-      "value": 91.86
+      "value": 90.64
     }
   ],
   "sources": []

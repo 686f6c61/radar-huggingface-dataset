@@ -2,57 +2,52 @@
 
 ## Resumen
 
-Kimodo SOMA Modular es un repositorio de bloques de pipeline para diffusers que permite generar movimiento humano a partir de una descripcion textual en ingles. No es un modelo de lenguaje ni un modelo de difusion de imagenes: es una implementacion modular del modelo Kimodo SOMA RP v1.1 de NVIDIA, orientada a la tarea text-to-motion, es decir, convertir frases como "a person jogs forward at a steady pace" en una secuencia de movimiento de 30 FPS con esqueleto SOMA77.
+Kimodo SOMA Modular Diffusers es un conjunto de bloques modulares para la librería diffusers que implementa el pipeline de generación de movimiento humano a partir de texto del modelo NVIDIA Kimodo SOMA RP v1.2. Lo publica el usuario OzzyGT como adaptación del repositorio oficial de NVIDIA (nv-tlabs/kimodo) al sistema de bloques modulares introducido en diffusers 0.41.0. No contiene pesos: es una capa de código que orquesta los componentes del modelo base alojado en un repositorio separado (OzzyGT/Kimodo_SOMA_RP_v1_2).
 
-El repositorio, publicado por el usuario OzzyGT, contiene unicamente codigo de bloques (ModularPipelineBlocks), no pesos. Los pesos del modelo de movimiento se alojan en el repositorio OzzyGT/Kimodo_SOMA_RP_v1_1, que a su vez deriva del modelo base nvidia/Kimodo-SOMA-RP-v1.1. El codigo esta adaptado del proyecto Kimodo de NVIDIA Labs y utiliza ayudantes de LLM2Vec para el codificador de texto, que esta construido sobre Meta Llama 3.
+El problema que resuelve es la integración limpia de un modelo text-to-motion en el ecosistema diffusers estándar, con soporte para condicionamiento por movimiento fuente (source_motions), lo que permite anclar clips existentes en la línea temporal de salida y generar el resto alrededor de ellos, de forma análoga al image-to-video o al inpainting temporal en modelos de vídeo.
 
-Su relevancia actual es practica: encapsula un pipeline de generacion de movimiento en el sistema de bloques modulares de diffusers (version 0.41.0), lo que facilita integrarlo en flujos de trabajo existentes de difusion, sustituir componentes o recomponer el pipeline. La licencia del codigo de los bloques es Apache-2.0, mientras que los pesos de movimiento quedan bajo la NVIDIA Open Model License y el codificador de texto bajo la Meta Llama 3 Community License, un detalle clave para cualquier uso comercial.
+Es relevante para desarrolladores que ya trabajan con diffusers y quieren incorporar generación de movimiento sin adoptar un stack a medida. La salida es de 30 FPS en metros, con convención +Y arriba y +Z adelante, en formato SOMA77 (77 articulaciones), preservando el movimiento de la raíz. La licencia del código es Apache-2.0, mientras que los pesos del modelo base quedan sujetos a la NVIDIA Open Model License y el codificador de texto a la Meta Llama 3 Community License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusion para generacion de movimiento (text-to-motion) implementado como ModularPipelineBlocks de diffusers; codificador de texto basado en LLM2Vec sobre Meta Llama 3 |
-| Parametros totales | no disponible (este repositorio no contiene pesos y el autor no publica recuento de parametros) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | Codigo de bloques: Apache-2.0. Pesos de movimiento: NVIDIA Open Model License. Codificador de texto: Meta Llama 3 Community License. Ayudantes LLM2Vec: MIT |
-| Formato de pesos | no disponible en este repositorio (no contiene pesos); el repositorio de pesos asociado declara safetensors>=0.8 como dependencia |
-| Libreria | diffusers 0.41.0 |
-| Modelo base | nvidia/Kimodo-SOMA-RP-v1.1 (finetune) |
-| Representacion de salida | SOMA77, 30 FPS, unidades en metros, +Y arriba, +Z hacia delante, con root motion preservado |
-| Duracion por defecto | 120 frames (4 segundos) |
-| Pasos de inferencia por defecto | 100 |
-| Dependencias | PyTorch, diffusers==0.41.0, transformers==5.1.0, peft==0.21.2, accelerate>=1.15, safetensors>=0.8, numpy |
+| Arquitectura | Pipeline modular diffusers sobre modelo de difusion text-to-motion (Kimodo SOMA RP v1.2) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (condicionamiento por prompt de texto y por clips de movimiento fuente) |
+| Tipos de cuantizacion | no disponible (el codigo carga text_encoder en bfloat16 y el resto en float32) |
+| Idiomas soportados | en |
+| Licencia | Apache-2.0 para los bloques; pesos bajo NVIDIA Open Model License; text encoder bajo Meta Llama 3 Community License |
+| Formato de pesos | no disponible en este repositorio (no contiene pesos); salida en NPZ con arrays SOMA77 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio implementa un pipeline de difusion para movimiento humano usando el sistema de bloques modulares de diffusers. La entrada es un prompt de texto en ingles y la salida es una secuencia de parametros de movimiento sobre el esqueleto SOMA77, a 30 FPS, en metros, con convencion +Y arriba y +Z hacia delante, y con la trayectoria de la raiz conservada. La generacion se controla mediante num_frames, num_inference_steps y seed, y el pipeline devuelve un diccionario de tensores que puede guardarse como NPZ.
+El repositorio no incluye pesos ni código de entrenamiento: es una implementación de bloques modulares (`ModularPipelineBlocks`) que orquesta el pipeline de difusión del modelo base NVIDIA Kimodo SOMA RP v1.2. El codigo y los pesos viven en OzzyGT/Kimodo_SOMA_RP_v1_2, y los mismos bloques sirven para la version v1.1 cambiando el parametro `components_repo`. La generacion se realiza con un scheduler de difusion controlado por `num_inference_steps` (100 en el ejemplo de la model card) y una semilla (`seed`) para reproducibilidad.
 
-El componente de texto no es un tokenizador generico: se apoya en LLM2Vec, con un codificador derivado de Meta Llama 3. El codigo de los bloques esta adaptado del proyecto Kimodo de NVIDIA Labs, y el modelo de movimiento del que derivan los pesos es nvidia/Kimodo-SOMA-RP-v1.1. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; tampoco se describen innovaciones internas del difusor mas alla del propio diseno modular del pipeline. Un detalle operativo relevante es que no se admiten prompts negativos, y que existe una opcion foot_cleanup que requiere las utilidades de geometria de Kimodo para corregir el contacto de los pies con el suelo.
+La innovacion tecnica principal es el soporte de `source_motions`: se pueden pasar uno o varios clips de movimiento SOMA77 que se colocan en la linea temporal de salida y el modelo genera el resto alrededor de ellos. Cada clip admite anclaje (`start`, `end`, `between`), recorte por frames (`source_start`, `source_end`), margen de mezcla (`blend`), alineacion (`origin`, `previous`, `world`) y desplazamiento adicional en metros y grados de giro (`x`, `z`, `yaw`). Las restricciones son guias, no exactas: los frames condicionados suelen desviarse unos centimetros y hasta unos 30 cm al final de la salida. El codigo adapta helpers de LLM2Vec (MIT) para el codificador de texto. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de movimiento humano a partir de texto en ingles (text-to-motion), con salida en esqueleto SOMA77 a 30 FPS.
-- Control de la duracion de la secuencia mediante el parametro num_frames (por defecto 120 frames, equivalentes a 4 segundos).
-- Control de la calidad y el coste computacional mediante num_inference_steps (por defecto 100).
-- Reproducibilidad mediante semilla (seed), lo que permite obtener variaciones controladas del mismo prompt.
-- Salida con root motion preservado, apta para animaciones donde la trayectoria global del personaje importa.
-- Limpieza opcional de los pies (foot_cleanup=True), que requiere las utilidades de geometria del repositorio Kimodo.
-- Exportacion directa de resultados a NPZ comprimido con numpy para su uso posterior en otros pipelines.
-- Encapsulacion como bloques modulares de diffusers, lo que permite recomponer el pipeline, sustituir componentes o cargar componentes desde un repositorio separado.
-- No soporta prompts negativos, segun la propia model card.
+- Generacion de movimiento humano a partir de un prompt de texto en ingles, con salida a 30 FPS en metros, +Y arriba, +Z adelante inicial, esqueleto SOMA77 y movimiento de raiz preservado.
+- Condicionamiento por movimiento fuente: colocar clips existentes al inicio, al final o entre medias de la salida, rellenar huecos entre dos clips o construir bucles.
+- Control de alineacion espacial de los clips (origen, continuacion del clip previo o coordenadas de mundo) y offsets de traslacion y giro.
+- Margen de mezcla (`blend`) en los bordes de cada clip para que el modelo transicione suavemente hacia y desde el movimiento generado.
+- Salida opcional de `motion_conditions` con los clips ya alineados y desplazados (`placed`) para pegar los frames originales sobre el resultado.
+- Reproducibilidad mediante `seed`.
+- Integracion con el ecosistema diffusers modular y carga selectiva de componentes en bfloat16 o float32.
+- No soporta prompts negativos.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking; el modelo es exclusivamente text-to-motion.
 
 ## Casos de uso
 
-- Previsualizacion de animacion en produccion audiovisual: un animador escribe una descripcion del movimiento deseado y obtiene en segundos un borrador de 4 segundos en SOMA77 con root motion, que puede escalar en el tiempo concatenando secuencias con distintas semillas antes de pasar a animacion final.
-- Prototipado rapido en videojuegos: para poblar escenas con NPCs, el equipo genera ciclos de marcha, carrera o gestos concretos sin capturar motion capture, y exporta el NPZ para retargeting sobre el esqueleto del motor.
-- Generacion de datos sinteticos para entrenar otros modelos: al ser reproducible por semilla y parametrizable en frames, permite producir lotes de secuencias etiquetadas por texto para aumentar datasets de reconocimiento de accion o de control de personajes.
-- Investigacion en robotica humanoide y planificacion de movimiento: las secuencias en metros, con +Y arriba y root motion preservado, sirven como referencias cinematicas o como datos de comparacion frente a trayectorias generadas por planificadores.
-- Realidad virtual y avatares: integracion del pipeline en una aplicacion que traduce una instruccion textual en una animacion de avatar, con la opcion foot_cleanup para mejorar el contacto con el suelo cuando se dispone de las utilidades de geometria del proyecto Kimodo.
-- Biomecanica y analisis del movimiento: generacion de patrones de marcha y carrera de referencia para comparar con capturas reales, aprovechando que la salida esta en unidades metricas y a una tasa de fotogramas fija.
-- Demostraciones e integraciones en herramientas de difusion: al ser bloques de ModularPipelineBlocks, el pipeline puede insertarse en aplicaciones que ya usan diffusers 0.41.0 y reutilizar su gestion de componentes, dtypes y dispositivos.
+- Previsualizacion de animaciones en produccion de videojuegos: generar un clip de cuatro segundos desde un prompt como "A person runs forward at a steady pace" para validar timing y pose antes de pasar a captura de movimiento real.
+- Relleno de huecos en capturas de movimiento (motion in-betweening): usar dos clips existentes como ancla `start` y `end` y dejar que el modelo genere la transicion intermedia, util en pipelines de limpieza de datos mocap.
+- Continuacion de una animacion existente: tomar el ultimo segundo de un clip previo y pedir al modelo que lo lleve a una parada o a otro estado, como en el ejemplo de la model card con "A person slows down and stops".
+- Creacion de bucles de animacion: combinar un clip `start` y un clip `end` con la misma zancada y desplazar el final en `z` para fijar la velocidad, adecuado para animaciones ciclicas de personajes.
+- Prototipado rapido en investigacion de text-to-motion: al estar integrado en diffusers modular, permite iterar sobre prompts y semillas con el mismo stack que el resto de pipelines de difusion del equipo.
+- Generacion de datasets sinteticos de movimiento para entrenar clasificadores o modelos de prediccion de pose, con control de condiciones iniciales y finales mediante `source_motions`.
+- Integracion en herramientas de animacion basadas en Python: la salida NPZ con arrays SOMA77 y movimiento de raiz se puede postprocesar y volcar a motores como Blender o Unity mediante scripts propios.
 
 ## Benchmarks y rendimiento
 
@@ -60,45 +55,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. La informacion proporcionada no incluye cifras de memoria ni recuento de parametros.
-- GPU: el ejemplo oficial usa pipe.to("cuda"), por lo que se requiere una GPU CUDA. El codificador de texto se carga en bfloat16 y el resto de componentes en float32 por defecto, de modo que una GPU con soporte de bfloat16 es recomendable.
-- Compatibilidad con GPU de consumo: no disponible. No hay datos publicados de VRAM que permitan confirmar si cabe en tarjetas como una RTX 4090 o inferiores.
-- Opciones de despliegue: el unico camino documentado es el pipeline modular de diffusers (ModularPipelineBlocks con trust_remote_code=True y carga de componentes desde el repositorio de pesos). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de movimiento.
-- Latencia y throughput: no disponible. Los unicos parametros conocidos son num_inference_steps=100 por defecto y una salida de 30 FPS en reproduccion, 120 frames por generacion.
-- Dependencias de software obligatorias: PyTorch, diffusers 0.41.0, transformers 5.1.0, peft 0.21.2, accelerate>=1.15, safetensors>=0.8 y numpy.
-- Requisito adicional: la limpieza de pies (foot_cleanup=True) exige las utilidades de geometria del repositorio nv-tlabs/kimodo.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base Kimodo SOMA RP v1.2, cuyos pesos no se detallan en este repositorio.
+- GPU recomendadas: no disponible. El ejemplo de la model card usa `pipe.to("cuda")` sin especificar modelo de GPU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el pipeline modular de diffusers (`ModularPipelineBlocks`), con dependencias PyTorch, diffusers 0.41.0, transformers 5.20.2, peft 0.21.2, accelerate >=1.15, safetensors >=0.8 y numpy. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo text-to-motion.
+- Latencia y throughput: no disponibles. La model card solo indica 100 pasos de inferencia en el ejemplo y salida a 30 FPS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| OzzyGT/Kimodo_SOMA_Modular | Bloques de pipeline text-to-motion (diffusers) | no disponible | no disponible | no disponible | Apache-2.0 (codigo); pesos bajo NVIDIA Open Model License | Hugging Face, 0 descargas y 0 likes en el momento de la consulta |
-| nvidia/Kimodo-SOMA-RP-v1.1 | Modelo text-to-motion base | no disponible | no disponible | no disponible | NVIDIA Open Model License (pesos) | Hugging Face |
-| OzzyGT/Kimodo_SOMA_RP_v1_1 | Pesos del modelo de movimiento | no disponible | no disponible | no disponible | NVIDIA Open Model License; codificador de texto bajo Meta Llama 3 Community License | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kimodo SOMA Modular (este) | Bloques diffusers para text-to-motion | no disponible (sin pesos) | no disponible | Apache-2.0 (codigo) | Hugging Face, 55 descargas |
+| NVIDIA Kimodo SOMA RP v1.2 | Modelo text-to-motion base | no disponible | no disponible | NVIDIA Open Model License (pesos) | Hugging Face (nvidia/Kimodo-SOMA-RP-v1.2) |
+| Kimodo SOMA RP v1.1 | Version anterior del modelo base | no disponible | no disponible | no disponible | Hugging Face (OzzyGT/Kimodo_SOMA_RP_v1_1) |
 
-No se dispone de informacion sobre otros modelos comparables de text-to-motion en el material proporcionado.
+No se dispone de datos de benchmarks ni de especificaciones de parametros para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: es necesario cargar los componentes desde OzzyGT/Kimodo_SOMA_RP_v1_1, y la model card advierte de que se ejecuta codigo remoto (trust_remote_code=True y trust_components_code=True), lo que implica revisar el codigo antes de usarlo en produccion.
-- Solo admite prompts en ingles (idioma declarado: en). No hay soporte multilingue documentado.
-- No soporta prompts negativos, lo que limita el control fino sobre lo que se quiere evitar en el movimiento generado.
-- La duracion por defecto es de 4 segundos y no se documenta un limite maximo de frames; no hay datos sobre la coherencia temporal en secuencias largas.
-- Riesgo de resultados fisicamente inconsistentes o poco realistas: la informacion disponible no incluye evaluaciones objetivas de calidad, plausibilidad fisica ni tasas de error, y no se han publicado benchmarks.
-- La licencia es mixta y restrictiva en parte: el codigo de los bloques es Apache-2.0, pero los pesos de movimiento estan bajo la NVIDIA Open Model License y el codificador de texto bajo la Meta Llama 3 Community License. Cualquier uso comercial debe revisar ambas licencias, y la model card remite al repositorio de pesos para sus terminos.
-- El modelo esta construido con Meta Llama 3, por lo que pueden aplicar las condiciones de atribucion y las restricciones de uso aceptable de dicha licencia.
-- Sesgos conocidos: no disponible. No hay informacion sobre sesgos demograficos, culturales o de otro tipo en la generacion de movimiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y no cuenta con una comunidad de validacion, por lo que no existen informes independientes de fallos en produccion.
-- La opcion foot_cleanup requiere dependencias adicionales (utilidades de geometria de Kimodo); si no se dispone de ellas, los pies pueden deslizar o flotar respecto al suelo.
+- El repositorio no contiene pesos: es solo codigo. Sin el repositorio OzzyGT/Kimodo_SOMA_RP_v1_2 (o el v1.1) no se puede ejecutar.
+- Solo admite prompts en ingles; no se documenta soporte multilingue.
+- No soporta prompts negativos, lo que limita el control fino sobre lo que se quiere evitar en la generacion.
+- Las restricciones de `source_motions` son aproximadas: los frames condicionados se desvian tipicamente unos centimetros y hasta unos 30 cm al final de la salida. El pegado de los frames originales y cualquier limpieza posterior corren a cargo del usuario.
+- Los clips fuente no pueden solaparse, deben dejar al menos un frame generado entre ellos y en conjunto no pueden cubrir toda la salida.
+- El condicionamiento por `source_motions` requiere el `transformer.py` del repositorio de pesos, que acepta las restricciones de movimiento; la generacion solo por texto funciona igualmente.
+- Riesgo de alucinacion en el sentido de movimientos fisicamente implausibles o que no correspondan al prompt: no se documentan metricas de fidelidad ni de realismo.
+- Restricciones de licencia: el codigo es Apache-2.0, pero los pesos estan bajo NVIDIA Open Model License y el codificador de texto bajo Meta Llama 3 Community License. Hay que revisar ambas antes de uso comercial. Los helpers de LLM2Vec son MIT.
+- Dependencias muy especificas y recientes (diffusers 0.41.0, transformers 5.20.2, peft 0.21.2) que pueden romper la compatibilidad con entornos existentes.
+- No se documentan sesgos demograficos ni de representacion del movimiento; al ser un modelo entrenado con datos de movimiento humano, es esperable que herede los sesgos del dataset, pero no hay informacion al respecto.
+- Proyecto con muy poca traccion (55 descargas, 1 like) y mantenido por un autor individual sobre un modelo de NVIDIA; el soporte y la longevidad no estan garantizados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OzzyGT/Kimodo_SOMA_Modular
-- Modelo base en Hugging Face: https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.1
-- Repositorio de pesos y codigo del modelo: https://huggingface.co/OzzyGT/Kimodo_SOMA_RP_v1_1
-- Repositorio de pesos en GitHub de Kimodo (NVIDIA Labs): https://github.com/nv-tlabs/kimodo
-- Utilidades de geometria de Kimodo (requeridas para foot_cleanup): https://github.com/nv-tlabs/kimodo
-- LLM2Vec: https://github.com/McGill-NLP/llm2vec
-- Video de ejemplo generado (seed 42): https://huggingface.co/datasets/OzzyGT/diffusers-examples/resolve/main/Kimodo_SOMA_Modular/Kimodo_SOMA_RP_v1_1_jog_seed42.mp4
-- Ejemplos de diffusers del autor: https://huggingface.co/datasets/OzzyGT/diffusers-examples
-- Terminos de licencia de los pesos (segun la model card): https://huggingface.co/OzzyGT/Kimodo_SOMA_RP_v1_1#licenses
+- Repositorio de bloques modulares: https://huggingface.co/OzzyGT/Kimodo_SOMA_Modular
+- Repositorio de codigo y pesos v1.2: https://huggingface.co/OzzyGT/Kimodo_SOMA_RP_v1_2
+- Repositorio de codigo y pesos v1.1: https://huggingface.co/OzzyGT/Kimodo_SOMA_RP_v1_1
+- Modelo base de NVIDIA: https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2
+- Codigo original Kimodo (NVIDIA): https://github.com/nv-tlabs/kimodo
+- Helpers LLM2Vec: https://github.com/McGill-NLP/llm2vec
+- Video de ejemplo: https://huggingface.co/datasets/OzzyGT/diffusers-examples/resolve/main/Kimodo_SOMA_Modular/Kimodo_SOMA_RP_v1_2_run_seed42.mp4

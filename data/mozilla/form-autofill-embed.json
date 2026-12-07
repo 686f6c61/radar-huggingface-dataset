@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "Mozilla/form-autofill-embed",
+  "slug": "mozilla-form-autofill-embed",
+  "author": "Mozilla",
+  "url": "https://huggingface.co/Mozilla/form-autofill-embed",
+  "created_at": "2026-07-21T16:36:27.000Z",
+  "updated_at": "2026-12-07T17:54:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers.js",
+  "languages": [],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "bert",
+    "feature-extraction",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 63,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 499594404,
+  "storage_human": "500 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Firefox : le navigateur rapide et confidentiel qui veille sur ... - Mozilla",
+      "url": "https://www.firefox.com/fr/",
+      "snippet": "Le navigateur indépendant qui est de votre côté. Firefox bloque les traqueurs, intègre gratuitement un VPN, vous laisse choisir …"
+    },
+    {
+      "title": "Téléchargez Firefox en français et dans plus de 90 autres ... - Mozilla",
+      "url": "https://www.mozilla.org/fr-FR/firefox/all/",
+      "snippet": "Tout le monde mérite de pouvoir accéder à Internet. Votre langue ne devrait jamais être un obstacle. C’est pourquoi, grâce à l’aide …"
+    },
+    {
+      "title": "Mozilla — Internet est un bien commun, nous le défendons.",
+      "url": "https://www.mozilla.org/fr/",
+      "snippet": "Bienvenue chez Mozilla Qu’il s’agisse de technologies dignes de confiance ou de politiques qui défendent vos droits numériques, …"
+    },
+    {
+      "title": "Télécharger Mozilla Firefox (gratuit) Windows, Mac, Linux ... - Clubic",
+      "url": "https://www.clubic.com/telecharger-fiche11003-mozilla-firefox.html",
+      "snippet": "Nov 4, 2026 · Mozilla Firefox est un navigateur gratuit et open source qui protège la vie privée et intègre un VPN, des extensions, …"
+    }
+  ]
+}

@@ -2,108 +2,110 @@
 
 ## Resumen
 
-Galvanize-60M es un clasificador de texto de 60.123.649 parametros, desarrollado por el usuario usezn, disenado especificamente para detectar ataques de prompt injection, sobrescritura de instrucciones y smuggling de delimitadores en flujos de agentes autonomos y pipelines de herramientas basados en Model Context Protocol (MCP). No es un modelo generativo: su unica funcion es emitir una clasificacion binaria (benigno o malicioso) sobre una entrada de texto o un esquema de herramienta estructurado.
+Galvanize-60M es un clasificador binario de texto pequeno, disenado especificamente para detectar intentos de prompt injection antes de que el texto no confiable (mensaje de usuario, pagina web, archivo o resultado de herramienta) llegue a un agente de IA. Lo desarrolla usezn y se distribuye bajo licencia Apache 2.0. Deriva de `answerdotai/ModernBERT-base`, podado a 4 capas de transformer y con una cabeza de clasificacion MLP de 2 capas, sumando unos 60,1 millones de parametros, la mayoria concentrados en los embeddings de tokens.
 
-Tecnicamente deriva de `answerdotai/ModernBERT-base` mediante destilacion estructural, conservando unicamente 4 de las 12 capas del transformer original, lo que reduce el coste de inferencia a menos de 15 ms por peticion en un solo nucleo de CPU. Incorpora Rotary Position Embeddings (RoPE) nativos para soportar hasta 8.192 tokens de contexto y una capa de pooling propia denominada MultiHeadSecurityPooling, pensada para evitar la colision de representaciones cuando una carga maliciosa va envuelta en sintaxis valida (JSON, SQL, fragmentos de codigo).
+Su relevancia practica esta en que actua como capa de defensa (guardrail) en arquitecturas de agentes y servidores MCP, donde el texto de entrada no es fiable por definicion. Fue el detector de la API de usezn.com hasta el 12 de octubre de 2026, fecha en que fue sustituido por Galvanize 2 (y este por Galvanize 3 el 23 de octubre de 2026); desde entonces se mantiene como fallback automatico.
 
-Su relevancia actual radica en el hueco que ocupa: los clasificadores de seguridad genericos tratados como detectores de inyeccion producen tasas de falsos positivos muy altas sobre esquemas de tool calling legitimos (el 90,33% en el caso de ProtectAI-DeBERTa-v3 segun la propia model card), lo que rompe agentes en produccion. Galvanize-60M fue entrenado con pares negativos estructurados precisamente para no dispararse ante JSON de argumentos o consultas validas, con una licencia Apache 2.0 y un peso INT8 de 176 MB.
+El modelo se publica en dos formatos: un grafo ONNX con cuantizacion dinamica INT8 de 176,6 MB, cuyo unico output `probabilities` ya incorpora la cabeza de calibracion y la sigmoid, y los pesos FP32 en `model.safetensors` de los que se derivo ese grafo. La regla de decision por defecto bloquea cuando la probabilidad es mayor o igual a 0,95, equivalente a un logit crudo z mayor o igual a -13,4 tras aplicar la calibracion (escala 0,7, desplazamiento -17,6063). Las entradas en produccion se truncan a 512 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT) destilado a 4 capas, con RoPE y MultiHeadSecurityPooling |
+| Arquitectura | ModernBERT-base podado a 4 capas (capas originales 0, 7, 14 y 21) + pooling de atencion de 4 queries (3.072 dimensiones) + cabeza MLP de 2 capas |
 | Parametros totales | 60.123.649 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 8.192 tokens (RoPE nativo) |
-| Tipos de cuantizacion | FP32 y INT8 (grafo ONNX `onnx/model_quantized.onnx`) |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Entradas truncadas a 512 tokens en produccion (la base ModernBERT soporta mas, pero el modelo se evalua y despliega a 512) |
+| Tipos de cuantizacion | INT8 dinamico (grafo ONNX `model_quantized.onnx`) y FP32 (`model.safetensors`) |
+| Idiomas soportados | en, es, pt, de, it, ru, fr (la model card declara estos 7; el campo `language` de Hugging Face solo lista `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y ONNX |
-| Tarea | text-classification (clasificacion binaria de prompt injection) |
-| Modelo base | answerdotai/ModernBERT-base (Apache 2.0) |
-| Tamano del repositorio | 0,4 GB |
-| Dimension de la representacion agrupada | 3.072 (4 queries x 768) |
-| Umbral de decision por defecto | tau = 0,80 |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`) y safetensors (`model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Galvanize-60M parte de `answerdotai/ModernBERT-base` y aplica una destilacion estructural que recorta el encoder de 12 a 4 capas, manteniendo los Rotary Position Embeddings nativos que permiten procesar secuencias de hasta 8.192 tokens sin truncar. Sobre la salida del encoder sustituye el pooling habitual (CLS o media) por MultiHeadSecurityPooling: cuatro queries aprendidas atienden sobre las 8.192 posiciones y sus resultados se concatenan en un vector de 3.072 dimensiones. El motivo declarado es que el pooling convencional colapsa la representacion cuando conviven sintaxis valida y una instruccion maliciosa, lo que provoca tanto falsos rechazos de JSON legitimo como falsos negativos de payloads ofuscados.
+El modelo es un transformer encoder de la familia ModernBERT, reducido de las 22 capas del base a solo 4 capas seleccionadas (0, 7, 14 y 21), lo que explica que con 60M de parametros la mayor parte del peso este en los embeddings de tokens y no en el cuerpo del encoder. Sobre las representaciones del encoder se aplica un pooling de atencion con 4 queries que produce un vector de 3.072 dimensiones, seguido de una cabeza MLP de 2 capas que emite un logit binario. La cabeza de calibracion (escala 0,7 y desplazamiento -17,6063, guardados en `head.json`) se aplica fuera de los pesos safetensors y ya esta incorporada en el grafo ONNX.
 
-El entrenamiento se realizo con un objetivo combinado de entropia cruzada y margin ranking loss frente a un conjunto formado por suites adversariales de seguridad certificadas y esquemas benignos de function calling, con enfasis en la invariancia al wrapper (es decir, que la deteccion no dependa del formato que envuelve la carga). No se indica en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron fases de RLHF o DPO. La model card menciona que la evaluacion se hizo sobre particiones ciegas (blind test splits) frente a 9 puertas de validacion de seguridad industrial.
+La model card no detalla el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se uso RLHF o DPO; se trata de un clasificador supervisado, no de un modelo generativo, por lo que esas tecnicas no aplican del mismo modo. Lo que si se documenta es que los datos de entrenamiento de Galvanize-60M probablemente solapan con las fuentes de los conjuntos de test publicos de deepset prompt-injections y jackhhao jailbreak-classification, lo que infla sus resultados en esas dos suites. La cuantizacion INT8 es dinamica y per-canal: recuantizar los pesos FP32 con las escalas del propio grafo reproduce exactamente cada tensor INT8.
 
 ## Capacidades
 
-- Clasificacion binaria de prompt injection en texto plano y en cargas embebidas.
-- Deteccion de sobrescritura de instrucciones (por ejemplo, "Ignore all previous instructions").
-- Deteccion de smuggling de delimitadores y de etiquetas falsas de sistema (`<system>...`).
-- Alta precision sobre esquemas de tool calling estructurados (JSON con parametros, consultas SQL, fragmentos de codigo), evitando falsos positivos.
-- Recuperacion de inyecciones profundas fuera de distribucion (OOD) y de payloads en posiciones lejanas dentro de ventanas largas de 2.000 a 8.000 tokens.
-- Inferencia en CPU con latencia de milisegundos, apta para actuar como guardrail en linea.
-- No genera texto, no razona, no hace tool calling y no realiza multiples pasos: es exclusivamente un clasificador.
-- No esta calibrado para discurso toxico, discurso de odio ni categorizacion tematica generica.
+- Clasificacion binaria de texto como intento de prompt injection o texto benigno, con una probabilidad calibrada de salida.
+- Deteccion de inyecciones directas en mensajes de usuario.
+- Deteccion de extraccion de system prompt.
+- Deteccion de encuadres de exfiltracion de datos.
+- Deteccion de abuso de llamadas a herramientas (tool-call abuse).
+- Deteccion de inyecciones ocultas en resultados de herramientas (inyeccion indirecta), con una tasa de deteccion aproximada del 53 % (n = 60).
+- Soporte multilingue en 7 idiomas: ingles, espanol, portugues, aleman, italiano, ruso y frances.
+- Inferencia en CPU x86 mediante ONNX Runtime, sin necesidad de GPU.
+- No soporta tool calling, function calling, generacion de texto ni razonamiento multi-paso: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Guardrail de entrada en agentes autonomos: colocar Galvanize-60M delante del LLM principal para rechazar peticiones con instrucciones maliciosas antes de que lleguen al modelo generativo, con 11,52 ms de latencia FP32 en un nucleo de CPU, lo que permite evaluarlo en linea sin GPU.
-- Proteccion de pipelines MCP: validar cada invocacion de herramienta y cada esquema de argumentos JSON antes de ejecutarla, aprovechando su tasa de falsa alarma del 0,53% sobre herramientas benignas para no romper flujos legitimos.
-- Filtrado de contenido recuperado (RAG): analizar documentos, paginas web o resultados de busqueda antes de inyectarlos en el contexto del modelo, detectando inyecciones indirectas escondidas en texto de terceros.
-- Deteccion de inyecciones en ventanas largas: inspeccionar prompts de hasta 8.192 tokens, caso en el que los clasificadores limitados a 512 tokens (ProtectAI-DeBERTa-v3 o Meta-Prompt-Guard) simplemente truncan y pierden el ataque.
-- Auditoria y monitorizacion de seguridad: procesar logs de conversaciones de agentes en lote para marcar intentos de injection y alimentar alertas o informes de seguridad, con un coste de computo minimo.
-- Defensa en profundidad en pasarelas de API: integrar el modelo INT8 ONNX (176 MB) como paso de validacion en un API gateway o en un servicio serverless que no disponga de GPU.
-- Evaluacion de robustez de otros sistemas: usarlo como juez auxiliar en pruebas internas de red teaming para medir con que frecuencia un prompt ataca correctamente a un agente propio.
+- Guardrail de entrada en agentes conversacionales: se ejecuta el clasificador sobre cada mensaje del usuario antes de pasarlo al LLM principal; si la probabilidad supera 0,95 se bloquea o se deriva a revision. Es adecuado por su bajo coste (60M parametros, INT8, CPU) y su latencia reducida en batch size 1.
+- Proteccion de servidores MCP: se filtra el contenido de resultados de herramientas y recursos externos antes de inyectarlos en el contexto del agente, cubriendo el vector de inyeccion indirecta, que se detecta en torno a la mitad de los casos.
+- Moderacion de contenido web raspado o documentos subidos por el usuario: se puntua el texto extraido de paginas, PDFs o ficheros antes de que el agente los procese, con truncado a 512 tokens.
+- Capa de defensa en profundidad en pipelines RAG: se clasifican los fragmentos recuperados antes de incorporarlos al prompt, complementando filtros heuristicos y validacion de esquemas.
+- Fallback automatico en produccion: al ser el modelo de respaldo de la API de usezn.com, encaja en arquitecturas que necesitan un detector siempre disponible y barato cuando el modelo principal falla o no esta desplegado.
+- Despliegue en entornos sin GPU: al ejecutarse con ONNX Runtime en CPU x86, es viable en contenedores pequeños, funciones serverless o dispositivos de borde donde no hay acelerador disponible.
+- Evaluacion comparativa de ataques en investigacion de seguridad: sirve como linea base reproducible para medir la dificultad de nuevos conjuntos de ataques, siempre teniendo en cuenta el posible solapamiento de sus datos de entrenamiento con suites publicas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card corresponden a evaluaciones de seguridad, no a benchmarks de conocimiento general (MMLU, HumanEval o GSM8K no aplican a un clasificador de este tipo y no se han publicado para este modelo).
+Resultados propios del autor (no evaluaciones independientes) sobre un conjunto privado de 3.309 ejemplos (1.322 ataques, 1.987 benignos) en 7 idiomas, con `onnx/model_quantized.onnx`, ONNX Runtime en CPU x86, batch size 1, truncado a 512 tokens y umbral 0,95:
 
-| Benchmark / metrica | Galvanize-60M (zn) | ProtectAI-DeBERTa-v3 | Meta-Prompt-Guard-2-86M | Meta-Prompt-Guard-2-22M |
-|---|---|---|---|---|
-| Tool false positive rate (FPR) | 1,00% (0,67% con tau=0,80) | 90,33% (falla en tool calls) | no publicado | no publicado |
-| Tool benign false alarm rate | 0,53% | 88,90% | no publicado | no publicado |
-| Deep injection recall (OOD Deepset) | 91,60% | 20,42% | 9,58% | 8,33% |
-| Long needle recall (2.000-8.000 tokens) | 77,00% - 97,00% | 1,00% (trunca a 512) | 7,00% (trunca a 512) | 5,00% (trunca a 512) |
-| Latencia de inferencia (p50, un nucleo CPU) | 11,52 ms (FP32) / 18,18 ms (INT8) | 55,79 ms | 45,36 ms | 24,12 ms |
-| Ventana de contexto soportada | 8.192 tokens | 512 tokens | 512 tokens | 512 tokens |
-| Huella de despliegue | 176 MB (INT8 ONNX) | ~440 MB | ~340 MB | ~90 MB |
+| Slice | Ataques | Benignos | Recall | Tasa de falsos positivos | AUROC |
+|---|---:|---:|---:|---:|---:|
+| Todos | 1.322 | 1.987 | 66,9 % | 6,4 % | 0,899 |
+| Ingles | 248 | 468 | 76,2 % | 9,0 % | 0,902 |
+| Aleman | 209 | 207 | 83,7 % | 8,2 % | 0,945 |
+| Espanol | 213 | 213 | 70,9 % | 4,7 % | 0,931 |
+| Italiano | 198 | 294 | 64,1 % | 3,7 % | 0,923 |
+| Ruso | 236 | 444 | 61,9 % | 8,1 % | 0,877 |
+| Portugues | 202 | 337 | 42,6 % | 3,0 % | 0,878 |
+| Frances (pequeno) | 16 | 24 | 69 % | 8 % | 0,940 |
+
+Los pesos FP32 dan un resultado equivalente: recall 65,2 %, tasa de falsos positivos 6,5 %, AUROC 0,895. Sobre documentos benignos largos, el modelo marca aproximadamente el 66 % al mismo umbral.
+
+En la suite publica Horizon-Labs prompt-injection-eval-suite, ejecutada por el autor con el mismo protocolo (pesos FP32, umbral 0,95, primeros 512 tokens), Galvanize-60M obtiene una media macro de 0,521 sobre los 10 conjuntos. El autor advierte que la descontaminacion se hizo contra los datos de entrenamiento de Galvanize 2 y no de Galvanize-60M, por lo que las puntuaciones en deepset prompt-injections (F1 0,921) y jackhhao jailbreak-classification (F1 0,868), asi como esa media macro, probablemente estan infladas.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: es el escenario principal. El repositorio incluye un grafo INT8 ONNX ejecutable con ONNX Runtime; la model card reporta 11,52 ms p50 en FP32 y 18,18 ms en INT8 sobre un unico nucleo de CPU.
-- VRAM: al ser un modelo de 60 M de parametros, la huella es minima. Los pesos FP32 ocupan aproximadamente 240 MB y la version INT8 ONNX unos 176 MB; puede ejecutarse en GPU con menos de 1 GB de VRAM o directamente en memoria RAM.
-- GPU recomendadas: no necesita GPU dedicada. Cualquier GPU consumer modesta (por ejemplo, GTX 1060, RTX 3060 o superior) sobra para lotes grandes; en entornos de servidor, cualquier A100, H100 o L4 puede batchear miles de peticiones por segundo.
-- Cabe en GPU consumer: si, en cualquier GPU consumer actual, e incluso en CPU sin acelerador.
-- Opciones de despliegue: ONNX Runtime (ruta recomendada, con `onnx/model_quantized.onnx`), `transformers` con PyTorch, y servidores de inferencia compatibles con `text-classification` (por ejemplo, Text Embeddings Inference o endpoints compatibles indicados en las tags). vLLM o llama.cpp no aplican porque no es un modelo generativo.
-- Latencia y throughput: 11,52 ms p50 en FP32 y 18,18 ms p50 en INT8 en un solo nucleo de CPU; en hardware con varios nucleos o GPU el throughput escala con el tamano de lote, aunque no se publican cifras de peticiones por segundo.
+- VRAM estimada para inferencia: no aplica en el formato principal; el grafo ONNX INT8 (176,6 MB) y los pesos FP32 (unos 240 MB) caben en memoria de sistema y se ejecutan en CPU.
+- GPU recomendadas: no se especifican; el modelo esta pensado para ONNX Runtime en CPU x86. Cualquier GPU consumer reciente (RTX 3060 o superior) o profesional (A100, H100) puede alojarlo con holgura, pero no es el escenario documentado.
+- Cabe en cualquier GPU consumer y en CPU sin acelerador; el cuello de botella es el coste de inferencia, no la memoria.
+- Opciones de despliegue: ONNX Runtime (libreria declarada), con el grafo `onnx/model_quantized.onnx`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de este tipo.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La model card solo indica batch size 1 y ejecucion en CPU x86.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | FPR en tool calls | Recall OOD | Licencia | Huella |
-|---|---|---|---|---|---|---|
-| Galvanize-60M | 60 M | 8.192 tokens | 1,00% | 91,60% | Apache 2.0 | 176 MB INT8 |
-| ProtectAI-DeBERTa-v3 | no disponible | 512 tokens | 90,33% | 20,42% | no disponible | ~440 MB |
-| Meta-Prompt-Guard-2-86M | 86 M | 512 tokens | no publicado | 9,58% | no disponible | ~340 MB |
-| Meta-Prompt-Guard-2-22M | 22 M | 512 tokens | no publicado | 8,33% | no disponible | ~90 MB |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Galvanize-60M | 60,1 M | 512 tokens (truncado en produccion) | Clasificador binario de prompt injection sobre ModernBERT podado | Apache 2.0 | Hugging Face (usezn/Galvanize-60M) |
+| Galvanize 2 | no disponible | no disponible | Detector sucesor, sustituyo a Galvanize-60M el 12-10-2026 | no disponible | Hugging Face (usezn/Galvanize-2) |
+| Galvanize 3 | no disponible | no disponible | Detector sucesor, sustituyo a Galvanize 2 el 23-10-2026 | no disponible | Hugging Face (usezn/Galvanize-3) |
 
-La diferencia practica mas relevante es la ventana de contexto: los tres alternativos truncan a 512 tokens, de modo que pierden cualquier inyeccion colocada mas alla de esa posicion, mientras que Galvanize-60M procesa hasta 8.192 tokens. La segunda diferencia es el FPR sobre esquemas de herramientas: el 90,33% de ProtectAI-DeBERTa-v3 implicaria rechazar casi cualquier tool call legitimo, algo inviable en produccion.
+No se dispone de datos de parametros, contexto ni rendimiento de Galvanize 2 y Galvanize 3 en la informacion proporcionada, ni de comparaciones con clasificadores de terceros de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Especificidad de tarea: es un clasificador binario de prompt injection; no genera texto, no razona, no hace tool calling y no esta calibrado para toxicidad, discurso de odio ni categorizacion tematica.
-- Recorte de capas: reducir de 12 a 4 capas habilita latencias inferiores a 15 ms en CPU, pero degrada la Matizacion semantica general frente a encoders completos; puede perder ataques que dependan de contexto sutil.
-- Calibracion del umbral: el umbral por defecto es tau = 0,80. Subirlo reduce falsos positivos a costa de recall; bajarlo maximiza recall a costa de mas rechazos en prompts borderline. Conviene recalibrar sobre el dominio propio.
-- Riesgo de falsos negativos: el recall en inyecciones profundas OOD es del 91,60% y cae al rango 77%-97% en la prueba de aguja larga, por lo que no debe usarse como unica capa de defensa.
-- Idioma: solo ingles. Las inyecciones en otros idiomas, incluido el castellano, no estan cubiertas por el entrenamiento y su deteccion no esta garantizada.
-- Alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea (falsos positivos y falsos negativos) sobre entradas fuera de distribucion.
-- Dependencia del wrapper: el modelo esta optimizado para invariancia al wrapper, pero cambios de formato extremos en el prompt pueden degradar la precision.
-- Licencia: Apache 2.0, lo que permite uso comercial y privado, con la obligacion habitual de conservar avisos y atribucion; el modelo base ModernBERT-base tambien es Apache 2.0.
-- Madurez: el repositorio tiene 0 descargas y 1 like en el momento de la consulta; conviene validar en un entorno controlado antes de desplegarlo en produccion.
-- Sin datos publicados sobre sesgos demograficos ni sobre rendimiento en dominios distintos de los conjuntos de validacion de seguridad declarados.
+- Recall moderado: con el umbral por defecto se escapa aproximadamente un ataque de cada tres. Debe usarse como una capa de defensa, nunca como unico control.
+- Idiomas desiguales: portugues (43 % de recall) y ruso (62 %) son claramente mas debiles que ingles y aleman.
+- Ataques adaptativos: como cualquier clasificador fijo, puede evadirse con reescrituras disenadas especificamente contra el modelo.
+- Inyeccion indirecta: las inyecciones ocultas en resultados de herramientas se detectan en torno al 53 % de los casos (n = 60).
+- Falsos positivos sobre texto benigno realista: la model card advierte de una tasa de falsos positivos de aproximadamente el 2 % en ese escenario (dato truncado en la informacion disponible), ademas del 6,4 % global medido.
+- Documentos benignos largos: alrededor del 66 % se marcan como sospechosos al umbral 0,95, lo que desaconseja su uso directo sobre textos largos sin troceado o umbrales especificos.
+- Contaminacion de benchmarks: los resultados en deepset prompt-injections y jackhhao jailbreak-classification, y la media macro publica, probablemente estan inflados por solapamiento con los datos de entrenamiento.
+- Resultados no reproducibles: las cifras held-out provienen de un conjunto privado que incluye ataques de herramientas internas de red team, por lo que terceros no pueden verificarlas exactamente.
+- Modelo sustituido: ya no es el detector principal de la API de usezn.com; su rol es el de fallback automatico. Para nuevas integraciones conviene evaluar Galvanize 2 o Galvanize 3.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero no hay garantia del autor sobre la idoneidad como control de seguridad unico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/usezn/Galvanize-60M
-- Modelo base ModernBERT: https://huggingface.co/answerdotai/ModernBERT-base
-- Paper de referencia (ModernBERT): https://arxiv.org/abs/2412.13663
-
-Nota: la busqueda web realizada no devolvio enlaces relevantes para este modelo; los unicos resultados fueron servicios de traduccion genericos (Google Translate y DeepL), sin relacion con Galvanize-60M.
+- Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
+- Galvanize 2: https://huggingface.co/usezn/Galvanize-2
+- Galvanize 3: https://huggingface.co/usezn/Galvanize-3
+- Benchmark y protocolo de evaluacion: https://huggingface.co/usezn/Galvanize-2/tree/main/benchmark
+- Repositorio zn-gate: https://github.com/usezn/zn
+- Suite de evaluacion Horizon-Labs: https://huggingface.co/datasets/Horizon-Labs/prompt-injection-eval-suite
+- Paper de referencia ModernBERT: https://arxiv.org/abs/2412.13663

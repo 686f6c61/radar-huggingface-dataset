@@ -2,102 +2,98 @@
 
 ## Resumen
 
-MERaLiON-Omni-MM-10B es un modelo multimodal de unos 10.783 millones de parámetros (10,78 B) desarrollado por el usuario zzlynxSG que acepta entradas de imagen, vídeo y audio, y genera texto en cinco idiomas del sudeste asiático: inglés, mandarín, indonesio, malayo y tailandés. Se construye combinando el backbone audio-lenguaje MERaLiON-2-10B con el codificador visual (ViT) de Qwen2.5-Omni-7B, y se afina mediante LoRA sobre el ViT, el codificador de audio y el LLM siguiendo la estrategia que el autor denomina ACRC.
+MERaLiON-Omni-MM-10B es un modelo multimodal de aproximadamente 10.783 millones de parametros (10,78B) desarrollado por el equipo MERaLiON (publicado bajo el identificador zzlynxSG) que acepta entradas de imagen, video y audio, y genera texto en cinco idiomas del sudeste asiatico: ingles, mandarin, indonesio, malayo y tailandes. Combina el backbone audio-LLM MERaLiON-2-10B con el codificador visual (ViT) de Qwen2.5-Omni-7B, y se ha entrenado mediante LoRA sobre el ViT, el codificador de audio y el LLM siguiendo una estrategia denominada ACRC.
 
-El modelo está orientado a percepción y comprensión cultural del sudeste asiático, un nicho poco cubierto por los modelos multimodales generalistas, que suelen estar dominados por inglés y chino. Su interés actual es doble: por un lado, ofrece una base abierta para investigar comprensión audiovisual multilingüe en la región; por otro, se publica como checkpoint previo a un alineamiento con GRPO, de modo que sirve como referencia para estudiar el efecto de ese entrenamiento por refuerzo frente a la variante MERaLiON-Omni-GRPO-10B.
+El modelo esta orientado especificamente a la percepcion y comprension cultural del sudeste asiatico, un nicho poco cubierto por los modelos multimodales generalistas, que suelen estar dominados por el ingles y el chino. Esta es su principal razon de ser: ofrecer capacidades de vision-lenguaje-audio en idiomas y contextos culturales de la region.
 
-Es importante subrayar que se trata de una *alpha release* explícitamente no lista para producción: no ha recibido entrenamiento a gran escala de seguimiento de instrucciones, no tiene alineamiento de seguridad ni red-teaming, y su licencia es exclusivamente de investigación, con prohibición de uso comercial. La model card remite a modelos posteriores (MERaLiON-G4-E4B y MERaLiON-S4.5-E2B) para capacidades visuales generales e instrucciones más robustas.
+Se trata de una version alpha de investigacion, concretamente el checkpoint previo al alineamiento con GRPO (el autor remite a MERaLiON-Omni-GRPO-10B para la version alineada). No ha recibido entrenamiento a gran escala de seguimiento de instrucciones ni alineamiento de seguridad, y su licencia es exclusivamente de investigacion, prohibiendo el uso comercial. Por tanto, es relevante como objeto de estudio academico y como base para experimentacion, no como solucion de produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MERaLiON-2-10B (AudioLLM) + ViT de Qwen2.5-Omni; ajuste con LoRA sobre ViT, codificador de audio y LLM (estrategia ACRC) |
-| Parámetros totales | 10.782.995.200 (10,78 B) |
-| Parámetros activos | No aplica: no es un modelo MoE (no se documenta otra cifra) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible; el repositorio solo distribuye pesos safetensors en bf16 y no se ofrece GGUF |
+| Arquitectura | MERaLiON-2-10B (AudioLLM) + ViT de Qwen2.5-Omni; adaptacion multimodal con LoRA (estrategia ACRC) |
+| Parametros totales | 10.782.995.200 (10,78B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card solo documenta carga en bfloat16) |
 | Idiomas soportados | en, zh, id, ms, th |
-| Licencia | Research-only (license: other), uso comercial prohibido |
-| Formato de pesos | safetensors con código personalizado (`trust_remote_code=True`) |
-
-Otros datos técnicos relevantes: tamaño del repositorio 21,7 GB, pipeline `image-text-to-text` y dependencias declaradas Python 3.10, torch 2.6.0, transformers 4.52.0, flash-attn 2.7.4, torchaudio 2.6.0, pillow 11.1.0, triton 3.2.0 y CUDA 12.7.
+| Licencia | research-only (licencia de investigacion; uso comercial prohibido) |
+| Formato de pesos | safetensors (tamano del repo: 21,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de fusión temprana de modalidades: un codificador visual (ViT) procedente de Qwen2.5-Omni-7B se encarga de imagen y vídeo, un codificador de audio aporta la señal sonora y el backbone MERaLiON-2-10B actúa como modelo de lenguaje que consume las representaciones multimodales y produce texto. El ajuste se realiza con LoRA sobre los tres componentes (ViT, encoder de audio y LLM) mediante la estrategia ACRC descrita por el autor, lo que permite adaptar un backbone audio-lenguaje preexistente a entradas visuales sin reentrenar todos los parámetros.
+El modelo sigue una arquitectura multimodal que acopla tres componentes: un codificador visual (ViT) procedente de Qwen2.5-Omni-7B, un codificador de audio y un LLM backbone basado en MERaLiON-2-10B (un AudioLLM). La adaptacion se realiza mediante LoRA aplicado simultaneamente al ViT, al codificador de audio y al LLM, con una estrategia de entrenamiento denominada ACRC por el autor. El pipeline declarado es image-text-to-text y el modelo acepta imagenes, video y audio como entradas, incluyendo audio embebido en video (procesamiento conjunto mediante `use_audio_in_video=True`).
 
-La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO. Sí se indica que esta publicación corresponde al checkpoint previo al alineamiento con GRPO y que existe una variante posterior alineada (MERaLiON-Omni-GRPO-10B). La comprensión de vídeo en idiomas del sudeste asiático se describe como zero-shot, y el autor advierte que no se ha realizado una alineación visual de propósito general ni un entrenamiento extensivo de seguimiento de instrucciones. Se referencia el identificador arXiv:2602.23730, aunque el contenido del artículo no está disponible en la información consultada.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. El autor indica explicitamente que esta es la version previa al alineamiento con GRPO y que el modelo no ha pasado por entrenamiento a gran escala de seguimiento de instrucciones ni por alineamiento visual general; la comprension de video en idiomas del sudeste asiatico es zero-shot. Las innovaciones tecnicas documentadas se limitan a la integracion de las tres modalidades (imagen, video y audio) sobre un backbone audio-LLM y al uso de LoRA para la adaptacion multimodal.
 
 ## Capacidades
 
-- Entrada multimodal combinada: imagen, vídeo, audio y texto, con salida exclusivamente textual.
-- Comprensión de imágenes: descripción y respuesta a instrucciones textuales sobre una imagen, con control del número de píxeles procesados (`min_pixels` / `max_pixels`).
-- Comprensión de vídeo: muestreo configurable de fotogramas (`fps`, `min_frames`, `max_frames`) y límite de píxeles totales (`total_pixels`).
-- Comprensión audiovisual conjunta: procesamiento del audio embebido en el vídeo mediante `process_mm_info(..., use_audio_in_video=True)`.
-- Procesamiento de audio: los ejemplos de la model card incluyen tareas de transcripción de habla.
-- Multilingüismo: inglés, mandarín, indonesio, malayo y tailandés, con foco explícito en percepción y contexto cultural del sudeste asiático.
-- Conversación multi-turno: la model card etiqueta el modelo como conversacional y utiliza plantillas de chat (`apply_chat_template`) con `padding_side="left"`.
-- Capacidades especiales: no se documentan modo *thinking*, tool calling, function calling, soporte de agentes, visión en streaming ni salida de audio.
+- Generacion de texto a partir de imagenes (descripcion, respuesta a preguntas visuales).
+- Comprension de video, incluyendo la posibilidad de procesar el audio contenido en el propio video de forma conjunta.
+- Procesamiento de audio: la model card incluye ejemplos de transcripcion de audio.
+- Capacidades multimodales combinadas (imagen + audio + video en una misma conversacion, segun el procesador multimodal incluido).
+- Soporte multilingue en cinco idiomas: ingles, mandarin, indonesio, malayo y tailandes.
+- Enfasis en percepcion y comprension cultural del sudeste asiatico.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el autor advierte que el seguimiento de instrucciones general es debil en esta version alpha.
+- Modo thinking: no disponible.
+- Vision y audio: si; salida exclusivamente en texto.
 
 ## Casos de uso
 
-- Transcripción y comprensión de audio en idiomas del sudeste asiático: el modelo puede recibir un archivo de audio y devolver transcripción o respuestas sobre su contenido en indonesio, malayo, tailandés, mandarín o inglés, lo que resulta útil para construir corpus anotados en lenguas con menos recursos.
-- Investigación en percepción cultural: evaluación de cómo un modelo multimodal interpreta escenas, carteles, productos o gestos propios de la región, comparando el comportamiento entre los cinco idiomas soportados.
-- Análisis de vídeo con pista de audio: resumen o descripción de clips donde la información relevante está repartida entre lo visual y lo sonoro, usando el modo `use_audio_in_video` y el muestreo configurable de fotogramas.
-- Estudio del efecto del alineamiento con GRPO: al publicarse el checkpoint pre-GRPO junto a la variante alineada, sirve como referencia experimental para medir cambios en seguimiento de instrucciones y calidad de respuesta.
-- Base para *fine-tuning* académico: al estar adaptado con LoRA sobre un backbone audio-lenguaje, es un punto de partida razonable para grupos de investigación que quieran añadir capacidades o dominios específicos con presupuesto de cómputo limitado.
-- Descripción automática de archivos multimedia en entornos de investigación: generación de metadatos textuales para colecciones de imágenes, vídeos y audios en varios idiomas, siempre dentro de un contexto no productivo y con revisión humana.
-- Evaluación comparativa de modelos multimodales: uso como *baseline* regional frente a modelos generalistas en pruebas de comprensión audiovisual en lenguas del sudeste asiático.
-- Prototipos de accesibilidad: experimentos de descripción de escenas o contenido audiovisual para usuarios de esos idiomas, asumiendo que la ausencia de alineamiento de seguridad impide cualquier despliegue real.
+- Investigacion academica en multimodalidad para el sudeste asiatico: el modelo sirve como base para estudiar la adaptacion de un AudioLLM a vision y video en idiomas como indonesio, malayo y tailandes, un area con pocos recursos publicos.
+- Transcripcion y comprension de audio en idiomas de la region: el modelo puede transcribir y responder preguntas sobre audio en los cinco idiomas soportados, util para construir corpus o evaluar ASR multilingue en entornos de investigacion.
+- Analisis de video con audio integrado: al procesar video y su pista de audio de forma conjunta, permite experimentos de comprension audiovisual (por ejemplo, resumen de contenido hablado y visual) en contextos culturales del sudeste asiatico.
+- Descripcion de imagenes y VQA cultural: util para estudiar como un modelo capta referencias culturales locales en imagenes, con fines de evaluacion comparativa frente a modelos generalistas.
+- Generacion de datos sinteticos de evaluacion: como checkpoint de investigacion, puede emplearse para generar descripciones o transcripciones que sirvan de material de analisis, siempre dentro del marco de uso no comercial.
+- Base para experimentos de alineamiento: al ser el checkpoint previo a GRPO, permite comparar directamente el efecto del alineamiento por refuerzo frente a MERaLiON-Omni-GRPO-10B en tareas multimodales.
+- Evaluacion de sesgos y robustez multimodal: su naturaleza alpha y la ausencia de red-teaming lo convierten en un objeto de estudio para medir alucinacion y sesgo en modelos multimodales de nueva creacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K, MMMU ni métricas específicas de ASR, visión o vídeo, y tampoco se aportan comparaciones numéricas con los modelos upstream o con la variante GRPO.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: los pesos ocupan aproximadamente 21,6 GB (10,78 B × 2 bytes), en línea con los 21,7 GB del repositorio; sumando caché KV y los tokens de imagen o vídeo, el consumo realista se sitúa en torno a 26-32 GB según la resolución y el número de fotogramas.
-- GPU recomendadas (estimación): A100 40 GB, A100 80 GB, H100 80 GB o L40S 48 GB para inference en bf16 con margen. Una RTX 4090 de 24 GB queda en el límite y probablemente no admite entradas de vídeo con muchos tokens.
-- GPU de consumo: cabe en tarjetas de 24 GB solo con secuencias cortas y entradas de imagen de baja resolución; no se garantiza con vídeo. No hay pesos cuantizados oficiales (GGUF, AWQ, GPTQ), por lo que el uso en GPUs pequeñas requeriría cuantización manual (bitsandbytes) no validada por el autor.
-- Opciones de despliegue: la vía soportada es transformers con `AutoModelForSpeechSeq2Seq`, `trust_remote_code=True`, `attn_implementation="flash_attention_2"` y `device_map="auto"`, junto con el módulo `mm_utils_mm` incluido en el repositorio. No se documenta soporte para vLLM, TGI, Ollama ni llama.cpp, y la ausencia de GGUF y el uso de código personalizado complican esas integraciones.
-- Latencia y throughput: no disponibles. El coste por petición crece de forma notable con el número de tokens visuales, ya que el modelo admite hasta 8600 × 28 × 28 píxeles por vídeo (`MAX_PIX_VIDEO`).
+- VRAM estimada para inferencia: con 10,78B parametros en bfloat16, los pesos ocupan aproximadamente 21,6 GB; se recomienda un minimo de 24 GB de VRAM solo para los pesos, y mas para el contexto y las entradas multimodales (imagenes y video con hasta 8600 x 28 x 28 pixeles por frame).
+- GPU recomendadas: A100 (40/80 GB) o H100 para inferencia holgada; una RTX 4090 (24 GB) puede ser justa para bfloat16 y probablemente requiera cuantizacion o descarga parcial a CPU.
+- Cabe en GPU de consumo: posiblemente en RTX 4090 (24 GB) en bfloat16 con margen limitado; en GPUs de 16 GB o menos no cabria sin cuantizacion, y no se documentan pesos cuantizados oficiales.
+- Opciones de despliegue: la model card solo documenta carga mediante `transformers` (4.52.0) con `AutoModelForSpeechSeq2Seq`, `trust_remote_code=True`, `flash_attention_2`, `torch_dtype=bfloat16` y `device_map="auto"`, mas un modulo auxiliar `mm_utils_mm` incluido en el repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Entorno probado: Python 3.10, torch 2.6.0, transformers 4.52.0, flash-attn 2.7.4, torchaudio 2.6.0, pillow 11.1.0, triton 3.2.0, CUDA 12.7.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Notas |
-|---|---|---|---|---|---|
-| MERaLiON-Omni-MM-10B | 10,78 B | No disponible | Imagen, vídeo, audio, texto | Research-only | Checkpoint pre-GRPO, alpha, sin alineamiento de seguridad |
-| MERaLiON-Omni-GRPO-10B | No disponible | No disponible | No disponible | No disponible | Variante alineada con GRPO que el autor presenta como SOTA del proyecto |
-| MERaLiON-2-10B | No disponible | No disponible | Audio y texto | MERaLiON Public Licence | Backbone audio-lenguaje sobre el que se construye este modelo |
-| Qwen2.5-Omni-7B | 7 B (según denominación del modelo) | No disponible | Multimodal (origen del ViT) | Apache 2.0 | Aporta únicamente el codificador visual; no es comparable en cobertura idiomática del sudeste asiático |
+| Modelo | Parametros | Contexto | Modalidades | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| MERaLiON-Omni-MM-10B | 10,78B | no disponible | imagen, video, audio | en, zh, id, ms, th | research-only | Version alpha pre-GRPO |
+| MERaLiON-Omni-GRPO-10B | no disponible | no disponible | multimodal | no disponible | no disponible | Version alineada con GRPO del mismo autor |
+| Qwen2.5-Omni-7B | 7B (aprox.) | no disponible en la informacion | imagen, video, audio | no disponible | Apache 2.0 | Origen del ViT usado por MERaLiON; modelo generalista |
+| MERaLiON-G4-E4B / MERaLiON-S4.5-E2B | no disponible | no disponible | multimodal | no disponible | no disponible | Modelos mas recientes del autor con mejor capacidad visual general |
 
-No se dispone de datos de rendimiento comparado entre estas alternativas en la información proporcionada, por lo que la comparación se limita a parámetros, modalidades, licencia y disponibilidad.
+La informacion disponible no incluye datos de rendimiento comparativo entre estos modelos, por lo que la comparativa se limita a parametros, modalidades y licencia.
 
 ## Limitaciones y advertencias
 
-- Estado alpha: el autor indica que no ha habido entrenamiento a gran escala de seguimiento de instrucciones ni alineación visual general; el rendimiento en tareas visuales generales puede ser inferior al de modelos generalistas.
-- Comprensión de vídeo zero-shot en idiomas del sudeste asiático, sin garantías de calidad.
-- Sin alineamiento de seguridad ni red-teaming: puede generar contenido sesgado, ofensivo o inseguro.
-- Riesgo elevado de alucinación, reconocido explícitamente en la model card; no es apto para despliegue real.
-- Licencia research-only: el uso comercial está prohibido sin autorización explícita del autor. Cualquier producto derivado requiere negociar una licencia aparte.
-- Licencias upstream: el ViT procede de Qwen2.5-Omni-7B (Apache 2.0) y el backbone de MERaLiON-2-10B (MERaLiON Public Licence); el cumplimiento de ambas condiciones debe verificarse antes de cualquier redistribución.
-- Cobertura idiomática limitada a en, zh, id, ms y th; el comportamiento fuera de esos idiomas no está documentado.
-- Longitud de contexto no publicada, lo que impide dimensionar con precisión casos de conversaciones largas o documentos extensos.
-- Salida exclusivamente textual: no genera audio, imágenes ni acciones.
-- Sin soporte documentado de tool calling, function calling ni flujos de agentes.
-- Requiere `trust_remote_code=True` y código personalizado (`mm_utils_mm`) del propio repositorio, lo que implica revisar el código antes de ejecutarlo en entornos sensibles.
-- Validación comunitaria muy escasa: 48 descargas y 2 *likes* en el momento de la consulta.
-- No se han encontrado enlaces adicionales relevantes en la búsqueda web; los resultados devueltos no guardaban relación con el modelo.
+- Version alpha de investigacion: no ha recibido entrenamiento a gran escala de seguimiento de instrucciones ni alineamiento visual general, por lo que el seguimiento de instrucciones y la comprension general de imagen y video pueden ser mas debiles que en modelos generalistas.
+- Comprension de video en idiomas del sudeste asiatico en regimen zero-shot.
+- No apto para produccion: no ha pasado por alineamiento de seguridad ni red-teaming; puede generar salidas alucinadas, sesgadas o poco fiables.
+- Licencia exclusivamente de investigacion: el uso comercial esta prohibido sin autorizacion explicita del autor.
+- Riesgo de alucinacion y sesgo no cuantificado en la informacion disponible.
+- Longitud de contexto no documentada, lo que limita la planificacion de despliegues con entradas largas.
+- Requiere `trust_remote_code=True` y un modulo auxiliar incluido en el repositorio, lo que anade dependencia del codigo del autor.
+- Idiomas soportados limitados a cinco (en, zh, id, ms, th); no se documenta castellano ni otras lenguas.
+- El checkpoint corresponde al estado previo a GRPO; para el modelo alineado el autor remite a otra publicacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zzlynxSG/MERaLiON-Omni-MM-10B
+- Version alineada con GRPO: https://huggingface.co/zzlynxSG/MERaLiON-Omni-GRPO-10B
+- Modelo MERaLiON-G4-E4B: https://huggingface.co/zzlynxSG/MERaLiON-G4-E4B
+- Modelo MERaLiON-S4.5-E2B: https://huggingface.co/zzlynxSG/MERaLiON-S4.5-E2B
 - Licencia del modelo: https://huggingface.co/zzlynxSG/MERaLiON-Omni-MM-10B/blob/main/LICENSE
-- Variante alineada con GRPO: https://huggingface.co/zzlynxSG/MERaLiON-Omni-GRPO-10B
-- Modelo posterior MERaLiON-G4-E4B: https://huggingface.co/zzlynxSG/MERaLiON-G4-E4B
-- Modelo posterior MERaLiON-S4.5-E2B: https://huggingface.co/zzlynxSG/MERaLiON-S4.5-E2B
-- Vídeo de demostración: https://huggingface.co/zzlynxSG/MERaLiON-Omni-MM-10B/resolve/main/assets/demo.mp4
-- Codificador visual upstream (Qwen2.5-Omni-7B): https://huggingface.co/Qwen/Qwen2.5-Omni-7B
-- Licencia del codificador visual: https://huggingface.co/Qwen/Qwen2.5-Omni-7B/blob/main/LICENSE
-- Referencia arXiv citada en las etiquetas del modelo: https://arxiv.org/abs/2602.23730
+- Codificador visual de origen (Qwen2.5-Omni-7B): https://huggingface.co/Qwen/Qwen2.5-Omni-7B
+- Licencia de Qwen2.5-Omni-7B: https://huggingface.co/Qwen/Qwen2.5-Omni-7B/blob/main/LICENSE
+- Demo en video: https://huggingface.co/zzlynxSG/MERaLiON-Omni-MM-10B/resolve/main/assets/demo.mp4
+- Paper de referencia (arXiv:2602.23730): https://arxiv.org/abs/2602.23730

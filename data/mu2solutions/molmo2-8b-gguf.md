@@ -2,98 +2,89 @@
 
 ## Resumen
 
-Molmo2-8B-GGUF es la conversión al formato GGUF del modelo multimodal Molmo2-8B desarrollado por el Allen Institute for AI (Ai2). Se trata de un modelo de visión-lenguaje que combina un codificador visual SigLIP con un proyector de cross-attention con pooling sobre un backbone de texto Qwen3-8B. Esta conversión, publicada por Mu2 Solutions, permite ejecutar el modelo mediante llama.cpp, aunque con importantes limitaciones que se detallan a continuación.
+Molmo2-8B es un modelo multimodal abierto desarrollado por el Allen Institute for AI (Ai2) que combina un codificador visual SigLIP con un backbone de texto Qwen3-8B de 8.190.817.280 parámetros. La arquitectura emplea un proyector de cross-attention con pooling que conecta ambos componentes, y se distribuye bajo licencia Apache 2.0. El modelo está disenado para tareas de image-text-to-text, es decir, generación de texto condicionada por imágenes.
 
-El modelo base tiene 8.190.817.280 parámetros y está publicado bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. La relevancia de esta conversión radica en que facilita el despliegue local del modelo sin necesidad de infraestructura de GPU de datacenter, si bien el soporte de llama.cpp para Molmo2 es experimental y no está integrado en el repositorio upstream.
+La ficha que nos ocupa, sin embargo, no es el modelo original sino una conversión a formato GGUF publicada por Mu2 Solutions para su uso con llama.cpp. Esta conversión reviste interés práctico porque permite ejecutar el modelo en hardware de consumo mediante cuantización, pero arrastra una limitación crítica documentada por el propio autor: la generación visual sobre la variante de 8B no funciona correctamente, mientras que el texto sí está verificado.
 
-Es crítico señalar que la generación de visión en esta conversión concreta del modelo de 8B presenta un fallo no resuelto: el modelo no describe imágenes, emitiendo únicamente tokens de relleno. El texto funciona correctamente, pero la funcionalidad multimodal está rota en esta variante específica. Para visión, el autor recomienda usar las variantes de 4B o O-7B.
+El contexto de relevancia es doble. Por un lado, Molmo2 representa el esfuerzo de Ai2 por mantener un ecosistema multimodal plenamente abierto frente a alternativas propietarias. Por otro, esta conversión concreta ilustra los problemas de integración cuando el soporte de una arquitectura aún no ha llegado al repositorio upstream de llama.cpp, obligando a usar un fork experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal: SigLIP ViT (vision) + pooling cross-attention projector + Qwen3-8B (texto) |
+| Arquitectura | SigLIP (vision encoder) + proyector de cross-attention con pooling + backbone de texto Qwen3 (arquitectura `qwen3`) |
 | Parametros totales | 8.190.817.280 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | F16, Q8_0, Q4_K_M (texto); F16 para el proyector multimodal |
-| Idiomas soportados | No disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (rope freq base 1.000.000) |
+| Tipos de cuantizacion | F16, Q8_0, Q4_K_M (texto); proyector mmproj en F16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 (pesos); MIT (runtime y conversor del fork) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (texto y mmproj separados) |
 
 ## Arquitectura y entrenamiento
 
-Molmo2-8B emplea una arquitectura multimodal compuesta por tres elementos: un codificador visual SigLIP ViT, un proyector de cross-attention con pooling y un backbone de texto basado en Qwen3-8B (arquitectura `qwen3`). El proyector multimodal (`mmproj`) es de tipo `clip` con 315 tensores e incluye el ViT SigLIP, la cross-attention con pooling y un proyector SwiGLU, con una `projection_dim` de 4096. La frecuencia base de RoPE es de 1.000.000, leída de la configuración del modelo fuente y verificada contra el `config.json` publicado por Ai2.
+El modelo original Molmo2-8B de Ai2 sigue una arquitectura multimodal compuesta por tres piezas: un codificador visual SigLIP ViT, un proyector SwiGLU con cross-attention y pooling, y un modelo de lenguaje Qwen3-8B como backbone de texto. El proyector tiene una `projection_dim` de 4096 y el mmproj contiene 315 tensores. El backbone de texto emplea la arquitectura `qwen3` con rope freq base de 1.000.000, dato leído del `config.json` original y verificado contra la publicación de Ai2.
 
-La conversión a GGUF se realizó desde la revisión `e28fa28597e5` de `allenai/Molmo2-8B` (congelada el 2026-01-23), usando el conversor HF-to-GGUF de llama.cpp con el conversor de visión Molmo2 propio de Mu2 en el commit `c3d25ece9`. La plantilla de chat está embebida desde el repositorio fuente. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+La conversión a GGUF se realizó desde la revisión `e28fa28597e5` del modelo fuente (congelada el 2026-01-23), usando el conversor HF-to-GGUF de llama.cpp junto con el conversor de visión Molmo2 de Mu2 en el commit `c3d25ece9`. La plantilla de chat se incrustó desde el repositorio fuente. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto: verificado funcionalmente mediante el endpoint de completado de `llama-server`.
-- Generación multimodal (visión): el grafo de codificación de imagen se ejecuta hasta completarse, pero la generación de descripciones está rota en esta variante de 8B (ver limitaciones).
-- Capacidad de conversación multi-turno: el modelo incluye plantilla de chat embebida y tag `conversational`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto: verificada a través del endpoint de completado de `llama-server`; el prompt "The capital of France is" devuelve " Paris. The capital of France is Paris. The capital of France is Paris."
+- Procesamiento de imágenes: el grafo de codificación visual se ejecuta hasta completarse, pero la generación visual sobre esta variante de 8B está rota (emite tokens de relleno en lugar de describir la imagen).
+- Conversación multi-turno: la model card indica que el repositorio es conversacional y la plantilla de chat está incrustada.
+- Capacidades multilingües: no disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidad especial: entrada de imagen con vistas de 378x378 píxeles procesadas por el codificador SigLIP.
+- Capacidades especiales (thinking mode, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generación de texto en local: el modelo puede usarse como LLM de texto de 8B parámetros con cuantización Q4_K_M (5,03 GB), adecuado para despliegue en hardware modesto mediante `llama-server -m Molmo2-8B-text-Q4_K_M.gguf --jinja -c 8192`.
-- Investigación sobre arquitecturas multimodales: sirve como referencia para estudiar la integración de codificadores SigLIP con backbones Qwen3 en el ecosistema llama.cpp, especialmente para desarrolladores que trabajen en el fork de Mu2.
-- Reproducción y depuración del fallo de visión: el comando de reproducción del bug se conserva explícitamente para que la comunidad pueda diagnosticar la interfaz entre los embeddings de imagen y el modelo de texto.
-- Procesamiento de texto con contexto de 8192 tokens: útil para tareas de resumen, extracción de información o generación de contenido donde no se requiera entrada visual.
-- Desarrollo de conversores GGUF: el conversor `conversion/molmo2.py` y las notas sobre el layout de tokens de imagen (`docs/molmo2-image-token-layout.md`) son material de referencia para quienes conviertan otros modelos multimodales.
-- Evaluación comparativa de cuantizaciones: al ofrecer F16, Q8_0 y Q4_K_M del mismo modelo de texto, permite medir el impacto de la cuantización en calidad y rendimiento sobre una arquitectura Qwen3.
+- Generación de texto en local: el modelo puede usarse como LLM de texto de 8B parámetros en formato GGUF con `llama-server -m Molmo2-8B-text-Q4_K_M.gguf --jinja -c 8192`, adecuado para entornos sin GPU donde se prioriza la portabilidad sobre el rendimiento.
+- Prototipado de pipelines multimodales: sirve para validar la integración de un codificador SigLIP con un backbone Qwen3 en llama.cpp, aunque la generación visual no funcione en esta variante de 8B.
+- Investigación sobre conversión de modelos: el repositorio documenta el proceso completo de conversión (conversor, layout de tokens de imagen, verificación de tensores), lo que lo convierte en material de referencia para quien aborde conversiones similares.
+- Evaluación de forks de llama.cpp: útil para equipos que necesiten probar el soporte experimental de Molmo2 antes de que llegue a upstream, comparando el comportamiento del 4B (funcional) frente al 8B (roto).
+- Despliegue en hardware de consumo: con Q4_K_M (5,03 GB) el modelo de texto cabe en GPUs de gama media con suficiente VRAM, aunque el proyector debe ejecutarse en CPU por el fallo de Vulkan.
+- Reproducción de fallos y depuración: el repositorio incluye documentación del crash de Vulkan en `clip_image_batch_encode` y del problema de generación visual, útil para quien depure integraciones de visión en llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-Los únicos datos de rendimiento medidos son de verificación funcional en el "OG Rig" de Mu2 (Intel i3-2100, sin GPU, sin F16C):
-
-| Prueba | Resultado |
-|---|---|
-| Codificación de imagen (378x378, 1 vista) | 493.673 ms y 502.118 ms en dos ejecuciones (CPU i3-2100) |
-| Codificación de imagen (Intel Arc A770) | ~0,6 s por vista (referencia del autor) |
-| Generación de texto (`The capital of France is`) | ` Paris. The capital of France is Paris. The capital of France is Paris.` |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo texto): Q4_K_M ~5 GB, Q8_0 ~8,7 GB, F16 ~16,4 GB. El proyector multimodal F16 añade ~943 MB.
-- GPU recomendadas: no se especifican en la información; el autor verificó con CPU (i3-2100) y con Intel Arc A770 para la codificación visual.
-- Cabe en GPU de consumo: sí, las cuantizaciones Q4_K_M y Q8_0 del texto caben en GPUs consumer con 8-12 GB de VRAM; F16 requiere ~16 GB o más.
-- Opciones de despliegue: `llama-server` y `llama-mtmd-cli` del fork `MuataSr/llama.cpp`, rama `molmo2-frozen-b11936` (basada en el build upstream `b11936`). No es compatible con llama.cpp upstream (verificado en v1.0.0, build 12359: cero coincidencias de `molmo2` en el árbol de código).
-- Latencia y throughput: la codificación visual es intensiva en CPU (~8 minutos por vista de 378x378 en i3-2100 sin F16C; ~0,6 s en Intel Arc A770). No hay datos de throughput de generación de texto.
+- VRAM estimada para texto: F16 requiere 16,4 GB; Q8_0 requiere 8,71 GB; Q4_K_M requiere 5,03 GB. El proyector mmproj F16 añade 943 MB.
+- GPU recomendadas: no disponible en la información proporcionada. El autor verificó en una configuración CPU-only (Intel i3-2100, sin GPU).
+- Cabe en GPU de consumo: Q4_K_M (5,03 GB) y Q8_0 (8,71 GB) son compatibles con GPUs de consumo con VRAM suficiente; F16 requiere GPUs de gama alta.
+- Opciones de despliegue: `llama-server` y `llama-mtmd-cli` del fork `MuataSr/llama.cpp`, rama `molmo2-frozen-b11936` (basada en upstream build b11936). No hay soporte en upstream `ggml-org/llama.cpp` (verificado en v1.0.0, build 12359).
+- Latencia: la codificación visual tarda aproximadamente 493.673 ms y 502.118 ms por vista de 378x378 en un i3-2100 sin F16C (unos 8 minutos). No hay datos de throughput de texto.
+- Advertencia de offload: la ruta Vulkan está rota; el offload del codificador visual a una Intel Arc A770 provoca segfault en `GGML_OP_GET_ROWS` dentro de `clip_image_batch_encode`, por lo que debe usarse `--no-mmproj-offload`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Vision | Licencia | Estado en llama.cpp | Notas |
-|---|---|---|---|---|---|
-| Molmo2-8B-GGUF (este) | 8,19 B | Rota en generación | Apache 2.0 | Solo fork de Mu2 | Texto funcional; visión no describe |
-| Molmo2-4B-GGUF | ~4 B (no confirmado) | Funcional | Apache 2.0 | Solo fork de Mu2 | Recomendado por el autor para visión |
-| Molmo2-O-7B-GGUF | ~7 B (no confirmado) | Funcional | Apache 2.0 | Solo fork de Mu2 | Recomendado por el autor para visión |
-
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes.
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato | Estado |
+|---|---|---|---|---|---|---|
+| Molmo2-8B (esta conversion) | 8.190.817.280 | no disponible | Rota en 8B | Apache 2.0 | GGUF | Experimental (fork) |
+| Molmo2-4B (conversion de Mu2) | no disponible | no disponible | Funcional | Apache 2.0 | GGUF | Experimental (fork) |
+| allenai/Molmo2-8B (original) | 8.190.817.280 | no disponible | no disponible | Apache 2.0 | safetensors | Disponible |
 
 ## Limitaciones y advertencias
 
-- Fallo crítico de visión: en esta variante de 8B, dada una imagen y el prompt `Describe this image in one sentence.`, el modelo emite `The image<im_patch><frame_start>` seguido de espacios en blanco hasta agotar el presupuesto de tokens (probado con 40 y 90 tokens). No describe la imagen.
-- El fallo se ha aislado descartando la plantilla de chat (idéntica byte a byte a la del 4B, 3.169 caracteres), los metadatos del tokenizer, los metadatos del proyector (salvo `projection_dim`) y la presencia/forma/tipo de todos los tensores. Se atribuye a la interfaz entre los embeddings de imagen y el modelo de texto, y requiere comparación capa por capa contra una referencia de transformers.
-- Soporte no upstream: el modelo solo carga en el fork experimental `MuataSr/llama.cpp` (rama `molmo2-frozen-b11936`), no en llama.cpp oficial.
-- Proyector reemplazado el 2026-09-28: la versión anterior (`mm.pool.kv` fusionado, sin `mm.image_patch_add`) falla al cargar con `unable to find tensor mm.pool.k.weight`. Es necesario descargar la versión actual (943.346.336 bytes).
-- Codificación visual intensiva en CPU: ~8 minutos por vista de 378x378 en hardware sin F16C; requiere GPU para uso práctico.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no evaluado en la información disponible; aplicable el riesgo general de los LLM.
-- Restricciones de licencia: pesos Apache 2.0 sin restricciones adicionales; runtime y conversor MIT. Uso comercial permitido.
-- Idiomas soportados: no especificados; no se garantiza cobertura multilingüe.
-- Longitud de contexto: no documentada; el ejemplo de uso fija `-c 8192`.
+- La generación visual está rota en esta variante de 8B: dado un prompt de descripción de imagen, el modelo emite "The image<im_patch><frame_start>" seguido de espacios en blanco hasta agotar el presupuesto de tokens (probado con 40 y 90 tokens). No describe la imagen.
+- El fallo se ha aislado a la interfaz entre los embeddings de imagen y el modelo de texto, no a los pesos ni al formato del proyector. La plantilla de chat, los metadatos del tokenizer y del proyector son idénticos a los del 4B funcional.
+- El proyector fue reemplazado el 2026-09-28: la versión anterior (943.332.544 bytes) usaba un layout fusionado `mm.pool.kv` y omitía `mm.image_patch_add`, por lo que el soporte actual lo rechaza al cargar. Es necesario descargar la versión nueva (943.346.336 bytes).
+- El soporte de Molmo2 no está en upstream llama.cpp; requiere el fork experimental de Mu2. Esto implica riesgo de mantenimiento y falta de garantías de estabilidad.
+- La ruta Vulkan está rota para el codificador visual (segfault en Intel Arc A770); hay que ejecutar con `--no-mmproj-offload`.
+- La codificación visual es extremadamente lenta en CPU sin F16C (unos 8 minutos por vista de 378x378).
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible.
+- Licencia: los pesos son Apache 2.0 sin restricciones adicionales; el runtime y el conversor del fork son MIT. No se documentan restricciones para uso comercial en los pesos.
+- El repositorio no ha recibido ningún "like" y tiene 1.797 descargas, lo que sugiere una adopción limitada y poca validación comunitaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mu2solutions/Molmo2-8B-GGUF
 - Modelo base: https://huggingface.co/allenai/Molmo2-8B
 - Fork de llama.cpp: https://github.com/MuataSr/llama.cpp (rama `molmo2-frozen-b11936`)
-- Notas sobre layout de tokens de imagen: https://github.com/MuataSr/llama.cpp/blob/upstream-b11936/docs/molmo2-image-token-layout.md
-- Variante recomendada para visión (4B): https://huggingface.co/mu2solutions/Molmo2-4B-GGUF
-- Variante recomendada para visión (O-7B): https://huggingface.co/mu2solutions/Molmo2-O-7B-GGUF
+- Documentación del crash de Vulkan: https://github.com/MuataSr/llama.cpp/blob/molmo2-v1/docs/molmo2-vulkan-vision-crash.md
+- Notas de layout de tokens de imagen: https://github.com/MuataSr/llama.cpp/blob/upstream-b11936/docs/molmo2-image-token-layout.md
+- Instrucciones de compilación del fork: `docs/build.md` dentro del árbol del fork

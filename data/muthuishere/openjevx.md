@@ -2,102 +2,113 @@
 
 ## Resumen
 
-OpenJevX es un modelo de decisión de pesos abiertos, no autorregresivo, desarrollado por el usuario muthuishere (muthuishere/openjevx) a partir de Laya (convaiinnovations/laya), que a su vez se construye sobre el encoder answerdotai/ModernBERT-large más una cabeza de decisión tipada dinámica. El modelo no genera texto: recibe preguntas definidas en tiempo de ejecución de tres tipos (`choice`, `score` y `noul`) y devuelve probabilidades calibradas en una sola pasada forward.
+OpenJevX v0.5.2 es un modelo de decisión de pequeno tamano, disenado para ejecutarse en CPU y responder preguntas cerradas sobre un estado de entrada: si/no (tipo `noul`), eleccion entre opciones (`choice`) y puntuacion en una escala 0-N (`score`). Lo desarrolla muthuishere y se distribuye bajo licencia Apache 2.0. No es un modelo generativo de proposito general: es un clasificador de decisiones que recibe un estado en JSON o texto y devuelve probabilidades y un nivel de confianza para cada pregunta formulada.
 
-Su relevancia práctica está en sustituir a un LLM decoder cuando la tarea consiste en elegir entre opciones, puntuar una entrada o determinar que una pregunta no procede. Frente a un modelo generativo, ofrece coste y latencia muy inferiores: 22,8 ms de p50 por caso de cinco preguntas en una NVIDIA GeForce RTX 4090, con 421.293.830 parámetros totales (≈0,42B) y un repositorio de 1,4 GB.
+El modelo parte de `convaiinnovations/laya` y se publica principalmente como un artefacto ONNX de 8 bits solo en pesos (`openjevx.w8.onnx`, 598 MB), acompanado de un checkpoint entrenable en safetensors de 421 millones de parametros para ajuste fino posterior. La longitud de entrada esta limitada a 512 tokens (`max_len` en `config.json`), que es la longitud con la que fue entrenado.
 
-Se distribuye con licencia Apache-2.0 y es compatible con la forma de petición `/v1/systemone` de TypeSafe Jev a través del servidor OpenJevX. El modelo se publicó con 0 descargas y 1 like en el momento de la consulta, por lo que todavía no cuenta con validación independiente de la comunidad.
+Su relevancia practica esta en el despliegue: esta pensado para correr en un contenedor junto a los servicios propios del usuario, con latencias de decenas a cientos de milisegundos en CPU (22 ms para peticiones cortas, 85 ms para tipicas, 540 ms para largas en un Apple M5 Pro) y sin enviar datos fuera de la maquina. La model card es inusualmente transparente sobre sus fallos, incluyendo tasas de error confiado en triaje de logs reales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional (ModernBERT-large) con cabeza de decisión tipada dinámica; no autorregresivo |
-| Parámetros totales | 421.293.830 (≈0,42B), según safetensors |
-| Parámetros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible en la model card; la arquitectura base ModernBERT-large admite hasta 8.192 tokens, dato no confirmado para este modelo |
-| Tipos de cuantización | No detallados. El repositorio incluye safetensors y ONNX, y existe el tag `base_model:quantized:convaiinnovations/laya`, que apunta a una variante cuantizada del modelo base |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Arquitectura | no disponible (modelo base `convaiinnovations/laya`; se distribuye como grafo ONNX) |
+| Parametros totales | 421.293.830 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (`max_len` en `config.json`) |
+| Tipos de cuantizacion | 8 bits solo en pesos (`w8`, 598 MB); activaciones en float |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`openjevx.w8.onnx`), safetensors (checkpoint entrenable), tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-OpenJevX parte de Laya, que combina el encoder `answerdotai/ModernBERT-large` con una cabeza de decisión tipada dinámica. La inferencia es de una sola pasada y no autorregresiva: en lugar de decodificar tokens, el modelo proyecta la representación de la entrada sobre las preguntas definidas en tiempo de ejecución y devuelve probabilidades calibradas para cada tipo (`choice`, `score`, `noul`). Esa naturaleza permite procesar un caso completo de cinco preguntas en 22,8 ms de p50 sobre una RTX 4090.
+La informacion disponible no detalla la arquitectura interna del transformer subyacente; el modelo se construye sobre `convaiinnovations/laya` y se exporta a ONNX Runtime. La innovacion operativa es la cuantizacion de 8 bits solo en pesos: las activaciones permanecen en float, de modo que la respuesta no depende de otras peticiones concurrentes ni del contenido del lote. El modelo se entrena sobre 791.889 decisiones (465.583 de ellas descritas como "r..." en la model card truncada), e incluye un `rl_agent_config.json` que sugiere componentes de aprendizaje por refuerzo en el pipeline de entrenamiento.
 
-En cuanto al entrenamiento, la model card indica que se utilizó únicamente el split de entrenamiento de 1.200 casos del conjunto `LocalLLaMA/typed-decisions`, y que la evaluación se realiza sobre el split de test intacto de 400 casos y 2.000 decisiones. Entre las etiquetas del repositorio figura `rlcd`, sin que la model card describa el procedimiento asociado. No se especifican el número total de tokens de entrenamiento, la composición completa del dataset, ni si se aplicaron técnicas de RLHF o DPO.
+El modelo resuelve tres tipos de pregunta sobre un estado: `noul` (probabilidad de verdadero), `choice` (seleccion de una clave entre criterios) y `score` (nivel esperado en una escala). La calibracion de temperaturas es propia del modelo y viaja en `config.json`. El servidor Go y el puerto en Python comparten el mismo diseno de prompt, marcadores, longitud de entrada y softmax, con diferencias de probabilidad de aproximadamente 0,005 atribuibles a versiones de ONNX Runtime.
 
 ## Capacidades
 
-- Decisión tipada con preguntas definidas en tiempo de ejecución: soporta los tipos `choice`, `score` y `noul` sin reentrenar el modelo cuando cambia el conjunto de preguntas.
-- Salida de probabilidades calibradas en una única pasada forward, apta para aplicar umbrales y agregar confianza.
-- Clasificación de texto como pipeline principal (`text-classification`).
-- Compatibilidad con la forma de petición `/v1/systemone` de TypeSafe Jev mediante el servidor OpenJevX.
-- Exportación a ONNX además de safetensors.
-- No realiza generación de texto libre, razonamiento multietapa ni código: no es un modelo autorregresivo.
-- No se documenta soporte de tool calling, function calling ni comportamiento de agente autónomo; su papel en un agente sería el de módulo de decisión.
-- Capacidades multilingües: no disponibles en la información publicada.
-- Modo "thinking", visión o audio: no disponibles.
+- Clasificacion binaria si/no sobre estados en JSON o texto (`noul`), devolviendo P(true).
+- Eleccion entre opciones con criterios descriptivos (`choice`), devolviendo la clave elegida.
+- Puntuacion ordinal en escala 0-N (`score`), devolviendo el nivel esperado.
+- Salida con `probabilities` y `confidence` por respuesta.
+- Despliegue como servidor HTTP (`POST /v1/systemone`) con dashboard en `/` y recetas ejecutables en `/recipes`.
+- Carga del modelo directamente desde S3 (`OPENJEVX_MODEL=s3://bucket/prefix/`).
+- Uso desde Python mediante un unico fichero `openjevx.py`.
+- No soporta generacion de texto libre, tool calling generativo ni razonamiento multi-paso; es un modelo de decision, no un LLM conversacional.
 
 ## Casos de uso
 
-- Enrutado de decisiones en pipelines de agentes: definir en runtime las opciones disponibles (`choice`) y obtener en un único forward pass las probabilidades de cada rama, lo que permite seleccionar herramienta o camino de ejecución con una latencia de decenas de milisegundos.
-- Evaluación automática de respuestas (LLM-as-judge ligero): usar preguntas de tipo `score` para puntuar las salidas de otro modelo, con un coste mucho menor que emplear un decoder generativo como juez.
-- Clasificación de intención y triaje de tickets: las categorías se declaran en el momento de la inferencia, de modo que un cambio en el catálogo de intenciones no obliga a reentrenar ni a redeployar un modelo distinto.
-- Guardarraíles y detección de "no aplicable": el tipo `noul` obtiene 0,860 de exactitud en el benchmark del autor, lo que lo hace utilizable para decidir si una petición queda fuera de alcance antes de invocar un LLM mayor.
-- Filtrado y ranking en pipelines RAG: puntuar pares pregunta-pasaje con el tipo `score` para descartar fragmentos irrelevantes antes de la generación.
-- Etiquetado a escala y generación de datos débiles: al ser un encoder de 0,42B exportable a ONNX, permite procesar grandes volúmenes en GPU o CPU para producir etiquetas o supervisión aproximada.
-- Sistemas de decisión en tiempo real o en el borde: el tamaño del modelo y su latencia permiten ejecutarlo embebido junto a la aplicación, sin depender de una API externa.
+- Triaje de tickets de soporte: clasificar un ticket como facturacion o ingenieria y asignar severidad (baja, media, alta) mediante preguntas `choice` y `score`, con umbrales de confianza configurables.
+- Validacion de reglas de negocio: comprobar si un estado cumple una condicion (por ejemplo, si un usuario es adulto) con `noul`; la model card reporta 100% de acierto en el conjunto de reglas basicas.
+- Moderacion y filtros de contenido: decidir si un texto o estado cumple una politica antes de pasarlo a un modelo mayor, reduciendo coste y latencia.
+- Enrutamiento de peticiones: elegir el servicio o cola adecuada segun el estado de la peticion, con latencias de 22-85 ms en CPU.
+- Deteccion de defectos en codigo: clasificar fragmentos como defectuosos o no; la model card advierte de 64% de acierto y 4,3% de error confiado en deteccion de defectos, por lo que debe usarse como senal auxiliar.
+- Analisis de logs de aplicacion: clasificar lineas de log de aplicacion, base de datos y frontend con 95,3% de acierto en distribucion, integrable en pipelines de observabilidad.
+- Busqueda y relevancia: puntuar la relevancia de un documento para una consulta (94% de acierto en el conjunto de busqueda de codigo reportado).
+- Despliegue en el borde: ejecutar en un portatil o contenedor sin GPU, con datos que no salen de la maquina, para decisiones de privacidad sensible.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Resultado |
-|---|---|---|
-| Typed-decisions (split de test de 400 casos y 2.000 decisiones) | Exactitud global | 0,774 |
-| Typed-decisions | Choice | 0,745 |
-| Typed-decisions | Score | 0,731 |
-| Typed-decisions | Noul | 0,860 |
-| Latencia de inferencia (NVIDIA GeForce RTX 4090, CUDA) | p50 por caso de cinco preguntas | 22,8 ms |
+Resultados publicados en la model card (servidor Go, CPU, umbrales por defecto de jevx; "acierto y confiado" = acierto y supera umbrales: si >= 0,8, no <= 0,2, choice/score >= 0,6):
 
-Los resultados proceden de la model card del autor y se obtuvieron sobre el split de test sin tocar de `LocalLLaMA/typed-decisions`. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni mediciones independientes que repliquen estas cifras.
+| Conjunto | Tipo | n | Precision | Acierto y confiado | Confiado y erroneo |
+|---|---|---|---|---|---|
+| Everyday basics | interno | 463 | 99,1% | 98,7% | 0,9% |
+| Rule-checking basics | interno | 300 | 100% | 100% | 0,0% |
+| Held-out rule-checking | interno | 11.949 | 98,9% | 98,8% | 1,0% |
+| Held-out software-work roles | interno | 9.159 | 98,5% | 97,8% | 1,0% |
+| Logs gate | interno | 900 | 92,0% | 91,9% | 7,8% |
+| Dan Luu public postmortems | externo, etiquetas reales | 102 | 68,6% | 62,7% | 20,6% |
+| bigvul (CVE fixes) | externo, held out | 201 | 45,8% | 0,0% | 0,0% |
+| Defect detection | externo, held out | 300 | 64,0% | 20,3% | 4,3% |
+| Code search | externo, held out | 300 | 94,0% | 90,0% | 4,0% |
+| ms_marco relevance | externo, held out | 300 | 72,3% | 32,0% | 6,7% |
+| HDFS operator logs | externo, held out | 118 | 68,6% | 18,6% | 0,0% |
+| BGL operator logs | externo, held out | 214 | 64,5% | 64,5% | 35,0% |
+| Application/database/frontend logs | en distribucion | 1.224 | 95,3% | 95,3% | 4,5% |
+
+Latencia (servidor v0.5.1, ONNX Runtime 1.29, solo CPU, Apple M5 Pro, p50 extremo a extremo): 22 ms para peticion corta (36 tokens), 85 ms para tipica (164 tokens), 540 ms para larga (912 tokens). Arranque en frio de aproximadamente 1 s por proceso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, calculada a partir de los 421.293.830 parámetros: ≈1,7 GB en FP32, ≈0,84 GB en FP16/BF16, ≈0,42 GB en INT8 y ≈0,21 GB en INT4, más el consumo del runtime.
-- GPU recomendadas: NVIDIA GeForce RTX 4090 (configuración del benchmark oficial). Cualquier GPU con 2 GB o más de VRAM es suficiente para FP16.
-- Cabe en GPU de consumo: sí, en prácticamente toda la gama actual (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en GPU integradas para lotes pequeños. También es viable en CPU para volúmenes moderados.
-- Tamaño del repositorio: 1,4 GB, superior al peso teórico del modelo, lo que sugiere la inclusión de varios formatos o precisiones (safetensors y ONNX).
-- Opciones de despliegue: librería `laya`, transformers con soporte de ModernBERT, ONNX Runtime (etiqueta `onnx` del repositorio) y el servidor OpenJevX para la API `/v1/systemone`. vLLM y llama.cpp no son aplicables al no tratarse de un modelo autorregresivo; no se confirma soporte en TGI.
-- Latencia: 22,8 ms de p50 por caso de cinco preguntas en RTX 4090 (dato del autor). No se publican percentiles p95/p99 ni cifras de throughput.
+- VRAM: no requiere GPU; el modelo ONNX de 8 bits ocupa 598 MB y corre en CPU.
+- GPU recomendadas: no aplica; el diseno es CPU-first.
+- Cabe en cualquier portatil moderno (Apple Silicon, x86 con AVX2) sin GPU dedicada.
+- Opciones de despliegue: contenedor Docker con `docker compose up -d --build` (servidor en `http://127.0.0.1:21118`), binarios nativos para macOS (Apple Silicon), Linux y Windows, o Python con `onnxruntime` y `tokenizers`.
+- Latencia: 22-540 ms segun longitud de entrada; throughput no publicado.
+- Requiere ONNX Runtime 1.29 o superior para mantener los pesos en 8 bits (`MatMulNBits`) y alcanzar las latencias indicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| muthuishere/openjevx | 421.293.830 | No disponible | Decisión tipada no autorregresiva (`choice`, `score`, `noul`) | Apache-2.0 | Hugging Face |
-| convaiinnovations/laya | No disponible | No disponible | Decisión tipada (modelo base del que deriva) | Apache-2.0 | Hugging Face |
-| answerdotai/ModernBERT-large | No disponible | No disponible | Encoder bidireccional de propósito general (backbone) | Apache-2.0 | Hugging Face |
-| Un LLM decoder como juez/clasificador (p. ej. modelos de 7-8B) | No disponible | No disponible | Clasificación y decisión mediante generación | Varía según modelo | Amplia |
+No se dispone de comparaciones directas publicadas con otros modelos de decision en la informacion proporcionada. Como referencia cualitativa, se trata de un clasificador de decisiones de 421 M parametros frente a alternativas genericas:
 
-La comparación cuantitativa con alternativas no es posible con la información disponible: el autor solo publica resultados sobre `LocalLLaMA/typed-decisions` y no se han divulgado cifras equivalentes para Laya, ModernBERT-large ni para aproximaciones basadas en LLM decoder. La ventaja estructural frente a estas últimas es de latencia y coste (una sola pasada, 0,42B de parámetros), no necesariamente de exactitud.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenJevX v0.5.2 | 421 M | 512 tokens | Clasificacion de decisiones (si/no, choice, score) | Apache 2.0 | Hugging Face, GitHub, Docker |
+| LLM generativo pequeno (p. ej. clase 1-3 B) | 1-3 B | variable | Generacion de texto y razonamiento | variable | variable |
+| Clasificadores BERT clasicos | 100-400 M | 512 tokens | Clasificacion supervisada de una etiqueta | variable | variable |
+
+La comparacion cuantitativa con alternativas concretas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto: cualquier caso de uso que requiera respuestas en lenguaje natural necesita un componente adicional.
-- Exactitud global de 0,774 en el benchmark del autor implica un margen de error cercano al 23% de las decisiones; no debe ser la única fuente en flujos críticos.
-- La calibración de las probabilidades la declara el autor, pero no se ha verificado de forma independiente ni se documenta su comportamiento fuera de la distribución de `LocalLLaMA/typed-decisions`.
-- Idiomas soportados no especificados. El nombre del dataset de entrenamiento y el backbone sugieren un sesgo hacia el inglés, extremo no confirmado en la model card.
-- Semántica exacta del tipo `noul` no detallada en la documentación publicada.
-- El rendimiento depende de cómo se formulen las preguntas en runtime; no se documentan límites sobre el número de preguntas por caso ni sobre su longitud.
-- Solo se publica latencia p50; no hay datos de p95/p99 ni de throughput sostenido en producción.
-- Adopción prácticamente nula en el momento de la consulta (0 descargas, 1 like) y benchmarks autodeclarados por el autor, sin replicación externa.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero al ser un derivado de Laya (ConvAI Innovations) y ModernBERT (Answer.AI y LightOn), debe conservarse la atribución correspondiente.
-- No se documentan evaluaciones de sesgo, toxicidad ni alineación.
+- No es un razonador general: en conjuntos de codigo y recuperacion suele mostrarse inseguro, por lo que rara vez engana pero tambien rara vez ayuda.
+- Error confiado del 7,8% en triaje de logs y del 20,6% en postmortems publicos reales (102 preguntas).
+- En alertas de operador de supercomputador BGL (214 etiquetas reales) el error confiado alcanza el 35,0%; a menudo responde "no" a lineas `RAS KERNEL FATAL`. Para ese tipo de logs el autor recomienda la revision `v0.5.0` (21,0%).
+- Precision del 45,8% en bigvul (correcciones CVE) y del 64,0% en deteccion de defectos: no apto como unico criterio en produccion.
+- Ventana de entrada limitada a 512 tokens; entradas mas largas se truncan.
+- Idiomas soportados no documentados.
+- El checkpoint entrenable en safetensors y los ficheros `encoder/`, `tokenizer/` y `rl_agent_config.json` son para ajuste fino, no para inferencia directa.
+- La model card esta parcialmente truncada en la seccion de datos de entrenamiento ("465.583 r...").
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base `convaiinnovations/laya` antes de uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/muthuishere/openjevx
-- Modelo base, Laya: https://huggingface.co/convaiinnovations/laya
-- Backbone, ModernBERT-large: https://huggingface.co/answerdotai/ModernBERT-large
-- Dataset de evaluación y entrenamiento, typed-decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
-- Listado de modelos cuantizados de convaiinnovations/laya: https://huggingface.co/models?other=base_model%3Aquantized%3Aconvaiinnovations%2Flaya
+- Hugging Face: https://huggingface.co/muthuishere/openjevx
+- Sitio del proyecto: https://muthuishere.github.io/openjevx/
+- Repositorio GitHub (servidor, releases, Docker, recetas): https://github.com/muthuishere/openjevx
+- CLI jevx: https://github.com/muthuishere/jevx
+- Releases del servidor v0.5.2: https://github.com/muthuishere/openjevx/releases/latest
+- Modelo base: https://huggingface.co/convaiinnovations/laya

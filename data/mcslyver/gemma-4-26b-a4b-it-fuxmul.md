@@ -2,107 +2,118 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B-IT FuxMul es una distribución cuantizada y reempaquetada del modelo Mixture-of-Experts Gemma-4-26B-A4B-IT de Google, publicada por el usuario McSlyver. El objetivo no es ofrecer un modelo nuevo, sino un formato de pesos alternativo (extensión `.astca`) junto con un motor de inferencia propio llamado FuxMul, diseñado para ejecutar el modelo de 26 000 millones de parámetros de forma totalmente offline en hardware de consumo: Apple Silicon (Metal), teléfonos y tabletas Android con GPU Qualcomm Adreno o ARM Mali, y CPU ARM64 con NEON. El paquete completo ocupa 7,53 GiB para los pesos más 434 MiB del borrador especulativo MTP de 4 capas, es decir, unos 8,0 GiB en total, sin dependencias de PyTorch ni de llama.cpp.
+FuxSmall-Gemma-4-26B-A4B-IT (7.53 GiB) es una cuantización agresiva del modelo MoE `google/gemma-4-26B-A4B-it`, publicada por el usuario McSlyver bajo el formato propietario FuxMul. El objetivo es claro: comprimir un modelo de 26.000 millones de parámetros totales (con 4.000 millones activos por token) hasta un paquete de 7,53 GiB, lo que supone una reducción de aproximadamente 6,25 veces frente a los pesos originales en BF16. Esto permite ejecutar el modelo de forma totalmente offline en hardware de consumo, incluyendo Mac con Apple Silicon, PC con Windows y dispositivos Android.
 
-La propuesta técnica se apoya en una representación por planos de bits (bitplanes) con ortogonalización FWHT-64 y acumulación LUT4 sin multiplicadores, lo que permite ejecutar las capas lineales cuantizadas en GPUs móviles y en Apple Silicon con instrucciones nativas (FMA FP16 en Metal). El autor reporta 64,98 tok/s de media (82,65 tok/s de pico) en un MacBook Pro M1 Pro, y entre 4,65 y 9,45 tok/s en dispositivos Android de 2021 en adelante. Es relevante ahora porque demuestra que un MoE de 26B puede correr íntegramente en un móvil de 12-16 GB de RAM, algo poco habitual en el ecosistema open source.
+La cuantización emplea un esquema de 2,5 bits por peso con representación en planos de bits (bitplane) y tablas LUT4, junto con un motor propio que no depende de PyTorch ni de llama.cpp. El paquete incluye decodificación especulativa acelerada por GPU (150,5 MiB), una ventana de contexto de 128K tokens con una caché KV de solo 1,47 GiB, y aplicaciones de chat tanto de escritorio (Web UI) como para Android (APK de 253 KiB).
 
-Es importante señalar que este repositorio no es un modelo entrenado por McSlyver, sino una conversión del modelo base de Google, y que la licencia es mixta: pesos bajo Apache 2.0 y motor bajo AGPL-3.0 o licencia comercial. La información disponible sobre el modelo base en sí (datos de entrenamiento, benchmarks académicos) es limitada en la model card, que se centra en el formato y el motor.
+Es relevante porque demuestra que un MoE de 26B puede desplegarse en un teléfono o en un portátil de 16 GB de RAM manteniendo un rendimiento razonable en tareas de razonamiento matemático, código y comprensión lectora. Los benchmarks declarados por el autor (GSM8K 91,51%, HumanEval 83,54%, ARC-Challenge 92,24%) son notablemente altos para una cuantización de 2,5 bits, aunque no han sido verificados de forma independiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), 30 capas, 128 expertos por capa; atención con Sliding-Window Attention (SWA) de 1.024 tokens; Multi-Token Prediction (MTP) de 4 capas como borrador especulativo |
-| Parámetros totales | 26 000 millones (26B) |
-| Parámetros activos | 4B (A4B, según nomenclatura del modelo base) |
-| Longitud de contexto | No disponible de forma explícita; se menciona SWA de 1.024 tokens y pruebas con prompts de ~1,8K tokens |
-| Tipos de cuantización | Bitplanes propietarios: 2 planos Syzygy-4x4 en la "Spine" (atención y FFN compartida) y 1 plano Syzygy-4 en los 3.840 expertos MoE; escalas por bloque en FP32/FP16; empaquetado `.astca` de 7,53 GiB |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Mixta: pesos, tokenizer, benchmarks e imágenes bajo Apache 2.0; motor, kernels, app Android y binarios bajo AGPL-3.0-or-later o licencia comercial (`LicenseRef-FuxMul-Commercial`) |
-| Formato de pesos | `.astca` (bitplanes empaquetados) + `mtp_gemma4_26b_flat.bin` (borrador MTP); tokenizer en `gemma4_tokenizer.json` |
+| Arquitectura | Mezcla de expertos (MoE) transformer, derivada de google/gemma-4-26B-A4B-it |
+| Parametros totales | 26B (modelo base) |
+| Parametros activos | 4B (modelo base, MoE) |
+| Longitud de contexto | 128K tokens (caché KV de 1,47 GiB) |
+| Tipos de cuantizacion | 2,5 bits por peso, planos de bits (bitplane) + LUT4; paquete de 7,53 GiB (6,25x vs BF16) |
+| Idiomas soportados | Inglés (declarado en la model card) |
+| Licencia | Pesos Apache 2.0; motor AGPL 3.0 (licencia compuesta "apache-2.0-weights-agpl-3.0-engine") |
+| Formato de pesos | `.astca` (formato propietario FuxMul) |
+| Tamano del repositorio | 16,8 GB |
+| Motor de inferencia | FuxMul (propio, sin PyTorch ni llama.cpp) |
+| Plataformas | macOS (Apple Silicon/Metal), Windows (AMD, AVX-512, AVX2), Android (Adreno, Mali, OpenCL) |
+| Decodificacion especulativa | Sí, MTP (multi-token prediction), 150,5 MiB en GPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer Mixture-of-Experts de Google con 26B parámetros totales y 4B activos, organizado en 30 capas con 128 expertos cada una (3.840 expertos en total). Incorpora Sliding-Window Attention con ventana de 1.024 tokens y un cabezal de Multi-Token Prediction (MTP) de 4 capas que actúa como borrador especulativo para decodificación especulativa con profundidad γ=3 y lote de verificación M=4. Esta información procede de la model card del reempaquetado; no se detallan en ella los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO), por lo que esos datos deben consultarse en la model card oficial de `google/gemma-4-26B-A4B-it`.
+El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) desarrollado por Google, con 26.000 millones de parámetros totales de los que aproximadamente 4.000 millones se activan por token. La cuantización FuxMul no modifica la arquitectura ni los pesos de forma sustancial: recompila los pesos BF16 oficiales de Google en un formato de 2,5 bits basado en planos de bits y tablas de búsqueda LUT4, diseñado para maximizar el ancho de banda de memoria en hardware de consumo.
 
-La innovación del reempaquetado FuxMul es el formato de pesos y el motor de inferencia. Cada capa lineal cuantizada usa ortogonalización FWHT-64 (Fast Walsh-Hadamard Transform, bloque de 64) con representación por planos de bits: 2 planos Syzygy-4x4 en la Spine y 1 plano Syzygy-4 en los expertos MoE. En Android (Adreno y Mali-G78) y en CPU ARM64 NEON, las capas lineales cuantizadas se ejecutan mediante acumulación LUT4 de 4 bits sin multiplicadores, mientras que las proyecciones del router, el cabezal LM de etapa 2, el borrador MTP y las escalas por bloque usan FMA estándar en FP32/FP16. En Apple Silicon Metal, los mismos bitplanes se desempaquetan en instrucciones nativas FP16 `fma()` para maximizar el rendimiento del ALU de la GPU. El paquete incluye un tokenizer BPE en C puro con paridad exacta de 25/25 tokens, un optimizador atómico de tiles de 64 en la app, streaming SSE de tokens y modo Thinking opcional.
+No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la información proporcionada. La innovación técnica destacable de esta ficha es el propio esquema de cuantización FuxMul: un motor independiente que soporta decodificación especulativa con MTP, contexto largo de 128K con caché KV comprimida, y ejecución nativa en Metal, OpenCL y CPUs x86 con extensiones AVX-512/AVX2. El paquete es compatible a nivel de pesos con versiones anteriores del motor (actualizaciones de "bandwidth engine" sin re-descargar los pesos).
 
 ## Capacidades
 
-- Generación de texto en inglés con decodificación greedy y decodificación especulativa MTP (γ=3).
-- Razonamiento multi-paso: la suite de regresión incluye 4 problemas de matemáticas multi-paso y 4 de razonamiento lógico/causal con verificación de polaridad.
-- Generación de código: 4 problemas de test unitario en Python con builtins restringidos y timeout en la suite de regresión.
-- Salida estructurada: 4 pruebas de esquema JSON estricto.
-- Contexto largo: 4 prompts tipo "needle" de ~1,8K tokens que cruzan el límite de la ventana SWA de 1.024 tokens.
-- Modo Thinking opcional en la app Android.
-- Streaming de tokens en vivo (SSE) y copia de Markdown/código en la app.
-- Ejecución 100 % offline, sin peticiones de red externas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Visión y audio: no disponibles.
+- Generación de texto conversacional en inglés.
+- Razonamiento matemático de varios pasos (GSM8K 91,51% en modo no-think).
+- Generación de código (HumanEval pass@1 83,54%).
+- Comprensión lectora y respuesta a preguntas de opción múltiple (ARC-Challenge 92,24%, MMLU 73,51%).
+- Razonamiento de sentido común (HellaSwag 80,0%).
+- Soporte de contexto largo de hasta 128K tokens.
+- Modo "no-think" explícito en los benchmarks (el modelo base Gemma 4 dispone de capacidades de razonamiento extendido, aunque esta ficha no detalla su comportamiento).
+- Ejecución 100% offline en Mac, Windows y Android.
+- Decodificación especulativa acelerada por GPU (MTP).
+- Interfaz de chat de escritorio (Web UI) y aplicación Android incluida.
+- No se documenta soporte de tool calling, function calling, visión, audio ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistente de código offline en móvil: la app FuxMulChat permite pegar y ejecutar problemas de Python con copia de código y streaming, útil para desarrolladores que trabajan sin conectividad y necesitan un asistente local en una tableta Android de 12 GB.
-- Chat privado en dispositivo: al no realizar peticiones de red, el modelo es adecuado para conversaciones con datos sensibles en entornos sin conexión, como dispositivos corporativos o de campo.
-- Prototipado en Apple Silicon: con 64,98 tok/s de media en un M1 Pro, sirve para iterar sobre prompts y evaluar respuestas de un MoE de 26B sin depender de servicios en la nube.
-- Validación de salidas estructuradas: las pruebas de esquema JSON estricto permiten usar el modelo para generar respuestas con formato fijo en pipelines locales, siempre que se valide la salida con un parser.
-- Razonamiento matemático y lógico de complejidad media: los casos de matemáticas multi-paso y razonamiento causal de la suite de regresión son representativos de tareas de análisis acotado que pueden ejecutarse en local.
-- Investigación sobre cuantización e inferencia en el borde: el repositorio incluye scripts de compilación reproducibles, binarios nativos y JSON de benchmarks, lo que lo convierte en una base para estudiar bitplanes, LUT4 y decodificación especulativa en GPUs móviles.
-- Educación y demos: la app APK de 201 KB y los binarios precompilados facilitan demostraciones de un modelo de 26B corriendo en hardware de consumo sin infraestructura de servidor.
+- Asistente de chat offline en el móvil: la APK de 253 KiB y el paquete de 7,53 GiB permiten ejecutar un modelo de 26B en Android con 20,5-23,3 tok/s, útil para asistentes personales sin conexión ni servicios en la nube.
+- Razonamiento matemático en dispositivos sin GPU dedicada: con GSM8K por encima del 91% en modo no-think, el modelo puede resolver problemas aritméticos y de varios pasos en un Mac M1 Pro o un portátil Windows con gráficos integrados.
+- Generación y revisión de código en local: HumanEval pass@1 de 83,54% permite usar el modelo como asistente de programación en entornos sin acceso a internet o con requisitos de privacidad estrictos.
+- Análisis de documentos largos: la ventana de 128K tokens con caché KV de 1,47 GiB permite resumir o consultar contratos, informes o bases de código extensas en un solo paso.
+- Prototipado rápido en investigación: investigadores que necesitan evaluar el comportamiento de Gemma 4 MoE en hardware modesto pueden desplegarlo sin infraestructura de servidores.
+- Educación y demos interactivas: la Web UI de escritorio y la app Android facilitan demostraciones en aulas o talleres sin depender de conectividad.
+- Evaluación de técnicas de cuantización extrema: el paquete sirve como referencia para estudiar el impacto de 2,5 bits en tareas de razonamiento y código frente a los pesos BF16 originales.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks académicos (MMLU, GSM8K, HumanEval, WikiText-2 PPL); el propio autor indica que la suite de 20 prompts es una comprobación de regresión ejecutable y no un sustituto de benchmarks académicos. Los datos disponibles son de velocidad de decodificación y latencia de prefill:
+Datos declarados por el autor (no verificados de forma independiente):
 
-| Dispositivo y backend | Cobertura | Decodificación media / pico (tok/s) | Needle 1,8K (prefill) |
+| Benchmark | Metrica | Resultado | Configuracion |
 |---|---|---|---|
-| MacBook Pro M1 Pro (32 GB, Metal v3 + MTP γ=3) | 20/20 | 64,98 / 82,65 | 56,71 tok/s (15,9 s) |
-| Galaxy Tab S9 (12 GB, Adreno 740 OpenCL + MTP γ=3) | 20/20 | 7,21 / 9,45 | 3,95 tok/s (152,6 s) |
-| Galaxy S21 Ultra (16 GB, Mali-G78 OpenCL + MTP γ=3) | Smoke 4/4 + needle | 4,65–5,25 / 5,54 | 2,15 tok/s (380,3 s) |
+| GSM8K (main, test) | Exact Match (%) | 91,51 | 0-shot, greedy, no-think (Mac M1 Pro Metal, 1207/1319) |
+| ARC-Challenge (test) | Accuracy (%) | 92,24 | 0-shot, greedy, no-think (Mac M1 Pro Metal, 1081/1172) |
+| HumanEval (test) | pass@1 (%) | 83,54 | 0-shot, greedy, no-think, max_tokens=512 (Mac M1 Pro Metal, 137/164) |
+| MMLU (57 asignaturas, 20/asignatura) | Accuracy (%) | 73,51 | 5-shot, greedy, no-think (Radeon 890M OpenCL, 838/1140) |
+| HellaSwag (primeros 1.000 de validacion) | Accuracy (%) | 80,0 | 0-shot, greedy, no-think (Radeon 890M OpenCL, 800/1000) |
 
-En M1 Pro, el autor reporta `mtp_64tok_exact_b1: true` en `py_exec_01` con 41,73 tok/s a B=1 frente a 74,80 tok/s con γ=3, y una media de 63,33 tok/s en los 20 prompts.
+Rendimiento de inferencia declarado:
+
+| Plataforma | Throughput pico |
+|---|---|
+| Mac M1 Pro (Metal) | 129,3 tok/s |
+| Windows Radeon 890M (OpenCL) | 85,6 tok/s |
+| Android v5.1 | 20,5-23,3 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el paquete de pesos ocupa 7,53 GiB más 434 MiB del borrador MTP, unos 8,0 GiB en total; se ejecuta en dispositivos con 12-16 GB de RAM unificada (Apple Silicon, Android de gama alta).
-- Apple Silicon: verificado en MacBook Pro M1 Pro de 32 GB con Metal v3; el binario `libfuxmul_metal.dylib` se distribuye precompilado.
-- Android: verificado en Samsung Galaxy Tab S9 (12 GB, Adreno 740, Android 16) y Galaxy S21 Ultra (16 GB, Mali-G78, Android 15) con 2,1 GiB de RAM libre; se requieren Adreno 740+ o Mali-G78+.
-- CPU ARM64: binario `libfuxmul_neon.dylib` con kernels NEON.
-- GPU de escritorio (A100, H100, RTX 4090): no disponible; el motor distribuido no incluye backends CUDA.
-- Despliegue: motores propios FuxMul (`fuxmul_mac.py`, `fuxmul_adreno_v3`, `fuxmul_repack_t64`, APK `FuxMulChat.apk`); no compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; el prefill de 1,8K tokens tarda 15,9 s en M1 Pro y 152,6 s en Adreno 740.
+- VRAM/RAM estimada: el paquete de pesos ocupa 7,53 GiB; la caché KV para 128K tokens requiere 1,47 GiB adicionales. En la práctica se recomienda un mínimo de 10-12 GB de memoria unificada o RAM del sistema.
+- GPU recomendadas: Apple Silicon (M1 Pro o superior con Metal), GPUs integradas AMD Radeon 890M y similares con OpenCL, GPUs Android con Adreno o Mali.
+- Cabe en GPU de consumo: sí, en Mac de 16 GB, portátiles Windows con gráficos integrados y teléfonos Android de gama alta. No requiere GPU dedicada de datacenter.
+- Opciones de despliegue: motor propio FuxMul (obligatorio), con Web UI de escritorio y APK de Android incluidas. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que usa formato `.astca` propietario.
+- Latencia y throughput: 129,3 tok/s en M1 Pro, 85,6 tok/s en Radeon 890M, 20,5-23,3 tok/s en Android. La decodificación especulativa con MTP (150,5 MiB) contribuye a estas cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Gemma-4-26B-A4B-IT FuxMul (este) | 26B | 4B | SWA 1.024 tokens (contexto total no disponible) | Mixta: Apache 2.0 pesos / AGPL-3.0 motor | Hugging Face, binarios precompilados, APK Android |
-| google/gemma-4-26B-A4B-it (base) | 26B | 4B | No disponible | Licencia de Google (no disponible en detalle) | Hugging Face |
-| google/gemma-4-26B-A4B-it-qat-q4_0-unquantized-assistant | 26B | 4B | No disponible | No disponible | Hugging Face |
+| FuxSmall-Gemma-4-26B-A4B-IT (esta ficha) | 26B totales / 4B activos | 128K | 2,5 bits (7,53 GiB) | Apache 2.0 pesos / AGPL 3.0 motor | FuxMul (macOS, Windows, Android) |
+| google/gemma-4-26B-A4B-it (BF16) | 26B totales / 4B activos | 128K | BF16 (~47 GiB) | Gemma (terminos de Google) | PyTorch, vLLM, TGI |
+| Cuantizaciones GGUF de Gemma 4 26B-A4B (Q4_K_M) | 26B totales / 4B activos | 128K | 4 bits (~15-16 GiB) | Gemma (terminos de Google) | llama.cpp, Ollama |
+| Modelos densos de ~7-8B cuantizados a 4 bits | 7-8B | 8K-128K segun modelo | 4 bits (~4-5 GiB) | Variada | llama.cpp, Ollama, vLLM |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada, por lo que la comparación se limita a formato, licencia y disponibilidad.
+La ventaja principal de esta ficha frente a las alternativas es el tamano (7,53 GiB frente a ~15-16 GiB de un GGUF Q4_K_M) y la portabilidad a Android, a costa de un formato propietario y de la ausencia de verificación independiente de los benchmarks. No se dispone de datos de rendimiento comparables del modelo base BF16 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`en`); no se declaran capacidades multilingües.
-- La model card no documenta sesgos del modelo base; deben consultarse en la documentación oficial de Google.
-- Riesgo de alucinación inherente a un modelo generativo; la suite de 20 prompts no mide fidelidad factual ni PPL.
-- La licencia es mixta y restrictiva para uso comercial: los pesos son Apache 2.0, pero el motor, kernels, app Android y binarios son AGPL-3.0-or-later o requieren licencia comercial (`LicenseRef-FuxMul-Commercial`). Cualquier producto que integre el motor FuxMul debe revisar `LICENSING.md`.
-- El formato `.astca` y los binarios son específicos del motor FuxMul; no hay compatibilidad con el ecosistema estándar (vLLM, llama.cpp, GGUF, safetensors).
-- El rendimiento en Android es bajo (2-9 tok/s) y el prefill de prompts largos es lento (hasta 380 s en Mali-G78); no es adecuado para cargas interactivas exigentes en móvil.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; es un artefacto reciente y poco validado por la comunidad.
-- No se han publicado benchmarks académicos ni comparativas con el modelo base; el rendimiento real frente a la versión oficial de Google no está cuantificado.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; la propia fuente se denomina "Trust Me Bro", lo que invita a tratarlos con cautela.
+- El modelo solo declara soporte de inglés; no se documenta comportamiento multilingüe.
+- El formato `.astca` y el motor FuxMul son propietarios: no hay interoperabilidad con el ecosistema estándar (llama.cpp, vLLM, TGI, Ollama), lo que dificulta la integración en producción.
+- La licencia es compuesta: pesos Apache 2.0 pero motor AGPL 3.0, lo que puede imponer obligaciones de copyleft al distribuir software que incorpore el motor.
+- No se documentan capacidades de tool calling, function calling, visión, audio ni agentes multi-paso; no debe asumirse su disponibilidad.
+- Una cuantización de 2,5 bits implica pérdida de precisión frente a BF16; los resultados en tareas fuera de los benchmarks declarados pueden degradarse de forma no caracterizada.
+- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
+- El modelo base Gemma 4 está sujeto a los términos de licencia de Google; el uso comercial debe verificarse contra dichos términos además de la licencia declarada en esta ficha.
+- No hay información sobre sesgos conocidos ni sobre evaluación de seguridad del modelo cuantizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/McSlyver/gemma-4-26B-A4B-it-FuxMul
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Modelo base QAT: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized-assistant
-- Licencia de pesos: https://huggingface.co/McSlyver/gemma-4-26B-A4B-it-FuxMul/blob/main/LICENSE
-- Aviso de licencia: https://huggingface.co/McSlyver/gemma-4-26B-A4B-it-FuxMul/blob/main/NOTICE
-- Licencia mixta: https://huggingface.co/McSlyver/gemma-4-26B-A4B-it-FuxMul/blob/main/LICENSING.md
-- Licencia del motor: https://huggingface.co/McSlyver/gemma-4-26B-A4B-it-FuxMul/blob/main/engine/LICENSE
-- Licencia comercial del motor: https://huggingface.co/McSlyver/gemma-4-26B-A4B-it-FuxMul/blob/main/engine/COMMERCIAL-LICENSE.md
-- App Android: https://huggingface.co/McSlyver/gemma-4-26B-A4B-it-FuxMul/blob/main/engine/android_app/FuxMulChat.apk
+- Version 6.40 GiB (A-v4.1): https://huggingface.co/McSlyver/FuxSmall-gemma-4-26B-A4B-it-6.40GiB
+- Informe GSM8K: https://huggingface.co/McSlyver/FuxSmall-gemma-4-26B-A4B-it-7.53GiB/blob/main/benchmarks/public_gsm8k_a_v3_report.json
+- Informe ARC-Challenge: https://huggingface.co/McSlyver/FuxSmall-gemma-4-26B-A4B-it-7.53GiB/blob/main/benchmarks/public_arc_challenge_1172_a_v3_report.json
+- Informe HumanEval: https://huggingface.co/McSlyver/FuxSmall-gemma-4-26B-A4B-it-7.53GiB/blob/main/benchmarks/public_humaneval_164_a_v3_report.json
+- Informe MMLU y HellaSwag: https://huggingface.co/McSlyver/FuxSmall-gemma-4-26B-A4B-it-7.53GiB/blob/main/benchmarks/gemma4_26b_astca_mmlu_hellaswag_report.json
+- Licencia compuesta: https://huggingface.co/McSlyver/FuxSmall-gemma-4-26B-A4B-it-7.53GiB/blob/main/LICENSING.md
+- APK Android: https://huggingface.co/McSlyver/FuxSmall-gemma-4-26B-A4B-it-7.53GiB/resolve/main/engine/android_app/FuxMulChat.apk

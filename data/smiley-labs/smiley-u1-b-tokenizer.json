@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "smiley-labs/Smiley-U1-B-Tokenizer",
+  "slug": "smiley-labs-smiley-u1-b-tokenizer",
+  "author": "smiley-labs",
+  "url": "https://huggingface.co/smiley-labs/Smiley-U1-B-Tokenizer",
+  "created_at": "2026-12-07T18:46:18.000Z",
+  "updated_at": "2026-12-07T19:03:35.000Z",
+  "license": "smiley-license",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:other",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 18375798,
+  "storage_human": "18 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "☺️ Visage Souriant Emoji: Signification & Utilisation",
+      "url": "https://emojiterra.com/fr/smiley-emoji/",
+      "snippet": "L'émoji visage souriant ☺️ représente un visage aux yeux fermés, un large sourire satisfait, des joues rosées, et symbolise un …Read more"
+    },
+    {
+      "title": "Smiley Symbols (Copy and Paste) 〠 ヅ ☺ ㋡ — Smiley Faces, …",
+      "url": "https://www.i2symbol.com/symbols/smileys",
+      "snippet": "Copy and paste smiley symbols, emoticons, and smiley face emojis for messaging, profiles, and text. Find classic Unicode smileys …Read more"
+    },
+    {
+      "title": "Emojis Smileys et émotions à copier-coller (172) - Emoji France",
+      "url": "https://emojifrance.fr/emojis/smileys-emotions/",
+      "snippet": "Tous les emojis smileys et émotions à copier-coller en un clic : 😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 🫫… Signification, noms en français et codes de chaque emoji."
+    }
+  ]
+}

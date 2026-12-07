@@ -2,105 +2,108 @@
 
 ## Resumen
 
-RF-DETR Base INT8 ONNX es una versión cuantizada a INT8 del detector de objetos RF-DETR Base de Roboflow, publicada por CoreEpoch mediante su herramienta propietaria de cuantización Kenosis. El modelo original (Robinson et al., ICLR 2026, arXiv:2511.09554) es un detector transformer en tiempo real cuya arquitectura fue descubierta mediante búsqueda de arquitectura neuronal (NAS); esta variante conserva la licencia Apache-2.0 del modelo base y se distribuye como un único fichero ONNX de 36,3 MB.
+RF-DETR Base Kenosis es una versión cuantizada a INT8 del detector de objetos RF-DETR Base de Roboflow, publicada por CoreEpoch bajo el nombre `rfdetr-base-int8-onnx`. Se distribuye como un único fichero ONNX estándar de 36,3 MB que mantiene 53,1 AP en COCO val2017, frente a los 53,32 AP del modelo original en FP32 (115,1 MB). El objetivo es claro: reducir el peso y la latencia en CPU sin reentrenar, de modo que el detector sea desplegable en entornos de borde y servidores sin GPU.
 
-El interés de esta ficha radica en su propuesta de despliegue: cuantización de pesos y activaciones a INT8 sin reentrenamiento, usando solo 128 imágenes de COCO para calibración, con una pérdida de precisión declarada del 0,4 % respecto al modelo FP32 (53,12 AP frente a 53,32 AP en COCO val2017). Está pensada para inferencia en CPU con ONNX Runtime u OpenVINO, sin acelerador dedicado.
+La relevancia actual del modelo está en su formato: al ser un `.onnx` estándar de opset 17, funciona tanto en ONNX Runtime como en OpenVINO sin conversiones adicionales, lo que simplifica el despliegue en infraestructura heterogénea. La cuantización se calibró con 128 imágenes de COCO y no requirió ajuste fino, lo que abarata enormemente el proceso de compresión.
 
-La entrada es una imagen RGB de 560x560 píxeles y la salida son 300 cajas normalizadas en formato cxcywh más 300 logits indexados por categoría COCO (91 clases). El repositorio ocupa 0,1 GB y el modelo acumula 19 descargas y 2 likes en Hugging Face en el momento de la consulta.
+Conviene subrayar que la licencia Apache-2.0 cubre exclusivamente los ficheros del modelo; el cuantizador Kenosis de Core Epoch, utilizado para generar los pesos INT8, es propietario y no se incluye. El modelo base es RF-DETR, un transformer de detección con búsqueda de arquitectura neuronal (NAS) orientado a tiempo real, presentado en ICLR 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer detector (RF-DETR, familia DETR con NAS), exportado a ONNX opset 17 |
+| Arquitectura | Transformer de detección (RF-DETR, DETR con NAS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada fija 1x3x560x560) |
-| Tipos de cuantizacion | INT8 (pesos y activaciones), calibración con 128 imágenes COCO |
-| Idiomas soportados | no aplica (detección de objetos; etiquetas COCO en inglés) |
-| Licencia | Apache-2.0 (ficheros del modelo); la herramienta Kenosis es propietaria |
-| Formato de pesos | ONNX (fichero único `rfdetr_base_560_int8_kenosis.onnx`, 36.325.518 bytes) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 1x3x560x560) |
+| Tipos de cuantizacion | INT8 (calibración post-entrenamiento, 128 imágenes COCO) |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 (solo ficheros del modelo; cuantizador Kenosis propietario) |
+| Formato de pesos | ONNX (opset 17), fichero único de 36.320.485 bytes |
+| Resolucion de entrada | 560x560, RGB, normalización ImageNet |
+| Salidas | `dets [1,300,4]` (cxcywh normalizado), `labels [1,300,91]` (logits por categoría COCO) |
+| Dataset de evaluación | COCO val2017 (4.800 imágenes) |
+| Modelo base | Roboflow/rf-detr-base |
+| Version de exportacion | rfdetr 1.8.3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base RF-DETR es un detector de la familia DETR (transformer encoder-decoder con consultas de objeto) cuya arquitectura fue optimizada mediante búsqueda de arquitectura neuronal para operar en régimen de tiempo real, según el paper de Robinson et al. publicado en ICLR 2026. Esta variante no introduce cambios arquitectónicos: es una exportación del checkpoint FP32 de Roboflow (versión `rfdetr` 1.8.3, resolución 560x560) convertida a ONNX y posteriormente cuantizada.
+El modelo hereda la arquitectura RF-DETR Base de Roboflow, un detector basado en transformer (familia DETR) cuya configuración se obtuvo mediante búsqueda de arquitectura neuronal orientada a detección en tiempo real, según el artículo "RF-DETR: Neural Architecture Search for Real-Time Detection Transformers" (ICLR 2026, arXiv:2511.09554). El modelo original se exportó en FP32 a 560x560 con la librería `rfdetr` 1.8.3 y se convirtió a ONNX opset 17.
 
-La cuantización la realiza Kenosis, el cuantizador propietario de Core Epoch, aplicando INT8 tanto a pesos como a activaciones con un conjunto de calibración de 128 imágenes de COCO, sin reentrenamiento ni ajuste fino posterior. El autor declara una precisión de 53,12 AP en ONNX Runtime y 53,05 AP en OpenVINO frente a 53,32 AP del baseline FP32, evaluados sobre 4.800 imágenes de COCO val2017 (excluyendo las 200 de las que se extrajeron las 128 de calibración; la lista está en `eval_images.json`). No se documentan detalles sobre los datos de entrenamiento originales del modelo base ni sobre el uso de RLHF/DPO, que no aplican a un detector.
+La innovación de esta ficha no está en el entrenamiento, sino en la compresión: CoreEpoch aplicó cuantización INT8 post-entrenamiento con calibración sobre 128 imágenes de COCO, sin reentrenamiento ni ajuste fino. El resultado es un fichero de 36,3 MB que conserva prácticamente la precisión del original (53,12 AP frente a 53,32 AP en ONNX Runtime). No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento original ni sobre el uso de RLHF o DPO, ya que se trata de un modelo de visión y esos datos no aparecen en la información proporcionada.
 
 ## Capacidades
 
-- Detección de objetos en una sola pasada sobre imágenes RGB de 560x560, con hasta 300 cajas por imagen.
-- Clasificación sobre las 91 categorías de COCO (índice de logits `labels [1,300,91]`), con scores obtenidos mediante sigmoide.
-- Salida de cajas normalizadas en formato cxcywh (`dets [1,300,4]`), lista para postproceso con NMS o filtrado por umbral.
-- Inferencia en CPU sin acelerador, con soporte declarado para ONNX Runtime (CPUExecutionProvider) y OpenVINO.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de visión.
-- No dispone de modo thinking, visión-lenguaje, audio ni capacidades multilingües más allá de las etiquetas COCO.
+- Detección de objetos en imágenes RGB con 91 categorías COCO y hasta 300 detecciones por imagen.
+- Salida de cajas en formato cxcywh normalizado y logits por categoría, con puntuaciones obtenidas mediante sigmoide.
+- Inferencia en CPU con ONNX Runtime y OpenVINO, sin necesidad de GPU.
+- Ejecución en entornos de borde gracias al tamaño reducido del fichero (36,3 MB).
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente perceptivo.
+- No dispone de capacidades multilingües, de generación de texto, de código ni de matemáticas.
+- No incluye modo de razonamiento (thinking) ni procesamiento de audio o vídeo de forma nativa.
 
 ## Casos de uso
 
-- Monitorización de vídeo en dispositivos sin GPU: al ejecutarse en CPU con ONNX Runtime y ocupar 36,3 MB, puede desplegarse en mini-PC, Raspberry Pi o contenedores ligeros para detectar personas, vehículos o animales en streams de cámaras IP.
-- Preprocesado en pipelines de visión industrial: detección de piezas o defectos visibles en líneas de producción donde el coste de una GPU dedicada no está justificado y se prioriza la latencia sobre la precisión máxima.
-- Anonimización de imágenes y vídeo: localización de personas u objetos sensibles antes de aplicar desenfoque, aprovechando la salida de cajas normalizadas para recortar regiones.
-- Análisis de imágenes en el borde (edge computing) para aplicaciones de domótica o ciudades inteligentes, donde el modelo cabe en memoria y no requiere conexión a la nube.
-- Etiquetado asistido y preanotación de datasets: generación de cajas candidatas sobre grandes volúmenes de imágenes en CPU para revisión humana posterior, reduciendo el coste frente a un modelo FP32 más pesado.
-- Prototipado rápido en entornos sin GPU: validación de una idea de producto de detección de objetos con un único fichero ONNX y unas pocas líneas de Python, sin dependencias de CUDA.
-- Despliegue en entornos con requisitos de tamaño estrictos (contenedores, sistemas embebidos) donde los 115,1 MB del FP32 son un lastre y los 36,3 MB del INT8 facilitan la distribución.
+- Vigilancia en dispositivos de borde: el fichero de 36,3 MB y la inferencia en CPU permiten desplegar detección de objetos en cámaras IP o gateways sin GPU, con latencias de 112 ms por imagen en OpenVINO con 4 hilos.
+- Análisis de imágenes en servidores sin acelerador: con 210 ms por imagen en ONNX Runtime a 4 hilos, es viable procesar lotes moderados en infraestructura CPU convencional.
+- Preprocesado en pipelines de visión: el modelo puede actuar como etapa de detección previa a clasificación o segmentación, filtrando regiones de interés antes de modelos más costosos.
+- Aplicaciones de conteo y seguimiento: al devolver hasta 300 detecciones con categoría y caja, sirve para contar personas, vehículos o animales en secuencias de imágenes.
+- Prototipado rápido con ONNX Runtime: la API de inferencia es un único `InferenceSession`, lo que facilita integrar el detector en scripts de Python y cuadernos de experimentación.
+- Despliegue en OpenVINO sobre hardware Intel: la compatibilidad nativa con OpenVINO permite aprovechar aceleraciones de CPU Intel y obtener la latencia más baja de la tabla (112 ms con 4 hilos).
+- Moderación de contenido visual: la detección de categorías COCO permite filtrar imágenes con determinados objetos antes de su publicación o almacenamiento.
 
 ## Benchmarks y rendimiento
 
-Precisión declarada por el autor sobre COCO val2017 (4.800 imágenes), AP50:95 con pycocotools:
+Precisión en COCO val2017 (4.800 imágenes, AP50:95 con pycocotools):
 
 | Modelo | ONNX Runtime | OpenVINO | Tamano |
 |---|---|---|---|
-| FP32 baseline | 53,32 | 53,32 | 115,1 MB |
-| Kenosis INT8 | 53,12 | 53,05 | 36,3 MB |
+| Original (FP32) | 53,32 | 53,32 | 115,1 MB |
+| Kenosis (INT8) | 53,12 | 53,05 | 36,3 MB |
 
-Velocidad relativa frente al FP32, medida en CPU con AVX-VNNI:
+Latencia media por imagen (mediana de 60 ejecuciones, CPU con AVX-VNNI):
 
-| Runtime | Hilos | Mejora |
-|---|---|---|
-| ONNX Runtime | 1 | 67 % más rápido |
-| ONNX Runtime | 4 | 45 % más rápido |
-| OpenVINO | 4 | 91 % más rápido |
-
-No se han publicado resultados de benchmarks comparativos con otros detectores (YOLO, DETR estándar) en la información disponible.
+| Runtime | Hilos | Original | Kenosis |
+|---|---|---|---|
+| ONNX Runtime | 1 | 877 ms | 520 ms |
+| ONNX Runtime | 4 | 304 ms | 210 ms |
+| OpenVINO | 1 | 746 ms | 386 ms |
+| OpenVINO | 4 | 215 ms | 112 ms |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está diseñado para CPU. El fichero ocupa 36,3 MB y la memoria en tiempo de ejecución es moderada (entrada 1x3x560x560 más activaciones INT8).
-- GPU: no se documenta soporte ni rendimiento en GPU; el autor solo reporta mediciones en CPU con AVX-VNNI.
-- Consumer GPU: no aplica según la información disponible; el modelo no requiere GPU y no se han publicado cifras para CUDA/TensorRT.
-- Despliegue: ONNX Runtime (CPUExecutionProvider) y OpenVINO son los runtimes validados. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
-- Latencia y throughput: solo se publican mejoras relativas frente al FP32 (67 % con 1 hilo en ONNX Runtime, 45 % con 4 hilos, 91 % con OpenVINO y 4 hilos); no se dan valores absolutos en milisegundos ni imágenes por segundo.
+- VRAM: no aplica; el modelo está pensado para inferencia en CPU y no requiere GPU.
+- GPU recomendadas: no disponibles; el modelo no está optimizado para GPU en esta ficha, aunque un `.onnx` puede ejecutarse en GPU con los proveedores correspondientes de ONNX Runtime.
+- Cabe en cualquier CPU consumer moderna; el requisito relevante es el soporte de AVX-VNNI para obtener las latencias de la tabla.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider) y OpenVINO.
+- Latencia estimada: 112 ms por imagen con OpenVINO y 4 hilos; 520 ms con ONNX Runtime y 1 hilo.
+- Memoria en disco: 36,3 MB para el fichero ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Precision COCO | Licencia | Formato |
+| Modelo | Parametros | Contexto | Precision COCO | Licencia | Formato |
 |---|---|---|---|---|---|
-| RF-DETR Base INT8 ONNX (este) | no disponible | 560x560 | 53,12 AP (val2017 parcial) | Apache-2.0 | ONNX INT8 |
-| RF-DETR Base FP32 (Roboflow) | no disponible | 560x560 | 53,32 AP (val2017 parcial) | Apache-2.0 | safetensors / ONNX FP32 |
-| YOLO (variantes) | no disponible en la informacion | no disponible | no disponible | varía (AGPL o comercial) | varios |
-| DETR estandar | no disponible en la informacion | no disponible | no disponible | Apache-2.0 | varios |
+| RF-DETR Base Kenosis (INT8) | no disponible | no aplica | 53,12 AP | Apache-2.0 (modelo) | ONNX |
+| RF-DETR Base original (FP32) | no disponible | no aplica | 53,32 AP | Apache-2.0 | ONNX / PyTorch |
+| Otros detectores DETR cuantizados | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-Solo se dispone de datos comparativos frente al propio modelo base FP32. No hay información en la documentación consultada sobre comparaciones con YOLO, DETR canónico u otros detectores en tiempo real.
+No se dispone de datos de benchmarks de otros detectores comparables en la información proporcionada, por lo que la comparativa se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- La evaluación se realiza sobre 4.800 imágenes de COCO val2017, excluyendo las 200 de las que se extrajeron las 128 de calibración; no es una evaluación completamente independiente del conjunto de calibración.
-- La pérdida de precisión es pequeña (0,2 AP en ONNX Runtime, 0,27 AP en OpenVINO), pero existe; en dominios distintos de COCO el degradado por cuantización puede ser mayor y no está medido.
-- Solo detecta las 91 categorías de COCO; no es un modelo abierto a vocabularios personalizados sin reentrenamiento del base.
-- No se documentan sesgos específicos del modelo, pero al entrenarse sobre COCO hereda los sesgos de composición y anotación de ese dataset (sesgo geográfico y demográfico en las imágenes).
-- Riesgo de alucinación en el sentido de falsos positivos: el modelo siempre emite 300 cajas con logits; es responsabilidad del usuario aplicar umbrales de confianza y NMS.
-- La licencia Apache-2.0 cubre únicamente los ficheros del modelo; no concede derechos sobre Kenosis, el cuantizador propietario de Core Epoch. Para uso comercial del proceso de cuantización o cuantizaciones personalizadas hay que contactar con licensing@coreepoch.dev.
-- El modelo está pensado para CPU; no se han validado rendimientos en GPU ni en aceleradores específicos, lo que limita su uso en pipelines de alto throughput basados en CUDA.
-- La fecha de creación del repositorio (2026-09-28) y la referencia al paper en ICLR 2026 deben verificarse contra la publicación oficial antes de citarlo en producción.
+- La licencia Apache-2.0 cubre únicamente los ficheros del modelo; no otorga derechos sobre el cuantizador Kenosis de Core Epoch, que es propietario.
+- El modelo está limitado a las 91 categorías de COCO; no detecta clases fuera de ese conjunto sin reentrenamiento.
+- La cuantización INT8 introduce una pérdida mínima de precisión (0,2 AP en ONNX Runtime, 0,27 AP en OpenVINO), aceptable en la mayoría de casos pero relevante en aplicaciones de alta exigencia.
+- Las latencias publicadas se midieron en una CPU con AVX-VNNI; en hardware sin esa extensión los tiempos pueden ser notablemente superiores.
+- No se han publicado datos sobre sesgos del modelo ni sobre su comportamiento en dominios distintos de COCO.
+- No es un modelo generativo: no produce texto, no razona y no admite instrucciones en lenguaje natural.
+- La evaluación se realizó sobre 4.800 imágenes de COCO val2017, excluyendo las 200 imágenes usadas para calibración; los resultados pueden no extrapolarse a otros dominios visuales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CoreEpoch/rfdetr-base-int8-onnx
+- Página de Kenosis (Core Epoch): https://coreepoch.dev/kenosis/
 - Repositorio RF-DETR de Roboflow: https://github.com/roboflow/rf-detr
-- Modelo base: https://huggingface.co/Roboflow/rf-detr-base
-- Kenosis (cuantizador de Core Epoch): https://coreepoch.dev/kenosis/
-- Licencia de Kenosis: https://coreepoch.dev/kenosis/#licensing
-- Paper RF-DETR (arXiv): https://arxiv.org/abs/2511.09554
-- Contacto de licencias: licensing@coreepoch.dev
+- Artículo RF-DETR (arXiv): https://arxiv.org/abs/2511.09554
+- Modelo base en Hugging Face: https://huggingface.co/Roboflow/rf-detr-base
+- Contacto: contact@coreepoch.dev

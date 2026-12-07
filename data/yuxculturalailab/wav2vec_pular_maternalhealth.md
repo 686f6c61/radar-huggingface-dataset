@@ -2,91 +2,104 @@
 
 ## Resumen
 
-El modelo `YUXCulturalAILab/wav2vec_pular_maternalhealth` es un sistema de reconocimiento automático del habla (ASR) desarrollado por el YUX Cultural AI Lab (KitalaAI) para el idioma **pulaar (fula)**, concretamente para el dialecto **Futa Toro**, con un enfoque específico en el dominio de la **salud materna**. Se trata de un fine-tuning de un modelo wav2vec 2.0 preentrenado, adaptado a un corpus de habla pulaar con expresiones relacionadas con la atención sanitaria materna.
+El modelo `wav2vec_pular_maternalhealth` es un sistema de reconocimiento automático del habla (ASR) especializado en pulaar (fula), concretamente en el dialecto fouta toro, y orientado a dominios de salud materna. Lo desarrolla YUX Cultural AI Lab junto con KitalaAI, con el apoyo de GRAIN Network, IPAR, Sunbird AI y el IDRC. El problema que aborda es la ausencia casi total de tecnologías de voz funcionales para lenguas africanas de bajos recursos: el pulaar cuenta con millones de hablantes pero con corpus transcritos muy limitados.
 
-El modelo resuelve el problema de la falta de herramientas ASR para lenguas africanas de bajos recursos, un ámbito donde la mayoría de los sistemas comerciales no ofrecen cobertura. Su relevancia radica en que permite transcribir automáticamente consultas y mensajes de salud en pulaar, facilitando la documentación clínica y la investigación en entornos donde el acceso a personal médico especializado es limitado.
+Técnicamente se trata de un ajuste fino mediante LoRA sobre `Leonel-Maia/Wav2Vec2-Fula`, un modelo base wav2vec2 de aproximadamente 315 millones de parámetros. El ajuste se realizó con 607 ejemplos de entrenamiento, 76 de validación y 71 de test, extraídos de un total de 754 grabaciones validadas, con 23 épocas y parada temprana a una tasa de aprendizaje de 1e-5. La relevancia actual reside en que demuestra que el ajuste eficiente con LoRA sobre un corpus muy pequeño puede reducir el WER a casi la mitad en un dominio sanitario concreto.
 
-Con 315,5 millones de parámetros, el modelo sigue la arquitectura wav2vec 2.0, que aprende representaciones de audio mediante auto-supervisión y luego se ajusta con datos etiquetados. La licencia es CC-BY-4.0, lo que permite uso comercial con atribución. El repositorio contiene únicamente pesos en formato safetensors (1,3 GB) y no se han publicado métricas de rendimiento más allá de las incluidas en la model card.
+El resultado principal es una mejora del WER de 0,5249 a 0,2881 y del CER de 0,1351 a 0,079 respecto a la línea base, lo que lo convierte en un recurso útil para investigación en ASR de bajos recursos y para aplicaciones de transcripción en salud materna, siempre con las cautelas propias de un modelo entrenado con datos tan escasos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec 2.0 (fine-tuned) |
+| Arquitectura | wav2vec2 (transformer convolucional + encoder de atención, preentrenado auto-supervisado) |
 | Parametros totales | 315.496.120 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo safetensors en fp32) |
-| Idiomas soportados | ff (pulaar/fula, dialecto Futa Toro) |
-| Licencia | CC-BY-4.0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de entrada no especificada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | pulaar (fula), código `ff`; dialecto fouta toro |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 1,3 GB |
+| Pipeline | automatic-speech-recognition |
+| Modelo base | Leonel-Maia/Wav2Vec2-Fula |
+| Metodo de ajuste | LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura **wav2vec 2.0**, propuesta por Meta AI en 2020. Esta arquitectura emplea un codificador convolucional que procesa audio crudo a 16 kHz, seguido de un transformer que aprende representaciones contextualizadas mediante un objetivo contrastivo sobre representaciones cuantizadas. El preentrenamiento se realiza de forma auto-supervisada con grandes volúmenes de audio sin etiquetar, y posteriormente se fine-tunea con datos transcritos para la tarea de ASR.
+El modelo parte de wav2vec2, una arquitectura que combina un extractor de características convolucional sobre la forma de onda cruda con un encoder transformer que procesa las representaciones latentes. El preentrenamiento del modelo base es auto-supervisado, de modo que el ajuste posterior solo necesita pares audio-transcripción. Sobre esa base se aplicó un ajuste fino con LoRA, lo que permite adaptar el modelo con un coste computacional y de memoria reducido y mantener intactos los pesos originales del backbone.
 
-En este caso, el fine-tuning se ha realizado sobre un dataset de habla pulaar con expresiones de salud materna. La model card no especifica el modelo base exacto, el método de ajuste (full fine-tuning o LoRA), ni los hiperparámetros utilizados. Se indica únicamente que la frecuencia de muestreo es de 16 kHz. El número de parámetros (315M) sugiere que se parte de la variante *large* de wav2vec 2.0, aunque no se confirma explícitamente.
+El corpus de ajuste consta de 754 grabaciones validadas de habla pulaar con contenido de salud materna, divididas en 607 ejemplos de entrenamiento, 76 de validación y 71 de test. El entrenamiento se prolongó durante 23 épocas con parada temprana y una tasa de aprendizaje de 1e-5. La model card no detalla el número de tokens de audio, la composición exacta de hablantes, el proceso de recolección ni la licencia del dataset, que el propio autor indica que debería documentarse. Tampoco se especifica si hubo aumentación de datos o técnicas de decodificación particulares en la evaluación.
 
 ## Capacidades
 
-- **Reconocimiento automático del habla (ASR)**: transcribe audio en pulaar (dialecto Futa Toro) a texto.
-- **Dominio específico**: entrenado con vocabulario y expresiones relacionadas con salud materna, lo que mejora la precisión en ese ámbito.
-- **Idioma de bajos recursos**: cubre una lengua africana con escasa representación en sistemas ASR comerciales.
-- **Formato de audio**: acepta entradas de audio a 16 kHz (mono, presumiblemente).
-- **Salida de texto**: genera transcripciones en alfabeto pulaar (no se especifica la ortografía exacta).
-- **Uso en investigación**: puede emplearse para evaluación comparativa de sistemas ASR en lenguas africanas.
-
-No se documentan capacidades adicionales como traducción, diarización de hablantes, ni soporte multilingüe más allá del pulaar.
+- Transcripción automática de voz a texto en pulaar, con especialización en el dialecto fouta toro.
+- Reconocimiento de habla en el dominio de salud materna, con vocabulario y expresiones propias de ese contexto.
+- Salida a nivel de carácter y de palabra, evaluable mediante CER y WER.
+- Uso como base para investigación en ASR de bajos recursos y para experimentos de ajuste con LoRA.
+- Evaluación y benchmarking de sistemas ASR en lenguas africanas de bajos recursos.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo de razonamiento explícito.
+- Capacidad multilingüe limitada al pulaar; no hay evidencia de transferencia a otras lenguas en la información disponible.
 
 ## Casos de uso
 
-- **Transcripción de consultas de salud materna**: el modelo puede transcribir grabaciones de consultas prenatales o postnatales en pulaar, facilitando la creación de historiales clínicos digitales y el análisis de contenido por parte de personal sanitario.
-- **Apoyo a trabajadores comunitarios de salud**: en zonas rurales donde el pulaar es la lengua dominante, el modelo permite convertir mensajes de voz en texto para su registro y seguimiento, reduciendo la carga administrativa.
-- **Investigación lingüística y sociolingüística**: los investigadores pueden utilizar el modelo para transcribir corpus orales de pulaar, acelerando el estudio de la fonética, la morfología y la variación dialectal.
-- **Desarrollo de asistentes de voz para salud**: integrado en aplicaciones móviles, el modelo puede servir de base para un asistente que responda a preguntas frecuentes sobre salud materna en pulaar, aunque se requiere un componente de comprensión del lenguaje adicional.
-- **Evaluación comparativa de sistemas ASR**: al ser un modelo de referencia para pulaar, puede utilizarse como baseline en trabajos de investigación que desarrollen nuevos sistemas de reconocimiento para lenguas africanas.
-- **Documentación de testimonios y encuestas**: en estudios de campo sobre salud materna, el modelo transcribe entrevistas y encuestas orales, permitiendo un análisis cualitativo más eficiente.
+- Transcripción de consultas de salud materna: el modelo convierte grabaciones de conversaciones entre personal sanitario y pacientes en texto, aprovechando su especialización en vocabulario del dominio para reducir errores en términos clínicos frecuentes.
+- Digitalización de material formativo en pulaar: permite generar transcripciones de sesiones de formación para matronas y agentes comunitarios de salud, que después pueden revisarse y publicarse como material escrito.
+- Triaje asistido por voz en zonas rurales: integrado en una aplicación móvil, transcribe la descripción oral de síntomas en pulaar para que un sistema posterior los clasifique y derive al paciente, con revisión humana obligatoria.
+- Investigación lingüística y sociolingüística: sirve para construir corpus anotados de fouta toro y estudiar variación dialectal, dado que el modelo está entrenado específicamente en esa variedad.
+- Evaluación comparativa de ASR para lenguas africanas: actúa como referencia en pruebas de WER y CER frente a otros sistemas, con métricas reproducibles sobre el conjunto de test de 71 ejemplos.
+- Prototipado de asistentes de voz comunitarios: permite construir demos de respuesta a preguntas frecuentes sobre embarazo y posparto en pulaar, con el modelo ASR como primera etapa del pipeline.
+- Análisis de llamadas a líneas de atención: transcripción por lotes de grabaciones para detectar temas recurrentes y mejorar la cobertura de los servicios, siempre con anonimización previa.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluación con WER (Word Error Rate) y CER (Character Error Rate), comparando un modelo baseline (presumiblemente el modelo preentrenado sin fine-tuning) con el modelo fine-tuneado:
+Los únicos datos publicados en la model card son las métricas de error sobre el conjunto de evaluación del propio autor:
 
 | Modelo | WER | CER |
 |---|---:|---:|
-| Baseline | 0,5249 | 0,1351 |
-| Fine-tuned | 0,3474 | 0,1458 |
+| Línea base (Leonel-Maia/Wav2Vec2-Fula) | 0,5249 | 0,1351 |
+| Modelo ajustado (LoRA) | 0,2881 | 0,079 |
 
-Se observa una mejora significativa en WER (de 52,5% a 34,7%) tras el fine-tuning, aunque el CER empeora ligeramente (de 13,5% a 14,6%). No se han publicado resultados comparativos con otros modelos ASR para pulaar ni con sistemas multilingües. Tampoco se especifica el conjunto de evaluación ni el número de hablantes.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con sistemas ASR comerciales o con otros modelos de pulaar.
 
 ## Requisitos de hardware
 
-No se han publicado requisitos oficiales de hardware. A partir del tamaño del modelo (315M parámetros) y el formato safetensors (1,3 GB en fp32), se pueden hacer las siguientes estimaciones:
-
-- **VRAM para inferencia**: en fp32, el modelo ocupa aproximadamente 1,3 GB, por lo que una GPU con al menos 2 GB de VRAM sería suficiente para inferencia en lote pequeño. En fp16, el uso de memoria se reduce a unos 650 MB.
-- **GPUs recomendadas**: cualquier GPU con soporte CUDA y al menos 2 GB de VRAM (por ejemplo, NVIDIA GTX 1050 Ti, GTX 1650, RTX 2060) puede ejecutar el modelo. Para procesamiento por lotes o entrenamiento adicional, se recomienda una GPU con 8 GB o más (RTX 3070, A100, etc.).
-- **CPU**: es posible ejecutar el modelo en CPU con Hugging Face Transformers, aunque la latencia será mayor. No se recomienda para aplicaciones en tiempo real.
-- **Opciones de despliegue**: el modelo es compatible con la librería `transformers` de Hugging Face, así como con `torchaudio` y pipelines de ASR. No se menciona soporte para vLLM, llama.cpp u otros motores de inferencia optimizados.
-- **Latencia y throughput**: no se han publicado datos. En una GPU moderna (RTX 3090), se espera una latencia de decenas de milisegundos por audio de pocos segundos, pero esto es una estimación no verificada.
+- VRAM estimada para inferencia en fp32: en torno a 1,3 GB solo para pesos, más el estado de activaciones; con 315 millones de parámetros, un presupuesto de 2 a 3 GB es razonable en fp32.
+- En fp16 o bf16 los pesos ocupan aproximadamente 0,65 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (RTX 3050, RTX 4060, RTX 4090); para procesamiento por lotes de alto rendimiento, A100 o H100 con vLLM no aplica (vLLM no soporta wav2vec2 de forma nativa) y se recomienda usar frameworks de ASR.
+- Cabe en GPU de consumo: sí, en modelos como RTX 3060, RTX 4060, RTX 4090 e incluso en GPUs integradas con suficiente memoria compartida para audio corto.
+- Opciones de despliegue: `transformers` con la clase `Wav2Vec2ForCTC`, pipeline `automatic-speech-recognition`, servidores de inferencia basados en TorchServe o FastAPI, y exportación a ONNX para entornos sin GPU. No se documenta soporte en llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; dependerán de la duración del audio y del hardware.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros modelos ASR específicos para pulaar o para lenguas africanas de bajos recursos con los que comparar directamente. El modelo wav2vec 2.0 base y large son los predecesores genéricos, pero no están adaptados a pulaar. No se han encontrado benchmarks comparativos en la documentación disponible.
+| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| YUXCulturalAILab/wav2vec_pular_maternalhealth | 315,5 M | no disponible | Pulaar (fouta toro) | Apache 2.0 | Hugging Face, 53 descargas |
+| Leonel-Maia/Wav2Vec2-Fula (modelo base) | ~315 M (wav2vec2 base) | no disponible | Fula | no disponible en la información | Hugging Face |
+| Whisper (variantes small/medium) | 244 M / 769 M | 30 s de audio | Multilingüe, pulaar no soportado oficialmente | MIT | Hugging Face, ampliamente desplegado |
+
+La comparación con Whisper es relevante porque, aunque es multilingüe y muy extendido, no incluye pulaar entre sus lenguas soportadas de forma oficial, lo que justifica el desarrollo de modelos específicos como este. No se dispone de métricas comparables de otros modelos ASR de pulaar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Variabilidad dialectal**: el modelo fue entrenado únicamente con el dialecto Futa Toro, por lo que su rendimiento puede degradarse significativamente con otros dialectos del pulaar (por ejemplo, Futa Jallon, Macina, etc.).
-- **Dominio restringido**: el fine-tuning se realizó con datos de salud materna; el modelo puede fallar en la transcripción de vocabulario general o de otros dominios (política, agricultura, etc.).
-- **Riesgo de errores de transcripción**: con un WER del 34,7%, aproximadamente una de cada tres palabras se transcribe incorrectamente, lo que puede ser inaceptable en contextos médicos donde la precisión es crítica.
-- **No es un sustituto del consejo médico**: la model card advierte explícitamente que el modelo no debe considerarse una herramienta de diagnóstico ni un reemplazo del juicio profesional.
-- **Datos de entrenamiento incompletos**: no se especifica el número de ejemplos, la distribución de hablantes, ni el proceso de recopilación, lo que limita la reproducibilidad y la evaluación de sesgos.
-- **Sesgos potenciales**: al ser un modelo entrenado con un corpus reducido y específico, puede presentar sesgos de género, edad o procedencia geográfica de los hablantes, no documentados.
-- **Licencia**: CC-BY-4.0 permite uso comercial, pero exige atribución. No se indica si los datos de entrenamiento tienen restricciones adicionales.
-- **Estado del modelo**: con 0 descargas y 0 likes en Hugging Face, el modelo es muy reciente y no ha sido validado por la comunidad, por lo que se recomienda una evaluación independiente antes de su uso en producción.
+- El rendimiento puede degradarse en otros dialectos del pulaar y con acentos distintos al fouta toro, la única variedad representada en el corpus.
+- El modelo está especializado en salud materna; fuera de ese dominio su precisión puede caer de forma notable.
+- El corpus de ajuste es muy pequeño (607 ejemplos de entrenamiento), lo que aumenta el riesgo de sobreajuste y de baja generalización a nuevos hablantes.
+- Riesgo de alucinación y de transcripciones incorrectas, especialmente en términos médicos, cifras y nombres propios; el WER de 0,2881 implica que aproximadamente una de cada tres palabras puede ser errónea.
+- No debe usarse como sustituto del consejo médico profesional; cualquier uso clínico requiere revisión humana.
+- La model card no documenta la licencia del dataset, la composición de hablantes ni el proceso de recolección, lo que limita la evaluación de sesgos.
+- Posibles sesgos derivados de la sobrerrepresentación de ciertos hablantes, géneros o edades en el corpus, no cuantificados.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y recomienda cautela en despliegues sanitarios por privacidad y errores de transcripción.
+- No se documentan mecanismos de puntuación, diarización de hablantes ni marcas de tiempo.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/YUXCulturalAILab/wav2vec_pular_maternalhealth)
-- [Perfil de YUXCulturalAILab](https://huggingface.co/YUXCulturalAILab)
-- [Paper de wav2vec 2.0 (arXiv)](https://arxiv.org/abs/2006.11477)
-- [Publicación de Meta AI](https://ai.meta.com/research/publications/wav2vec-2.0-a-framework-for-self-supervised-learning-of-speech-representations/)
-- [Publicación en Research Facebook](https://research.facebook.com/publications/wav2vec-2-0-a-framework-for-self-supervised-learning-of-speech-representations/)
+- Modelo en Hugging Face: https://huggingface.co/YUXCulturalAILab/wav2vec_pular_maternalhealth
+- Modelo base: https://huggingface.co/Leonel-Maia/Wav2Vec2-Fula
+- Documentación de wav2vec2 en transformers: https://huggingface.co/docs/transformers/model_doc/wav2vec2
+- Organización YUX Cultural AI Lab: https://huggingface.co/YUXCulturalAILab
+- Sunbird AI: https://sunbird.ai
+- GRAIN Network: https://grain.org
+- IPAR (Innovation, Policy and Action Research): https://ipar.org
+- IDRC: https://idrc-crdi.ca

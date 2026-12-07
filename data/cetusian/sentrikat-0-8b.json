@@ -51,6 +51,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "text classification",
+      "dataset": "aegis 2.0 test (1,928 prompts)",
+      "metric": "right verdicts",
+      "value": 78.1
+    }
+  ],
   "sources": []
 }

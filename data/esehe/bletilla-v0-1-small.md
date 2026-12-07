@@ -2,93 +2,85 @@
 
 ## Resumen
 
-Bletilla-v0.1-small es un modelo de conversión de kana a kanji (かな漢字変換) desarrollado por el usuario esehe. No es un modelo de lenguaje generativo al uso, sino un componente especializado que recibe una lectura en hiragana y devuelve candidatos de escritura (表記), es decir, resuelve el problema clásico de la entrada de texto en japonés: dada una secuencia fonética, determinar qué caracteres kanji o mezcla de kana y kanji corresponden. Está pensado para ser cargado por el motor de conversión del proyecto setsuna-ime.
+Bletilla-v0.1-small es un modelo de lenguaje publicado por el usuario esehe en Hugging Face, distribuido exclusivamente en formato ONNX cuantizado a int8 y orientado al idioma japones. No se trata de un transformer generativo al uso: la model card describe un artefacto compuesto por un manifiesto, un fichero ONNX, un vocabulario en formato TSV hexadecimal y unas tablas de frecuencias de caracteres y palabras empleadas para reordenar candidatos. Esta estructura sugiere un modelo de puntuacion o de generacion restringida a nivel de token/lectura, no un decoder autoregresivo convencional.
 
-Técnicamente se trata de un modelo no autorregresivo basado en CTC (Connectionist Temporal Classification) con arquitectura Mixture-of-Experts (MoE). Al ser no autorregresivo, genera la secuencia de salida de forma paralela en lugar de token a token, lo que reduce la latencia frente a los enfoques seq2seq clásicos de conversión kana-kanji. El repositorio es pequeño (0,1 GB) y se distribuye en formato ONNX ya cuantizado a int8, lo que facilita su despliegue en entornos de escritorio o incluso en el navegador.
+El modelo se ha entrenado desde cero ("初期値: なし", sin pesos iniciales) sobre un corpus japones compuesto por conjuntos de datos publicos como FineWeb-2 en japones, JetCopper-10B, CC-100, HPLT 3.0, LLM-jp Corpus v4, Wikipedia en japones, J-ResearchCorpus, el corpus de noticias de livedoor, open2ch, ParallelFiction-Ja_En-100k, JESC y Aozora Bunko, entre otros. La model card indica que a cada texto se le anadio una lectura (pronunciacion) usando diccionarios de SudachiDict, UniDic y Mozc, lo que apunta a una tarea de prediccion o desambiguacion de lecturas japonesas.
 
-El modelo se publicó el 29 de octubre de 2026 bajo licencia Apache-2.0 y está entrenado exclusivamente con datos japoneses, sin modelo base previo (entrenamiento desde cero). Su relevancia radica en que ocupa un nicho muy específico —la conversión de entrada japonesa— donde los modelos de lenguaje grandes resultan sobredimensionados, y ofrece una alternativa ligera, cuantizada y de código abierto para integrarse en IMEs.
+Es relevante por su caracter especializado y su empaquetado ligero (0,1 GB de repositorio, ONNX int8), pensado para inferencia en entornos con recursos limitados y para integrarse en motores propios que lean el manifiesto. La informacion disponible es muy escasa en cuanto a arquitectura, parametros y rendimiento, por lo que muchos campos de esta ficha quedan como "no disponible".
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer no autorregresivo con CTC y Mixture-of-Experts (MoE) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (arquitectura MoE confirmada, sin cifras) |
+| Arquitectura | no disponible (se distribuye como grafo ONNX; no se especifica si es transformer, n-grama o modelo estadistico) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 (pesos ONNX cuantizados) |
-| Idiomas soportados | japonés (ja) |
+| Tipos de cuantizacion | int8 (unico formato publicado) |
+| Idiomas soportados | japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`.int8.onnx`), más manifiesto JSON, vocabulario TSV hex y tablas de pares/palabras |
+| Formato de pesos | ONNX (`.onnx`), vocabulario en TSV hexadecimal, tablas auxiliares en binario y TSV |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts con decodificación no autorregresiva mediante CTC. En lugar de generar la salida token a token condicionada en los tokens previos, el CTC permite alinear la secuencia de entrada (lectura en hiragana) con la secuencia de salida (candidatos de escritura) de forma paralela, lo que se traduce en menor latencia de inferencia. La componente MoE implica que solo una parte de los expertos se activa por token, aunque el autor no publica el número total de parámetros ni cuántos se activan.
+La model card no describe la arquitectura interna. El repositorio contiene un manifiesto JSON que el motor de inferencia lee, el modelo en ONNX ya cuantizado a int8, un vocabulario en TSV hexadecimal y dos ficheros auxiliares (`pairs.bin` y `words.tsv`) que, segun el autor, se usan para reordenar candidatos a partir de las frecuencias de secuencias de caracteres y de palabras observadas en los datos de entrenamiento. Esta combinacion es mas propia de un modelo de puntuacion de candidatos (por ejemplo, para lectura de kanji o correccion) que de un generador autoregresivo libre.
 
-El entrenamiento parte de cero (sin inicialización desde un modelo preentrenado) y utiliza únicamente datos japoneses a los que se les ha asignado la lectura correspondiente. Las fuentes incluyen FineWeb-2 japonés, fineweb-2-edu-japanese, JetCopper-10B, CC-100 japonés, HPLT 3.0, mqa-ja, parte del LLM-jp Corpus v4, Wikipedia en japonés, J-ResearchCorpus, documentos de libros blancos del gobierno, livedoor news corpus, open2ch, ParallelFiction-Ja_En-100k, Amazon Reviews Multi japonés, JESC y Aozora Bunko. La asignación de lecturas se realizó consultando los diccionarios SudachiDict, UniDic y Mozc. No se documenta el número total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO (probablemente no, dado que no es un modelo generativo conversacional).
+El entrenamiento parte de cero, sin pesos iniciales, y utiliza exclusivamente datos japoneses con lecturas anotadas. Las fuentes incluyen corpus web y academicos (FineWeb-2, CC-100, HPLT 3.0, LLM-jp Corpus v4, J-ResearchCorpus), texto literario (Aozora Bunko, ParallelFiction-Ja_En-100k), noticias (livedoor), foros (open2ch), resenas (Amazon Reviews Multi) y pares de traduccion japones-ingles (JESC). Las lecturas se asignaron consultando los diccionarios de SudachiDict, UniDic y Mozc. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Conversión de lectura en hiragana a candidatos de escritura (kana-kanji henkan), la tarea central del modelo.
-- Generación de múltiples candidatos de conversión, ordenados mediante tablas de frecuencia de palabras y secuencias de caracteres del corpus de entrenamiento (`pairs.bin` y `words.tsv`).
-- Decodificación no autorregresiva con CTC, que permite procesar la secuencia de entrada de forma paralela.
-- Integración directa con el motor del IME setsuna-ime a través del manifiesto JSON incluido.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales: es un modelo especializado de conversión de texto.
-- Capacidad monolingüe: únicamente japonés.
+- Procesamiento de texto japones con anotacion de lecturas (furigana/pronunciacion), segun se deduce de los datos de entrenamiento.
+- Reordenacion de candidatos mediante tablas de frecuencia de caracteres y palabras (`pairs.bin`, `words.tsv`).
+- Inferencia en formato ONNX int8, adecuada para despliegue ligero y en CPU.
+- Generacion de texto libre: no confirmada; la model card no la menciona.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al japones segun la etiqueta de idioma.
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Entrada de texto en japonés en sistemas operativos y aplicaciones de escritorio: el modelo se integra como motor de conversión del IME setsuna-ime, transformando lo que el usuario teclea en hiragana en kanji y mezclas kana-kanji correctas.
-- IME ligero para entornos con recursos limitados: al distribuirse en ONNX int8 con un repositorio de 0,1 GB, puede ejecutarse en portátiles modestos o en dispositivos sin GPU dedicada, donde un LLM de conversión sería inviable.
-- Entrada de texto en aplicaciones web: el formato ONNX permite ejecutar el modelo en el navegador mediante ONNX Runtime Web, habilitando un IME del lado del cliente sin enviar las pulsaciones a un servidor.
-- Herramientas de accesibilidad para escritura japonesa: usuarios con dificultades para recordar la grafía kanji pueden escribir en hiragana y obtener los candidatos correctos.
-- Procesamiento por lotes de normalización de texto japonés: dado un corpus con lecturas fonéticas (por ejemplo, transcripciones o furigana), el modelo puede generar las formas escritas correspondientes para tareas de anotación o enriquecimiento de datos.
-- Componente en pipelines de corrección ortográfica japonesa: combinado con un diccionario, los candidatos generados permiten detectar y corregir conversiones erróneas en textos ya escritos.
-- Investigación en conversión kana-kanji no autorregresiva: sirve como referencia reproducible (Apache-2.0, datos documentados) para comparar CTC+MoE frente a enfoques seq2seq en esta tarea.
+- Anotacion de lecturas en texto japones: el modelo puede emplearse para asignar pronunciaciones a kanji en pipelines de procesamiento linguistico, apoyandose en las tablas de frecuencia y en el vocabulario incluido.
+- Preprocesamiento para sintesis de voz (TTS): generar lecturas correctas antes de enviar texto a un motor de voz en japones, usando la inferencia ONNX int8 en CPU.
+- Correccion o desambiguacion de homografos: reordenar candidatos de lectura segun las frecuencias aprendidas del corpus, integrandolo como etapa de reranking en un pipeline mayor.
+- Indexacion y busqueda en japones: normalizar y enriquecer documentos con lecturas para mejorar la recuperacion en motores de busqueda internos.
+- Despliegue en entornos con recursos limitados: al ser un artefacto de 0,1 GB en ONNX int8, puede ejecutarse en dispositivos edge o contenedores pequenos sin GPU.
+- Investigacion sobre modelos japoneses entrenados desde cero: sirve como referencia reproducible para estudiar el efecto de las tablas de frecuencia y la cuantizacion int8 en tareas de lectura.
+- Filtrado o puntuacion de corpus: usar el modelo para puntuar la plausibilidad de secuencias japonesas durante la curaccion de datasets.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio completo ocupa 0,1 GB y los pesos están cuantizados a int8, por lo que la huella de memoria es del orden de decenas o pocos cientos de MB.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna (por ejemplo, serie RTX 30/40) es más que suficiente, y probablemente también GPU integradas.
-- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño del artefacto.
-- Opciones de despliegue: ONNX Runtime (formato nativo del modelo) y el motor setsuna-ime que lo consume mediante el manifiesto JSON. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que además no aplican a este tipo de modelo.
+- VRAM estimada: no disponible con precision; el repositorio ocupa 0,1 GB, por lo que la inferencia en CPU es viable.
+- GPU recomendadas: no se especifican; al ser ONNX int8 puede ejecutarse en CPU o en GPU consumer (RTX 3060, RTX 4090) mediante ONNX Runtime.
+- Cabe en GPU consumer: si, dado el tamano reducido del artefacto, aunque no se documenta el consumo real.
+- Opciones de despliegue: ONNX Runtime es la via natural; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Bletilla-v0.1-small | CTC + MoE no autorregresivo para kana-kanji | no disponible | no disponible | Apache-2.0 | ONNX int8 |
-| Mozc (Google) | Motor de conversión kana-kanji con diccionario y LM | no disponible | no disponible | BSD-3-Clause | C++ / binario |
-| Sudachi / SudachiDict | Segmentación morfológica con diccionario | no disponible | no disponible | Apache-2.0 | Java / Python |
-| Modelos seq2seq kana-kanji (genéricos) | Transformer autorregresivo | variable | variable | variable | safetensors / ONNX |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada; la comparación se limita a tipo de aproximación, licencia y formato de distribución.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo procesa japonés; no admite otros idiomas ni texto mixto.
-- Tarea única: no es un modelo de propósito general; no genera texto libre, no razona y no soporta herramientas ni agentes.
-- Sin cifras publicadas de parámetros, contexto ni benchmarks, lo que dificulta evaluar su calidad frente a alternativas consolidadas como Mozc.
-- Riesgo de conversiones incorrectas en nombres propios, neologismos, jerga o términos técnicos poco representados en los corpus de entrenamiento.
-- Los datos de entrenamiento incluyen fuentes de calidad heterogénea (open2ch, reseñas de Amazon, ficción), lo que puede introducir sesgos de registro y vocabulario.
-- El orden de candidatos depende de tablas de frecuencia derivadas del corpus; puede no reflejar el uso contemporáneo ni preferencias del usuario.
-- Aunque la licencia es Apache-2.0, algunas fuentes de datos tienen licencias propias (ODC-BY, CC BY-SA, CC0, licencias de papers); conviene revisar la procedencia si se redistribuyen derivados.
-- El modelo está diseñado para un motor concreto (setsuna-ime); su integración en otros sistemas requiere adaptar el manifiesto y el formato de vocabulario.
-- Repositorio con muy poca tracción (19 descargas, 0 likes) y sin documentación de evaluación: tratar como experimental.
+- La model card no documenta la arquitectura ni el numero de parametros, lo que dificulta evaluar su idoneidad para tareas generativas.
+- Solo soporta japones; no hay evidencia de capacidades multilingues.
+- Riesgo de sesgos derivado de las fuentes de entrenamiento (foros como open2ch, resenas de Amazon, corpus web), no evaluado por el autor.
+- Riesgo de alucinacion no cuantificado; al no confirmarse generacion libre, el riesgo depende del uso concreto.
+- La licencia Apache-2.0 permite uso comercial, pero las fuentes de datos tienen licencias diversas (ODC-BY, CC0, CC BY-SA, licencias de papers, etc.) que pueden imponer obligaciones adicionales.
+- El formato ONNX int8 y el manifiesto propietario implican dependencia de un motor de inferencia concreto; no hay pesos en safetensors ni GGUF.
+- Modelo con muy poca traccion (50 descargas, 0 likes) y sin validacion externa conocida; no recomendado para produccion sin evaluacion propia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/esehe/Bletilla-v0.1-small
-- Repositorio del motor setsuna-ime: https://github.com/esehehelp/setsuna-ime
 - FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - fineweb-2-edu-japanese: https://huggingface.co/datasets/hotchpotch/fineweb-2-edu-japanese
 - JetCopper-10B: https://huggingface.co/datasets/sudy-super/JetCopper-10B
-- CC-100 japonés: https://huggingface.co/datasets/range3/cc100-ja
+- CC-100 japones: https://huggingface.co/datasets/range3/cc100-ja
 - HPLT 3.0: https://huggingface.co/datasets/HPLT/HPLT3.0
 - mqa-ja: https://huggingface.co/datasets/hpprc/mqa-ja
 - LLM-jp Corpus v4: https://huggingface.co/datasets/llm-jp/llm-jp-corpus-v4

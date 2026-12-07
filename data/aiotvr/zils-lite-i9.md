@@ -2,48 +2,49 @@
 
 ## Resumen
 
-zils-lite-i9 es un modelo de lenguaje publicado en Hugging Face por el usuario AIOTVR bajo licencia Apache 2.0. Se distribuye en formato safetensors con un total de 852.985.920 parametros (aproximadamente 853 millones) y un tamano de repositorio de 1,7 GB. La model card es extremadamente escueta: se limita a describirlo como un fine-tune de "pool soup" y remite a notas de procedencia que no se incluyen en la informacion disponible.
+zils-lite-i9 es un modelo de extraccion de caracteristicas (feature-extraction) publicado por AIOTVR, derivado por ajuste fino del modelo base Qwen/Qwen3.5-0.8B. Con 852.985.920 parametros totales, se posiciona en la gama de modelos compactos de menos de mil millones de parametros, lo que lo hace apto para despliegues con recursos limitados. El autor lo describe como un "cuerpo de decision d3-lite" orientado al pool lite de la subred Zils 127, un contexto de uso muy especifico que conviene tener en cuenta al evaluarlo.
 
-Por el numero de parametros, se situa en la categoria de modelos pequenos, un rango habitualmente empleado para tareas de generacion de texto con requisitos de hardware modestos o para ajuste fino sobre dominios concretos. Sin embargo, no se han publicado detalles sobre la arquitectura interna, la longitud de contexto, los datos de entrenamiento ni los idiomas soportados.
+La model card es extremadamente escueta: apenas indica la licencia Apache-2.0, el modelo base y las etiquetas decision-model, zils y d3-lite. No se documentan datos de entrenamiento, composicion del dataset, tecnicas de alineacion ni resultados de evaluacion. Esto limita seriamente la capacidad de evaluar el modelo de forma rigurosa y obliga a marcar numerosos campos como "no disponible".
 
-El modelo no registra descargas ni interacciones en el momento de la consulta y fue creado el 18 de noviembre de 2026. Su relevancia practica es limitada mientras no se publique documentacion tecnica adicional: la ficha que sigue refleja unicamente los datos verificables del repositorio y marca explicitamente como no disponibles aquellos que el autor no ha facilitado.
+Su relevancia actual es marginal fuera del ecosistema Zils: con 53 descargas y 0 likes en el momento de la consulta, y sin documentacion tecnica publica, se trata de un artefacto de nicho. Resulta util principalmente para quienes ya operan dentro de la subred Zils 127 o quieren experimentar con el modelo base Qwen3.5-0.8B en tareas de extraccion de caracteristicas y clasificacion ligera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Transformer (derivada de Qwen3.5-0.8B); detalles no disponibles |
 | Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/otros no publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers, requiere custom_code) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card unicamente indica que se trata de un fine-tune de "pool soup", termino que en la practica habitual de la comunidad hace referencia a una mezcla o fusion de pesos (model soup) de varios modelos, pero no se detalla que modelos componen esa mezcla, ni el procedimiento de fusion, ni los hiperparametros empleados.
+El modelo se presenta como un ajuste fino del base Qwen/Qwen3.5-0.8B, una familia de transformers de aproximadamente 0,85 mil millones de parametros. La model card no detalla la arquitectura interna (numero de capas, dimensiones ocultas, mecanismo de atencion, uso de atencion lineal o decodificacion especulativa), por lo que estos datos deben considerarse no disponibles. La etiqueta qwen3_5 en Hugging Face sugiere compatibilidad con la implementacion de esa familia en transformers, y el tag custom_code indica que la carga requiere codigo personalizado del repositorio.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativa. Toda esta informacion debe considerarse no disponible.
+No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas destacables. El autor solo menciona que se trata de un "cuerpo de decision d3-lite" para el pool lite de la subred Zils 127, sin aportar detalles sobre el proceso de ajuste. Cualquier afirmacion sobre el entrenamiento mas alla de esto seria especulativa.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable por el formato y tamano del modelo, aunque no documentada por el autor.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
+- Extraccion de caracteristicas (feature-extraction): es el pipeline declarado en la model card, por lo que su uso previsto principal es la generacion de embeddings o representaciones internas.
+- Modelo de decision: las etiquetas decision-model y d3-lite sugieren un uso orientado a tareas de clasificacion o seleccion dentro de un pipeline, aunque no se documenta el formato de salida ni las clases.
+- Generacion de texto: no confirmada explicitamente; al derivar de un modelo de lenguaje podria conservar cierta capacidad generativa, pero no esta documentada.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
+- Capacidades multilingues: no disponible; no se declaran idiomas.
 - Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Experimentacion e investigacion sobre fusion de pesos: el modelo puede utilizarse como punto de partida para estudiar el efecto de las tecnicas de model soup en modelos de ~850 millones de parametros, dado que se declara un fine-tune de ese tipo.
-- Prototipado local en hardware modesto: con 853 millones de parametros, es viable ejecutarlo en equipos de consumo para pruebas de generacion de texto, siempre que se valide previamente su calidad.
-- Ajuste fino sobre dominios especificos: su tamano reducido permite fine-tuning con recursos limitados, aunque la ausencia de documentacion sobre el modelo base obliga a evaluar su comportamiento antes de invertir en entrenamiento.
-- Evaluacion comparativa de modelos pequenos: puede incorporarse como candidato adicional en baterias de evaluacion interna frente a otros modelos de tamano similar.
-- Generacion de texto en entornos con restricciones de memoria: si se confirma su calidad, podria desplegarse en dispositivos con poca VRAM o incluso en CPU.
-- Base para destilacion o experimentos de cuantizacion: su tamano facilita probar pipelines de cuantizacion y medir el impacto en calidad, aunque el autor no publica variantes cuantizadas.
+- Extraccion de embeddings para busqueda semantica: al ser un modelo de feature-extraction de menos de mil millones de parametros, puede emplearse para generar representaciones vectoriales en sistemas de recuperacion de informacion con requisitos de latencia bajos y hardware modesto.
+- Clasificacion ligera en el borde: su tamano (0,85 B) permite ejecutarlo en dispositivos con recursos limitados para tareas de decision o filtrado, siempre que se valide su comportamiento, ya que no hay documentacion sobre el ajuste.
+- Integracion en la subred Zils 127: su proposito declarado es servir como cuerpo de decision en el pool lite de esa subred, por lo que el caso de uso natural es participar en ese ecosistema.
+- Prototipado rapido de pipelines de decision: util para experimentar con un modelo pequeno antes de escalar a alternativas mayores, dado su bajo coste de inferencia.
+- Filtrado previo en sistemas RAG: puede actuar como extractor de caracteristicas en una primera etapa de seleccion de documentos antes de un modelo generativo mayor.
+- Investigacion sobre ajuste fino de modelos pequenos: sirve como ejemplo de fine-tuning de Qwen3.5-0.8B para quien quiera replicar o comparar el proceso, aunque la falta de documentacion limita su valor como referencia.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision FP16: aproximadamente 1,7 GB solo para los pesos, mas memoria adicional para el contexto y el runtime.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 0,9 GB para los pesos; en 4 bits, alrededor de 0,5 GB (estimaciones teoricas, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM deberia ser suficiente en cuantizacion; una RTX 3060 o superior ofrece margen holgado. En FP16, una RTX 4090 o una A100 no aportan ventaja significativa por el reducido tamano del modelo.
-- Cabe en GPU consumer: si, previsiblemente en la mayoria de tarjetas con 4 GB o mas, aunque no hay confirmacion oficial.
-- Opciones de despliegue: al estar en safetensors, requiere conversion a GGUF para llama.cpp u Ollama; para vLLM o TGI seria necesario confirmar que la arquitectura es compatible, dato no disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en precision completa (fp32) unos 3,4 GB; en fp16/bf16 unos 1,7 GB; en cuantizacion de 8 bits unos 0,9 GB y en 4 bits unos 0,5 GB (estimaciones a partir de los 852,9 M de parametros, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; A100, H100 o RTX 4090 sobran para este tamano y solo tendrian sentido por concurrencia.
+- GPU de consumo: cabe holgadamente en GTX 1660, RTX 3060, RTX 4060 y superiores; tambien en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: transformers (requiere custom_code del repositorio); no se han publicado pesos GGUF, por lo que llama.cpp u Ollama no estarian disponibles salvo conversion manual. vLLM o TGI podrian funcionar si la arquitectura es compatible, pero no esta verificado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| zils-lite-i9 | 852.985.920 | no disponible | Apache 2.0 | Hugging Face, sin descargas registradas |
-| Alternativas de ~1B parametros | no disponible | no disponible | no disponible | no disponible |
+| zils-lite-i9 | 852,9 M | no disponible | Apache-2.0 | Hugging Face (53 descargas) |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | no disponible | Hugging Face |
+| Modelos de embeddings ligeros (p. ej. familias tipo MiniLM) | 20-120 M | variable | variable | Hugging Face |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos de la misma categoria, ya que se desconocen la arquitectura, el contexto y el rendimiento de zils-lite-i9. Cualquier comparacion con modelos como TinyLlama, Qwen de ~1B o SmolLM requeriria benchmarks que el autor no ha publicado.
+La comparacion con alternativas concretas no puede completarse con rigor porque no se dispone de datos de rendimiento del modelo ni de especificaciones detalladas de su base. Frente al Qwen3.5-0.8B original, la diferencia principal es el ajuste fino declarado y el pipeline de feature-extraction; frente a embeddings ligeros especializados, su tamano es mayor y su proposito declarado (decision en subred Zils) es distinto.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card no describe arquitectura, datos de entrenamiento ni evaluaciones, lo que impide valorar su calidad de forma objetiva.
-- Procedencia incierta: al ser un fine-tune de una "pool soup" no detallada, se desconoce que modelos base lo componen y, por tanto, que sesgos o restricciones hereda.
-- Riesgo de alucinacion: no evaluado; en modelos de este tamano es habitual, pero no hay datos que lo confirmen o descarten.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero conviene verificar que los modelos de origen de la fusion tambien lo permitan, algo que el autor no aclara.
-- Para produccion: no se recomienda su uso sin una evaluacion previa propia, dado el nivel de documentacion y la ausencia de descargas o validacion por parte de la comunidad.
+- Documentacion practicamente inexistente: no hay informacion sobre entrenamiento, datos, evaluacion ni formato de salida, lo que impide validar su calidad.
+- Sesgos conocidos: no disponibles, pero al derivar de un modelo de lenguaje general es probable que herede sesgos del base; no hay analisis publicado.
+- Riesgo de alucinacion: no evaluado; si se usa para generacion de texto, debe asumirse el riesgo tipico de los modelos pequenos.
+- Limitaciones de contexto e idioma: no se declara longitud de contexto ni idiomas soportados.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero deben respetarse las atribuciones del modelo base indicadas en LICENSE y NOTICE del repositorio.
+- Dependencia de custom_code: la carga requiere codigo personalizado, lo que complica la integracion y el mantenimiento en produccion.
+- Adopcion muy baja (53 descargas, 0 likes): no hay comunidad ni soporte que respalde su uso en entornos criticos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AIOTVR/zils-lite-i9
+- Modelo en Hugging Face: https://huggingface.co/AIOTVR/zils-lite-i9
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio del autor en Hugging Face: https://huggingface.co/AIOTVR

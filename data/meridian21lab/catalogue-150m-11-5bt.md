@@ -2,110 +2,110 @@
 
 ## Resumen
 
-catalogue-150m-11.5bt es un modelo de lenguaje base de tipo decoder-only en ingles, desarrollado por Meridian21Lab dentro del proyecto MrCogito, que explora arquitecturas de compresion de contexto largo. Con 145.607.232 parametros y entrenado desde cero sobre 11.5B tokens de datos publicos con un presupuesto de aproximadamente 360 dolares, el modelo esta disenado para leer documentos de hasta 64k tokens mediante un mecanismo propio denominado "catalogue".
+catalogue-150m-11.5bt es un modelo de lenguaje base de tipo decoder-only en inglés, desarrollado por Meridian21Lab dentro del proyecto MrCogito, orientado a la investigación en compresión de contexto largo. Cuenta con 145,6 millones de parámetros y fue entrenado desde cero sobre 11.500 millones de tokens de datos públicos con un presupuesto declarado de unos 360 dólares. No está ajustado por instrucciones: es un modelo base pensado para experimentación y evaluación, no para uso conversacional directo en producción.
 
-La innovacion central es la capa de lectura: mientras procesa el texto, un pequeno escritor aprendido archiva cada pagina de 256 tokens en 64 tarjetas de indice (unos cuatro tokens por tarjeta). Para predecir cada siguiente palabra, el modelo compara su estado con las tarjetas de todas las paginas anteriores, selecciona las mas relevantes y relee sus tokens literalmente. Las tarjetas solo deciden que releer; el modelo nunca lee un resumen en su lugar. Una senal de entrenamiento separada ensena al escritor a apuntar donde la atencion del modelo realmente recae.
+Su innovación principal es la capa de lectura de largo alcance, denominada catalogue. A medida que procesa el texto, un pequeño escritor aprendido archiva cada página de 256 tokens en 64 tarjetas de índice (unos cuatro tokens por tarjeta); para predecir cada siguiente palabra, el modelo compara su estado con las tarjetas de todas las páginas anteriores, selecciona las más relevantes y relee sus tokens palabra por palabra. Las tarjetas solo deciden qué releer, nunca sustituyen al texto original, y el escritor se entrena con una señal separada que le enseña a apuntar donde realmente cae la atención del modelo.
 
-El modelo es relevante porque demuestra que un presupuesto de entrenamiento modesto (11.5B tokens) puede superar a modelos como Pythia-160M entrenado con 300B tokens en tareas de gramatica y ciencia, y porque ofrece lectura de contexto largo (64k) con un coste computacional bajo. Se publica como modelo base de investigacion, sin ajuste de instrucciones, con licencia Apache 2.0.
+El modelo forma parte de una familia de cuatro variantes entrenadas con los mismos datos, orden, presupuesto y capas, cambiando únicamente la capa de lectura (concept-memory, topic-index, catalogue y full-attention). Está pensado para documentos de hasta 64.000 tokens y destaca en la Tiny-ML Leaderboard (puesto 21 de 101), con 80,64 % en BLiMP y 0,808 bits por byte en documentos largos de 64k, compitiendo con modelos de hasta el doble de tamaño y muchas más veces de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con capa de lectura "catalogue" (perceiver_ar) |
-| Parametros totales | 145.607.232 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 64k tokens (entrenamiento); gana con contexto lejano hasta 61k |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only con capa de lectura catalogue (perceiver_ar, custom_code) |
+| Parametros totales | 145.607.232 (145,6 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64.000 tokens (entrenamiento); gana con contexto lejano hasta 61k |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 145.6M de parametros con una capa de lectura alternativa denominada "catalogue". En lugar de atencion completa sobre todos los tokens anteriores, el modelo mantiene un indice de 64 tarjetas por pagina de 256 tokens (aproximadamente 4 tokens por tarjeta). Para cada prediccion, compara su estado con las tarjetas de todas las paginas previas, recupera las mas relevantes y relee los tokens correspondientes palabra por palabra. Un escritor aprendido, entrenado con una senal separada, aprende a colocar la informacion en las tarjetas de modo que apunten a donde la atencion del modelo realmente se dirige. Esto permite escalar a contextos de 64k tokens con un coste de memoria y computo muy inferior al de la atencion completa.
+El modelo es un transformer decoder-only de 145,6 M de parámetros con una capa de lectura propia llamada catalogue. Mientras lee, un escritor aprendido comprime cada página de 256 tokens en 64 tarjetas de índice (aproximadamente cuatro tokens por tarjeta). Para cada siguiente token, el modelo compara su representación con las tarjetas de todas las páginas previas, recupera las mejores y relee sus tokens de forma literal. Las tarjetas funcionan como un mecanismo de enrutamiento de la relectura, no como un resumen sustitutivo, y el escritor recibe una señal de entrenamiento independiente que le enseña a alinear las tarjetas con los puntos donde la atención del modelo se concentra realmente.
 
-El entrenamiento se realizo desde cero sobre 11.5B tokens con un presupuesto de aproximadamente 360 dolares. Los datos provienen de un conjunto diverso de fuentes publicas: Nemotron-CC-v2, Nemotron-CC-Math-v1, Nemotron-Pretraining-Specialized-v1, dclm-edu, stackv2_edu_filtered, project_gutenberg_filtered, arxiv_papers_filtered, doab_filtered, usgpo_filtered, uk_hansard_filtered, dolma3_longmino_pool y smol-smoltalk. No se menciona RLHF ni DPO; es un modelo base sin ajuste de instrucciones. El modelo forma parte de una familia de cuatro variantes entrenadas con los mismos datos, orden, presupuesto y capas, cambiando solo la capa de lectura: concept-memory, topic-index (Latent Sparse Attention), catalogue (este modelo) y full-attention (referencia con atencion completa).
+El entrenamiento se realizó desde cero sobre 11.500 millones de tokens de datos públicos, con un coste declarado de aproximadamente 360 dólares. El corpus combina Nemotron-CC-v2, Nemotron-CC-Math-v1, Nemotron-Pretraining-Specialized-v1, dclm-edu, varios subconjuntos filtrados de Common Pile (Stack v2 edu, Project Gutenberg, arXiv, DOAB, USGPO, UK Hansard), dolma3_longmino_pool y smol-smoltalk. No se menciona RLHF ni DPO: es un modelo base sin ajuste por instrucciones. Se liberó con una única semilla de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto en ingles: modelo base capaz de continuar texto y modelar lenguaje de forma general.
-- Razonamiento gramatical: 80.64% de precision en BLiMP (67 conjuntos, 0-shot), superior a SmolLM2-135M (80.15%).
-- Conocimiento cientifico basico: 50.42% en ARC-Easy (0-shot).
-- Modelado de lenguaje: perplejidad de 1.954 (byte perplexity) en WikiText-2.
-- Lectura de contexto largo: procesa documentos de hasta 64k tokens y sigue ganando con contexto lejano hasta 61k tokens.
-- Recuperacion de hechos en texto largo: RULER a 8k con puntuacion 0.41; un unico hecho oculto en texto de relleno se encuentra en el 99-100% de los prompts hasta 32k tokens.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo thinking (es un modelo base).
-- Capacidades multilingues limitadas al ingles.
+- Generación de texto en inglés como modelo base (sin ajuste por instrucciones).
+- Modelado de lenguaje y cálculo de perplejidad sobre texto largo.
+- Razonamiento gramatical: 80,64 % de precisión en BLiMP (67 conjuntos, 0-shot).
+- Conocimiento científico básico: 50,42 % en ARC-Easy (0-shot).
+- Lectura de documentos largos de hasta 64.000 tokens, con ganancia sostenida de contexto lejano hasta 61k tokens.
+- Recuperación de hechos en posiciones lejanas del contexto (RULER, 13 tareas): 0,41 a 8k tokens.
+- Capacidades multilingües: no disponibles (solo inglés).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas de contexto largo: el modelo sirve como referencia para estudiar mecanismos de compresion de contexto (catalogue, concept-memory, topic-index) frente a atencion completa, ya que se publican cuatro variantes con los mismos datos y presupuesto.
-- Clasificacion y analisis de documentos largos: con 64k tokens de contexto y bajo coste, puede procesar articulos, informes o expedientes completos para tareas de modelado de lenguaje y extraccion de caracteristicas.
-- Generacion de texto asistida en ingles: al ser un modelo base, puede usarse para continuacion de texto, generacion de borradores y experimentacion en pipelines de NLP donde no se requiera instruccion explicita.
-- Recuperacion de hechos en texto extenso: su capacidad RULER (0.41 a 8k, hechos unicos encontrados en 99-100% hasta 32k) lo hace util para prototipos de question answering sobre documentos largos.
-- Educacion e investigacion con presupuesto limitado: entrenado por unos 360 dolares, es un caso de estudio para laboratorios con recursos escasos que quieran reproducir o extender el enfoque.
-- Evaluacion comparativa de modelos pequenos: su posicion 21 de 101 en Tiny-ML Leaderboard lo convierte en un baseline util para comparar modelos de hasta 150M parametros en gramatica, ciencia y texto de Wikipedia.
-- Despliegue en entornos con recursos limitados: con 145.6M de parametros y pesos en safetensors de 0.6 GB, puede ejecutarse en CPU o GPU consumer para experimentacion.
+- Investigación en mecanismos de atención eficiente: el modelo permite comparar directamente la capa catalogue con full attention, concept memory y topic index sobre los mismos datos y presupuesto, aislando el efecto de la capa de lectura.
+- Evaluación de compresión de contexto largo: sirve para estudiar cómo se comporta la recuperación de información en documentos de 64k tokens con un modelo de 145 M de parámetros, útil para validar hipótesis antes de escalar a modelos mayores.
+- Modelado de lenguaje y perplejidad: adecuado para medir bits por byte en corpus como WikiText-2 o documentos largos propios, con la ventaja de un coste de inferencia muy bajo.
+- Prototipado de pipelines de NLP en entornos con recursos limitados: al caber en GPU de consumo y ocupar 0,6 GB en safetensors, permite experimentar con generación de texto y evaluación gramatical sin infraestructura dedicada.
+- Investigación educativa y lingüística: los 80,64 % en BLiMP lo hacen útil para estudiar adquisición de gramática en modelos pequeños y comparar con SmolLM2-135M o Pythia-160M.
+- Base para fine-tuning experimental: al ser un modelo base con licencia Apache 2.0, se puede ajustar para tareas concretas (clasificación, generación guiada) y comparar el impacto de la capa catalogue frente a atención completa.
+- Reproducibilidad de experimentos: el autor publica la traza de W&B y el código, lo que facilita replicar el entrenamiento y las evaluaciones en un contexto de investigación.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente):
 
-| Benchmark | Metrica | Valor |
+| Benchmark | Métrica | Resultado |
 |---|---|---|
-| BLiMP (67 conjuntos, 0-shot) | accuracy (%) | 80.64 |
-| ARC-Easy (0-shot, test) | accuracy (%) | 50.42 |
-| WikiText-2 | byte perplexity (menor es mejor) | 1.954 |
+| BLiMP (67 conjuntos, 0-shot) | accuracy (%) | 80,64 |
+| ARC-Easy (0-shot) | accuracy (%) | 50,42 |
+| WikiText-2 | byte perplexity (menor es mejor) | 1,954 |
 
-Comparativas declaradas por el autor:
+Datos adicionales citados en la model card:
 
-| Modelo | BLiMP (%) | ARC-Easy (%) | Bits por byte (64k) | RULER 8k |
-|---|---|---|---|---|
-| catalogue-150m-11.5bt | 80.64 | 50.42 | 0.808 | 0.41 |
-| SmolLM2-135M (final) | 80.15 | no disponible | 0.832 | 0.30 |
-| Pythia-160M | 2.4-2.7 puntos menos | 7.7-7.8 puntos menos | 0.942 | no disponible |
-| Gemma 3 270M | no disponible | no disponible | 0.805 | 0.33 |
-| LFM2.5-350M-Base | no disponible | no disponible | no disponible | 0.42 |
-
-El autor indica que el modelo ocupa el puesto 21 de 101 en Tiny-ML Leaderboard (13 por calidad pura, 8 en gramatica) y que, de las 55 entradas entrenadas con 15B tokens o menos, solo dos quedan por encima.
+| Evaluación | Resultado | Comparativa citada |
+|---|---|---|
+| Documentos de 64k tokens (últimas páginas) | 0,808 bits por byte | SmolLM2-135M final: 0,832; Pythia-160M: 0,942; Gemma 3 270M: 0,805 |
+| RULER a 8k tokens | 0,41 | SmolLM2-135M: 0,30; Gemma 3 270M: 0,33; LFM2.5-350M: nivel |
+| Tiny-ML Leaderboard | Puesto 21 de 101 (13.º por calidad; 8.º en gramática) | — |
+| Media en siete tareas estándar | 46,5 % | concept-memory: 46,5; topic-index: 46,2; full-attention: 46,2 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 145.6M de parametros, en FP16 requiere aproximadamente 0.3 GB de pesos; en cuantizacion de 8 bits unos 0.15 GB y en 4 bits unos 0.08 GB (estimacion a partir del numero de parametros; no se publican cuantizaciones oficiales).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es suficiente; tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM libre, e incluso en CPU.
-- Opciones de despliegue: transformers (libreria oficial, con custom_code); no se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
-- Tamano del repositorio: 0.6 GB.
+- VRAM estimada para inferencia: el repo pesa 0,6 GB en safetensors, por lo que en FP16 requiere aproximadamente 0,3 GB de pesos más memoria de activaciones y caché; en la práctica cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, A100, H100). Para contexto de 64k conviene vigilar la memoria de activaciones, aunque el tamaño del modelo es mínimo.
+- Cabe en GPU de consumo: sí, en todas las GPU modernas de consumo, incluidas las de gama baja.
+- Opciones de despliegue: transformers (librería declarada, con custom_code), y previsiblemente llama.cpp u Ollama si se generan pesos GGUF, aunque no se confirma en la información disponible. Para servicio de alto rendimiento, vLLM o TGI requerirían soporte de la arquitectura personalizada, no confirmado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BLiMP (%) | ARC-Easy (%) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | BLiMP | ARC-Easy | Documentos 64k (bits/byte) | Licencia |
 |---|---|---|---|---|---|---|
-| catalogue-150m-11.5bt | 145.6M | 64k | 80.64 | 50.42 | Apache 2.0 | Hugging Face |
-| SmolLM2-135M | 135M | no disponible | 80.15 | no disponible | no disponible | Hugging Face |
-| Pythia-160M | 160M | no disponible | inferior en 2.4-2.7 puntos | inferior en 7.7-7.8 puntos | no disponible | Hugging Face |
-| Gemma 3 270M | 270M | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| catalogue-150m-11.5bt | 145,6 M | 64k | 80,64 % | 50,42 % | 0,808 | Apache 2.0 |
+| SmolLM2-135M | 135 M | no disponible en la información | 80,15 % | no disponible | 0,832 | no disponible en la información |
+| Pythia-160M | 160 M | no disponible en la información | 2,4-2,7 puntos por debajo en su presupuesto | 7,7-7,8 puntos por debajo en su presupuesto | 0,942 | no disponible en la información |
+| Gemma 3 270M | 270 M | no disponible en la información | no disponible | no disponible | 0,805 | no disponible en la información |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste de instrucciones: no sigue instrucciones de forma fiable ni esta alineado para conversacion; requiere fine-tuning o prompting especifico para tareas.
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Entrenado con una sola semilla y publicado como release de investigacion; la variabilidad entre semillas no esta documentada.
-- Riesgo de alucinacion y sesgos presente, como en cualquier modelo de lenguaje entrenado con datos web y publicos; no se documentan evaluaciones de sesgo.
-- No dispone de tool calling, function calling, agentes, vision ni audio.
-- No se han publicado cuantizaciones oficiales (GGUF, etc.), lo que puede limitar el despliegue en herramientas como llama.cpp u Ollama.
-- La licencia Apache 2.0 permite uso comercial, pero al ser un modelo base sin alineacion, el uso en produccion requiere validacion adicional.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- Es un modelo base sin ajuste por instrucciones: no debe usarse directamente como asistente conversacional ni para seguir instrucciones complejas sin fine-tuning previo.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- Entrenado con una única semilla: la variabilidad entre ejecuciones no está caracterizada.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (verified: false en el model-index).
+- Riesgo de alucinación inherente a un modelo base de 145 M de parámetros con 11,5B tokens de entrenamiento; no se han publicado evaluaciones de sesgo ni de seguridad.
+- La arquitectura requiere custom_code de transformers, lo que puede complicar el despliegue en herramientas que no soporten código personalizado.
+- No se dispone de información sobre tipos de cuantización ni sobre compatibilidad con llama.cpp, Ollama o vLLM.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el modelo está etiquetado como research release y no se ha validado para producción.
+- El contexto de 64k implica un coste computacional cuadrático en la relectura de tokens; no se han publicado latencias ni throughput para ese régimen.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Meridian21Lab/catalogue-150m-11.5bt
-- Pagina del proyecto: https://ai.ksopyla.com/projects/concept-reasoning/
-- Codigo: https://github.com/ksopyla/MrCogito/tree/c34ba562
-- Detalles de evaluacion: EVALUATION.md (en el repositorio del modelo)
+- Página del proyecto: https://ai.ksopyla.com/projects/concept-reasoning/
+- Código: https://github.com/ksopyla/MrCogito/tree/c34ba562
+- Detalles de evaluación: EVALUATION.md (en el repositorio del modelo)
 - Entrenamiento en W&B: https://wandb.ai/ksopyla/MrCogito/runs/perceiver_ar_perceiver_H896L3g1s9N128_20261119_221618_catalogue_reuse_n4_m120t_long
 - Modelo hermano concept-memory-140m-11.5bt: https://huggingface.co/Meridian21Lab/concept-memory-140m-11.5bt
 - Modelo hermano topic-index-140m-11.5bt: https://huggingface.co/Meridian21Lab/topic-index-140m-11.5bt
 - Modelo hermano full-attention-140m-11.5bt: https://huggingface.co/Meridian21Lab/full-attention-140m-11.5bt
+- Modelo relacionado concept-tree-140m-12.2bt: https://huggingface.co/Meridian21Lab/concept-tree-140m-12.2bt

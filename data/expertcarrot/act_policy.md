@@ -2,94 +2,103 @@
 
 ## Resumen
 
-`Expertcarrot/act_policy` es una política de imitación para robótica basada en el método Action Chunking with Transformers (ACT), publicado en el artículo arXiv 2304.13705 y entrenada con la librería LeRobot de Hugging Face. El modelo aprende a partir de datos de teleoperación y predice fragmentos cortos de acciones (action chunks) en lugar de pasos individuales, lo que reduce el error de acumulación y produce trayectorias más suaves. Está pensado para controlar un robot físico del tipo `so102_follower` con una única cámara de muñeca.
+ACT (Action Chunking with Transformers) es un método de aprendizaje por imitación que predice fragmentos cortos de acciones (chunks) en lugar de pasos individuales, lo que reduce el error de acumulación y permite ejecutar tareas de manipulación robótica con alta tasa de éxito. Este repositorio concreto, `Expertcarrot/act_policy`, es una política entrenada con LeRobot sobre un robot SO-102 follower con una única cámara de muñeca, para la tarea "pick up cube and place it on the plate".
 
-El modelo resuelve una tarea muy concreta: "pick up cube and place it on the plate" (coger un cubo y colocarlo en un plato). Se entrenó sobre un dataset propio de 20 episodios y 10.786 fotogramas a 30 FPS, con 30.000 pasos de entrenamiento, batch de 16, optimizador AdamW y tasa de aprendizaje de 1e-05. Su relevancia es la de un ejemplo reproducible de extremo a extremo del flujo de trabajo de LeRobot: grabar datos, entrenar una política ACT y desplegarla en hardware real.
+El modelo tiene 51.670.663 parámetros y un tamaño de repositorio de 0,2 GB, lo que lo sitúa en el rango de políticas ligeras aptas para inferencia en tiempo real sobre hardware de consumo. Consume un vector de estado de 7 dimensiones y una imagen RGB de 480x640, y produce un vector de acción de 7 dimensiones a 30 FPS.
 
-La arquitectura es un transformer ligero específico para robótica, no un modelo de lenguaje. Tiene 51.670.663 parámetros (unos 51,7 millones) y un tamaño de repositorio de 0,2 GB en formato safetensors. No dispone de ventana de contexto en el sentido de los LLM: consume un estado de 7 dimensiones y una imagen RGB de 480x640, y emite un vector de acción de 7 dimensiones.
+Es relevante como ejemplo reproducible de un pipeline completo de imitación robótica: dataset público de 20 episodios y 10.786 frames, configuración de entrenamiento documentada (30.000 pasos, batch 16, AdamW, lr 1e-5) y comandos de despliegue con `lerobot-rollout`. No es un modelo de lenguaje ni un modelo fundacional generalista; su ámbito es exclusivamente el control de un brazo robótico en una tarea concreta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers) sobre LeRobot |
-| Parámetros totales | 51.670.663 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política robótica; entrada: estado de 7 dimensiones + imagen 3x480x640) |
-| Tipos de cuantización | no disponible (pesos en safetensors; LeRobot no documenta cuantizaciones en la model card) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | ACT (Action Chunking with Transformers), transformer con encoder visual y decoder de acciones |
+| Parametros totales | 51.670.663 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana de observación definida por la política) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería lerobot) |
+| Formato de pesos | safetensors |
+| Entradas | `observation.state` (7,), `observation.images.cam_wrist` (3, 480, 640) |
+| Salidas | `action` (7,) |
+| Tipo de robot | `so102_follower` |
+| Cámaras | `cam_wrist` |
+| Frecuencia de control | 30 FPS |
+| Librería | lerobot |
+| Versión de LeRobot | 0.6.0 |
+| Descargas | 53 |
 
 ## Arquitectura y entrenamiento
 
-ACT es un método de aprendizaje por imitación que combina un codificador visual y un transformer que predice secuencias de acciones (chunks) en lugar de una acción por paso. La política consume `observation.state` con forma `(7,)` y la imagen `observation.images.cam_wrist` con forma `(3, 480, 640)`, y produce `action` con forma `(7,)`. El entrenamiento se realizó con LeRobot 0.6.0 durante 30.000 pasos, con batch de 16, AdamW, learning rate de 1e-05 y semilla 1000, sobre el dataset `Expertcarrot/yellow_cubereally_20261121_165513` (20 episodios, 10.786 fotogramas, 30 FPS).
+ACT es un transformer diseñado para aprendizaje por imitación que, en lugar de predecir una acción por paso, predice un chunk de acciones futuras. Esto mitiga el problema de compounding error típico de las políticas paso a paso y permite un control más suave. La política combina un encoder visual (procesa la imagen de la cámara de muñeca a 480x640) con el vector de estado propioceptivo de 7 dimensiones, y un decoder que emite las acciones de 7 grados de libertad. El paper de referencia es arXiv:2304.13705.
 
-No se documenta en la model card el número de tokens de entrenamiento (no aplica), la composición detallada del dataset más allá de la tarea, ni si hubo etapas de RLHF o DPO (no procede en aprendizaje por imitación). Tampoco se describen innovaciones adicionales como decodificación especulativa o atención lineal; la contribución técnica es la propia formulación de action chunking del paper de ACT.
+El entrenamiento se realizó con LeRobot 0.6.0 sobre el dataset `Expertcarrot/yellow_cubereally_20261121_165513`: 20 episodios teleoperados, 10.786 frames a 30 FPS, una única tarea ("pick up cube and place it on the plate"). La configuración fue de 30.000 pasos, batch size 16, optimizador AdamW, learning rate 1e-5 y semilla 1000. No se documenta número de tokens ni composición del dataset más allá de los episodios indicados; tampoco se especifica si hubo RLHF/DPO (no aplica en este paradigma, que es imitación supervisada).
 
 ## Capacidades
 
-- Control robótico de imitación para la tarea "pick up cube and place it on the plate" sobre un robot `so102_follower`.
-- Predicción de chunks de acción de 7 dimensiones a partir de estado propioceptivo de 7 dimensiones y una imagen de muñeca.
-- Ejecución en bucle cerrado con realimentación visual a 30 FPS (frecuencia del dataset de entrenamiento).
-- Integración nativa con el ecosistema LeRobot (`lerobot-rollout`, `lerobot-train`).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso en el sentido de agentes LLM; su "razonamiento" es la política de control.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá de la imagen de entrada.
+- Control robótico de manipulación: predice acciones de 7 dimensiones para un brazo SO-102 follower.
+- Aprendizaje por imitación a partir de demostraciones teleoperadas.
+- Predicción de chunks de acciones para reducir el error acumulado.
+- Percepción visual mediante una cámara de muñeca (`cam_wrist`).
+- Fusión de estado propioceptivo (7 dimensiones) e imagen RGB.
+- Ejecución a 30 FPS compatible con despliegue en tiempo real vía `lerobot-rollout`.
+- No soporta tool calling, function calling, agentes multi-paso, generación de texto, código, matemáticas, visión general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Recogida y colocación de objetos en línea de montaje: la política ejecuta la secuencia "coger cubo y depositarlo en el plato" de forma autónoma, adecuada para tareas de pick-and-place repetitivas con objetos de geometría similar.
-- Prototipado de flujos de imitación con LeRobot: sirve como referencia reproducible para validar la instalación, la calibración del robot `so102_follower` y la cámara `cam_wrist` antes de entrenar políticas propias.
-- Investigación en aprendizaje por imitación: permite comparar variantes de ACT, hiperparámetros o datasets manteniendo constante la arquitectura y el pipeline de entrenamiento.
-- Docencia y demos de robótica: el reducido tamaño (0,2 GB, ~51,7 M de parámetros) facilita ejecutarlo en equipos modestos para demostraciones en aula o laboratorio.
-- Base para fine-tuning con nuevos objetos: al ser una política ACT estándar, se puede reentrenar con un dataset propio que amplíe la variedad de cubos, platos o posiciones.
-- Benchmark interno de éxito en manipulación: útil como línea base de tasa de éxito en una tarea sencilla antes de evaluar métodos más complejos (difusión, flow matching, etc.).
+- Automatización de pick-and-place en laboratorio: la política ejecuta la tarea "pick up cube and place it on the plate" sobre un SO-102 follower, adecuada para prototipos de investigación en manipulación.
+- Replicación de experimentos de imitación: sirve como referencia reproducible para validar el pipeline de LeRobot (grabación, entrenamiento y rollout) con un dataset pequeño.
+- Base para fine-tuning en tareas similares: al ser una política ligera (51,7 M parámetros) y con licencia Apache-2.0, puede adaptarse a nuevas tareas de recogida y colocación con datos propios.
+- Evaluación de hardware de bajo coste: su tamaño permite inferencia en GPU de consumo, útil para probar brazos SO-102 en entornos con recursos limitados.
+- Docencia y formación en robótica: ejemplo completo y documentado de un flujo de aprendizaje por imitación de extremo a extremo.
+- Benchmark interno de políticas: punto de comparación para medir mejoras de nuevas políticas ACT o alternativas (Diffusion Policy, VQ-BeT) en la misma tarea.
+- Pruebas de robustez visual: permite estudiar cómo afectan cambios de iluminación, posición del cubo o distracciones a una política entrenada con 20 episodios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet." No se dispone de tasas de éxito en robot real, número de ensayos ni comparaciones cuantitativas con otras políticas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet."
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con ~51,7 M de parámetros en fp32 el peso ronda los 0,2 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer con al menos 2-4 GB libres (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no especificadas por el autor; por tamaño, una RTX 3060/4060 o superior es suficiente. Para entrenamiento (30.000 pasos, batch 16) se recomienda una GPU con al menos 8-12 GB, aunque no se documenta el consumo real.
-- Cabe en GPU consumer: sí, con alta probabilidad, dado el tamaño del modelo; no hay confirmación oficial.
-- Opciones de despliegue: LeRobot (`lerobot-rollout` con `--policy.path=Expertcarrot/act_policy`), y entrenamiento con `lerobot-train`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de política).
-- Latencia y throughput: no disponibles. La frecuencia de control esperada es de 30 FPS según el dataset, pero no se confirma latencia real en hardware.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño (51,7 M parámetros, repo de 0,2 GB) es previsible que quepa en GPUs de consumo con varios GB libres, aunque no se confirma en la información.
+- GPU recomendadas: no especificadas por el autor. El comando de entrenamiento usa `--policy.device=cuda`, lo que implica soporte CUDA.
+- ¿Cabe en GPU de consumo? Probablemente sí por tamaño, pero no hay confirmación oficial.
+- Opciones de despliegue: `lerobot-rollout` (estrategia base) y el ecosistema LeRobot; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de política).
+- Latencia y throughput: control a 30 FPS según el dataset de entrenamiento; no se publican cifras de latencia ni throughput medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Expertcarrot/act_policy | 51,7 M | estado (7,) + imagen 3x480x640 | pick and place de cubo | apache-2.0 | Hugging Face (LeRobot) |
-| Políticas ACT de referencia en LeRobot | no disponible | no disponible | tareas de manipulación diversas | apache-2.0 (típico) | Hugging Face |
-| Políticas de difusión (diffusion policy) en LeRobot | no disponible | no disponible | manipulación | no disponible | Hugging Face |
+| Expertcarrot/act_policy | 51,7 M | no disponible | sin evaluación publicada | apache-2.0 | Hugging Face (LeRobot) |
+| Diffusion Policy | no disponible | no disponible | no disponible | no disponible | no disponible en la información |
+| VQ-BeT | no disponible | no disponible | no disponible | no disponible | no disponible en la información |
 
-No se dispone de datos cuantitativos de rendimiento para establecer una comparación rigurosa con alternativas; la comparativa se limita a aspectos estructurales y de licencia.
+No se dispone de datos comparativos verificables en la información proporcionada; las alternativas citadas son referencias de categoría (políticas de imitación), no comparaciones medidas.
 
 ## Limitaciones y advertencias
 
-- Entrenada con solo 20 episodios y una única tarea; la generalización a otros objetos, posiciones o entornos es muy limitada.
-- Depende de una configuración hardware concreta: robot `so102_follower` y cámara `cam_wrist`; cambiar la cámara o su montaje puede degradar el rendimiento.
-- No hay evaluación publicada: se desconoce la tasa de éxito real y el riesgo de fallo en producción.
-- Riesgo de sobreajuste al dataset reducido y a las condiciones de iluminación y fondo de la grabación.
-- Sin capacidades lingüísticas ni de razonamiento simbólico; no debe presentarse como un modelo de propósito general.
-- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene verificar el cumplimiento en despliegues críticos.
-- No se documentan sesgos, pero al ser una política de imitación puede reproducir sesgos presentes en las demostraciones humanas (por ejemplo, trayectorias subóptimas o dependientes del operador).
+- Entrenada para una única tarea y un único robot (`so102_follower`); no generaliza a otras tareas sin reentrenamiento o fine-tuning.
+- Dataset muy reducido (20 episodios, 10.786 frames), lo que limita la robustez ante variaciones de posición, iluminación o distractores.
+- Sin resultados de evaluación publicados: no hay evidencia cuantitativa de tasa de éxito en robot real.
+- Depende de una sola cámara de muñeca; la oclusión o un montaje distinto pueden degradar el rendimiento.
+- Riesgo de sobreajuste a las condiciones exactas de recogida de datos.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- No es un modelo de lenguaje: no debe usarse para texto, código ni tareas cognitivas; las secciones de idiomas y contexto no aplican.
+- Para producción, validar en el robot objetivo y con condiciones representativas antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Expertcarrot/act_policy
-- Dataset de entrenamiento: https://huggingface.co/datasets/Expertcarrot/yellow_cubereally_20261121_165513
-- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=Expertcarrot/yellow_cubereally_20261121_165513
-- Paper de ACT: https://huggingface.co/papers/2304.13705
-- Guía de ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
-- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
+- Hugging Face: https://huggingface.co/Expertcarrot/act_policy
+- Dataset: https://huggingface.co/datasets/Expertcarrot/yellow_cubereally_20261121_165513
+- Paper ACT: https://huggingface.co/papers/2304.13705
 - Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Guía de instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
+- Guía ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
+- Documentación LeRobot: https://huggingface.co/docs/lerobot/index
+- Instalación: https://huggingface.co/docs/lerobot/main/en/installation
 - Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Referencia rápida de comandos: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentación de inferencia (rollout): https://huggingface.co/docs/lerobot/main/en/inference
+- Grabación y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Cheat-sheet CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia/rollout: https://huggingface.co/docs/lerobot/main/en/inference
+- Visualizador de dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=Expertcarrot/yellow_cubereally_20261121_165513

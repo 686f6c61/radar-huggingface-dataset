@@ -5,7 +5,7 @@
   "author": "thangalin",
   "url": "https://huggingface.co/thangalin/KeenLore-Grammar-GGUF",
   "created_at": "2026-11-27T19:55:02.000Z",
-  "updated_at": "2026-12-05T00:41:13.000Z",
+  "updated_at": "2026-12-07T07:37:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

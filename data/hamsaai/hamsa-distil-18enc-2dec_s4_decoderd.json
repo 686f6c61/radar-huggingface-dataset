@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "hamsaai/hamsa-distil-18enc-2dec_S4_decoderd",
+  "slug": "hamsaai-hamsa-distil-18enc-2dec_s4_decoderd",
+  "author": "hamsaai",
+  "url": "https://huggingface.co/hamsaai/hamsa-distil-18enc-2dec_S4_decoderd",
+  "created_at": "2026-12-07T07:55:56.000Z",
+  "updated_at": "2026-12-07T16:23:41.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "tensorboard",
+    "safetensors",
+    "whisper",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 480939520,
+  "parameters_human": "480.9M",
+  "storage_bytes": 13135971152,
+  "storage_human": "13.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}
