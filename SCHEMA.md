@@ -107,7 +107,7 @@ Una fila por modelo, con los mismos campos que el documento JSON salvo
 | `downloads_30d` | int64 | Descargas de 30 días en ese momento |
 | `trending_score` | double | Puntuación de tendencia en ese momento |
 
-Ordenada por modelo y fecha. Empieza el 15 de septiembre de 2026. Los modelos
+Ordenada por modelo y fecha. Cubre los últimos 60 días (ventana móvil). Los modelos
 con uso real (50 descargas o más, 2 likes o más, o creados en los últimos 21
 días) tienen un punto diario; el resto, uno por semana aproximadamente.
 

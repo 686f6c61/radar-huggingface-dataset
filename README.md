@@ -10,8 +10,8 @@
 Dataset abierto y versionado sobre los modelos que se publican en Hugging
 Face: metadatos normalizados, licencia clasificada, serie diaria de likes y
 descargas, los modelos que desaparecen del hub, los que cambian de nombre y
-una ficha técnica en castellano de cada uno (y en inglés de una parte cada
-vez mayor).
+una ficha técnica de cada uno en castellano y, para la mayoría, también en
+inglés.
 
 Lo genera **[HF//RADAR](https://radar-huggingface.686f6c61.dev)**, un radar
 que sigue el hub y redacta una ficha de cada modelo que indexa. Este
@@ -21,20 +21,9 @@ repositorio es su salida de datos y se actualiza tres veces al día.
 
 ## Qué hay dentro
 
-Cifras del 14 de noviembre de 2026 (las actuales están en `index.json` y en
-`manifest.json`):
-
-| | |
-|---|---|
-| Modelos | 130.647, de 42.119 autores |
-| Con licencia abierta (`oss`) | 90.724 |
-| Sin licencia declarada o no reconocida (`unknown`) | 37.610 |
-| Con licencia no comercial (`non-commercial`) | 2.313 |
-| Retirados del hub (se conservan, marcados) | 10.263 |
-| Renombrados | 2.992 |
-| Puntos de la serie de métricas | 3.424.740, desde el 15 de septiembre de 2026 |
-| Fichas en castellano | 130.647 |
-| Fichas en inglés | 23.544 |
+<!-- radar:stats -->
+(cifras que rellena el worker en cada pasada)
+<!-- /radar:stats -->
 
 **No todos los modelos tienen licencia abierta.** Cada uno lleva su licencia
 clasificada en `license_family`; si solo quieres los abiertos, filtra por
@@ -70,14 +59,9 @@ Seis tablas que se cruzan por el id del modelo en Hugging Face (`id`, o
 `model_id` en `metrics`). El detalle de cada columna está en
 [SCHEMA.md](SCHEMA.md).
 
-| Tabla | Filas | Qué es |
-|---|---|---|
-| `models.parquet` | 130.647 | Una fila por modelo: metadatos, licencia, tamaño, formatos, avisos |
-| `metrics.parquet` | 3.424.740 | Serie temporal: likes, descargas de 30 días y tendencia por modelo y día |
-| `fichas_es.parquet` | 130.647 | La ficha técnica de cada modelo en castellano (Markdown) |
-| `fichas_en.parquet` | 23.544 | La traducción de la ficha al inglés, donde la hay |
-| `tombstones.parquet` | 10.263 | Modelos retirados del hub, con lo que vivieron y el patrón de su retirada |
-| `renames.parquet` | 2.992 | Repositorios renombrados: id antiguo, id nuevo y fecha |
+<!-- radar:tables -->
+(cifras que rellena el worker en cada pasada)
+<!-- /radar:tables -->
 
 En `models` encontrarás, entre otras columnas:
 
@@ -169,10 +153,14 @@ df = pd.read_json(url, lines=True)
 
 ## De dónde sale cada dato
 
-- **Qué modelos entran.** El radar lee las listas de tendencia, de recién
-  creados y de recién actualizados del hub, e indexa lo que aparece en ellas.
-  Empezó en agosto de 2026. No es un espejo del hub: un modelo que nunca pasó
-  por esas listas no está aquí.
+- **Qué modelos entran.** El radar empezó en agosto de 2026 y lee las listas
+  de tendencia, de recién creados y de recién actualizados del hub. Desde
+  noviembre de 2026, además, cada ciclo repasa todo lo publicado en los
+  últimos 7 días con licencia declarada e indexa lo que falte, así que lo
+  reciente con licencia abierta está completo (la cobertura está en la tabla
+  de cifras). No es un espejo de todo el hub: lo anterior solo está si pasó
+  por esas listas, y los repositorios sin card, sin métricas y sin metadatos
+  esperan a tenerlos.
 - **Metadatos.** Vienen de la API de Hugging Face. Los textos libres de las
   model cards (licencia, librería, tarea, modelo base) se sanean al entrar.
 - **Licencia.** `license` es lo que declara el autor; `license_family` es una
@@ -183,8 +171,8 @@ df = pd.read_json(url, lines=True)
 - **Métricas.** Un pase diario, hacia las 02:00 UTC, lee likes y descargas de
   cada modelo. Los que tienen uso real (50 descargas o más, 2 likes o más, o
   creados en los últimos 21 días) se leen a diario; el resto, más o menos una
-  vez por semana. Por eso el número de puntos por modelo varía (mediana de 27
-  y máximo de 61 a 14 de noviembre de 2026).
+  vez por semana. Por eso el número de puntos por modelo varía (la mediana y el
+  máximo están en la tabla de cifras).
 - **Retirados.** Un modelo se marca como retirado cuando el hub responde 404
   de verdad. `removed_at` es la fecha del pase que lo detectó, no la real.
 - **Patrón de retirada.** El hub no publica motivos. `removal_pattern` es el
@@ -203,8 +191,11 @@ df = pd.read_json(url, lines=True)
 - `downloads_30d` ya es una ventana móvil de 30 días, tal como la publica el
   hub. La diferencia entre dos días de la serie es la diferencia de esa
   ventana, no las descargas de un día.
-- La serie de métricas empieza el 15 de septiembre de 2026. Antes de esa
-  fecha solo hay fotos del dataset completo en las releases.
+- La serie de métricas es una ventana móvil de los últimos 60 días: el radar
+  no guarda puntos más antiguos, y cada pasada los saca de `metrics.parquet`.
+  La fecha del primer punto está en la tabla de cifras. Si necesitas una serie
+  más larga, guarda tus copias: las versiones anteriores de la tabla siguen en
+  el historial del repositorio de Hugging Face.
 - `base_model` va tal como lo escribe el autor y puede nombrar varios modelos.
 - Las fichas pueden contener errores: contrasta con la model card original
   antes de usar un modelo en producción.
