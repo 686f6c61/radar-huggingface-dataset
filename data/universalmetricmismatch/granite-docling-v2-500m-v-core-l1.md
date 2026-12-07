@@ -2,100 +2,101 @@
 
 ## Resumen
 
-granite-docling-v2-500m-V-CORE-L1 es una recompresión y cuantización del modelo multimodal ibm-granite/granite-docling-v2-500m de IBM, publicada por el usuario UniversalMetricMismatch bajo el marco que el autor denomina V-CORE (L1)-Certified v6.0. El modelo base es un vision-language model orientado a la conversión de documentos a formato estructurado (DocTags), es decir, una tarea de OCR y comprensión de layout documental. Esta variante reduce el tamaño de los pesos de 1.153,2 MB a 526,2 MB mediante una mezcla de capas en INT4 y FP16.
+`granite-docling-v2-500m-V-CORE-L1` es una version cuantizada y empaquetada del modelo vision-lenguaje `ibm-granite/granite-docling-v2-500m` de IBM, publicada por el usuario UniversalMetricMismatch bajo el ecosistema denominado V-CORE (Optimus v6). El modelo original esta disenado para conversion de documentos a formatos estructurados (DocTags) y tareas OCR sobre imagenes de paginas. Esta variante aplica una mezcla de cuantizacion INT4 y FP16 sobre las capas del transformer, reduciendo el peso en disco de aproximadamente 1,15 GB a unos 526 MB, con una similitud coseno de logits declarada de 0,99503 frente a la referencia BF16.
 
-La propuesta concreta del autor es una compresión de 2,19x (‑54,4 %) manteniendo una similitud de coseno de logits de 0,99503 frente a la referencia FP32, con una huella de RAM en CPU de 2,76 GB. El modelo se distribuye tanto en safetensors como en un bundle propietario `.vcore` de 540 MB que, según la model card, incorpora un "pasaporte" de pruebas formales en Lean 4 (27 módulos, 0 sorry). La relevancia práctica está en el despliegue de OCR documental en dispositivos de borde con menos de 3 GB de memoria.
+El paquete incluye ademas un bundle propietario en formato `.vcore` de 540 MB con un "pasaporte" de pruebas formales en Lean 4 (27 modulos, cero `sorry`) y utilidades de despliegue propias (`vcore-web`, `vcore-ui`, `vcore-serve`). El modelo se distribuye con licencia Apache 2.0 y esta pensado para ejecucion en dispositivos con menos de 3 GB de RAM de pico, lo que lo hace candidato a entornos edge o portatiles sin GPU dedicada.
 
-El modelo conserva la arquitectura del original (transformer vision-language de tipo image-text-to-text) y está pensado para idioma inglés. La licencia declarada es Apache 2.0, heredada del modelo base. No debe confundirse el etiquetado "L1-certified" con una certificación de terceros: se trata de una afirmación del publicador, sin verificación independiente en la información disponible.
+Es relevante ahora porque combina un modelo de documento de IBM con una tecnica de compresion agresiva que mantiene, segun el autor, la validez de salida en DocTags al 100%. No obstante, conviene tratar con cautela las afirmaciones de "verificacion formal" y los benchmarks autoinformados: no hay validacion independiente disponible y el repositorio de GitHub asociado no aparece referenciado por IBM ni por la comunidad de Docling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-language (image-text-to-text), base ibm-granite/granite-docling-v2-500m |
-| Parametros totales | 371.365.306 (safetensors) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer vision-lenguaje (image-text-to-text), derivado de granite-docling-v2-500m |
+| Parametros totales | 371.365.306 (segun safetensors del repo) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mezcla INT4 (311 capas) + FP16 (232 capas); bundle `.vcore`; tag 8-bit |
+| Tipos de cuantizacion | INT4 + FP16 mixtos (311 capas INT4, 232 capas FP16 segun model card); tag del repo: int4, 8-bit |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors y bundle propietario `.vcore` |
-| Tamano del repositorio | 1,1 GB |
-| Tamano de pesos declarado | 526,2 MB (safetensors comprimido) / 540 MB (`.vcore`) |
-| Pipeline | image-text-to-text |
-| Libreria | transformers (con `trust_remote_code`) |
+| Formato de pesos | safetensors, bundle propietario `.vcore` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del granite-docling-v2-500m de IBM, un vision-language model de ~371 M de parametros disenado para tareas de document understanding y conversion a DocTags. La intervencion del publicador no reentrena el modelo: aplica una asignacion selectiva de precision por capas (311 capas en INT4 y 232 en FP16, con 310 capas filtradas por el denominado "Optimus") para reducir el peso sin degradar la salida OCR. Segun la model card, la fidelidad se mide por similitud de coseno de logits (0,99503 frente a FP32) y por la validez de los DocTags generados (100 % validos).
+El modelo base es un transformer vision-lenguaje de IBM orientado a la conversion de documentos a DocTags, el formato estructurado que emplea la libreria Docling. La variante V-CORE no reentrena el modelo: aplica una politica de cuantizacion mixta capa a capa (311 capas en INT4 y 232 en FP16, con 310 capas descartadas o "filtradas por Optimus" segun la model card) y empaqueta el resultado en safetensors y en un bundle `.vcore`. El autor reporta una compresion de 2,19x en tamano (de 1.153,2 MB a 526,2 MB) y una reduccion del pico de RAM en CPU de aproximadamente 4,20 GB a 2,76 GB.
 
-No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, ni sobre si hubo RLHF o DPO; esos datos corresponden al modelo base de IBM y no se detallan en la informacion proporcionada. La innovacion declarada por el publicador es el empaquetado `.vcore` con pruebas formales en Lean 4 y la politica de mezcla de precisiones. Conviene tratar estas afirmaciones como no verificadas de forma independiente.
+La model card menciona una "certificacion L1" mediante pruebas formales en Lean 4 sobre 27 modulos, con cero `sorry`, y un DOI de Zenodo. Esta verificacion, en el mejor de los casos, cubriria propiedades del codigo de inferencia o del empaquetado, no la correccion semantica del modelo. No se aportan detalles sobre el dataset de entrenamiento original, el numero de tokens, ni si hubo RLHF o DPO; toda esa informacion corresponde al modelo base de IBM y no se reproduce aqui. La carga del modelo requiere `trust_remote_code=True` y el paquete `vcore_l1` del repositorio del autor.
 
 ## Capacidades
 
-- Conversion de imagenes de documentos a DocTags estructurados (OCR con layout).
-- Comprension de imagen y texto conjuntamente (image-text-to-text).
-- Generacion de texto descriptivo a partir de imagenes de paginas.
-- Soporte de prompts conversacionales mediante plantilla de chat (`apply_chat_template`).
-- Ejecucion en CPU y GPU (el ejemplo de la model card usa `device="cuda" if available else "cpu"`).
+- Generacion de texto a partir de imagenes de documentos (image-text-to-text).
+- OCR y conversion de documentos a DocTags estructurados mediante el token especial `<doclang>`.
+- Comprension de layout de pagina: tablas, parrafos, listas y bloques estructurales, heredada del modelo base.
+- Conversacion multimodal de un solo turno orientada a extraccion (pipeline `conversational`).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingues: limitadas al ingles segun el campo `language`.
-- Tool calling / function calling: no disponible.
-- Modo thinking, vision avanzada o audio: no disponible (solo vision para documentos).
+- Capacidades especiales: empaquetado `.vcore` con visor web interactivo (`vcore-web`, `vcore-ui`, `vcore-serve`).
 
 ## Casos de uso
 
-- Digitalizacion de facturas y albaranes: el modelo convierte imagenes de documentos a DocTags, lo que permite extraer campos estructurados en pipelines contables sin depender de OCR comercial.
-- Archivado de documentacion tecnica: procesar manuales y reportes en PDF escaneados para generar representaciones estructuradas indexables, aprovechando la fidelidad OCR declarada (100 % DocTags validos).
-- Digitalizacion en dispositivos de borde: con una huella de RAM de 2,76 GB en CPU, puede ejecutarse en mini-PC o gateways industriales para escanear documentos localmente sin enviar datos a la nube.
-- Preprocesado para RAG documental: usar la salida DocTags como entrada limpia y estructurada para un pipeline de recuperacion aumentada, reduciendo errores de parsing posteriores.
-- Automatizacion de back-office: integracion en flujos de validacion de formularios donde se necesita extraer texto y estructura de imagenes de forma determinista (`do_sample=False`).
-- Prototipado rapido con transformers: al mantener la interfaz de `AutoProcessor` y un wrapper de vision-seq, permite sustituir el modelo base por esta variante cuantizada para pruebas de concepto con menor requisito de memoria.
+- Digitalizacion de facturas y albaranes en ingles: el modelo recibe la imagen de la pagina y devuelve DocTags que se pueden parsear a JSON o Markdown, adecuado para pipelines de contabilidad con documentos escaneados.
+- Extraccion de tablas de informes tecnicos: gracias a su entrenamiento especifico en layout, puede identificar filas y columnas y emitir estructuras tabulares en DocTags para su carga en bases de datos.
+- OCR en dispositivos edge: con un pico de RAM inferior a 3 GB, se puede ejecutar en mini-PC, Raspberry Pi de gama alta o portatiles sin GPU dedicada para digitalizar documentos localmente sin enviar datos a la nube.
+- Preprocesado para RAG documental: convertir PDFs escaneados a texto estructurado antes de chunking e indexacion en un vector store, usando el modelo como etapa de parsing.
+- Archivado y busqueda en repositorios historicos: procesar lotes de documentos en ingles para generar representaciones DocTags indexables y habilitar busqueda por contenido.
+- Prototipado rapido con visor web: usar `vcore-web` para validar la calidad de extraccion sobre un conjunto de documentos antes de integrar el modelo en un pipeline de produccion.
+- Automatizacion de back-office en entornos con requisitos de residencia de datos: al ser Apache 2.0 y ejecutable en local, permite desplegar OCR sin dependencia de APIs externas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los de la model card del publicador, que comparan la variante cuantizada con el modelo oficial en BF16. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Los unicos datos disponibles son los autoinformados por el autor en la model card. No hay evaluacion independiente.
 
-| Metrica | IBM oficial (BF16) | V-CORE Optimus v6 | Mejora / fidelidad |
+| Metrica | IBM oficial (BF16) | V-CORE Optimus v6 | Comentario |
 |---|---|---|---|
-| Tamano del modelo | 1.153,2 MB | 526,2 MB | 2,19x compresion (‑54,4 %) |
-| Similitud de coseno de logits | 1,00000 | 0,99503 | 99,50 % alineacion vs FP32 |
-| RAM pico en CPU | ~4,20 GB | 2,76 GB | Cabe en dispositivos < 3 GB |
-| Vision OCR (`<doclang>`) | DocTags validos | 100 % DocTags validos | Sin degradacion OCR |
+| Tamano del modelo | 1.153,2 MB | 526,2 MB | 2,19x de compresion (-54,4%) |
+| Similitud coseno de logits | 1,00000 | 0,99503 | 99,50% de alineamiento vs FP32 |
+| Pico de RAM en CPU | ~4,20 GB | 2,76 GB | Cabe en dispositivos < 3 GB |
+| OCR de vision (`<doclang>`) | DocTags validos | 100% DocTags validos | Sin degradacion declarada |
 | Asignacion de capas | 543 capas FP16 | 311 INT4 + 232 FP16 | 310 capas filtradas |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, DocVQA, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por tamano de pesos (526 MB) cabria en GPUs con 2-4 GB de VRAM, pero no se confirma en la informacion.
-- RAM en CPU: 2,76 GB pico segun la model card, lo que permite ejecucion en dispositivos de menos de 3 GB.
-- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer moderna (RTX 3060 o superior) seria suficiente en teoria, pero no hay datos oficiales.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de pesos, aunque no se confirma.
-- Opciones de despliegue: transformers con `trust_remote_code`; el autor ofrece `vcore-web`, `vcore-ui` y `vcore-serve` para el bundle `.vcore`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; por tamano (371 M de parametros en INT4/FP16 mixto) cabe holgadamente en GPUs de 4-6 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien A100/H100 para lotes grandes.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 4 GB de VRAM; tambien en CPU con ~2,76 GB de pico de RAM.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y el paquete `vcore_l1`; `vcore-serve` para API; `vcore-web` y `vcore-ui` para interfaz. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| granite-docling-v2-500m-V-CORE-L1 | 371 M | no disponible | Apache 2.0 | Hugging Face (54 descargas) | Cuantizado INT4/FP16, bundle `.vcore` |
-| ibm-granite/granite-docling-v2-500m (base) | ~500 M (nominal) | no disponible | Apache 2.0 | Hugging Face (IBM) | Referencia BF16, sin cuantizar |
-| Otros OCR/VLM de ~500 M | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
+| granite-docling-v2-500m-V-CORE-L1 | 371 M | no disponible | Apache 2.0 | Hugging Face + GitHub del autor | Cuantizado INT4/FP16, bundle `.vcore` |
+| ibm-granite/granite-docling-v2-500m | ~500 M (nominal) | no disponible | Apache 2.0 | Hugging Face (IBM) | Modelo base oficial en BF16 |
+| Docling (pipeline completo) | N/A (herramienta) | N/A | MIT | GitHub / PyPI | Pipeline de conversion que integra modelos de layout y OCR |
+| Donut (variantes OCR) | ~200 M | no disponible | MIT | Hugging Face | Alternativa OCR end-to-end en ingles |
 
-La comparativa se limita al modelo base, ya que no se han proporcionado datos de alternativas equivalentes en la informacion disponible.
+La comparativa se limita a la informacion disponible; no se dispone de datos de rendimiento cruzado entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- El etiquetado "L1-certified" y las pruebas en Lean 4 son afirmaciones del publicador, sin verificacion independiente disponible.
-- El wrapper `VCoreModelForVision2Seq` y el bundle `.vcore` son propietarios y requieren `trust_remote_code=True`, lo que implica ejecutar codigo de terceros.
-- La model card contiene errores evidentes (por ejemplo, `images=` sin valor en el ejemplo de codigo), lo que reduce la fiabilidad de la documentacion.
-- Riesgo de alucinacion en la generacion de DocTags no cuantificado; la metrica de similitud de logits no garantiza correccion semantica en todos los documentos.
-- El repositorio tiene muy poca traccion (54 descargas, 0 likes) y fue creado recientemente, por lo que no hay validacion de la comunidad.
-- Aunque la licencia declarada es Apache 2.0, conviene revisar los terminos del modelo base de IBM antes de uso comercial.
-- No se especifica la longitud de contexto, lo que limita la planificacion para documentos de muchas paginas.
+- El modelo solo declara soporte para ingles; el rendimiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion en la generacion de DocTags: el autor afirma 100% de validez estructural, pero no hay validacion independiente de fidelidad semantica.
+- Las afirmaciones de "verificacion formal en Lean 4" y "certificacion L1" no cuentan con respaldo de IBM ni de la comunidad Docling; deben tratarse como marketing del autor hasta que se verifiquen.
+- El repositorio de GitHub referenciado (`fomamarkov-creator/vcore-l1-certified`) y el DOI de Zenodo no estan avalados por la organizacion IBM; auditar el codigo antes de usarlo en produccion.
+- La carga requiere `trust_remote_code=True` y un paquete de Python externo (`vcore_l1`), lo que introduce superficie de ataque y dependencia de mantenimiento.
+- El bundle `.vcore` es un formato propietario sin especificacion publica; no hay garantia de interoperabilidad futura.
+- La cuantizacion mixta INT4/FP16 puede degradar casos limite no cubiertos por la similitud de logits global.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base de IBM puede tener terminos adicionales que conviene revisar.
+- El modelo esta pensado para extraccion de documentos, no para conversacion general ni razonamiento multi-paso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UniversalMetricMismatch/granite-docling-v2-500m-V-CORE-L1
 - Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-500m
-- Repositorio del publicador: https://github.com/fomamarkov-creator/vcore-l1-certified
+- Repositorio V-CORE L1: https://github.com/fomamarkov-creator/vcore-l1-certified
 - DOI Zenodo: 10.5281/zenodo.24527692
+- Docling (proyecto IBM): https://github.com/docling-project/docling

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "haruuuuu-1256/daifuku-prototype-v1",
+  "slug": "haruuuuu-1256-daifuku-prototype-v1",
+  "author": "haruuuuu-1256",
+  "url": "https://huggingface.co/haruuuuu-1256/daifuku-prototype-v1",
+  "created_at": "2026-12-06T10:55:06.000Z",
+  "updated_at": "2026-12-07T03:56:11.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "japanese input",
+    "kana kanji conversion",
+    "zenzai",
+    "daifuku",
+    "ja",
+    "base_model:Miwa-Keita/zenz-v2.5-medium",
+    "base_model:quantized:Miwa-Keita/zenz-v2.5-medium",
+    "license:cc-by-sa-4.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 81007104,
+  "parameters_human": "81.0M",
+  "storage_bytes": 48810688,
+  "storage_human": "49 MB",
+  "context_length": 1024,
+  "base_model": "haruuuuu-1256/sweet-zenz-v1.2-small, Miwa-Keita/zenz-v2.5-medium, Miwa-Keita/zenz-v3.1-small",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

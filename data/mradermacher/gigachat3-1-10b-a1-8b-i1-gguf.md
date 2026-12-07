@@ -2,49 +2,50 @@
 
 ## Resumen
 
-GigaChat3.1-10B-A1.8B-i1-GGUF es una cuantizacion en formato GGUF del modelo GigaChat3.1-10B-A1.8B, publicada por el usuario mradermacher. El modelo base procede del repositorio airparadox/GigaChat3.1-10B-A1.8B, una variante de la familia GigaChat 3.1 de Sber. La nomenclatura del nombre (10B-A1.8B) sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 10.000 millones de parametros totales y 1.800 millones de parametros activos por token, aunque esta informacion no se confirma de forma explicita en la model card disponible.
+GigaChat3.1-10B-A1.8B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado originalmente por el equipo de GigaChat (Sber) y publicado en el repositorio base `airparadox/GigaChat3.1-10B-A1.8B`. Esta ficha concreta corresponde a la cuantizacion GGUF realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y motores compatibles. El modelo combina 10.672 millones de parametros totales con aproximadamente 1.800 millones de parametros activos por token, lo que ofrece un equilibrio entre capacidad y coste computacional en inferencia.
 
-Este repositorio concreto es un artefacto de cuantizacion, no el modelo original: recoge multiples variantes de cuantizacion generadas con pesos ponderados (imatrix), orientadas a reducir el peso del modelo para su despliegue en hardware con memoria limitada mediante llama.cpp y ecosistemas compatibles. El repositorio tiene un tamano de 0,1 GB y no registra descargas ni likes en el momento de la consulta.
+La relevancia de esta publicacion radica en su enfoque multilingue (ruso e ingles declarados), su soporte para tool calling y su ventana de contexto largo, caracteristicas orientadas a casos de uso conversacionales y de agentes. La cuantizacion i1 (imatrix) de mradermacher cubre un rango amplio de precisiones, desde IQ1_S hasta Q6_K, lo que facilita el despliegue en escenarios que van desde GPUs de gama alta hasta equipos con VRAM limitada.
 
-La relevancia de esta ficha es practica: permite a desarrolladores evaluar si las cuantizaciones GGUF del modelo GigaChat 3.1 son adecuadas para su infraestructura. No obstante, la informacion publicada en este repositorio es muy escasa (sin licencia, idiomas ni pipeline declarados), por lo que muchos campos de esta ficha se marcan como no disponibles.
+El repositorio acumula mas de 5.100 descargas y esta etiquetado como compatible con endpoints, lo que sugiere su uso en infraestructuras de inferencia estandarizadas. La licencia MIT del modelo base simplifica su adopcion comercial, aunque conviene verificar las condiciones del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida del nombre; no confirmada en la model card) |
-| Parametros totales | 15.797.785 (dato de safetensors del repo; no coincide con el nombre comercial de 10B) |
-| Parametros activos | 1.800 millones (inferido del sufijo A1.8B; no confirmado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); modelo base en safetensors |
+| Arquitectura | Mixture of Experts (MoE), transformer |
+| Parametros totales | 10.672.535.616 |
+| Parametros activos | Aproximadamente 1.800 millones (segun denominacion A1.8B) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | Ruso (ru), ingles (en) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (cuantizaciones i1); pesos originales en transformers/safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio no describe la arquitectura del modelo base. Por el nombre del modelo (GigaChat3.1-10B-A1.8B) se infiere una arquitectura transformer con mezcla de expertos (MoE), con unos 10.000 millones de parametros totales y 1.800 millones activos, pero esta inferencia no se confirma en la informacion proporcionada. Tampoco se detallan los datos de entrenamiento, el numero de tokens procesados, la composicion del corpus ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo emplea una arquitectura Mixture of Experts con 10.672 millones de parametros totales y aproximadamente 1.800 millones activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. La model card del repositorio base incluye la etiqueta `fp8`, lo que indica que los pesos originales se distribuyen en formato de 8 bits de coma flotante, y `long-context`, que apunta a una ventana de contexto extendida aunque no se especifica su longitud exacta en la informacion disponible.
 
-Lo unico documentado en este repositorio es el proceso de cuantizacion: se trata de cuantizaciones con pesos ponderados mediante imatrix (marcadas como "weighted/imatrix quants"), generadas a partir del modelo airparadox/GigaChat3.1-10B-A1.8B con la herramienta de conversion de llama.cpp (convert_type: hf). La model card incluye metadatos tecnicos de la conversion (quantize_version 2, output_tensor_quantised 1) y una etiqueta "nicoboss", sin mas explicacion.
+El entrenamiento incluye ajuste por instrucciones (etiqueta `instruct`) y soporte explicito para tool use. No se detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion de mradermacher utiliza un fichero imatrix (0,2 GB) para generar cuantizaciones ponderadas, lo que mejora la calidad respecto a las cuantizaciones estaticas en rangos bajos de bits.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada de un modelo de lenguaje de gran escala, aunque no se detalla en la informacion disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional con ajuste por instrucciones.
+- Razonamiento multi-paso orientado a tareas de agente.
+- Soporte de tool calling y function calling, segun la etiqueta `tool-use`.
+- Capacidades multilingues en ruso e ingles.
+- Ventana de contexto largo (etiqueta `long-context`), aunque sin cifra publicada.
+- Compatibilidad con endpoints de inferencia estandarizados.
+- No se documentan capacidades de vision, audio ni modo thinking en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPU consumer o incluso en CPU con llama.cpp, reduciendo el requisito de memoria frente al modelo base en safetensors.
-- Prototipado rapido en local: usar Ollama o llama.cpp con una cuantizacion Q5_K_M para probar el comportamiento del modelo GigaChat 3.1 sin aprovisionar infraestructura de servidor.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece mas de 20 variantes (desde IQ1_S hasta Q6_K), lo que permite medir la degradacion de calidad frente al ahorro de memoria en un mismo modelo.
-- Servicio de inferencia en CPU: las variantes de baja precision (Q2_K, IQ2_M) posibilitan ejecutar el modelo en servidores sin GPU para tareas de baja concurrencia.
-- Integracion en pipelines offline: el formato GGUF es compatible con llama-cpp-python, lo que facilita incrustar el modelo en aplicaciones de escritorio o procesos batch.
-- Pruebas de concepto multilingues: si el modelo base soporta ruso e ingles (habitual en la familia GigaChat), estas cuantizaciones permiten validar ese soporte antes de adoptar el modelo completo.
+- Atencion al cliente automatizada en ruso e ingles: el modelo puede gestionar conversaciones multi-turno con contexto extendido, adecuado para soporte tecnico y consultas de producto en ambos idiomas.
+- Agentes con tool calling: integracion en pipelines donde el modelo invoca APIs externas (calendarios, bases de datos, servicios REST) gracias a su soporte explicito de function calling.
+- Asistentes de codigo en produccion: con 1.800 millones de parametros activos, el coste por token es contenido, lo que permite desplegarlo en entornos de CI/CD o como copiloto interno sin infraestructura de GPU de gama alta.
+- Despliegue en hardware de consumo: las cuantizaciones i1-Q4_K_M (6,6 GB) e i1-Q4_K_S (6,2 GB) caben en GPUs de 8 GB de VRAM, lo que habilita prototipos locales en estaciones de trabajo.
+- Procesamiento de documentos largos en ruso: la ventana de contexto extendida permite resumir o extraer informacion de contratos, informes o articulos sin truncar el contenido.
+- Chatbots especializados en dominio: el ajuste por instrucciones y la licencia MIT permiten fine-tuning posterior y despliegue comercial en productos verticales (legal, salud, educacion) en los idiomas soportados.
+- Sistemas de enrutamiento y clasificacion: el bajo numero de parametros activos lo hace adecuado para tareas de alta concurrencia donde la latencia importa, como clasificacion de tickets o enrutamiento de consultas.
 
 ## Benchmarks y rendimiento
 
@@ -52,27 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; para un modelo MoE de ~10B totales, una cuantizacion Q4_K_M rondaria los 6-7 GB en disco, y las variantes Q2/IQ2 quedarian en torno a 3-4 GB, aunque estas cifras son estimaciones y no datos publicados.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: probablemente si en tarjetas con 8-12 GB de VRAM para cuantizaciones Q4 o inferiores, segun el tamano real del modelo base (no confirmado).
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada segun cuantizacion: i1-IQ1_S ~2,4 GB; i1-Q2_K ~4,1 GB; i1-IQ3_S ~4,8 GB; i1-Q4_K_S ~6,2 GB; i1-Q4_K_M ~6,6 GB; i1-Q5_K_M ~7,7 GB; i1-Q6_K ~8,9 GB.
+- GPUs recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones Q4-Q6; A100 o H100 para despliegues de alta concurrencia con precision completa o FP8.
+- Cabe en GPU de consumo: si, desde 8 GB de VRAM con cuantizaciones Q4; con 12-16 GB se pueden usar Q5 y Q6 con contexto amplio.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; para los pesos originales en transformers, vLLM o TGI con soporte FP8.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el bajo numero de parametros activos (1.800 millones) sugiere throughput elevado en relacion con el tamano total, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones comparables de otros modelos de la misma categoria.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| GigaChat3.1-10B-A1.8B | 10,67 B | ~1,8 B | No disponible | MIT | GGUF, safetensors |
+| Modelos MoE de ~10 B comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone en la informacion proporcionada de datos suficientes sobre modelos alternativos de la misma categoria (MoE de ~10 B con ~2 B activos) para establecer una comparativa rigurosa con parametros, contexto y rendimiento verificables.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia, lo que impide confirmar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base (airparadox/GigaChat3.1-10B-A1.8B) antes de usarlo en produccion.
-- El campo de parametros totales de safetensors (15.797.785) no coincide con el nombre comercial del modelo (10B), lo que genera incertidumbre sobre el tamano real y la arquitectura.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan la calidad de forma significativa; no se recomiendan para tareas de razonamiento o codigo.
-- No se declaran idiomas soportados; el comportamiento multilingue no esta verificado.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje, agravado por la falta de documentacion sobre alineacion y entrenamiento.
-- El repositorio no registra descargas ni validacion de la comunidad, por lo que la calidad de las cuantizaciones no esta contrastada.
-- Al ser un artefacto de cuantizacion de terceros, no hay garantia de soporte ni mantenimiento por parte del autor del modelo original.
+- Idiomas limitados a ruso e ingles; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en cuantizaciones de baja precision (IQ1, IQ2, Q2_K), que degradan la calidad de forma notable.
+- Las cuantizaciones por debajo de Q4 pueden producir respuestas incoherentes o perdida de capacidad de tool calling; se recomienda Q4_K_M o superior para produccion.
+- La longitud exacta de contexto no esta publicada; conviene validarla empiricamente antes de disenar flujos que dependan de ventanas largas.
+- Aunque la licencia es MIT, deben revisarse las condiciones del modelo base `airparadox/GigaChat3.1-10B-A1.8B` y los terminos de uso de GigaChat originales para uso comercial.
+- No se documentan evaluaciones de sesgo, seguridad ni robustez adversarial en la informacion disponible.
+- El repositorio tiene un numero muy bajo de likes (1), lo que no implica calidad pero si menor validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/GigaChat3.1-10B-A1.8B-i1-GGUF
+- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/mradermacher/GigaChat3.1-10B-A1.8B-i1-GGUF
 - Modelo base: https://huggingface.co/airparadox/GigaChat3.1-10B-A1.8B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/GigaChat3.1-10B-A1.8B-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#GigaChat3.1-10B-A1.8B-i1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Teach AI to make decisions your way.",
-      "url": "https://zils.ai/",
-      "snippet": "Zils Zils Teach AI to make decisions your way. Show Zils examples with the right answers. It trains a small model your app can use to sort requests, flag problems, or score matches."
-    },
-    {
-      "title": "GitHub - ooo-hq/zils: A small decision model improved through a ...",
-      "url": "https://github.com/ooo-hq/zils/tree/main",
-      "snippet": "zils.ai/model A small decision model with a Bittensor training competition. Zils returns probabilities for yes/no decisions, choices, and scores without generating text. The current model is an experimental 0.8B candidate. This repository contains the miner, validator, benchmark, and testnet integration. Zils was previously named Fez."
-    }
-  ]
+  "sources": []
 }

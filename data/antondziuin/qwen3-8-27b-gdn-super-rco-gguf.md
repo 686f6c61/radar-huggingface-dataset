@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Qwen3.8-27B-GDN-Super-RCO-GGUF es una cuantización GGUF de precisión mixta del modelo Qwen/Qwen3.8-27B (26.895.998.464 parámetros reales según safetensors), publicada por el usuario AntonDziuin. El paquete combina el modelo base con un super-adapter de harness-hub y un LoRA ortogonal de 48 capas sobre Gated DeltaNet (GDN), manteniendo las puertas de recurrencia GDN en FP32 exacto para preservar la estabilidad numérica del estado recurrente. Se distribuye en dos ediciones orientadas a presupuestos de VRAM concretos: 11,20 GiB (3,57 bpw) para GPUs de 16 GB y 9,20 GiB (2,94 bpw) para GPUs de 12 GB.
+Qwen3.8-27B-GDN-Super-RCO-GGUF es una cuantización GGUF de precisión mixta del modelo Qwen/Qwen3.8-27B (26.900 millones de parámetros), publicada por el desarrollador independiente AntonDziuin. El paquete combina tres piezas: el modelo base Qwen3.8-27B, un adaptador LoRA entrenado con aprendizaje por refuerzo on-policy sobre las capas Gated DeltaNet (GDN) del transformer, y un esquema de cuantización mixta de 1.251 bloques optimizado mediante programación dinámica. El resultado es una build de 11,20 GiB (3,57 bits por peso) que cabe en GPU de consumo con 16 GB de VRAM.
 
-La relevancia de esta ficha reside en que demuestra que un modelo híbrido de 26,9B parámetros con 48 capas recurrentes GDN y solo 16 capas de atención completa puede ejecutarse en GPUs de consumo con contexto de 32K, gracias a que el estado recurrente GDN ocupa 149,6 MiB constantes independientemente de la longitud de contexto. El autor reporta velocidades de 58,2-61,8 tok/s en modo plano y hasta 217,4 tok/s en generación de código con decodificación especulativa DFlash en una RTX 5080 de 16 GB.
+La innovación principal es el adaptador GDN-only: 74,07 millones de parámetros (0,275% del total) entrenados durante 28 ciclos de RL on-policy con una combinación de REINFORCE, TIS/MIS, Dr. GRPO, DAPO, Self-OPD y DRE. Según el autor, este adaptador eleva la precisión en GPQA Diamond de 68,18% a 74,24% respecto a la build cuantizada sin RL, y HumanEval+ hasta 91,46%. El adaptador se distribuye también como fichero GGUF independiente (141,31 MiB, F16) que puede acoplarse a builds Q8_0 o BF16 sin fusionar mediante `--lora`.
 
-La cuantización se realizó con el asignador de bits por programación dinámica de llama.cpp (`llama-quantize --target-size`) calibrado sobre una imatrix de 1.251 fragmentos, con fijación de sensibilidad inspirada en RCO: las 96 puertas `ssm_alpha`/`ssm_beta` en F32, `output.weight` en Q6_K y `token_embd` en Q5_K/Q4_K. La licencia es Apache 2.0 y el repositorio ocupa 36,0 GB.
+El modelo está pensado para despliegue local en llama.cpp con decodificación especulativa (DFlash), soporte de agentes y generación de código. La licencia es Apache 2.0. Es relevante ahora porque demuestra que el post-entrenamiento selectivo sobre un subconjunto mínimo de capas puede recuperar y superar el rendimiento de cuantizaciones mucho mayores (Q8_0 de 26,70 GiB) a una fracción del coste de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con 48 capas Gated DeltaNet (recurrentes) y 16 capas de atención completa (64 mixers en total) |
-| Parametros totales | 26.895.998.464 (26,9B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32K verificado en las builds; contexto nativo del modelo base no disponible en la información proporcionada |
-| Tipos de cuantizacion | GGUF de precisión mixta: 3,57 bpw (11,20 GiB) y 2,94 bpw (9,20 GiB); sin tensores de 1 bit ni 2 bit; `output.weight` en Q6_K, `token_embd` en Q5_K/Q4_K, puertas GDN en F32; KV cache en q8_0 |
-| Idiomas soportados | Inglés y multilingüe (según tags de la model card) |
+| Arquitectura | Transformer híbrido con atención Gated DeltaNet (GDN) en 48 capas; etiquetas qwen35/qwen3.8 |
+| Parametros totales | 26.895.998.464 (26,90B) |
+| Parametros activos | No es MoE; adaptador LoRA GDN de 74,07M (0,275%) |
+| Longitud de contexto | Hasta 32K verificado (NIAH 4K–32K, 60/60); contexto máximo nativo no disponible |
+| Tipos de cuantizacion | GGUF mixta DP-optimal de 1.251 bloques a 3,5737 bpw (11,20 GiB); sin tensores de 1 o 2 bits; 449 tensores F32; también Q8_0 y BF16 del base |
+| Idiomas soportados | Inglés y multilingüe (según tags; lista completa no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); adaptador LoRA en GGUF F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura híbrida en la que 48 de las 64 capas mixer son Gated DeltaNet, un mecanismo de atención lineal recurrente con compuertas, y las 16 restantes son capas de atención completa. Esta proporción reduce el crecimiento del KV cache: solo las 16 capas de atención completa contribuyen al KV, que crece a 544 MiB por cada 16K tokens en q8_0, mientras que el estado recurrente GDN se mantiene en 149,6 MiB constantes. Las 96 puertas de recurrencia (`ssm_alpha` y `ssm_beta`, dos por capa GDN) se mantienen en FP32 exacto en todas las builds para evitar deriva numérica en la recurrencia.
+El modelo base Qwen3.8-27B emplea una arquitectura híbrida de atención con capas Gated DeltaNet (GDN), una variante de atención lineal con compuertas que reduce el coste computacional en contextos largos. Sobre este base se aplica un adaptador LoRA ortogonal de 48 capas que afecta exclusivamente a los módulos GDN (240/240 módulos cubiertos), con 74,07M parámetros entrenables. El adaptador se entrena con RL on-policy durante 28 ciclos usando REINFORCE con corrección TIS/MIS, Dr. GRPO, DAPO, Self-OPD y DRE; el código liberado también soporta SAPO con multi-minibatch. El adaptador se fusiona en BF16 (merge-first) antes de la cuantización.
 
-El proceso de cuantización parte de una fusión BF16 del super-adapter de harness-hub con el modelo base, más un LoRA ortogonal de 48 capas GDN. Sobre esa fusión se aplica una asignación de bits por programación dinámica de llama.cpp calibrada con una imatrix de 1.251 fragmentos generada con Unsloth (`imatrix_unsloth.gguf`). El autor aclara que las builds RCOv3-DP no ejecutan el solver riemanniano de ISTA-DASLab, sino que adoptan una fijación de sensibilidad inspirada en RCO combinada con el asignador DP nativo de llama.cpp. La model card no detalla el volumen de tokens de entrenamiento ni la composición del dataset del modelo base, y no se menciona RLHF ni DPO en la información disponible.
+La cuantización usa un esquema de precisión mixta de 1.251 bloques optimizado por programación dinámica bajo una restricción de presupuesto de bits, inspirado en el framework RCO (Riemannian Constrained Optimization) de ISTA-DASLab. Se incluye una ablación de fijación de compuertas en F32 que afecta a 449 tensores. El autor reporta cero pérdida de cuantización en razonamiento, código y recuperación a 32K respecto al padre Q8_0. El despliegue recomendado es llama.cpp con decodificación especulativa DFlash.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno con contexto de hasta 32K tokens.
-- Razonamiento y resolución de problemas en varios pasos, orientado a flujos de agentes según los tags del repositorio.
-- Generación de código, con rendimiento medido especialmente alto en decodificación especulativa DFlash (217,4 tok/s en tareas de código).
-- Soporte de decodificación especulativa mediante DFlash con draft cuantizado en Q4_0.
-- Capacidades multilingües según los tags del modelo (inglés y multilingüe).
-- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue como servicio.
-- No se documenta soporte de tool calling, function calling ni visión en la información proporcionada.
+- Razonamiento matemático y científico (evaluado en GPQA Diamond).
+- Generación de código (evaluado en HumanEval+), con soporte para pipelines de agentes.
+- Modo thinking (etiquetas think) y modo no-thinking, ambos evaluados en IFBench.
+- Seguimiento de instrucciones complejas (IFBench Think-ON y No-Think).
+- Recuperación de información en contexto largo (Multi-Needle NIAH 4K–32K).
+- Soporte multilingüe (inglés y otros idiomas; lista no detallada).
+- Compatible con endpoints y con decodificación especulativa DFlash en llama.cpp.
+- Tool calling y function calling: no confirmado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Asistencia de código en estación de trabajo local: con la build de 11,20 GiB en una GPU de 16 GB y DFlash activado, el modelo alcanza 217,4 tok/s en generación de código, lo que permite autocompletado e iteración interactiva sin depender de la nube.
-- Agentes autónomos de varios pasos: el contexto de 32K y el bajo crecimiento del KV cache (544 MiB por 16K tokens en q8_0) permiten mantener historiales largos de herramientas y observaciones dentro de una GPU de consumo.
-- Despliegue en GPUs de 12 GB: la build de 9,20 GiB a 2,94 bpw cabe con contexto de 16K en unos 10,8 GiB de proceso, adecuada para portátiles con RTX 4080/5070 o similares.
-- Procesamiento de documentos largos en local: la naturaleza híbrida con 48 capas recurrentes mantiene el coste de memoria casi plano frente a la longitud de contexto, lo que abarata el análisis de textos extensos en hardware modesto.
-- Servicio de inferencia autohospedado: al ser compatible con endpoints y con llama.cpp, puede exponerse tras una API interna para equipos que requieran privacidad de datos sin renunciar a un modelo de 26,9B.
-- Prototipado e investigación en arquitecturas híbridas: sirve como banco de pruebas reproducible para comparar el comportamiento de atención lineal GDN frente a atención completa en tareas de razonamiento y código.
-- Evaluación de cuantización de precisión mixta: útil para estudiar el impacto de mantener puertas recurrentes en F32 frente a cuantizarlas, dado que el autor documenta el esquema de asignación de bits.
+- Asistente de código en local: con HumanEval+ de 91,46% y 175–217 tok/s en generación de código sobre RTX 5080, es adecuado para autocompletado y generación de funciones en entornos sin GPU de datacenter.
+- Razonamiento científico y QA técnico: GPQA Diamond de 74,24% permite usarlo como asistente de preguntas de dominio experto en física, química y biología a nivel de posgrado.
+- Análisis de documentos largos: la ventana de 32K con 100% de recall en NIAH permite resumir y consultar contratos, informes o bases de código extensas en una sola pasada.
+- Agentes autónomos de múltiples pasos: el modo thinking y el seguimiento de instrucciones (IFBench 75,33%) lo hacen apto para bucles de razonamiento con planificación.
+- Despliegue en estación de trabajo con 16 GB: al ocupar 11,20 GiB, cabe en una RTX 5080/4080 y deja margen para el contexto KV, permitiendo inferencia privada sin enviar datos a la nube.
+- Evaluación e investigación de cuantización: el adaptador LoRA independiente y el harness de evaluación reproducible permiten reproducir las ablaciones y estudiar el efecto del RL selectivo sobre capas GDN.
+- Servicio de atención al cliente multi-turno: el contexto de 32K y el soporte multilingüe permiten mantener historiales largos de conversación con recuperación fiable de datos previos.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros). Solo se documentan métricas de velocidad y memoria medidas por el autor:
+| Benchmark | RCOv4 11,20 GiB | Base+Super Q8_0 (26,70 GiB) | Padre Q8_0 + gdn_s3_final | Base 11,2G (sin RL) |
+|---|---|---|---|---|
+| GPQA Diamond (198) | 74,24% (147/198) | 67,17% | 73,74% | 68,18% |
+| HumanEval+ (164) | 91,46% (150/164) | 90,24% (aprox., +1,22 pp) | 89,63% | no disponible |
+| IFBench Think-ON (300) | 75,33% / 78,33% | no disponible | no disponible | no disponible |
+| Multi-Needle NIAH 4K–32K | 60/60 (100,0%) | no disponible | no disponible | no disponible |
+| Truncación GPQA | 22,22% | no disponible | no disponible | 37,37% |
 
-| Metrica | Build 11,20 GiB (16 GB) | Build 9,20 GiB (12 GB) |
-|---|---|---|
-| Velocidad plana @ 32K (RTX 5080) | 58,2 tok/s | 61,8 tok/s |
-| Velocidad DFlash media @ 32K | 155,6 tok/s | No aplica (no cabe en 12 GB) |
-| Velocidad DFlash en código | 217,4 tok/s | No aplica |
-| VRAM total medida (Win 11, nvidia-smi) | 13,5-13,9 GiB plano; 15,0-15,2 GiB con DFlash | ~11,5-11,8 GiB a 16K; 11,88-12,40 GiB a 32K |
-| KV cache (q8_0) | 544 MiB por 16K tokens | 544 MiB por 16K tokens |
-| Estado GDN constante | 149,6 MiB | 149,6 MiB |
-
-No se han publicado resultados de benchmarks de calidad en la información disponible.
+Rendimiento en RTX 5080 16GB con DFlash: 133,25 tok/s de media y 175,46 tok/s en código a 8K; 155,6 tok/s de media y 217,4 tok/s en código a 32K. El autor reporta que la build 11,20 GiB es 13,0×–46,6× más rápida que el baseline Q8_0. Significancia estadística: McNemar p=0,0227 (GPQA vs Base 11,2G) y p=0,0161 (GPQA vs Q8_0).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13,5-13,9 GiB para la build de 11,20 GiB en modo plano a 32K; 15,0-15,2 GiB con DFlash Q4_0 a 32K. La build de 9,20 GiB requiere ~10,8 GiB de proceso a 16K y 11,88-12,40 GiB a 32K en Windows.
-- GPU recomendadas: RTX 5080 de 16 GB (mediciones del autor), RTX 4090/4080 de 16 GB para la build grande; RTX 4080 Laptop, 5070 o similares de 12 GB para la build compacta. En A100/H100 el modelo cabe holgadamente y permite contextos mayores.
-- Cabe en GPU de consumo: sí, en GPUs de 16 GB con la build de 11,20 GiB y en GPUs de 12 GB con la build de 9,20 GiB (en Linux headless o con `-ot token_embd.weight=CPU` si se apura a 32K en Windows).
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama y servidores compatibles con endpoints; vLLM y TGI no se mencionan en la información disponible.
-- Latencia y throughput: 58,2-61,8 tok/s en modo plano a 32K y 155,6 tok/s medios (217,4 en código) con DFlash en RTX 5080.
-- Nota de plataforma: en Windows, WDDM y el escritorio reservan típicamente 0,6-1,2 GiB de VRAM, lo que hace que 32K a plena descarga en 12 GB quede al límite.
+- VRAM para la build insignia: 11,20 GiB de pesos; con contexto de 32K hay que sumar la caché KV, por lo que se recomienda 16 GB para uso cómodo.
+- GPU de consumo: cabe en RTX 5080, RTX 4080, RTX 4090 (16–24 GB); en 12 GB solo con contextos reducidos o la edición v3 de 9,20 GiB.
+- GPU de datacenter: A100, H100 y L40S sin problema; permiten contextos largos y mayor throughput.
+- Despliegue: llama.cpp (recomendado, con DFlash y `--lora` para el adaptador), Ollama y otros frontends compatibles con GGUF. vLLM y TGI no se mencionan en la información disponible.
+- Throughput medido: 133–217 tok/s en RTX 5080 según longitud de contexto y tipo de tarea.
+- El adaptador LoRA GDN (141,31 MiB) puede añadirse a builds Q8_0/BF16 sin fusionar mediante `--lora`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad para comparar rendimiento con alternativas. La comparación se limita a parámetros, contexto y licencia según la información disponible:
+| Modelo | Parametros | Contexto | GPQA Diamond | HumanEval+ | Licencia | VRAM |
+|---|---|---|---|---|---|---|
+| Qwen3.8-27B GDN-Super-RCO v4 (11,20 GiB) | 26,90B | 32K verificado | 74,24% | 91,46% | Apache 2.0 | 11,20 GiB |
+| Qwen3.8-27B Base+Super Q8_0 | 26,90B | no disponible | 67,17% | 90,24% (aprox.) | Apache 2.0 | 26,70 GiB |
+| Qwen3.8-27B Base 11,2G (sin RL) | 26,90B | no disponible | 68,18% | no disponible | Apache 2.0 | 11,20 GiB |
+| Qwen3.8-27B GDN-Super-RCO v4.1 Abliterated noIQ2 | 26,90B | no disponible | no disponible | no disponible | Apache 2.0 | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-27B-GDN-Super-RCO (esta ficha) | 26,9B | 32K verificado | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.8-27B (base) | 26,9B | No disponible | No disponible en la información | Pesos originales en Hugging Face |
-| Alternativas de ~27B | No disponible | No disponible | No disponible | No disponible |
+La comparativa se limita a variantes del mismo modelo base porque la información proporcionada no incluye datos de modelos de otros autores. No se dispone de comparación con Llama, Mistral u otros modelos de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de calidad (benchmarks completos, KLD frente a BF16) en la información disponible; el autor indica que las verificaciones son "bounded smoke slices" de 30-40 elementos y que los conjuntos completos están planificados.
-- La cuantización a 2,94 bpw puede degradar tareas sensibles; el autor no documenta la pérdida de calidad frente al modelo base.
-- Las mediciones de VRAM y velocidad provienen de una única plataforma (RTX 5080, Windows 11) y pueden no trasladarse a otras GPUs o sistemas operativos.
-- En GPUs de 12 GB bajo Windows, 32K de contexto queda al límite por la reserva de WDDM; se recomienda 16K o descargar `token_embd` a CPU.
-- DFlash no cabe en GPUs de 12 GB según las mediciones del autor.
-- El modelo está orientado principalmente al inglés y multilingüe sin detalle de cobertura por idioma; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el super-adapter deben verificarse por separado; la información disponible no detalla sus términos individuales.
-- El nombre "RCO" es una inspiración de nomenclatura, no una implementación del solver riemanniano de ISTA-DASLab; no debe interpretarse como tal.
+- El adaptador RL se entrena solo sobre capas GDN; el resto de pesos permanece en el estado del base más el super-adapter, por lo que las mejoras están acotadas a ese subconjunto.
+- Los benchmarks provienen del propio autor y del harness liberado; no hay validación independiente en la información disponible.
+- La truncación en GPQA sigue siendo del 22,22%, lo que indica que el modelo aún corta respuestas largas en razonamiento complejo.
+- La lista completa de idiomas no está detallada; el soporte multilingüe se declara pero no se cuantifica.
+- La cuantización a 3,57 bpw, aunque el autor reporta cero pérdida frente a Q8_0, puede degradar tareas no evaluadas (por ejemplo, tool calling o matemáticas simbólicas).
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.8-27B y del super-adapter de harness-hub por si añaden restricciones.
+- Riesgo de alucinación inherente a modelos de 27B; no se reportan evaluaciones de factualidad.
+- El autor es un desarrollador independiente; no hay garantía de mantenimiento ni soporte a largo plazo.
+- El nombre "RCO" hace referencia al framework de ISTA-DASLab, pero esta build no es un producto oficial de dicho laboratorio.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/AntonDziuin/Qwen3.8-27B-GDN-Super-RCO-GGUF
+- Hugging Face: https://huggingface.co/AntonDziuin/Qwen3.8-27B-GDN-Super-RCO-GGUF
+- Repositorio de código, pipelines y harness de evaluación: https://github.com/antondziuin/Qwen3.8-27B-GDN-Super-RCO
+- Edición Abliterated: https://huggingface.co/AntonDziuin/Qwen3.8-27B-GDN-Super-RCO-Abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Super-adapter: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
-- Framework GSQ-RCO de ISTA-DASLab: https://github.com/IST-DASLab/RCO
-- Build 11,20 GiB: https://huggingface.co/AntonDziuin/Qwen3.8-27B-GDN-Super-RCO-GGUF/resolve/main/Qwen3.8-27B-GDN-Super-RCOv3-DP-11.2GiB-3.57bpw.gguf
-- Build 9,20 GiB: https://huggingface.co/AntonDziuin/Qwen3.8-27B-GDN-Super-RCO-GGUF/resolve/main/Qwen3.8-27B-GDN-Super-RCOv3-DP-9.2GiB-2.94bpw.gguf
+- Adaptador LoRA GDN: https://huggingface.co/AntonDziuin/Qwen3.8-27B-GDN-Super-RCO-GGUF/resolve/main/adapters/gdn_s3_final.gguf
+- Builds v3 archivadas: https://huggingface.co/AntonDziuin/Qwen3.8-27B-GDN-Super-RCO-GGUF/tree/main/archive/v3
+- Framework RCO de ISTA-DASLab: https://github.com/IST-DASLab/RCO

@@ -2,88 +2,87 @@
 
 ## Resumen
 
-LibreUniMatchl-flow-sintel es un modelo de estimación de flujo óptico (optical flow) publicado por el proyecto LibreYOLO. No es un modelo de lenguaje: se trata de un checkpoint de la familia UniMatch, concretamente la variante GMFlow+ con refinamiento por regresión local (scale2 con 6 pasos de regresión), afinada sobre el conjunto de datos MPI Sintel y reempaquetada para la tarea `flow` de la librería LibreYOLO. El modelo original procede del repositorio autonomousvision/unimatch y del paper "Unifying Flow, Stereo and Depth Estimation" (Xu et al., IEEE TPAMI 2023).
+LibreUniMatchl-flow-sintel es un checkpoint de estimación de flujo óptico empaquetado para la librería LibreYOLO, dentro de su tarea `flow`. No se trata de un modelo de lenguaje, sino de una red de visión por computador derivada de UniMatch (arquitectura GMFlow+ con refinamiento por regresión local), concretamente la variante `gmflow-scale2-regrefine6` afinada sobre el conjunto de datos MPI Sintel. El autor del empaquetado es el proyecto LibreYOLO; el trabajo original procede de autonomousvision (Universidad de Tubinga y MPI-IS), publicado en el paper "Unifying Flow, Stereo and Depth Estimation" (IEEE TPAMI 2023).
 
-El modelo resuelve el problema de estimar el movimiento denso entre dos fotogramas consecutivos, devolviendo un campo de flujo de dimensiones (H, W, 2) en píxeles sobre el lienzo original, junto con una utilidad de visualización mediante la rueda de color de Middlebury. Es relevante para pipelines de visión por computador que necesitan flujo óptico de calidad en escenas con movimiento complejo, y su empaquetado en LibreYOLO facilita la integración con el resto de tareas de la librería (detección, segmentación, etc.).
+El modelo resuelve el problema de correspondencia densa entre dos fotogramas consecutivos: dada una pareja de imágenes, devuelve un campo de flujo de dimensiones (H, W, 2) en píxeles sobre el lienzo original, que puede visualizarse con la rueda de color de Middlebury. Su relevancia práctica está en que permite integrar estimación de flujo óptico de calidad académica en un pipeline unificado de visión (la API de LibreYOLO), sin gestionar por separado el código y los pesos de UniMatch.
 
-La información disponible es escasa: se trata de un artefacto de conversión de pesos con envoltorio de metadatos, sin model card extensa, sin benchmarks publicados en el repositorio y sin datos de descargas o validación comunitaria. La licencia declarada es MIT, aunque el propio autor advierte que la licencia de los pesos upstream no está confirmada por el publicador original.
+El repositorio es extremadamente ligero (0,0 GB según Hugging Face, probablemente por redondeo), acumula 68 descargas y ninguna valoración, y se publicó en noviembre de 2026. Las modificaciones respecto al checkpoint original son exclusivamente de metadatos: los tensores se almacenan sin cambios dentro del esquema de checkpoint de LibreYOLO.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GMFlow+ (UniMatch) con refinamiento por regresión local, scale2, 6 pasos de regresión |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | MIT (declarada por el proyecto LibreYOLO; ver advertencias) |
-| Formato de pesos | checkpoint `.pt` de LibreYOLO (tensores originales empaquetados en el esquema de la librería) |
+| Arquitectura | GMFlow+ (UniMatch) con escala 2 y 6 pasos de refinamiento por regresión local |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de dos imágenes) |
+| Tipos de cuantizacion | no disponible (checkpoint en punto flotante; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | MIT (interpretación divulgada por LibreYOLO; el publicador original no emitió licencia separada para los pesos) |
+| Formato de pesos | checkpoint `.pt` con esquema LibreYOLO (tarea `flow`); tensores originales sin modificar |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura GMFlow+ tal como se implementa en UniMatch, un diseño que unifica estimación de flujo óptico, estéreo y profundidad bajo un mismo marco de trabajo. La variante aquí publicada corresponde a la configuración `gmflow-scale2-regrefine6`, es decir, predicción a dos escalas con seis iteraciones de refinamiento mediante regresión local. El checkpoint de partida es `gmflow-scale2-regrefine6-sintelft-6e39e2b9.pth`, que ya incorpora un ajuste fino sobre MPI Sintel en el repositorio upstream.
+La arquitectura subyacente es GMFlow+, el componente de flujo óptico del marco unificado UniMatch. Se trata de una red de emparejamiento denso que combina una etapa de correlación global a escala 2 con seis iteraciones de refinamiento mediante regresión local, lo que permite recuperar detalles finos en regiones con movimiento complejo u oclusiones. El checkpoint concreto parte de los pesos `gmflow-scale2-regrefine6-sintelft-6e39e2b9.pth` del MODEL_ZOO de UniMatch, correspondientes al ajuste fino sobre MPI Sintel.
 
-No se dispone de información sobre el número de tokens, la composición exacta del dataset de entrenamiento ni la presencia de etapas de RLHF o DPO (no aplicables en este dominio). La única modificación realizada por LibreYOLO es el reempaquetado de los tensores en el esquema de checkpoint de la librería bajo la tarea `flow`; los parámetros aprendidos son idénticos a los del modelo original. El script de conversión está disponible en `weights/convert_unimatch_weights.py` del repositorio de LibreYOLO.
+No se dispone de información sobre el número de tokens, la composición exacta del dataset de entrenamiento ni el uso de RLHF/DPO (categorías no aplicables a este tipo de modelo). El ajuste fino sobre Sintel es el factor determinante del comportamiento: mejora la precisión en escenas sintéticas con movimiento no rígido y grandes desplazamientos, a costa de possible especialización excesiva respecto a dominios reales.
 
 ## Capacidades
 
-- Estimación de flujo óptico denso entre dos imágenes o fotogramas, con salida de campo vectorial (dx, dy) en píxeles sobre el lienzo original.
-- Refinamiento iterativo mediante regresión local (6 pasos) para mejorar la precisión en bordes y regiones con movimiento complejo.
-- Predicción a dos escalas (scale2) para capturar tanto movimientos grandes como pequeños.
+- Estimación de flujo óptico denso entre pares de imágenes, con salida de campo (dx, dy) en píxeles sobre el lienzo original.
 - Visualización del flujo mediante la rueda de color de Middlebury (`r.flow.to_rgb()`).
-- Integración con la API unificada de LibreYOLO (`LibreYOLO("modelo.pt")`), lo que permite combinar la tarea `flow` con otras tareas de la librería.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Integración con la API de LibreYOLO: `LibreYOLO("LibreUniMatchl-flow-sintel.pt")` y llamada con una lista de rutas de imagen.
+- Manejo de grandes desplazamientos y movimiento no rígido gracias al refinamiento local en seis pasos.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües (no es un modelo de lenguaje).
 - No dispone de modo thinking, visión de alto nivel, audio ni generación de texto.
 
 ## Casos de uso
 
-- Estabilización de vídeo: el campo de flujo denso permite estimar el movimiento entre fotogramas consecutivos y compensarlo para reducir vibraciones en grabaciones handheld o de dron.
-- Interpolación de fotogramas: a partir del flujo directo e inverso entre dos fotogramas se pueden sintetizar fotogramas intermedios para aumentar la tasa de refresco en postproducción o vídeo slow-motion.
-- Seguimiento de objetos y personas: el flujo sirve como señal auxiliar para asociar detecciones entre fotogramas en pipelines de tracking multi-objeto, especialmente en escenas con oclusiones parciales.
-- Análisis de movimiento en videovigilancia: detección de dirección e intensidad de movimiento en escenas estáticas para alertas de intrusión o análisis de tráfico.
-- Odometría visual y robótica: estimación del movimiento aparente de la cámara a partir del flujo entre imágenes consecutivas, como entrada para módulos de SLAM o navegación.
-- Preprocesado para modelos generativos de vídeo: generación de mapas de flujo que alimenten módulos de warping o control de movimiento en pipelines de difusión de vídeo.
-- Evaluación y depuración de datasets de vídeo: detección de fotogramas duplicados, cortes de escena o desalineaciones mediante el análisis de la magnitud del flujo.
+- Estabilización de vídeo: estimar el flujo entre fotogramas consecutivos para compensar movimiento de cámara y aplicar warping temporal, aprovechando la salida densa por píxel.
+- Interpolación de fotogramas: usar el campo de flujo para sintetizar fotogramas intermedios en postproducción o reproducción a mayor tasa de refresco.
+- Seguimiento de objetos y segmentación por movimiento: derivar máscaras de movimiento a partir de la magnitud del flujo para aislar regiones en movimiento en escenas de vigilancia o conducción.
+- Análisis de movimiento en vídeo científico: cuantificar desplazamientos en microscopía o imagen médica donde se requiere flujo denso y subpíxel.
+- Preprocesado para modelos de vídeo: alimentar módulos de predicción temporal o de profundidad con correspondencias densas entre fotogramas.
+- Evaluación comparativa de algoritmos de flujo: servir como referencia afinada en Sintel dentro de experimentos académicos, dado que reproduce el checkpoint oficial de UniMatch.
+- Integración en pipelines de visión con LibreYOLO: unificar detección, segmentación y flujo en una sola dependencia para prototipos rápidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de error de punto final (EPE) ni comparaciones numéricas sobre Sintel, KITTI u otros conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; al tratarse de una variante scale2 con 6 pasos de refinamiento, el consumo será superior al de variantes de una sola escala, pero no se aportan cifras.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el modelo se distribuye como checkpoint `.pt` para la librería LibreYOLO, que habitualmente soporta ejecución en GPU, pero no se especifican requisitos mínimos.
-- Opciones de despliegue: la API documentada es `libreyolo` (carga mediante `LibreYOLO("LibreUniMatchl-flow-sintel.pt")`). No se mencionan exportaciones a ONNX, TensorRT, vLLM, llama.cpp ni Ollama (estas dos últimas no aplican a un modelo de visión).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible con precisión; al ser un modelo de visión de tamaño moderado (checkpoint de GMFlow+ escala 2), se espera un consumo inferior al de los grandes modelos de lenguaje, pero no se documenta cifra concreta.
+- GPU recomendadas: no disponible. Por la naturaleza del modelo, una GPU con soporte CUDA de gama media o alta (por ejemplo, RTX 3060 en adelante) sería suficiente en la mayoría de escenarios, aunque no hay confirmación del autor.
+- Compatibilidad con GPU de consumo: probable, pero no confirmada en la información disponible.
+- Opciones de despliegue: la vía documentada es la librería LibreYOLO (`pip install libreyolo`), que carga el checkpoint `.pt`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Escalas / refinamiento | Dataset de ajuste | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LibreUniMatchl-flow-sintel | GMFlow+ (UniMatch) | scale2, 6 pasos de regresión | MPI Sintel | MIT (declarada) | Hugging Face (LibreYOLO) |
-| UniMatch GMFlow+ original (`gmflow-scale2-regrefine6-sintelft`) | GMFlow+ (UniMatch) | scale2, 6 pasos de regresión | MPI Sintel | Sin licencia de pesos separada publicada | Repositorio autonomousvision/unimatch |
-| RAFT | RAFT (correlación + GRU iterativa) | multi-iteración | FlyingChairs, FlyingThings3D, Sintel (variantes) | BSD-3 (código) | Repositorio princeton-vl/RAFT |
-| FlowFormer | Transformer con coste de atención | multi-iteración | Sintel, KITTI (variantes) | No confirmada | Repositorio dcharatan/flowformer |
+| LibreUniMatchl-flow-sintel | no disponible | no aplica | no disponible (checkpoint Sintel de UniMatch) | MIT (interpretación del empaquetador) | Hugging Face, 68 descargas |
+| UniMatch (gmflow-scale2-regrefine6-sintelft) | no disponible | no aplica | referencia oficial del paper TPAMI 2023 | sin licencia de pesos separada | GitHub autonomousvision + S3 |
+| GMFlow (original) | no disponible | no aplica | inferior en Sintel según el paper de UniMatch | MIT (código) | GitHub |
+| RAFT | no disponible | no aplica | referencia clásica de flujo óptico | BSD-3 (código) | GitHub |
 
-La comparativa se limita a alternativas de la misma categoría (flujo óptico denso). No se dispone de datos de rendimiento numérico para establecer comparaciones cuantitativas entre ellas en esta ficha.
+La comparativa se limita a alternativas de la misma categoría (flujo óptico denso); no se dispone de métricas numéricas para contrastar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Licencia ambigua en los pesos: el autor declara MIT, pero reconoce explícitamente que el publicador original (autonomousvision) no emitió una licencia separada para los checkpoints y que la concesión MIT es una interpretación del proyecto LibreYOLO, no confirmada por el autor upstream. Verificar antes de uso comercial.
-- Sin benchmarks ni métricas publicadas en el repositorio: no hay evidencia numérica del rendimiento del checkpoint reempaquetado frente al original.
-- Sin descargas ni validación comunitaria: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación independiente.
-- Especializado en un único dominio: afinado sobre MPI Sintel, un dataset de escenas sintéticas con movimiento complejo; puede degradarse en dominios muy distintos (imagen médica, satelital, microscopía) sin reentrenamiento.
-- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni razonamiento; cualquier caso de uso que requiera esas capacidades queda fuera de su alcance.
-- Dependencia de la librería LibreYOLO para la carga: el formato `.pt` está empaquetado en el esquema de dicha librería, por lo que no es directamente compatible con otras herramientas sin conversión.
-- Riesgo de artefactos en regiones ocluidas o sin textura: inherente a los métodos de flujo óptico denso, aunque no se documenta específicamente para este checkpoint.
+- Especialización en Sintel: el ajuste fino sobre un dataset sintético puede degradar el rendimiento en vídeo real con ruido, iluminación variable u oclusiones no representadas.
+- Licencia ambigua: el publicador original no emitió una licencia específica para los pesos; el MIT aplicado por LibreYOLO es una interpretación divulgada, no confirmada por autonomousvision. Para uso comercial conviene revisar `LICENSE` y `NOTICE` del repositorio.
+- Sin métricas publicadas: no hay benchmarks que permitan validar el rendimiento antes de desplegar.
+- Modelo de visión sin capacidades de lenguaje: no admite prompts, tool calling ni razonamiento; cualquier caso de uso debe plantearse como procesamiento de imágenes.
+- Dependencia de la librería LibreYOLO: la carga del checkpoint requiere su esquema específico; no es directamente interoperable con otros frameworks sin conversión.
+- Sin información sobre sesgos: al no procesar lenguaje ni datos personales de forma directa, el riesgo de sesgo social es bajo, pero puede heredar sesgos de los datasets de entrenamiento (Sintel, KITTI) en cuanto a tipos de escena y condiciones de captura.
+- Riesgo de alucinación no aplicable en el sentido habitual, pero sí de flujo incorrecto en regiones ocluidas o sin textura, donde la red puede producir correspondencias espurias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LibreYOLO/LibreUniMatchl-flow-sintel
+- Hugging Face: https://huggingface.co/LibreYOLO/LibreUniMatchl-flow-sintel
 - Repositorio LibreYOLO: https://github.com/LibreYOLO/libreyolo
-- Repositorio upstream UniMatch: https://github.com/autonomousvision/unimatch
+- UniMatch (autonomousvision): https://github.com/autonomousvision/unimatch
 - Checkpoint original: https://s3.eu-central-1.amazonaws.com/avg-projects/unimatch/pretrained/gmflow-scale2-regrefine6-sintelft-6e39e2b9.pth
-- Paper: Xu, Zhang, Cai, Rezatofighi, Yu, Tao y Geiger. "Unifying Flow, Stereo and Depth Estimation." IEEE TPAMI 2023.
+- Paper: Xu, Zhang, Cai, Rezatofighi, Yu, Tao y Geiger, "Unifying Flow, Stereo and Depth Estimation", IEEE TPAMI 2023.

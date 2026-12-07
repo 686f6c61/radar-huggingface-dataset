@@ -2,84 +2,99 @@
 
 ## Resumen
 
-Qwen3-SuperMathTies-0.6B es un modelo de lenguaje publicado en Hugging Face por el usuario kazako5er bajo licencia MIT. Por la nomenclatura del identificador, se trata de una variante de la familia Qwen3 de aproximadamente 0,6 mil millones de parametros, presumiblemente especializada en matematicas y construida mediante la tecnica de fusion de modelos (model merging) conocida como TIES, que combina los pesos de varios modelos ajustados para resolver tareas especificas. El nombre "SuperMath" sugiere un ajuste fino orientado a razonamiento matematico y resolucion de problemas numericos.
+Qwen3-SuperMathTies-0.6B es un modelo de lenguaje causal de 0,6 mil millones de parámetros creado por el usuario kazako5er mediante la fusión de dos ajustes especializados del Qwen3-0.6B original: Qwen3-0.6B-Math-Expert (suayptalha) y PhantomReasoning-Qwen3-0.6B-gsminf (kilian-group). El objetivo declarado es mejorar el rendimiento en problemas de matematicas de nivel de instituto, bachillerato y universidad, combinando las capacidades de resolución matemática de un modelo con las de razonamiento reforzado del otro.
 
-La relevancia de este tipo de publicaciones es doble: por un lado, demuestra que es posible obtener modelos especializados de matematicas en tamanos reducidos que caben en GPUs de consumo; por otro, ilustra la practica creciente de la comunidad de publicar fusiones de modelos derivadas de pesos abiertos. Al tratarse de un modelo derivado de Qwen3, hereda la arquitectura transformer decoder-only propia de esa familia, aunque la model card publicada no aporta detalles tecnicos adicionales.
+La fusión se realizó con la técnica TIES (Trim, Elect, Merge), que poda parámetros redundantes y resuelve conflictos de signo entre los modelos fuente antes de combinar los pesos, preservando el modelo base Qwen3-0.6B como ancla. El resultado es un checkpoint en precisión bfloat16 con una ventana de contexto de 32.768 tokens (40.960 embeddings de posición máximos) y soporte multilingüe declarado para inglés, chino, árabe, amárico y otros idiomas.
 
-La informacion disponible es muy limitada: la model card solo contiene la declaracion de licencia MIT, sin descripcion de arquitectura, datos de entrenamiento, capacidades o benchmarks. La ficha que sigue refleja unicamente lo que puede inferirse del identificador y de las convenciones de la familia Qwen3, marcando explicitamente como "no disponible" todo aquello que el autor no ha documentado.
+El modelo es relevante porque demuestra que técnicas de model merging pueden producir especializaciones matemáticas funcionales en el rango sub-1B, un tamaño desplegable en hardware de consumo. Su licencia MIT y su compatibilidad con transformers, text-generation-inference y vLLM lo hacen accesible para experimentación e integración en pipelines ligeros de razonamiento matemático.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (inferida de la familia Qwen3; no confirmada en la model card) |
-| Parametros totales | Aproximadamente 0,6 mil millones (segun el identificador del modelo) |
-| Parametros activos | No aplica (no es MoE, segun el tamano indicado) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer causal decoder-only (Qwen3) |
+| Parametros totales | 751.632.384 (~0,75B segun safetensors; 0,6B nominal) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens (40.960 max position embeddings) |
+| Tipos de cuantizacion | bfloat16 nativo; GGUF Q6_K disponible en repo separado |
+| Idiomas soportados | Ingles, chino, arabe, amharico y otros (multilingue) |
 | Licencia | MIT |
-| Formato de pesos | No disponible |
+| Formato de pesos | safetensors (transformers); GGUF en repo derivado |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna ni sobre el proceso de entrenamiento. Por el identificador "Ties" se infiere que el autor ha aplicado la tecnica TIES-Merging, un metodo de fusion de modelos que resuelve conflictos entre pesos redundantes mediante la poda de parametros de baja magnitud, la eleccion de signos consistentes y la combinacion ponderada de los modelos fuente. El sufijo "SuperMath" sugiere que al menos uno de los modelos fusionados fue ajustado para tareas de matematicas, probablemente sobre una base Qwen3-0.6B.
+El modelo es un transformer decoder-only denso basado en la arquitectura Qwen3, con 28 capas (el rango de fusión aplicado es [0, 28]). No se trata de un modelo entrenado desde cero, sino de una fusión de pesos (model merging) mediante el método TIES, que opera en tres fases: poda de parámetros de baja magnitud (density 0,5), elección de signo por consenso entre los modelos fuente y combinación ponderada con normalización. Los dos modelos fuente se fusionan con peso 0,5 cada uno sobre el modelo base Qwen3-0.6B, con máscara int8 y normalización activadas.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. Toda esta seccion queda pendiente de documentacion por parte del autor.
+Los modelos de origen aportan especializaciones complementarias: Qwen3-0.6B-Math-Expert está ajustado para resolución de problemas matemáticos, y PhantomReasoning-Qwen3-0.6B-gsminf incorpora razonamiento reforzado entrenado sobre GSM8K (según su nombre, con técnicas de SFT y GRPO). La model card indica que la fusión combina SFT y GRPO de los progenitores. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni detalles sobre RLHF/DPO más allá de la mención a GRPO en los modelos fuente. El checkpoint se distribuye en bfloat16.
 
 ## Capacidades
 
-- Generacion de texto: capacidad base esperada de un modelo Qwen3 de 0,6B, aunque no verificada por el autor.
-- Razonamiento matematico: el nombre del modelo indica especializacion en matematicas, pero no se aportan evaluaciones que lo confirmen.
-- Codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; la model card no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto y razonamiento paso a paso en problemas matemáticos, con soporte de modo thinking (etiquetas think) activable mediante `enable_thinking=True`.
+- Resolución de ecuaciones, problemas de nivel de instituto, bachillerato y universidad, con formato de respuesta final en `\boxed{}`.
+- Razonamiento multi-paso orientado a matemáticas (herencia de PhantomReasoning y Math-Expert).
+- Conversación multi-turno mediante plantilla de chat de Qwen3.
+- Capacidades multilingües declaradas: inglés, chino, árabe, amárico y otros.
+- Compatibilidad con vLLM usando `--enable-reasoning` y el parser `deepseek_r1`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
+- Capacidades de agentes: no documentadas explícitamente.
 
 ## Casos de uso
 
-- Experimentacion con fusion de modelos: util para investigadores que quieran reproducir o analizar el efecto de TIES-Merging sobre una base Qwen3-0.6B en tareas de matematicas.
-- Prototipado local de asistentes matematicos: al ser un modelo de 0,6B, puede ejecutarse en portatiles y estaciones de trabajo sin GPU dedicada, sirviendo para validar flujos de resolucion de problemas antes de escalar a modelos mayores.
-- Educacion y tutoria basica: potencial uso en entornos de aprendizaje para resolver ejercicios aritmeticos o algebraicos sencillos, siempre con supervision humana dada la ausencia de benchmarks.
-- Generacion de datos sinteticos para ajuste fino: podria emplearse para producir pares pregunta-respuesta matematicos que alimenten el entrenamiento de modelos mayores, aunque la calidad no esta verificada.
-- Investigacion sobre eficiencia: como ejemplo de modelo pequeno especializado, sirve para estudiar el equilibrio entre tamano, especializacion y coste de inferencia.
-- Despliegue en entornos con recursos limitados: aplicaciones de escritorio, plugins o asistentes embebidos donde no es viable un modelo de mayor tamano, aceptando las limitaciones de calidad derivadas de su escala.
+- Resolución asistida de problemas matemáticos: el modelo recibe un enunciado y genera una cadena de razonamiento paso a paso con la respuesta final en `\boxed{}`, adecuado para herramientas educativas de matemáticas de bachillerato y universidad.
+- Tutoría automática de matemáticas: con 32.768 tokens de contexto puede mantener conversaciones multi-turno donde el estudiante plantea un problema, recibe la solución razonada y pide aclaraciones sobre pasos intermedios.
+- Generación de datasets sintéticos de razonamiento matemático: al ser un modelo pequeño y con licencia MIT, puede usarse para producir trazas de razonamiento a gran escala que alimenten el entrenamiento de modelos mayores.
+- Evaluación y benchmarking de técnicas de merging: sirve como caso de estudio reproducible de la técnica TIES aplicada a modelos sub-1B, útil para investigadores que comparan estrategias de fusión.
+- Despliegue en entornos con recursos limitados: con ~0,75B parámetros en bf16 (aproximadamente 1,5 GB) o GGUF Q6_K, puede ejecutarse en CPU o GPU de consumo para tareas de razonamiento matemático en local.
+- Integración en pipelines de CI/CD para verificación matemática: mediante vLLM con parser de razonamiento, puede incorporarse a flujos que validan o resuelven expresiones matemáticas en documentación técnica o tests.
+- Prototipado rápido de asistentes conversacionales especializados: su plantilla de chat y compatibilidad con text-generation-inference permiten levantar un endpoint compatible con la API de OpenAI para demos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye una imagen comparativa (`bench.png`) y tablas crudas de `lm-eval` (`txt.txt`), pero los valores numéricos no están transcritos en la información textual proporcionada. La tabla de modelos comparados incluye 13 checkpoints de la familia Qwen3-0.6B (Math-Expert, PhantomReasoning, RSI Iteration 1, Qwen3 original, GanitLLM SFT+CGRPO, OpenR1 Math SFT, OPD Distill, Math and Code Reasoning, R1-SFT, Qwen3-8B-SFT, Kimina-Prover-RL y Kimina-Prover-Distill).
+
+No se han publicado resultados numéricos de benchmarks en la información textual disponible; los datos existen únicamente como imagen y fichero de texto enlazados en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2-1,5 GB en FP16 para 0,6B parametros; alrededor de 0,4-0,6 GB en cuantizacion de 4 bits (estimacion basada en el tamano, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, GTX 1650, e incluso iGPUs con suficiente memoria compartida).
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, TGI y transformers, siempre que se disponga de los pesos en el formato adecuado (no confirmado).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en bf16: aproximadamente 1,5 GB para los pesos (751M parámetros × 2 bytes), más overhead de activaciones y KV cache.
+- VRAM estimada en GGUF Q6_K: aproximadamente 0,6-0,7 GB para los pesos, más overhead.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bf16 con contexto moderado; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas. Cabe holgadamente en GPU de consumo.
+- CPU: viable con llama.cpp u Ollama usando la versión GGUF, con latencia mayor.
+- Opciones de despliegue: transformers, vLLM (`--max-model-len 32768 --enable-reasoning --reasoning-parser deepseek_r1`), text-generation-inference, llama.cpp y Ollama (vía GGUF).
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño, se espera throughput alto en GPU modernas, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3-SuperMathTies-0.6B | ~0,6B | No disponible | MIT | Hugging Face |
-| Qwen3-0.6B (base oficial) | 0,6B | No disponible en esta ficha | Apache 2.0 (familia Qwen3) | Hugging Face |
-| Qwen2.5-Math-1.5B | 1,5B | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-SuperMathTies-0.6B | ~0,75B | 32.768 | Matemáticas (merge TIES) | MIT | Hugging Face |
+| Qwen3-0.6B-Math-Expert | 0,6B | no disponible | Matemáticas (SFT) | no disponible | Hugging Face |
+| PhantomReasoning-Qwen3-0.6B-gsminf | 0,6B | no disponible | Razonamiento matemático (GSM8K) | no disponible | Hugging Face |
+| Qwen3-0.6B (original) | 0,6B | 32.768 | Propósito general | Apache 2.0 | Hugging Face |
+| Kimina-Prover-RL-0.6B | 0,6B | no disponible | Demostración formal | no disponible | Hugging Face |
 
-La comparacion se limita a la familia de origen y a alternativas de matematicas de tamano cercano; no hay datos de rendimiento publicados para el modelo evaluado que permitan una comparacion cuantitativa.
+El modelo se posiciona como una alternativa fusionada que combina las fortalezas de dos especializaciones matemáticas sobre la misma base Qwen3-0.6B, con licencia MIT (más permisiva que la Apache 2.0 del original en cuanto a atribución, aunque ambas permiten uso comercial). Los datos de rendimiento comparativo están en la imagen de benchmarks del repositorio, no transcritos aquí.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, datos de entrenamiento ni evaluaciones, lo que impide verificar cualquier afirmacion sobre sus capacidades.
-- Riesgo elevado de alucinacion: los modelos de 0,6B tienden a producir razonamientos matematicos incorrectos con apariencia de plausibilidad, especialmente en problemas de varios pasos.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento ni los modelos fusionados, no es posible evaluar sesgos de genero, idioma o cultura.
-- Limitaciones de contexto e idioma: se desconocen la ventana de contexto efectiva y los idiomas soportados; no se recomienda asumir un rendimiento multilingue.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias ni asume responsabilidad sobre el comportamiento del modelo.
-- Madurez del proyecto: cero descargas y cero likes en el momento de la consulta, sin actualizaciones desde su publicacion; no hay evidencia de mantenimiento.
-- Uso en produccion: no recomendado sin una evaluacion previa exhaustiva por parte del equipo que lo adopte.
+- Tamaño reducido (0,6B nominal): capacidad limitada para razonamiento complejo, problemas matemáticos de alto nivel o contextos que requieran conocimiento extenso del mundo.
+- Riesgo de alucinación: como todo modelo de lenguaje, puede generar pasos de razonamiento plausibles pero incorrectos, especialmente en problemas fuera de su distribución de entrenamiento.
+- Es una fusión de pesos, no un modelo entrenado de forma independiente: el comportamiento puede ser menos predecible que el de un checkpoint con SFT/RLHF dedicado, y puede heredar sesgos o artefactos de los modelos fuente.
+- Idiomas: aunque se declaran inglés, chino, árabe, amárico y otros, no hay evaluación publicada de calidad por idioma; el rendimiento en castellano no está documentado.
+- Contexto: la ventana es de 32.768 tokens, pero la calidad en contextos largos no está validada en la información disponible.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías; conviene revisar las licencias de los modelos fuente por si imponen restricciones adicionales.
+- Sin datos publicados de benchmarks en formato textual: la evaluación comparativa depende de la imagen y el fichero del repositorio, que no se han podido verificar numéricamente.
+- Soporte de tool calling y agentes no documentado: no asumir su disponibilidad en producción sin validación previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kazako5er/Qwen3-SuperMathTies-0.6B
-- Paper de TIES-Merging (referencia metodologica): https://arxiv.org/abs/2306.01708
-- Familia Qwen3 en Hugging Face: https://huggingface.co/Qwen
+- Versión GGUF Q6_K: https://huggingface.co/kazako5er/Qwen3-SuperMathTies-0.6B-GGUF
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Modelo fuente Math-Expert: https://huggingface.co/suayptalha/Qwen3-0.6B-Math-Expert
+- Modelo fuente PhantomReasoning: https://huggingface.co/kilian-group/PhantomReasoning-Qwen3-0.6B-gsminf
+- Paper TIES (arXiv:2306.01708): https://arxiv.org/abs/2306.01708
+- Repositorio mergekit: https://github.com/arcee-ai/mergekit
+- Benchmarks crudos (txt): https://huggingface.co/kazako5er/Qwen3-SuperMathTies-0.6B/blob/main/txt.txt
+- Imagen de benchmarks: https://huggingface.co/kazako5er/Qwen3-SuperMathTies-0.6B/blob/main/bench.png

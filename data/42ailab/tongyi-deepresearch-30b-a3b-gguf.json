@@ -5,7 +5,7 @@
   "author": "42ailab",
   "url": "https://huggingface.co/42ailab/Tongyi-DeepResearch-30B-A3B-GGUF",
   "created_at": "2026-11-07T22:35:27.000Z",
-  "updated_at": "2026-11-21T09:06:34.000Z",
+  "updated_at": "2026-12-07T01:15:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 228,
+  "downloads_30d": 235,
   "trending_score": 0,
   "parameters": 30532122624,
   "parameters_human": "30.53B",

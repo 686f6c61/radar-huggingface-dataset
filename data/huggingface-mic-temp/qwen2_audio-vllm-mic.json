@@ -41,11 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MiniCPM-o 4.5: Online serving - vLLM-Omni",
-      "url": "https://docs.vllm.ai/projects/vllm-omni/en/v0.26.0/user_guide/examples/online_serving/minicpmo/",
-      "snippet": "Inputs can include text, image, audio, or video; outputs are text and optional 24 kHz speech. For the experimental native duplex runtime architecture, lifecycle ..."
-    }
-  ]
+  "sources": []
 }

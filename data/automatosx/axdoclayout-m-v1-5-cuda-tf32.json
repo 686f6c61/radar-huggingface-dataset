@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 37,
   "trending_score": 0,
   "parameters": 42889979,
   "parameters_human": "42.9M",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "defai-digital/AXDocLayout-M-v1.5-CUDA-TF32",
+  "renamed_at": "2026-12-07T02:32:13.304Z",
   "benchmarks": [],
   "sources": []
 }

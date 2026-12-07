@@ -2,94 +2,104 @@
 
 ## Resumen
 
-Flint 1.1 NVFP4 GGUF es una conversión no oficial al formato GGUF del modelo RecursiveSI/flint-v1.1-nvfp4, realizada por el usuario wrenwar para su uso con llama.cpp sobre GPUs NVIDIA con CUDA. El modelo original lo desarrolla RecursiveSI y este repositorio únicamente repaqueta los pesos cuantizados en NVFP4 (W4A16) al layout de bloques de ggml sin recuantizar, de modo que los valores de 4 bits y las escalas de bloque FP8 E4M3 se copian bit a bit. Es relevante porque permite ejecutar un modelo de aproximadamente 39.800 millones de parámetros en GPUs con al menos 48 GB de VRAM manteniendo el esquema de cuantización con el que el autor original entrenó y evaluó los pesos.
+Flint 1.1 NVFP4 GGUF es una compilación no oficial en formato GGUF para llama.cpp del modelo RecursiveSI/flint-v1.1-nvfp4, publicada por el usuario wrenwar. El modelo original lo desarrolla RecursiveSI y es un decoder de mezcla de expertos (MoE) de aproximadamente 40.000 millones de parámetros totales, orientado a generación de texto, código y uso agéntico. Esta compilación rellena el hueco hasta que RecursiveSI publique un GGUF oficial de la versión 1.1, ya que solo existe uno oficial para Flint 1.0.
 
-El modelo es exclusivamente texto a texto (sin entrada de imagen) y conserva el tokenizador y la plantilla de chat de Flint 1.0. La conversión se realizó con convert_hf_to_gguf.py de llama.cpp en el commit 59b7165 con --outtype auto, y los 47 tensores de enrutador de expertos (ffn_gate_inp) se reescribieron de F32 a BF16, lo cual es exacto porque los enrutadores de origen ya eran BF16. El resultado es que nombres, tipos y formas de tensor coinciden uno a uno con el GGUF NVFP4 oficial de Flint 1.0 de RecursiveSI, por lo que se aplican el mismo runtime y los mismos flags.
+La arquitectura combina 49 capas (2 densas y 47 MoE), con 256 expertos enrutados por capa (6 activos por token, enrutamiento sigmoide) más 2 expertos compartidos, atención con GQA (32 cabezas de consulta, 4 de clave-valor) y una proporción aproximada de 3:1 entre capas de atención con ventana deslizante (513 tokens) y capas de atención completa, con sumideros de atención aprendibles. Catorce capas prescinden de codificación posicional (NoPE) y el resto usa RoPE con theta 10.000. La longitud de contexto es de 262.144 tokens.
 
-La licencia es Apache 2.0, igual que los pesos originales. No se han publicado en la información disponible datos de benchmarks, idiomas soportados ni detalles de arquitectura más allá de la presencia de enrutadores de expertos, que indica una arquitectura de mezcla de expertos (MoE).
+La relevancia de esta publicación radica en que ofrece los pesos en NVFP4 (W4A16) empaquetados de forma bit-exacta respecto al modelo original, sin recuantización, lo que permite ejecutar un MoE de 40B con unos 20,7 GiB de pesos en GPU y un contexto completo de 262k en torno a 29 GiB, algo viable en tarjetas de 48 GB o superiores. El modelo está pensado para tareas de código agéntico y uso de herramientas, con un formato de cuantización que en llama.cpp solo se ha probado en arquitecturas Blackwell.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), inferida por la presencia de 47 tensores de enrutador ffn_gate_inp; detalles completos no disponibles |
-| Parametros totales | 39.785.323.896 (aproximadamente 39,8 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (configuración de ejemplo con -c 262144); contexto máximo oficial no disponible |
-| Tipos de cuantizacion | NVFP4 W4A16 (pesos de 4 bits, activaciones de 16 bits), escalas de bloque FP8 E4M3 y escalas por tensor separadas |
+| Arquitectura | Transformer decoder MoE (49 capas: 2 densas + 47 MoE) |
+| Parámetros totales | 39.785.323.896 (~40B) |
+| Parámetros activos | 6 expertos enrutados de 256 + 2 compartidos por token (no disponible el total activo exacto) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantización | NVFP4 weight-only (W4A16); embeddings y routers en BF16; normas y sumideros en F32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero flint-v1.1-nvfp4.gguf, 22,9 GB de repositorio) |
+| Formato de pesos | GGUF (archivo `flint-v1.1-nvfp4.gguf`, 22,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible confirma una arquitectura de mezcla de expertos: el proceso de conversión menciona 47 tensores de enrutador de expertos (ffn_gate_inp), lo que implica al menos 47 expertos en las capas feed-forward. Los pesos originales proceden de ModelOpt con esquema W4A16_NVFP4, es decir, pesos cuantizados a 4 bits con activaciones en 16 bits, y fueron entrenados y evaluados por RecursiveSI con ese mismo esquema. La conversión a GGUF no recuantiza: repaqueta los valores de 4 bits y las escalas de bloque FP8 E4M3 en el layout de bloques de ggml y almacena las escalas por tensor como tensores separados.
+El modelo es un decoder de mezcla de expertos con 49 capas: las dos primeras son densas y las 47 restantes son MoE, cada una con 256 expertos enrutados (6 activos por token mediante enrutamiento sigmoide) más 2 expertos compartidos. El tamaño oculto es de 2.048, con 32 cabezas de consulta y 4 de clave-valor (GQA) de dimensión 128. La atención combina capas de ventana deslizante de 513 tokens con capas de atención completa en proporción aproximada de 3:1, e incorpora sumideros de atención aprendibles. Catorce capas no usan codificación posicional (NoPE) y el resto emplea RoPE con theta 10.000. El vocabulario es de 150.144 tokens y el tokenizador y la plantilla de chat son idénticos a los de Flint 1.0.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineación. Tampoco se detallan innovaciones técnicas como decodificación especulativa o atención lineal. El tokenizador y la plantilla de chat son idénticos a los de Flint 1.0, y la configuración de inferencia recomendada emplea caché KV en BF16 y una caché compacta de ventana deslizante (sliding window) que debe mantenerse activada (sin --swa-full). El uso de --jinja y la preservación de reasoning_content al reproducir el historial de conversación sugieren soporte de un modo de razonamiento con contenido separado.
+Según la model card del autor original, Flint 1.1 comparte la base preentrenada con Flint 1.0 pero incorpora un nuevo post-entrenamiento orientado a código agéntico, uso de herramientas y generalización entre distintos entornos de agente (harnesses). El proceso de cuantización emplea destilación consciente de cuantización y destilación on-policy en el formato NVFP4: valores de 4 bits E2M1 con escala FP8 E4M3 por cada 16 pesos y una escala FP32 por matriz. La conversión a GGUF se realizó con `convert_hf_to_gguf.py` de llama.cpp en el commit 59b7165, repaquetando los pesos sin recuantizar; los routers de expertos, almacenados inicialmente en F32 por el conversor, se devolvieron a BF16 de forma exacta. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Generación de texto conversacional y de un solo turno (pipeline text-generation, etiqueta conversational).
-- Razonamiento multi-turno con historial de conversación, incluyendo la preservación de reasoning_content al reenviar el historial.
-- Modo de razonamiento con contenido separado (reasoning_content), compatible con la plantilla de chat Jinja.
-- Procesamiento de contexto largo: la configuración de ejemplo admite hasta 262.144 tokens con caché KV en BF16.
-- Inferencia local en GPUs NVIDIA mediante llama.cpp con soporte de Flint.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- No soporta entrada de imagen: es exclusivamente texto a texto.
-- Soporte de tool calling, function calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional y razonamiento de múltiples pasos.
+- Generación y edición de código, con especial énfasis en flujos agénticos.
+- Uso de herramientas (tool calling / function calling) con una tasa reportada de llamadas no ejecutables igual o inferior al 0,4 % en los entornos probados por el autor.
+- Razonamiento agéntico multi-paso y generalización entre distintos harnesses de agente.
+- Capacidad de contexto largo gracias a los 262.144 tokens de ventana.
+- Modo de razonamiento extenso (cola de razonamiento larga), que puede requerir hasta 32k tokens solo para la salida según las notas del publicador.
+- Entrada y salida exclusivamente de texto; no admite imágenes.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional multi-turno en local: gracias al contexto de hasta 262.144 tokens y a la preservación de reasoning_content, puede mantener conversaciones largas con historial completo en un servidor llama-server desplegado en una GPU de 48 GB o más.
-- Razonamiento con traza separada: el modo de razonamiento con reasoning_content permite separar el proceso interno de la respuesta final, útil en herramientas de análisis que muestran u ocultan la cadena de razonamiento.
-- Procesamiento de documentos extensos: con una ventana de 262.144 tokens se pueden ingerir informes, expedientes o bases de código completas en una sola pasada para tareas de resumen y extracción.
-- Despliegue en infraestructura propia con CUDA: al ser un GGUF NVFP4 compatible con llama.cpp, encaja en entornos con GPUs NVIDIA de 48 GB o más donde se quiera evitar dependencias de frameworks propietarios.
-- Servicio de generación de texto autoalojado: la etiqueta endpoints_compatible y el servidor llama-server con --jinja permiten exponer una API HTTP local para integrarla en aplicaciones existentes.
-- Prototipado e investigación sobre cuantización NVFP4: al conservar bit a bit los valores de 4 bits y las escalas FP8 E4M3, sirve para estudiar el comportamiento de W4A16 en inferencia real con llama.cpp.
-- Evaluación comparativa frente al GGUF oficial de Flint 1.0: al coincidir nombres, tipos y formas de tensor, se puede alternar entre ambos ficheros con los mismos flags de runtime.
+- Automatización de tareas de ingeniería de software: el modelo puede recibir un repositorio y una descripción de issue, y proponer parches; su contexto de 262k permite incluir varios archivos y el historial de conversación en una sola ventana.
+- Agentes de terminal y ejecución de comandos: con una tasa de llamadas de herramienta no ejecutables inferior al 0,4 %, es adecuado para bucles agénticos que invocan shell, editores o APIs y necesitan alta fiabilidad en el formato de las llamadas.
+- Integración en pipelines de CI/CD: mediante tool calling puede consultar estado de builds, leer logs y proponer correcciones automáticas, desplegado con llama.cpp o vLLM.
+- Asistentes de código en IDE o chat interno: la ventana larga permite mantener contexto de proyecto y conversaciones multi-turno sin truncar; requiere al menos 48 GB de VRAM para contexto completo.
+- Análisis de bases de código extensas: la combinación de contexto largo y razonamiento multi-paso permite resumir, auditar o documentar repositorios grandes en una sola pasada.
+- Investigación sobre agentes y evaluación de harnesses: al generalizar entre distintos entornos de agente, sirve como modelo de referencia para experimentos de tool use y planificación.
+- Servicio de generación de texto autoalojado: con licencia Apache 2.0 y pesos NVFP4, puede desplegarse en infraestructura propia con vLLM 0.34.0 o superior sin coste de licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados reportados por RecursiveSI para Flint 1.1 (no reproducidos por el publicador de este GGUF):
+
+| Benchmark | Resultado |
+|---|---|
+| Terminal-Bench 2.1 | 64,5 % |
+| SWE-bench Pro v2 | 91,5 % |
+| SWE-bench Verified | 76,6 % |
+| Pérdida por cuantización a 4 bits NVFP4 | 1,2 puntos (92,0 % → 90,8 %), frente a 3,4 puntos en Flint 1.0 |
+| Llamadas de herramienta no ejecutables | ≤ 0,4 % en los harnesses probados |
+
+No se han publicado en la información disponible resultados de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al menos 48 GB de memoria de GPU recomendados para el contexto completo, según la model card.
-- Tamaño del fichero de pesos: el repositorio ocupa 22,9 GB, lo que da una referencia del espacio necesario para los pesos NVFP4.
-- GPUs recomendadas: NVIDIA con CUDA y 48 GB o más de VRAM (por ejemplo, A100 de 80 GB, H100, o configuraciones multi-GPU); no se especifican modelos concretos más allá del requisito de memoria.
-- GPU de consumo: no se confirma que quepa en GPUs de consumo de 24 GB; el requisito indicado de 48 GB para contexto completo lo sitúa fuera del rango de una RTX 4090 de 24 GB en esa configuración.
-- Opciones de despliegue: llama.cpp (llama-server) con una release que incluya soporte de Flint; se descargan los pesos con hf download.
-- Flags de inferencia recomendados: -ngl all, -c 262144, -np 1, -fa on, -ctk bf16, -ctv bf16, --jinja, --temp 1, --top-p 0.95, --top-k 20, --min-p 0; no establecer --swa-full.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 22,4 GiB con contexto de 32.768 tokens (20,7 GiB de pesos, 0,96 GiB de caché KV en BF16, 0,14 GiB de cómputo); aproximadamente 29 GiB con contexto completo de 262.144 tokens (caché KV de ~7,4 GiB).
+- Los embeddings de tokens (0,57 GiB) permanecen en memoria de CPU.
+- La caché KV de atención completa cuesta 28 KiB por token; las capas de ventana deslizante añaden una cantidad fija pequeña.
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB) probada por el publicador; RecursiveSI recomienda al menos 48 GB. Una tarjeta de 24 GB admite en torno a 32k de contexto, ajustado para este modelo.
+- Cabe en GPU de consumo de 24 GB solo con contexto reducido; no es viable en tarjetas de 16 GB o menos.
+- Opciones de despliegue: llama.cpp (build con soporte Flint; imagen `ghcr.io/ggml-org/llama.cpp:server-cuda`, builds b12004 y b12949 probados) y vLLM 0.34.0 o superior (requiere carpeta con `config.json`, tokenizador y `chat_template.jinja` del modelo original).
+- NVFP4 en llama.cpp solo se ha probado en Blackwell según el publicador.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| wrenwar/flint-v1.1-nvfp4-gguf | 39,8 mil millones | 262.144 en la config de ejemplo | NVFP4 W4A16 en GGUF | Apache 2.0 | Hugging Face (conversion no oficial) |
-| RecursiveSI/flint-v1.1-nvfp4 | 39,8 mil millones (mismo modelo base) | no disponible | NVFP4 W4A16 | Apache 2.0 | Hugging Face (original) |
-| RecursiveSI/flint-nvfp4-gguf (Flint 1.0) | no disponible | no disponible | NVFP4 en GGUF | Apache 2.0 | Hugging Face (GGUF oficial de la version 1.0) |
+| Flint 1.1 NVFP4 GGUF (este) | ~40B (MoE) | 262.144 | Apache 2.0 | GGUF NVFP4 W4A16 | Compilación no oficial; SWE-bench Verified 76,6 % |
+| Flint 1.1 (original) | ~40B (MoE) | 262.144 | Apache 2.0 | safetensors NVFP4 | Modelo base; mismas capacidades |
+| Flint 1.0 NVFP4 GGUF (oficial) | ~40B (MoE) | no disponible | Apache 2.0 | GGUF NVFP4 | GGUF oficial de la versión anterior; mayor pérdida por cuantización (3,4 puntos) |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes ni con modelos de otras familias.
+No se dispone en la información proporcionada de comparaciones con otros MoE de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no es una release de RecursiveSI; para detalles de modelo, benchmarks, convenciones de chat y limitaciones hay que remitirse a la model card de Flint 1.1.
-- Solo texto: no acepta entrada de imagen.
-- Requisito de memoria elevado: se recomiendan al menos 48 GB de VRAM para el contexto completo, lo que excluye GPUs de consumo de 24 GB en esa configuración.
-- Dependencia de una release concreta de llama.cpp con soporte de Flint; versiones sin ese soporte no cargarán el modelo correctamente.
-- Configuración delicada de la caché: debe usarse caché KV en BF16 y no desactivar la caché compacta de ventana deslizante (--swa-full), so pena de desviarse de las condiciones con las que se evaluó el modelo.
-- Al reproducir el historial hay que preservar reasoning_content y usar --jinja para respetar la plantilla de chat.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento multilingüe concreto.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero al tratarse de una conversión de terceros conviene verificar la licencia y los términos de los pesos originales.
-- No se han publicado benchmarks ni métricas de rendimiento para esta conversión.
+- Compilación no oficial: el GGUF lo publica un tercero, no RecursiveSI; la validez de los pesos depende de la verificación del publicador (bit-exacta según su model card).
+- Decodificación voraz: con entradas largas y repetitivas puede entrar en bucles de repetición; se recomienda muestreo con temperatura 1, top-p 0,95 y top-k 20.
+- Cola de razonamiento larga: el modelo puede necesitar hasta 32k tokens solo para la salida, lo que hace que contextos de 32k sean ajustados en tarjetas de 24 GB.
+- NVFP4 en llama.cpp solo probado en Blackwell; otras arquitecturas pueden no estar validadas.
+- Riesgo de alucinación: no se documenta en la información disponible, pero es inherente a los modelos generativos; conviene validar salidas en producción.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; la ausencia de esta información dificulta evaluar su rendimiento fuera del inglés.
+- No admite entrada de imágenes, audio ni otras modalidades.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la model card del modelo original para condiciones adicionales.
+- La cuantización introduce una pérdida de rendimiento de 1,2 puntos respecto al modelo sin cuantizar según el autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wrenwar/flint-v1.1-nvfp4-gguf
-- Modelo base: https://huggingface.co/RecursiveSI/flint-v1.1-nvfp4
+- Hugging Face (este GGUF): https://huggingface.co/wrenwar/flint-v1.1-nvfp4-gguf
+- Modelo base NVFP4: https://huggingface.co/RecursiveSI/flint-v1.1-nvfp4
 - Model card de Flint 1.1: https://huggingface.co/RecursiveSI/flint-v1.1
-- GGUF NVFP4 oficial de Flint 1.0: https://huggingface.co/RecursiveSI/flint-nvfp4-gguf
+- GGUF oficial de Flint 1.0: https://huggingface.co/RecursiveSI/flint-nvfp4-gguf
 - Commit de llama.cpp usado en la conversión: https://github.com/ggml-org/llama.cpp/commit/59b716523f1ba73be12a9f0f51eb4c072b7fa523
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp

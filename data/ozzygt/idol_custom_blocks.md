@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Idol Modular Diffusers es un conjunto de bloques modulares para la librería `diffusers` que implementan el modelo [speridlabs/idol](https://huggingface.co/speridlabs/idol), un sistema de reconstrucción 3D a partir de una sola imagen (image-to-3D) que genera nubes de puntos representadas como Gaussian splats. El repositorio, publicado por el usuario OzzyGT, no contiene pesos del modelo: aporta el código de inferencia, las clases de modelo, la codificación de imagen, el muestreo por octree y los scripts de conversión de pesos, mientras que los pesos convertidos se alojan en un repositorio separado (`OzzyGT/idol_diffusers`).
+Idol Modular Diffusers es un conjunto de bloques modulares para la librería diffusers que implementa el pipeline de inferencia del modelo speridlabs/idol, un sistema de reconstrucción 3D a partir de una única imagen mediante Gaussian splatting. El repositorio, publicado por el usuario OzzyGT, no contiene pesos del modelo, sino el código de los bloques personalizados (transformador, decodificador de octree y decodificador gaussiano) necesarios para ejecutar el modelo original dentro del ecosistema diffusers. Los pesos convertidos se distribuyen por separado en OzzyGT/idol_diffusers.
 
-El modelo subyacente transforma una imagen RGB de 1024x1024 en un conjunto de gaussianas 3D (xyz, features_dc, scaling, rotation, opacity) junto con los latentes de la cámara de entrada. Está construido sobre DINOv3 para la codificación de imagen y emplea un transformer junto con decodificadores de octree y de gaussianas. La licencia es Apache-2.0 tanto para los bloques como para el modelo base.
+El modelo subyacente, speridlabs/idol, transforma una imagen preparada de 1024x1024 en un conjunto de gaussianas 3D (hasta 1.048.576) junto con la cámara de entrada predicha, lo que permite generar representaciones 3D explícitas a partir de una sola vista. La arquitectura se apoya en DINOv3 para la codificación de imagen, según indica la model card, y emplea un esquema de decodificación por octree para muestrear las posiciones de las gaussianas.
 
-La relevancia de esta ficha es doble: por un lado, documenta una integración nativa en el ecosistema `diffusers` (a partir de la versión 0.42.1) de un pipeline image-to-3D basado en Gaussian splatting; por otro, sirve como ejemplo de patrón "bloques modulares + pesos separados" que facilita la conversión y el despliegue de modelos de reconstrucción 3D en entornos de producción.
+Este repositorio es relevante para desarrolladores que quieran integrar generación image-to-3D dentro de pipelines diffusers estándar, con soporte para `ModularPipeline`, `trust_remote_code=True` y exportación a ficheros `.ply` estándar de 3DGS mediante las recetas oficiales. La licencia Apache-2.0 facilita su uso comercial, aunque conviene revisar el aviso NOTICE por el código adaptado del SDK original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con codificador de imagen DINOv3, decodificador de octree y decodificador de gaussianas (Gaussian splatting) |
+| Arquitectura | Pipeline modular diffusers con transformador, decodificador de octree y decodificador gaussiano; codificador de imagen DINOv3 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (no aplica: entrada de imagen unica de 1024x1024) |
-| Tipos de cuantizacion | no disponible (el ejemplo usa bfloat16; no se documentan cuantizaciones) |
-| Idiomas soportados | en (segun la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada de una sola imagen de 1024x1024) |
+| Tipos de cuantizacion | no disponible; la inferencia de ejemplo usa bfloat16 |
+| Idiomas soportados | en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (pesos convertidos en `OzzyGT/idol_diffusers`); salida en gaussianas y, opcionalmente, `.ply` 3DGS |
+| Formato de pesos | safetensors (pesos en OzzyGT/idol_diffusers); este repositorio solo contiene código |
 
 ## Arquitectura y entrenamiento
 
-El pipeline se compone de tres etapas: un codificador de imagen basado en DINOv3 que extrae características de la imagen de entrada; un transformer que procesa dichas características; y dos decodificadores, uno de octree y otro de gaussianas, que generan la representación 3D final. La salida no es una malla ni un archivo, sino un conjunto de gaussianas activadas con los atributos `xyz`, `features_dc`, `scaling`, `rotation` y `opacity`, además de los latentes de la cámara predicha. Las coordenadas están normalizadas y en orientación Z-up.
+El pipeline se compone de tres bloques principales: un transformador que procesa las características de la imagen, un decodificador de octree que muestrea las posiciones de las gaussianas de forma jerárquica y un decodificador gaussiano que predice los atributos de cada gaussiana (`xyz`, `features_dc`, `scaling`, `rotation`, `opacity`). La codificación de imagen se realiza con DINOv3, según la model card. La salida incluye además `camera_latents`, la cámara de entrada predicha, con coordenadas normalizadas y orientación Z-up.
 
-El número de gaussianas es configurable mediante el parámetro `num_gaussians`, con un rango de 32.768 a 1.048.576 en múltiplos de 32. El ejemplo de la model card usa 50 pasos de muestreo, semilla 42 y 262.144 gaussianas en precisión bfloat16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; la model card no detalla el proceso de entrenamiento del modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo base speridlabs/idol es el que aporta los pesos entrenados; este repositorio únicamente adapta su código de inferencia al formato de bloques modulares de diffusers. La conversión de pesos se realiza con el script `convert_idol_to_diffusers.py`, que genera las carpetas `transformer`, `octree_decoder` y `gaussian_decoder` del repositorio de pesos.
 
 ## Capacidades
 
-- Reconstrucción 3D a partir de una sola imagen (image-to-3D) en formato de Gaussian splatting.
-- Generación de nubes de gaussianas con atributos completos (posición, color DC, escala, rotación y opacidad).
-- Predicción de los latentes de la cámara de entrada.
-- Control del tamaño de la representación mediante `num_gaussians` (de 32.768 a 1.048.576).
-- Exportación a `.ply` estándar de 3DGS mediante la receta de `diffusers-recipes`.
-- Integración con `ModularPipeline` de `diffusers` (versión 0.42.1 o superior).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, visión general, audio ni modo thinking.
+- Generación image-to-3D: produce un conjunto de gaussianas 3D a partir de una sola imagen de entrada.
+- Control del número de gaussianas: parámetro `num_gaussians` configurable desde 32.768 hasta 1.048.576 en múltiplos de 32.
+- Predicción de cámara: devuelve `camera_latents` con la cámara de entrada estimada.
+- Salida estructurada: gaussianas con atributos `xyz`, `features_dc`, `scaling`, `rotation` y `opacity` ya activados.
+- Exportación a `.ply` estándar de 3DGS mediante la receta de diffusers-recipes.
+- Integración con `ModularPipeline` de diffusers 0.42.1 y carga con `trust_remote_code=True`.
+- Soporte de semilla determinista mediante `torch.Generator` (el ejemplo usa seed 42).
+- Capacidades multilingües: no disponibles; el modelo está etiquetado solo para inglés.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, al no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reconstrucción de objetos para visualización 3D: a partir de una imagen recortada y compuesta sobre fondo negro, el pipeline genera un splat que puede abrirse en cualquier visor de Gaussian splatting tras exportarlo a `.ply`.
-- Prototipado rápido en investigación de visión 3D: permite experimentar con distintos valores de `num_gaussians` (desde 32.768 hasta 1.048.576) para estudiar el compromiso entre fidelidad y coste computacional.
-- Generación de activos para videojuegos y realidad aumentada: la salida en gaussianas puede integrarse en motores que soporten 3DGS, partiendo de una única fotografía del objeto.
-- Pipelines de e-commerce: reconstrucción de productos a partir de una imagen catalogada, con la cámara predicha para encuadrar la vista generada.
-- Docencia y demostraciones de Gaussian splatting: el ejemplo reproducible con semilla fija (42) y 50 pasos facilita la verificación de resultados.
-- Conversión y despliegue de checkpoints: el script `convert_idol_to_diffusers.py` permite transformar el checkpoint original en carpetas `transformer`, `octree_decoder` y `gaussian_decoder` listas para `diffusers`.
-- Investigación sobre integración modular: sirve como referencia para empaquetar modelos 3D en bloques `diffusers` con pesos separados del código.
+- Prototipado rápido de activos 3D: a partir de una imagen de producto o personaje recortada sobre fondo negro, generar un splat 3D para previsualización en visores WebGL o de escritorio, exportando el resultado a `.ply`.
+- Integración en pipelines de generación de contenido 3D: usar `ModularPipeline` dentro de un flujo diffusers existente para encadenar generación de imagen y reconstrucción 3D sin salir del ecosistema.
+- Investigación en reconstrucción monocular: comparar la calidad de las gaussianas generadas con distintas semillas y números de gaussianas (32.768 frente a 1.048.576) para estudiar el compromiso entre fidelidad y coste.
+- Creación de demos interactivas: generar splats en un servidor con GPU y servirlos a un visor web para experiencias de visualización 3D a partir de una foto.
+- Aumento de datasets 3D: producir representaciones gaussianas sintéticas a partir de imágenes 2D etiquetadas para entrenar o evaluar otros modelos 3D.
+- Automatización de conversión de pesos: usar `convert_idol_to_diffusers.py` para migrar checkpoints de speridlabs/idol a formato diffusers en entornos propios.
+- Evaluación de la predicción de cámara: emplear `camera_latents` para tareas de estimación de pose intrínseca a partir de una sola vista.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +55,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El ejemplo oficial usa `torch.bfloat16` y `pipe.to("cuda")`; no se especifica la VRAM mínima ni recomendada.
-- No se documentan GPU concretas (A100, H100, RTX 4090, etc.) ni si el modelo cabe en GPU de consumo.
-- Dependencias de software: PyTorch, `diffusers==0.42.1`, `transformers==5.14.1`, `accelerate>=1.14`, `safetensors>=0.8`, `numpy` y `pillow`.
-- Opciones de despliegue: `ModularPipeline` de `diffusers` con `trust_remote_code=True`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de pipeline).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el ejemplo oficial ejecuta el pipeline en `cuda` con `bfloat16`, lo que sugiere que se requiere una GPU con memoria suficiente para el transformador y los decodificadores, aunque no se especifica la cifra.
+- GPU recomendadas: no disponible; por el uso de bfloat16 y DINOv3, se espera que GPUs con soporte bfloat16 nativo (A100, H100, RTX 30/40 series) sean adecuadas.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño real del modelo no se documenta, por lo que no se puede afirmar que quepa en tarjetas consumer concretas.
+- Opciones de despliegue: diffusers 0.42.1 con `ModularPipeline`, `transformers==5.14.1`, `accelerate>=1.14`, `safetensors>=0.8`, `numpy` y `pillow`. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles; el ejemplo usa 50 pasos y 262.144 gaussianas, pero no se aportan tiempos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La model card únicamente referencia el modelo base `speridlabs/idol`, del que este repositorio es una integración modular, por lo que no se ofrece una comparativa con alternativas.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OzzyGT/idol_custom_blocks (este) | Bloques diffusers para image-to-3D | no disponible | no aplica | Apache-2.0 | Hugging Face |
+| speridlabs/idol | Modelo base image-to-3D | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| OzzyGT/idol_diffusers | Pesos convertidos a diffusers | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada; la comparativa se limita a las variantes del propio ecosistema idol.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es necesario descargar los pesos convertidos desde `OzzyGT/idol_diffusers` o ejecutar el script de conversión.
-- `trust_remote_code=True` ejecuta código Python descargado del Hub; solo debe usarse con repositorios de confianza y revisando el código antes de emplearlo.
-- La entrada debe ser una imagen preparada manualmente: 1024x1024, objeto recortado con margen y compuesto sobre fondo negro. No hay eliminación automática de fondo ni recorte.
-- La salida son gaussianas en memoria, no un archivo; para obtener un `.ply` hay que usar la receta externa de `diffusers-recipes`.
-- El único idioma declarado es inglés, aunque al tratarse de un modelo image-to-3D la relevancia lingüística es limitada.
-- No se documentan sesgos, tasas de alucinación ni limitaciones de contexto; no hay información disponible al respecto.
-- La licencia Apache-2.0 permite uso comercial, pero debe respetarse el aviso NOTICE por el código adaptado de `speridlabs/idol-sdk`.
-- Las versiones de dependencias son estrictas (`diffusers==0.42.1`, `transformers==5.14.1`), lo que puede dificultar la integración en entornos con otras versiones fijadas.
+- El repositorio no contiene pesos: es solo código; requiere descargar los pesos desde OzzyGT/idol_diffusers o convertir el checkpoint original.
+- La entrada debe estar preparada manualmente: 1024x1024, objeto recortado con margen y compuesto sobre fondo negro; no hay eliminación automática de fondo ni recorte.
+- Solo se soporta inglés como idioma declarado; no hay capacidades multilingües documentadas.
+- `trust_remote_code=True` ejecuta código Python descargado del Hub; debe revisarse antes de usarlo y limitarse a repositorios de confianza.
+- Riesgo de artefactos geométricos y alucinación de geometría no visible: al tratarse de reconstrucción monocular, las partes ocluidas se infieren y pueden ser incorrectas.
+- Dependencias muy concretas (diffusers 0.42.1, transformers 5.14.1) que pueden romper la compatibilidad con versiones futuras.
+- La salida no es un fichero directamente: hay que convertir las gaussianas a `.ply` con la receta externa de diffusers-recipes.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado con datos no descritos, la calidad puede variar según el dominio de la imagen.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el NOTICE indica código adaptado del SDK de speridlabs bajo Apache-2.0; conviene conservar atribuciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OzzyGT/idol_custom_blocks
+- Repositorio de bloques: https://huggingface.co/OzzyGT/idol_custom_blocks
 - Pesos convertidos: https://huggingface.co/OzzyGT/idol_diffusers
 - Modelo base: https://huggingface.co/speridlabs/idol
-- SDK del modelo base: https://github.com/speridlabs/idol-sdk
-- Receta de exportación a `.ply`: https://github.com/asomoza/diffusers-recipes/blob/main/models/idol/scripts/base_example.py
-- Ejemplo de vídeo generado: https://huggingface.co/datasets/OzzyGT/diffusers-examples/resolve/main/idol/idol_dragon_seed42_fp16.mp4
+- SDK original: https://github.com/speridlabs/idol-sdk
+- Receta diffusers para exportar a `.ply`: https://github.com/asomoza/diffusers-recipes/blob/main/models/idol/scripts/base_example.py
+- Ejemplo en vídeo (dragon, seed 42): https://huggingface.co/datasets/OzzyGT/diffusers-examples/resolve/main/idol/idol_dragon_seed42_fp16.mp4
 - Imagen de entrada de ejemplo: https://huggingface.co/datasets/OzzyGT/diffusers-examples/resolve/main/idol/nb-dragon-anime_input.png
+- Licencia: https://huggingface.co/OzzyGT/idol_custom_blocks/blob/main/LICENSE
+- NOTICE: https://huggingface.co/OzzyGT/idol_custom_blocks/blob/main/NOTICE

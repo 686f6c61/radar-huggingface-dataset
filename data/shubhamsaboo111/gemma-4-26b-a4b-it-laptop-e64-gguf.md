@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Gemma 4 26B-A4B Laptop Edition es una variante comprimida del modelo multimodal `google/gemma-4-26B-A4B-it`, publicada por el usuario shubhamsaboo111 en Hugging Face. Se trata de un ejercicio de cirugía de mezcla de expertos (MoE surgery) que reduce los expertos enrutados de 128 a 64 en las 30 capas del decodificador, aplicando selección de supervivientes mediante REAP con contraste de dominio y fusión de expertos por consenso de signos TIES. El resultado es un modelo de 14.382B parámetros totales (frente a los 25.806B del original), una reducción del 44,3%, manteniendo intacto el tronco denso compartido y la torre de visión.
+Gemma 4 26B-A4B-it-laptop-E64-GGUF es una cuantización GGUF Q4_K_M de un derivado podado del modelo google/gemma-4-26B-A4B-it de Google. El autor, shubhamsaboo111, ha aplicado una técnica de poda de mezcla de expertos (MoE) sin entrenamiento (REAP) combinada con fusión TIES para reducir el número de expertos enrutados de 128 a 64, recortando los parámetros totales en un 44,3 % (de 25,81B a 14,38B) manteniendo intactos los 3,82B de parámetros activos por token y el MLP denso compartido de 535M.
 
-El objetivo declarado es que el modelo quepa en un portátil con 16 GB de memoria unificada a cuantización de 4 bits incluyendo una ventana de contexto de 32K. Según las estimaciones del autor, los pesos Q4_K_M ocuparían 8,33 GB y el pico de RAM con contexto de 32K se situaría entre 9,62 y 9,96 GB, dejando margen sobre los aproximadamente 11,5 GB utilizables en macOS sobre Apple Silicon. El modelo conserva la clase arquitectónica `Gemma4ForConditionalGeneration`, con visión multimodal y `top_k_experts = 8`.
+El objetivo declarado es el uso local en portátiles para programación y flujos de agentes MCP (Model Context Protocol), no para preguntas generales de conocimiento. La calibración se ponderó al 85 % para código y tool calling y al 15 % para prosa general, lo que preserva la fluidez del modelo base pero elimina expertos de conocimiento factual de cola larga. El resultado es un modelo que cabe en 9,21 GB de disco y se ejecuta a 30,4 tok/s de decodificación con 32K de contexto en un Apple M1 Pro de 16 GB.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de compresión de MoE reproducible (REAP más TIES) aplicada a un modelo de Google; por otro, advierte de que se trata de una publicación de terceros con muy poca tracción (5 descargas, 0 likes en el momento de la consulta) y cuyos benchmarks proceden exclusivamente del propio autor, sin validación independiente.
+La relevancia actual radica en que demuestra que es posible obtener un especialista en código y herramientas para hardware de consumo con un coste de cómputo de aproximadamente 6 dólares (61,56 unidades Colab), usando técnicas de poda y fusión sin reentrenamiento. La licencia Apache 2.0 del modelo base se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (`Gemma4ForConditionalGeneration`), 30 capas de decodificador (25 deslizantes + 5 globales K=V), 64 expertos enrutados por capa tras la cirugía, `top_k_experts = 8`, MLP denso compartido de 535,3M parámetros, torre de visión ViT de 27 capas y 572,8M parámetros |
-| Parametros totales | 14.382B (medido en safetensors: 13.808.740.766) |
-| Parametros activos | 3.8171B por token (aproximadamente constante respecto al base) |
-| Longitud de contexto | 32K (ventana soportada según el autor; caché KV FP16 de 0,55-0,88 GB) |
-| Tipos de cuantizacion | GGUF (Q4_K_M estimado en 8,33 GB), MLX 4-bit (g64), BF16 |
-| Idiomas soportados | Inglés (`en`) según la model card |
+| Arquitectura | Transformer MoE (mezcla de expertos) con MLP denso compartido, poda REAP + fusión TIES |
+| Parametros totales | 14,38B (13,81B en texto, GGUF) |
+| Parametros activos | 3,82B por token |
+| Longitud de contexto | 32.768 tokens (probado en la build GGUF) |
+| Tipos de cuantizacion | Q4_K_M (9,21 GB / 8,58 GiB) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, safetensors (transformers), MLX |
+| Formato de pesos | GGUF |
+| Expertos enrutados | 64 (frente a 128 del base) |
+| top_k_experts | 8 (sin cambios respecto al base) |
+| Modelo base | google/gemma-4-26B-A4B-it |
+| Tamaño del repo | 9,2 GB |
+| Descargas | 1.027 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE multimodal con 30 capas de decodificador, de las cuales 25 usan atención deslizante y 5 usan atención global con K=V compartido, lo que da una caché KV híbrida compacta de proporción 5:1. El modelo base tiene 128 expertos enrutados por capa con `top_k = 8`; esta variante los reduce uniformemente a 64 en todas las capas. El MLP denso compartido (intermediate = 2112, 535,3M parámetros) y la torre de visión (ViT de 27 capas, 572,8M parámetros) se mantienen intactos, por lo que la capacidad multimodal sigue operativa. El router conserva `proj bias=False`.
+El modelo parte de google/gemma-4-26B-A4B-it, un transformer MoE con 128 expertos enrutados y un MLP denso compartido de 535M de parámetros. La modificación consiste en una poda de expertos sin entrenamiento basada en la métrica de saliencia REAP (Router-weighted Expert Activation Pruning) sobre 98.948 tokens de calibración disjuntos, seguida de una fusión TIES (Trim, Elect Sign, Merge) de los expertos eliminados hacia los supervivientes. Se redujo de 128 a 64 expertos por capa en las 30 capas, con 1.920 donantes fusionados en total y 64/64 expertos conservados dentro de la configuración E=72 del experimento 22.
 
-El proceso de compresión consistió en una campaña de 25 experimentos (Exp 0 a Exp 24) ejecutada sobre una NVIDIA RTX PRO 6000 Blackwell de 96 GB. La receta ganadora (Exp 15) combina una selección de expertos supervivientes mediante REAP con contraste de dominio y amortiguación de frecuencia (85% código y herramientas, 15% ancla general, α = 0,75) con fusión de expertos por consenso de signos TIES (`merge_strategy=ties`, `merge_strength=0.35`, `min_similarity=0.25`, `ties_density=0.50`). Según el autor, la fusión TIES superó al descarte puro de REAP (75,00% frente a 45,83-62,50% en pass@1 de código) manteniendo los parámetros activos prácticamente constantes. No se realizó un reentrenamiento completo posterior a la cirugía; la model card no documenta fine-tuning adicional más allá del proceso de fusión.
+La calibración se ponderó al 85 % para código y tool calling MCP y al 15 % para prosa general. Según el análisis de saliencia, el 91,8 % de la saliencia REAP se concentra en el 50 % superior de los expertos, con una diversidad efectiva media de 55,8 sobre 128 y 18 expertos muertos. La fusión TIES con consenso de signo (experimento 15) superó a la poda REAP pura (45,8 %-62,5 % en coding) y a la fusión coseno ingenua (54,2 %-66,7 %). No se aplicó reentrenamiento ni LoRA en esta build; el autor indica que existe una exportación BF16 con coseno de activaciones y un `--recovery_lora` disponibles en el repositorio para cerrar la brecha de calidad.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno en inglés.
-- Generación de código: la suite de evaluación del autor incluye 24 tareas de Python en sandbox, con un 75,00% de pass@1 reportado.
-- Uso nativo de herramientas (tool calling / function calling) compatible con MCP y BFCL: 100,00% en 32 casos según el autor.
-- Razonamiento multimodal imagen-texto gracias a la torre ViT conservada (pipeline `image-text-to-text`).
-- Modo de pensamiento controlable mediante `enable_thinking` (las evaluaciones se ejecutaron con `enable_thinking=False`).
-- Compatibilidad de despliegue sin `trust_remote_code` en transformers >= 5.10.1, llama.cpp, Ollama, mlx-vlm y vLLM.
+- Generación de texto y código en inglés, con especial énfasis en tareas de programación Python.
+- Tool calling y function calling nativo mediante plantillas Jinja (`--jinja` en llama.cpp), con el 100 % de esquemas válidos y abstención correcta en las pruebas MCP/BFCL.
+- Flujos de agentes MCP (Model Context Protocol) de múltiples pasos, con un 93,75 % de acierto en 32 casos de herramientas.
+- Razonamiento multi-paso orientado a herramientas y código.
+- Modo thinking desactivable (`enable_thinking=False` en la evaluación).
+- Fluidez de prosa heredada del MLP denso compartido intacto, aunque sin garantías de exactitud factual.
 - Capacidades multilingües limitadas: la model card solo declara inglés.
-- Posibilidad de eliminar la torre de visión con `--strip_vision`, reduciendo el modelo a 13,81B parámetros.
 
 ## Casos de uso
 
-- Asistente de código en portátil: con pesos Q4_K_M de 8,33 GB y un pico de RAM de 9,62-9,96 GB con contexto de 32K, el modelo puede ejecutarse en un MacBook de 16 GB mediante mlx-vlm u Ollama para autocompletado, refactorización y explicación de código sin conexión.
-- Agente de herramientas local: su compatibilidad nativa con MCP y BFCL permite construir agentes que invoquen APIs (ficheros, git, SQL, calendario) en entornos de desarrollo sin depender de la nube, con la ventaja de privacidad que supone ejecutar en local.
-- Automatización de tareas DevOps en estación de trabajo: los benchmarks del autor cubren espacios de nombres como `k8s_*`, `stripe_*`, `terraform_*` y `datadog_*`, lo que sugiere su uso para generar manifiestos, scripts de infraestructura y llamadas a APIs de operaciones.
-- Procesamiento de documentos con imagen: al conservar la torre de visión, puede extraer información de capturas, diagramas o formularios y responder preguntas sobre ellos en un flujo image-text-to-text.
-- Prototipado e investigación en compresión de MoE: sirve como referencia reproducible de la receta REAP + TIES para estudiar el equilibrio entre reducción de parámetros y retención de capacidad.
-- Evaluación de asistentes conversacionales multi-turno: su ventana de 32K y su caché KV compacta permiten mantener conversaciones largas en hardware de consumo, útil para pruebas de usabilidad y demos.
-- Despliegue en el borde con vLLM o llama.cpp: para servicios internos de baja concurrencia donde el coste de GPU dedicada no está justificado.
+- Asistente de programación local en portátil: el modelo se ejecuta en un M1 Pro de 16 GB con 32K de contexto y 30,4 tok/s, lo que permite autocompletado, generación de funciones y refactorización sin conexión a la nube. Es adecuado por su especialización en código y su huella de 9,39 GB de memoria Metal.
+- Agente MCP para herramientas locales: con tool calling nativo y un 93,75 % de acierto en BFCL, puede orquestar llamadas a APIs, sistemas de ficheros o bases de datos en flujos de múltiples pasos desde un servidor llama.cpp compatible con OpenAI.
+- Integración en pipelines de CI/CD para revisión de código: el servidor `llama-server` con endpoint compatible con OpenAI permite conectar el modelo a herramientas de análisis estático o generación de tests en entornos con GPU modesta.
+- Prototipado de agentes en investigación: al ser un derivado podado con licencia Apache 2.0, sirve para experimentar con arquitecturas MoE reducidas y comparar el impacto de la poda en tareas de herramientas sin coste de entrenamiento.
+- Generación de código en entornos con restricciones de privacidad: al ejecutarse íntegramente en local con Ollama o llama.cpp, evita enviar código propietario a servicios externos.
+- Docencia y demostraciones de MoE: el modelo ilustra de forma práctica el compromiso entre número de expertos, calidad y huella de memoria, con curvas Pareto publicadas de E=96 a E=48.
+- Automatización de tareas de scripting con contexto largo: los 32K tokens permiten procesar ficheros de código o logs extensos en una sola pasada en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden del autor y de su propia suite de evaluación con fuga cero verificada criptográficamente. No hay validación independiente.
-
-| Metrica (suite rapida bloqueada) | Base E=128 (Exp 0) | TIESMerge E=64 (Exp 15) | TIES E=72 (Exp 22) |
+| Métrica | Base 26B-A4B BF16 (E=128) | TIESMerge BF16 (E=64) | Q4_K_M en M1 Pro 16 GB (32K) |
 |---|---:|---:|---:|
-| Pass@1 en codigo (24 tareas Python en sandbox) | 70,83% (17/24) | 75,00% (18/24) | 70,83% (17/24) |
-| Herramientas MCP/BFCL nativas (32 casos) | 96,88% (31/32) | 100,00% (32/32) | 100,00% (32/32) |
-| Media codigo + herramientas (50/50) | 83,85% | 87,50% | 85,42% |
-| Puntuacion compuesta (retencion normalizada) | 85,47% (84,14% bruto) | 84,21% (98,53% ret.) | 83,08% (97,20% ret.) |
+| Parámetros totales | 25,81B (25,23B texto) | 14,38B (-44,3 %) | 14,38B (13,81B texto GGUF) |
+| Parámetros activos por token | 3,82B | 3,82B | 3,82B |
+| Memoria | 51,79 GB VRAM | 28,94 GB VRAM (-44,1 %) | 9,21 GB disco / 9,39 GB Metal |
+| Velocidad | 38,84 tok/s (RTX PRO 6000) | 38,79 tok/s (RTX PRO 6000) | 30,43 tok/s decodificación / 279,87 tok/s prefill |
+| MCP / BFCL Tools (32 casos) | 96,88 % (31/32) | 100,00 % (32/32) | 93,75 % (30/32) |
+| Python Coding pass@1 (24 tareas) | 70,83 % (17/24) | 75,00 % (18/24) | 58,33 % (14/24) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En la evaluación de coding en dispositivo, de los 10 fallos, 8 correspondieron a límite de `max_new_tokens=512` y 2 a errores de runtime por Python 3.9 local rechazando anotaciones PEP 604. El autor reporta el 14/24 en bruto. La perplejidad en WikiText-2 subió de 13,61 a 24,93 tras la poda, lo que cuantifica la pérdida de conocimiento factual.
 
 ## Requisitos de hardware
 
-- VRAM en BF16 medida en GPU: 28,94 GB para la variante E=64 (frente a 51,79 GB del base), según medición del autor en RTX PRO 6000 de 96 GB.
-- Pesos estimados en Q4_K_M: 8,33 GB (E=64) y 9,13 GB (E=72).
-- Pico de RAM estimado con Q4 + caché KV de 32K + 0,75 GB de buffer: 9,62-9,96 GB (E=64) y 10,43-10,76 GB (E=72).
-- Cabe en portátiles con 16 GB de memoria unificada (Apple Silicon macOS, ~11,5 GB utilizables); el modelo base no cabría (16,05-16,39 GB estimados, OOM).
-- GPU recomendadas para BF16: A100 80 GB, H100 80 GB, RTX PRO 6000 96 GB. Para cuantización 4-bit, GPU de consumo con 12-16 GB de VRAM (RTX 4070 Ti, RTX 4080, RTX 4090) son suficientes.
-- Opciones de despliegue: transformers >= 5.10.1, llama.cpp (GGUF), Ollama, mlx-vlm (Apple Silicon) y vLLM, sin `trust_remote_code`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: 9,21 GB en disco para Q4_K_M; 9,39 GB de pico en memoria Metal en Apple M1 Pro de 16 GB; 10,31 GB de RSS en CLI.
+- GPU recomendadas: RTX PRO 6000 (96 GB) para las evaluaciones BF16; cualquier GPU consumer con 12 GB o más para Q4_K_M.
+- Cabe en GPU consumer: sí, en tarjetas con 12 GB o más de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) y en Apple Silicon con 16 GB unificados.
+- Opciones de despliegue: Ollama (`ollama run hf.co/shubhamsaboo111/...:Q4_K_M`), llama.cpp (`llama-cli` y `llama-server` con `--jinja`), LM Studio.
+- Latencia y throughput: 30,43 tok/s de decodificación y 279,87 tok/s de prefill en M1 Pro 16 GB a 32K de contexto; 38,79-38,84 tok/s en RTX PRO 6000 para las variantes BF16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| Gemma 4 26B-A4B Laptop Edition (E=64) | 14,382B | 3,8171B | 32K | Apache 2.0 | Hugging Face (5 descargas) |
-| `google/gemma-4-26B-A4B-it` (base) | 25,806B | 3,8225B | 32K | Apache 2.0 | Hugging Face (oficial, sin gating) |
-| Gemma 4 26B-A4B Laptop Edition (E=72, Exp 22) | 15,810B | 3,8178B | 32K | Apache 2.0 | Hugging Face (misma cuenta) |
+| Modelo | Parámetros | Activos | Contexto | Coding pass@1 | Herramientas | Licencia |
+|---|---|---:|---:|---:|---:|---|
+| Este modelo (Q4_K_M) | 14,38B | 3,82B | 32K | 58,33 % | 93,75 % | Apache 2.0 |
+| Base gemma-4-26B-A4B-it (BF16) | 25,81B | 3,82B | no disponible | 70,83 % | 96,88 % | Apache 2.0 |
+| Derivado TIESMerge E=64 (BF16) | 14,38B | 3,82B | no disponible | 75,00 % | 100,00 % | Apache 2.0 |
 
-La comparación con modelos de otros fabricantes no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks de otros modelos de la misma categoría en la información proporcionada, por lo que la comparativa se limita a las variantes del propio linaje.
 
 ## Limitaciones y advertencias
 
-- Publicación de terceros con tracción mínima (5 descargas, 0 likes): no hay validación independiente de los benchmarks ni de la receta de compresión.
-- Los benchmarks proceden exclusivamente del autor y de su propia suite, no de evaluaciones estándar como MMLU o HumanEval.
-- El modelo solo declara inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- Riesgo de alucinación inherente a los modelos de lenguaje y agravado por la compresión de expertos, que puede degradar capacidades no cubiertas por la selección de dominio (85% código y herramientas, 15% ancla general).
-- La reducción de expertos puede afectar a tareas de conocimiento general y razonamiento no relacionadas con código o tool calling; la retención compuesta reportada es del 98,53%, pero sobre una suite sesgada hacia código y herramientas.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base de Google antes de un uso comercial a gran escala.
-- El modelo base está fechado en 2026 y la información pública disponible es escasa; la compatibilidad futura con versiones de transformers, llama.cpp o vLLM no está garantizada.
-- La estimación de tamaño en Q4_K_M es analítica, no una medición real del GGUF publicado; el peso efectivo puede diferir.
-- No se documentan sesgos específicos ni evaluaciones de seguridad.
+- Alucinaciones fluidas en conocimiento factual: la poda eliminó expertos de cola larga y la perplejidad en WikiText-2 pasó de 13,61 a 24,93. El autor recomienda usar herramientas MCP o RAG para consultas de hechos.
+- Brecha de coding entre BF16 (75,0 %) y Q4_K_M en dispositivo (58,3 %): parte de los fallos se deben al límite de tokens de generación y a diferencias de entorno Python, pero la cuantización de 4 bits y la fusión en espacio de pesos contribuyen.
+- Idiomas: solo se declara inglés; no hay evidencia de calidad en castellano u otros idiomas.
+- Contexto limitado a 32K en esta build, frente a ventanas potencialmente mayores del modelo base (no confirmado en la información disponible).
+- Uso previsto restringido a código y herramientas; no es un modelo de propósito general.
+- Licencia Apache 2.0 heredada del base, que permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento del derivado podado en producción.
+- El modelo base google/gemma-4-26B-A4B-it no está verificado en la información proporcionada más allá de lo que declara la model card del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shubhamsaboo111/gemma-4-26B-A4B-it-laptop-E64-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Auditoría de verificación citada en la model card: `docs/verification_audit.md` (ruta interna del repositorio, no se proporciona URL directa)
-- Script de evaluación citado: `eval/eval_harness.py` (ruta interna del repositorio, no se proporciona URL directa)
+- Repositorio del autor (referenciado en la model card): scripts `src/calibration.py` y opción `--recovery_lora` (no se proporciona URL directa en la información disponible)
+- Ollama: https://ollama.com
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- LM Studio: https://lmstudio.ai

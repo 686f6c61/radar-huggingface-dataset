@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-M es una cuantización de tipo "medium" del modelo multimodal Qwen4-35B-A3B desarrollado por el equipo Qwen de Alibaba, preparada por Mirai Labs (usuario trymirai en Hugging Face) para inferencia local eficiente en Apple silicon. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 35.000 millones de parámetros nominales y aproximadamente 3.000 millones activos por token, según indica el sufijo A3B; el checkpoint cuantizado contiene 29.879.711.242 parámetros almacenados en safetensors. Es un modelo image-text-to-text, es decir, acepta imágenes y texto como entrada y genera texto.
+Qwen4-35B-A3B-M es una cuantización de precisión media del modelo multimodal Qwen4-35B-A3B, desarrollada por Mirai Labs (usuario trymirai en Hugging Face). El modelo base, obra del equipo Qwen de Alibaba, es un transformer de tipo mixture-of-experts (MoE) con capacidades de entrada imagen-texto a salida de texto, y esta cuantización está pensada especificamente para inferencia local eficiente en silicio de Apple mediante el runtime propietario Uzu.
 
-La relevancia de esta ficha radica en que se trata de una cuantización de 4 bits con pesos seleccionados en 8 bits, orientada a reducir el uso de memoria y aumentar la velocidad de decodificación sin degradar en exceso la calidad, un compromiso habitual en el despliegue local de modelos grandes. El autor declara licencia Apache 2.0, lo que facilita su uso comercial, aunque conviene verificar las condiciones del modelo base original.
+La relevancia de esta ficha radica en que ofrece una via para ejecutar un modelo MoE de gran tamano en hardware de consumo Apple, a costa de depender de una libreria no estandar (uzu) cuyo soporte para este checkpoint aun no esta disponible en la version principal actual, segun indica el propio autor. El repositorio pesa 222,5 GB y contiene 30.394.292.650 parametros reales en safetensors, frente a los 35B nominales del nombre.
 
-La información pública disponible es escasa: la model card se limita a describir el método de cuantización y el quickstart con la CLI `mirai`, y no incluye datos de entrenamiento, benchmarks ni lista de idiomas. Esta ficha refleja únicamente lo que puede confirmarse a partir de los metadatos y del texto proporcionado, marcando como "no disponible" todo aquello que no se ha publicado.
+Se trata de una cuantizacion post-entrenamiento de 4 bits asimetrica con escalas bfloat16 y grupo de 64, con pesos selectos en 8 bits, lo que reduce el peso del modelo manteniendo una fidelidad declarada mediante evaluacion KL frente al modelo FP32. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) de tipo mixture-of-experts (MoE), según el modelo base Qwen4-35B-A3B |
-| Parametros totales | 29.879.711.242 (checkpoint cuantizado; el modelo base se denomina 35B) |
-| Parametros activos | Aproximadamente 3.000 millones por token (deducido del sufijo A3B del modelo base; no confirmado en la model card) |
+| Arquitectura | Mixture-of-experts (MoE) multimodal imagen-texto, con proyecciones DeltaNet segun la model card |
+| Parametros totales | 30.394.292.650 (safetensors); nombre comercial 35B-A3B |
+| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, sin confirmar en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit asimétrica con escalas bfloat16 y group size 64; pesos seleccionados en 8 bits; proyecciones de visión en Hybrid INT8 con group size 64 y Hadamard-32 |
+| Tipos de cuantizacion | 4 bits asimetrica con escalas bfloat16 y grupo 64; pesos selectos en 8 bits; INT8 simetrico en proyecciones DeltaNet; Hybrid INT8 con Hadamard-32 en proyecciones de vision |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `uzu`) |
+| Formato de pesos | safetensors (libreria uzu) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer multimodal con mezcla de expertos, diseñado para procesar entradas de imagen y texto y producir texto. El checkpoint aquí descrito no es un modelo entrenado desde cero, sino una cuantización post-entrenamiento (PTQ) del original: no hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card remite al repositorio del modelo base para esos detalles.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidad multimodal (entrada de imagen y texto). La model card de la cuantizacion menciona proyecciones de entrada y salida DeltaNet, lo que apunta a componentes de atencion lineal o hibridos en la arquitectura original, aunque los detalles completos de la arquitectura deben consultarse en la model card del modelo base.
 
-La innovación técnica de esta versión reside en el esquema de cuantización. Se emplea cuantización entera asimétrica de 4 bits con escalas en bfloat16 y tamaño de grupo 64, con un subconjunto de pesos elevado a 8 bits para preservar precisión en capas sensibles. Las proyecciones del codificador de visión usan Hybrid INT8 con group size 64 y transformadas de Hadamard de tamaño 32 en ambos ejes. Además, se aplican transformadas de Hadamard aleatorias con estructura de bloque diagonal (block-diagonal Random Hadamard Transforms) para reducir los valores atípicos en activaciones y pesos, una técnica habitual para mejorar la fidelidad de la cuantización de baja precisión. El resultado se distribuye en formato safetensors y se ejecuta con la librería `uzu`, orientada a Apple silicon.
+Esta version concreta no ha sido reentrenada: se trata de una cuantizacion post-entrenamiento. El metodo aplica cuantizacion entera asimetrica de 4 bits con escalas bfloat16 y tamano de grupo 64, con ciertos pesos elevados a 8 bits. Las proyecciones DeltaNet usan INT8 simetrico con grupo 64 y escalas bfloat16; las proyecciones de vision usan Hybrid INT8 con grupo 64 y Hadamard-32 en ambos ejes. Se emplean transformadas de Hadamard aleatorias en bloque diagonal para reducir valores atipicos en activaciones y pesos. Los routers y las compuertas de expertos compartidos se mantienen en BF16, expresados en la base Hadamard-32 de entrada de los expertos. El autor reporta una evaluacion KL frente a FP32, aunque los valores numericos no se incluyen en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas multimodales (imagen y texto), según el pipeline declarado `image-text-to-text`.
-- Comprensión de imágenes: el modelo base incluye un codificador visual cuyas proyecciones se cuantizan de forma específica (Hybrid INT8), lo que confirma el soporte de entrada visual.
-- Razonamiento y generación de lenguaje natural heredados del modelo base Qwen4-35B-A3B; no se detallan capacidades concretas en la model card.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la model card no enumera idiomas.
-- Modo de razonamiento explícito (thinking mode): no disponible en la información proporcionada.
+- Generacion de texto a partir de entradas de imagen y texto (pipeline image-text-to-text).
+- Razonamiento y generacion de lenguaje natural, heredados del modelo base Qwen4-35B-A3B.
+- Procesamiento de imagenes mediante proyecciones de vision cuantizadas en Hybrid INT8.
+- Capacidades de codigo y matematicas del modelo base (no verificadas en esta cuantizacion).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; los idiomas no estan documentados en esta ficha.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Asistente multimodal local en macOS: el modelo puede recibir capturas de pantalla o fotografías junto con una pregunta en texto y generar una respuesta descriptiva, aprovechando el pipeline image-text-to-text y la optimización para Apple silicon mediante la CLI `mirai`.
-- Análisis de documentos escaneados en el dispositivo: al aceptar imagen y texto, puede extraer y resumir información de facturas, formularios o páginas escaneadas sin enviar datos a la nube, lo que resulta adecuado para flujos con requisitos de privacidad.
-- Prototipado de aplicaciones de visión-lenguaje en equipos de desarrollo con Mac: la instalación vía Homebrew (`brew install mirai`) y la ejecución con un solo comando facilitan pruebas rápidas de concepto sin infraestructura GPU dedicada.
-- Descripción automática de imágenes para accesibilidad: generación de texto alternativo para catálogos de imágenes, aprovechando la cuantización de 4 bits para mantener el modelo en memoria unificada de un Mac de gama alta.
-- Evaluación comparativa de cuantizaciones: investigadores que estudian el impacto de esquemas 4-bit/8-bit con Hadamard pueden usar este checkpoint como referencia frente al modelo base sin cuantizar en experimentos de calidad y latencia.
-- Inferencia de bajo consumo en entornos de desarrollo: dado el tamaño del repositorio (62,5 GB) y la cuantización, es viable ejecutarlo en estaciones de trabajo Apple con memoria unificada amplia para tareas de generación de texto asistida por imagen en local.
+- Inferencia local en Mac con Apple silicon: el checkpoint esta disenado para el runtime Uzu y el paquete Homebrew mirai, de modo que un desarrollador puede ejecutar un MoE multimodal de ~30B parametros en un equipo de sobremesa Apple sin GPU dedicada, una vez que el soporte de Uzu este disponible.
+- Prototipado de asistentes multimodales en local: permite experimentar con entrada de imagen y texto en un flujo de conversacion sin enviar datos a la nube, util para equipos que trabajan con material sensible.
+- Evaluacion de tecnicas de cuantizacion: investigadores pueden comparar la calidad de esta cuantizacion de 4 bits frente al modelo base FP32 usando la evaluacion KL reportada y sus propias metricas.
+- Desarrollo de aplicaciones de escritorio con privacidad por diseno: al ejecutarse en el propio dispositivo, el modelo encaja en herramientas de analisis de documentos o imagenes donde la confidencialidad es requisito.
+- Pruebas de pipelines de vision-lenguaje en CI: sirve como checkpoint ligero para validar integraciones de image-text-to-text antes de pasar a versiones de mayor precision.
+- Investigacion sobre arquitecturas MoE hibridas: al exponer proyecciones DeltaNet y routers en BF16, el checkpoint permite inspeccionar el comportamiento de estos componentes en un modelo cuantizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente referencia una grafica de KL reportado frente a FP32 en funcion del tamano del modelo, sin cifras numericas en el texto.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 62,5 GB, por lo que se necesita al menos esa cantidad de memoria unificada o VRAM para cargar los pesos en el formato distribuido; no se especifica el pico de memoria durante la inferencia.
-- GPU recomendadas: la model card está orientada explícitamente a Apple silicon (Mac con memoria unificada); no se documentan requisitos para GPU NVIDIA o AMD.
-- ¿Cabe en GPU de consumo? No hay datos confirmados. Por tamaño (62,5 GB de pesos) no cabría en GPUs consumer de 24 GB sin técnicas adicionales de offloading; en Apple silicon requeriría un equipo con memoria unificada igual o superior al tamaño del checkpoint.
-- Opciones de despliegue: librería `uzu` y CLI `mirai` (Homebrew). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- VRAM/espacio estimado: el repositorio ocupa 222,5 GB, aunque el checkpoint cuantizado de 4 bits con pesos selectos en 8 bits sugiere una huella en memoria sustancialmente menor en tiempo de ejecucion; el autor no publica cifras exactas.
+- GPU recomendadas: el modelo esta orientado a Apple silicon mediante el runtime Uzu; no se documentan requisitos para GPU NVIDIA o AMD.
+- Compatibilidad con GPU de consumo: no confirmada; el enfasis del autor es la ejecucion local en Mac, no en tarjetas graficas dedicadas.
+- Opciones de despliegue: Uzu (libreria uzu) y el paquete Homebrew mirai en macOS; la model card indica que la version principal actual de Uzu aun no soporta este modelo. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-M (este) | 29,88 B en checkpoint cuantizado (base 35B MoE) | no disponible | Apache 2.0 | Hugging Face, CLI `mirai` | Cuantización 4-bit/8-bit para Apple silicon |
-| Qwen4-35B-A3B (base) | 35 B MoE | no disponible | Apache 2.0 (según metadatos del derivado) | Hugging Face | Modelo original sin cuantizar; referencia de calidad |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas en la información proporcionada |
+| Qwen4-35B-A3B-M (este) | 30,39B reales | no disponible | Apache 2.0 | safetensors (uzu) | Cuantizacion 4/8 bits para Apple silicon |
+| Qwen4-35B-A3B (base) | 35B nominales | no disponible | Apache 2.0 | safetensors | Modelo original en precision completa; referencia de calidad |
+| Otras cuantizaciones del base | no disponible | no disponible | Apache 2.0 | no disponible | No se dispone de datos de alternativas en la informacion |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de informacion sobre modelos comparables de otros autores en la misma categoria dentro de los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- La cuantización de 4 bits introduce pérdida de precisión respecto al modelo base; no se han publicado evaluaciones que cuantifiquen esa degradación.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan medidas de mitigación específicas.
-- No se especifican sesgos conocidos ni la composición del dataset de entrenamiento del modelo base en la información disponible.
-- La longitud de contexto y los idiomas soportados no están documentados, lo que impide garantizar un comportamiento multilingüe o conversaciones de contexto largo.
-- La licencia declarada es Apache 2.0, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de un uso comercial, ya que la model card remite a su repositorio para los términos completos.
-- El soporte de tool calling, agentes y modo de razonamiento no está confirmado; no debe asumirse en producción.
-- La herramienta de despliegue (`uzu`) está orientada a Apple silicon; no hay evidencia de soporte para otras plataformas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria publicada.
+- El soporte en la version principal actual de Uzu no esta disponible; el autor indica que llegara "pronto", por lo que el modelo no es utilizable de inmediato con el runtime estandar.
+- Dependencia de una libreria propietaria y no estandar (uzu), lo que limita la portabilidad frente a formatos como GGUF o safetensors convencionales.
+- La cuantizacion de 4 bits introduce perdida de calidad respecto al modelo FP32; el autor reporta evaluacion KL pero no publica cifras en el texto disponible.
+- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de contexto o idioma en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del runtime Uzu y del paquete mirai pueden imponer restricciones adicionales no cubiertas por la licencia del modelo.
+- El nombre comercial (35B-A3B) no coincide con el recuento real de parametros en safetensors (30,39B), lo que puede inducir a error al dimensionar hardware.
+- No hay garantias de soporte a largo plazo por parte de un autor con 402 descargas y 3 likes en el momento de la consulta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/trymirai/Qwen4-35B-A3B-M
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Model card del base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/README.md
-- Blog de cuantización de Mirai: https://trymirai.com/blog/quantization
-- Guía de ejecución de Uzu: https://github.com/trymirai/uzu/blob/how-to/docs/how-to-run-uzu.md
-- Repositorio Uzu: https://github.com/trymirai/uzu
+- Blog de cuantizacion de Mirai: https://trymirai.com/blog/quantization
+- Documentacion de Uzu: https://github.com/trymirai/uzu/blob/how-to/docs/how-to-run-uzu.md

@@ -2,93 +2,98 @@
 
 ## Resumen
 
-LFM3-Omni-2B-int8-ov es la conversión a formato OpenVINO IR del modelo LiquidAI/LFM3-Omni-2B, un modelo multimodal any-to-any desarrollado por Liquid AI que acepta texto, imágenes, vídeo y audio como entrada, y produce texto, voz o una secuencia intercalada de texto y voz. Esta versión, publicada por el equipo de OpenVINO, aplica compresión de pesos INT8 (weight-only) para reducir el tamaño del repositorio a 2,6 GB y permitir la inferencia en CPU mediante OpenVINO GenAI.
+LFM3-Omni-2B-int8-ov es la version cuantizada a INT8 y convertida al formato OpenVINO IR del modelo LFM3-Omni-2B desarrollado por LiquidAI. Se trata de un modelo any-to-any que acepta entradas de texto, imagen, video y audio, y produce salidas de texto, habla o texto y habla entrelazados. Esta version ha sido producida por el equipo de OpenVINO utilizando NNCF y Optimum Intel para comprimir los pesos del modelo de lenguaje a INT8 asimetrico, con el objetivo de facilitar su despliegue en hardware Intel (CPU, iGPU, NPU) mediante OpenVINO GenAI.
 
-El modelo base es un modelo de 2B parámetros (el dato exacto de parámetros no está disponible en la información proporcionada) con arquitectura no especificada en la model card de esta conversión; la model card remite a la ficha upstream de LiquidAI para detalles de entrenamiento y arquitectura. La conversión incluye siete pares XML/BIN correspondientes al modelo de lenguaje, embeddings de texto, embeddings de visión, codificador de audio, embeddings de salida de audio, decodificador de profundidad y decodificador de audio.
+El modelo original LFM3-Omni-2B pertenece a la familia LFM3 (Liquid Foundation Models 3) de LiquidAI y es un modelo no razonador (non-reasoning), lo que significa que no emplea cadenas de pensamiento extendidas antes de responder. Con 2 mil millones de parametros, esta disenado para tareas multimodales en entornos con recursos limitados, manteniendo capacidades de reconocimiento automatico de habla (ASR), sintesis de voz (TTS) y comprension visual.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo omni (texto, visión, audio) en hardware de consumo sin GPU dedicada, usando el stack de OpenVINO GenAI en CPU. Está pensada para desarrolladores que necesitan prototipar pipelines de ASR, TTS o conversación multimodal en entornos con recursos limitados.
+La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo multimodal completo (vision, audio y texto) en infraestructura Intel sin GPU dedicada, gracias a la compresion INT8 y al runtime OpenVINO. El repositorio ocupa 2,6 GB y la licencia es lfm1.0, lo que condiciona su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo multimodal any-to-any; arquitectura del transformer base no especificada en la información proporcionada) |
-| Parámetros totales | No disponible (el nombre indica 2B; cifra exacta no confirmada en la información) |
-| Parámetros activos | No disponible |
+| Arquitectura | No disponible (modelo base LFM3-Omni de LiquidAI; transformer multimodal con submodelos de vision y audio) |
+| Parametros totales | 2 mil millones (2B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | INT8 weight-only (asimétrica per-channel, group_size=-1, ratio=1.0) en el modelo de lenguaje; INT8 por defecto en embeddings de texto, visión y componentes de audio; activaciones no completamente INT8 |
+| Tipos de cuantizacion | INT8 asimetrico (INT8_ASYM) con group_size -1; compresion solo de pesos (weight-only), no cuantizacion de activaciones |
 | Idiomas soportados | No disponible |
-| Licencia | lfm1.0 (license_name: lfm1.0; license: other) |
-| Formato de pesos | OpenVINO IR (pares XML/BIN), safetensors en el repo; compresión INT8 en pesos |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | OpenVINO IR (safetensors como formato de almacenamiento en el repo) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna del modelo base. Se sabe que LFM3-Omni-2B es un modelo multimodal no razonador (non-reasoning) que procesa entradas de texto, imagen, vídeo y audio, y genera texto, voz o texto y voz intercalados. La conversión a OpenVINO separa el modelo en siete componentes neuronales: modelo de lenguaje, embeddings de texto, embeddings de visión, codificador de audio, embeddings de salida de audio, decodificador de profundidad y decodificador de audio. Esta separación es típica de pipelines omni con decodificadores de audio dedicados.
+El modelo base LFM3-Omni-2B es un modelo multimodal any-to-any de LiquidAI que integra submodelos especializados para texto, vision y audio dentro de un unico pipeline. Acepta texto, imagenes, video y audio como entrada, y genera texto, habla o una combinacion entrelazada de ambos. La model card no detalla la arquitectura interna del transformer ni la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si se emplearon tecnicas de RLHF o DPO.
 
-Sobre el entrenamiento (número de tokens, composición del dataset, RLHF/DPO) no hay datos en la información proporcionada; la model card remite explícitamente a la ficha upstream de LiquidAI. La innovación técnica destacable de esta versión es la compresión INT8 weight-only con cuantización asimétrica per-channel en el modelo de lenguaje, junto con el soporte de OpenVINO GenAI para inferencia en CPU con backend de atención SDPA (no se debe usar el backend de paged-attention para los ejemplos de voz).
+Esta version concreta ha sido convertida a OpenVINO IR mediante `optimum-cli export openvino` con la tarea `image-text-to-text` y compresion de pesos INT8 mediante `nncf.compress_weights`. La compresion se aplico al modelo de lenguaje con modo INT8_ASYM, ratio 1.0 y group_size -1; los embeddings de texto y los submodelos de vision y audio usan la compresion INT8 por defecto del exportador. Se trata de compresion solo de pesos, no de cuantizacion completa de activaciones. La configuracion de generacion conserva decodificacion greedy para texto y los ajustes originales de audio; los valores de muestreo inactivos (temperature=0, top_k=1) fueron eliminados para que Transformers pudiera guardar una configuracion valida.
 
 ## Capacidades
 
-- Generación de texto a partir de prompts de texto.
-- Reconocimiento automático de voz (ASR): acepta audio de entrada mono float32 a 16 kHz.
-- Síntesis de voz (TTS): genera audio de salida a 24 kHz.
-- Salida intercalada de texto y voz (modo interleaved) o solo voz (modo speech_only).
-- Procesamiento de imágenes: entrada RGB uint8 con forma [1, height, width, 3], referenciadas como `<ov_genai_image_0>`.
-- Procesamiento de vídeo mediante los argumentos `videos` y `videos_metadata` de OpenVINO GenAI.
-- Conversación multi-turno mediante `ChatHistory` (se recomienda crear un historial nuevo por petición independiente).
-- Control de generación de voz: temperatura (cp_temperature), penalización de repetición (cp_repetition_penalty), máximo de tokens nuevos y semilla (rng_seed).
-- No es un modelo de razonamiento (non-reasoning) según la model card.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto multimodal: acepta entradas de texto, imagen, video y audio y produce respuestas de texto.
+- Reconocimiento automatico de habla (ASR): transcribe audio de entrada en formato mono float32 a 16 kHz.
+- Sintesis de voz (TTS): genera audio de salida a 24 kHz, con opcion de salida solo habla o texto y habla entrelazados.
+- Comprension visual: procesa imagenes y video como entrada (tarea image-text-to-text).
+- Modelo no razonador: no emplea cadenas de pensamiento extendidas; responde directamente.
+- Salida de habla configurable: parametros de temperatura (cp_temperature), penalizacion de repeticion (cp_repetition_penalty), maximo de tokens de habla (max_new_tokens) y semilla (rng_seed).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Transcripción de audio a texto (ASR) en CPU: el modelo acepta audio mono a 16 kHz y devuelve texto; es adecuado para entornos sin GPU donde se necesita transcripción puntual o por lotes pequeños, usando el pipeline `OmniPipeline` de OpenVINO GenAI.
-- Síntesis de voz para asistentes: con salida a 24 kHz y control de temperatura y penalización de repetición, se puede generar voz para respuestas de un asistente conversacional, ajustando `max_new_tokens` para limitar la duración.
-- Conversación multimodal con imágenes: el modelo acepta imágenes RGB y las referencia en el prompt, lo que permite construir interfaces de pregunta-respuesta sobre capturas o fotos en aplicaciones de escritorio con CPU.
-- Generación de respuestas intercaladas texto y voz: útil para tutoriales, accesibilidad o contenidos educativos donde se desea que el texto y el audio se produzcan en una sola pasada.
-- Procesamiento de vídeo con preguntas en lenguaje natural: mediante los argumentos `videos` y `videos_metadata`, se pueden construir prototipos de descripción o consulta sobre clips cortos.
-- Prototipado rápido en portátiles y servidores sin GPU: al ser una conversión OpenVINO IR con compresión INT8 y un repo de 2,6 GB, permite validar pipelines omni antes de escalar a hardware mayor.
-- Integración en aplicaciones de escritorio con OpenVINO: el stack `openvino-genai` permite empaquetar el modelo en aplicaciones Python 3.12 con dependencias fijadas (versiones nightly específicas).
+- Transcripcion de audio en local: el modelo puede realizar ASR sobre audio mono a 16 kHz, lo que permite transcribir reuniones o notas de voz en hardware Intel sin GPU dedicada, gracias a la compresion INT8 y al runtime OpenVINO.
+- Sintesis de voz para asistentes: con salida a 24 kHz y modo SPEECH_ONLY, se puede integrar en asistentes conversacionales que necesiten responder por voz, ajustando temperatura y semilla para controlar la variabilidad.
+- Descripcion de imagenes y video: al aceptar entradas visuales, puede generar descripciones textuales de contenido visual para accesibilidad o indexacion automatica de medios.
+- Interaccion multimodal en tiempo real: el pipeline OmniPipeline permite combinar audio, imagen y texto en una misma peticion, util para aplicaciones de asistencia donde el usuario habla y muestra una imagen.
+- Despliegue en equipos de sobremesa y portatiles Intel: al ejecutarse en CPU con OpenVINO, es adecuado para aplicaciones de escritorio que requieran capacidades multimodales sin conexion a la nube.
+- Prototipado de pipelines any-to-any: sirve como base para experimentar con conversaciones texto-habla entrelazadas en entornos de investigacion con recursos limitados.
+- Procesamiento de video con narracion: la combinacion de entrada de video y salida de habla permite generar narraciones automaticas de clips.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; la conversión está orientada a CPU mediante OpenVINO GenAI.
-- GPU recomendadas: no disponibles en la información proporcionada; el ejemplo de la model card usa el dispositivo "CPU".
-- ¿Cabe en GPU de consumo? No hay datos; el tamaño del repo es de 2,6 GB, lo que sugiere que podría caber en GPUs con 4 GB o más de memoria, pero no está confirmado.
-- Opciones de despliegue: OpenVINO GenAI (`openvino-genai`) con `OmniPipeline`; se requieren versiones nightly concretas: openvino 2027.0.0.dev20261119, openvino-tokenizers 2027.0.0.0.dev20261119, openvino-genai 2027.0.0.0.dev20261119, huggingface-hub 1.33.0, numpy 2.5.4 y soundfile. Backend de atención: SDPA (no usar paged-attention para los ejemplos de voz).
-- Latencia y throughput estimados: no disponibles.
-- Entorno de conversión: Python 3.12, PyTorch CPU 2.10.0, Transformers 5.20.0, Optimum Intel revisión 7995031fbf29285441ec7c222ef9afa80aaedbb2, NNCF revisión 0d605e5da7eb735aff96a14a3a771d84d90f88f8.
+- VRAM estimada para inferencia: el repositorio ocupa 2,6 GB en INT8; la inferencia se puede ejecutar en CPU, por lo que no requiere VRAM dedicada si se usa el backend de CPU.
+- GPU recomendadas: no se especifican en la model card; el ejemplo probado usa el dispositivo "CPU" de OpenVINO.
+- Cabe en GPU de consumo: si, previsiblemente en GPUs Intel integradas y en GPUs dedicadas con al menos 3-4 GB de memoria, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: OpenVINO GenAI (OmniPipeline) con OpenVINO 2027.0.0.dev20261119, OpenVINO Tokenizers y OpenVINO GenAI de la misma version nightly; requiere Python 3.12.
+- Latencia y throughput estimados: no disponible.
+- Nota importante: la generacion de habla requiere `ATTENTION_BACKEND="SDPA"` con esta build de GenAI; paged attention no esta soportado para los ejemplos de habla de LFM3.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos comparables.
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+|---|---|---|---|---|---|
+| LFM3-Omni-2B-int8-ov (este) | 2B | No disponible | Any-to-any (texto, imagen, video, audio) | lfm1.0 | OpenVINO IR INT8 |
+| LiquidAI/LFM3-Omni-2B | 2B | No disponible | Any-to-any (texto, imagen, video, audio) | lfm1.0 | Safetensors (original) |
+| Otros modelos any-to-any de ~2B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La unica comparacion directa disponible es con el modelo original sin cuantizar de LiquidAI, del que esta version deriva. No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo no razonador (non-reasoning): no está diseñado para tareas de razonamiento complejo o multi-step reasoning.
-- Sesgos conocidos: no disponibles en la información proporcionada; se remite a la ficha upstream de LiquidAI.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo genérico de los modelos generativos.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles en la información proporcionada.
-- Restricciones de licencia: licencia lfm1.0 (license: other). Es necesario revisar el enlace de licencia upstream para condiciones de uso comercial; no se detallan en la información disponible.
-- Dependencia de versiones nightly: la conversión se validó con versiones de desarrollo concretas de OpenVINO, openvino-tokenizers y openvino-genai; usar otras versiones puede romper la compatibilidad.
-- Backend de atención restringido: no se debe seleccionar el backend de paged-attention para los ejemplos de voz; se debe usar `ATTENTION_BACKEND="SDPA"`.
-- Formato de entrada de audio estricto: mono float32 a 16 kHz; audio con otra frecuencia o número de canales debe remuestrearse y convertirse antes de la inferencia.
-- Formato de entrada de imagen: RGB uint8 con forma [1, height, width, 3].
-- La cuantización es weight-only: las activaciones no están completamente cuantizadas a INT8, por lo que el ahorro de memoria y el rendimiento pueden diferir de una cuantización completa.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación limitado.
+- Licencia lfm1.0: es una licencia "other" que puede imponer restricciones al uso comercial; es necesario revisar el texto completo de la licencia antes de desplegar en produccion.
+- Modelo no razonador: no emplea cadenas de pensamiento, por lo que puede ser menos adecuado para tareas que requieran razonamiento complejo multi-paso.
+- Cuantizacion solo de pesos: la compresion INT8 no cuantiza activaciones, por lo que la ganancia de velocidad puede ser menor que con cuantizacion completa; ademas, los pesos de respaldo y las constantes en coma flotante pueden permanecer en el modelo de lenguaje.
+- Requisitos de version: los ejemplos han sido probados con builds nightly especificas de OpenVINO (2027.0.0.dev20261119); otras versiones pueden no ser compatibles.
+- Restriccion de atencion: la generacion de habla requiere ATTENTION_BACKEND="SDPA" y no soporta paged attention en esta build.
+- Formato de audio de entrada fijo: el audio debe ser mono float32 a 16 kHz; no se aceptan otras frecuencias o canales sin remuestreo previo.
+- Idiomas soportados no documentados: no se especifica que idiomas cubre el modelo, lo que limita su evaluacion para despliegues multilingues.
+- Riesgo de alucinacion: no se documenta en la informacion disponible, pero es inherente a los modelos generativos.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Repositorio con pocas descargas (73) y sin likes: senal de adopcion limitada, lo que puede implicar menor soporte comunitario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OpenVINO/LFM3-Omni-2B-int8-ov
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Checkpoint fuente fijado: https://huggingface.co/LiquidAI/LFM3-Omni-2B/tree/21d75123f86c1f7ffb4bef1ea202710c4e7ebe67
+- Modelo original: https://huggingface.co/LiquidAI/LFM3-Omni-2B
 - Licencia: https://huggingface.co/LiquidAI/LFM3-Omni-2B/blob/21d75123f86c1f7ffb4bef1ea202710c4e7ebe67/LICENSE
-- OpenVINO GenAI (repositorio): https://github.com/openvinotoolkit/openvino.genai
-- Optimum Intel (revisión usada en la conversión): https://github.com/huggingface/optimum-intel/commit/7995031fbf29285441ec7c222ef9afa80aaedbb2
-- NNCF (revisión usada en la conversión): https://github.com/openvinotoolkit/nncf/commit/0d605e5da7eb735aff96a14a3a771d84d90f88f8
-- Wheels nightly de OpenVINO: https://storage.openvinotoolkit.org/simple/wheels/nightly
+- Creador LiquidAI: https://huggingface.co/LiquidAI
+- Formato OpenVINO IR: https://docs.openvino.ai/2026/documentation/openvino-ir-format.html
+- Guia de compresion de pesos OpenVINO: https://docs.openvino.ai/2026/openvino-workflow/model-optimization-guide/weight-compression.html
+- Repositorio NNCF: https://github.com/openvinotoolkit/nncf
+- OpenVINO GenAI: https://github.com/openvinotoolkit/openvino.genai
+- Revision de Optimum Intel usada: https://github.com/huggingface/optimum-intel/commit/7995031fbf29285441ec7c222ef9afa80aaedbb2
+- Revision de NNCF usada: https://github.com/openvinotoolkit/nncf/commit/0d605e5da7eb735aff96a14a3a771d84d90f88f8

@@ -2,53 +2,50 @@
 
 ## Resumen
 
-`hadeis/customer-support-qwen25-3b-dpo-v2` es un ajuste fino del modelo `unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit`, un Qwen2.5 de 3.000 millones de parametros en su variante Instruct ya cuantizada a 4 bits por Unsloth. El autor, identificado como `hadeis`, lo ha entrenado con TRL aplicando Direct Preference Optimization (DPO) sobre el checkpoint base, segun la informacion recogida en la model card.
+El modelo `hadeis/customer-support-qwen25-3b-dpo-v2` es un ajuste fino (fine-tuning) de Qwen2.5-3B-Instruct orientado a tareas de atencion al cliente. Lo desarrolla el usuario hadeis y se distribuye con licencia Apache 2.0. Parte del checkpoint cuantizado en 4 bits de Unsloth (`unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit`), sobre el que se aplico un entrenamiento adicional, presumiblemente con DPO (asi lo sugiere el sufijo `-dpo-v2` del identificador), aunque la model card no documenta el procedimiento.
 
-El modelo esta orientado, por su nombre, a tareas de atencion al cliente, aunque la model card no documenta el dataset de preferencias utilizado ni los objetivos concretos del ajuste. El repositorio tiene un tamano de 0,3 GB y se distribuye en formato safetensors, compatible con la libreria transformers y con endpoints de inferencia estandar.
+Se trata de un modelo denso de 3.085.938.688 parametros (unos 3,09 mil millones) con arquitectura transformer Qwen2, disenado para generacion de texto conversacional. Su interes practico radica en que ofrece un tamano contenido que cabe en GPUs de consumo, lo que permite desplegar un asistente de soporte en infraestructura modesta. No obstante, la documentacion publicada es minima: no se detallan datos de entrenamiento, hiperparametros, composicion del dataset ni resultados de evaluacion.
 
-La relevancia de esta ficha es limitada: se trata de un modelo de investigacion con cero descargas y cero likes en el momento de la consulta, sin licencia declarada, sin idiomas especificados y sin resultados de evaluacion publicados. Su interes practico reside en servir como ejemplo de pipeline DPO sobre Qwen2.5-3B con TRL y Unsloth, no como modelo listo para produccion.
+La relevancia del modelo es limitada y muy especifica: sirve como ejemplo de ajuste fino ligero con Unsloth y TRL sobre una base ya capaz, pero carece de la trazabilidad y validacion que se exigen en entornos de produccion. Con 68 descargas y sin likes en el momento de la consulta, es un artefacto de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct) |
-| Parametros totales | 3.000 millones (aproximado, segun el modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-3B-Instruct soporta hasta 32.768 tokens, pero no se confirma para este ajuste) |
-| Tipos de cuantizacion | el checkpoint base esta en bnb-4bit; no se documentan otras cuantizaciones para este ajuste |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible (la model card incluye un campo `licence: license` sin contenido) |
+| Arquitectura | Transformer denso (Qwen2) |
+| Parametros totales | 3.085.938.688 (3,09 B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen2.5-3B-Instruct, 32.768 tokens segun la familia base, no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible (el checkpoint base de Unsloth es bnb-4bit; el repo pesa 7,4 GB y contiene safetensors) |
+| Idiomas soportados | en (segun la model card; la familia Qwen2.5 soporta mas idiomas, no confirmado para este ajuste) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit`, un Qwen2.5-3B-Instruct cuantizado a 4 bits con bitsandbytes y optimizado por Unsloth. Sobre ese checkpoint se aplica un entrenamiento DPO (Direct Preference Optimization, Rafailov et al., 2023) mediante TRL 1.15.0, con Transformers 5.17.0, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
+La arquitectura es la de Qwen2 en configuracion densa de aproximadamente 3 mil millones de parametros, la misma del modelo base Qwen2.5-3B-Instruct. Se trata de un transformer decoder-only con atencion por causalidad, disenado para generacion autorregresiva de texto. El ajuste se realizo a partir del checkpoint de Unsloth cuantizado en 4 bits, lo que implica que el entrenamiento partio de pesos comprimidos con bitsandbytes.
 
-DPO optimiza directamente el modelo de politica frente a pares de respuestas preferidas y rechazadas, sin necesidad de entrenar un modelo de recompensa separado. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset de preferencias, la beta de DPO, la tasa de aprendizaje ni el numero de pasos. Se enlaza un run de Weights & Biases alojado en el proyecto `vsrivastava-dev-srm-institute-of-science-and-technology`, lo que sugiere un contexto academico o de experimentacion, pero no se aportan metricas.
-
-No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, modos de razonamiento) mas alla de las propias del modelo base Qwen2.5.
+Segun la model card, el entrenamiento se hizo con Unsloth y la libreria TRL de Hugging Face, lo que permitio, en palabras del autor, un entrenamiento "2x mas rapido". No se especifica el numero de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF o DPO (aunque el sufijo del nombre lo sugiere, no se documenta), ni los hiperparametros empleados. Tampoco se detalla si se aplico LoRA o un ajuste completo. Esta ausencia de informacion impide reproducir el entrenamiento o auditar sus datos, lo que constituye una limitacion seria para cualquier uso en produccion.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada de Qwen2.5-3B-Instruct.
-- Ajuste orientado a respuestas de atencion al cliente mediante preferencias, segun el nombre del modelo.
-- Razonamiento basico y respuesta a instrucciones, en la medida en que lo permite un modelo de 3.000 millones de parametros.
-- Generacion de codigo y matematicas a nivel basico, sin garantias especificas para este ajuste.
-- Soporte de tool calling: no documentado para este ajuste (el modelo base Qwen2.5-Instruct lo soporta, pero no se confirma aqui).
+- Generacion de texto conversacional en ingles, orientada a dialogos de atencion al cliente.
+- Razonamiento basico y respuesta a preguntas, heredados de Qwen2.5-3B-Instruct.
+- Generacion de codigo y matematicas a nivel basico, limitado por el tamano del modelo.
+- Soporte de tool calling / function calling: heredado potencialmente de la base Qwen2.5, no confirmado ni documentado para este ajuste.
 - Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingues: no documentadas; los idiomas soportados figuran como no disponibles.
+- Capacidades multilingues: la model card declara unicamente ingles; el soporte multilingue de la familia base no esta confirmado para este checkpoint.
 - Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Etiquetas think: no documentadas en la model card.
 
 ## Casos de uso
 
-- Prototipado de asistentes de atencion al cliente: el modelo puede emplearse para generar respuestas conversacionales en un entorno de prueba, aprovechando el ajuste DPO para alinear el tono, aunque sin evaluacion publica que respalde la calidad.
-- Investigacion sobre DPO: sirve como referencia reproducible de un pipeline TRL + Unsloth sobre Qwen2.5-3B, util para comparar hiperparametros y datasets de preferencias en experimentos academicos.
-- Generacion de respuestas a preguntas frecuentes: con un contexto de sistema adecuado, puede redactar respuestas a consultas habituales de soporte en un chatbot interno de baja criticidad.
-- Clasificacion y reescritura de mensajes de clientes: tareas de transformacion de texto (resumen de tickets, reformulacion de quejas) que no requieren razonamiento profundo.
-- Base para ajustes posteriores: al ser un checkpoint de 3.000 millones en safetensors, puede servir como punto de partida para nuevos entrenamientos con SFT o DPO en dominios especificos.
-- Experimentacion con cuantizacion y despliegue ligero: su tamano permite probar pipelines de inferencia en GPU de consumo, aunque la cuantizacion del checkpoint base condiciona el flujo de trabajo.
-- Demostraciones y material docente: ejemplo de como documentar (o no) un ajuste DPO y de los riesgos de publicar modelos sin licencia ni evaluacion.
+- Atencion al cliente automatizada de primer nivel: el modelo puede gestionar conversaciones multi-turno en ingles sobre consultas frecuentes (estado de pedidos, devoluciones, horarios), aprovechando el ajuste especifico y su tamano reducido para desplegarse en una sola GPU.
+- Clasificacion y enrutado de tickets: dado su entrenamiento orientado a soporte, puede etiquetar la intencion de un mensaje entrante y derivarlo al departamento adecuado, con latencia baja gracias a sus 3 mil millones de parametros.
+- Generacion de respuestas sugeridas para agentes humanos: integrado en un panel de atencion, propone borradores de respuesta que el operador revisa y edita, reduciendo el tiempo de gestion.
+- Chatbot embebido en aplicaciones web o moviles: al caber en GPUs de consumo y cuantizarse a 4 bits, puede servirse con llama.cpp u Ollama en infraestructura de bajo coste para asistencia basica.
+- Prototipado rapido de asistentes verticales: sirve como base para experimentar con ajustes adicionales mediante LoRA sobre un dominio concreto, dado que el flujo Unsloth + TRL esta documentado por el autor.
+- Extraccion de informacion de conversaciones: puede resumir hilos de soporte o extraer entidades (numero de pedido, producto, motivo de reclamacion) para alimentar un CRM, aunque la precision en tareas estructuradas no esta validada.
 
 ## Benchmarks y rendimiento
 
@@ -56,39 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa del modelo base de 3.000 millones de parametros, en FP16 requeriria aproximadamente 6-7 GB de VRAM; en cuantizacion de 4 bits, alrededor de 2-3 GB. Estas cifras no estan confirmadas para este checkpoint.
-- GPU recomendadas: no documentadas. Por tamano, el modelo base es ejecutable en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, y en GPUs de datacenter como A100 o H100 para mayor throughput.
-- Compatibilidad con GPU de consumo: probable por el tamano del modelo base, no verificada para este ajuste.
-- Opciones de despliegue: transformers (soporte declarado), y potencialmente vLLM, TGI, llama.cpp u Ollama si se generan las conversiones correspondientes; no se documenta ninguna.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en FP16, aproximadamente 6,2 GB solo para pesos (3,09 B x 2 bytes), mas overhead de KV cache y activaciones; en cuantizacion 4 bits, en torno a 2-3 GB de pesos.
+- GPU recomendadas: para FP16, una RTX 3090, RTX 4090, A10G o A100 40GB ofrecen margen holgado; para 4 bits, una RTX 3060 de 12 GB o incluso GPUs de 8 GB son suficientes.
+- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060 Ti, RTX 4070, RTX 4090 y similares, especialmente con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), vLLM y llama.cpp/Ollama mediante conversion a GGUF (no se proporciona GGUF en el repo).
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| hadeis/customer-support-qwen25-3b-dpo-v2 | ~3.000 M | no disponible | no disponible | Hugging Face, 0 descargas | Ajuste DPO sin evaluacion publicada |
-| Qwen/Qwen2.5-3B-Instruct | 3.000 M | 32.768 tokens (segun documentacion del modelo base) | Apache 2.0 (segun documentacion del modelo base) | Hugging Face, ampliamente usado | Modelo base oficial, con evaluaciones publicadas |
-| unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit | 3.000 M | 32.768 tokens (segun documentacion del modelo base) | Apache 2.0 (segun documentacion del modelo base) | Hugging Face | Checkpoint cuantizado a 4 bits del que deriva este ajuste |
-| Meta-Llama-3.2-3B-Instruct | 3.200 M | 128.000 tokens (segun documentacion del modelo) | Llama 3.2 Community License | Hugging Face | Alternativa de tamano similar con contexto mayor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hadeis/customer-support-qwen25-3b-dpo-v2 | 3,09 B | no disponible | Apache 2.0 | Hugging Face (68 descargas) |
+| Qwen2.5-3B-Instruct (Alibaba) | 3,09 B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente documentado |
+| Llama 3.2 3B Instruct (Meta) | 3,21 B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, con restricciones de uso |
+| Phi-3.5-mini-instruct (Microsoft) | 3,8 B | 128.000 tokens | MIT | Hugging Face |
 
-La comparativa se limita a datos conocidos de los modelos base; no se dispone de metricas de este ajuste que permitan una comparacion de rendimiento.
+El modelo ajustado no aporta mejoras documentadas frente a su base Qwen2.5-3B-Instruct; su ventaja seria la especializacion en soporte, no verificada con benchmarks. Frente a Llama 3.2 3B y Phi-3.5-mini, ofrece menor contexto declarado y menos documentacion, aunque una licencia permisiva (Apache 2.0) mas favorable que la de Llama.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, metricas de entrenamiento ni analisis cualitativo publicados.
-- Licencia no declarada: el campo de licencia aparece vacio, lo que impide determinar si el uso comercial esta permitido. El modelo base Qwen2.5 se distribuye bajo Apache 2.0, pero el ajuste no hereda automaticamente esa declaracion en su model card.
-- Idiomas no especificados: no se puede asumir soporte multilingue ni siquiera para castellano.
-- Dataset de preferencias no documentado: se desconoce la composicion, el origen y los posibles sesgos del corpus DPO, lo que aumenta el riesgo de sesgos no controlados.
-- Riesgo de alucinacion: inherente a un modelo de 3.000 millones de parametros y agravado por la falta de evaluacion; no apto para produccion sin validacion humana.
-- Contexto no confirmado: aunque el modelo base soporta 32.768 tokens, el ajuste no documenta la longitud efectiva de contexto.
-- Cuantizacion de partida en 4 bits: el entrenamiento sobre un checkpoint bnb-4bit puede degradar la calidad respecto a un ajuste sobre pesos completos.
-- Cero adopcion: sin descargas ni likes, no hay evidencia de uso comunitario ni de incidencias reportadas.
-- Fecha de creacion futura (2026-11-26) en los metadatos: conviene verificar la integridad del repositorio antes de usarlo.
+- Ausencia total de documentacion sobre datos de entrenamiento, hiperparametros y evaluacion: no es posible auditar sesgos ni verificar la calidad del ajuste.
+- Riesgo de alucinacion inherente a un modelo de 3 mil millones de parametros, agravado por la falta de evaluacion en el dominio de soporte.
+- Sesgos conocidos: no documentados; el modelo base Qwen2.5 presenta sesgos de genero, culturales y geograficos habituales, que el ajuste no corrige necesariamente.
+- Limitacion idiomatica: la model card declara solo ingles; no se garantiza un rendimiento aceptable en castellano ni en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar la licencia del modelo base y de los datos de ajuste, no declarados.
+- El checkpoint base de Unsloth esta cuantizado en 4 bits, lo que puede introducir perdida de precision respecto al modelo original; no se indica si el ajuste se consolido en precision completa.
+- Nombre con sufijo `-dpo-v2` sin confirmacion de que se aplicara DPO: posible discrepancia entre el nombre y el procedimiento real.
+- Para produccion: sin benchmarks, sin model card detallada y con 68 descargas, no se recomienda su uso en entornos criticos sin una evaluacion propia exhaustiva.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hadeis/customer-support-qwen25-3b-dpo-v2
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit
-- Paper de DPO: https://huggingface.co/papers/2305.18290
-- Repositorio TRL: https://github.com/huggingface/trl
-- Run de Weights & Biases: https://wandb.ai/vsrivastava-dev-srm-institute-of-science-and-technology/huggingface/runs/wrszygil
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Libreria TRL de Hugging Face: https://github.com/huggingface/trl

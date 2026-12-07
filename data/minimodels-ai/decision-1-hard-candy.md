@@ -2,91 +2,89 @@
 
 ## Resumen
 
-decision-1-hard-candy es un modelo de clasificación de texto publicado por minimodels-ai, derivado del modelo base google/gemma-4-31b-it mediante un ajuste fino con LoRA no causal (identificado en la model card como `wiseft_050`) y un proceso de calibración denominado "flash thinking". El modelo está diseñado específicamente para tareas de decisión: expone una API propia (`/v1/systemone`) que devuelve decisiones estructuradas en forma de elección (`choice`), puntuación (`score`) y abstención (`noul`), en lugar de generación de texto libre.
+minimodels-ai/decision-1-hard-candy es un modelo de clasificación de texto derivado de google/gemma-4-31b-it, ajustado por el autor minimodels-ai para funcionar como motor de decisión calibrado. No se presenta como un modelo generativo de propósito general, sino como un clasificador especializado que expone una API nativa `/v1/systemone` con tres modos de salida: `choice`, `score` y `noul`. El modelo se sirve mediante un runtime propio denominado Skyfall 1.1.0, escrito en C++20 con kernels CUDA, que se distribuye empaquetado en un contenedor Docker autocontenido y ejecutable sin red.
 
-Técnicamente es un transformer de 31.273.088.876 parámetros (unos 31,3 mil millones), servido en cuantización de 4 bits por un motor propietario escrito en C++20 con aceleración CUDA y Metal llamado Skyfall. El repositorio ocupa 19,4 GB y los pesos están en formato safetensors. La licencia declarada es Apache 2.0, aunque el modelo base Gemma tiene sus propios términos de uso que conviene verificar.
+Con 31.273.088.876 parámetros totales (unos 31,3 mil millones) y un tamaño de repositorio de 23 GB en formato safetensors, el modelo hereda la arquitectura de la familia Gemma 4 en su variante instruct. Incorpora componentes específicos de inferencia: lectura bidireccional `bos_sink`, reutilización de caché KV intra-petición, decodificación especulativa sin pérdida con un modelo borrador empaquetado, poda de contexto en capas tempranas y razonamiento selectivo calibrado por umbral de incertidumbre.
 
-Su relevancia es acotada pero concreta: se trata de un modelo empaquetado como runtime offline (imagen Docker con `--network none`), pensado para despliegues aislados donde se necesita una decisión calibrada y reproducible en lugar de una respuesta generativa. El modelo tiene 0 descargas y 0 likes en el momento de redactar esta ficha, y no se han publicado resultados de benchmarks.
+Su relevancia actual reside en el enfoque de despliegue: en lugar de ofrecer pesos para inferencia genérica, el autor entrega un artefacto de producción con endpoints HTTP, variables de entorno documentadas y presupuestos de tokens por decisión. Está publicado bajo licencia Apache 2.0, aunque el modelo base (Gemma 4) tiene sus propias condiciones de uso que conviene verificar por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Gemma 4), ajuste LoRA no causal sobre el modelo base |
+| Arquitectura | Transformer derivado de Gemma 4 (variante instruct); runtime C++20/CUDA Skyfall 1.1.0 |
 | Parametros totales | 31.273.088.876 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (cuantizacion del despliegue en Skyfall); no se detallan otros formatos |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 81.920 tokens (MAX_LEN por defecto) |
+| Tipos de cuantizacion | 4-bit (según tag del repositorio); no se detallan otras variantes |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (sujeta además a las condiciones del modelo base Gemma 4) |
+| Formato de pesos | safetensors (repo de 23 GB), con pesos de draft y adaptadores empaquetados |
+| Modelo base | google/gemma-4-31b-it |
+| Pipeline | text-classification |
+| Runtime | Skyfall 1.1.0 (C++20/CUDA), contenedor Docker offline |
+| Endpoints | GET /health, GET /v1/models, POST /v1/systemone |
+| Descargas | 66 |
+| Fecha de creacion | 2026-11-19 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-31b-it, un transformer denso de aproximadamente 31,3 mil millones de parámetros. Sobre esa base se aplica un LoRA no causal etiquetado como `wiseft_050`, lo que sugiere una adaptación orientada a producir representaciones o puntuaciones globales en lugar de generación autoregresiva token a token; esto es coherente con su etiqueta de pipeline `text-classification` y con la API de decisión que expone. El ajuste se combina con un mecanismo de "calibrado flash thinking" que, según la model card, forma parte del proceso de decisión nativo.
+El modelo parte de google/gemma-4-31b-it, un transformer decoder-only de aproximadamente 31,3 mil millones de parámetros. Sobre esa base, minimodels-ai aplica un ajuste orientado a decisión calibrada, con adaptadores y tensores adicionales incluidos en el repositorio, así como un checkpoint de draft para decodificación especulativa. No se especifica en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card tampoco detalla la innovación técnica del LoRA más allá del nombre `wiseft_050` ni describe el funcionamiento interno de "flash thinking". El despliegue se realiza mediante el motor Skyfall, escrito en C++20 con backends CUDA y Metal, que carga el modelo en 4 bits y sirve los endpoints de decisión; el arranque en frío tarda entre 30 y 65 segundos por el calentamiento de kernels CUDA.
+La innovación técnica principal no está en el entrenamiento sino en el runtime de servicio. Skyfall 1.1.0 incorpora lectura bidireccional `bos_sink`, reutilización de caché KV dentro de una misma petición (`pass1_kv`) para el intercambio de opciones y la lectura de razonamiento, decodificación especulativa sin pérdida con lookahead de 4 tokens (`DRAFT_K=4`), poda de atención en capas tempranas que retiene el 35 % del contexto cuando la prompt supera los 4096 tokens, y un mecanismo de razonamiento selectivo activado por un umbral de incertidumbre (`TAU_COT=0.35`) con un máximo de 320 tokens de scratchpad y 8,2 segundos de reloj.
 
 ## Capacidades
 
-- Clasificación y decisión: el endpoint `/v1/systemone` devuelve decisiones estructuradas con tres modos: `choice` (elección entre opciones), `score` (puntuación) y `noul` (abstención o rechazo).
-- Clasificación de texto: pipeline declarado `text-classification`, adecuado para etiquetado y categorización.
-- Razonamiento calibrado: el "flash thinking" calibrado busca producir decisiones con confianza ajustada, no texto libre.
-- Servicio offline: runtime Docker sin red (`--network none`), pensado para entornos aislados.
-- Gestión de modelos: endpoint `GET /v1/models` para listar el modelo servido.
-- Monitorización: endpoints `/health`, `/healthz` y `/v1/health` que devuelven `{"ready": true}` cuando el motor está listo.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponible.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Visión o audio: no disponible.
+- Clasificación y decisión calibrada: salidas en modo `choice`, `score` y `noul` a través del endpoint `/v1/systemone`.
+- Razonamiento selectivo: activa un scratchpad interno solo cuando la incertidumbre supera `TAU_COT`, con límite de tokens y tiempo de pared.
+- Decodificación especulativa: usa un modelo borrador empaquetado para acelerar la generación con verificación sin pérdida.
+- Manejo de contexto largo: ventana de hasta 81.920 tokens con poda de atención configurable.
+- Intercambio de opciones con reutilización de caché KV intra-petición.
+- Servicio HTTP autocontenido: endpoints de salud, listado de modelos y decisión.
+- Ejecución offline: contenedor Docker con `--network none` y todos los pesos incluidos.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni multilingüismo explícito.
 
 ## Casos de uso
 
-- Moderación de contenido en entornos aislados: el modelo puede clasificar y decidir si un texto cumple o no una política, devolviendo `choice` o `noul` (abstención) cuando la confianza es baja, lo que permite derivar casos ambiguos a revisión humana. El despliegue offline con `--network none` encaja en infraestructuras sin salida a Internet.
-- Enrutamiento de tickets de soporte: usando el modo `choice` con un conjunto cerrado de categorías, el modelo asigna cada ticket a un equipo o cola concreta; la puntuación (`score`) permite ordenar por confianza y priorizar la revisión manual de los casos dudosos.
-- Filtrado previo en pipelines de datos: clasificación de grandes lotes de documentos o registros antes de pasarlos a un modelo generativo mayor, reduciendo coste computacional al descartar o etiquetar entradas con un modelo de 31B en 4 bits.
-- Evaluación de respuestas en sistemas de QA: el modo `score` permite puntuar la adecuación de una respuesta candidata frente a una referencia, útil en pipelines de evaluación automática o de selección de respuestas (best-of-n).
-- Detección de abstención en asistentes: integrado como capa de decisión, el modo `noul` permite que un sistema decline responder cuando la consulta queda fuera de dominio o la confianza es insuficiente, reduciendo alucinaciones en el sistema global.
-- Clasificación de riesgo en cumplimiento normativo: etiquetado de comunicaciones o documentos según niveles de riesgo predefinidos, con decisiones auditables y reproducibles gracias a la calibración del modelo y al runtime determinista.
-- Despliegue en hardware propio con GPU: el motor Skyfall soporta CUDA y Metal, lo que permite ejecutar el modelo en estaciones de trabajo con GPU NVIDIA o Apple Silicon sin depender de servicios en la nube.
+- Enrutamiento de decisiones binarias o multietiqueta en pipelines de producción: el endpoint `/v1/systemone` devuelve `choice` o `score` calibrados, adecuado para clasificar tickets, intenciones o categorías con una ventana de contexto amplia.
+- Moderación y filtrado de contenido: el modo `score` permite umbrales calibrados sobre textos largos, y la poda de atención mantiene la latencia controlada en prompts extensos.
+- Clasificación de documentos legales o técnicos: con 81.920 tokens de contexto, puede procesar contratos o informes completos sin truncar, reteniendo el 35 % del contexto en capas tempranas para eficiencia.
+- Sistemas de decisión con presupuesto de cómputo: el parámetro `TOKEN_BUDGET_PER_DECISION` (1045 tokens de media) acota el coste por decisión, útil en entornos con facturación por token.
+- Evaluación automática de respuestas o pares de opciones: el modo de intercambio de opciones con reutilización de caché KV permite comparar alternativas sin recalcular el contexto completo.
+- Despliegue en infraestructura aislada: el contenedor offline con `--network none` encaja en entornos con requisitos de seguridad que impiden acceso a red durante la inferencia.
+- Clasificación con razonamiento acotado: cuando la incertidumbre es alta, el modelo genera hasta 320 tokens de scratchpad con un límite de 8,2 segundos, útil para casos donde se necesita justificación breve sin coste descontrolado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 19,4 GB en safetensors y el despliegue es en 4 bits; se estima un consumo de VRAM en el rango de 18-22 GB para pesos más overhead de inferencia, aunque no hay cifra oficial publicada.
-- GPU recomendadas: no disponible en la información proporcionada; el motor Skyfall soporta CUDA y Metal, por lo que se requieren GPU NVIDIA con soporte CUDA o Apple Silicon con Metal.
-- Cabe en GPU de consumo: probablemente en GPUs con 24 GB de VRAM (por ejemplo, RTX 3090 o RTX 4090) según la estimación de 4 bits, pero no está confirmado por el autor.
-- Opciones de despliegue: exclusivamente el motor Skyfall mediante imagen Docker (`docker build` y `docker run --gpus all --network none`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; solo se indica un tiempo de arranque en frío de 30-65 segundos por calentamiento de kernels CUDA.
+- VRAM estimada: el repositorio ocupa 23 GB en safetensors; con cuantización 4-bit el peso en memoria ronda los 16-18 GB, aunque no se detalla el desglose exacto. El runtime carga además pesos de draft y adaptadores.
+- GPU recomendadas: se requiere CUDA (`--gpus all` en el ejemplo de Docker). No se especifican modelos concretos; por tamaño, cabría esperar A100 40/80 GB, H100 o RTX 4090 (24 GB) en configuración 4-bit ajustada.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con cuantización 4-bit, aunque no está confirmado por el autor.
+- Opciones de despliegue: exclusivamente el runtime Skyfall 1.1.0 vía contenedor Docker. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras. El arranque en frío tarda entre 20 y 90 segundos por el calentamiento de kernels CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| decision-1-hard-candy | 31,3B | No disponible | Apache 2.0 | Skyfall (Docker, CUDA/Metal) | Modelo de decisión calibrado, 4 bits |
-| google/gemma-4-31b-it | ~31B | No disponible | Términos Gemma | Múltiples (vLLM, TGI, etc.) | Modelo base generativo del que deriva |
-| Alternativas de clasificación de 30B | No disponible | No disponible | No disponible | No disponible | No se dispone de comparables directos publicados |
-
-No se dispone de información sobre modelos comparables de la misma categoría (decisión calibrada con API propia) en la documentación proporcionada. La comparación más directa es con su propio modelo base, Gemma 4 31B IT, que es generativo y de propósito general, mientras que decision-1-hard-candy está especializado en clasificación y decisión.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificadores de decisión calibrados sobre Gemma 4) ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al derivar de Gemma 4, hereda los sesgos del modelo base, no documentados en esta ficha.
-- Riesgo de alucinación: el modo `noul` está diseñado para mitigarlo, pero no se han publicado métricas de calibración ni tasas de error.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están declarados; no se puede asumir cobertura multilingüe.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, pero el modelo base Gemma tiene sus propios términos de uso que pueden imponer restricciones adicionales al uso comercial; es necesario revisar ambos.
-- Runtime propietario: el modelo solo se sirve con el motor Skyfall, lo que limita la portabilidad y la integración con stacks estándar como vLLM o TGI.
-- Madurez: 0 descargas y 0 likes, publicado y actualizado el mismo día (19 de noviembre de 2026), sin benchmarks ni validación externa.
-- Dependencia de GPU: el arranque requiere calentamiento de kernels CUDA (30-65 s), lo que afecta a despliegues con arranques frecuentes o escalado dinámico.
-- Uso en producción: sin datos de latencia, throughput ni evaluación de calidad, no se recomienda su adopción en producción sin una validación interna previa.
+- El modelo base es Gemma 4, cuyos términos de uso pueden imponer restricciones adicionales a la licencia Apache 2.0 declarada; conviene revisar las condiciones de Google antes de uso comercial.
+- No se documentan idiomas soportados; el rendimiento en castellano o en idiomas distintos del inglés es desconocido.
+- No hay datos de benchmarks ni evaluaciones independientes que permitan validar la calibración de las decisiones.
+- El pipeline declarado es text-classification, pero el uso previsto es un endpoint propietario (`/v1/systemone`); la integración con librerías estándar de Hugging Face no está garantizada.
+- El despliegue está atado al runtime Skyfall 1.1.0 y al contenedor Docker; no se ofrecen pesos para otras herramientas de inferencia.
+- Riesgo de alucinación y sesgos: no evaluado en la información disponible, aunque al derivar de un modelo generativo de gran tamaño es esperable cierta sensibilidad a sesgos del corpus original.
+- La poda de atención retiene solo el 35 % del contexto en prompts largos, lo que puede degradar la precisión en tareas que requieren recuperar detalles distribuidos.
+- El razonamiento selectivo está limitado a 320 tokens y 8,2 segundos, lo que puede ser insuficiente para problemas complejos.
+- El número de descargas (66) y la ausencia de likes sugieren un modelo con escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/minimodels-ai/decision-1-hard-candy
 - Modelo base: https://huggingface.co/google/gemma-4-31b-it
-- Licencia Apache 2.0: incluida en el repositorio (archivo LICENSE)
-- Atribuciones de terceros: archivo NOTICES.md del repositorio
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- No se han encontrado en la información disponible enlaces a papers, blogs, repositorios o demos adicionales.

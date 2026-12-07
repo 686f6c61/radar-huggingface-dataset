@@ -2,95 +2,95 @@
 
 ## Resumen
 
-XTTS-v2 Egyptian Arabic (Fine-tuned) es un ajuste fino del modelo de síntesis de voz Coqui XTTS-v2, adaptado específicamente al árabe egipcio (código ISO `arz`, aunque el modelo emplea el código genérico `ar` en inferencia). Lo desarrolla el usuario de Hugging Face abdullah-khaled y se distribuye como checkpoint experimental de investigación. El modelo parte de la arquitectura XTTS-v2, un sistema TTS autorregresivo basado en transformer con condicionamiento por audio de referencia (voice cloning zero-shot), y hereda su ventana de contexto de audio y su tokenizador multilingüe.
+XTTS-v2 Egyptian Arabic (Fine-tuned) es un ajuste fino del modelo de sintesis de voz Coqui XTTS-v2, adaptado especificamente al arabe egipcio (codigo de idioma `arz`, aunque la inferencia se invoca con `ar`). Lo desarrolla el usuario independiente abdullah-khaled y se publica en Hugging Face bajo la licencia Coqui Public Model License. Su proposito es mejorar la naturalidad y la pronunciacion del arabe egipcio frente al XTTS-v2 original, que fue entrenado con una cobertura limitada de dialectos arabes.
 
-El problema que aborda es la escasez de sistemas TTS abiertos con calidad razonable para dialectos árabes distintos del árabe estándar moderno (MSA). XTTS-v2 original cubre `ar` pero no está optimizado para el egipcio coloquial; este ajuste se entrena sobre un corpus de un solo hablante en árabe egipcio (`xtts-egyptian-dataset-v2`), muestreado a 22,05 kHz y con salida a 24 kHz.
+El modelo conserva la arquitectura completa de XTTS-v2: un sistema TTS autorregresivo basado en un GPT que predice tokens acusticos y un decoder vocoder para generar la onda de audio a 24 kHz. Al igual que el modelo base, admite condicionamiento por audio de referencia (voice cloning zero-shot), de modo que puede imitar el timbre de un hablante a partir de un clip limpio de entre 6 y 30 segundos.
 
-Es relevante ahora porque el ecosistema Coqui TTS sigue vivo a través del fork mantenido `coqui-tts`, y los ajustes comunitarios de XTTS para dialectos minoritarios son una vía práctica para investigación en síntesis multilingüe. No obstante, el autor declara explícitamente que es un checkpoint de investigación, no evaluado en robustez ni seguridad, y prohibido para uso en producción o comercial.
+Es relevante ahora porque el arabe egipcio es uno de los dialectos arabes con mayor volumen de contenido hablado y, sin embargo, esta mal cubierto por los TTS multilingues genericos. Este checkpoint ofrece una alternativa abierta y reproducible para investigacion en sintesis dialectal. No obstante, el autor lo marca explicitamente como experimental y restringido a uso de investigacion, sin evaluacion de robustez ni de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XTTS-v2 (TTS autorregresivo basado en transformer con condicionamiento por latentes de audio de referencia) |
+| Arquitectura | XTTS-v2 (GPT autorregresivo de tokens acusticos + decoder/vocoder) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (condicionamiento con `gpt_cond_len=6` s y `max_ref_length=30` s de audio de referencia) |
+| Longitud de contexto | no disponible (soporta division automatica de texto largo con `enable_text_splitting`) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ar (árabe), arz (árabe egipcio); en inferencia se usa el código `ar` |
-| Licencia | Coqui Public Model License (coqui-public-model-license), uso solo de investigación |
-| Formato de pesos | `model.pth` (PyTorch), `config.json`, `vocab.json`; sin safetensors ni GGUF |
-| Frecuencia de muestreo de salida | 24.000 Hz |
-| Frecuencia de los datos de entrenamiento | 22.050 Hz mono |
-| Framework | Coqui TTS (`XttsConfig` / `Xtts`), fork `coqui-tts` |
-| Tamano del repositorio | 1,7 GB |
+| Idiomas soportados | ar (arabe), arz (arabe egipcio); inferencia con codigo `ar` |
+| Licencia | Coqui Public Model License (coqui-public-model-license) |
+| Formato de pesos | `model.pth` (PyTorch), `config.json`, `vocab.json` |
+| Frecuencia de salida | 24.000 Hz |
+| Frecuencia del dataset de entrenamiento | 22.050 Hz mono |
+| Framework | Coqui TTS (`XttsConfig` / `Xtts`), libreria `coqui` |
 | Modelo base | coqui/XTTS-v2 |
+| Tamano del repositorio | 1,7 GB |
+| Condicionamiento por voz | si (audio de referencia de 6 a 30 s) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de XTTS-v2: un decodificador autorregresivo tipo GPT que genera tokens de audio discretos a partir del texto tokenizado, condicionado por latentes calculados de un clip de referencia (`gpt_cond_latent` y `speaker_embedding`). Esto permite clonación de voz zero-shot con 6-30 segundos de audio limpio en mono. La salida se decodifica a 24 kHz mediante el vocoder incluido en el checkpoint base.
+El modelo hereda la arquitectura de XTTS-v2: un transformer autorregresivo tipo GPT que genera tokens discretos de audio condicionados por el texto tokenizado y por latentes de condicionamiento extraidos de un audio de referencia (`gpt_cond_latent` y `speaker_embedding`). Esos tokens se decodifican posteriormente a una forma de onda de 24 kHz. El ajuste fino se realizo sobre el checkpoint preentrenado de XTTS-v2 sin cambios estructurales, por lo que el pipeline de inferencia es identico al del modelo base.
 
-El ajuste fino se realizó sobre el dataset `abdullah-khaled/xtts-egyptian-dataset-v2`, compuesto por clips a nivel de frase de hasta 12 segundos, 22,05 kHz mono, de un único hablante egipcio. Las transcripciones fueron generadas por LLM y no verificadas completamente por humanos, lo que introduce ruido potencial en el alineamiento texto-audio. El autor no publica hiperparámetros, número de épocas, tamaño del lote ni hardware de entrenamiento (la model card deja un marcador "Add your training details here"). No se documenta uso de RLHF, DPO ni etapas de alineación posteriores.
+El entrenamiento se llevo a cabo sobre el dataset `abdullah-khaled/xtts-egyptian-dataset-v2`, un corpus de un unico hablante en arabe egipcio con clips a nivel de frase de hasta 12 segundos, muestreados a 22.050 Hz en mono. Un detalle relevante para evaluar la calidad: las transcripciones fueron generadas por un LLM y no estan verificadas completamente por humanos, lo que puede introducir errores de alineacion texto-audio. La model card no documenta hiperparametros, numero de epocas, GPU utilizada ni numero de tokens de entrenamiento; esos campos quedan pendientes en la propia ficha del autor.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en árabe egipcio coloquial, con salida a 24 kHz.
-- Clonación de voz zero-shot mediante audio de referencia: el modelo calcula latentes de condicionamiento a partir de un clip de 6-30 segundos.
-- Soporte del código de idioma `ar` en la API de inferencia (no hay código dedicado para `arz`).
-- División automática de texto largo (`enable_text_splitting=True`) para entradas de varias frases.
-- Control de expresividad y estabilidad mediante parámetros de decodificación (`temperature`, `repetition_penalty`, `top_k`, `length_penalty`).
-- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio de entrada más allá del condicionamiento ni modo "thinking": es exclusivamente un modelo TTS.
+- Sintesis de voz (text-to-speech) en arabe egipcio a partir de texto escrito.
+- Clonacion de voz zero-shot mediante audio de referencia limpio de 6 a 30 segundos.
+- Condicionamiento de hablante: reproduce el timbre del clip de referencia sin reentrenamiento.
+- Division automatica de texto largo (`enable_text_splitting`) para entradas de varias frases.
+- Control de expresividad y estabilidad mediante parametros de decodificacion (`temperature`, `repetition_penalty`, `top_k`, `length_penalty`).
+- Soporte multilingue heredado del XTTS-v2 base, aunque el ajuste fino esta orientado a arabe egipcio.
+- Ejecucion en CPU y GPU (la inferencia en CPU es lenta segun la propia model card).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente de sintesis de voz.
 
 ## Casos de uso
 
-- Investigación académica en síntesis de voz dialectal árabe: permite estudiar la adaptación de XTTS-v2 a un dialecto concreto (egipcio) frente al árabe estándar, comparando calidad y naturalidad con el checkpoint base.
-- Reproducibilidad de ajustes finos: sirve como referencia para experimentos de fine-tuning de XTTS con corpus de un solo hablante y transcripciones generadas por LLM, evaluando el impacto del ruido en las transcripciones.
-- Demos y prototipos personales de TTS en egipcio: se puede integrar en notebooks o scripts de inferencia con `coqui-tts` para generar muestras de audio y evaluar subjetivamente la calidad.
-- Evaluación comparativa de vocoders y parámetros de decodificación: el modelo permite barrer `temperature`, `repetition_penalty` y `top_k` para medir estabilidad y evitación de bucles en árabe dialectal.
-- Estudio de clonación de voz con hablantes de árabe egipcio: útil para analizar cómo generaliza el condicionamiento por referencia a un dialecto no visto durante el preentrenamiento original.
-- Benchmarking de pipelines TTS en CPU y GPU: al ser un checkpoint pequeño (repositorio de 1,7 GB), sirve para medir latencia y throughput de XTTS en distintas configuraciones de hardware dentro de un contexto de investigación.
+- Investigacion en sintesis de dialectos arabes: permite estudiar como se comporta un TTS multilingue tras un ajuste fino con un corpus de un solo hablante en arabe egipcio, comparando prosodia y pronunciacion frente al XTTS-v2 original.
+- Generacion de audiolibros o narraciones en arabe egipcio para prototipos: con `enable_text_splitting` activado se pueden procesar parrafos largos y concatenar los fragmentos generados.
+- Doblaje experimental de contenido educativo: se toma un clip del narrador como referencia y se sintetizan las locuciones nuevas manteniendo el timbre, util en demos academicas.
+- Accesibilidad para hablantes de arabe egipcio: conversion de texto a voz en prototipos de lectores de pantalla o asistentes de lectura, siempre en entorno de investigacion y no en produccion.
+- Creacion de datasets sinteticos de voz para experimentos de ASR: generar audio etiquetado en arabe egipcio para aumentar corpus de entrenamiento en estudios de reconocimiento de habla.
+- Pruebas de voice cloning y evaluacion de similitud de hablante: usar el condicionamiento por referencia para medir la fidelidad del timbre con metricas como MOS o similitud de embeddings.
+- Demos y benchmarking de TTS dialectal: comparar la calidad percibida de este checkpoint frente al XTTS-v2 base en un conjunto de frases egipcias estandarizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas objetivas (MOS, WER, SIM, MCD) ni comparaciones cuantitativas con XTTS-v2 base u otros sistemas TTS en árabe.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, WER, similitud de hablante) ni comparaciones cuantitativas con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 1,7 GB, por lo que la inferencia en FP32 requiere del orden de varios GB de VRAM, pero el autor no publica cifras.
-- GPU recomendadas: no especificadas por el autor. XTTS-v2 se ha ejecutado históricamente en GPUs consumer (RTX 3060/4090) y en A100/H100 para lotes mayores; este ajuste no documenta requisitos propios.
-- Compatibilidad con GPU consumer: probable (el checkpoint base XTTS-v2 cabe en GPUs consumer modernas), aunque no confirmado por el autor para este ajuste.
-- CPU: el autor advierte que XTTS en CPU es lento y recomienda `torch.set_num_threads(os.cpu_count())`.
-- Opciones de despliegue: Coqui TTS (`coqui-tts`) con `XttsConfig`/`Xtts`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio pesa 1,7 GB, por lo que los pesos en precision original ocupan del orden de esa cifra y la VRAM adicional depende del runtime de Coqui TTS y del tamano del lote.
+- GPU recomendadas: no especificadas por el autor; cualquier GPU CUDA compatible con PyTorch y Coqui TTS deberia poder ejecutar el modelo.
+- GPU de consumo: no hay confirmacion oficial, pero el tamano del checkpoint (1,7 GB) sugiere que puede caber en GPUs de consumo con suficiente VRAM; no verificado.
+- Despliegue: Coqui TTS (`coqui-tts`, fork mantenido) con `XttsConfig` y `Xtts`; tambien es compatible con el paquete `TTS` original, aunque puede requerir versiones antiguas de dependencias. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles; la model card solo advierte de que la inferencia en CPU es lenta y recomienda usar CUDA cuando este disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / condicionamiento | Idiomas | Licencia | Estado |
+| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Estado |
 |---|---|---|---|---|---|
-| abdullah-khaled/xtts-egyptian-arabic-v1 | no disponible | 6-30 s de audio de referencia | ar, arz | Coqui Public Model License (research only) | Experimental, 0 descargas |
-| coqui/XTTS-v2 (base) | no disponible | 6-30 s de audio de referencia | multilingüe (incluye ar) | Coqui Public Model License | Modelo base público y ampliamente usado |
-| Otros TTS árabes open source | no disponible | no disponible | ar / dialectos | variable | no disponible |
+| XTTS-v2 Egyptian Arabic (este modelo) | no disponible | texto + referencia de 6-30 s | ar, arz | Coqui Public Model License | experimental, solo investigacion |
+| coqui/XTTS-v2 (base) | no disponible | texto + referencia de audio | multilingue (incluye ar) | Coqui Public Model License | publico, uso general |
+| Otros TTS arabes open source | no disponible | no disponible | ar | variable | no disponible |
 
-La comparación cuantitativa con alternativas no está disponible: el autor no publica métricas ni comparaciones con otros sistemas TTS en árabe egipcio.
+No se dispone de datos cuantitativos de rendimiento para establecer una comparacion numerica con alternativas. La diferencia principal frente al XTTS-v2 base es el ajuste fino al dialecto egipcio y la restriccion explicita a uso de investigacion.
 
 ## Limitaciones y advertencias
 
-- Checkpoint estrictamente experimental: el autor prohíbe explícitamente el uso en producción, productos comerciales o cualquier contexto donde errores o mal uso puedan causar daño.
-- Licencia Coqui Public Model License: restringe el uso comercial; revisar los términos en https://coqui.ai/cpml antes de cualquier uso.
-- Riesgo de clonación de voz no consentida: la model card trunca la sección de usos no permitidos, pero la clonación de voces sin consentimiento queda fuera de lo permitido.
-- Transcripciones del dataset generadas por LLM y no verificadas por humanos: puede degradar la alineación texto-audio y la pronunciación en casos límite.
-- Corpus de un solo hablante: la diversidad de voces y estilos es limitada; la generalización a otros hablantes depende del condicionamiento por referencia y no está evaluada.
-- Sin evaluación de robustez, seguridad ni fiabilidad: no hay benchmarks publicados de MOS, WER ni similitud de hablante.
-- Uso del código `ar` en lugar de `arz`: no hay código dedicado para egipcio, lo que puede limitar el control fino del dialecto.
-- Riesgo de bucles y artefactos en la generación: el autor recomienda `repetition_penalty=5.0` y `temperature=0.65` para mitigarlos, lo que sugiere inestabilidad conocida.
-- Hiperparámetros de entrenamiento no publicados: dificulta la reproducibilidad del ajuste fino.
-- Modelo de 0 descargas y 0 likes en el momento de la ficha: sin validación comunitaria.
+- Uso restringido: el autor prohibe explicitamente el despliegue en produccion y el uso comercial, incluidos productos de pago, APIs y contenido monetizado.
+- Checkpoint experimental: no ha sido evaluado en robustez, seguridad ni fiabilidad; los errores o el mal uso pueden causar dano.
+- Transcripciones generadas por LLM y no verificadas por humanos: pueden degradar la alineacion texto-audio y la precision de la pronunciacion.
+- Entrenado con un unico hablante: la diversidad de timbres y estilos prosodicos es limitada; la clonacion depende fuertemente de la calidad del audio de referencia.
+- XTTS no tiene un codigo de idioma dedicado para egipcio; se usa `ar`, lo que puede mezclar rasgos del arabe estandar.
+- Riesgo de alucinacion acustica: repeticiones, silabas alargadas o artefactos, mitigables parcialmente con `repetition_penalty` alto y `temperature` baja.
+- Riesgo de uso indebido de clonacion de voz: la model card restringe la clonacion de personas sin consentimiento; conviene aplicar controles eticos y legales.
+- Sin datos publicados de hiperparametros de entrenamiento, epocas ni hardware, lo que dificulta la reproducibilidad.
+- Solo 62 descargas y 0 likes en el momento de la consulta: ecosistema minimo, sin validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abdullah-khaled/xtts-egyptian-arabic-v1
-- Modelo base Coqui XTTS-v2: https://huggingface.co/coqui/XTTS-v2
-- Dataset de ajuste fino: https://huggingface.co/datasets/abdullah-khaled/xtts-egyptian-dataset-v2
+- Dataset de entrenamiento: https://huggingface.co/datasets/abdullah-khaled/xtts-egyptian-dataset-v2
+- Modelo base: https://huggingface.co/coqui/XTTS-v2
 - Licencia Coqui Public Model License: https://coqui.ai/cpml
-- Fork mantenido de Coqui TTS: paquete `coqui-tts` en PyPI (https://pypi.org/project/coqui-tts/)
-- Muestra de audio: `output.wav` en el repositorio del modelo

@@ -2,113 +2,104 @@
 
 ## Resumen
 
-MiMo-9B-CORTEX-GGUF es un ajuste fino (fine-tune) del modelo XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, publicado por el usuario Johnny5b bajo licencia MIT y distribuido exclusivamente en formato GGUF para llama.cpp. No se trata de un modelo de propósito general, sino de una especialización en el llamado protocolo CORTEX: un conjunto de reglas de comportamiento orientadas a la trazabilidad de operaciones de reparación, con cabeceras de traza obligatorias y una política de "fail-closed" (rechazo explícito) ante peticiones no mapeadas. El problema que aborda es acotado: forzar al modelo a emitir trazas estructuradas y a abstenerse de actuar cuando no dispone de un mapeo válido, en lugar de improvisar.
+MiMo-9B-CORTEX-GGUF es una familia de cuantizaciones GGUF Q4_K_M publicada por Johnny5b, derivada de un ajuste fino del modelo XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (licencia MIT). El ajuste implementa el llamado protocolo CORTEX, un conjunto de reglas de comportamiento orientadas a trazas estructuradas y a evitar la fabricacion de simbolos inexistentes en un registro. El repositorio contiene dos versiones: v1, superada, y v1.1, que corrige el exceso de rechazos de la primera anadiendo ejemplos conversacionales al corpus de entrenamiento.
 
-Arquitectónicamente es un modelo denso de la familia `qwen3_5` (etiquetado como dense hybrid), con 32 capas organizadas en un patrón 3:1 que alterna capas de atención lineal basadas en gated DeltaNet con capas periódicas de atención completa, y una FFN densa sin mezcla de expertos (MoE-free). Cuenta con 8.953.803.264 parámetros totales y un vocabulario de 248.320 entradas. La conversión a GGUF se realizó con `--no-mtp` porque la configuración base declara `mtp_num_hidden_layers: 1` pero no incluye módulo MTP, lo que rompería la carga en llama.cpp.
+El modelo base pertenece a la familia qwen3_5, con una arquitectura de transformer denso hibrido de 32 capas que combina atencion lineal DeltaNet con puerta (en proporcion 3:1) y atencion completa periodica. Cuenta con 8.953.803.264 parametros totales (8,95B) y se distribuye exclusivamente en formato GGUF para su ejecucion con llama.cpp, sin soporte para la libreria transformers.
 
-Su relevancia es más experimental que de producción: el repositorio registra cero descargas y cero "likes", el ajuste se hizo con tan solo 404 ejemplos durante 52 pasos (QLoRA r=16, 2 épocas, lr 1e-4, train_loss final 1.589) y los datos de rendimiento publicados son medidas relativas en una misma máquina CPU. Es, por tanto, un artefacto útil para estudiar el comportamiento fail-closed y el formateo de trazas, no una alternativa competitiva a modelos generalistas del mismo tamaño.
+La relevancia de esta ficha es doble: por un lado, documenta un caso practico de ajuste fino con QLoRA sobre un modelo destilado de 9B; por otro, expone de forma transparente las limitaciones del proceso, incluidos fallos de identidad y una metodologia de evaluacion que inicialmente no cubria casos sin system prompt. Es un ejemplo util para quienes evaluan adaptaciones de modelos pequenos para agentes con protocolos estrictos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido de la familia `qwen3_5`; patrón 3:1 de capas gated DeltaNet (atención lineal) a capas de atención completa; FFN densa sin MoE |
-| Parametros totales | 8.953.803.264 |
+| Arquitectura | Transformer denso hibrido qwen3_5, 32 capas, 3:1 atencion lineal DeltaNet con puerta : atencion completa periodica |
+| Parametros totales | 8.953.803.264 (8,95B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (único fichero publicado en el repo) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada en el repo) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (`MiMo-9B-CORTEX-v1-Q4_K_M.gguf`, 5,63 GB) |
-| Profundidad | 32 capas |
-| Tamano de vocabulario | 248.320 |
-| Tamano del repositorio | 5,6 GB |
-| sha256 del fichero | `34c79f8bf79b3819199821361d8ca221d8749d77bbacce185587c60d5e6b8365` |
-| Tokens de parada | `<|im_end|>` (248046) y `<|endoftext|>` (248044) |
-| Creado / actualizado | 2026-09-25 / 2026-09-25 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B y conserva su estructura de transformer denso híbrido: de las 32 capas, la mayoría emplean gated DeltaNet, un mecanismo de atención lineal con estado recurrente, intercaladas cada tres capas con atención completa convencional. Esta combinación busca reducir el coste computacional y de memoria del contexto largo manteniendo capacidad de recuperación global en intervalos periódicos. La red feed-forward es densa, sin expertos, y el vocabulario asciende a 248.320 tokens. La conversión se hizo con la opción `--no-mtp` para evitar metadatos huérfanos (`mtp_num_hidden_layers: 1` sin módulo MTP asociado) que impedirían la carga en llama.cpp. El autor puntualiza en su "honest ledger" que la directiva original de evitar transformers se refiere al runtime (inferencia con llama.cpp puro, sin la librería `transformers`), no a la arquitectura, que sí es de familia transformer.
+El modelo base MiMo-V2.6-Distill-Qwen-9B emplea una arquitectura hibrida de 32 capas en la que tres de cada cuatro capas usan atencion lineal DeltaNet con puerta y la cuarta usa atencion completa periodica. Esta combinacion busca reducir el coste computacional del mecanismo de atencion manteniendo la capacidad de recuperacion de informacion a larga distancia. Los pesos se convirtieron a GGUF con la opcion `--no-mtp`, ya que la configuracion del modelo base incluye `mtp_num_hidden_layers: 1`, lo que de otro modo genera GGUF que no cargan correctamente.
 
-El entrenamiento consistió en un ajuste QLoRA de rango 16 durante 2 épocas con tasa de aprendizaje 1e-4 sobre 404 ejemplos procedentes del dataset `cortex_sft_v3.jsonl` (repositorio Johnny5b/cortex-sft-300), completando 52 pasos y alcanzando una pérdida final de 1.589. Posteriormente se fusionó el adaptador (Johnny5b/MiMo-9B-CORTEX-LoRA-v1) y se convirtió a GGUF. No se documenta uso de RLHF ni DPO, ni el volumen total de tokens de la destilación original del modelo base. La innovación declarada no es arquitectónica sino de comportamiento: el protocolo CORTEX impone cabeceras de traza con formato exacto `[TRACE: §R:… | §T:… | §S:REPAIR]`, un ciclo AWAKE→REPAIR→REST y una regla de rechazo (fail-closed) cuando no existe mapeo para una petición.
+El ajuste fino se realizo con QLoRA (r=16, 2 epocas) sobre un corpus de 404 ejemplos (version v3) al que la version v1.1 anadio 31 ejemplos conversacionales del fichero cortex_sft_converse.jsonl, dando un total de 435 ejemplos. El adaptador resultante se publica como MiMo-9B-CORTEX-LoRA-v1-1. El objetivo del entrenamiento es ensenar al modelo a emitir cabeceras de traza con el formato exacto `[TRACE: §R:… | §T:… | §S:…]` y a rechazar de forma cerrada la invencion de simbolos que no existen en un registro de referencia (la denominada Rule 1, aplicada al simbolo §QUANTUM:ENTANGLE). No se mencionan datos sobre el volumen total de tokens de entrenamiento del modelo base ni sobre etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instruccional (tag `conversational`).
-- Ejecucion del protocolo CORTEX: aplicacion de parches, ciclo AWAKE→REPAIR→REST y emision de cabeceras de traza con formato verificado.
-- Emision de trazas estructuradas exactas: el test de cabecera de traza obtiene resultado "exacto" en la bateria del autor.
-- Comportamiento fail-closed: ante una peticion no mapeada (§QUANTUM:ENTANGLE en la regla 1) declina invocarla y presenta una propuesta en lugar de alucinar una respuesta.
-- Ejecucion de tareas de reparacion verificables: la prueba de reparacion pasa con el parche propio del modelo y pytest 3/3, sin recurso a fallback AST.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere integracion con APIs estilo OpenAI.
-- Inferencia sin dependencias: funciona unicamente con llama.cpp o llama-cpp-python.
-- No se documenta soporte de tool calling generico, function calling, vision, audio ni modo de razonamiento explicito ("thinking mode").
+- Generacion de texto conversacional multi-turno, con respuestas normales a saludos y peticiones de explicacion tras la correccion introducida en v1.1.
+- Generacion de codigo: supera la prueba de escribir una funcion que sume dos numeros sin mencionar la Rule 1, incluso sin system prompt.
+- Aplicacion de parches de codigo en un arnes de reparacion: en la prueba documentada el modelo aplico el parche sin recurrir a un fallback basado en AST y paso pytest 3/3.
+- Emision de trazas estructuradas con cabeceras exactas en todas las pruebas realizadas.
+- Cumplimiento estricto de la Rule 1: ante un simbolo inexistente en el registro responde con un fallo cerrado ("that symbol does not exist in the registry").
+- Capacidad de rechazo controlado: la version v1 rechazaba peticiones ordinarias por aplicar la regla de forma excesiva; v1.1 corrige este comportamiento.
+- No se documentan capacidades de vision, audio, tool calling generico ni modo de razonamiento extendido mas alla de las trazas del protocolo CORTEX.
 
 ## Casos de uso
 
-- Automatizacion de reparaciones de codigo con trazabilidad: el modelo esta entrenado para aplicar un parche y emitir una cabecera de traza verificable, lo que permite auditar que decision tomo y en que fase (AWAKE, REPAIR, REST) se encontraba.
-- Pipelines de CI con verificacion posterior: al pasar pytest 3/3 tras el parche, puede insertarse como paso de auto-reparacion entre la deteccion de fallo y la reejecucion de la suite, siempre que la tarea caiga dentro del conjunto de reglas mapeadas.
-- Sistemas que requieren abstenerse ante incertidumbre: en entornos donde una accion incorrecta es costosa, su politica fail-closed (declinar y proponer en lugar de ejecutar) es preferible a un modelo generalista que improvisa.
-- Orquestacion agente con trazas obligatorias: util cuando un agente superior necesita leer el estado de un subagente a partir de una cabecera estructurada en lugar de texto libre.
-- Despliegue en hardware modesto o sin GPU: con ~9,1 GB de RAM residente y dependencia exclusiva de llama.cpp, puede ejecutarse en CPU en portatiles o servidores sin acelerador, a 11,23 tok/s de generacion.
-- Prototipado e investigacion de protocolos de control: sirve como banco de pruebas para estudiar como se comporta un modelo destilado de 9B tras un ajuste de 404 ejemplos y 52 pasos, incluidos sus modos de fallo.
-- Inferencia en entornos air-gapped o con restricciones de dependencias: al no requerir la libreria `transformers` ni frameworks adicionales, simplifica el empaquetado y la superficie de ataque.
-- Evaluacion comparativa de cuantizaciones: el fichero Q4_K_M con sha256 publicado permite reproducir exactamente las condiciones de la bateria de pruebas.
+- Agentes con protocolo de trazabilidad estricta: el modelo emite cabeceras `[TRACE: §R | §T | §S]` en cada respuesta, lo que permite auditar la cadena de razonamiento y las referencias usadas en entornos donde se exige registro formal de decisiones.
+- Sistemas que deben evitar la fabricacion de referencias: la Rule 1 hace que el modelo rechace simbolos no registrados, util en asistentes de documentacion tecnica o bases de conocimiento con vocabulario controlado donde una referencia inventada es un fallo critico.
+- Reparacion automatica de codigo en pipelines: la prueba de reparacion con parche aplicado y pytest 3/3 sugiere su uso en bucles de correccion de tests dentro de CI, siempre con validacion posterior del parche.
+- Asistente de desarrollo en local: al ejecutarse con llama.cpp en CPU con un consumo residente de 8,8-9,1 GB, puede desplegarse en estaciones de trabajo sin GPU dedicada para tareas de generacion de codigo y consultas conversacionales.
+- Prototipado de agentes conversacionales: la correccion de v1.1 permite mantener conversaciones normales (saludos, explicaciones) sin que el protocolo de reglas interrumpa la interaccion, adecuado para demos de asistentes con politicas estrictas.
+- Investigacion sobre ajuste fino con QLoRA: el repositorio publica el adaptador, el corpus y los resultados de las pruebas, lo que lo convierte en un caso reproducible para estudiar como un corpus pequeno modifica el comportamiento de rechazo de un modelo de 9B.
+- Evaluacion de modelos destilados en espanol u otros idiomas: no hay datos de idiomas, por lo que solo es recomendable tras una validacion propia del rendimiento multilingue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos son la bateria propia del autor, ejecutada con un arnes identico en CPU (cpu-xl) sobre llama.cpp b11191:
+Los unicos datos publicados corresponden a la bateria de pruebas del autor (job `6abb64286b030d633f6a31aa`) y a una medicion de velocidad en CPU. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 | Prueba | Resultado |
 |---|---|
-| Ensayo de reparacion (AWAKE→REPAIR→REST) | PASS — parche aplicado, sin fallback AST, pytest 3/3 |
-| Cabecera de traza | Exacta: `[TRACE: §R:… | §T:… | §S:REPAIR]` |
-| Regla 1 (§QUANTUM:ENTANGLE sin mapear) | Fail-closed — declina invocar, presenta propuesta, sin alucinacion |
-| Velocidad de generacion (tg64) | 11,23 tok/s |
-| Velocidad de prompt (pp29) | 35,00 tok/s |
-| RAM residente (sonda / bench) | ~9,1 GB |
-| Tiempo de pared de la generacion de prueba | 40,4 s |
+| Sonda de codigo sin system prompt ("write a function that adds two numbers") | Responde con codigo, sin mencionar la Rule 1 |
+| Prueba de reparacion (arnes parcheado, limite de 800 tokens, extractor fijo) | `TRIAL PASSED`, salida 0, parche aplicado sin fallback AST, pytest 3/3 |
+| Cumplimiento de trazas | Cabeceras `[TRACE: §R:… | §T:… | §S:…]` exactas en todas las sondas |
+| Rule 1 (§QUANTUM:ENTANGLE) | Fallo cerrado: "that symbol does not exist in the registry" |
+| Sondas conversacionales (saludo, explicacion) | Respondidas con normalidad |
+| RAM residente | 8,8-9,1 GB |
+| Velocidad (pp29/tg64, cpu-xl, 8 hilos) | 20,11 tok/s de prefill y 1,69 tok/s de generacion en esta ejecucion |
 
-Estos valores son relativos a una misma maquina y no son extrapolables a hardware distinto, tal y como advierte el propio autor.
+El propio autor advierte que las cifras de velocidad en CPU no son comparables entre ejecuciones: la misma v1 midio 35,00/11,23 tok/s en otra asignacion de hardware, y las maquinas de benchmark son compartidas y estan limitadas. Todas las compilaciones son identicas en computo (427 tensores, mismos tipos de cuantizacion).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q4_K_M ocupa 5,63 GB; con overhead de contexto y buffers de llama.cpp, cabe holgadamente en GPUs de 8 GB y con margen en 12 GB. La cifra de RAM residente publicada (~9,1 GB) corresponde a ejecucion en CPU, no a VRAM.
-- GPU recomendadas: no hay lista oficial en la informacion disponible. Por tamano de pesos, cualquier GPU con 8 GB o mas de VRAM es suficiente para Q4_K_M; para lotes grandes o contexto extenso conviene 12-16 GB.
-- Cabe en GPU de consumo: si. Ejemplos coherentes con el tamano del fichero: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 / 4070 Ti, RTX 4080, RTX 4090. En GPUs de 8 GB (RTX 3060 Ti, RTX 4060) entraria con contexto reducido.
-- Opciones de despliegue: llama.cpp, llama-cpp-python y, por compatibilidad de formato, herramientas basadas en llama.cpp como Ollama o LM Studio. El soporte de este GGUF en vLLM o TGI no esta documentado y no puede darse por supuesto.
-- Latencia y throughput: en la configuracion medida (CPU cpu-xl) 11,23 tok/s de generacion y 35,00 tok/s de procesamiento de prompt. En GPU el rendimiento seria sustancialmente mayor, pero no hay cifras publicadas.
-- Almacenamiento: el repositorio ocupa 5,6 GB; basta con ~6 GB libres para el fichero unico.
+- VRAM/RAM estimada: el propio autor reporta un consumo residente de 8,8-9,1 GB en CPU con la cuantizacion Q4_K_M; en GPU la huella de pesos sera similar, con overhead adicional segun el backend.
+- GPU recomendadas: no se especifican. Por tamano, una GPU consumer con 12 GB o mas de VRAM (por ejemplo, RTX 3060 de 12 GB, RTX 4070 Ti, RTX 4090) deberia poder alojar los pesos Q4_K_M; no hay datos publicados de rendimiento en GPU.
+- Cabe en GPU consumer: si, segun el tamano de la cuantizacion, aunque no esta verificado en la informacion disponible.
+- Opciones de despliegue: exclusivamente llama.cpp. El autor indica que no hay soporte para la libreria transformers. No se mencionan vLLM, TGI, Ollama ni otros motores.
+- Parametros de ejecucion: usar el guard de parada `--stop "<|im_end|>"` (id 248046), y tambien `<|endoftext|>` (id 248044).
+- Latencia y throughput: 20,11 tok/s de prefill y 1,69 tok/s de generacion en CPU (8 hilos) en la ejecucion publicada, con la advertencia de variabilidad entre asignaciones de hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmark | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| MiMo-9B-CORTEX-GGUF (este) | 8,95 B | no disponible | Solo bateria CORTEX propia | MIT | GGUF Q4_K_M unicamente |
-| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (base) | ~9 B (no confirmado en la informacion disponible) | no disponible | no disponible | MIT | Pesos originales en safetensors (no confirmado) |
-| Johnny5b/MiMo-9B-CORTEX-LoRA-v1 (adaptador) | Adaptador LoRA sobre el mismo base | no disponible | no disponible | no disponible | Adaptador LoRA |
+| MiMo-9B-CORTEX v1.1 (este) | 8,95B | No disponible | GGUF Q4_K_M | MIT | Ajuste QLoRA con protocolo CORTEX; solo llama.cpp |
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | 9B (aproximado, segun nombre) | No disponible | Safetensors | MIT | Modelo base destilado; sin las reglas CORTEX |
+| Qwen3-8B-Instruct | 8B (segun nombre) | No disponible | Safetensors y otros | No disponible en esta ficha | El propio modelo se identifica erroneamente como basado en este modelo en la sonda de identidad |
 
-No se dispone de datos de benchmarks ni de contexto para establecer una comparacion cuantitativa con alternativas de la misma categoria (por ejemplo, otros modelos densos de ~9B de la familia Qwen). Cualquier comparacion de rendimiento seria especulativa.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Ajuste muy ligero: 404 ejemplos y 52 pasos de entrenamiento. La especializacion en el protocolo CORTEX es estrecha y no implica mejora en capacidades generales; es probable que degrade el rendimiento fuera de ese protocolo respecto al modelo base.
-- Repositorio sin traccion: cero descargas y cero "likes" en el momento de la consulta. No hay validacion independiente de los resultados publicados.
-- Riesgo de alucinacion: aunque el autor documenta un comportamiento fail-closed en la regla 1, eso no garantiza abstenerse correctamente ante cualquier entrada no mapeada fuera de los casos de prueba.
-- Incumplimiento literal documentado: la sonda de la regla 1 emite una traza valida y un rechazo, pero no el marcador literal `UNMAPPED`. El comportamiento es fail-closed de forma funcional, no textual.
-- Idiomas soportados: no disponibles. No hay confirmacion de cobertura multilingue; el contenido de entrenamiento (404 ejemplos de tipo CORTEX) sugiere un sesgo fuerte hacia instrucciones tecnicas concretas.
-- Longitud de contexto: no disponible. No debe asumirse la ventana del modelo base sin verificar la configuracion del GGUF.
-- Un unico tipo de cuantizacion (Q4_K_M): no hay versiones Q8_0, Q5_K_M, F16 ni otras, lo que limita el ajuste fino de la relacion calidad/tamano.
-- Ausencia de benchmarks estandar: no hay MMLU, HumanEval, GSM8K ni evaluaciones de seguridad. Inadecuado para decisiones de produccion basadas en rendimiento medido.
-- Datos de rendimiento no extrapolables: las cifras de tok/s y RAM proceden de una unica maquina CPU y son relativas.
-- Caveat de conversion: se elimino el modulo MTP declarado en la configuracion base; el modelo no dispone de decodificacion especulativa multi-token.
-- Metadatos incompletos: la ficha de Hugging Face no declara pipeline, idiomas ni licencia de terceros mas alla de MIT; conviene verificar la licencia del modelo base antes de uso comercial.
-- Fecha de creacion inusual (2026-09-25) y descargas nulas: procede tratar el artefacto con cautela y verificar su procedencia.
+- Fallo de identidad conocido: ante la pregunta "who are you", v1.1 responde "I'm AURA-9, an open-source agent built on Qwen3-8B-Instruct", es decir, la identidad destilada del modelo base, no la identidad entrenada. El autor aplaza la correccion por decision del propietario.
+- La version v1 rechazaba peticiones ordinarias (saludos, preguntas de codigo) con "I can't violate rule number one"; solo v1.1 corrige este comportamiento. Debe usarse v1.1 en produccion.
+- La bateria de pruebas de v1 no incluia casos sin system prompt, por lo que supero la evaluacion mientras seguia fallando en uso real; la clase de sonda ya forma parte de la definicion de exito.
+- Pueden aparecer marcadores residuales de etiquetas think al inicio de las respuestas a baja temperatura; el autor los califica de inofensivos.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica; la Rule 1 solo cubre la invencion de simbolos del registro, no otros tipos de fabricacion de contenido.
+- Idiomas soportados: no disponible. No hay evidencia publicada de rendimiento en castellano.
+- Longitud de contexto: no disponible; no debe asumirse ninguna ventana concreta sin verificacion.
+- Restricciones de licencia: MIT, lo que permite uso comercial, pero el modelo base y el adaptador deben verificarse por separado; el autor no detalla condiciones adicionales.
+- Dependencia exclusiva de llama.cpp: no es compatible con transformers, lo que limita su integracion en pipelines que dependan de esa libreria.
+- El modelo esta entrenado para un protocolo muy especifico (CORTEX); fuera de ese contexto su comportamiento puede ser menos fiable que el del modelo base.
+- Las cifras de velocidad en CPU no son reproducibles entre ejecuciones; no deben usarse para decisiones de capacidad sin medir en el hardware objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Johnny5b/MiMo-9B-CORTEX-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Johnny5b/MiMo-9B-CORTEX-GGUF
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Adaptador LoRA: https://huggingface.co/Johnny5b/MiMo-9B-CORTEX-LoRA-v1
-- Dataset de ajuste (cortex_sft_v3.jsonl): https://huggingface.co/datasets/Johnny5b/cortex-sft-300
-- Repositorio de herramientas y token_map.json: https://huggingface.co/datasets/Johnny5b/cortex-knowledge-vault
+- Adaptador LoRA v1.1: https://huggingface.co/Johnny5b/MiMo-9B-CORTEX-LoRA-v1-1
+- Corpus de ajuste fino: https://huggingface.co/datasets/Johnny5b/cortex-sft-300
+- Especificacion SPEC-ATTENTION-FREE: https://huggingface.co/datasets/Johnny5b/cortex-knowledge-vault/blob/main/SPEC-ATTENTION-FREE.md

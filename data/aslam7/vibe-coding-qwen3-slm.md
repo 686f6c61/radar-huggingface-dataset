@@ -1,82 +1,105 @@
 # Aslam7/Vibe-Coding-Qwen3-SLM
 
 ## Resumen
-Vibe-Coding-Qwen3-SLM es un modelo de lenguaje causal de tipo transformer, desarrollado por el usuario Aslam7 y publicado en Hugging Face bajo licencia Apache 2.0. Se presenta como un modelo compacto de generacion de texto orientado a instrucciones de programacion ("vibe coding"), inicializado desde cero a partir de la configuracion `Qwen3Config` de la familia Qwen3, sin cargar pesos preentrenados de ningun modelo Qwen3 existente. El tokenizador, en cambio, si procede de `Qwen/Qwen3-8B`.
 
-El modelo cuenta con 173.404.416 parametros y una arquitectura deliberadamente pequena: 6 capas, tamano oculto de 512, 8 cabezas de atencion y 2 cabezas KV (GQA), con un tamano intermedio de 1536. Su ventana de contexto es de solo 128 tokens, lo que lo situa muy por debajo de los estandares actuales para tareas de codigo o conversacion multi-turno.
+Vibe-Coding-Qwen3-SLM es un modelo de lenguaje compacto de 173,4 millones de parámetros desarrollado por Aslam7 como experimento de investigación. No se trata de un ajuste fino (fine-tuning) de un modelo Qwen3 preentrenado, sino de un modelo entrenado desde cero con pesos inicializados aleatoriamente, reutilizando únicamente la arquitectura `Qwen3ForCausalLM` y el tokenizador de Qwen3-8B. Su propósito es explorar el pipeline completo de desarrollo de un modelo pequeño: preparación de datos, configuración de arquitectura, entrenamiento, monitorización, exportación a GGUF y despliegue local con Ollama.
 
-La relevancia de este modelo es limitada y de caracter demostrativo. El propio autor lo describe como una demostracion de pipeline de entrenamiento y de reproduccion de plantillas, no como evidencia de capacidad amplia de programacion: el dataset de entrenamiento contiene 1.100.000 filas pero solo 14 plantillas de instruccion unicas y 14 pares instruccion/respuesta unicos, con una division de test de una sola plantilla y un exact match de 0.0000. Es, por tanto, un artefacto educativo o de prueba de infraestructura, no un modelo apto para produccion.
+La arquitectura es un transformer causal de tipo Qwen3 con 6 capas, tamaño oculto de 512, 8 cabezas de atención con 2 cabezas KV (GQA), tamaño intermedio de 1.536 y una longitud de contexto de solo 128 tokens. Incorpora los componentes habituales de Qwen3: RMSNorm, RoPE, SwiGLU y normalización QK.
 
-## Especificaciones tecnicas
+Es relevante ahora únicamente como referencia metodológica y didáctica, no como modelo de producción. El propio autor reporta sobreajuste severo, una pérdida de validación de 4,8824 en el mejor checkpoint (actualización 100 de 1.200) y una precisión exact-match del 0 % sobre un conjunto de test de un solo ejemplo. La calidad de generación es, por tanto, muy limitada y no debe interpretarse como una medición fiable de capacidad de codificación.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen3Config), 6 capas, hidden size 512, 8 cabezas de atencion, 2 cabezas KV (GQA) |
-| Parametros totales | 173.404.416 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer causal tipo Qwen3 (`Qwen3ForCausalLM`) |
+| Parámetros totales | 173.404.416 (173,4 M) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor menciona instrucciones para Ollama, pero sin detallar cuantizaciones) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | F16 y Q4_K_M (GGUF); safetensors en precisión nativa |
+| Idiomas soportados | No disponible (la model card no declara idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors (transformers) y GGUF (Ollama) |
+
+Detalles adicionales de configuración: 6 capas de transformer, hidden size 512, 8 cabezas de atención, 2 cabezas KV, intermediate size 1.536, tokenizador de Qwen3-8B, inicialización aleatoria.
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer causal decoder-only construido sobre `Qwen3Config` con hiperparametros reducidos: 6 capas, dimension oculta de 512, 8 cabezas de atencion con solo 2 cabezas KV (atencion con query grouping), feed-forward de 1536 y contexto maximo de 128 tokens. La inicializacion fue aleatoria; no se cargaron pesos preentrenados de Qwen3, aunque el tokenizador se tomo de `Qwen/Qwen3-8B`. Esto implica que el modelo no hereda el conocimiento ni las capacidades del Qwen3 original.
 
-El entrenamiento se realizo sobre el dataset `CodeDevX/Vibe-Coding-Instruct` con AdamW, schedule de warmup mas coseno, acumulacion de gradientes, precision mixta y clipping de gradientes, durante 1200 actualizaciones del optimizador (el maximo configurado). No se documenta el numero de tokens procesados ni si hubo etapas de RLHF, DPO o ajuste por preferencias. El punto critico es la composicion del dataset: 1.100.000 filas crudas pero solo 14 plantillas de instruccion unicas y 14 pares instruccion/respuesta unicos, con divisiones agrupadas por plantilla normalizada. El conjunto de test contiene una unica plantilla y el exact match reportado es 0.0000. El autor advierte explicitamente que se trata de una demostracion de pipeline y de reproduccion de plantillas, no de una evaluacion de capacidad de codigo.
+El modelo emplea la implementación de Hugging Face `Qwen3ForCausalLM` con una configuración compacta personalizada (`Qwen3Config`). Conserva los bloques característicos de Qwen3: RMSNorm, Grouped Query Attention con 8 cabezas de consulta y 2 de clave-valor, Rotary Positional Embeddings, activación SwiGLU y normalización QK. No se cargaron pesos preentrenados de Qwen3; solo se reutilizó el tokenizador.
+
+El entrenamiento se realizó sobre la versión preparada del dataset Vibe-Coding-Instruct (Aslam7/Vibe-Coding-Instruct-Prepared), derivado del original CodeDevX/Vibe-Coding-Instruct. Tras auditoría, limpieza y deduplicación, el conjunto quedó reducido a 14 ejemplos únicos, divididos en 12 de entrenamiento, 1 de validación y 1 de test. Se usó el optimizador AdamW, 1.200 actualizaciones, pérdida causal solo sobre la respuesta, monitorización de validación y selección del mejor checkpoint por pérdida de validación. No se reporta uso de RLHF ni DPO. Los diagnósticos muestran sobreajuste: la pérdida de entrenamiento baja mientras la de validación empeora.
 
 ## Capacidades
-- Generacion de texto causal basica en formato instruccion/respuesta, limitada a las plantillas vistas en entrenamiento.
-- Reproduccion de plantillas de instruccion del dataset `CodeDevX/Vibe-Coding-Instruct` (14 plantillas unicas).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el contexto de 128 tokens impide cadenas de razonamiento largas.
-- Capacidades multilingues: no documentadas; los idiomas soportados figuran como no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
-- Integracion con `text-generation-inference` y endpoints compatibles segun los tags del repositorio.
+
+- Generación de texto causal condicionada a instrucciones breves de tipo "vibe coding".
+- Formato conversacional mediante plantilla de chat (`apply_chat_template`).
+- Generación determinista con `do_sample=False` o muestreo configurable.
+- Exportación a GGUF y ejecución local con Ollama.
+- No se reporta soporte de tool calling ni function calling.
+- No se reporta soporte de agentes ni razonamiento multi-paso.
+- No se reporta capacidad multilingüe declarada.
+- No se reporta modo thinking, visión ni audio.
+- Capacidad real de codificación: no demostrada (exact-match del 0 % en el único ejemplo de test).
 
 ## Casos de uso
-- Demostracion de pipeline de entrenamiento: el modelo sirve para validar un flujo completo de inicializacion, tokenizacion, entrenamiento con AdamW, evaluacion por plantilla y publicacion en Hugging Face, dado que el autor lo define como demostracion de pipeline.
-- Pruebas de integracion con transformers y TGI: al ser un checkpoint safetensors compatible con `text-generation-inference` y endpoints, permite verificar el despliegue de un modelo pequeno (0,7 GB de repo) en infraestructura de inferencia.
-- Validacion de tokenizadores Qwen3: al usar el tokenizador de `Qwen/Qwen3-8B`, puede emplearse para comprobar el comportamiento de dicho tokenizador en pipelines propios sin cargar el modelo grande.
-- Reproduccion de plantillas controladas: en entornos de test donde se necesite generar respuestas a partir de un conjunto fijo y conocido de 14 plantillas, el modelo puede reproducir esas plantillas de forma determinista.
-- Docencia y experimentacion con arquitecturas Qwen3: su tamano reducido (6 capas, hidden 512) permite estudiar la configuracion Qwen3Config y el efecto de la atencion con GQA en un modelo que cabe en cualquier GPU consumer.
-- Pruebas de regresion de herramientas de evaluacion: util para verificar que un harness de evaluacion detecta correctamente el sobreajuste a plantillas (exact match 0.0000 en test) antes de aplicarlo a modelos reales.
+
+- Estudio del pipeline completo de entrenamiento de un SLM: sirve para reproducir paso a paso la configuración de arquitectura, inicialización aleatoria, entrenamiento, checkpointing y exportación, sin necesidad de grandes recursos de cómputo.
+- Docencia y formación en transformers: permite ilustrar cómo se configura `Qwen3Config` con parámetros reducidos y cómo se comporta un modelo entrenado desde cero con datos escasos.
+- Pruebas de integración con Hugging Face Transformers: útil para validar scripts de carga, tokenización y generación con un checkpoint pequeño (0,7 GB) antes de escalar a modelos mayores.
+- Validación de pipelines de conversión a GGUF y despliegue en Ollama: el modelo sirve como banco de pruebas para verificar el flujo de cuantización F16 y Q4_K_M y la inferencia local.
+- Benchmarking de infraestructura de inferencia: al ser tan pequeño, permite medir latencia y throughput de frameworks (transformers, llama.cpp, Ollama) sin cuellos de botella de memoria.
+- Experimentos controlados de sobreajuste: su comportamiento (pérdida de validación creciente, exact-match nulo) es un caso de estudio útil para analizar dinámicas de entrenamiento con datasets minúsculos.
+- Prototipado de interfaces conversacionales: solo para pruebas de UI con respuestas de baja calidad, nunca en producción.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion es el exact match de 0.0000 sobre la unica plantilla de test, que el propio autor califica de reproduccion de plantillas y no de capacidad de codigo.
+
+Los únicos datos publicados en la model card son los del entrenamiento y una evaluación preliminar:
+
+| Métrica | Resultado |
+|---|---|
+| Parámetros | 173,4 M |
+| Actualizaciones del optimizador | 1.200 |
+| Mejor checkpoint de validación | Actualización 100 |
+| Mejor pérdida de validación | 4,8824 |
+| Exact-match en test (held-out) | 0 % |
+| Ejemplos de test | 1 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor advierte explícitamente que el conjunto de test contiene un solo ejemplo y que los resultados no deben interpretarse como una medición fiable de capacidad de codificación.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 0,35 GB en fp16 (173,4 M de parametros) y alrededor de 0,7 GB en el repositorio completo; en cuantizacion de 8 bits o 4 bits el peso se reduce a unos 0,17 GB y 0,09 GB respectivamente, aunque no se documentan ficheros GGUF.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 o incluso en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 1 GB de VRAM, y tambien en inferencia por CPU.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); el autor menciona instrucciones para Ollama en el README del proyecto, aunque no se detallan cuantizaciones.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: inferior a 1 GB en F16 (173,4 M de parámetros ≈ 0,35 GB de pesos más overhead); alrededor de 0,15-0,2 GB en Q4_K_M.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100. Funciona correctamente en CPU.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, GTX 1650, etc.) e incluso en dispositivos de baja memoria.
+- Opciones de despliegue: Hugging Face Transformers (PyTorch), llama.cpp vía GGUF, Ollama (formatos F16 y Q4_K_M), y text-generation-inference por compatibilidad de pipeline.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dado el tamaño y el contexto de 128 tokens, se espera latencia muy baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Entrenamiento | Licencia | Calidad reportada |
 |---|---|---|---|---|---|
-| Vibe-Coding-Qwen3-SLM (Aslam7) | 173,4 M | 128 | Apache 2.0 | Hugging Face, 0 descargas | Entrenado desde cero, dataset de 14 plantillas, sin benchmarks |
-| Qwen3-0.6B (Alibaba) | 0,6 B | contexto largo (segun familia Qwen3) | Apache 2.0 | Hugging Face | Preentrenado y ajustado, capacidades reales de codigo y razonamiento |
-| Qwen3-1.7B (Alibaba) | 1,7 B | contexto largo (segun familia Qwen3) | Apache 2.0 | Hugging Face | Preentrenado y ajustado, mayor capacidad y contexto |
-| SmolLM2-135M (Hugging Face) | 135 M | 8.192 | Apache 2.0 | Hugging Face | Modelo pequeno preentrenado con datos diversos y benchmarks publicados |
+| Vibe-Coding-Qwen3-SLM (Aslam7) | 173,4 M | 128 tokens | Desde cero, 14 ejemplos | Apache 2.0 | Exact-match 0 % en test de 1 ejemplo |
+| Qwen3-0.6B (Alibaba) | ~0,6 B | 32.768 tokens (extensible) | Preentrenado + post-entrenamiento | Apache 2.0 | Benchmarks públicos amplios |
+| SmolLM2-135M (Hugging Face) | 135 M | 8.192 tokens | Preentrenado en ~2 billones de tokens | Apache 2.0 | Benchmarks públicos |
+| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Preentrenado en 3 billones de tokens | Apache 2.0 | Benchmarks públicos |
 
-La comparativa se limita a parametros, contexto, licencia y disponibilidad, ya que no hay datos de rendimiento publicados para Vibe-Coding-Qwen3-SLM. Frente a alternativas preentrenadas del mismo orden de magnitud, este modelo carece de conocimiento general y de contexto utilizable.
+La comparación relevante es que los modelos alternativos han sido preentrenados con volúmenes de datos de órdenes de magnitud superiores y disponen de contextos mucho mayores. Vibe-Coding-Qwen3-SLM no es comparable en calidad; su interés es exclusivamente metodológico.
 
 ## Limitaciones y advertencias
-- Inicializacion aleatoria: no se cargaron pesos preentrenados, por lo que el modelo no tiene conocimiento general ni capacidades de codigo mas alla de las plantillas vistas.
-- Sobreajuste severo a plantillas: 14 plantillas unicas y 14 pares instruccion/respuesta en 1,1 millones de filas; el exact match en test es 0.0000.
-- Contexto de solo 128 tokens: insuficiente para conversaciones multi-turno, generacion de codigo realista o razonamiento encadenado.
-- Riesgo elevado de alucinacion y de respuestas degeneradas fuera de las plantillas de entrenamiento.
-- Sesgos conocidos: no documentados; al no haber datos diversos, no es posible caracterizarlos.
-- Idiomas soportados: no disponibles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Licencia Apache 2.0 permite uso comercial, pero el estado del modelo (demostracion de pipeline) desaconseja cualquier uso en produccion.
-- No apto para produccion: el propio autor lo presenta como demostracion de pipeline y evaluacion de reproduccion de plantillas, no como evidencia de capacidad de programacion.
-- Sin datos de benchmarks ni de rendimiento, no es posible compararlo cuantitativamente con alternativas.
+
+- Calidad de generación muy baja: exact-match del 0 % en el único ejemplo de test y pérdida de validación de 4,8824.
+- Sobreajuste severo documentado por el propio autor (pérdida de entrenamiento decreciente frente a validación creciente).
+- Dataset de entrenamiento de solo 14 ejemplos únicos tras deduplicación, lo que hace inviable cualquier generalización.
+- Contexto de solo 128 tokens, insuficiente para la mayoría de tareas reales de codificación o conversación.
+- No se declaran idiomas soportados; se desconoce el comportamiento multilingüe.
+- Riesgo elevado de alucinación y de respuestas incoherentes.
+- No apto para uso en producción ni para tareas de codificación reales.
+- Licencia Apache 2.0 permite uso comercial, pero la calidad del modelo lo desaconseja totalmente.
+- No se reportan evaluaciones de sesgo; al entrenarse desde cero con datos mínimos, los sesgos son desconocidos e impredecibles.
+- El modelo reutiliza el tokenizador de Qwen3-8B, pero no sus pesos, por lo que no hereda sus capacidades.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Aslam7/Vibe-Coding-Qwen3-SLM
-- Dataset de entrenamiento: https://huggingface.co/datasets/CodeDevX/Vibe-Coding-Instruct
-- Tokenizador de origen: https://huggingface.co/Qwen/Qwen3-8B
-- Documentacion de transformers: https://huggingface.co/docs/transformers
-- Documentacion de text-generation-inference: https://huggingface.co/docs/text-generation-inference
+- Dataset preparado: https://huggingface.co/datasets/Aslam7/Vibe-Coding-Instruct-Prepared
+- Dataset original: https://huggingface.co/datasets/CodeDevX/Vibe-Coding-Instruct

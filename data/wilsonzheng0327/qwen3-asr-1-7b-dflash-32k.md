@@ -2,93 +2,114 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-dflash-32k es un modelo draft (borrador) para decodificación especulativa en modo greedy, diseñado para acelerar la inferencia del modelo de reconocimiento de habla Qwen3-ASR-1.7B de Qwen. Ha sido publicado por el usuario wilsonzheng0327 en Hugging Face y se basa en el formato speculators DFlash de mattymchen/Qwen3-ASR-1.7B-speculator.dflash. No es un modelo de ASR autónomo: su función es proponer tokens que el modelo objetivo (Qwen3-ASR-1.7B) verifica, reduciendo el número de pasadas del modelo grande y, por tanto, la latencia de transcripción.
+Qwen3-ASR-1.7B-dflash-32k es un modelo borrador (draft model) para decodificacion especulativa greedy sobre el modelo de reconocimiento automatico del habla Qwen3-ASR-1.7B de Alibaba Qwen. No es un modelo autonomo: se usa como acelerador de inferencia que propone tokens candidatos que el modelo objetivo verifica en paralelo, reduciendo el numero de pasos de decodificacion necesarios. Lo publica el usuario wilsonzheng0327 bajo licencia Apache 2.0 y la libreria `speculators` (formato DFlash).
 
-El draft está entrenado sobre transcripciones greedy del propio modelo objetivo en inglés, chino y japonés (aproximadamente 1.600 horas de audio), con una fase adicional de entrenamiento en grabaciones largas de hasta 240 segundos y una ventana deslizante de 32.768 tokens. La variante `-32k` emplea un vocabulario reducido de 32.000 tokens frente a los 48.000 de la variante principal, lo que reduce el tamaño del `lm_head` a cambio de una longitud de aceptación ligeramente inferior (5,24 frente a 5,43 tokens por ronda en promedio).
+El checkpoint contiene 329.986.944 parametros (unos 330 M), muy por debajo de los 1.700 M del modelo objetivo, y se compone de cinco capas Qwen3, una cabeza de salida con vocabulario reducido y modulos de proyeccion. Esta entrenado sobre audio en ingles, chino y japones (unas 1.600 horas) y emplea una ventana deslizante de 32.768 tokens, lo que le permite trabajar sobre grabaciones de hasta 240 segundos.
 
-Su relevancia radica en la creciente adopción de la decodificación especulativa como técnica estándar para servir modelos de audio en producción: con longitudes de aceptación medias de 4,5 a 6,4 tokens por ronda según idioma y duración, este draft puede reducir sustancialmente el coste computacional por token generado respecto a ejecutar el modelo objetivo solo. El modelo se distribuye en formato safetensors con la librería `speculators` y requiere `custom_code`.
+Su relevancia es practica: la decodificacion especulativa es una de las tecnicas mas eficaces para reducir la latencia de modelos ASR en produccion, y este borrador mantiene una longitud de aceptacion alta incluso en grabaciones largas, donde otros borradores publicos se degradan notablemente. La variante `-32k` reduce el vocabulario del borrador de 48.000 a 32.000 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash draft (5 capas Qwen3, decodificacion especulativa greedy con bloque de 8 tokens) |
-| Parametros totales | 329.986.944 (0,33 B) |
-| Parametros activos | no disponible (no es MoE; todos los parametros se usan en cada pasada) |
-| Longitud de contexto | 32.768 tokens (ventana deslizante, entrenado con audios de hasta 240 s) |
-| Tipos de cuantizacion | no disponible (precision nativa bf16) |
-| Idiomas soportados | Ingles, chino y japones (entrenado sobre transcripciones del modelo objetivo en estos tres idiomas) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria `speculators`, requiere `custom_code`) |
+| Arquitectura | Transformer draft para decodificacion especulativa (DFlash, libreria `speculators`); 5 capas Qwen3 |
+| Parametros totales | 329.986.944 (aproximadamente 330 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventana deslizante de 32.768 tokens |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en bf16) |
+| Idiomas soportados | ingles, chino y japones (entrenamiento) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (con `custom_code`) |
+| Modelo base / objetivo | Qwen/Qwen3-ASR-1.7B (y Qwen/Qwen3-ASR-1.7B-hf) |
+| Capas del borrador | 5 (hidden 2048, intermediate 6144, 16 cabezas de atencion / 8 KV, head_dim 128) |
+| Capas auxiliares del objetivo | 2, 14 y 25 |
+| Tamano de bloque | 8 (7 propuestas por ronda, ancla = ultimo token confirmado) |
+| Token de mascara | 151705 |
+| Vocabulario del borrador | 32.000 (variante `-32k`); 48.000 en el checkpoint principal |
+| Precision | bf16 |
+| Tamano del repositorio | 0,7 GB |
+| Descargas | 65 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un draft model DFlash: una red ligera de 5 capas Qwen3 (hidden 2048, intermedia 6144, 16 cabezas de atencion y 8 cabezas KV, head_dim 128) que recibe los estados ocultos del modelo objetivo en las capas auxiliares 2, 14 y 25. En cada ronda, el draft propone 7 tokens por ancla (tamano de bloque 8, con el ultimo token confirmado como ancla y atencion causal dentro del bloque), empleando un token de mascara (151705) y un `lm_head` con vocabulario reducido de 32.000 tokens (filas congeladas del embedding ligado del modelo objetivo, con mapeos `d2t`/`t2d`). La variante `-32k` cubre aproximadamente el 99 % de los tokens de etiqueta frente al 99,4 % de la variante de 48.000.
+El borrador sigue el diseno DFlash de la libreria `speculators`: cinco capas Qwen3 que consumen los estados ocultos de las capas 2, 14 y 25 del modelo objetivo, mas modulos `fc`, `hidden_norm` y `norm`, y una cabeza de salida (`lm_head`) con vocabulario reducido construida con filas congeladas del embedding atado del objetivo y mapeos `d2t`/`t2d`. La decodificacion es causal dentro de cada bloque de 8 posiciones, con 7 propuestas por ronda y el ultimo token confirmado como ancla.
 
-El entrenamiento se realizo en dos fases sobre unas 1.600 horas de audio (51 % ingles, 28 % chino, 21 % japones): LibriSpeech train-clean-360, People's Speech (clean), VoxPopuli, Emilia-YODAS (excluyendo la parte CC BY-NC), AISHELL-1, Common Voice 17 ja y FLEURS. Las etiquetas son las transcripciones greedy del propio modelo objetivo generadas con vLLM, de modo que el draft aprende a reproducir exactamente la salida del target, incluido el prefijo `language X<asr_text>`. La fase 1 (10 epocas, 33.920 pasos, AdamW con lr 6e-4, warmup del 4 % y planificacion coseno, lotes empaquetados de 16k tokens en dos H200) uso la perdida DFlash con pesos de posicion D-Pace. La fase 2 (8 epocas, lr 3e-4) entreno con 23.938 grabaciones largas de 30-240 s y 150.000 clips cortos, ampliando la ventana a 32.768 tokens. El checkpoint publicado es el paso 21.864 de la fase 2, seleccionado por mejor longitud de aceptacion combinada en clips cortos y largos.
+El entrenamiento se hizo en dos fases. La fase 1 uso aproximadamente 1.600 horas de audio (LibriSpeech train-clean-360, People's Speech limpio, VoxPopuli en, Emilia-YODAS en/zh/ja sin la parte CC BY-NC, AISHELL-1, Common Voice 17 ja y FLEURS en/zh/ja train), con un 51 % de ingles, 28 % de chino y 21 % de japones por clip. Las etiquetas son las transcripciones greedy del propio modelo objetivo generadas con vLLM, de modo que se conserva el prefijo `language X<asr_text>`. La fase 1 entreno 10 epocas (33.920 pasos) sobre 591.765 clips de 0,5 a 30 s, con AdamW, lr 6e-4, warmup del 4 % y coseno, en lotes empaquetados de 16k tokens sobre dos H200. La fase 2 anadio 23.938 grabaciones largas (tramos de 30 a 240 s) mas 150.000 clips cortos, 8 epocas adicionales (21.864 pasos) con lr 3e-4, y elevo la ventana a 32.768. El checkpoint publicado corresponde al paso 21.864 de la fase 2.
 
 ## Capacidades
 
-- Propuesta de tokens para decodificacion especulativa greedy del modelo Qwen3-ASR-1.7B (no genera texto de forma autonoma).
-- Longitudes de aceptacion medias de 5,24 tokens por ronda en promedio (variante 32k), con maximos de 6,17 en LibriSpeech clean y minimos de 4,28 en japones Emilia.
-- Ventana de contexto de 32.768 tokens, adecuada para audios largos de hasta 240 segundos de entrenamiento y conjuntos de evaluacion de hasta 180 s.
-- Cobertura multilingue sobre la salida del modelo objetivo en ingles, chino y japones, incluido el prefijo de idioma `language X<asr_text>` que produce el runtime.
-- No soporta tool calling, agentes ni capacidades de vision o audio propias: es un componente auxiliar de un pipeline de ASR.
+- Propuesta de tokens para decodificacion especulativa greedy sobre Qwen3-ASR-1.7B, con 7 candidatos por ronda.
+- Aceleracion de transcripcion ASR multilingue en ingles, chino y japones.
+- Manejo de audio corto (0,5-30 s) y de grabaciones largas de hasta 240 s gracias a la ventana de 32.768 tokens.
+- Preservacion del formato de salida del objetivo, incluido el prefijo de idioma `language X<asr_text>`.
+- No realiza reconocimiento del habla de forma autonoma: depende siempre del modelo objetivo para verificar y confirmar tokens.
+- No soporta tool calling, function calling, agentes, vision ni audio de entrada directo: su unica funcion es la propuesta de tokens de texto.
 
 ## Casos de uso
 
-- Transcripcion por lotes de grandes volumenes de audio: al reducir las pasadas del modelo objetivo en modo greedy, disminuye el coste total de transcribir corpus de audio masivos (podcasts, archivos de radio, call centers).
-- Servicios de subtitulado en tiempo casi real: la mayor longitud de aceptacion reduce la latencia por token, util para generar subtitulos de contenido en ingles, chino o japones.
-- Procesamiento de grabaciones largas: la ventana de 32.768 tokens y el entrenamiento en audios de hasta 240 s lo hacen adecuado para transcribir reuniones, clases o entrevistas largas sin fragmentacion excesiva.
-- Despliegue de ASR multilingue en produccion: se integra con runtimes que soporten speculators/DFlash para acelerar Qwen3-ASR-1.7B sin modificar la calidad de salida, ya que la verificacion greedy garantiza el mismo resultado que el target solo.
-- Optimizacion de coste en APIs de voz: si se sirve Qwen3-ASR-1.7B en infraestructura propia (por ejemplo, con vLLM), este draft permite aumentar el throughput por GPU y reducir el numero de nodos necesarios.
-- Transcripcion de audio en japones: respecto al draft de referencia (mattymchen), esta variante mejora notablemente la aceptacion en japones (4,28-4,58 frente a 2,09), por lo que es especialmente util para cargas de trabajo en ese idioma.
+- Transcripcion por lotes de audio multilingue: integrado en un servidor vLLM con Qwen3-ASR-1.7B, reduce el numero de rondas de verificacion por token generado, lo que abarata el procesamiento de grandes volumenes de audio en ingles, chino y japones.
+- Subtitulado en tiempo casi real: al disminuir la latencia por token, permite generar subtitulos con menor retardo en emisiones o reuniones, especialmente en tramos de hasta varios minutos.
+- Servicio de dictado y notas de voz: para aplicaciones que transcriben grabaciones de usuarios de hasta 240 s, el borrador mantiene una aceptacion alta sin degradarse en los tramos largos.
+- Atencion al cliente con transcripcion de llamadas: permite transcribir conversaciones grabadas en ingles, chino o japones con menor coste de GPU que la decodificacion autoregresiva pura del objetivo.
+- Pipeline de generacion de actas y resumenes: la transcripcion acelerada alimenta etapas posteriores de resumen o analisis, reduciendo el cuello de botella del ASR.
+- Evaluacion comparativa de tecnicas de aceleracion: sirve como referencia para medir la longitud de aceptacion frente a otros borradores DFlash sobre el mismo objetivo y los mismos conjuntos de validacion.
+- Despliegue en entornos con GPU limitada: al ser un borrador de unos 330 M en bf16, el coste adicional de memoria es pequeno frente al objetivo de 1,7 B, lo que facilita incorporar aceleracion en infraestructuras ya existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado benchmarks estandar (WER, MMLU, etc.) para este modelo, al no ser un modelo de ASR autónomo. El autor si publica longitudes de aceptacion simuladas de decodificacion especulativa greedy en CUDA (bf16, target sin cuantizar, solo clips de evaluacion no vistos; no medidas en un runtime de servicio real):
+Los datos publicados miden la longitud de aceptacion (tokens generados por ronda) en decodificacion especulativa greedy simulada sobre CUDA con objetivo en bf16, sobre clips no vistos. No se han medido en un runtime de servicio (vLLM, MLX) ni con objetivo cuantizado.
 
-| Draft | Libri clean | Libri other | FLEURS en | FLEURS zh | FLEURS ja | CV ja | Promedio all | 180 s en | 180 s zh | 180 s ja |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Esta variante 32k | 6,17 | 5,68 | 5,32 | 5,05 | 4,98 | 4,49 | 5,24 | 5,89 | 5,36 | 4,69 |
-| Variante 48k del mismo autor | 6,43 | 5,87 | 5,79 | 5,62 | 4,99 | 4,51 | 5,43 | 6,15 | 5,64 | 4,70 |
-| Referencia mattymchen dflash | 6,22 | 5,94 | 4,72 | 5,04 | 2,09 | 2,11 | 3,51 | 2,94 | 2,96 | 1,54 |
+| Borrador | Libri clean | Libri other | FLEURS en | Emilia en | FLEURS zh | Emilia zh | CV ja | FLEURS ja | Emilia ja | media en | media zh | media ja | global |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| este borrador (vocab 48k) | 6,43 | 5,87 | 5,79 | 6,13 | 5,62 | 5,60 | 4,51 | 4,99 | 4,31 | 6,09 | 5,61 | 4,60 | 5,43 |
+| este borrador, variante 32k | 6,17 | 5,68 | 5,32 | 5,90 | 5,05 | 5,44 | 4,49 | 4,98 | 4,28 | 5,81 | 5,27 | 4,58 | 5,24 |
+| solo fase 1 (clips cortos) | 6,45 | 5,99 | 5,82 | 6,09 | 5,55 | 5,66 | 4,57 | 5,05 | 4,33 | 6,12 | 5,62 | 4,64 | 5,46 |
+| referencia mattymchen/Qwen3-ASR-1.7B-speculator.dflash | 6,22 | 5,94 | 4,72 | 5,08 | 5,04 | 4,35 | 2,11 | 2,09 | 2,09 | 5,46 | 4,60 | 2,09 | 3,51 |
 
-La variante de 48k vocab ofrece mayor aceptacion global, pero la de 32k reduce el tamano del head; ambas superan claramente al draft de referencia, especialmente en japones y en audios largos.
+| Borrador | 60 s en | 60 s zh | 60 s ja | 180 s en | 180 s zh | 180 s ja |
+|---|---|---|---|---|---|---|
+| este borrador (vocab 48k) | 6,25 | 5,75 | 4,75 | 6,15 | 5,64 | 4,70 |
+| este borrador, variante 32k | 5,98 | 5,41 | 4,74 | 5,89 | 5,36 | 4,69 |
+| solo fase 1 (clips cortos) | 1,48 | 1,57 | 1,49 | 1,25 | 1,29 | 1,24 |
+| referencia mattymchen/Qwen3-ASR-1.7B-speculator.dflash | 5,46 | 4,75 | 1,87 | 2,94 | 2,96 | 1,54 |
 
 ## Requisitos de hardware
 
-- El draft pesa unos 0,7 GB en bf16 (330 M de parametros); debe ejecutarse junto con el modelo objetivo Qwen3-ASR-1.7B, por lo que la VRAM total dominada por el target.
-- Para el conjunto draft + target en bf16, con margen para KV cache y audio de entrada, una GPU de consumo con 16-24 GB (RTX 4090) deberia ser suficiente; no hay cifras oficiales de VRAM publicadas.
-- GPUs de datacenter como H200 fueron usadas para el entrenamiento; para inferencia, cualquier GPU moderna con soporte bf16 (A100, H100, L40S, RTX 4090) es adecuada.
-- Despliegue: la libreria `speculators` con soporte de decodificacion especulativa; el autor indica que las mediciones de aceptacion son simuladas en CUDA y no validadas en vLLM ni MLX, aunque el formato esta pensado para esos runtimes. No hay evidencia de soporte en llama.cpp u Ollama.
-- Latencia y throughput: no disponibles; la mejora teorica sobre el target solo seria de hasta aproximadamente 5-6x en pasos del target segun las longitudes de aceptacion publicadas, aunque la aceleracion real depende del runtime.
+- VRAM para el borrador: unos 0,66 GB en bf16 (330 M parametros); en fp16 practicamente identico.
+- VRAM total del sistema: el borrador se suma al objetivo Qwen3-ASR-1.7B, que en bf16 ocupa aproximadamente 3,4 GB de pesos, mas cache KV y activaciones.
+- GPU recomendadas: H200 (usadas en el entrenamiento), A100 y H100 para servicio de alta concurrencia; RTX 4090 y RTX 3090 son viables para inferencia con el objetivo en bf16 o cuantizado.
+- Cabe en GPU de consumo: si, el borrador por si solo ocupa menos de 1 GB y el conjunto con el objetivo de 1,7 B cabe en tarjetas de 8-12 GB en cuantizacion.
+- Opciones de despliegue: la model card indica que la decodificacion especulativa no se ha medido en vLLM ni MLX; el formato DFlash de `speculators` requiere el runtime compatible con el modelo objetivo. No se documenta soporte para llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles en un runtime real; solo se publican longitudes de aceptacion simuladas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Vocabulario draft | Ventana | Aceptacion media | Idiomas | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3-ASR-1.7B-dflash-32k (este) | 0,33 B | 32.000 | 32.768 | 5,24 | en, zh, ja | Hugging Face, safetensors, licencia no indicada |
-| Variante 48k del mismo autor | 0,33 B aprox. | 48.000 | 32.768 | 5,43 | en, zh, ja | Hugging Face, safetensors |
-| mattymchen/Qwen3-ASR-1.7B-speculator.dflash | no disponible | no disponible | no disponible | 3,51 | en, zh, ja | Hugging Face, formato speculators DFlash |
+| Modelo | Parametros | Contexto | Aceptacion global (simulada) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| wilsonzheng0327/Qwen3-ASR-1.7B-dflash-32k (este) | 330 M | 32.768 | 5,24 | Apache 2.0 | Hugging Face |
+| wilsonzheng0327/Qwen3-ASR-1.7B-dflash (48k) | 330 M | 32.768 | 5,43 | Apache 2.0 | Hugging Face |
+| mattymchen/Qwen3-ASR-1.7B-speculator.dflash | no disponible | no disponible | 3,51 | no disponible | Hugging Face |
+| Qwen3-ASR-1.7B (objetivo, sin borrador) | 1,7 B | no disponible | 1,00 (sin aceleracion) | Apache 2.0 | Hugging Face |
 
-Frente al draft de referencia, esta variante mejora la aceptacion global de 3,51 a 5,24 y corrige el colapso en japones y en audios largos (1,54 frente a 4,69 en 180 s de japones). Frente a la variante 48k del mismo autor, sacrifica unos 0,19 tokens de aceptacion media a cambio de un `lm_head` mas pequeno.
+La comparativa con otros borradores de la misma familia es limitada: solo se dispone de la referencia de mattymchen, que rinde peor en japones y en grabaciones largas, y de la variante de 48k del mismo autor, ligeramente superior en aceptacion media a costa de un vocabulario mayor.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de ASR utilizable de forma independiente: requiere Qwen3-ASR-1.7B o Qwen3-ASR-1.7B-hf como modelo objetivo y un runtime con soporte de decodificacion especulativa DFlash.
-- Las longitudes de aceptacion son simulaciones en CUDA con target bf16 sin cuantizar; no se han medido en vLLM, MLX ni con target cuantizado, por lo que las ganancias reales pueden diferir.
-- Solo es valido para decodificacion greedy: con muestreo (temperature, top-p) el esquema de aceptacion no aplica tal cual.
-- El vocabulario reducido de 32.000 tokens cubre el 99 % de los tokens de etiqueta de entrenamiento; tokens fuera del vocabulario draft pueden reducir la aceptacion en dominios no vistos.
-- Entrenado solo con transcripciones greedy del target en ingles, chino y japones; el rendimiento en otros idiomas o en dominios acusticos distintos de los datasets de entrenamiento no esta evaluado.
-- Licencia no especificada en el repositorio: los datos de entrenamiento usan fuentes CC BY (se excluyo la parte CC BY-NC de Emilia), pero la licencia del checkpoint y su permiso para uso comercial deben verificarse antes de produccion.
-- Repositorio con 0 descargas y sin comunidad activa: madurez y soporte limitados, y requiere `custom_code`, lo que exige revisar el codigo remoto antes de ejecutarlo.
-- El modelo base Qwen3-ASR-1.7B puede heredar sesgos de sus datos de entrenamiento (acentos, ruido de fondo, hablantes por genero), y la salida del draft replica exactamente la del target, incluidos sus errores y alucinaciones en transcripcion.
+- No es un modelo autonomo: sin el objetivo Qwen3-ASR-1.7B no produce transcripciones utiles.
+- Solo cubre ingles, chino y japones; el rendimiento en otros idiomas no esta documentado y probablemente sea bajo.
+- Las metricas de aceptacion son simuladas sobre CUDA con objetivo en bf16; no se han validado en vLLM, MLX ni con objetivo cuantizado, por lo que el rendimiento real puede diferir.
+- La variante `-32k` sacrifica aceptacion (5,24 frente a 5,43 global) a cambio de un vocabulario menor; conviene medir el equilibrio en el caso de uso concreto.
+- La ventana esta limitada a 32.768 tokens y el entrenamiento cubre grabaciones de hasta 240 s; audios mas largos requeriran troceado.
+- Riesgo de alucinacion: como cualquier ASR, puede producir transcripciones erroneas en audio ruidoso, con acentos no vistos o con solapamiento de hablantes; el borrador no corrige este comportamiento, solo acelera.
+- El checkpoint se entreno con etiquetas greedy del propio objetivo, por lo que hereda sus sesgos y errores sistematicos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo objetivo y los datasets de entrenamiento tienen sus propias condiciones (por ejemplo, Emilia CC BY-NC excluida del entrenamiento).
+- El repositorio incluye `custom_code`, lo que exige confiar en el codigo del autor al cargar el modelo.
+- Solo 65 descargas y ninguna valoracion: ecosistema de validacion muy limitado.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/wilsonzheng0327/Qwen3-ASR-1.7B-dflash-32k
+- Modelo en Hugging Face: https://huggingface.co/wilsonzheng0327/Qwen3-ASR-1.7B-dflash-32k
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Draft de referencia: https://huggingface.co/mattymchen/Qwen3-ASR-1.7B-speculator.dflash
-- Libreria speculators: https://github.com/vllm-project/speculators (repositorio de referencia de la libreria; no incluido en la informacion proporcionada)
-- Paper, blog o demo: no disponible
+- Variante HF del objetivo: https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf
+- Borrador de referencia: https://huggingface.co/mattymchen/Qwen3-ASR-1.7B-speculator.dflash
+- Libreria speculators: https://github.com/vllm-project/speculators

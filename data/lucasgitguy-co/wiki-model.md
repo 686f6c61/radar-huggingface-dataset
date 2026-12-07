@@ -2,57 +2,57 @@
 
 ## Resumen
 
-wiki-model es un ajuste fino completo de SmolLM2-135M, desarrollado por Lucasgitguy-co, especializado en emitir hechos verificables extraídos de Wikipedia. El modelo resuelve un problema concreto: los modelos pequeños tienden a inventar datos cuando responden de memoria. Para mitigarlo, el autor combina el ajuste fino con un modo "grounded" que recupera contexto de un índice BM25 construido sobre Wikipedia y cita el artículo utilizado. El modelo tiene 134.515.008 parámetros y un tamaño de repositorio de 0,3 GB.
+wiki-model es un ajuste fino completo de SmolLM2-135M, desarrollado por el usuario Lucasgitguy-co, especializado en emitir datos factuales extraidos de Wikipedia. No es un modelo de proposito general: esta entrenado para ejecutar cuatro tareas concretas mediante etiquetas de prompt especificas (etiquetas fact, q y fix), opcionalmente precedidas de un bloque de contexto. Su interes reside en que demuestra como un modelo de 135 millones de parametros, con el formato de tarea adecuado y recuperacion BM25 en tiempo de ejecucion, puede alcanzar un 94,7 de exactitud en preguntas de infobox, muy por encima del 26,7 que logra el modelo base con few-shot y contexto.
 
-La arquitectura subyacente es la de SmolLM2-135M (transformer decoder-only), sin modificaciones estructurales: el trabajo se concentra en el ajuste fino supervisado sobre tareas específicas. El modelo cubre cuatro tareas mediante etiquetas de prompt: emitir un hecho sobre un tema (`<fact>`), un hecho aleatorio, responder preguntas cortas (`<q>`) y corregir afirmaciones falsas (`<fix>`). Está entrenado únicamente en inglés y se distribuye con licencia Apache-2.0.
+El modelo parte de SmolLM2-135M (Apache-2.0) y se entrena sobre 40.000 ejemplos de tarea, con incrementos posteriores para la tarea de correccion y para el modo grounded. La innovacion principal no es arquitectonica sino de uso: el autor separa explicitamente el conocimiento memorizado del conocimiento recuperado, y advierte de que el ajuste fino ensena el formato y el uso del contexto, no hechos nuevos. Por eso el modo grounded, que recupera articulos de un indice BM25 de unos 600 MB, es el recomendado para cualquier uso que importe.
 
-Su relevancia radica en que demuestra un patrón práctico para modelos pequeños: en lugar de intentar memorizar conocimiento, el modelo aprende el formato de la tarea y a usar contexto recuperado. Los resultados publicados muestran una mejora drástica en modo grounded (94,7 EM en Q&A frente a 14,7 en modo memoria), lo que lo hace útil como componente de un pipeline RAG ligero más que como modelo autónomo de conocimiento.
+Con 134.515.008 parametros, licencia Apache-2.0 y un repositorio de 0,3 GB, es un modelo pensado para despliegue en hardware muy modesto, incluidos Mac con MLX y entornos con OpenVINO. Su relevancia actual esta en el nicho de la verificacion factual ligera y la respuesta anclada a fuentes, donde el coste computacional es minimo y la trazabilidad de la fuente es un requisito.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2-135M) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-135M) |
 | Parametros totales | 134.515.008 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | GGUF (cuantizaciones dinamicas calibradas), MLX 4-bit, MLX 8-bit, OpenVINO |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (transformers), GGUF, MLX, OpenVINO |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM2-135M, un transformer decoder-only denso de 135M de parámetros, y aplica un ajuste fino completo (no LoRA ni adaptadores). El entrenamiento se realizó en tres fases: primero 40.000 ejemplos de tarea (35% con contexto recuperado) muestreados de wiki-model-facts y FactfulDataset; después un refuerzo de 11.000 ejemplos centrados en la tarea de corrección (FactfulDataset con contexto recuperado más replay); y finalmente un refuerzo de 24.000 ejemplos orientado a grounding, mayoritariamente con contexto recuperado.
+La arquitectura es la de SmolLM2-135M, un transformer decoder-only denso de 135 millones de parametros. El ajuste es completo (full fine-tune), no LoRA ni adaptadores: AdamW con learning rate 1e-4 y scheduler coseno, descendiendo a 5e-5 en los incrementos posteriores, batch de 16, perdida calculada solo sobre las respuestas, autocast en bf16 y gradient checkpointing. Todo el entrenamiento se ejecuto en una unica Apple M4 (MPS), compartida con otro trabajo, en aproximadamente 8 horas.
 
-La receta emplea AdamW con learning rate 1e-4 y decaimiento coseno (5e-5 en las fases de refuerzo), batch de 16, cálculo de pérdida solo sobre las respuestas, autocast en bf16 y gradient checkpointing. Todo el entrenamiento se ejecutó en una única Apple M4 (MPS), compartida con otro trabajo, en aproximadamente 8 horas. No se documenta uso de RLHF ni DPO. La innovación principal no es arquitectónica sino de flujo: el modelo aprende a condicionar sus respuestas a un contexto `<ctx>` recuperado mediante un índice BM25 sobre Wikipedia, y el paquete incluye la herramienta de recuperación.
+Los datos se componen de 40.000 ejemplos de tarea (35 % con contexto recuperado) muestreados de wiki-model-facts y FactfulDataset, seguidos de un incremento de 11.000 ejemplos para la tarea de correccion (FactfulDataset con contexto recuperado y replay) y un tercer incremento de 24.000 ejemplos para el modo grounded, mayoritariamente con contexto. El modelo usa etiquetas de prompt explicitas para cada tarea y, en modo grounded, recupera contexto con un indice BM25 construido sobre Wikipedia (snapshot de 2024) e imprime el articulo utilizado. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de hechos sobre un tema concreto mediante el prompt `<fact> Tema </fact>`.
-- Generación de hechos aleatorios sobre Wikipedia.
-- Respuesta a preguntas cortas de tipo factual con `<q> Pregunta? </q>`.
-- Corrección de afirmaciones falsas con `<fix> Afirmación. </fix>`.
-- Modo grounded (`--grounded`): recupera contexto de un índice BM25 sobre Wikipedia e imprime el artículo utilizado como fuente.
-- Condicionamiento por contexto explícito mediante `<ctx> texto del artículo </ctx>` antepuesto al prompt.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada al inglés.
+- Generacion de un dato factual sobre un tema concreto mediante la etiqueta fact.
+- Generacion de un dato factual aleatorio.
+- Respuesta corta a preguntas mediante la etiqueta q.
+- Correccion de afirmaciones falsas mediante la etiqueta fix, con modo de no verificacion.
+- Modo grounded: respuesta anclada a un articulo recuperado de un indice BM25, con impresion de la fuente utilizada.
+- Uso de contexto explicito mediante un bloque ctx antepuesto al prompt.
+- Respuesta en ingles unicamente.
+- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Respuesta factual con trazabilidad: en modo grounded, el modelo responde preguntas cortas citando el artículo de Wikipedia usado, lo que permite auditar la fuente. Adecuado para asistentes internos donde la verificabilidad importa más que la fluidez.
-- Generación de fichas y resúmenes de un solo hecho: dado un tema, produce una frase factual extraída de su artículo, útil para poblar bases de datos de datos curiosos o tarjetas informativas.
-- Verificación de afirmaciones en pipelines de contenido: la tarea `<fix>` permite marcar afirmaciones como incorrectas o no verificables, con la advertencia de que es la tarea más débil del modelo y debe compararse con la línea base de "copiar la afirmación".
-- Componente de un sistema RAG ligero: el modelo y su índice BM25 (~600 MB) caben en entornos con recursos mínimos, por lo que sirve como capa de respuesta en despliegues de bajo coste donde un modelo grande sería inviable.
-- Educación y demostraciones: su tamaño reducido y su receta reproducible en una sola máquina lo hacen útil para enseñar ajuste fino y evaluación de factualidad con métricas de soporte (token F1 ≥ 0,5).
-- Filtrado y enriquecimiento de datasets: puede generar hechos candidatos a partir de títulos de artículos para construir conjuntos de entrenamiento o de evaluación de otros modelos.
-- Prototipado rápido de asistentes de trivia: responde preguntas cortas en inglés con contexto recuperado, suficiente para demos y pruebas de concepto.
+- Verificacion factual ligera en pipelines de contenido: dado un parrafo, el modelo puede ejecutar la tarea fix para marcar afirmaciones potencialmente falsas y, en modo grounded, contrastarlas contra el articulo de Wikipedia recuperado. Es adecuado porque el coste por inferencia es minimo y la trazabilidad de la fuente esta integrada.
+- Respuesta a preguntas de infobox en entornos con recursos limitados: con el modo grounded alcanza 94,7 de exactitud en preguntas de infobox, por lo que sirve para asistentes de consulta sobre entidades concretas (personas, lugares, obras) desplegados en CPU o en un Mac.
+- Generacion de fichas y resumenes de entidades: la tarea fact produce una frase factual sobre un tema, util para enriquecer catalogos, bases de datos o glosarios internos con datos extraidos de Wikipedia.
+- Deteccion de afirmaciones no verificables: la tarea fix incluye una salida de no verificacion, aunque el propio autor advierte de que se produce raramente; puede usarse como primera capa de triaje en revision de textos.
+- Educacion y divulgacion: un modelo de 135M ejecutable en local permite demostrar el flujo recuperacion-generacion con fuentes citadas en talleres y cursos, sin depender de APIs externas.
+- Prototipado de sistemas RAG: el modo grounded con indice BM25 sirve como referencia minima para comparar arquitecturas de recuperacion antes de escalar a modelos mayores.
+- Despliegue en dispositivos: las variantes MLX 4-bit y 8-bit y OpenVINO permiten ejecutar el modelo en portatiles Apple y en hardware Intel sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre artículos y afirmaciones reservados (split de test por título de artículo). "Grounded" recupera contexto en tiempo de ejecución con el índice BM25. "Fact supported" indica que la frase generada coincide con una frase del artículo del tema con token F1 ≥ 0,5.
+Resultados publicados por el autor. La columna grounded indica recuperacion BM25 en tiempo de ejecucion; fact supported exige coincidencia con una frase del articulo del tema con F1 de tokens mayor o igual a 0,5.
 
-| Modelo | Modo | Q&A infobox EM | 'What is X' F1 | Fix (FEVEROUS) EM | Fix can't-verify acc | Fix (year swap) EM | Fact supported (temas nuevos) | Fact supported (temas conocidos) |
+| Modelo | Modo | Q&A infobox EM | What is X F1 | Fix (FEVEROUS) EM | Fix can't-verify acc | Fix (year swap) EM | Fact supported (temas nuevos) | Fact supported (temas conocidos) |
 |---|---|---|---|---|---|---|---|---|
 | wiki-model | solo modelo | 14,7 | 30,0 | 37,0 | 88,5 | 65,0 | 12,0 | 10,0 |
 | wiki-model | grounded | 94,7 | 65,3 | 37,0 | 88,0 | 83,0 | 98,0 | 98,0 |
@@ -60,45 +60,50 @@ Resultados publicados por el autor sobre artículos y afirmaciones reservados (s
 | wiki-model-tiny | grounded | 90,7 | 58,0 | 33,5 | 89,0 | 55,0 | 92,0 | 94,0 |
 | SmolLM2-135M few-shot | solo modelo | 10,0 | 18,9 | 11,0 | 11,0 | 66,0 | 16,0 | 16,0 |
 | SmolLM2-135M few-shot | grounded | 26,7 | 25,2 | 6,5 | 36,5 | 47,0 | 65,0 | 71,0 |
-| copiar la afirmación | solo modelo | — | — | 47,5 | 89,0 | 71,0 | — | — |
+| copiar la afirmacion | solo modelo | — | — | 47,5 | 89,0 | 71,0 | — | — |
 
-El propio autor advierte que, respondiendo de memoria, los hechos del modelo base están soportados ligeramente más a menudo que los del ajuste fino: el entrenamiento enseñó el formato de la tarea y el uso de contexto recuperado, no conocimiento nuevo.
+El propio autor senala que, respondiendo de memoria, el modelo base acierta algo mas que el ajustado: el ajuste fino ensena el formato y el uso del contexto, no conocimiento nuevo. En la tarea fix, copiar la afirmacion supera al modelo en EM (47,5 frente a 37,0), lo que situa la correccion de afirmaciones como la tarea mas debil.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 134,5M de parámetros; en fp16 ocupa aproximadamente 0,27 GB de pesos, y en bf16 lo mismo. Con overhead de activaciones y caché KV, cabe holgadamente en menos de 1 GB de VRAM en la mayoría de configuraciones.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor entrenó en una Apple M4 vía MPS. Para producción, una RTX 4090 o incluso GPUs de gama baja son más que suficientes.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM libre; también puede ejecutarse en CPU.
-- Opciones de despliegue: transformers (documentado por el autor), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; el paquete incluye un CLI propio (`wiki-model`). No se documenta soporte explícito de vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponible. El modo grounded requiere descargar el índice de hechos (~600 MB) en la primera llamada y ejecutar búsqueda BM25, lo que añade latencia dependiente del índice.
-- Almacenamiento: el repositorio ocupa 0,3 GB; el índice grounded añade ~600 MB.
+- VRAM estimada para inferencia: el modelo en bf16 ocupa aproximadamente 0,27 GB de pesos; en 8 bits unos 0,14 GB y en 4 bits unos 0,07 GB, mas el coste de activaciones y del tokenizador.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; A100, H100 y RTX 4090 estan sobradamente dimensionadas para este modelo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU.
+- Opciones de despliegue: transformers, llama.cpp (via wiki-model-GGUF), MLX (variantes 4-bit y 8-bit), OpenVINO y text-generation-inference (el modelo esta etiquetado como compatible con endpoints).
+- Latencia y throughput: no disponibles. El modo grounded anade la descarga inicial del indice de aproximadamente 600 MB y el coste de la busqueda BM25 por consulta.
+- Entrenamiento: reproducible en una sola Apple M4 (MPS) en unas 8 horas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|---|
-| wiki-model | 134,5M | no disponible | inglés | Apache-2.0 | Ajuste fino para hechos de Wikipedia con modo grounded | Hugging Face |
-| wiki-model-tiny | 12,5M (desde cero) | no disponible | inglés | no disponible en la información | Mismo enfoque, hermano desde cero | Hugging Face |
-| SmolLM2-135M (base) | 135M | no disponible | multilingüe según el modelo base | Apache-2.0 | Modelo generalista de generación de texto | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| wiki-model | 134,5 M | no disponible | Datos factuales de Wikipedia con modo grounded | Apache-2.0 | Hugging Face, GGUF, MLX, OpenVINO |
+| wiki-model-tiny | 12,5 M (desde cero) | no disponible | Misma tarea, hermano pequeno | Apache-2.0 | Hugging Face |
+| SmolLM2-135M | 135 M | no disponible | Modelo base de proposito general | Apache-2.0 | Hugging Face |
 
-La comparación directa con el modelo base está documentada en los benchmarks: en modo grounded, wiki-model supera ampliamente al SmolLM2-135M con few-shot en Q&A (94,7 frente a 26,7 EM) y en soporte factual (98 frente a 65-71). No se dispone de comparaciones con otros modelos especializados en factualidad.
+Frente a SmolLM2-135M, wiki-model mejora de forma clara en las tareas para las que fue ajustado (por ejemplo, 94,7 frente a 26,7 en Q&A infobox con grounded), pero no anade conocimiento y empeora ligeramente la precision factual de memoria. Frente a wiki-model-tiny, el modelo de 135M rinde mejor en casi todas las metricas, especialmente en fact supported con grounded (98,0 frente a 92,0 en temas nuevos). No se dispone de comparacion con modelos de mayor tamano en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las respuestas de memoria suelen ser incorrectas para temas poco conocidos; el propio autor recomienda usar `--grounded` para cualquier caso que importe.
-- Las respuestas grounded dependen de la calidad de la recuperación: si el índice BM25 no devuelve el artículo correcto, la respuesta será incorrecta aunque suene plausible.
-- Solo inglés; la instantánea de Wikipedia es de 2024, por lo que no cubre hechos posteriores.
-- La corrección de afirmaciones falsas es la tarea más débil: en el conjunto "year swap" obtiene 65,0 EM frente a 71,0 de la línea base de copiar la afirmación, y rara vez produce "no se puede verificar".
-- Riesgo de alucinación en modo memoria, especialmente en temas con poca cobertura en el índice.
-- Sesgos: no documentados por el autor; al derivar de Wikipedia, hereda los sesgos de cobertura y redacción de esa fuente.
-- Licencia: pesos y código Apache-2.0. El texto de entrenamiento proviene de Wikipedia (CC BY-SA) y FactfulDataset no tiene licencia declarada en su tarjeta y no se redistribuye, lo que conviene verificar antes de un uso comercial que implique redistribuir datos derivados.
-- No se documenta longitud de contexto ni cuantizaciones oficiales; validar ambos extremos antes de desplegar en producción.
+- Las respuestas de memoria son frecuentemente erroneas en temas poco conocidos; el autor recomienda el modo grounded para cualquier uso que importe.
+- La calidad del modo grounded depende por completo de la recuperacion: si el indice BM25 no devuelve el articulo correcto, la respuesta sera incorrecta aunque suene plausible.
+- Solo ingles, con un snapshot de Wikipedia de 2024; no cubre hechos posteriores ni otros idiomas.
+- La correccion de afirmaciones es la tarea mas debil: copiar la afirmacion supera al modelo en EM (47,5 frente a 37,0), y la salida de no verificacion se produce raramente.
+- El ajuste fino no incorpora conocimiento nuevo; no debe tratarse como una enciclopedia.
+- Riesgo de alucinacion en todas las tareas cuando no se usa contexto recuperado.
+- Licencia Apache-2.0 para pesos y codigo, pero el texto de entrenamiento proviene de Wikipedia (CC BY-SA) y FactfulDataset no tiene licencia declarada en su ficha y no se redistribuye; conviene revisar la procedencia antes de un uso comercial.
+- El indice grounded requiere una descarga inicial de aproximadamente 600 MB, lo que anade complejidad operativa frente a una inferencia pura.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/wiki-model
-- Modelo hermano: https://huggingface.co/Lucasgitguy-co/wiki-model-tiny
-- Dataset e índice: https://huggingface.co/datasets/Lucasgitguy-co/wiki-model-facts
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
-- Dataset Wikipedia estructurada: https://huggingface.co/datasets/wikimedia/structured-wikipedia
+- Variante GGUF: https://huggingface.co/Lucasgitguy-co/wiki-model-GGUF
+- Variante MLX 4-bit: https://huggingface.co/Lucasgitguy-co/wiki-model-MLX-4bit
+- Variante MLX 8-bit: https://huggingface.co/Lucasgitguy-co/wiki-model-MLX-8bit
+- Variante OpenVINO: https://huggingface.co/Lucasgitguy-co/wiki-model-OpenVINO
+- Modelo hermano desde cero: https://huggingface.co/Lucasgitguy-co/wiki-model-tiny
+- Dataset de datos e indice: https://huggingface.co/datasets/Lucasgitguy-co/wiki-model-facts
 - Dataset FactfulDataset: https://huggingface.co/datasets/Bulutthecat/FactfulDataset
+- Dataset Wikipedia estructurada: https://huggingface.co/datasets/wikimedia/structured-wikipedia
+- Modelo base SmolLM2-135M: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
+- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate

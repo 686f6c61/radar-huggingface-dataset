@@ -2,120 +2,101 @@
 
 ## Resumen
 
-Silqing 2.0 es una release de inferencia en CUDA `sm_86` e Intel AVX-512 para el modelo `thinkingmachines/Inkling-2-Mini`, desarrollada por Moissanite Labs / Foundation-0 (usuario `ahrazzle`). No se trata de un modelo entrenado desde cero, sino de una reimplementación bare-metal orientada al rendimiento y a la precisión numérica que reutiliza el archivo de pesos cuantizados `.slqi` de 11.239 GiB de su predecesor `ahrazzle/Silqing`, junto con el `config.json` exacto del modelo upstream. El modelo base es un transformer con mezcla de expertos (MoE) de 26.390B parámetros totales (26.07B de texto) con 5.35B activos con `K=3`, 24 capas físicas y un núcleo recurrente de 12 capas en el rango L6..17.
+Silqing 2.0 (publicado también como SilInkling 2.0) es una release de inferencia cuantizada del modelo `thinkingmachines/Inkling-2-Mini`, desarrollada por Moissanite Labs / Foundation-0 bajo el identificador `ahrazzle`. No se trata de un modelo entrenado desde cero, sino de una pila de cuantización e inferencia bare-metal para CUDA `sm_86` e Intel AVX-512 que reutiliza los pesos del modelo base en un archivo `.slqi` de 12,07 GB. El modelo base es un MoE de 26,39B parámetros totales (26,07B de texto, 5,35B activos con K=3), 24 capas físicas con un núcleo recurrente de 12 capas (L6..17) y 128 expertos enrutados por capa con top-8.
 
-La aportación técnica principal de la versión 2.0 es un anillo de caché KV cuantizado con rotación ortogonal exacta `H_8 x Had.16.3` sobre vectores de `head_dim = 128`, con centroides Lloyd-Max simétricos calibrados exclusivamente sobre `wikitext-2-raw-v1/validation`. Esto permite comprimir la caché KV de 32.768 tokens en 226,62 MiB (perfil `3bK/3bV`) o 189,62 MiB (perfil `3bK/2bV`), con una tasa de retención del 100% (40/40) en pruebas Passkey Needle.
+La aportación principal de esta release es una KV cache cuantizada con rotación Hadamard (`H_8 x Had.16.3`) sobre `head_dim = 128`, con perfiles `3bK/3bV` (3,0625 bpw) y `3bK/2bV` (2,5625 bpw), que comprimen la caché de 32K tokens a 226,62 MiB y 189,62 MiB respectivamente frente a 1.184 MiB en BF16. Además corrige el error de paridad en split-KV (de 1,055e-3 a 3,529e-05, factor 29,9x) mediante una descomposición de mantisa en tres términos para la proyección `W_o` del núcleo recurrente y merging en FP64 del online-softmax.
 
-El interés de esta ficha reside en que documenta una técnica de cuantización de KV cache y una implementación de inferencia de bajo nivel (kernels CUDA con cero spill de registros, rutas AVX2/AVX-512 para expertos en CPU) que puede servir de referencia a quien necesite desplegar modelos MoE grandes en hardware consumer. La licencia es Apache 2.0, heredada del modelo base.
+Es relevante para quienes necesitan desplegar un MoE de ~26B en hardware de consumo (RTX 3080 Laptop de 8 GiB) con contexto de 32K, manteniendo verificación de paridad numérica frente a FP32 y sin asignación dinámica de VRAM durante la decodificación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con núcleo recurrente (24 capas físicas, loop core de 12 capas en L6..17) |
-| Parámetros totales | 26.390B (26.07B de texto) |
-| Parámetros activos | 5.35B con `K=3` |
-| Longitud de contexto | 32.768 tokens (`K=3`); el perfil `3bK/2bV` permite 128K en 681,62 MiB de caché KV |
-| Tipos de cuantización | Pesos en archivo `.slqi` (11.239 GiB); KV cache en `3bK/3bV` (3,0625 bpw) y `3bK/2bV` (2,5625 bpw) |
+| Arquitectura | Transformer MoE con núcleo recurrente (12 capas L6..17), 24 capas físicas, 128 expertos enrutados por capa top-8 |
+| Parametros totales | 26,39B (26,07B de texto) |
+| Parametros activos | 5,35B con K=3 |
+| Longitud de contexto | 32.768 tokens verificados (K=3); KV de 128K cabe en 681,62 MiB con perfil `3bK/2bV` |
+| Tipos de cuantizacion | KV: `3bK/3bV` (3,0625 bpw) y `3bK/2bV` (2,5625 bpw) con centroides Lloyd-Max simétricos; pesos en archivo `.slqi` |
 | Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 (heredada de `thinkingmachines/Inkling-2-Mini`) |
-| Formato de pesos | `.slqi` (archivo propietario de SiliQuant); no se indica disponibilidad de safetensors ni GGUF |
-| Expertos por capa | 128 enrutados, top-8 |
-| `head_dim` | 128 |
-| `use_value_norm_no_gamma` | `true` |
-| Tensores `k_bias` de texto | 0 |
-| Librería | `custom-cuda` |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | `.slqi` (archivo propietario de 12.067.738.528 B); no disponible en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Inkling-2-Mini` es un transformer con mezcla de expertos que combina 24 capas físicas con un núcleo recurrente de 12 capas (L6..17) que se ejecuta en bucle, lo que reduce el número de parámetros únicos manteniendo profundidad efectiva. Cada capa enruta tokens a 128 expertos con top-8 y `K=3` expertos activos en la configuración de referencia, resultando en 5.35B parámetros activos sobre 26.39B totales. La proyección `W_o` del núcleo recurrente se mantiene en BF16 sin cuantizar (168 tensores).
+El modelo base Inkling-2-Mini es un MoE con 24 capas físicas, de las cuales las capas L6 a L17 forman un núcleo recurrente de 12 capas que se ejecuta en bucle. Cada capa contiene 128 expertos enrutados con activación top-8, `head_dim = 128` y `use_value_norm_no_gamma = true`, sin tensores `k_bias` de texto. Silqing 2.0 no entrena pesos nuevos: aplica una pila de cuantización e inferencia sobre el checkpoint original.
 
-Silqing 2.0 no entrena el modelo: reempaqueta los pesos en el archivo `.slqi` (bit-idéntico al de Silqing 1.0, 12.067.738.528 bytes, repack de 0,0 s) y sustituye la ruta de inferencia. Las innovaciones técnicas documentadas incluyen: (1) una transformación ortogonal de entrada plana `R = 1/√128 (H_8 ⊗ I_16) diag(s) (I_8 ⊗ Had.16.3) diag(d)` aplicada a cada vector clave y valor, verificada como ortogonal exacta (`R^T R = I_128`, `crest² = 1`); (2) centroides Lloyd-Max simétricos calibrados solo sobre validación de wikitext-2; (3) una división de mantisa BF16 en tres términos (`a_hi + a_mid + a_lo`) para la proyección `W_o`, que recupera precisión FP32 de 24 bits sin cargas extra de pesos; (4) fusión de particiones split-KV con online-softmax en FP64; (5) kernels CUDA `sm_86` con cero spill de registros (40 kernels principales y 141 de benchmark/compartidos, todos ≤48 registros, 0 B de spill, 0 instrucciones LDL/STL); y (6) rutas AVX2/AVX-512 para el pool de expertos fríos en CPU, con transposición 16x16 y protección de saturación `VPMADDUBSW` fail-closed para `u ≤ 128`.
+Las innovaciones técnicas de esta release son de sistemas y matemáticas numéricas. La KV cache cuantizada aplica la transformación ortogonal `R = 1/sqrt(128) (H_8 ⊗ I_16) diag(s) (I_8 ⊗ Had.16.3) diag(d)` a cada vector clave y valor, con centroides Lloyd-Max calibrados exclusivamente sobre `wikitext-2-raw-v1/validation` sin acceso al conjunto de evaluación. Para corregir el error de split-KV, la proyección `W_o` del núcleo recurrente se descompone en tres términos BF16 (`a_hi + a_mid + a_lo`) que reconstruyen precisión FP32 de 24 bits sin cargas adicionales de pesos, combinado con merging en FP64 de las particiones del online-softmax y enmascaramiento exacto del relative-bias de ventana deslizante para distancias mayores o iguales a 1024. El pool de expertos fríos en CPU usa transposición AVX2 16x16 y protección de saturación `VPMADDUBSW` con fallo cerrado para `u <= 128`. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés con un modelo MoE de 26.39B parámetros y 5.35B activos.
-- Razonamiento multi-paso y matemáticas: se reportan evaluaciones en GSM8K y Countdown, aunque con deltas de calidad medidos frente a la referencia FP32.
-- Recuperación de contexto largo: 100% (40/40) en Passkey Needle a longitudes de 1.024 y 2.048 tokens con cinco profundidades, sobre ambos perfiles de KV cuantizado.
-- Inferencia con caché KV cuantizada de forma agresiva (hasta 2,5625 bpw) manteniendo paridad numérica cercana a FP32.
-- Ejecución híbrida GPU/CPU: expertos calientes en GPU `sm_86` y expertos fríos en CPU con rutas AVX2/AVX-512.
-- Verificación de integridad de cómputo mediante Freivalds sobre `GF(2^61 - 1)` (64/64 exactos) y trampas de seguridad SECDED/IRIS.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo thinking: no disponible en la información proporcionada.
+- Generación de texto en inglés con contexto largo verificado de hasta 32.768 tokens.
+- Razonamiento multi-paso mediante el núcleo recurrente de 12 capas.
+- Recuperación de información en contexto largo: 100% (40/40) en Passkey Needle a longitudes de 1024 y 2048 con 5 profundidades.
+- Verificación numérica de paridad frente a FP32 en inferencia (B=1, B=2, B=16).
+- Soporte de decodificación por lotes (B=16 medido a 134,07 tok/s).
+- No se documenta soporte de tool calling, function calling, visión, audio ni capacidades de agente en la información disponible.
+- Capacidades multilingües limitadas al inglés según el campo `language`.
 
 ## Casos de uso
 
-- Despliegue de contexto largo en GPU consumer: el perfil `3bK/3bV` permite ejecutar 32.768 tokens de contexto dentro de 6,122 GiB de VRAM estática en una RTX 3080 Laptop de 8 GiB, lo que habilita asistentes de documento largo en portátiles con GPU de gama media.
-- Servicio de inferencia con caché KV comprimida: con 189,62 MiB para 32K tokens en el perfil `3bK/2bV`, se pueden mantener muchas sesiones concurrentes en memoria, útil para servidores de chat multi-usuario con presupuesto de VRAM ajustado.
-- Recuperación aumentada (RAG) sobre corpus extensos: la retención del 100% en Passkey Needle a 1.024 y 2.048 tokens con cinco profundidades respalda casos de recuperación de pasajes largos dentro de la ventana de contexto.
-- Inferencia híbrida CPU/GPU en equipos sin GPU de datacenter: la ruta AVX2/AVX-512 para expertos fríos permite ejecutar el MoE en un portátil con Core i9-11900H y RTX 3080, sin necesidad de A100 ni H100.
-- Evaluación de técnicas de cuantización de KV: el repositorio documenta paridad numérica frente a FP32 (1,371e-05 en B=1, 3,529e-05 en B=2) y sirve como banco de pruebas reproducible para investigadores que estudien rotaciones Hadamard y centroides Lloyd-Max.
-- Integración en pipelines de inferencia de baja latencia: los kernels `sm_86` con cero spill y la fusión split-KV en FP64 reducen el error de paridad 29,9x en B=2, lo que es relevante en decodificación especulativa y generación por lotes donde la estabilidad numérica afecta a la calidad.
-- Prototipado de modelos MoE en hardware de consumo: con 134,07 tok/s en B=16 K=3, el modelo es viable para pruebas de concepto y desarrollo local antes de migrar a infraestructura mayor.
+- Despliegue de un MoE de ~26B en GPU de consumo: con 6,122 GiB de VRAM estática para el arena de 32K tokens, el modelo cabe en una RTX 3080 Laptop de 8 GiB, lo que permite ejecutar un modelo de esta escala en hardware no profesional.
+- Procesamiento de documentos largos en inglés: la ventana de 32K tokens verificada y la KV cuantizada de 226,62 MiB permiten analizar contratos, informes o artículos completos sin truncamiento, con recuperación fiable de pasajes (Passkey 40/40).
+- Servicio de generación de texto por lotes: con B=16 a 134,07 tok/s en `sm_86`, es adecuado para pipelines de resumen o clasificación donde el throughput agregado importa más que la latencia individual.
+- Investigación en cuantización de KV cache: los perfiles `3bK/3bV` y `3bK/2bV` con verificación de paridad FP32 sirven como banco de pruebas reproducible para estudiar el impacto de la cuantización en la calidad.
+- Inferencia con restricciones estrictas de memoria: la ausencia de asignación dinámica durante 1.000 pasos de decodificación (`0 B` dynamic alloc) lo hace apto para entornos donde la fragmentación de memoria es crítica.
+- Validación numérica de kernels CUDA: los mecanismos SECDED, IRIS y la verificación Freivalds `GF(2^61 - 1)` (64/64 exactos) permiten usar el modelo como referencia para comprobar la corrección de implementaciones propias.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de mediciones en vivo sobre una NVIDIA GeForce RTX 3080 Laptop GPU (8 GiB, sm_86) e Intel Core i9-11900H, con `t_max_per_b = 64`.
-
-| Métrica | Resultado | Referencia |
+| Benchmark | Resultado | Referencia |
 |---|---|---|
+| Passkey Needle (L=1024/2048, 5 profundidades) | 100% (40/40) en ambos perfiles KV | — |
 | Paridad FP32, B=1 | 1,371e-05 | — |
-| Paridad FP32, B=2 (pos=0..259) | 3,529e-05 | 1,055e-03 antes de la cura (29,9x mejor) |
-| Paridad FP32, B=1 (pos=0..1030, dist≥1024) | 8,392e-05 | — |
+| Paridad FP32, B=2 (pos=0..259) | 3,529e-05 | 1,055e-3 previo (29,9x mejor) |
+| Paridad FP32, B=1 (pos=0..1030, dist>=1024) | 8,392e-05 | — |
 | Paridad FP32, B=16 | 2,131e-04 (16/16 top-1) | — |
-| Passkey Needle (L=1024/2048, 5 profundidades) | 100,00% (40/40) | — |
-| WT2 (diferencia en nats) | +0,0124 | — |
-| Countdown (diferencia en nats) | +0,0009 | — |
-| GSM8K con KV cuantizada `3bK/3bV` | +0,0258 nats vs FP32 KV | 0,0058 por encima del objetivo de +0,02 |
-| Throughput B=1 K=3 | 36,47 tok/s (cold_stall 0,3439) | 39,34 tok/s con KV FP32 |
-| Throughput B=16 K=3 | 134,07 tok/s | 120,74 tok/s con KV FP32 (+11,0%) |
-| Ajuste estático T=32.768 | 6,122 GiB, 0 B de asignación dinámica | pos=32767 ejecutado, pos=32768 rechazado |
-| Caché KV 32K `3bK/3bV` | 226,62 MiB (5,2245x vs BF16) | 1.184,00 MiB BF16 |
-| Caché KV 32K `3bK/2bV` | 189,62 MiB (6,2439x vs BF16) | — |
-| Verificación Freivalds | 64/64 exactos | — |
-| Trampas de seguridad | 0/0 limpio, 3/3 SEC, 3/3 DED, 1/1 IRIS, 3/3 runtime | — |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval) en la información disponible.
+| WT2 (delta nats) | +0,0124 | objetivo superado |
+| Countdown (delta nats) | +0,0009 | objetivo superado |
+| GSM8K (delta nats, `3bK/3bV` vs FP32 KV) | +0,0258 | 0,0058 por encima del objetivo de +0,02 |
+| Throughput B=1 K=3 | 36,47 tok/s (KV cuantizada) | 39,34 tok/s (KV FP32) |
+| Throughput B=16 K=3 | 134,07 tok/s (+11,0%) | 120,74 tok/s (KV FP32); objetivo 155 tok/s no alcanzado |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6,122 GiB estáticos para el modelo completo con T=32.768 y caché KV cuantizada; el archivo de pesos ocupa 11,239 GiB en disco y se carga en el dispositivo según la ruta de ejecución.
-- GPU recomendadas: NVIDIA con arquitectura `sm_86` (RTX 30xx) o superior; la verificación se realizó en una RTX 3080 Laptop de 8 GiB. No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: sí, en RTX 3080 Laptop (8 GiB) con el perfil `3bK/3bV` y T=32.768, según las mediciones del autor.
-- CPU: se requiere soporte AVX2 o AVX-512 para el pool de expertos fríos; probado en Intel Core i9-11900H.
-- Opciones de despliegue: la librería es `custom-cuda`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 36,47 tok/s en B=1 K=3 y 134,07 tok/s en B=16 K=3, medidos en el hardware indicado.
-- Requisito de compilación: kernels CUDA `sm_86` con cero spill de registros; no se indica soporte para otras arquitecturas.
+- VRAM estática para arena de 32K tokens: 6,122 GiB (sin asignación dinámica en decodificación).
+- GPU de referencia medida: NVIDIA GeForce RTX 3080 Laptop GPU (8 GiB, `sm_86`), con CPU Intel Core i9-11900H para el pool de expertos fríos.
+- Requiere arquitectura CUDA `sm_86` o superior y CPU con AVX-512 o AVX2.
+- Cabe en GPU de consumo de 8 GiB; no se documenta comportamiento en GPUs de mayor VRAM ni en A100/H100.
+- Despliegue mediante la librería `custom-cuda` del autor (repositorio GitHub `Moissanite-Labs/silqing`); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido: 36,47 tok/s con B=1 y 134,07 tok/s con B=16, ambos con K=3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Silqing 2.0 | 26,39B totales / 5,35B activos | 32.768 (128K con `3bK/2bV`) | Apache 2.0 | Hugging Face, 128 descargas |
-| Silqing 1.0 (`ahrazzle/Silqing`) | 26,39B totales / 5,35B activos | no disponible | Apache 2.0 | Hugging Face |
-| Inkling-2-Mini (`thinkingmachines/Inkling-2-Mini`) | 26,39B totales / 5,35B activos | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Silqing 2.0 | 26,39B totales / 5,35B activos | 32.768 verificado | Apache 2.0 | `.slqi` | KV cuantizada, paridad FP32 verificada |
+| Inkling-2-Mini (base) | 26,39B totales / 5,35B activos | no disponible | Apache 2.0 | no disponible | Checkpoint original sin cuantizar |
+| SilInkling-1.0 | 26,39B totales / 5,35B activos | no disponible | Apache 2.0 | `.slqi` | Release previa, sin KV cuantizada ni cura de split-KV |
 
-Silqing 2.0 se diferencia de su predecesor por el anillo KV cuantizado con rotación `H_8 x Had.16.3`, la cura de paridad split-KV (29,9x) y el endurecimiento AVX2/AVX-512. No se dispone de datos de benchmarks comparables con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks del modelo base ni de SilInkling-1.0 en la información proporcionada para comparar rendimiento de calidad.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se documenta soporte multilingüe.
-- La caché KV cuantizada introduce una degradación medible: GSM8K presenta +0,0258 nats frente a FP32 KV, 0,0058 por encima del objetivo declarado de +0,02, lo que el autor reconoce explícitamente.
-- El throughput en B=1 K=3 (36,47 tok/s) es inferior al de la ruta FP32 (39,34 tok/s) y el de B=16 (134,07 tok/s) queda por debajo del objetivo de 155 tok/s en portátil, según el propio autor.
-- El formato de pesos `.slqi` es propietario; no hay safetensors ni GGUF, lo que limita la portabilidad a otros runtimes.
-- Requiere hardware `sm_86` y AVX2/AVX-512; no se documenta funcionamiento en GPUs de otras arquitecturas ni en CPU sin estas extensiones.
-- La licencia Apache 2.0 se hereda del modelo base; deben revisarse las condiciones de `thinkingmachines/Inkling-2-Mini` para uso comercial.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de 26B con 5,35B activos, es esperable un comportamiento similar al de su base.
-- Sesgos conocidos: no documentados.
-- El repositorio tiene 128 descargas y 0 likes, con fecha de creación y actualización del 30 de noviembre de 2026; se trata de una release reciente y poco validada por la comunidad.
-- Las mediciones provienen de un único equipo (RTX 3080 Laptop + i9-11900H); no hay validación independiente.
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- El delta de calidad en GSM8K con KV cuantizada (`3bK/3bV`) es de +0,0258 nats, 0,0058 por encima del objetivo fijado por el autor, lo que indica una degradación medible en razonamiento matemático.
+- El throughput B=1 con KV cuantizada (36,47 tok/s) es inferior al de KV en FP32 (39,34 tok/s), con un `cold_stall` de 0,3439; la cuantización no siempre mejora la latencia.
+- El objetivo de 155 tok/s para B=16 en portátil no se alcanza (134,07 tok/s).
+- El formato `.slqi` y la librería `custom-cuda` son propietarios del autor; no hay conversión documentada a safetensors, GGUF ni integración con ecosistemas estándar.
+- Requiere hardware específico (`sm_86` y AVX-512/AVX2); no se garantiza funcionamiento en otras arquitecturas.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de sesgo.
+- La licencia Apache 2.0 se hereda del modelo base; conviene verificar los términos del repositorio original para uso comercial.
+- El modelo tiene 274 descargas y 0 likes en el momento de la consulta, con verificación limitada a un único entorno de hardware.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahrazzle/Silqing-2.0
+- Repositorio GitHub: https://github.com/Moissanite-Labs/silqing
+- Colección del autor: https://huggingface.co/collections/ahrazzle/best-in-class-custom-stack-6b09fd348ec8b911eb469008
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Licencia del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/LICENSE
-- Repositorio GitHub: https://github.com/Moissanite-Labs/silqing
-- Colección SiliQuant Flagships: https://huggingface.co/collections/ahrazzle/siliquant-flagships-6b09fd348ec8b911eb469008
-- Release previa: https://huggingface.co/ahrazzle/Silqing
+- Release previa: https://huggingface.co/ahrazzle/SilInkling-1.0

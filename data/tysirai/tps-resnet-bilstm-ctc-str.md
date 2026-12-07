@@ -2,90 +2,107 @@
 
 ## Resumen
 
-TPS-ResNet-BiLSTM-CTC-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR), es decir, la tarea de transcribir a texto la cadena de caracteres contenida en una imagen recortada de texto. Lo publica el usuario tysirai en Hugging Face bajo el formato de modelo alojado de la libreria TysirAI, y su implementacion es una conversion de los pesos originales del repositorio Deep Text Recognition Benchmark de Clova AI, descritos en el articulo de Baek et al. (ICCV 2019, arXiv:1904.01906).
+TPS-ResNet-BiLSTM-CTC-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face. No es un modelo de lenguaje: es un reconocedor óptico de caracteres que transforma una imagen recortada que contiene una palabra o línea de texto en la cadena de caracteres correspondiente. Su nombre describe con precisión su arquitectura: un módulo de transformación de perspectiva (TPS), un extractor de características ResNet, una capa recurrente BiLSTM y una cabeza de decodificación CTC.
 
-La arquitectura sigue el patron clasico de cuatro etapas del benchmark: transformacion espacial (TPS, thin plate spline), extractor de caracteristicas ResNet, modelado de secuencia BiLSTM y decodificacion CTC. El modelo tiene 48.958.910 parametros y un tamano de repositorio de 0,2 GB, lo que lo situa en el rango de modelos ligeros aptos para inferencia en CPU o GPU de consumo.
+El modelo resuelve el problema clásico de leer texto "in the wild": rótulos, señales, matrículas, carteles o capturas de pantalla donde el texto aparece con perspectiva, curvatura, iluminación irregular o ruido de fondo. Con 48.958.910 parámetros (aproximadamente 49 millones) y un repositorio de solo 0,2 GB, es un modelo compacto pensado para inferencia eficiente, no para entrenamiento a gran escala.
 
-Es relevante porque ofrece una implementacion de referencia de STR con licencia Apache-2.0 tanto en codigo como en pesos, algo poco habitual en esta familia de modelos, y porque su salida se ha verificado contra la implementacion original. No es un modelo generativo ni un LLM: su unica funcion es leer texto de imagenes recortadas.
+Es relevante ahora porque la familia TPS-ResNet-BiLSTM-CTC es una de las líneas base canónicas en reconocimiento de texto en escena, y esta variante publica resultados en un conjunto amplio de benchmarks estándar (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y los subconjuntos de dificultad de Union14M-L). Está publicada bajo licencia Apache-2.0, lo que facilita su uso comercial, y se distribuye en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TPS (thin plate spline) + ResNet + BiLSTM + CTC |
+| Arquitectura | TPS + ResNet + BiLSTM + CTC (reconocimiento de texto en escena) |
 | Parametros totales | 48.958.910 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible (el autor no declara idiomas; el dataset de entrenamiento es predominantemente ingles) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: desconocida |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje); longitud máxima de secuencia de salida no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | no disponible (entrenado sobre MJSynth y SynthText, predominantemente texto latino en inglés) |
+| Licencia | Apache-2.0 (código y pesos); licencia de los datos de entrenamiento: desconocida |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa el pipeline de cuatro modulos del Deep Text Recognition Benchmark. El modulo de transformacion aplica una red de prediccion de puntos de control y una transformacion espacial TPS para rectificar la imagen de entrada y compensar deformaciones geometricas del texto. A continuacion, un extractor ResNet convolucional produce un mapa de caracteristicas que se reduce a una secuencia de vectores por columna. Esa secuencia se procesa con una BiLSTM bidireccional que modela el contexto entre caracteres, y finalmente una capa de decodificacion CTC convierte la secuencia en etiquetas de texto sin necesidad de segmentacion explicita por caracter.
+La arquitectura sigue el diseño estándar de la literatura STR: un módulo de transformación de perspectiva (TPS, thin plate spline) que rectifica la imagen de entrada y normaliza distorsiones geométricas; un backbone convolucional ResNet que extrae un mapa de características; una capa BiLSTM que modela la secuencia de características en ambas direcciones; y una cabeza CTC que alinea la secuencia de salida con la etiqueta sin necesidad de segmentación carácter a carácter. Esta combinación es la descrita en el artículo referenciado en las etiquetas del modelo (arXiv:1904.01906), un trabajo de referencia sobre reconocimiento de texto en escena.
 
-El entrenamiento se realizo sobre MJSynth y SynthText, dos datasets sinteticos de texto en escena ampliamente usados en la literatura de STR. La model card no detalla el numero de tokens ni de imagenes, la composicion exacta del dataset ni si hubo etapas de ajuste fino o RL. La innovacion tecnica principal es el uso conjunto de TPS, ResNet, BiLSTM y CTC, que en el articulo original sirvio para aislar el efecto de cada modulo sobre el rendimiento final. Los pesos se han convertido al formato de TysirAI y la salida se ha comprobado contra la implementacion DTR con tolerancias atol=0 y rtol=0 en el conjunto de fidelidad.
+El entrenamiento declarado utiliza los datasets sintéticos MJSynth y SynthText, habituales en esta familia de modelos por su gran volumen y su capacidad de generalización a texto real. La model card no detalla el número exacto de tokens ni de imágenes de entrenamiento, la composición del dataset, ni si se aplicaron etapas de ajuste fino supervisado, RLHF o DPO (no aplicables en este tipo de modelo). Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena: transcribe a texto el contenido de una imagen recortada de una sola linea de texto.
-- Rectificacion geometrica: el modulo TPS corrige rotaciones, curvaturas y deformaciones leves del texto.
-- Modelado de contexto secuencial: la BiLSTM captura dependencias entre caracteres contiguos.
-- Decodificacion CTC: no requiere segmentacion previa por caracter ni un diccionario de longitud fija.
-- Entrada de imagen con normalizacion en el rango [-1, 1], tal como en el codigo de entrenamiento original.
-- Salida estructurada como etiquetas de texto (`text:labels`) para un lote de imagenes.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No es multilingue de forma declarada; no hay capacidad de vision general, audio ni modo de razonamiento.
+- Reconocimiento de texto en imágenes recortadas: convierte una imagen de una palabra o línea de texto en la cadena correspondiente.
+- Robustez geométrica: el módulo TPS permite manejar texto con perspectiva, rotación moderada y distorsiones.
+- Manejo de texto irregular: los resultados en SVTP, CUTE80 y TextZoom indican cierta capacidad sobre texto curvado y de baja resolución.
+- Reconocimiento sobre texto sintético y real: entrenado con MJSynth y SynthText, evaluado en benchmarks reales.
+- Salida de secuencia mediante CTC: no requiere segmentación previa de caracteres.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- Capacidades multilingües: no documentadas; el vocabulario y los datos apuntan a texto latino.
+- No dispone de modo de razonamiento (thinking), visión general, audio ni otras capacidades multimodales más allá del reconocimiento de texto.
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: recortar cada linea de texto de un escaneo y pasar la imagen por el modelo para obtener la transcripcion, aprovechando la rectificacion TPS para lineas ligeramente torcidas.
-- Lectura de matriculas y rotulos: en un pipeline de vision previo (deteccion de la region de interes) el modelo transcribe el texto recortado, con coste bajo por su tamano de 49 M de parametros.
-- Extraccion de texto en capturas de pantalla: procesar recortes de interfaz de usuario o de terminales para indexar contenido, dado que el modelo acepta imagenes de una sola linea.
-- Preprocesado para pipelines de OCR en produccion: usar el modelo como segunda etapa tras un detector de texto, sustituyendo o complementando motores OCR comerciales en entornos con requisitos de licencia permisiva.
-- Analisis de imagenes de calle para investigacion: reconocimiento de senalizacion y rotulos en datasets de scene text, con la ventaja de disponer de pesos Apache-2.0 reproducibles.
-- Verificacion y auditoria de OCR: comparar la salida del modelo con la de otro motor para detectar discrepancias en tareas de control de calidad documental.
-- Prototipado rapido en CPU: al tener menos de 50 M de parametros, permite montar una demo de reconocimiento de texto sin GPU dedicada.
+- Digitalización de documentos escaneados: recortar líneas o palabras de facturas, formularios o recibos y pasarlas por el modelo para extraer el texto; su tamaño compacto permite ejecutarlo en CPU o GPU modesta dentro de un pipeline OCR.
+- Lectura de rótulos y señalética: en aplicaciones de accesibilidad o navegación, el modelo puede transcribir carteles y señales capturados con cámara, apoyándose en el módulo TPS para corregir la perspectiva del disparo.
+- Reconocimiento de matrículas y texto en vehículos: útil como etapa de lectura tras un detector de regiones, aunque conviene validar el rendimiento en dominios específicos, ya que los benchmarks generales no cubren matrículas.
+- Extracción de texto en capturas de pantalla: para indexar o buscar contenido en imágenes de interfaz, el modelo transcribe el texto recortado de cada región detectada.
+- Procesamiento de texto en entornos industriales o logísticos: lectura de etiquetas, códigos y rótulos en almacenes, donde la robustez frente a distorsión geométrica es relevante.
+- Preprocesado para pipelines de NLP: como primer eslabón de un sistema que digitaliza texto impreso antes de pasarlo a un modelo de lenguaje o a un motor de búsqueda.
+- Investigación en STR: como línea base reproducible y ligera para comparar arquitecturas o técnicas de aumento de datos en reconocimiento de texto en escena.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara una prueba de fidelidad frente a la implementacion DTR con tolerancias atol=0 y rtol=0, sin cifras de exactitud sobre conjuntos como IIIT5K, SVT o ICDAR.
+Resultados declarados por el autor en la model card (no verificados, `verified: false`). Métricas: word accuracy y 1 - NED (normalized edit distance invertida, cuanto más alta mejor).
+
+| Dataset | Split | Word accuracy | 1 - NED |
+|---|---|---|---|
+| IIIT5K | test | 86,53 | 95,90 |
+| SVT | test | 86,09 | 95,44 |
+| IC03 | test | 90,72 | 95,03 |
+| IC13 | test | 86,48 | 94,19 |
+| IC15 | test | 70,00 | 86,65 |
+| SVTP | test | 76,74 | 90,73 |
+| CUTE80 | test | 71,18 | 87,28 |
+| SVHN | test | 58,60 | 60,43 |
+| COCO-Text-V2 | valid | 56,48 | 73,45 |
+| TextZoom | test | 82,38 | 91,57 |
+| Union14M-L (curve) | benchmark_curve | 10,51 | 43,02 |
+| Union14M-L (multi-oriented) | benchmark_multi_oriented | 0,88 | 9,68 |
+| Union14M-L (artistic) | benchmark_artistic | 30,33 | no disponible en el extracto |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa para un lote pequeno, dado el tamano de 49 M de parametros y un repositorio de 0,2 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; una RTX 3060 o superior es mas que suficiente. Para lotes grandes, A100 o H100 no aportan ventaja significativa porque el modelo es muy pequeno.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: la libreria TysirAI (`tysirai.load("hf://tysirai/TPS-ResNet-BiLSTM-CTC-STR@v1")`); tambien es posible cargar los pesos safetensors en PyTorch con la implementacion DTR original. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con ~49 millones de parámetros en FP32, los pesos ocupan aproximadamente 196 MB; en FP16, unos 98 MB. Sumando activaciones y buffers, la inferencia cabe holgadamente en menos de 1 GB de VRAM.
+- GPU recomendadas: cualquier GPU moderna sirve; para lotes grandes se recomiendan A100, H100 o RTX 4090; para producción de bajo coste, una T4, L4 o RTX 3060 es más que suficiente.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM; también es viable en CPU para volúmenes moderados.
+- Opciones de despliegue: al ser un modelo de visión con arquitectura personalizada (librería `tysirai`), no se documenta soporte en vLLM, llama.cpp, Ollama o TGI. El despliegue previsible es mediante PyTorch/TorchScript/ONNX con la implementación del autor; conviene exportar a ONNX o TensorRT para producción.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera latencia de milisegundos por imagen en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TPS-ResNet-BiLSTM-CTC-STR | 48,9 M | no aplica | STR | Apache-2.0 | Hugging Face (TysirAI) |
-| TPS-ResNet-BiLSTM-Attn (DTR) | no disponible | no aplica | STR | Apache-2.0 (codigo) | GitHub clovaai, pesos en Dropbox |
-| CRNN (Shi et al.) | no disponible | no aplica | STR | no disponible | Implementaciones varias |
-| PaddleOCR (modelos de reconocimiento) | no disponible | no aplica | OCR/STR | Apache-2.0 | PaddlePaddle |
+| Modelo | Tipo | Parámetros | Contexto/secuencia | Word accuracy (IIIT5K) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| TPS-ResNet-BiLSTM-CTC-STR (este) | STR clásico | ~49 M | no disponible | 86,53 | Apache-2.0 | Hugging Face |
+| TrOCR (Microsoft) | Transformer encoder-decoder | ~334 M (base) / ~558 M (large) | 512 tokens de salida | no disponible en esta ficha | MIT | Hugging Face |
+| PARSeq | Transformer STR | ~24 M | no disponible | no disponible en esta ficha | Apache-2.0 | Hugging Face / repos |
+| CRNN (línea base clásica) | CNN + RNN + CTC | ~8-10 M | no disponible | no disponible en esta ficha | variable | Repos académicos |
 
-La comparativa se limita a la familia STR porque no hay datos publicados de rendimiento para este modelo que permitan una comparacion cuantitativa con alternativas.
+No se dispone de resultados de benchmarks de los modelos alternativos en la información proporcionada, por lo que la comparación numérica se limita al modelo de esta ficha. Las alternativas citadas son las más habituales en la categoría de reconocimiento de texto en escena.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce texto en imagenes recortadas de una linea; no detecta regiones de texto dentro de una imagen completa.
-- El entrenamiento con MJSynth y SynthText, mayoritariamente en ingles, limita la precision en otros alfabetos y en caracteres acentuados o no latinos.
-- No hay datos publicados de exactitud, por lo que no se puede garantizar un umbral de calidad en produccion sin una evaluacion propia.
-- Riesgo de confusion en caracteres visualmente similares (O/0, l/1, I) y en textos con ruido, baja resolucion o fuentes no vistas.
-- La normalizacion de entrada debe ser [-1, 1]; usar [0, 1] degrada la salida, segun advierte la propia model card.
-- La licencia de los datos de entrenamiento es desconocida, lo que puede afectar a auditorias de cumplimiento en uso comercial aunque los pesos sean Apache-2.0.
-- El modelo no es generativo: no admite prompts, tool calling ni razonamiento; cualquier uso fuera de STR dara resultados sin sentido.
-- La libreria TysirAI es poco comun y puede tener soporte limitado a largo plazo; conviene conservar una via de carga alternativa en PyTorch.
+- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false`); deben tomarse con cautela.
+- Rendimiento bajo en texto muy difícil: 0,88 % de word accuracy en multi-oriented y 10,51 % en curve de Union14M-L indican que el modelo no está pensado para texto muy rotado o curvado.
+- SVHN (58,60 %) y COCO-Text-V2 (56,48 %) muestran degradación en texto de escenas naturales y dígitos, lejos de los resultados en datasets de texto recortado controlado.
+- Riesgo de alucinación: como todo modelo CTC, puede producir cadenas plausibles pero incorrectas en imágenes ambiguas o de baja calidad; conviene aplicar umbrales de confianza.
+- Idiomas: no documentados; probablemente limitado a caracteres latinos, sin soporte para alfabetos no latinos.
+- Sesgos: no documentados, pero los datos sintéticos (MJSynth, SynthText) pueden no representar bien tipografías, idiomas o condiciones de captura del mundo real.
+- Licencia: Apache-2.0 permite uso comercial del código y los pesos, pero la licencia de los datos de entrenamiento es desconocida (`training_data: unknown`), lo que puede ser un riesgo legal en producción.
+- El modelo no es un modelo de lenguaje: no debe usarse para generación de texto, razonamiento ni tareas conversacionales.
+- Sin soporte documentado en runtimes estándar (vLLM, Ollama); requiere la implementación de la librería `tysirai` o una exportación propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/TPS-ResNet-BiLSTM-CTC-STR
-- Paper: https://arxiv.org/abs/1904.01906
-- Codigo original: https://github.com/clovaai/deep-text-recognition-benchmark
-- Pesos originales: https://www.dropbox.com/sh/j3xmli4di1zuv3s/AAArdcPgz7UFxIHUuKNOeKv_a?dl=0
+- Hugging Face: https://huggingface.co/tysirai/TPS-ResNet-BiLSTM-CTC-STR
+- Paper de referencia (arXiv:1904.01906): https://arxiv.org/abs/1904.01906
+- Leaderboard de resultados STR del autor: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Dataset MJSynth: no disponible enlace directo en la información proporcionada
+- Dataset SynthText: no disponible enlace directo en la información proporcionada

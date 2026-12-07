@@ -2,100 +2,101 @@
 
 ## Resumen
 
-El modelo `in100_bvit_e-dim-462_head-6_epoch-100_batch-128_lr-5e-4_exp-k` es un clasificador de imágenes basado en la arquitectura bViT (una variante de Vision Transformer), desarrollado por el usuario ais0430 en el contexto de un proyecto de reproducción experimental de bViT. Está entrenado sobre el subconjunto ImageNet-100 (100 clases de ImageNet) y alcanza una precisión de evaluación de 0,4820 (48,20%) en su mejor epoch, según la model card del autor.
+El modelo `ais0430/in100_bvit_e-dim-462_head-6_epoch-100_batch-128_lr-5e-4_exp-k` es un clasificador de imagenes basado en la arquitectura bViT, entrenado por el usuario ais0430 dentro de un proyecto de reproduccion experimental denominado bViT_circuit. El identificador del modelo codifica los hiperparametros del entrenamiento: dimension de embedding de 462, 6 cabezas de atencion, 100 epocas, tamano de batch de 128 y tasa de aprendizaje de 5e-4. Se publica en Hugging Face bajo la libreria transformers y la pipeline image-classification, con un total de 3.059.926 parametros segun los pesos en safetensors.
 
-Se trata de un modelo muy pequeño, con 3.059.926 parámetros totales (aproximadamente 3,06 millones), lo que lo sitúa en la categoría de modelos ligeros para clasificación de imágenes. El nombre del repositorio codifica los hiperparámetros del experimento: dimensión de embedding de 462, 6 cabezas de atención, 100 epochs de entrenamiento, batch size de 128 y learning rate de 5e-4, con el sufijo "exp-k" que identifica la variante experimental concreta.
+El modelo resuelve una tarea acotada: clasificacion de imagenes sobre el conjunto ImageNet-100, un subconjunto de 100 clases de ImageNet. Segun la model card, la mejor precision de evaluacion alcanzada es 0,6746, lo que lo situa como un experimento de investigacion mas que como un modelo listo para produccion. Su relevancia es limitada fuera del contexto del proyecto: no hay model card detallada en castellano, no se declara licencia, idiomas ni composicion del dataset de entrenamiento, y el repositorio ocupa 0,0 GB.
 
-El modelo es relevante como artefacto de investigación reproducible más que como modelo de producción: documenta una configuración concreta de bViT y su rendimiento en ImageNet-100, con enlaces a un repositorio de código (bViT_circuit) y a una ejecución de Weights & Biases. No obstante, la información pública es muy escasa: no hay licencia declarada, no se especifican idiomas, no hay benchmarks más allá de la precisión de evaluación y el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+Se trata, por tanto, de una publicacion de tipo experimental orientada a reproducir y analizar decisiones de diseno de la arquitectura bViT. Para desarrolladores e investigadores resulta util como referencia de implementacion y como punto de partida para comparar variantes de hiperparametros, pero no como componente de un sistema comercial sin una evaluacion adicional.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | bViT (Vision Transformer, variante bViT) |
-| Parámetros totales | 3.059.926 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, sin contexto textual) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (clasificación de imágenes, sin procesamiento de lenguaje) |
+| Arquitectura | bViT (variante de Vision Transformer, segun el tag `bvit`) |
+| Parametros totales | 3.059.926 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (clasificacion de imagenes, sin contexto de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (tarea de vision, sin procesamiento de lenguaje) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Tarea | image-classification |
-| Dataset de entrenamiento | ImageNet-100 (dataset_tag: imagenet100) |
-| Dimensión de embedding | 462 |
-| Cabezas de atención | 6 |
-| Epochs | 100 |
-| Batch size | 128 |
-| Learning rate | 5e-4 |
-| Precisión de evaluación (mejor) | 0,4820 |
-| Librería | transformers |
-| Tamaño del repo | 0,0 GB |
+| Dataset de evaluacion | ImageNet-100 (`imagenet100`) |
+| Precision de evaluacion (mejor) | 0,6746 |
+| Dimension de embedding | 462 |
+| Cabezas de atencion | 6 |
+| Epocas | 100 |
+| Batch de entrenamiento | 128 |
+| Tasa de aprendizaje | 5e-4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura bViT, una variante de Vision Transformer (ViT) que divide la imagen en parches y aplica mecanismos de autoatención sobre ellos. La configuración concreta, derivada del nombre del repositorio, es: dimensión de embedding de 462, 6 cabezas de atención, entrenamiento durante 100 epochs con batch size de 128 y learning rate de 5e-4. El número total de parámetros es de 3.059.926, coherente con un transformer de visión de pequeña escala.
+La arquitectura es bViT, una variante de Vision Transformer segun los tags del repositorio. El nombre del modelo documenta los hiperparametros principales: embedding de dimension 462, 6 cabezas de atencion, 100 epocas de entrenamiento, batch de 128 y learning rate de 5e-4. El total de 3.059.926 parametros es coherente con un transformer visual de pequeno tamano, muy por debajo de los cientos de millones de parametros de ViT-Base o ViT-Large, lo que sugiere un modelo compacto orientado a experimentacion rapida.
 
-El entrenamiento se realizó sobre ImageNet-100, un subconjunto de 100 clases de ImageNet, y la mejor precisión de evaluación registrada es de 0,4820 (48,20%). La model card remite a la documentación del repositorio `bViT_circuit` (archivos `CLAUDE.md` y `docs/code_notes/`) para los detalles de diseño, y proporciona un enlace a la ejecución de Weights & Biases. No se dispone de información sobre la composición exacta del dataset, el número de tokens de entrenamiento, el uso de técnicas de aumento de datos, regularización, destilación o ajuste fino posterior, ni sobre innovaciones técnicas específicas más allá de la propia variante bViT.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset mas alla de la etiqueta `imagenet100`, ni sobre el uso de tecnicas de aumento de datos, regularizacion o ajuste fino. La model card remite al repositorio `bViT_circuit` (concretamente a los archivos `CLAUDE.md` y `docs/code_notes/`) para conocer las decisiones de diseno, pero esos detalles no se incluyen en la informacion proporcionada. Tampoco se documenta el uso de RLHF, DPO ni innovaciones como decodificacion especulativa, al tratarse de una tarea de clasificacion y no de generacion.
 
 ## Capacidades
 
-- Clasificación de imágenes en 100 clases (ImageNet-100).
-- Extracción de representaciones visuales mediante un transformer de visión de 3,06 millones de parámetros.
-- Inferencia ligera: el reducido tamaño del modelo permite ejecución en CPU y en GPU de gama baja.
-- Integración con la librería `transformers` (pipeline `image-classification`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión generativa, tool calling, agentes ni capacidades multilingües.
-- No se ha documentado ningún modo especial (thinking mode, audio, etc.).
+- Clasificacion de imagenes en 100 clases de ImageNet-100.
+- Inferencia mediante la pipeline `image-classification` de transformers.
+- Compatibilidad con endpoints (`endpoints_compatible` segun los tags).
+- Pesos en formato safetensors, cargables con la libreria transformers.
+- No dispone de generacion de texto, razonamiento, codigo ni matematicas.
+- No dispone de tool calling ni function calling.
+- No dispone de capacidades de agente ni razonamiento multi-paso.
+- No dispone de capacidades multilingues (no procesa lenguaje).
+- No dispone de vision generativa, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado rápido de clasificación de imágenes: al tener solo 3,06 millones de parámetros y pesos en safetensors, se puede cargar con `transformers` en un portátil o en una instancia pequeña para validar pipelines de clasificación en 100 clases antes de escalar a modelos mayores.
-- Investigación reproducible en arquitecturas ViT: sirve como punto de partida para reproducir o comparar variantes de bViT con hiperparámetros documentados (dimensión 462, 6 cabezas, lr 5e-4), útil en estudios académicos sobre eficiencia de transformers de visión.
-- Docencia y experimentación con Vision Transformers: su tamaño reducido y su precisión conocida (48,20% en ImageNet-100) lo hacen adecuado para ejercicios prácticos de ajuste fino, análisis de curvas de aprendizaje y comparación de configuraciones.
-- Clasificación en dispositivos con recursos limitados: puede desplegarse en entornos edge o CPU-only para tareas de clasificación de 100 categorías donde no se requiera alta precisión y prime la latencia y el consumo de memoria.
-- Baseline en pipelines de aumento de datos o destilación: al ser un modelo pequeño con precisión documentada, puede actuar como alumno en experimentos de destilación desde ViT más grandes o como referencia en estudios de aumento de datos.
-- Pruebas de integración con `transformers` y endpoints: el tag `endpoints_compatible` permite usarlo para validar flujos de despliegue de modelos de clasificación de imágenes en infraestructura de inferencia compatible con Hugging Face.
+- Prototipado de clasificadores de imagen de bajo coste: con solo 3,06 millones de parametros, el modelo puede ejecutarse en CPU o en GPUs de gama baja para validar pipelines de clasificacion antes de escalar a modelos mayores.
+- Experimentacion academica con variantes de Vision Transformer: sirve como referencia reproducible para estudiar el efecto de la dimension de embedding (462), el numero de cabezas (6) y la tasa de aprendizaje (5e-4) sobre ImageNet-100.
+- Benchmark interno de arquitecturas bViT: permite comparar esta configuracion con otras variantes del mismo proyecto usando la misma metrica (precision en ImageNet-100) y el mismo esquema de evaluacion.
+- Filtrado o etiquetado preliminar de imagenes en conjuntos de 100 clases: util en tareas de curacion de datasets donde la precision de 0,6746 sea suficiente y se requiera un modelo ligero.
+- Docencia y demostraciones de transformers visuales: su tamano reducido facilita explicar el funcionamiento de la atencion y del entrenamiento en un cuaderno o una practica.
+- Base para ajuste fino en dominios especificos: al ser un checkpoint pequeno, puede servir de inicializacion para tareas de clasificacion con menos clases y datos limitados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| ImageNet-100 (eval accuracy, best) | 0,4820 |
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| ImageNet-100 (evaluacion) | Precision (mejor) | 0,6746 |
 
-No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no aborda tareas de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (3,06 M de parámetros ≈ 12 MB de pesos) más el overhead de activaciones de un ViT pequeño; en la práctica, menos de 1 GB en cualquier GPU moderna.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100, T4, etc.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo actual e incluso en iGPU y CPU.
-- Opciones de despliegue: `transformers` (pipeline `image-classification`), endpoints compatibles con Hugging Face; no se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI (son herramientas orientadas a modelos de lenguaje y no aplican directamente).
-- Latencia y throughput estimados: no disponibles; por el tamaño del modelo, se espera latencia de milisegundos por imagen en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 (3,06 millones de parametros equivalen a unos 12 MB de pesos), por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU para inferencia por lotes pequenos.
+- Cabe en GPU consumer: si, incluidas GTX 1050, RTX 3050, RTX 4090 y similares; incluso en Raspberry Pi para inferencia puntual.
+- Opciones de despliegue: transformers con pipeline `image-classification`, y potencialmente exportacion a ONNX o TorchScript, aunque no se documenta soporte explicito en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera un throughput alto en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ImageNet-100 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ais0430/in100_bvit_e-dim-462_head-6_epoch-100_batch-128_lr-5e-4_exp-k | 3,06 M | no aplica (visión) | 48,20% en ImageNet-100 | no disponible | Hugging Face (0 descargas) |
-| ViT-base (google/vit-base-patch16-224) | ~86 M | no aplica (visión) | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| DeiT-tiny (facebook/deit-tiny-patch16-224) | ~5,7 M | no aplica (visión) | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| ais0430/in100_bvit (este modelo) | 3,06 M | no aplica | 0,6746 | no disponible | Hugging Face |
+| ViT-Base/16 (referencia) | 86 M | no aplica | no disponible en esta ficha | Apache 2.0 (tipica) | Amplia |
+| DeiT-Tiny (referencia) | 5,7 M | no aplica | no disponible en esta ficha | Apache 2.0 (tipica) | Amplia |
+| ResNet-18 (referencia) | 11,7 M | no aplica | no disponible en esta ficha | BSD (tipica) | Amplia |
 
-No se dispone de datos de benchmarks comparables publicados en la información proporcionada para establecer una comparación cuantitativa rigurosa con alternativas de la misma categoría.
+No se dispone de resultados comparables de estos modelos sobre ImageNet-100 en la informacion proporcionada, por lo que la comparacion cuantitativa de rendimiento no esta disponible. La comparativa se limita a tamano y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Precisión modesta: 48,20% en ImageNet-100, insuficiente para la mayoría de aplicaciones de producción que requieran alta exactitud.
-- Dominio restringido: solo clasifica 100 clases de ImageNet-100; no generaliza a otras categorías sin reentrenamiento.
-- Sesgos: no documentados, pero al entrenarse sobre ImageNet-100 hereda los sesgos de representación de dicho dataset.
-- Riesgo de alucinación: no aplica en sentido generativo, pero puede producir clasificaciones erróneas con alta confianza en imágenes fuera de distribución.
-- Licencia no disponible: no se declara licencia, lo que impide confirmar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier uso en producción.
-- Idiomas: no aplica (modelo de visión), pero no hay información sobre el preprocesamiento de imágenes ni sobre posibles limitaciones de resolución.
-- Documentación escasa: la model card remite a un repositorio externo y a una ejecución de W&B; no hay detalles sobre datos, aumentos o evaluación más allá de la precisión best.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin evidencia de validación por la comunidad.
-- Fecha de creación futura (2026-11-11): conviene verificar la integridad y procedencia del artefacto antes de usarlo.
+- No se declara licencia, lo que impide conocer las restricciones de uso comercial; debe contactarse con el autor antes de cualquier uso en produccion.
+- El modelo solo clasifica 100 clases de ImageNet-100; no generaliza a otras taxonomias sin reentrenamiento.
+- Precision de 0,6746 en evaluacion, insuficiente para aplicaciones que requieran alta exactitud.
+- No hay informacion sobre sesgos del dataset de entrenamiento ni sobre la composicion demografica de las imagenes.
+- Riesgo de sobreajuste no documentado: no se publican curvas de entrenamiento ni resultados de validacion cruzada.
+- La model card esta en japones y es muy breve; no se documentan limitaciones, sesgos ni casos de fallo.
+- El repositorio ocupa 0,0 GB y tiene 65 descargas, lo que sugiere poca validacion por parte de la comunidad.
+- No se especifican los tipos de cuantizacion soportados ni el proceso de exportacion a otros formatos.
+- El identificador del modelo incluye un sufijo `exp-k` que sugiere un experimento concreto dentro de una serie; no se detalla que lo diferencia de otras variantes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ais0430/in100_bvit_e-dim-462_head-6_epoch-100_batch-128_lr-5e-4_exp-k
-- Repositorio de código bViT_circuit: https://github.com/otia-0430/bViT_circuit
-- Ejecución de Weights & Biases: https://forge.coreweave.com/wandb/aito-paretto-/bvit/runs/02fs4ytp
+- Repositorio del proyecto: https://github.com/otia-0430/bViT_circuit
+- Run de Weights & Biases: https://forge.coreweave.com/wandb/aito-paretto-/bvit/runs/di90oc99

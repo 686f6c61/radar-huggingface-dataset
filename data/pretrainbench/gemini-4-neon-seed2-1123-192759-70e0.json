@@ -5,7 +5,7 @@
   "author": "PreTrainBench",
   "url": "https://huggingface.co/PreTrainBench/gemini-4-neon-seed2-1123-192759-70e0",
   "created_at": "2026-11-30T14:51:49.000Z",
-  "updated_at": "2026-12-03T22:05:08.000Z",
+  "updated_at": "2026-12-07T00:24:38.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -24,9 +24,9 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 21,
+  "likes": 23,
   "downloads_30d": 1004,
-  "trending_score": 21,
+  "trending_score": 22,
   "parameters": 5379498812,
   "parameters_human": "5.38B",
   "storage_bytes": 10759041376,
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "PreTrainBench/gemini-4-neon-seed2",
+  "renamed_at": "2026-12-07T04:58:03.406Z",
   "benchmarks": [],
   "sources": []
 }

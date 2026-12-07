@@ -5,7 +5,7 @@
   "author": "Grawnch",
   "url": "https://huggingface.co/Grawnch/Hy4-Flash-WV-v6.6-2.50bpw-SM120",
   "created_at": "2026-11-20T16:25:53.000Z",
-  "updated_at": "2026-11-26T06:33:55.000Z",
+  "updated_at": "2026-12-06T21:49:18.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -14,6 +14,7 @@
   "tags": [
     "custom",
     "hy_v4_flash",
+    "weave",
     "hy4-flash",
     "hunyuan",
     "wv-v6",
@@ -30,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 103,
+  "downloads_30d": 104,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Grawnch/Hy4-Flash-2.50bpw-Weave",
+  "renamed_at": "2026-12-07T03:23:07.591Z",
   "benchmarks": [],
   "sources": []
 }

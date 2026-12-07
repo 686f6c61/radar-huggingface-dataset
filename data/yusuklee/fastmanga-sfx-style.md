@@ -2,51 +2,49 @@
 
 ## Resumen
 
-FastManga SFX style es un modelo de vision especializado en el analisis de efectos de sonido (sound effects, SFX) presentes en paginas de manga. Desarrollado por el usuario yusuklee, parte de un ajuste fino del encoder visual de kha-white/manga-ocr-base (Apache-2.0) y anade un pequeno transformer a nivel de pagina junto a cuatro cabezas de clasificacion. El modelo no realiza OCR ni transcripcion: su tarea es predecir cuatro valores de renderizado para un recorte (crop) de SFX de manga: tipografia (font), inclinacion (skew), ratio de tamano de la primera letra y estiramiento (stretch).
+FastManga SFX style es un modelo de vision especializado en el analisis de efectos de sonido (sound effects, SFX) en manga. Desarrollado por el usuario yusuklee, se construye mediante fine-tuning del encoder de vision google/siglip2-base-patch16-224 (Apache-2.0) al que se anade un pequeno transformer a nivel de pagina y dos cabezas de clasificacion. El modelo predice dos valores de renderizado para un recorte de SFX: inclinacion (skew) y estiramiento (stretch), cada uno con tres niveles posibles.
 
-Con 87.648.025 parametros totales y un repositorio de apenas 0,2 GB en pesos float16, es un modelo ligero pensado para integrarse en pipelines de procesamiento de manga, concretamente en el proyecto FastManga (modulo `Process/sfx_model.py`). Su relevancia actual reside en la automatizacion del lettering de efectos de sonido, una fase tradicionalmente manual en la localizacion y traduccion de manga, donde reproducir el estilo visual del SFX original es tan importante como traducir el texto.
+El modelo resuelve un problema muy concreto dentro de los pipelines de traduccion y localizacion automatica de manga: estimar como debe renderizarse tipograficamente un efecto de sonido para que se ajuste visualmente a la composicion original. No es un modelo generativo de texto ni un modelo de lenguaje, sino un clasificador multimodal ligado a la libreria FastManga, que lo consume desde `Process/sfx_model.py`.
 
-La informacion publicada por el autor es muy escasa: no se detallan datos de entrenamiento, benchmarks ni idiomas soportados, y el repositorio no registra descargas ni likes en el momento de redactar esta ficha. Se trata, por tanto, de un modelo de nicho, experimental y de disponibilidad muy reciente.
+Con 94.138.118 parametros y un tamano de repositorio de 0.4 GB, es un modelo ligero pensado para ejecutarse como paso intermedio dentro de una herramienta de procesamiento de manga. Su relevancia es de nicho: util para desarrolladores que trabajen en localizacion de manga o en investigacion sobre comprension de documentos visuales con texto estilizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder visual (fine-tune de kha-white/manga-ocr-base) + transformer a nivel de pagina + cuatro cabezas de clasificacion |
-| Parametros totales | 87.648.025 |
+| Arquitectura | Encoder de vision SigLIP2 (ViT base patch16-224) + transformer a nivel de pagina + dos cabezas de clasificacion |
+| Parametros totales | 94.138.118 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en float16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | pesos en float16; no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (float16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder visual de manga-ocr-base, un modelo originalmente entrenado para OCR de manga, y lo ajusta finamente para una tarea de regresion/clasificacion visual. Sobre las representaciones del encoder se anade un transformer de pequeno tamano que opera a nivel de pagina (page-level transformer) y cuatro cabezas de clasificacion independientes, cada una responsable de predecir uno de los cuatro atributos de renderizado del SFX: font, skew, ratio de tamano de la primera letra y stretch.
+El modelo parte de google/siglip2-base-patch16-224, un encoder de vision SigLIP2 con parches de 16x16 y resolucion de entrada de 224x224. Sobre ese encoder se anade un transformer a nivel de pagina y dos cabezas de clasificacion que producen, respectivamente, el nivel de inclinacion y el nivel de estiramiento (tres clases cada una) para un recorte de efecto de sonido. Los pesos se distribuyen en float16.
 
-No se dispone de informacion sobre el volumen de tokens, la composicion del dataset de entrenamiento, el uso de RLHF/DPO ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La model card unicamente indica el origen del encoder, la estructura de cabezas y el formato float16 de los pesos. Los pesos estan publicados en safetensors y el repositorio ocupa 0,2 GB.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un clasificador de este tipo). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. Existe una revision anterior (`5cffe834660096c4823c30b79adb4ddce45ccc49`) que empleaba un encoder de manga-ocr y producia cuatro salidas; la revision actual sustituye ese encoder por SigLIP2 y reduce las salidas a dos.
 
 ## Capacidades
 
-- Prediccion de tipografia (font) para recortes de SFX de manga.
-- Prediccion de inclinacion (skew) del texto del efecto de sonido.
-- Prediccion del ratio de tamano de la primera letra respecto al resto.
-- Prediccion del estiramiento (stretch) del renderizado.
-- Procesamiento de recortes (crops) de SFX extraidos de paginas de manga.
-- Integracion como componente del pipeline FastManga (`Process/sfx_model.py`).
-- No realiza OCR, traduccion ni generacion de texto.
-- No se documenta soporte de tool calling, agentes, vision general, audio ni modo de razonamiento explicito.
+- Clasificacion de renderizado de efectos de sonido de manga: predice inclinacion (skew) y estiramiento (stretch) en tres niveles cada uno.
+- Procesamiento de recortes de SFX a nivel de pagina mediante un transformer especifico.
+- Integracion con el pipeline FastManga para el ajuste tipografico de SFX traducidos.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No es un modelo de generacion de texto, codigo, matematicas ni vision general.
+- Capacidades multilingues: no disponibles (el modelo opera sobre imagenes, no sobre texto).
 
 ## Casos de uso
 
-- Lettering automatizado de SFX en localizacion de manga: el modelo predice font, skew, ratio de la primera letra y stretch para que el equipo de retoque pueda reproducir el estilo visual del SFX original al sustituir el texto por su traduccion.
-- Preprocesado en pipelines de traduccion de manga: integrado en FastManga, permite clasificar y parametrizar cada recorte de SFX antes de la fase de composicion, reduciendo el trabajo manual de maquetacion.
-- Catalogacion y analisis de estilo: al predecir atributos de renderizado, permite agrupar SFX por estilo tipografico para estudios o herramientas de analisis de publicaciones manga.
-- Asistencia a retocadores humanos: el modelo sugiere los cuatro parametros de renderizado como punto de partida editable, acelerando el ajuste fino manual.
-- Control de calidad de reediciones: comparar los valores predichos sobre el SFX original y el renderizado de la edicion localizada para detectar desviaciones de estilo.
-- Herramientas de edicion de manga asistida: servir como backend de un editor que aplique automaticamente transformaciones tipograficas coherentes con el SFX de origen.
-- Prototipado de sistemas de restauracion o remasterizacion: usar las predicciones para reconstruir el aspecto de SFX en escaneos de baja calidad.
+- Localizacion automatica de manga: el modelo estima la inclinacion y el estiramiento de cada SFX para que el texto traducido se renderice con una deformacion coherente con el original.
+- Pipeline de FastManga: se invoca desde `Process/sfx_model.py` como paso de preprocesado antes del renderizado tipografico.
+- Ajuste tipografico asistido: herramientas de edicion de manga pueden usar las predicciones para sugerir transformaciones al rotulador humano.
+- Investigacion sobre documentos visuales estilizados: sirve como componente de referencia para estudiar la comprension de texto deformado en imagenes.
+- Preprocesado en sistemas de OCR de manga: las predicciones de skew y stretch pueden normalizar recortes antes de pasarlos a un OCR.
+- Prototipado de pipelines de vision para comics: util como ejemplo de fine-tuning de SigLIP2 con cabezas de clasificacion multiple en un dominio muy especifico.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float16 para los 87,6 M de parametros, mas el overhead del runtime; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; por ejemplo RTX 3050, RTX 4060, RTX 4090, A100 o H100 (estas ultimas sobredimensionadas para este modelo).
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el uso previsto es via PyTorch/safetensors dentro del pipeline FastManga.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en float16 para los 94 millones de parametros; en la practica, el consumo depende del encoder SigLIP2 y del tamano de lote.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente; tambien cabe en CPU para inferencia por lotes pequenos.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2 GB de VRAM.
+- Opciones de despliegue: carga directa con transformers o PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FastManga SFX style | 87,6 M | no disponible | Prediccion de estilo de SFX | Apache-2.0 | Hugging Face |
-| kha-white/manga-ocr-base | no disponible en la informacion proporcionada | no disponible | OCR de manga | Apache-2.0 | Hugging Face |
-| Modelos de clasificacion visual genericos | variable | no disponible | Clasificacion de imagenes | variable | Hugging Face |
+| yusuklee/fastmanga-sfx-style | 94,1 M | Clasificacion de skew/stretch en SFX de manga | no aplica | apache-2.0 | Hugging Face |
+| google/siglip2-base-patch16-224 | no disponible | Vision-lenguaje (embedding imagen-texto) | no aplica | apache-2.0 | Hugging Face |
+| Revision anterior (manga-ocr encoder, 4 salidas) | no disponible | Clasificacion de renderizado SFX | no aplica | no disponible | Hugging Face (revision) |
 
-No se dispone de modelos directamente comparables en la misma tarea (prediccion de atributos de renderizado de SFX) en la informacion proporcionada. La comparacion mas relevante es con su modelo base, manga-ocr-base, del que hereda el encoder visual pero con un objetivo distinto (OCR frente a prediccion de estilo).
+No se conocen modelos publicos comparables especificamente entrenados para la clasificacion de renderizado de efectos de sonido en manga.
 
 ## Limitaciones y advertencias
 
-- Informacion de entrenamiento no publicada: no se conocen dataset, volumen de datos ni proceso de ajuste, lo que dificulta evaluar sesgos y generalizacion.
-- Ambito de aplicacion muy restringido: solo predice cuatro atributos de renderizado; no transcribe, traduce ni genera texto.
-- Riesgo de alucinacion en sentido amplio: al ser un clasificador, puede producir predicciones erroneas de font, skew, ratio o stretch en recortes atipicos o de baja calidad.
-- Sesgos potenciales derivados del dataset de manga empleado (no documentado): estilos tipograficos poco representados pueden predecirse mal.
-- Idiomas soportados no disponibles: no se especifica si el modelo es independiente del idioma del SFX o si esta sesgado hacia el japones.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precision por atributo.
-- Licencia Apache-2.0: permite uso comercial, pero el usuario debe verificar las condiciones del modelo base manga-ocr-base y de cualquier dataset subyacente.
-- Repositorio sin descargas ni likes: escasa validacion por parte de la comunidad; tratar como modelo experimental.
-- Pesos en float16: requiere runtime compatible con safetensors y precision media; no se documentan versiones cuantizadas.
+- Modelo de nicho: solo predice dos atributos de renderizado (skew y stretch) con tres niveles; no genera texto ni realiza tareas generales.
+- Dependencia del pipeline FastManga: su uso previsto esta ligado a `Process/sfx_model.py`; fuera de ese contexto su utilidad es limitada.
+- Sesgos conocidos: no documentados, pero al entrenarse sobre un corpus concreto de manga puede generalizar mal a estilos visuales alejados del dominio.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero las clasificaciones pueden ser erroneas en recortes ambiguos o de baja calidad.
+- Limitaciones de idioma: no disponibles; el modelo opera sobre imagenes y no procesa texto de forma directa.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base SigLIP2 y de los datos de entrenamiento no documentados.
+- Caveat para produccion: el modelo tiene muy pocas descargas (66) y cero likes, lo que sugiere poca validacion externa; no se han publicado metricas de rendimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yusuklee/fastmanga-sfx-style
-- Modelo base: https://huggingface.co/kha-white/manga-ocr-base
+- Hugging Face: https://huggingface.co/yusuklee/fastmanga-sfx-style
 - Repositorio FastManga: https://github.com/yusuklee/FastManga
+- Modelo base: https://huggingface.co/google/siglip2-base-patch16-224
+- Revision anterior: https://huggingface.co/yusuklee/fastmanga-sfx-style/tree/5cffe834660096c4823c30b79adb4ddce45ccc49

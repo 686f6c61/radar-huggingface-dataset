@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "nilsbirk/ai-ero-gazou-saito-hikaku",
+  "slug": "nilsbirk-ai-ero-gazou-saito-hikaku",
+  "author": "nilsbirk",
+  "url": "https://huggingface.co/nilsbirk/ai-ero-gazou-saito-hikaku",
+  "created_at": "2026-12-07T02:15:26.000Z",
+  "updated_at": "2026-12-07T02:15:27.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "ja",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

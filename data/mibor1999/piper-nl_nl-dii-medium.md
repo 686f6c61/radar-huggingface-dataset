@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Piper Dutch — Dii (Medium) es un modelo de síntesis de voz (text-to-speech) para neerlandés (`nl-NL`) construido sobre el motor Piper TTS y distribuido en formato ONNX. Lo publica el usuario Mibor1999 como un repaquetado del modelo original de OpenVoiceOS (`OpenVoiceOS/pipertts_nl-NL_dii`), adaptado para que sea descubrible e instalable desde el registro de modelos de Speaches. No se trata de un modelo nuevo entrenado desde cero, sino de una reempaquetación con fines de compatibilidad e interoperabilidad.
+piper-nl_NL-dii-medium es un modelo de sintesis de voz (text-to-speech) para neerlandes de Paises Bajos, empaquetado por Mibor1999 a partir del modelo original de TigreGotico Lda. Utiliza la arquitectura Piper VITS, una variante de VITS optimizada para inferencia ligera y en tiempo real, y se distribuye en formato ONNX con una unica hablante identificada como "Dii". El repositorio no contiene pesos nuevos: redistribuye los pesos originales sin modificar, ajustando unicamente nombres de fichero y estructura para que el modelo sea descubierto e instalado por el registro de Speaches.
 
-El modelo resuelve un problema de integración: permite servir una voz neerlandesa concreta a través de la API de text-to-speech compatible con OpenAI que expone Speaches, sin necesidad de gestionar manualmente los ficheros de Piper. Piper es un motor de TTS ligero basado en VITS, pensado para inferencia rápida incluso en CPU, lo que lo hace adecuado para despliegues de baja latencia en entornos con recursos limitados.
+El modelo resuelve la necesidad de disponer de una voz neerlandesa integrable en pipelines de TTS autoalojados con Speaches, una API compatible con OpenAI para servicios de voz. Su tamano de repositorio (0,1 GB) y su frecuencia de muestreo de 22.050 Hz lo sitúan en la gama "medium" de Piper, pensada para sintesis de calidad aceptable con requisitos de computo muy bajos, incluso en CPU.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de empaquetado con 0 descargas y 1 like en el momento de la consulta, sin licencia declarada y sin información publicada sobre datos de entrenamiento, benchmarks ni parámetros. Su interés práctico reside en la disponibilidad de una voz neerlandesa de calidad media (22.050 Hz) integrable en pipelines de TTS mediante Speaches.
+Es relevante ahora porque el ecosistema Piper permite desplegar TTS en entornos sin GPU y con latencias bajas, y este empaquetado concreto resuelve la friccion de integracion con Speaches. No obstante, su licencia CC BY-NC-ND 4.0 restringe el uso comercial y la distribucion de versiones modificadas, lo que limita su adopcion en productos comerciales sin permiso expreso del titular de los derechos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Piper TTS (VITS), exportado a ONNX; detalles de la arquitectura interna no disponibles |
+| Arquitectura | Piper VITS (variante de VITS para TTS ligero) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-speech) |
-| Tipos de cuantizacion | no disponible (se distribuye un `model.onnx`; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Neerlandes (`nl`, `nl-NL`) |
-| Licencia | no disponible |
-| Formato de pesos | ONNX (`model.onnx`) + `config.json` |
+| Longitud de contexto | no disponible (modelo TTS, sin contexto de texto declarado) |
+| Tipos de cuantizacion | no disponible (se distribuye modelo ONNX ya exportado) |
+| Idiomas soportados | neerlandes (nl-NL) |
+| Licencia | CC BY-NC-ND 4.0 |
+| Formato de pesos | ONNX (model.onnx) + config.json |
 | Frecuencia de muestreo | 22.050 Hz |
-| Calidad declarada | Medium |
-| Voz | Dii |
+| Hablantes | 1 (voz "Dii") |
 | Tamano del repositorio | 0,1 GB |
-| Compatibilidad | Speaches (probado y funcionando) |
+| Libreria | onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en el motor Piper TTS, un sistema de síntesis neuronal ligero que emplea arquitecturas del tipo VITS y exporta el grafo a ONNX para inferencia eficiente. Piper combina un codificador de texto, un predictor de duraciones y un decodificador acústico que genera la forma de onda a 22.050 Hz. La model card no detalla la configuración exacta de capas, el número de parámetros ni la variante concreta de VITS utilizada.
+El modelo emplea Piper VITS, una implementacion de VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) adaptada por el proyecto Piper para inferencia eficiente. VITS combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta, lo que permite sintesis end-to-end sin necesidad de un modelo acustico y un vocoder separados. La variante Piper anade normalizacion de texto y fonemizacion especificas por idioma, y exporta el grafo a ONNX para ejecucion en CPU con latencias reducidas.
 
-No se dispone de información sobre el corpus de entrenamiento, el número de tokens o muestras de audio, la composición del dataset, ni sobre si se aplicaron técnicas de alineamiento, RLHF o ajuste fino posteriores. El autor indica únicamente que el modelo procede de OpenVoiceOS y que esta versión es una reempaquetación para Speaches; no se documenta ninguna innovación técnica adicional ni proceso de entrenamiento propio.
+Segun la model card, el modelo fue entrenado por TigreGotico Lda y ajustado (fine-tuned) a partir de la voz base portuguesa "Dii". El dataset de entrenamiento es TigreGotico/tts-train-synthetic-dii_nl-NL, un conjunto sintetico en neerlandes. No se especifican en la informacion disponible el numero de horas de audio, el numero de pasos de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (habitualmente no aplicables a TTS). La innovacion principal del empaquetado es la compatibilidad con el registro de modelos de Speaches, no cambios en la arquitectura ni en los pesos.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en neerlandés (`nl-NL`) a partir de texto de entrada.
-- Generación de audio a 22.050 Hz con la voz Dii en calidad media.
-- Inferencia mediante el motor Piper en formato ONNX, apta para ejecución en CPU.
-- Integración con Speaches a través de una API de TTS compatible con OpenAI.
-- Descubrimiento e instalación del modelo mediante el identificador `Mibor1999/piper-nl_NL-dii-medium` en el registro de Speaches.
-- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio de entrada ni otras capacidades multimodales: es exclusivamente un modelo de síntesis de voz.
-- No se documentan capacidades multilingües más allá del neerlandés.
+- Sintesis de voz (text-to-speech) en neerlandes de Paises Bajos a partir de texto escrito.
+- Voz unica femenina identificada como "Dii", con un unico hablante.
+- Salida de audio a 22.050 Hz, adecuada para reproduccion en aplicaciones de escritorio, web y asistentes.
+- Inferencia en CPU gracias al grafo ONNX exportado, sin requerir GPU.
+- Integracion con la API de Speaches (compatible con el esquema de OpenAI para audio), incluyendo descubrimiento e instalacion automaticos del modelo.
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni modos de razonamiento: es exclusivamente un modelo TTS.
+- Capacidad multilingue limitada al neerlandes; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- **Locución de contenidos en neerlandés**: generación de audio narrado para artículos, blogs o documentación dirigida a audiencia neerlandófona, usando Piper para sintetizar el texto a 22.050 Hz con baja latencia.
-- **Asistentes de voz y agentes conversacionales**: integración como capa de salida de voz en un asistente que opere en neerlandés, conectando el texto generado por un LLM a la API de TTS de Speaches con este modelo como motor de síntesis.
-- **Sistemas de accesibilidad**: conversión de texto a voz para lectores de pantalla o aplicaciones de accesibilidad en neerlandés, aprovechando que Piper puede ejecutarse en CPU sin GPU dedicada.
-- **Avisos y notificaciones automatizadas**: generación dinámica de mensajes de voz para sistemas de alertas, telefonía o domótica en neerlandés, donde la latencia y el coste por inferencia son críticos.
-- **Prototipado de productos de voz**: validación rápida de experiencias de voz en neerlandés mediante el registro de Speaches, instalando el modelo por su ID y consumiéndolo con un cliente compatible con la API de OpenAI.
-- **Generación de audiolibros o pódcasts de bajo coste**: síntesis por lotes de textos largos en neerlandés con una voz consistente, adecuada para contenido no crítico donde prima el coste frente a la naturalidad máxima.
-- **Pruebas de integración y CI**: uso del modelo como voz de referencia en tests automatizados de pipelines de TTS que verifiquen la compatibilidad con Speaches y el formato ONNX.
+- Asistentes de voz autoalojados en neerlandes: el modelo puede integrarse en un servidor Speaches para convertir respuestas de texto en audio en tiempo real, con requisitos de CPU modestos y sin dependencia de servicios en la nube.
+- Lectura de articulos y documentos: util para aplicaciones de accesibilidad que lean contenido web o PDF en neerlandes, gracias a la salida a 22.050 Hz y a la baja huella de memoria del ONNX.
+- Sistemas de megafonia y avisos automatizados: en entornos como estaciones, aeropuertos o comercios de Paises Bajos, el modelo puede generar locuciones pregrabadas o dinamicas con una voz consistente.
+- Prototipado de interfaces conversacionales: desarrolladores que evaluan un pipeline de voz completo (ASR + LLM + TTS) pueden usar este modelo como capa TTS sin coste de API, siempre que el uso sea no comercial.
+- Educacion de idiomas: generacion de ejemplos de pronunciacion neerlandesa para materiales didacticos, con la salvedad de que la voz es sintetica y puede no cubrir todos los registros.
+- Investigacion en TTS: como linea base ligera para comparar calidad, latencia y naturalidad frente a otros modelos Piper o VITS en neerlandes.
+- Integracion en domotica y asistentes locales (por ejemplo, Home Assistant con Piper): el formato ONNX y el tamano reducido permiten ejecutarlo en dispositivos de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas como MOS (Mean Opinion Score), WER del texto sintetizado, latencia medida ni comparaciones con otras voces Piper. Tampoco se dispone de datos de throughput.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible; al ser un modelo Piper en ONNX de aproximadamente 0,1 GB de repositorio, es esperable que la inferencia sea viable en CPU, aunque no se documentan cifras oficiales de memoria.
-- **GPU recomendadas**: no disponible. Piper está diseñado para inferencia ligera y habitualmente funciona en CPU; no se especifican GPU concretas (A100, H100, RTX 4090 u otras).
-- **Compatibilidad con GPU de consumo**: no documentada explícitamente; por el tamaño del artefacto (0,1 GB) es plausible su ejecución en hardware de consumo, pero no se confirma en la información disponible.
-- **Opciones de despliegue**: Speaches (probado y funcionando según el autor), mediante la API de TTS compatible con OpenAI. El formato ONNX permite su uso con runtimes ONNX, aunque no se detallan otras integraciones.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no aplica en el caso base; el modelo esta pensado para CPU. En GPU, el consumo seria inferior a 1 GB, aunque no se declara oficialmente.
+- GPU recomendadas: no disponibles; cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) podria ejecutarlo, pero no es el escenario objetivo.
+- CPU: el modelo cabe holgadamente en cualquier CPU moderna; el repositorio completo ocupa 0,1 GB.
+- Consumer GPU: si, cabe en cualquier GPU de consumo, aunque su diseno prioriza CPU.
+- Opciones de despliegue: Speaches (verificado por el autor), Piper (piper-tts), ONNX Runtime y servidores compatibles con el registro de modelos de Speaches.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Formato | Calidad | Licencia | Disponibilidad |
+| Modelo | Idioma | Arquitectura | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mibor1999/piper-nl_NL-dii-medium | Neerlandes (`nl-NL`) | ONNX | Medium | no disponible | Hugging Face (0 descargas) |
-| OpenVoiceOS/pipertts_nl-NL_dii | Neerlandes (`nl-NL`) | Piper (formato original) | Medium | no disponible | Hugging Face (modelo de origen) |
-| Otras voces Piper para neerlandes | Neerlandes | ONNX / Piper | Variable | Variable | Hugging Face / Piper |
+| piper-nl_NL-dii-medium (este) | nl-NL | Piper VITS | ONNX | CC BY-NC-ND 4.0 | Hugging Face, 65 descargas |
+| Phoonnx/pipertts_nl-NL_dii | nl-NL | Piper VITS | ONNX | no disponible en la informacion | Hugging Face (modelo original) |
+| Otras voces Piper nl-NL (p. ej. nl_NL-mls-medium) | nl-NL | Piper VITS | ONNX | depende de cada modelo | Hugging Face / Piper voices |
 
-La comparativa se limita al modelo de origen, del que esta versión es un repaquetado, y a otras voces Piper del mismo idioma. No se dispone de datos de benchmarks ni de parámetros para establecer comparaciones cuantitativas con alternativas.
+La comparacion con otras voces Piper neerlandesas no puede completarse con datos de rendimiento porque no se han publicado benchmarks. El modelo original de Phoonnx comparte pesos con este repositorio; la diferencia principal es el empaquetado para Speaches.
 
 ## Limitaciones y advertencias
 
-- **Licencia no declarada**: la model card y los metadatos no especifican licencia, lo que impide confirmar si el uso comercial está permitido. Es imprescindible verificar la licencia del modelo original de OpenVoiceOS antes de usarlo en producción.
-- **Idioma único**: solo soporta neerlandés (`nl-NL`); no es adecuado para otros idiomas.
-- **Sin información de entrenamiento**: no se documentan datos de entrenamiento, sesgos potenciales ni características del corpus, por lo que no es posible evaluar sesgos de pronunciación, acento o género.
-- **Riesgo de artefactos de síntesis**: como todo modelo TTS, puede producir pronunciaciones incorrectas en palabras poco frecuentes, nombres propios, siglas o texto no normalizado; no se documentan evaluaciones de naturalidad.
-- **Modelo de empaquetado, no de entrenamiento**: es una reempaquetación para Speaches; las mejoras o correcciones deben provenir del modelo original de OpenVoiceOS.
-- **Madurez y soporte limitados**: 0 descargas y 1 like en el momento de la consulta, sin garantías de mantenimiento ni de soporte por parte del autor.
-- **Sin benchmarks**: no hay métricas objetivas (MOS, WER de síntesis, latencia) que permitan validar la calidad frente a alternativas.
-- **Contexto y agentes**: no aplica como modelo de lenguaje; no soporta razonamiento, tool calling ni conversaciones multi-turno.
+- Licencia CC BY-NC-ND 4.0: prohibido el uso comercial sin permiso expreso de TigreGotico Lda; prohibida la distribucion de versiones modificadas o adaptadas.
+- La identidad de la voz "Dii" no puede usarse para crear voces derivadas sin autorizacion.
+- Entrenado sobre un dataset sintetico, lo que puede introducir artefactos de prosodia o pronunciacion en palabras poco frecuentes.
+- Idioma limitado al neerlandes de Paises Bajos; no soporta otros idiomas ni cambio de hablante.
+- Riesgo de pronunciacion incorrecta de nombres propios, siglas, numeros y prestamos linguisticos no cubiertos por la normalizacion de texto de Piper.
+- Voz unica: no permite seleccionar genero, edad ni estilo.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones complejas; solo convierte texto en audio.
+- El repositorio redistribuye pesos ajenos; la responsabilidad de atribucion recae en el usuario.
+- No se declaran metricas de calidad subjetiva; la naturalidad puede ser inferior a la de modelos TTS neuronales de mayor tamano.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mibor1999/piper-nl_NL-dii-medium
-- Modelo original de OpenVoiceOS: https://huggingface.co/OpenVoiceOS/pipertts_nl-NL_dii
-- Speaches (proyecto de integración): no disponible en la información proporcionada
-- Piper TTS (motor): no disponible en la información proporcionada
+- Modelo original: https://huggingface.co/Phoonnx/pipertts_nl-NL_dii
+- Dataset de entrenamiento: https://huggingface.co/datasets/TigreGotico/tts-train-synthetic-dii_nl-NL
+- Licencia CC BY-NC-ND 4.0: https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode
+- TigreGotico Lda: https://tigregotico.pt
+- Proyecto Piper: https://github.com/rhasspy/piper
+- Speaches: https://github.com/speaches-ai/speaches

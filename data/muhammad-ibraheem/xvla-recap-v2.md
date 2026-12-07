@@ -2,79 +2,78 @@
 
 ## Resumen
 
-X-VLA + Recap v2 (checkpoint de 40k pasos) es un modelo de visión-lenguaje-acción (VLA) orientado a robótica manipulativa, publicado por el usuario muhammad-ibraheem en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo X-VLA mediante aprendizaje por refuerzo con la técnica Recap, entrenado sobre datos de rollouts propios para una tarea concreta de inserción de cables (cable insertion) en el marco del proyecto AIC. El modelo se distribuye en formato safetensors y está pensado para integrarse con la librería LeRobot.
+X-VLA + RECAP, round 2 es un modelo de visión-lenguaje-acción (VLA) para robótica de manipulación, concretamente para la tarea de inserción de cables en el entorno AIC. Lo desarrolla el usuario muhammad-ibraheem como parte de un trabajo académico (repositorio `eee598-aic`) y se distribuye a través de Hugging Face con la librería LeRobot. El modelo parte de una base X-VLA afinada con RECAP (Reinforcement Learning with Experience and Corrections via Advantage-conditioned Policies), una técnica descrita en el artículo "π*0.6: a VLA That Learns From Experience" de Physical Intelligence (arXiv:2511.14759).
 
-El interés técnico del artefacto es doble. Por un lado, documenta un experimento de RL sobre un VLA con un resultado negativo explícito: el propio autor advierte de que este checkpoint de 40k pasos está sobreentrenado y recomienda usar el de 20k pasos (`xvla-recap-v2-20k`), que obtiene mejores métricas. Por otro, la model card aporta datos cuantitativos de evaluación (puntuación total en 36 ensayos, número de inserciones completas) que permiten comparar las rondas de entrenamiento.
+Con 879,7 millones de parámetros y un tamaño de repositorio de 1,8 GB, este checkpoint concreto corresponde al paso 40.000 de entrenamiento de la segunda ronda. El propio autor advierte en la model card de que está sobreentrenado y recomienda usar el checkpoint de 20.000 pasos (`xvla-recap-v2-20k`), que obtiene mejores resultados en la evaluación de inserción de cables (1229 puntos frente a 949 en 36 ensayos). Este modelo se conserva únicamente por completitud.
 
-Con 879.687.256 parámetros (unos 880 millones) y un repositorio de 1,8 GB, es un modelo de escala media diseñado para control robótico más que para generación de texto general. No se dispone de información sobre licencia, idiomas soportados ni longitud de contexto en la documentación proporcionada.
+La relevancia del modelo es doble: por un lado, demuestra la aplicación de aprendizaje por refuerzo con políticas condicionadas por ventaja sobre un VLA para una tarea de manipulación fina; por otro, documenta un caso de degradación por sobreentrenamiento sobre datos con muchas rollouts, un resultado negativo útil para la comunidad. No es un modelo de propósito general: está especializado en una tarea y un simulador concretos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action) basada en X-VLA; detalles internos no disponibles |
-| Parametros totales | 879.687.256 (~880 M) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | VLA (visión-lenguaje-acción) basada en X-VLA, afinada con RECAP (política condicionada por ventaja) |
+| Parámetros totales | 879.687.256 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Libreria | lerobot |
-| Pipeline | reinforcement-learning |
-| Tamano del repositorio | 1,8 GB |
-| Tarea | Inserción de cables (cable insertion), proyecto AIC |
-| Descargas / likes | 39 / 0 |
+| Librería | lerobot |
+| Tamaño del repositorio | 1,8 GB |
+| Tarea | Inserción de cables (cable-insertion) en entorno AIC |
+| Checkpoint | Round 2, paso 40.000 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de X-VLA, un modelo de visión-lenguaje-acción que combina percepción visual con instrucciones en lenguaje natural para producir acciones de control robótico. Sobre esa base, el autor aplica un ajuste fino con aprendizaje por refuerzo mediante Recap, una técnica de recapacitación sobre rollouts. Según la model card, este checkpoint de 40k pasos comparte datos y ejecución con el de 20k pasos: 380 rollouts, correlación de valor de 0,55 y ajuste fino a partir de la ronda 1 (`xvla-recap-v1`).
+El modelo se construye sobre X-VLA, una arquitectura de visión-lenguaje-acción que procesa observaciones visuales y consignas textuales para producir acciones de control robótico. Sobre esta base se aplica RECAP: se entrena una función de valor sobre estado privilegiado del simulador y se condiciona la política a la ventaja de cada acción. En esta implementación concreta, la ventaja se codifica como un token de texto binario `Advantage: positive|negative` que siempre está presente, lo que corresponde al caso β = 1 del método original.
 
-La innovación destacable no es arquitectónica sino metodológica y documental: el autor publica tanto el checkpoint óptimo (20k) como el sobreentrenado (40k) y cuantifica el deterioro. Los 20k pasos adicionales sobre datos cargados de rollouts degradaron el rendimiento, lo que convierte a este modelo en un caso de estudio sobre sobreajuste en RL aplicado a políticas robóticas. No se detalla la composición del dataset, el número de tokens ni si hubo etapas de RLHF o DPO en el sentido habitual de los LLM.
+Los datos de entrenamiento combinan demostraciones "CheatCode" y rollouts grabados, sin correcciones humanas. La función de valor se entrena con validación cruzada sobre estado privilegiado del simulador y alcanza una correlación de valor de 0,55. El modelo se afina a partir de la ronda 1 (`xvla-recap-v1`) y comparte datos y ejecución con el checkpoint de 20.000 pasos; los 20.000 pasos adicionales sobre datos con muchas rollouts degradaron el rendimiento, según indica el autor.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera acciones para tareas de inserción de cables a partir de observaciones visuales.
-- Percepción visual integrada: procesa imágenes del entorno para condicionar la política de acción.
-- Condicionamiento por instrucciones: al ser un VLA, acepta instrucciones en lenguaje natural para definir la tarea.
-- Aprendizaje por refuerzo: política ajustada con Recap sobre rollouts propios.
-- Integración con LeRobot: compatible con el ecosistema de entrenamiento y despliegue de políticas robóticas de Hugging Face.
-- No se documentan capacidades de tool calling, agentes multi-paso, multilingüismo general ni modos de razonamiento explícito.
+- Control robótico de manipulación para inserción de cables en el entorno AIC.
+- Procesamiento conjunto de observaciones visuales y consignas textuales (VLA).
+- Condicionamiento por ventaja en tiempo de despliegue: la política puede condicionarse a ventaja positiva o negativa mediante un token de texto.
+- Aprendizaje por refuerzo a partir de rollouts, sin necesidad de correcciones humanas en esta variante.
+- No se documentan capacidades de tool calling, agentes multi-paso, generación de código, matemáticas ni visión general fuera de la tarea robótica.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inserción de cables en ensamblaje automatizado: es la tarea objetivo del entrenamiento; la política se usaría para controlar un brazo robótico en una celda de montaje con observación visual directa.
-- Investigación en RL para robótica: sirve como referencia negativa controlada para estudiar el sobreentrenamiento, comparando su rendimiento (949 puntos, 0 inserciones) con el checkpoint de 20k (1229 puntos, 2 inserciones completas).
-- Reproducción de experimentos: el código asociado en GitHub permite replicar el pipeline de ajuste fino y evaluar variantes de número de pasos.
-- Benchmarking de políticas VLA: útil como baseline en 36 ensayos estandarizados para medir precisión en tareas de inserción.
-- Docencia y formación: ejemplo real de cómo el exceso de pasos sobre datos sesgados degrada una política aprendida por refuerzo.
-- Integración en pipelines LeRobot: despliegue dentro de flujos de evaluación automatizada de políticas robóticas con la librería lerobot.
+- Investigación en aprendizaje por refuerzo para robótica: sirve como referencia reproducible para estudiar el efecto del condicionamiento por ventaja (RECAP) sobre un VLA en una tarea de manipulación fina.
+- Estudio de sobreentrenamiento: al estar documentado como checkpoint degradado frente al de 20.000 pasos, es útil como caso negativo para analizar cómo el exceso de pasos sobre datos con muchas rollouts perjudica la política.
+- Reproducción de experimentos: el código está publicado en el repositorio `eee598-aic`, lo que permite replicar el pipeline de entrenamiento y evaluación.
+- Benchmark de inserción de cables: la métrica de 36 ensayos y el recuento de inserciones completas permiten comparar variantes del método de forma controlada.
+- Base para afinar en tareas de ensamblaje similares: al partir de X-VLA, puede servir de punto de partida para otras tareas de manipulación con el mismo esquema de condicionamiento por ventaja.
+- Docencia y divulgación: ilustra de forma concreta la integración de una función de valor con estado privilegiado y una política VLA condicionada, con resultados numéricos publicados.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (36 ensayos por checkpoint):
+La model card incluye una evaluación propia sobre 36 ensayos en la tarea de inserción de cables:
 
 | Modelo | Total (36 ensayos) | Inserciones completas |
 |---|---|---|
-| `xvla-recap-v2-20k` (mejor) | 1229 | 2 |
-| `xvla-recap-v1` (ronda 1) | 1163 | 2 |
-| `xvla-recap-v2` 40k (este modelo) | 949 | 0 |
+| Round 2 a 20k pasos (`xvla-recap-v2-20k`) — mejor | 1229 | 2 |
+| Round 1 (`xvla-recap-v1`) | 1163 | 2 |
+| Round 2 a 40k pasos (este modelo) | 949 | 0 |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~880 M parámetros en FP16, aproximadamente 1,8 GB solo para pesos; en FP32, unos 3,5 GB. No se dispone de cifras oficiales de cuantización.
-- GPU recomendadas: no disponibles en la documentación; por tamaño, una GPU consumer moderna (RTX 3060 12 GB o superior) debería alojar los pesos con holgura.
-- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño del repositorio (1,8 GB) y el número de parámetros.
-- Opciones de despliegue: librería LeRobot; no se documentan soportes específicos para vLLM, llama.cpp, Ollama o TGI (no es un LLM de texto).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 879,7 millones de parámetros en safetensors, el peso en precisión completa ronda los 1,8 GB, por lo que en FP16 cabría en GPUs de consumo con al menos 4-6 GB de VRAM, aunque no se documenta la cuantización ni el consumo real durante la inferencia.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU de consumo? Probablemente sí por tamaño de pesos, pero no está confirmado en la información proporcionada.
+- Opciones de despliegue: librería LeRobot; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un VLA de control robótico).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (36 ensayos) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (36 ensayos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `xvla-recap-v2` 40k (este) | ~880 M | no disponible | 949 puntos, 0 inserciones | no disponible | Hugging Face |
+| `xvla-recap-v2` (este) | 879,7 M | no disponible | 949 puntos, 0 inserciones | no disponible | Hugging Face |
 | `xvla-recap-v2-20k` | no disponible | no disponible | 1229 puntos, 2 inserciones | no disponible | Hugging Face |
 | `xvla-recap-v1` | no disponible | no disponible | 1163 puntos, 2 inserciones | no disponible | Hugging Face |
 
@@ -82,18 +81,18 @@ No se dispone de información sobre otros modelos VLA comparables en la document
 
 ## Limitaciones y advertencias
 
-- Sobreentrenamiento confirmado: el autor advierte explícitamente de que este checkpoint está sobreentrenado y recomienda el de 20k pasos.
-- Cero inserciones completas en 36 ensayos: el rendimiento en la tarea objetivo es nulo en el criterio de éxito principal.
-- Licencia no disponible: no puede confirmarse el uso comercial ni la redistribución.
-- Idiomas no especificados: al ser un VLA, el alcance lingüístico está limitado a las instrucciones de entrenamiento.
-- Especialización estrecha: entrenado para inserción de cables; no es un modelo generalista.
-- Riesgo de sobreajuste a los datos de rollouts: la model card atribuye la degradación a los 20k pasos extra sobre datos cargados de rollouts.
-- Sin datos de sesgos, alucinación o robustez fuera de la tarea; no aplicables en el sentido de un LLM, pero sin evaluación disponible.
-- Sin información sobre cuantización ni despliegue en producción más allá de LeRobot.
+- Checkpoint sobreentrenado: el autor recomienda explícitamente usar `xvla-recap-v2-20k` en su lugar; este modelo obtiene 949 puntos frente a 1229 y ninguna inserción completa.
+- Especialización extrema: solo está entrenado para la tarea de inserción de cables en el entorno AIC; no es un modelo de propósito general.
+- Entrenado sin correcciones humanas: la variante RECAP empleada usa demostraciones y rollouts, lo que puede limitar la calidad de la señal de ventaja frente a métodos con correcciones.
+- Correlación de valor moderada (0,55): la función de valor no es perfecta, lo que puede introducir ruido en el condicionamiento por ventaja.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
+- Idiomas y contexto no documentados: no hay información sobre soporte multilingüe ni longitud de contexto.
+- Riesgo de alucinación y sesgos: no evaluado en la información disponible; en un VLA el riesgo se traduce en acciones incorrectas o inseguras en el robot.
+- Uso en producción: al tratarse de un checkpoint de investigación degradado, no es adecuado para despliegues reales sin una reevaluación exhaustiva.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/muhammad-ibraheem/xvla-recap-v2
-- Checkpoint recomendado (20k): https://huggingface.co/muhammad-ibraheem/xvla-recap-v2-20k
-- Ronda 1: https://huggingface.co/muhammad-ibraheem/xvla-recap-v1
-- Código: https://github.com/ibraheem-111/eee598-aic
+- Modelo en Hugging Face: https://huggingface.co/muhammad-ibraheem/xvla-recap-v2
+- Checkpoint recomendado: https://huggingface.co/muhammad-ibraheem/xvla-recap-v2-20k
+- Código del proyecto: https://github.com/ibraheem-111/eee598-aic
+- Artículo de referencia (π*0.6, RECAP): https://arxiv.org/abs/2511.14759

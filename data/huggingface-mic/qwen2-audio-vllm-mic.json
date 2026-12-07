@@ -41,11 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "The official repo of Qwen2-Audio chat & pretrained large ... - GitHub",
-      "url": "https://github.com/qwenlm/qwen2-audio",
-      "snippet": "9 We released the checkpoints of both Qwen2-Audio-7B and Qwen2-Audio-7B-Instruct on ModelScope and Hugging Face. ... Mic | iOS | Android, MMSpeech-base ..."
-    }
-  ]
+  "sources": []
 }

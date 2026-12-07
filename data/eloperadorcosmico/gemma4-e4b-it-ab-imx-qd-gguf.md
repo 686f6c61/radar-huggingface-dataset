@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Gemma4-E4B-IT-AB-IMX-QD.gguf es un artefacto de pesos publicado en Hugging Face por el usuario eloperadorcosmico bajo licencia apache-2.0. Por la nomenclatura del identificador, se trata de una cuantizacion en formato GGUF de un modelo de la familia Gemma (presumiblemente una variante "4" con tamano "E4B", instruida y ajustada, con sufijos "AB", "IMX" y "QD" que no se documentan en la model card). El repositorio no incluye pipeline declarado, ni idiomas, ni descripcion tecnica alguna mas alla de la linea de licencia.
+Gemma4-E4B-IT-AB-IMX-QD es una cuantización GGUF personalizada del modelo `google/gemma-4-E4B-it`, publicada por el usuario eloperadorcosmico. Se trata de una variante "abliterated" (se han neutralizado las direcciones de rechazo mediante proyección de activaciones) y multimodal, calibrada con una matriz de importancia bilingüe (español/inglés) y empaquetada con cuantización dinámica híbrida para ejecución en GPU mediante CUDA y `llama.cpp`. El objetivo es ofrecer un modelo de razonamiento y visión que quepa en GPUs de consumo de 6-8 GB de VRAM sin degradar en exceso la fidelidad semántica.
 
-La model card publicada es practicamente vacia: unicamente contiene el bloque de metadatos con `license: apache-2.0`, sin secciones de arquitectura, entrenamiento, benchmarks ni instrucciones de uso. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y las fechas de creacion y actualizacion son identicas (2026-12-04T01:38:54Z), lo que sugiere una publicacion unica sin mantenimiento posterior.
+La familia Gemma 4 E4B emplea la etiqueta "E" para indicar *Effective 4B*: aproximadamente 4.500 millones de parámetros efectivos por token, aunque el conteo bruto de tensores almacenados en el archivo GGUF ronda los 8.000 millones debido a la arquitectura *Per-Layer Embeddings* (PLE). El dato real de safetensors reporta 7.463.019.050 parámetros totales. El repositorio ocupa 5,3 GB e incluye el modelo principal (4,26 GB), el proyector visual `mmproj` (992 MB), la matriz de importancia (8,87 MB) y una plantilla de chat Jinja canónica.
 
-Por tanto, esta ficha debe interpretarse como una descripcion del artefacto disponible y de lo que razonablemente puede inferirse del identificador y del formato, no como una evaluacion tecnica verificada. Cualquier dato no confirmado se marca explicitamente como "no disponible". Se recomienda precaucion antes de usar estos pesos en produccion: al no haber model card, no es posible verificar la procedencia exacta del modelo base, el proceso de cuantizacion ni los datos de ajuste.
+Es relevante para desarrolladores que quieran desplegar un modelo multimodal instructivo con capacidades de visión y OCR en hardware modesto, con control total sobre la plantilla de chat y la reproducibilidad de la cuantización. La licencia es Apache 2.0 y el pipeline declarado es `image-text-to-text`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only de la familia Gemma, no confirmado) |
-| Parametros totales | no disponible (el identificador sugiere una variante "E4B", sin cifra confirmada) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el sufijo "QD" podria indicar un tipo de cuantizacion concreto, no documentado) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer multimodal con Per-Layer Embeddings (PLE); familia Gemma 4 E4B |
+| Parametros totales | 7.463.019.050 (safetensors); ~4,5B efectivos por token |
+| Parametros activos | no disponible (no es MoE; "E4B" indica Effective 4B) |
+| Longitud de contexto | no disponible en la informacion (los ejemplos de uso emplean `-c 8192`) |
+| Tipos de cuantizacion | Dinamica hibrida: capas de atencion en Q8_0; capas FFN y embeddings en K-quants/Q4 guiados por imatrix |
+| Idiomas soportados | Espanol e ingles (segun tags y calibracion imatrix bilingue) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (modelo principal, proyector mmproj, imatrix) + plantilla Jinja |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura en la model card. El identificador del repositorio incluye "Gemma4", lo que apunta a un modelo de la familia Gemma de Google, y el sufijo "IT" sugiere una variante ajustada para instrucciones (instruction-tuned). El sufijo "E4B" no se corresponde con ningun esquema de nombres documentado publicamente para Gemma y podria referirse a un tamano, a una variante experimental o a una convencion propia del autor. Los sufijos "AB", "IMX" y "QD" no estan explicados en ningun sitio del repositorio.
+El modelo base es `google/gemma-4-E4B-it`, un transformer multimodal instructivo de la familia Gemma 4 con arquitectura *Per-Layer Embeddings* (PLE). Esta variante no ha sido reentrenada: es una cuantizacion GGUF del modelo base, por lo que conserva los pesos y el comportamiento del instructivo original. La innovacion tecnica de esta publicacion reside en el proceso de cuantizacion y empaquetado, no en el entrenamiento.
 
-El formato GGUF indica que los pesos han sido convertidos para su uso con la familia de herramientas llama.cpp y derivados (Ollama, LM Studio, etc.). No se documenta el numero de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF/DPO ni ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, etc.). Tampoco se indica que herramienta de cuantizacion se uso ni el nivel de bits resultante.
+La cuantizacion emplea una matriz de importancia (`imatrix-e4b.gguf`, 8,87 MB) calibrada de forma bilingue en espanol e ingles para proteger los pesos criticos frente a la compresion. La estrategia es hibrida y dinamica: las capas de atencion (`attn_q`, `attn_k`, `attn_v`, `attn_output`) se preservan en Q8_0 para evitar deriva semantica en ventanas de contexto largas, mientras que las capas feed-forward (`ffn_*`) y los embeddings se cuantizan en K-quants/Q4 guiados por imatrix para reducir el consumo de VRAM. Adicionalmente, la variante ha sido "abliterated" mediante proyeccion de activaciones para eliminar las direcciones ortogonales de rechazo excesivo, segun declara el autor. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de la familia Gemma ajustado para instrucciones, aunque no verificada en este artefacto.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el repositorio no declara idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion local: el formato GGUF permite inferencia en CPU y GPU con llama.cpp y herramientas compatibles, sujeto a que el artefacto sea valido.
+- Generacion de texto y razonamiento multi-paso en espanol e ingles.
+- Entrada multimodal de imagenes: descripcion de imagenes, lectura de documentos densos y OCR mediante el proyector `mmproj` de 992 MB.
+- Seguimiento estricto de instrucciones heredado del modelo instructivo base, con plantilla Jinja canonica para formateo de turnos y roles.
+- Soporte de llamada a herramientas (tool calling) a traves de la plantilla Jinja incluida, compatible con `llama.cpp` y servidores OpenAI-compatibles.
+- Comportamiento "abliterated": menor tasa de rechazos ante peticiones que el modelo base podria declinar.
+- Compatibilidad con kernels CUDA de `llama.cpp`, descarga total de capas a GPU (`-ngl 99`) y Flash Attention (`-fa`).
+- Capacidad de ejecucion en modo texto puro o multimodal segun se cargue o no el proyector visual.
 
 ## Casos de uso
 
-- Prototipado local en estaciones de trabajo sin GPU dedicada: al estar en formato GGUF, puede cargarse con llama.cpp u Ollama para pruebas de generacion de texto en CPU, siempre que el artefacto se valide primero.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad de una cuantizacion GGUF frente a los pesos originales, si se dispone de acceso al modelo base.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia apache-2.0 declarada facilita su integracion en productos comerciales, aunque conviene verificar que la licencia del modelo base sea compatible.
-- Experimentacion academica con modelos pequenos: adecuado para laboratorios que necesitan un modelo de instrucciones ejecutable en hardware modesto para tareas de generacion de texto.
-- Pruebas de integracion con herramientas de inferencia local: sirve para validar pipelines con llama.cpp, Ollama o LM Studio antes de adoptar un modelo mayor.
-- Fine-tuning ligero sobre el artefacto: no recomendado sin documentacion, pero tecnicamente posible si se dispone de los pesos en precision completa.
+- OCR y extraccion de datos de documentos: cargando el proyector `mmproj`, el modelo puede leer facturas, formularios o capturas y transcribir su contenido, gracias a la preservacion en Q8_0 de las capas de atencion que sostienen la fidelidad en contextos largos.
+- Atencion al cliente bilingue: con la plantilla Jinja canonica y contexto de 8K tokens en los ejemplos del autor, puede gestionar conversaciones multi-turno en espanol e ingles con formato de roles estricto.
+- Asistente de escritorio con vision en GPU de consumo: al caber en 6-8 GB de VRAM con el proyector cargado, permite desplegar un asistente local que describe imagenes o responde sobre capturas de pantalla.
+- Generacion de codigo y explicaciones tecnicas: el modelo base instructivo conserva capacidad de razonamiento y codigo; la variante mantiene las capas de atencion en alta precision para no degradar la coherencia en respuestas largas.
+- Integracion en pipelines OpenAI-compatibles: la plantilla Jinja y el formato GGUF permiten servirlo con `llama.cpp` detras de una API compatible con OpenAI para tool calling en agentes automatizados.
+- Analisis de imagenes tecnicas: diagramas, esquemas o fotografias de equipos pueden procesarse con el proyector visual para extraer elementos y texto, segun el ejemplo de uso del autor.
+- Prototipado e investigacion de alineacion: al ser una variante abliterated, sirve para estudiar el comportamiento del modelo sin las direcciones de rechazo, util en experimentos de seguridad y evaluacion de sesgos.
 
 ## Benchmarks y rendimiento
 
@@ -53,26 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el tipo exacto de cuantizacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamano real del modelo, que no se documenta.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan conversion previa.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el autor indica que el modelo, con el proyector visual cargado, cabe comodamente en GPUs de 6 a 8 GB de VRAM. El modelo principal pesa 4,26 GB y el `mmproj` 992 MB.
+- GPU recomendadas: no se especifican modelos concretos; el autor menciona GPUs NVIDIA con CUDA y descarga total de capas (`-ngl 99`).
+- GPU de consumo: si, segun el autor, en el rango de 6-8 GB de VRAM con vision activada.
+- Opciones de despliegue: `llama.cpp` (CLI `llama-cli` y `llama-mtmd-cli` para multimodal), servidores OpenAI-compatibles con `--chat-template-file`, y por extension cualquier runtime que consuma GGUF (no confirmado para Ollama, vLLM o TGI en la informacion disponible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no poder confirmar el tamano, la arquitectura ni el modelo base exacto, no es posible establecer una comparacion fiable con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+|---|---|---|---|---|---|
+| Gemma4-E4B-IT-AB-IMX-QD (esta ficha) | 7,46B totales / ~4,5B efectivos | no disponible | Si (mmproj) | Apache 2.0 | GGUF |
+| google/gemma-4-E4B-it (base) | ~4,5B efectivos | no disponible | Si | Apache 2.0 | safetensors |
+| Otras variantes abliterated de Gemma 4 E4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion, lo que impide validar el comportamiento del modelo.
-- Procedencia incierta: el identificador sugiere un modelo de la familia Gemma, pero no se confirma el modelo base ni el proceso de cuantizacion.
-- Riesgo de artefacto defectuoso: con 0 descargas y 0 likes, no hay evidencia de que los pesos hayan sido probados por terceros.
-- Sesgos y alucinaciones: no documentados; cualquier modelo de lenguaje presenta riesgo de alucinacion, pero no hay evaluacion especifica para este artefacto.
-- Limitaciones de contexto e idioma: desconocidas.
-- Licencia: apache-2.0 declarada, lo que permite uso comercial, pero conviene verificar que sea compatible con la licencia del modelo base original, que podria imponer restricciones adicionales.
-- Uso en produccion: desaconsejado sin una validacion previa del artefacto y sin documentacion del autor.
+- La variante abliterated elimina las direcciones de rechazo: puede generar contenido que el modelo base declinaria, lo que exige filtros y politicas de uso adicionales en produccion.
+- Riesgo de alucinacion inherente a los modelos de ~4,5B efectivos, especialmente en tareas de razonamiento complejo o extraccion de datos de imagenes.
+- La cuantizacion Q4 en capas FFN y embeddings puede introducir perdida de precision frente a los pesos originales en safetensors, aunque las capas de atencion se preservan en Q8_0.
+- El contexto maximo no se declara en la model card; los ejemplos usan 8192 tokens, por lo que no debe asumirse una ventana mayor sin verificacion.
+- Soporte linguistico declarado limitado a espanol e ingles; el rendimiento en otros idiomas no esta garantizado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base `google/gemma-4-E4B-it` y las obligaciones de atribucion.
+- Repositorio con 0 likes y 909 descargas: no hay validacion comunitaria amplia ni benchmarks propios que respalden las afirmaciones del autor.
+- El conteo de parametros mostrado por el Hub (~8B) difiere del efectivo (~4,5B); tenerlo en cuenta al planificar VRAM y throughput.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eloperadorcosmico/Gemma4-E4B-IT-AB-IMX-QD.gguf
+- Repositorio Hugging Face: https://huggingface.co/eloperadorcosmico/Gemma4-E4B-IT-AB-IMX-QD.gguf
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- No se han encontrado en la informacion disponible papers, blogs, repositorios o demos adicionales del autor.

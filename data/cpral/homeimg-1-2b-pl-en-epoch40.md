@@ -2,101 +2,100 @@
 
 ## Resumen
 
-HomeIMG-1.2B-PL-EN-epoch40 es un modelo de difusion texto-a-imagen desarrollado por el usuario cpral, publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un checkpoint intermedio de un curriculum de entrenamiento multirresolucion (64 → 96 → 128 → 256 px) que en esta iteracion se ha entrenado especificamente a 96×96 px. El modelo es bilingue polaco-ingles y esta pensado como paso experimental dentro de una progresion de resolucion, no como un generador de imagenes de uso general.
+HomeIMG-1.2B-PL-EN-epoch40 es un modelo de difusion texto-a-imagen desarrollado por el usuario cpral, concebido como una etapa intermedia dentro de un curriculum de entrenamiento progresivo en resolucion. No es un modelo de proposito general para generar imagenes en resolucion util, sino un checkpoint de investigacion que opera de forma nativa a 96x96 pixeles y que sirve como escalon entre la etapa de 64 px (epoch34) y las futuras etapas de 128 y 256 px. Su interes radica en la tecnica de interpolacion de posiciones RoPE con `rope_ref` 64, que permite que el modelo cubra el mismo campo de 64 posiciones por lado independientemente de la resolucion, evitando que el modelo vea posiciones desconocidas al cambiar de tamano.
 
-Arquitectonicamente es un diffusion transformer (DiT) con flow matching rectificado (rectified flow), 1.235 millones de parametros y 12 bloques, que parte de las medias EMA del checkpoint epoch34 y se reentrena durante 6 epocas adicionales a 96 px. Incorpora una innovacion tecnica destacable: interpolacion de posiciones RoPE con `rope_ref` 64, que escala las posiciones de los tokens de imagen para que en cualquier resolucion el lienzo cubra el mismo campo de 64 posiciones por lado, evitando que el modelo vea posiciones desconocidas al cambiar de resolucion.
+El modelo es bilingue polaco-ingles, con 1.235.000.832 parametros totales (unos 1,2B) y una arquitectura de diffusion transformer con entrenamiento por rectified flow. Utiliza un denoiser propio y un text encoder basado en Poziomka-Baza (un modelo de lenguaje de 2B con expertos en int8, congelado durante el entrenamiento). El repositorio ocupa 9,8 GB e incluye pesos en safetensors junto con codigo personalizado (`custom_code`) que requiere `trust_remote_code=True` y una version de diffusers con `AutoencoderKLFlux2`.
 
-Su relevancia es fundamentalmente metodologica: documenta de forma transparente el proceso de escalado progresivo de resolucion en modelos de difusion pequenos, con resultados cuantitativos (EMA val/loss 0,7021 a 96 px) y una evaluacion cualitativa honesta de las limitaciones en cada resolucion. No es un modelo apto para produccion de imagenes finales, sino una pieza de investigacion reproducible con codigo de entrenamiento publico.
+La relevancia de esta ficha es doble: por un lado, documenta un experimento abierto sobre escalado de resolucion en modelos de difusion con RoPE interpolado; por otro, advierte con claridad de que el modelo no debe usarse en produccion para imagenes de calidad, ya que a 256 px la escena se repite y los objetos se descomponen en copias multiples, y a 96 px los detalles (caras, texto, objetos pequenos) son solo un esbozo. La licencia es Apache-2.0 para denoiser, refiner y codigo, mientras que el text encoder hereda la licencia de Poziomka-Baza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) con flow matching rectificado; 12 bloques; text encoder Poziomka (bf16, expertos en int8); VAE FLUX.2 small decoder |
+| Arquitectura | Diffusion transformer (DiT) con flow matching / rectified flow; denoiser de 12 bloques; text encoder Poziomka-Baza (2B, expertos en int8) |
 | Parametros totales | 1.235.000.832 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (text encoder Poziomka; longitud de prompt no especificada) |
-| Tipos de cuantizacion | no disponible (pesos en bf16; expertos del text encoder en int8) |
-| Idiomas soportados | pl, en |
-| Licencia | Apache-2.0 (text_encoder bajo openmdw-1.1; VAE Apache-2.0 de Black Forest Labs) |
-| Formato de pesos | safetensors (libreria diffusers, custom_pipeline) |
+| Parametros activos | no disponible (no es un MoE en el denoiser; el text encoder usa expertos en int8) |
+| Longitud de contexto | no disponible (prompts de texto; sin ventana de contexto declarada) |
+| Tipos de cuantizacion | no disponible para el denoiser; text encoder en bf16 con expertos en int8 |
+| Idiomas soportados | polaco (pl), ingles (en) |
+| Licencia | Apache-2.0 (denoiser, refiner y codigo); text_encoder sujeto a la licencia de Poziomka-Baza |
+| Formato de pesos | safetensors; libreria diffusers con `custom_pipeline` y `trust_remote_code` |
 
 ## Arquitectura y entrenamiento
 
-El denoiser es un diffusion transformer de 12 bloques y 1235M de parametros que opera sobre latentes de 6×6×128 producidos por el encoder de FLUX.2 a partir de imagenes de 96×96 px. El objetivo de entrenamiento es rectified flow: `z_t = (1−t)·x + t·ε`, con objetivo `ε − x`, perdida MSE y `t ~ logit-normal(0, 1)` sin desplazamiento de horario; el 10% de los prompts se sustituyen por vacio. No se emplea REPA. El text encoder es Poziomka (congelado, bf16 con expertos en int8) y el decodificador VAE es el small decoder de FLUX.2 sin modificaciones.
+El denoiser es un diffusion transformer de 12 bloques y 1235M de parametros que parte de las weights EMA de HomeIMG-1.2B-PL-EN-epoch34. El entrenamiento sigue el objetivo de rectified flow con `z_t = (1−t)·x + t·ε`, objetivo `ε − x`, perdida MSE y `t ~ logit-normal(0, 1)`, sin desplazamiento de horario, con un 10% de prompts sustituidos por prompt vacio y sin REPA. La innovacion principal de esta etapa es la interpolacion de posiciones RoPE con `rope_ref` 64: las posiciones de los tokens de imagen se escalan de modo que en cada resolucion la imagen cubre el mismo campo de 64 posiciones por lado (el token i de un lado con n tokens tiene posicion `(i + 0,5)·64/n − 0,5`; el espaciado es de unos 10,7 en 96 px, 4 en 256 px y 1 en 1024 px). Los primeros 2560 pasos usaron posiciones enteras y a partir de ahi el entrenamiento se reanudo desde un checkpoint con `rope_ref` 64.
 
-El entrenamiento parte de las medias EMA de HomeIMG-1.2B-PL-EN-epoch34 y cubre 6 epocas a 96 px: 8613 pasos × 4096 = 35,3 millones de muestras, sobre 5,88 millones de imagenes del dataset QLNI/FLUX-Reason-6M-flux2-latents reescaladas a 96×96 (latente 256 px → decodificador completo FLUX.2 → bicubico con antialiasing → encoder FLUX.2), con captions traducidos al polaco en el 50% de los casos. Los primeros 2560 pasos usaron posiciones RoPE enteras; a partir de ahi el entrenamiento se reanudo desde checkpoint con `rope_ref` 64. El optimizador combina MuLoCo (8 replicas promediadas cada 64 pasos), Muon (CMuon, lr 3e-3, momentum en bf16, Newton-Schulz cada 3 pasos) y AdamW para el resto. El entrenamiento se ejecuto en 8× RTX 3090 Ti en bf16, a 900–1000 imagenes/s y aproximadamente 10 horas.
-
-La innovacion principal es la interpolacion de posiciones RoPE: el token *i* de un lado con *n* tokens recibe la posicion `(i + 0,5)·64/n − 0,5`, de modo que la separacion entre tokens es de ~10,7 en 96 px, 4 en 256 px y 1 en 1024 px. Esto permite que etapas posteriores de mayor resolucion solo densifiquen la rejilla sin introducir posiciones fuera de distribucion.
+Los datos proceden de QLNI/FLUX-Reason-6M-flux2-latents (5,88 millones de imagenes) reescaladas a 96x96 px: latent de 256 px, decodificador completo FLUX.2, bicubic con antialiasing y reencodificado FLUX.2, dando un latent de 6x6x128. El 50% de los captions estan en polaco (cpral/FLUX-Reason-6M-captions-pl, traducciones automaticas de un modelo de 2B). El entrenamiento duro 6 epocas, 8613 pasos x 4096 = 35,3 millones de muestras, sobre 8x RTX 3090 Ti en bf16, con unas 900-1000 imagenes/s y unas 10 horas. El optimizador combina MuLoCo (8 replicas promediadas cada 64 pasos), Muon (CMuon, lr 3e-3, momentum en bf16, Newton-Schulz cada 3 pasos) y AdamW para el resto. El pipeline se invoca como `AuroraIMG2Pipeline` mediante `custom_pipeline`.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a 96×96 px (resolucion de entrenamiento) y, con `resolution=`, otras resoluciones cuadradas multiplo de 16.
-- Generacion bilingue: prompts en polaco e ingles, con captions de entrenamiento traducidos al polaco en la mitad del dataset.
-- Composicion de escenas simples a baja resolucion: objetos, animales, escenas descritas en el prompt.
-- Salida de imagenes cuadradas a 64, 96, 128 y 256 px (con calidad degradada fuera de 96 px, ver limitaciones).
-- Inferencia con el pipeline `AuroraIMG2Pipeline` de diffusers mediante `custom_pipeline` y `trust_remote_code=True`.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento: es exclusivamente un modelo de generacion de imagenes.
+- Generacion de imagenes texto-a-imagen a 96x96 px (resolucion de entrenamiento) y, con `resolution=`, a otros tamanos cuadrados multiplos de 16.
+- Generacion bilingue: acepta prompts en polaco y en ingles.
+- Composicion de escenas simples a partir de descripciones textuales, con seed controlable y CFG ajustable (valores de referencia: 50 pasos de Euler, CFG 3,0).
+- Salida a 64 px funcional, con menos detalle que a 96 px.
+- Salida a 128 px parcialmente usable: la composicion suele seguir el prompt, pero aparecen objetos mas pequenos y a veces copias duplicadas.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de generacion de imagenes.
+- No dispone de modo thinking, vision de entrada, audio ni otras modalidades.
+- Integracion en aplicaciones moviles mediante Nightmare Mobile para HomeIMG (releases en GitHub).
 
 ## Casos de uso
 
-- Investigacion sobre curriculum de resolucion en difusion: el modelo sirve como punto de control documentado (64 → 96 → 128 → 256 px) para estudiar como afecta el escalado progresivo a la calidad y a la estabilidad del entrenamiento.
-- Estudio de interpolacion de posiciones RoPE: permite reproducir el experimento de `rope_ref` 64 y medir su efecto sobre la repeticion de escenas a resoluciones no vistas durante el entrenamiento.
-- Generacion de iconos y miniaturas de muy baja resolucion: a 96×96 px puede producir avatares, sprites o placeholders para prototipos de interfaz donde el detalle no es critico.
-- Pruebas de pipelines de difusion en hardware modesto: con 1,2B de parametros y salida de 96 px, el coste de inferencia es bajo y cabe en GPUs de consumo para validar integraciones con diffusers.
-- Fine-tuning y experimentos academicos: al ser Apache-2.0 y con codigo de entrenamiento publico, es una base barata para probar tecnicas de optimizacion (Muon, MuLoCo) o variantes de flow matching.
-- Generacion bilingue de datos sinteticos a baja resolucion: util para aumentar datasets de polaco o ingles en tareas de vision donde la resolucion nativa sea pequena.
-- Docencia y divulgacion: ejemplo reproducible de un DiT pequeno entrenado desde cero con objetivos rectified flow y evaluacion cualitativa por resolucion.
+- Investigacion sobre escalado de resolucion en difusion: el modelo sirve para estudiar como afecta la interpolacion RoPE (`rope_ref` 64) a la coherencia de la escena al cambiar de resolucion, comparando los grids de 64, 96, 128 y 256 px publicados por el autor.
+- Reproduccion de experimentos de curriculum: permite partir de este checkpoint de 96 px para entrenar las siguientes etapas de 128 y 256 px, tal como plantea el plan 64 → 96 → 128 → 256 px.
+- Generacion de miniaturas y placeholders: a 96x96 px el modelo produce composiciones reconocibles utiles como iconos o avatares de baja resolucion en prototipos de interfaz.
+- Pruebas de pipeline en movil: la integracion en Nightmare Mobile permite validar el flujo completo de inferencia (carga de Poziomka, tokenizer, denoiser) en Android con imagenes de 96 px.
+- Docencia y divulgacion: sirve para explicar de forma tangible el funcionamiento de rectified flow, el papel del text encoder congelado y el efecto de las posiciones RoPE en modelos de difusion.
+- Generacion de datos sinteticos de baja resolucion para tareas auxiliares (clasificacion gruesa, deteccion de composicion escena-objeto) donde no se requiere detalle fino.
+- Evaluacion comparativa de tecnicas de entrenamiento: al documentar el autor la perdida EMA val/loss (0,7021 a 96 px), permite contrastar variantes de optimizador (MuLoCo, Muon) en un entorno reproducible con 8x RTX 3090 Ti.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID, CLIP score) en la informacion disponible. El autor unicamente reporta la perdida de validacion EMA:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID, etc.) en la informacion disponible. El autor unicamente reporta la perdida de validacion EMA:
 
-| Metrica | Valor | Contexto |
+| Metrica | Valor | Notas |
 |---|---|---|
-| EMA val/loss a 96 px | 0,7021 | velocity MSE sobre 4096 imagenes reservadas, a 96 px (0,7025 en el paso 8192) |
-| EMA val/loss a 64 px (epoch34) | 0,7568 | no comparable con la anterior por distinta resolucion |
-| EMA val/loss a 256 px (epoch22) | 0,6170 | no comparable con la anterior por distinta resolucion |
-| FD-DINOv2 | no medido | — |
-
-El propio autor advierte que las perdidas de validacion entre resoluciones no son comparables entre si.
+| EMA val/loss a 96 px | 0,7021 | MSE de velocidad sobre 4096 imagenes reservadas, a 96 px; seguia bajando al final (0,7025 en el paso 8192) |
+| EMA val/loss a 64 px (epoch34) | 0,7568 | No comparable con la de 96 px |
+| EMA val/loss a 256 px (epoch22) | 0,6170 | No comparable con la de 96 px |
+| FD-DINOv2 | no medido | El autor indica explicitamente que no se midio |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 1,2B de parametros en bf16 y un VAE FLUX.2, se estima un consumo moderado (orden de pocos GB), aunque la cifra exacta no esta publicada.
-- GPU de entrenamiento utilizadas: 8× RTX 3090 Ti en bf16, aproximadamente 10 horas para 6 epocas a 96 px.
-- GPU recomendadas para inferencia: cualquier GPU con soporte bf16; el entrenamiento se valido en RTX 3090 Ti, por lo que tarjetas de consumo de gama alta son suficientes.
-- Cabe en GPU de consumo: si, segun el perfil de entrenamiento (RTX 3090 Ti); no se especifican requisitos minimos.
-- Opciones de despliegue: diffusers con `DiffusionPipeline.from_pretrained(..., custom_pipeline=REPO, trust_remote_code=True)`; requiere una version de diffusers con `AutoencoderKLFlux2`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de este tipo).
-- Latencia y throughput: no disponibles para inferencia; en entrenamiento se reportan 900–1000 imagenes/s con 8× RTX 3090 Ti.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 1,2B parametros en el denoiser y un text encoder de 2B en bf16 (expertos en int8), es razonable esperar varios GB, pero el autor no publica una cifra concreta.
+- GPU de entrenamiento documentadas: 8x RTX 3090 Ti en bf16, con unas 900-1000 imagenes/s y unas 10 horas para 6 epocas.
+- GPU recomendadas para inferencia: no disponible en la informacion; por tamano, cabe en GPUs de consumo con suficiente VRAM, pero no se confirma un modelo concreto.
+- Despliegue: diffusers con `DiffusionPipeline.from_pretrained(..., custom_pipeline=REPO, trust_remote_code=True)`, requiriendo una version de diffusers con `AutoencoderKLFlux2`; tambien existe integracion movil via Nightmare Mobile para HomeIMG.
+- Latencia y throughput de inferencia: no disponibles; solo se documenta el throughput de entrenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion | Contexto / text encoder | Licencia | Disponibilidad |
+| Modelo | Parametros | Resolucion nativa | Contexto/idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HomeIMG-1.2B-PL-EN-epoch40 | 1,235B | 96×96 px (entrenamiento) | Poziomka bilingue pl/en | Apache-2.0 (text encoder openmdw-1.1) | Hugging Face, 28 descargas |
-| HomeIMG-1.2B-PL-EN-epoch34 | 1,235B (12 bloques) | 64×64 px | Poziomka bilingue pl/en | Apache-2.0 | Hugging Face (checkpoint previo) |
-| HomeIMG-1.2B-PL-EN-epoch22 | no disponible | 256×256 px | Poziomka bilingue pl/en | Apache-2.0 | Hugging Face (etapa posterior del curriculum) |
+| HomeIMG-1.2B-PL-EN-epoch40 | 1,235B | 96x96 px | pl, en | Apache-2.0 (text encoder con licencia Poziomka) | Hugging Face, 67 descargas |
+| HomeIMG-1.2B-PL-EN-epoch34 | 1,235B (12 bloques) | 64x64 px | pl, en | Apache-2.0 | Hugging Face (checkpoint previo) |
+| HomeIMG-1.2B-PL-EN-epoch22 | no disponible | 256x256 px | pl, en | Apache-2.0 | Hugging Face (etapa posterior del curriculum) |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento cualitativo con alternativas de la misma categoria; la comparativa se limita a parametros, resolucion y licencia segun la informacion disponible.
+No se dispone de datos de benchmarks comparables entre estos checkpoints, ya que las perdidas de validacion no son comparables entre resoluciones. No se han identificado en la informacion proporcionada otros modelos de difusion bilingues pl-en de tamano similar para comparar.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio de curriculum a 96×96 px, no un modelo para generar imagenes en resolucion convencional; el autor lo indica explicitamente.
+- Es un checkpoint intermedio de curriculum, no un modelo para generar imagenes en resolucion habitual; el autor lo advierte explicitamente.
 - A 96 px hay poco espacio para detalles: caras, texto y objetos pequenos quedan solo esbozados.
-- A 128 px la composicion suele seguir el prompt, pero los objetos son mas pequenos y a veces aparecen copias duplicadas (por ejemplo, robots o cometas).
-- A 256 px el modelo no es utilizable: la escena se repite y los objetos se fragmentan en multiples copias pequenas; la interpolacion RoPE no elimino este problema.
-- Los captions en polaco son traducciones automaticas de un modelo de 2B, lo que introduce errores y sesgos derivados de los datos de entrenamiento.
-- Riesgo de alucinacion visual y de sesgos heredados del dataset FLUX-Reason-6M y de su traduccion automatica; no se documenta ninguna evaluacion de sesgo.
-- La licencia Apache-2.0 cubre refiner, denoiser y codigo; el `text_encoder/` incluye pesos de Poziomka-Baza bajo licencia openmdw-1.1 y el `vae/` es el decoder de FLUX.2 de Black Forest Labs (Apache-2.0). Los datasets tienen sus propias condiciones de uso.
-- Requiere `trust_remote_code=True` y una version de diffusers con `AutoencoderKLFlux2`, lo que anade dependencia de codigo personalizado en produccion.
+- A 256 px el modelo no es usable: la escena se repite y los objetos se descomponen en multiples copias pequenas (varios robots, cometas, zorros) y las fotografias presentan estelas; la interpolacion RoPE no elimino este problema y se requiere entrenamiento en 128 y 256 px.
+- A 128 px la composicion suele respetar el prompt, pero los objetos son mas pequenos y a veces aparecen copias duplicadas.
+- Los captions en polaco son traducciones automaticas de un modelo de 2B, por lo que heredan los sesgos y errores de ese traductor.
+- Riesgo de alucinacion visual y de composiciones incorrectas, propio de un modelo de difusion de baja resolucion y pocas epocas en esta etapa.
+- La licencia Apache-2.0 cubre denoiser, refiner y codigo, pero `text_encoder/` incluye pesos de Poziomka-Baza bajo su propia licencia, que debe revisarse para uso comercial.
+- Requiere `trust_remote_code=True` y codigo personalizado, lo que implica revisar el codigo del repositorio antes de ejecutarlo en produccion.
+- Solo soporta polaco e ingles; no hay soporte documentado de otros idiomas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch40
-- Checkpoint previo (epoch34, 64 px): https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch34
-- Checkpoint a 256 px (epoch22): https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch22
+- Checkpoint previo (64 px): https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch34
+- Checkpoint de 256 px: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch22
 - Text encoder Poziomka-Baza: https://huggingface.co/cpral/Poziomka-Baza-2026-09-05
-- Dataset de latentes: https://huggingface.co/datasets/QLNI/FLUX-Reason-6M-flux2-latents
+- Dataset de latents: https://huggingface.co/datasets/QLNI/FLUX-Reason-6M-flux2-latents
 - Dataset de captions en polaco: https://huggingface.co/datasets/cpral/FLUX-Reason-6M-captions-pl
 - Codigo de entrenamiento: https://github.com/adamo1139/trenowanie_generatora_obrazkow
+- Aplicacion movil Nightmare Mobile para HomeIMG: https://github.com/adamo1139/nightmare-mobile-HomeIMG/releases

@@ -2,101 +2,99 @@
 
 ## Resumen
 
-SmolLM3-3B FPL assistant es un ajuste fino por LoRA del modelo base HuggingFaceTB/SmolLM3-3B, desarrollado por PatrickBLB, orientado a tareas de Fantasy Premier League (FPL). El modelo resultante es un unico checkpoint fusionado en bf16 que resuelve dos tareas distintas seleccionables mediante el system prompt: busqueda de jugadores en lenguaje natural (Task 1) y asesoramiento de transferencias sobre una plantilla dada en JSON (Task 2). No requiere cargar adaptadores ni cambiar de modelo, lo que simplifica el despliegue.
+SmolLM3-3B FPL assistant es un ajuste fino del modelo base HuggingFaceTB/SmolLM3-3B, desarrollado por el usuario PatrickBLB, orientado a dos tareas concretas dentro del ecosistema de Fantasy Premier League (FPL): la busqueda de jugadores mediante consultas en lenguaje natural y el asesoramiento de transferencias a partir de una plantilla en formato JSON. El modelo resuelve el problema de traducir preguntas abiertas de un usuario sobre futbol fantasy a consultas estructuradas ejecutables, y de decidir movimientos de fichajes con razonamiento multi-paso sobre datos reales de la temporada 2026-27.
 
-La Task 1 se entreno con QLoRA sobre una version 4-bit del modelo base usando 5.032 preguntas verificadas por un profesor, logrando un 95,7% de exact match en el conjunto de test del adaptador original. La Task 2 se construyo mediante destilacion strong-to-weak desde `nvidia/nemotron-3.5-super-vl-120b-a12b`, que genero trazas agenticas completas (razonamiento, busquedas y decision) sobre plantillas reales de 5.000 mánagers de la temporada 2026-27. El modelo final obtiene una ganancia media de +6,88 puntos por equipo en 3 jornadas frente a no hacer cambios, sobre 100 equipos reales no vistos en entrenamiento.
+Tecnicamente es un transformer denso de 3.075.098.624 parametros (aproximadamente 3B) con una ventana de contexto heredada de SmolLM3, entrenado en dos rondas de LoRA fusionadas en los pesos finales: una primera QLoRA para la tarea de busqueda (5.032 preguntas verificadas) y una segunda LoRA mediante destilacion fuerte-a-debil desde un profesor de gran tamano (`nvidia/nemotron-3.5-super-vl-120b-a12b`) para la tarea de asesoramiento. El resultado es un unico conjunto de pesos en bf16 donde el system prompt selecciona la tarea, sin necesidad de cargar adaptadores ni cambiar de modelo.
 
-El interes actual del modelo radica en su tamano reducido (3B parametros, ~5,7 GB en bf16), su licencia Apache 2.0 y su capacidad de ejecutar un bucle agentico con tool calling (`run_query`) sobre datos estructurados, lo que lo convierte en un caso practico de destilacion de comportamiento agentico desde un profesor de gran escala a un estudiante que cabe en hardware de consumo.
+Su relevancia actual radica en que demuestra un patron de destilacion agentica aplicada a un dominio vertical muy especifico con recursos limitados (entrenamiento en 2x T4 de Kaggle), alcanzando un 99,1% de exact match en la tarea de busqueda y una ganancia de +6,84 puntos por equipo en tres jornadas frente a no hacer transferencias. Es un caso practico de como un modelo pequeno puede especializarse con trazas de profesor y verificacion programatica de decisiones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (hereda de SmolLM3-3B); ajuste fino LoRA fusionado en los pesos |
-| Parametros totales | 3B (modelo base SmolLM3-3B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada para este ajuste (el modelo base SmolLM3-3B soporta contexto largo, pero no se especifica aqui) |
-| Tipos de cuantizacion | pesos publicados en bf16 safetensors; entrenamiento con QLoRA 4-bit (MLX) y PEFT LoRA en fp16 con pesos LoRA en fp32 |
+| Arquitectura | Transformer denso (base SmolLM3-3B), con dos LoRA fusionadas |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de SmolLM3-3B) |
+| Tipos de cuantizacion | bf16 en los pesos publicados; el entrenamiento Task 1 uso QLoRA 4-bit MLX; compatible con cuantizacion posterior via herramientas estandar |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bf16, ~5,7 GB); compatible con transformers y mlx-lm |
+| Formato de pesos | safetensors (bf16, dos shards, ~6,2 GB); cargable en transformers y mlx-lm |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 3B parametros (SmolLM3-3B) al que se han fusionado dos rondas de LoRA. La primera ronda (Task 1) se entreno con QLoRA mediante mlx-lm sobre un SmolLM3-3B cuantizado a 4-bit, usando 5.032 preguntas escritas por un profesor y verificadas por back-checking; el adaptador se fusiono en el modelo 4-bit y se des-cuantizo a bf16. La segunda ronda (Task 2) partio de ese modelo bf16 y aplico PEFT LoRA en fp16 (r=16, alpha=32, dropout=0.05, sobre `q,k,v,o,gate,up,down_proj` en las 36 capas), con AdamW, lr 1e-4, schedule coseno con 5% warmup, batch 1 con acumulacion de gradiente 8, 1,63 epocas (501 de 614 updates), gradient clipping 1.0 y gradient checkpointing, ejecutado en 2x T4 de Kaggle con el modelo dividido entre ambas GPU y semilla 42.
+El modelo parte de SmolLM3-3B, un transformer denso de aproximadamente 3B parametros. Sobre esa base se aplicaron dos rondas de ajuste con LoRA que posteriormente se fusionaron en los pesos: la primera, QLoRA con mlx-lm sobre una version 4-bit MLX, usando 5.032 preguntas escritas por profesor y verificadas por retroceso; el adaptador resultante se fusiono y se desconecto a bf16, sirviendo como punto de partida para la segunda ronda. La segunda ronda consistio en destilacion fuerte-a-debil off-policy y a nivel de secuencia: un profesor grande (`nvidia/nemotron-3.5-super-vl-120b-a12b`) genero trazas agenticas completas (razonamiento, busquedas y decision) sobre plantillas reales, y el estudiante aprendio a reproducir ese texto. Al no accederse a los logits del profesor (uso via API), no hay destilacion a nivel de distribucion.
 
-Los datos de Task 2 provienen de 5.000 mánagers muestreados de la liga general de FPL 2026-27; para cada mánager y jornada de decision se reconstruye la situacion (plantilla, banco y transferencias libres) con informacion disponible hasta el deadline (form, minutos, titularidades, xGI, clean sheets, xGC por 90, calendario y FDR). El split es por jornada: entrenamiento en GW2-6, validacion con 5% de mánagers separados en las mismas jornadas, y test en GW7-8. Las trazas del profesor se validaron programaticamente para legalidad (posiciones, presupuesto, limite de clubes), nombres inventados y cifras no soportadas; las fallidas se repararon o descartaron. La etiqueta final aplica un veto por hindsight: una transferencia solo se conserva si sus puntos reales en las 3 jornadas siguientes superan el hold en al menos 2 puntos por transferencia; en caso contrario se usa el hold del profesor como etiqueta. La destilacion es off-policy y a nivel de secuencia (sin logits, ya que el profesor se usa via API). Se mezclaron 0,3 ejemplos de Task 1 por traza de Task 2 para evitar olvido catastrofico, y la perdida de Task 1 se mantuvo plana (0.017) durante todo el entrenamiento de Task 2.
+Los datos de la tarea 2 provienen de 5.000 mánagers muestreados al azar de la liga general de FPL 2026-27, con entradas point-in-time calculadas solo hasta el deadline de cada jornada. El split es por jornada: entrenamiento en GW2-6, validacion con el 5% de mánagers de esas mismas jornadas y test en GW7-8. Las etiquetas pasan por un veto retrospectivo: una transferencia solo se conserva si sus puntos reales en las tres jornadas siguientes superan en al menos 2 puntos por transferencia a no hacer nada; en caso contrario se usa la decision de hold del profesor. La LoRA de la tarea 2 se entreno con r=16, alpha=32, dropout 0,05 sobre `q,k,v,o,gate,up,down_proj` en las 36 capas, AdamW con lr 1e-4, cosine con 5% warmup, batch 1 con acumulacion 8, 1,63 epocas (501 de 614 updates) en 2x T4 con fp16 y gradient checkpointing, mezclando 0,3 ejemplos de tarea 1 por traza de tarea 2 para evitar olvido catastrofico.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a dominio FPL.
-- Text-to-query: convierte una pregunta en lenguaje natural sobre jugadores de FPL en una unica llamada a la herramienta `run_query`, o en una negativa breve cuando la consulta no es respondible.
-- Tool calling / function calling: esquemas `tools/run_query_task1.json` y `tools/run_query_task2.json` para las dos tareas.
-- Razonamiento agentico multi-turno (Task 2): hasta 8 busquedas con `run_query`, razonamiento en `<think>` y decision final en JSON (hold o entre 1 y `free_transfers` transferencias).
-- Modos de pensamiento conmutables por prompt: `/no_think` (Task 1, un solo turno) y `/think` (Task 2, bucle agentico).
-- Seleccion de tarea mediante system prompt, sin cambio de modelo ni carga de adaptadores.
-- Salida estructurada: decision JSON con validacion de legalidad (posiciones, presupuesto, limite de clubes).
-- Capacidades multilingues: solo ingles.
-- Vision, audio y matematicas generales: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, orientada a dominio FPL.
+- Traduccion de preguntas en lenguaje natural a una unica llamada de herramienta `run_query` (text-to-query), con rechazo breve cuando la consulta no es resoluble.
+- Razonamiento agentico multi-paso con modo thinking (etiquetas think) en la tarea de asesoramiento de transferencias.
+- Tool calling: ejecuta busquedas mediante `run_query`, entre 3 y 6 busquedas obligatorias (hasta 8 con 3 o mas transferencias libres).
+- Toma de decisiones estructuradas: emite un JSON de decision con hold o entre 1 y `free_transfers` transferencias.
+- Razonamiento sobre datos tabulares de futbol: forma, minutos, titularidades, xGI, porterias a cero, xGC por 90, calendario y FDR.
+- Modo dual mediante system prompt: `/no_think` de un solo turno para busqueda, `/think` agentico para asesoramiento.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades de vision o audio: no disponibles en este ajuste.
 
 ## Casos de uso
 
-- Asistente conversacional de consultas FPL: el modelo traduce preguntas como "que delanteros tienen mejor xGI en las ultimas 5 jornadas" en una llamada `run_query` valida, lo que permite construir un chatbot que delega la ejecucion de la consulta a un backend de datos sin exponer logica de negocio al modelo.
-- Recomendador de transferencias por jornada: dado un JSON con plantilla, banco y transferencias libres, el modelo ejecuta un bucle agentico de hasta 8 busquedas y emite una decision legal en JSON, adecuado para integrarse en un cron de juego que procese miles de equipos por deadline.
-- Simulacion y evaluacion de politicas: al producir decisiones estructuradas y trazables (razonamiento, busquedas y decision), sirve para comparar politicas de gestion de plantilla frente a un baseline de hold en estudios retrospectivos.
-- Backtesting de estrategias: la reproducibilidad del formato de salida permite ejecutar el modelo sobre jornadas historicas y medir la ganancia de puntos por transferencia, util para validar heuristicas antes de produccion.
-- Despliegue local en hardware de consumo: con ~5,7 GB en bf16 y pesos compatibles con mlx-lm, puede ejecutarse en un Mac con Apple Silicon para prototipado y demos sin depender de API externa.
-- Educacion e investigacion en destilacion agentica: el repositorio documenta el pipeline completo (datos, validacion de trazas, veto por hindsight, mezcla de tareas), lo que lo convierte en un caso de estudio reproducible para tecnicas strong-to-weak distillation en dominios acotados.
-- Filtro de seguridad de consultas: la capacidad de negarse brevemente ante preguntas no respondibles permite usarlo como capa de validacion previa antes de invocar el backend de datos.
+- Asistente de busqueda de jugadores en FPL: el modelo recibe una pregunta como "delanteros con buen calendario y menos de 7 millones" y devuelve una llamada `run_query` ejecutable, lo que permite integrarlo en un chat de aplicacion movil o web con 99,1% de exact match en el conjunto de test de 580 preguntas.
+- Motor de recomendacion de transferencias en una app de fantasy: dado el JSON de plantilla, banco y transferencias libres en el deadline, el modelo razona y decide hold o hasta `free_transfers` movimientos, con una ganancia medida de +6,84 puntos por equipo en tres jornadas frente a no actuar.
+- Automatizacion de agentes para ligas privadas: el modelo puede ejecutar el bucle agentico de busquedas y decision dentro de un orquestador que valide legalidad (posiciones, presupuesto, limite de clubes) antes de aplicar los cambios.
+- Analisis pre-deadline por lotes: procesar las plantillas de todos los participantes de una liga en la ventana previa a cada jornada y generar informes de decisiones, aprovechando que el modelo cabe en hardware de consumo.
+- Prototipado de asistentes verticales con destilacion: sirve como referencia reproducible para equipos que quieran destilar trazas de un profesor grande a un modelo de 3B en un dominio con verificacion programatica, usando el esquema de prompts y herramientas publicado.
+- Educacion y evaluacion de estrategias: comparar las decisiones del modelo con las de mánagers reales o con el profesor para estudiar sesgos y calidad de razonamiento en un entorno controlado con splits por jornada.
+- Integracion en pipelines de CI/CD para validacion de herramientas: los esquemas `run_query_task1.json` y `run_query_task2.json` permiten probar de forma automatica que las llamadas generadas son validas antes de desplegar cambios en el backend.
 
 ## Benchmarks y rendimiento
 
-| Tarea / metrica | Resultado | Contexto |
+| Tarea / metrica | Resultado | Referencia |
 |---|---|---|
-| Task 1 exact match (adaptador aislado) | 95,7% | Conjunto de test de Task 1; pendiente de re-medicion sobre el modelo fusionado |
-| Task 2 ganancia media (3 GW) vs hold | +6,88 puntos por equipo | 100 equipos reales de validacion (GW2-6), no entrenados |
-| Task 2 ganancia del profesor | +5,59 puntos por equipo | Mismo conjunto de validacion |
-| Task 2 ganancia de mánagers reales | +3,09 puntos por equipo | Mismo conjunto de validacion |
-| Perdida de validacion Task 2 | 2,21 al inicio; 0,444 tras epoca 1; 0,418 en update 501 | Validacion |
-| Perdida de validacion Task 1 | 0,017 estable durante el entrenamiento de Task 2 | Validacion |
+| Task 1: exact match en 580 preguntas de test | 99,1% (modelo fusionado) | Adaptador Task 1 solo: 95,7% |
+| Task 2: ganancia de puntos por equipo en 3 GW (200 equipos reales held-out) | +6,84 | Mánagers reales: +2,65; profesor: +5,59 en los primeros 100 |
+| Validacion Task 2 (loss) | 0,444 tras epoca 1; 0,418 en update 501 | Inicial: 2,21 |
+| Validacion Task 1 (loss) | 0,017 estable durante el entrenamiento Task 2 | – |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,7 GB en bf16 para los pesos; con overhead de contexto y cache KV, se recomienda al menos 8-10 GB para secuencias cortas y mas para trazas agenticas largas (las trazas de entrenamiento alcanzan 6.573 tokens).
-- GPU recomendadas: T4 (usada en entrenamiento, 16 GB), A100, H100 para despliegue de mayor throughput; el modelo base se entreno en 2x T4 con reparto entre GPU.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB); tambien en Apple Silicon via mlx-lm.
-- Opciones de despliegue: `transformers`, `mlx-lm`; vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en bf16, los pesos ocupan aproximadamente 6,2 GB, por lo que se necesitan alrededor de 8-10 GB de VRAM contando cache KV y overhead; en cuantizacion 4-bit el peso baja a unos 1,8-2 GB y cabe en GPUs de 4-6 GB.
+- GPU recomendadas: A100, H100 o L40S para despliegue en produccion con concurrencia; RTX 4090 o RTX 3090 para inferencia local en bf16.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 y, con cuantizacion 4-bit, en GPUs de 6-8 GB como RTX 3060 o similares.
+- Opciones de despliegue: transformers (libreria declarada), mlx-lm (soporte explicito del autor), y herramientas estandar compatibles con safetensors como vLLM, TGI o llama.cpp tras conversion a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolLM3-3B FPL assistant (este modelo) | 3B | no disponible | Task 1 95,7% exact match; Task 2 +6,88 pts/3 GW | apache-2.0 | Hugging Face, ~5,7 GB bf16 |
-| HuggingFaceTB/SmolLM3-3B (base) | 3B | no disponible | no disponible | no disponible en la informacion | Hugging Face |
-| PatrickBLB/smollm3-3b-fpl-query (adaptador Task 1) | 3B + LoRA | no disponible | 95,7% exact match en Task 1 | no disponible en la informacion | Hugging Face, solo MLX |
-| nvidia/nemotron-3.5-super-vl-120b-a12b (profesor) | 120B (A12B activos) | no disponible | +5,59 pts/3 GW en Task 2 | no disponible en la informacion | Usado via API |
+| SmolLM3-3B FPL assistant | 3,08B | no disponible | FPL: busqueda y transferencias | apache-2.0 | Hugging Face |
+| HuggingFaceTB/SmolLM3-3B (base) | ~3B | no disponible | Proposito general, multilingue | apache-2.0 | Hugging Face |
+| PatrickBLB/smollm3-3b-fpl-query (adaptador previo) | ~3B + LoRA | no disponible | Solo busqueda de jugadores FPL | apache-2.0 | Hugging Face (historico del repo) |
+
+La comparativa con modelos generalistas de 3B en tareas FPL no esta disponible, ya que no se han publicado evaluaciones de esos modelos en este dominio en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el modelo solo esta entrenado para FPL y responde en ingles; fuera de ese dominio su comportamiento no esta caracterizado.
-- Riesgo de alucinacion en nombres de jugadores y cifras: aunque las trazas del profesor se validaron programaticamente, el estudiante puede generar nombres o numeros no soportados por los datos; se recomienda validar la salida contra el backend antes de ejecutar decisiones.
-- Datos y etiquetas con sesgo: las plantillas provienen de mánagers muestreados de la liga general 2026-27 y las etiquetas aplican un veto por hindsight de 2 puntos por transferencia, lo que puede favorecer politicas conservadoras y penalizar movimientos de alto riesgo con retorno incierto.
-- Destilacion off-policy y a nivel de secuencia, sin logits: el estudiante reproduce el texto del profesor y no su distribucion, lo que limita la calibracion y puede amplificar errores sistematicos del profesor.
-- Task 1 aun pendiente de re-medicion sobre el modelo fusionado; el 95,7% corresponde al adaptador aislado, no al checkpoint final.
-- Contexto maximo no especificado en la informacion proporcionada; las trazas de entrenamiento llegan a 6.573 tokens, por lo que secuencias mas largas no estan validadas.
-- Sin datos publicados de benchmarks estandar ni de latencia/throughput; no se recomienda asumir rendimiento fuera de las metricas de dominio reportadas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base SmolLM3-3B y de los datos de FPL subyacentes.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni de validacion por terceros.
+- Entrenado exclusivamente en ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Dominio muy restringido: fuera de preguntas y decisiones de Fantasy Premier League, la calidad esperada decae respecto al modelo base.
+- Riesgo de alucinacion en nombres de jugadores o cifras no soportadas por la herramienta; el autor mitiga esto con verificacion programatica en el bucle de inferencia, que el integrador debe replicar.
+- La destilacion es off-policy y a nivel de secuencia, sin acceso a logits del profesor; esto limita la fidelidad de la distribucion aprendida.
+- El conjunto de evaluacion de la tarea 2 es pequeno (200 equipos reales, con el profesor medido solo en los primeros 100), por lo que la ventaja de +6,84 puntos tiene incertidumbre no cuantificada en la informacion disponible.
+- Los datos de entrenamiento provienen de la temporada 2026-27; el rendimiento puede degradarse en temporadas posteriores si cambian las reglas, los precios o la distribucion de jugadores.
+- Licencia apache-2.0 permite uso comercial, pero el modelo base SmolLM3-3B y las dependencias de terceros deben verificarse por separado.
+- No se declaran sesgos especificos; al operar sobre datos de mánagers reales anonimizados, no se almacenan nombres, pero persiste el riesgo de reproducir patrones de juego suboptimos del profesor.
+- El modo thinking requiere gestionar las etiquetas think en el parseo de la salida; un parseo incorrecto puede romper el bucle agentico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PatrickBLB/smollm3-3b-fpl-assistant
-- Adaptador Task 1 original: https://huggingface.co/PatrickBLB/smollm3-3b-fpl-query
-- Arbol de archivos del adaptador Task 1: https://huggingface.co/PatrickBLB/smollm3-3b-fpl-query/tree/main
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Prompts de tarea: `prompts/task1_system.txt` y `prompts/task2_system.txt` (en el repositorio del modelo)
+- Adaptador previo de la tarea 1: https://huggingface.co/PatrickBLB/smollm3-3b-fpl-query
+- Prompts de sistema: `prompts/task1_system.txt` y `prompts/task2_system.txt` (en el repositorio del modelo)
 - Esquemas de herramientas: `tools/run_query_task1.json` y `tools/run_query_task2.json` (en el repositorio del modelo)
-- Profesor de destilacion: `nvidia/nemotron-3.5-super-vl-120b-a12b` (referenciado en la model card; no se proporciono URL directa)
+- Profesor de destilacion: https://huggingface.co/nvidia/nemotron-3.5-super-vl-120b-a12b

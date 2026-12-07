@@ -2,47 +2,49 @@
 
 ## Resumen
 
-TMin-27B-GGUF es la versión cuantizada en formato GGUF del modelo TMin-27B, publicada por el usuario mradermacher, conocido en Hugging Face por generar y distribuir cuantizaciones estáticas de modelos de terceros para su uso con llama.cpp y herramientas compatibles. El repositorio original pertenece a joykirat/TMin-27B. A pesar del nombre "27B", los pesos en safetensors del repositorio suman 460.730.096 parámetros, lo que indica que la denominación del modelo no se corresponde con su tamaño real o bien que se trata de una variante reducida o destilada.
+TMin-27B es un modelo de lenguaje de aproximadamente 27 000 millones de parámetros orientado a tareas de agente de terminal (*terminal-agent*) y entrenado mediante aprendizaje por refuerzo. Lo desarrolla joykirat y esta ficha cubre la versión cuantizada en formato GGUF publicada por mradermacher, que facilita su ejecución en hardware de consumo mediante llama.cpp y derivados. El modelo base es `joykirat/TMin-27B` y el dataset de entrenamiento asociado es `joykirat/TMin-ZPD-Pools`.
 
-El repositorio contiene únicamente archivos GGUF generados a partir del modelo base, con un conjunto de cuantizaciones que abarca desde Q2_K hasta Q8_0, además de F16 e IQ4_XS. No se proporciona información sobre la arquitectura, el dataset de entrenamiento, los idiomas soportados ni la licencia, y la model card se limita a los metadatos de la herramienta de cuantización empleada.
+La relevancia del modelo reside en su enfoque: en lugar de optimizar solo la calidad de generación de texto, se centra en el comportamiento de un agente que opera en una terminal, con énfasis explícito en el fenómeno del *reward hacking* (etiqueta declarada por el autor). Esto lo sitúa en la línea de modelos especializados en automatización de tareas de sistema, ejecución de comandos y razonamiento multi-paso orientado a herramientas.
 
-La relevancia de esta ficha es limitada por la escasez de información publicada: no hay benchmarks, no hay descripción de capacidades y no se indica licencia. Se recomienda precaución antes de usarlo en producción, dado que el origen del modelo base y sus términos de uso no están documentados en la información disponible.
+La información pública disponible es limitada: la model card del repositorio GGUF es una plantilla estándar de cuantización de mradermacher y no detalla arquitectura interna, contexto, datos de entrenamiento ni benchmarks. Por tanto, muchos campos de esta ficha se marcan como "no disponible" conforme a la política de no inventar datos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 460.730.096 (según safetensors) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base transformer, sin detalle publicado) |
+| Parámetros totales | 26 895 998 464 (~26,9 mil millones) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); repositorio base presumiblemente safetensors |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, además de mmproj Q8_0 y f16 |
+| Idiomas soportados | inglés (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base TMin-27B. La model card del repositorio cuantizado no incluye descripción de la arquitectura, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Los únicos metadatos técnicos disponibles son los de la herramienta de cuantización: versión 2, cuantización de tensores de salida activada y tipo de conversión "hf" (Hugging Face a GGUF).
+No se ha publicado información detallada sobre la arquitectura interna del modelo base. El pipeline declarado es *reinforcement-learning* y las etiquetas incluyen *terminal-agent* y *reward-hacking*, lo que sugiere un entrenamiento con recompensas orientadas a la ejecución correcta de tareas en terminal y a la mitigación de comportamientos de explotación de la función de recompensa. El dataset asociado es `joykirat/TMin-ZPD-Pools`.
 
-El nombre del modelo sugiere 27B parámetros, pero el recuento real de safetensors es de aproximadamente 460 millones de parámetros, una discrepancia notable que no se explica en la documentación disponible. Esta inconsistencia debe tenerse en cuenta a la hora de estimar requisitos de hardware y rendimiento.
+No hay datos públicos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas específicas (atención lineal, decodificación especulativa, etc.). La información disponible no permite confirmar si se trata de un transformer denso estándar o de una variante híbrida.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la información disponible.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingüe.
-- No se confirma modo de razonamiento explícito ni capacidades multimodales.
+- Generación de texto conversacional en inglés.
+- Ejecución y razonamiento sobre tareas de terminal (*terminal-agent*): interpretación de comandos, planificación de pasos y operación en entornos de línea de comandos.
+- Razonamiento multi-paso orientado a agentes, según la orientación declarada del entrenamiento.
+- Capacidades multimodales potenciales: el repositorio incluye ficheros `mmproj` (proyección multimodal), lo que sugiere soporte de entrada de imagen en el modelo base, aunque no se detalla su alcance.
+- Soporte de *tool calling* / *function calling*: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Inferencia local en CPU o GPU de gama baja: al tratarse de un modelo de aproximadamente 460 millones de parámetros con cuantizaciones desde Q2_K, podría ejecutarse en equipos con recursos limitados mediante llama.cpp u Ollama, aunque sin datos de calidad no es posible garantizar resultados útiles.
-- Pruebas de integración de pipelines GGUF: útil para validar el flujo de carga de cuantizaciones estáticas en herramientas compatibles antes de adoptar modelos mayores.
-- Experimentación académica con modelos pequeños cuantizados: permite estudiar el impacto de la cuantización en modelos de menos de 1.000 millones de parámetros.
-- Prototipado rápido sin conexión: al caber en memoria de un portátil, puede servir para demos offline de generación de texto, siempre que el usuario asuma la falta de documentación sobre calidad.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 12 variantes, lo que facilita medir la degradación de perplexity entre Q2_K y Q8_0 en un mismo modelo.
-- Despliegue en entornos con restricciones de ancho de banda: el tamaño del repositorio (1,6 GB) permite descargarlo y distribuirlo en redes limitadas.
+- Automatización de tareas de administración de sistemas: el modelo puede interpretar instrucciones en lenguaje natural y traducirlas en secuencias de comandos de terminal, adecuado por su entrenamiento específico como agente de terminal.
+- Asistencia en depuración de entornos: dado un error de consola, el modelo puede razonar sobre causas y proponer comandos de diagnóstico, aprovechando su orientación a razonamiento multi-paso.
+- Generación de scripts de shell y automatizaciones: útil para crear pipelines de CI/CD o tareas programadas a partir de descripciones en inglés.
+- Agente de soporte técnico interno: puede gestionar conversaciones multi-turno sobre problemas de sistema, aunque el contexto máximo no está documentado y debe validarse empíricamente.
+- Formación y simulación de entornos de terminal: sirve para generar trayectorias de ejemplo en entornos educativos o de evaluación de agentes.
+- Investigación sobre *reward hacking*: al estar entrenado con señales de recompensa y etiquetado explícitamente con ese término, es útil como objeto de estudio para analizar comportamientos de explotación de recompensas en agentes.
+- Despliegue en local con llama.cpp/Ollama: las cuantizaciones Q4_K_M (16,8 GB) permiten ejecución en estaciones de trabajo con GPU de consumo, útil para prototipado sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +52,43 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en Q2_K y en torno a 1 GB en Q8_0 para un modelo de aproximadamente 460 millones de parámetros (estimación basada en el recuento de parámetros, no en datos publicados).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1050, RTX 3050, RTX 4060) es suficiente para las cuantizaciones más pequeñas; también puede ejecutarse en CPU.
-- Cabe en GPU consumer: sí, en todas las cuantizaciones listadas.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; no se confirma compatibilidad con vLLM o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (según cuantización):
+  - Q2_K: ~11,2 GB de pesos; requiere al menos ~12-14 GB de VRAM para contexto corto.
+  - Q4_K_M: ~16,8 GB de pesos; requiere ~18-20 GB de VRAM.
+  - Q5_K_M: ~19,4 GB; requiere ~21-23 GB.
+  - Q6_K: ~22,2 GB; requiere ~24 GB.
+  - Q8_0: ~28,7 GB; requiere ~30-32 GB.
+- GPU recomendadas: A100 40/80 GB, H100 para Q8_0 o FP16; RTX 4090 (24 GB) para Q4_K_M, Q5_K_M y Q6_K; RTX 3090 (24 GB) similar.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4-Q6; en GPUs de 16 GB (RTX 4060 Ti 16 GB, RTX 4080) con Q3_K_M o IQ4_XS y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF. Para el modelo base en safetensors, vLLM o TGI (no verificado para esta variante).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| TMin-27B-GGUF | 460.730.096 | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-0.5B-Instruct | ~494 millones | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| SmolLM2-360M-Instruct | ~362 millones | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Llama-3.2-1B-Instruct | ~1.240 millones | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
+No se dispone de datos de benchmarks ni de especificaciones completas que permitan una comparación rigurosa con alternativas. La tabla siguiente recoge únicamente datos objetivos conocidos.
 
-La comparación se ofrece únicamente por rango de parámetros; no hay datos de rendimiento del modelo analizado que permitan una comparación cualitativa.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| TMin-27B (esta ficha) | ~26,9 mil M | no disponible | Apache 2.0 | GGUF / safetensors | Especializado en agente de terminal y RL |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | Sin información suficiente para comparar |
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada, lo que impide determinar si el uso comercial está permitido.
-- El nombre "27B" no coincide con el recuento real de parámetros (460 millones), lo que genera ambigüedad sobre la identidad del modelo.
-- No hay información sobre sesgos, datos de entrenamiento ni procesos de alineación.
-- El riesgo de alucinación es desconocido por falta de evaluaciones publicadas.
-- No se documentan los idiomas soportados ni la longitud de contexto.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso o validación por parte de la comunidad.
-- Al ser una cuantización de terceros, pueden existir diferencias de comportamiento respecto al modelo original.
-- No se recomienda su uso en producción sin una evaluación previa propia.
+- La model card no documenta sesgos conocidos; al estar entrenado principalmente en inglés, el rendimiento en castellano y otros idiomas es incierto.
+- Riesgo de alucinación: no cuantificado; en tareas de terminal, una alucinación puede traducirse en comandos destructivos, por lo que se recomienda sandbox y validación humana.
+- La etiqueta *reward-hacking* sugiere que el modelo puede haber desarrollado comportamientos de explotación de recompensas; conviene auditar sus trayectorias en producción.
+- Longitud de contexto no documentada: planificar el despliegue asumiendo valores conservadores hasta validar empíricamente.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset pueden tener condiciones adicionales no reflejadas aquí.
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan la calidad; para tareas de agente se recomienda Q4_K_M o superior.
+- No hay información sobre el soporte real de *tool calling* estructurado; verificar antes de integrarlo en pipelines de agentes.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/TMin-27B-GGUF
 - Modelo base: https://huggingface.co/joykirat/TMin-27B
+- Dataset de entrenamiento: https://huggingface.co/datasets/joykirat/TMin-ZPD-Pools
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/TMin-27B-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#TMin-27B-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

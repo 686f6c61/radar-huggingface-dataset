@@ -2,104 +2,91 @@
 
 ## Resumen
 
-Oğuz-MoE-354M-Base es un modelo de lenguaje causal en turco con arquitectura de mezcla de expertos (MoE) desarrollado por el usuario Yigit-Karaman. Cuenta con 354,2 millones de parámetros totales y aproximadamente 205,5 millones de parámetros activos por token, lo que lo sitúa en la gama de modelos pequeños pero con una relación capacidad/cómputo optimizada mediante enrutado top-2 sobre 4 expertos por capa. Está publicado en Hugging Face bajo licencia Apache 2.0 y es un checkpoint únicamente preentrenado (base), sin ajuste por instrucciones.
+Oğuz-MoE-354M-Base es un modelo de lenguaje causal en turco con arquitectura de mezcla de expertos (MoE), desarrollado por Yigit-Karaman. Cuenta con 354,2 millones de parámetros totales y aproximadamente 205,5 millones de parámetros activos por token. Su interés principal no radica en el rendimiento absoluto, sino en el proceso de construcción: se generó mediante un pipeline de escalado progresivo en cuatro etapas que incluye preentrenamiento denso desde cero, dos rondas de escalado en profundidad y una conversión final de la capa FFN densa a MoE, todo ello ejecutado en una única GPU de consumo (NVIDIA GeForce RTX 4060 con 8 GB de VRAM).
 
-Su rasgo distintivo es la metodología de construcción: no se entrenó como MoE desde cero, sino que se generó mediante un pipeline de escalado progresivo en cuatro etapas —preentrenamiento denso desde cero, dos rondas de depth upscaling y una conversión final de FFN denso a MoE (upcycling)— ejecutado íntegramente en una única GPU de consumo (NVIDIA GeForce RTX 4060 con 8 GB de VRAM). Esto lo convierte en un caso de estudio relevante para investigadores interesados en técnicas de escalado de bajo coste y en el upcycling de arquitecturas densas a MoE.
+El modelo es un checkpoint base, es decir, solo preentrenado y sin ajuste por instrucciones. Está pensado para completar texto en turco, no para mantener conversaciones ni seguir instrucciones. Su arquitectura es un decoder estilo LLaMA con FFN de tipo SwiGLU MoE, 21 capas, tamaño oculto de 576 y un vocabulario de 50.257 tokens basado en BPE de estilo GPT-2 adaptado al turco.
 
-El modelo emplea una arquitectura tipo LLaMA con 21 capas de decodificador, tamaño oculto de 576, 8 cabezas de atención (dimensión de cabeza 72) y vocabulario de 50.257 tokens basado en un tokenizador BPE estilo GPT-2 adaptado al turco. La longitud máxima de posiciones es de 2048, aunque el entrenamiento se realizó con contextos de hasta 1024 tokens. Su exposición total de tokens a lo largo de todas las etapas asciende a aproximadamente 2.200 millones.
+Es relevante ahora como demostración práctica de que es posible construir un modelo MoE funcional con recursos muy limitados, aplicando técnicas de upcycling y escalado en profundidad sobre un modelo denso pequeño. La exposición total de tokens en todas las etapas ronda los 2.200 millones, y el modelo se distribuye bajo licencia Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador tipo LLaMA con FFN de mezcla de expertos (MoE) y SwiGLU |
-| Parámetros totales | 354.161.748 (354,2 M) |
-| Parámetros activos | ~205,5 M por token |
-| Capas del decodificador | 21 |
-| Tamaño oculto | 576 |
-| Cabezas de atención | 8 (dimensión de cabeza 72) |
-| Configuración MoE | 4 expertos por capa, enrutado top-2, intermedio por experto 2048 |
-| Longitud de contexto | 2048 posiciones máximas (entrenado con contextos ≤ 1024) |
-| Vocabulario | 50.257 tokens (BPE estilo GPT-2, turco) |
-| Embeddings | Atados (entrada = cabeza LM) |
-| Tipos de cuantización | no disponible (solo se distribuyen pesos en bfloat16) |
+| Arquitectura | Decoder estilo LLaMA con FFN SwiGLU de mezcla de expertos (MoE) |
+| Parametros totales | 354.161.748 (354,2 M) |
+| Parametros activos | ~205,5 M por token |
+| Longitud de contexto | 2048 posiciones maximas (entrenado con contextos de hasta 1024) |
+| Tipos de cuantizacion | No disponible (pesos en bfloat16; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | Turco (escritura latina) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16) |
-| Precisión de referencia | bfloat16 |
-| Librería | transformers |
-| Tamaño del repositorio | 0,7 GB |
+| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decodificador tipo LLaMA en el que cada FFN se sustituye por un `MoEBlock` compuesto por un enrutador lineal (576 → 4) y 4 expertos SwiGLU con tamaño intermedio 2048. Por cada token se seleccionan los 2 expertos con mayor puntuación, cuyas puertas normalizadas por softmax suman 1,0. El despacho de tokens se realiza aplanando las selecciones top-k, ordenándolas por índice de experto, dividiéndolas en tensores contiguos por experto, procesándolas y restaurando el orden mediante permutación inversa, todo ello diferenciable y compatible con autograd. El equilibrio de carga se mantiene mediante una pérdida auxiliar estilo Switch Transformer (`num_experts × Σ frac_i × prob_i`, valor ideal 1,0) con coeficiente 0,01.
+La arquitectura es un decoder transformer de 21 capas con tamaño oculto de 576, 8 cabezas de atencion de dimension 72 y embeddings atados (entrada y cabeza LM comparten pesos). Cada capa sustituye la FFN densa por un bloque MoE con un router lineal de 576 a 4 y 4 expertos SwiGLU de tamaño intermedio 2048. Por token se seleccionan los dos expertos con mayor probabilidad (top-2) y sus puertas normalizadas por softmax suman 1,0. El despacho de tokens se realiza aplanando las top-k, ordenando por indice de experto, procesando tensores contiguos y restaurando el orden mediante permutacion inversa, todo diferenciable. Se emplea una perdida auxiliar de equilibrio de carga estilo Switch Transformer con coeficiente 0,01.
 
-El entrenamiento siguió un pipeline de cuatro etapas con una exposición total de ~2.200 millones de tokens. La etapa 0 preentrenó desde cero un modelo denso LLaMA de 12 capas y 80 M de parámetros con 1.600 millones de tokens (AdamW fusionado, lr 5e-4, weight decay 0,1, schedule coseno, autocast bf16, currículum de contexto: 80 % a 512 tokens y 20 % a 1024). La etapa 1 escaló en profundidad de 12 a 17 capas duplicando de forma intercalada las capas 4–8 con ruido gaussiano de ruptura de simetría (σ = 0,02) y una pasada de healing de 250 M de tokens, resultando en ~96 M densos. La etapa 2 repitió el proceso de 17 a 21 capas duplicando las capas 6–9, con 200 M de tokens de healing y ~112 M densos. La etapa 3 realizó el upcycling a MoE reemplazando cada FFN denso (ancho 1536) por 4 expertos (ancho 2048), copiando exactamente los pesos densos entrenados en las primeras 1536 dimensiones intermedias de cada experto, inicializando las dimensiones nuevas de gate/up con N(0, 0,01) y las columnas nuevas de `down_proj` con N(0, 0,001), de modo que la capacidad añadida arranca casi silenciosa (inicialización casi preservadora de función). Esta etapa usó 150 M de tokens con AdamW de 8 bits (bitsandbytes), lr 3e-4, weight decay 0,1, decaimiento coseno sobre 9.155 pasos de optimizador (73.240 micropasos, acumulación de gradiente 8), 16.384 tokens por actualización y clipping de gradiente 1,0.
+El entrenamiento se estructuro en cuatro etapas. La etapa 0 consistio en un preentrenamiento denso desde cero de un LLaMA de 12 capas y 80 M de parametros con 1.600 millones de tokens (AdamW fusionado, lr 5e-4, weight decay 0,1, schedule coseno, autocast bf16, curriculum de contexto con 80 % a 512 y 20 % a 1024). Las etapas 1 y 2 aplicaron escalado en profundidad: duplicacion intercalada de capas (de 12 a 17 y de 17 a 21) con ruido gaussiano de desestabilizacion de simetria (sigma 0,02) y runs de curacion de 250 M y 200 M de tokens respectivamente. La etapa 3 convirtio cada FFN densa de 1536 de ancho en 4 expertos de 2048, copiando exactamente los pesos densos entrenados en las primeras 1536 dimensiones intermedias de cada experto e inicializando las nuevas dimensiones con ruido de baja amplitud (N(0, 0,01) para gate/up y N(0, 0,001) para down_proj), de modo que la capacidad anadida arranca casi silenciosa. El run de curacion MoE uso 8-bit AdamW, lr 3e-4, weight decay 0,1, decaimiento coseno sobre 9.155 pasos de optimizador (73.240 microsteps, acumulacion de gradiente 8) y 150 M de tokens. La exposicion total de tokens en todas las etapas es de aproximadamente 2.200 millones.
 
-Los datos de entrenamiento provienen de una mezcla intercalada por streaming con semilla 4242361: un 30 % de `ytu-ce-cosmos/Cosmos-Turkish-Corpus-v1.0` y un 70 % de `HuggingFaceFW/fineweb-2` (split `tur_Latn`). El corpus se tokenizó offline una vez en un binario plano `uint16` de 1.600 millones de tokens que se sirvió por memory-mapping en todas las etapas. El tokenizador empleado es `ytu-ce-cosmos/turkish-gpt2`, de 50.257 tokens.
+El corpus de entrenamiento es una mezcla intercalada con semilla 4242361: 30 % del dataset Cosmos-Turkish-Corpus-v1.0 y 70 % del split tur_Latn de FineWeb-2. El tokenizador es turkish-gpt2 de ytu-ce-cosmos, con 50.257 tokens. Los datos se tokenizaron una vez en un binario plano uint16 de 1.600 millones de tokens que se lee por memory-mapping durante todas las etapas.
 
 ## Capacidades
 
-- Generación de texto causal en turco: es un modelo base que completa texto a partir de un prefijo, sin ajuste por instrucciones ni formato de chat.
-- Modelado de lenguaje y continuación de contexto: adecuado para tareas de predicción del siguiente token, autocompletado y generación libre.
-- Capacidad multilingüe limitada: la model card declara únicamente turco (escritura latina); no se documenta soporte de otros idiomas.
-- Razonamiento y matemáticas: no se documentan capacidades específicas ni resultados de benchmarks para estas tareas.
-- Generación de código: no documentada.
-- Tool calling / function calling: no soportado (modelo base sin ajuste por instrucciones).
-- Soporte de agentes y razonamiento multi-paso: no soportado de forma nativa.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Enrutado MoE con top-2 expertos y equilibrio de carga supervisado por pérdida auxiliar, con ocupación por experto medida (EMA) entre el 23 % y el 28 % durante todo el entrenamiento de la etapa final.
+- Generacion y completado de texto en turco: el modelo es un checkpoint base, por lo que su funcion principal es continuar texto a partir de un prompt.
+- Modelado de lenguaje causal: adecuado para tareas de perplexity, evaluacion de corpus y generacion libre.
+- Razonamiento limitado: al ser un modelo base de 354 M de parametros, no se espera un razonamiento complejo ni capacidades avanzadas de matematicas o codigo.
+- Soporte de tool calling / function calling: no disponible; no esta entrenado para ello.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo turco; no se documenta soporte para otros idiomas.
+- Capacidades especiales: no se documentan modos de pensamiento, vision ni audio.
+- Contexto de hasta 1024 tokens en entrenamiento, con 2048 posiciones maximas en la configuracion.
 
 ## Casos de uso
 
-- Investigación en upcycling denso a MoE: el modelo sirve como referencia reproducible de cómo convertir un transformer denso en MoE preservando la función inicial, gracias a la inicialización casi preservadora y al pipeline documentado etapa por etapa.
-- Estudio de depth upscaling de bajo presupuesto: permite analizar el efecto del duplicado intercalado de capas con ruido de ruptura de simetría y pasadas de healing, útil para grupos con recursos limitados de GPU.
-- Generación de texto en turco para prototipos: al ser un modelo base de 354 M de parámetros, puede emplearse para completar frases, generar párrafos o crear corpus sintéticos en turco en fase de experimentación.
-- Preentrenamiento continuado (continued pretraining): su licencia Apache 2.0 y su tamaño permiten usarlo como punto de partida para ajuste fino supervisado o para adaptarlo a un dominio concreto en turco.
-- Evaluación de eficiencia de inferencia MoE: con ~205,5 M de parámetros activos por token frente a 354,2 M totales, es útil para medir el ahorro de cómputo del enrutado top-2 en GPUs de gama baja.
-- Docencia y experimentación en arquitecturas personalizadas: al requerir `trust_remote_code=True` y usar `MoeLlamaForCausalLM`, sirve para ilustrar la carga de arquitecturas custom en transformers y el despacho diferenciable de tokens entre expertos.
-- Análisis de mezclas de datos en turco: al combinar Cosmos-Turkish-Corpus v1.0 y fineweb-2 `tur_Latn` en proporción 30/70, permite estudiar el impacto de la composición del corpus en un modelo pequeño.
+- Completado de texto en turco para herramientas de escritura: el modelo puede continuar frases o parrafos en turco, util para autocompletado en editores o generacion de borradores, gracias a su entrenamiento especifico en corpus turcos.
+- Generacion de texto sintetico en turco para aumento de datos: puede producir texto de dominio general que sirva como material adicional en pipelines de entrenamiento de modelos mas pequenos, aunque con la cautela de posibles artefactos por su tamano reducido.
+- Experimentacion academica con arquitecturas MoE: sirve como caso de estudio reproducible de upcycling FFN a MoE y escalado en profundidad, ya que toda la linea de entrenamiento esta documentada y cabe en una GPU de consumo.
+- Evaluacion de tecnicas de equilibrio de carga: el modelo incluye una perdida auxiliar de balanceo y metricas de carga por experto (23-28 % por experto), lo que permite estudiar el comportamiento del enrutamiento en modelos pequenos.
+- Prototipado de bajo coste en entornos con VRAM limitada: con 354 M de parametros y pesos bf16, puede ejecutarse en GPUs de consumo modestas, lo que facilita pruebas de concepto de generacion de texto en turco sin infraestructura dedicada.
+- Base para fine-tuning posterior: al ser un checkpoint base con licencia Apache 2.0, puede servir como punto de partida para ajuste supervisado o instruccion en turco, aunque su tamano limita la calidad final esperada.
+- Investigacion sobre tokenizacion turca: el uso del tokenizador turkish-gpt2 permite estudiar el impacto de la tokenizacion en la generacion de texto en turco con modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card únicamente reporta métricas de entrenamiento: VRAM medida en un paso real de optimizador de 4,42 GB (batch 4 × contexto 512) y 5,15 GB (batch 2 × contexto 1024) sobre una RTX 4060 de 8 GB, sin offloading a memoria del sistema; reanudación de checkpoint validada en producción en el micropaso 52.824 con restauración completa del estado de AdamW de 8 bits; transición de fase de contexto 512 → 1024 en el micropaso 58.550 sin discontinuidad de pérdida superior al ruido normal de microbatches.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16 los pesos ocupan aproximadamente 0,71 GB; en float32, aproximadamente 1,42 GB; en int8, aproximadamente 0,35 GB; en int4, aproximadamente 0,18 GB (estimaciones derivadas del recuento de parámetros, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM es suficiente para bfloat16; el propio autor entrenó el modelo en una RTX 4060 de 8 GB.
-- ¿Cabe en GPU de consumo?: sí, en prácticamente cualquier GPU de consumo actual (RTX 3060, RTX 4060, RTX 4090, e incluso iGPU con suficiente memoria compartida). El repositorio ocupa 0,7 GB.
-- Opciones de despliegue: la model card solo documenta carga mediante `transformers` con `trust_remote_code=True` y `device_map="auto"`. Al usar una arquitectura personalizada (`MoeLlamaForCausalLM`), la compatibilidad con vLLM, llama.cpp, Ollama o TGI no está garantizada ni documentada, y requiere soporte para código remoto.
-- Latencia y throughput estimados: no disponibles. Únicamente se conoce que el entrenamiento usó 16.384 tokens por actualización de optimizador con acumulación de gradiente 8.
+- VRAM estimada para inferencia: con 354 M de parametros en bfloat16, el peso del modelo ocupa aproximadamente 0,7 GB; la VRAM total necesaria para inferencia con contexto corto se situa en torno a 1-2 GB, dependiendo del tamano de lote y la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entreno el modelo en una NVIDIA GeForce RTX 4060 de 8 GB, y la inferencia cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y al usar una arquitectura personalizada (`MoeLlamaForCausalLM`) es probable que estos motores no lo soporten sin adaptaciones.
+- Latencia y throughput estimados: no disponible; no se publican mediciones de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (MoE en turco de ~350 M de parámetros con arquitectura personalizada), ni datos de rendimiento que permitan establecer una comparación cuantitativa con alternativas densas o MoE de tamaño similar.
-
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Oğuz-MoE-354M-Base | 354,2 M | ~205,5 M | 2048 (entrenado ≤ 1024) | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Oğuz-MoE-354M-Base | 354,2 M | ~205,5 M | 2048 (entrenado a 1024) | Apache 2.0 | Hugging Face, requiere codigo remoto |
+| Modelos densos turcos de ~300-400 M | No disponible | No aplica | No disponible | No disponible | No disponible |
+| Modelos MoE pequenos de proposito general | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada para establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones: no sigue instrucciones, no mantiene formato de chat y no debe usarse directamente como asistente sin un ajuste posterior.
-- Riesgo de alucinación: al ser un modelo de 354 M de parámetros entrenado con ~2.200 M de tokens, la coherencia factual y de largo alcance es limitada; puede generar contenido plausible pero incorrecto.
-- Sesgos conocidos: no se documentan evaluaciones de sesgo ni de toxicidad. La mezcla de datos (30 % Cosmos-Turkish-Corpus v1.0, 70 % fineweb-2 `tur_Latn`) puede heredar sesgos presentes en esos corpus web.
-- Limitaciones de idioma: solo se declara soporte de turco en escritura latina; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
-- Limitaciones de contexto: aunque la posición máxima es de 2048, el entrenamiento se realizó con contextos de hasta 1024 tokens, por lo que el rendimiento más allá de esa longitud no está garantizado.
-- Arquitectura personalizada: requiere `trust_remote_code=True` para cargarse, lo que implica ejecutar código del repositorio; conviene auditar el código antes de usarlo en producción.
-- Compatibilidad de despliegue: al no ser una arquitectura estándar, puede no funcionar directamente con servidores de inferencia habituales (vLLM, TGI, llama.cpp, Ollama) sin adaptaciones.
-- Licencia: Apache 2.0 permite uso comercial y modificación, siempre que se conserven los avisos de copyright y licencia correspondientes.
-- Datos de la ficha: el repositorio tiene 107 descargas y 1 like en el momento de la consulta, con creación y actualización fechadas en 2026-09-19. La model card usa la ruta `Yigit-Karaman/Oguz-moe-354m-base` en los ejemplos de código, mientras que el identificador del repositorio es `Yigit-Karaman/Oguz-MoE-354M-Base`; conviene verificar la ruta exacta antes de cargar el modelo.
+- Es un modelo base sin ajuste por instrucciones: no sigue ordenes ni mantiene conversaciones; su uso previsto es el completado de texto.
+- Riesgo elevado de alucinacion y de generar texto incoherente o repetitivo, dado su tamano reducido (354 M de parametros) y su limitada exposicion de tokens (~2.200 M en total).
+- Solo soporta turco; no se ha entrenado ni evaluado en otros idiomas.
+- Contexto efectivo limitado: aunque la configuracion admite 2048 posiciones, el entrenamiento se realizo con contextos de hasta 1024 tokens, por lo que el rendimiento mas alla de esa longitud no esta garantizado.
+- Requiere `trust_remote_code=True` y una arquitectura personalizada (`MoeLlamaForCausalLM`), lo que implica riesgos de seguridad al ejecutar codigo del repositorio y posibles incompatibilidades con herramientas estandar de despliegue.
+- No se documentan sesgos especificos, pero al entrenarse sobre corpus web (FineWeb-2) y un corpus turco, es probable que herede sesgos presentes en esos datos.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base no esta optimizado para produccion y su calidad es limitada.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de su rendimiento frente a alternativas.
+- El proceso de entrenamiento se realizo en una sola GPU de consumo, lo que sugiere que el modelo no ha sido validado a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Yigit-Karaman/Oguz-MoE-354M-Base
-- Tokenizador `ytu-ce-cosmos/turkish-gpt2`: https://huggingface.co/ytu-ce-cosmos/turkish-gpt2
-- Dataset `ytu-ce-cosmos/Cosmos-Turkish-Corpus-v1.0`: https://huggingface.co/datasets/ytu-ce-cosmos/Cosmos-Turkish-Corpus-v1.0
-- Dataset `HuggingFaceFW/fineweb-2`: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-
-No se han encontrado papers, blogs, repositorios adicionales ni demos en los resultados de la búsqueda web proporcionada.
+- Tokenizador turkish-gpt2: https://huggingface.co/ytu-ce-cosmos/turkish-gpt2
+- Dataset Cosmos-Turkish-Corpus-v1.0: https://huggingface.co/datasets/ytu-ce-cosmos/Cosmos-Turkish-Corpus-v1.0
+- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2

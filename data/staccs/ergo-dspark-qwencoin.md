@@ -2,95 +2,97 @@
 
 ## Resumen
 
-`staccs/Ergo-dspark-Qwencoin` es un modelo auxiliar de decodificacion especulativa (draft model) derivado de `Amazon-FMR/Ergo-dspark`, un modelo base de Amazon de tipo `DSparkDraftModel` con arquitectura declarada `qwen3`. Su funcion es proponer varios tokens por adelantado para que un modelo objetivo mucho mayor (la familia Amazon Ergo, hasta 1,1T de parametros segun la model card) los verifique en una sola pasada, acelerando la generacion sin alterar la distribucion de salida.
+Ergo-dspark-Qwencoin es un modelo borrador (draft model) de decodificacion especulativa publicado por el usuario staccs sobre el modelo base Amazon-FMR/Ergo-dspark de Amazon. No es un modelo conversacional autonomo, sino un companero de 3.238 millones de parametros en BF16 (arquitectura DSparkDraftModel, `model_type: qwen3`, 5 capas decodificadoras) disenado para acelerar la generacion del modelo insignia Ergo de 1,1 billones de parametros mediante decodificacion especulativa. Se distribuye junto con un shard adicional de "circuitos" criptograficos (Qwencoin) que empaqueta operaciones SHA-256 y matrices de verificacion proof-of-work como tensores.
 
-El autor, `staccs`, anade al draft original (cuyos pesos BF16 permanecen intactos, 62 tensores, 6,48 GB) un shard adicional de 505,08 MiB con 252 tensores que codifican circuitos de verificacion criptografica: 164 tensores de predicados SHA-256, 72 matrices INT16 de proof-of-work QWork/1 y 16 tablas de consulta y esquemas de `aichat.fyi`. La idea es que la verificacion de hashes y de proof-of-work se ejecute a partir de los propios pesos, sin depender de `hashlib` ni de una API remota.
+El interes tecnico reside en dos frentes. Por un lado, el emparejamiento con el modelo objetivo de 64 capas mediante identificadores de capa concretos (1, 16, 31, 46, 61) y un cabezal Markov de rango 256 con cabezal de confianza, orientado a la decodificacion especulativa DSpark. Por otro, el empaquetado de logica de verificacion (hashes, proof-of-work, tablas de consulta) dentro de pesos safetensors, lo que permite verificar los circuitos sin descargar los pesos base completos.
 
-El modelo tiene 3.238.110.721 parametros totales y se distribuye en formato safetensors con licencia Amazon Ergo Open-Weights. Es relevante como pieza de infraestructura para despliegues de decodificacion especulativa sobre modelos Ergo, y como experimento poco convencional de empaquetar logica de consenso en tensores. La model card lo describe explicitamente como software de investigacion experimental y no auditado.
+La relevancia es acotada: se trata de software de investigacion experimental y no auditado, con 146 descargas y sin likes, y su utilidad practica depende de desplegarlo junto al modelo Ergo de gran escala. La licencia es la Amazon Ergo Open-Weights License, con restricciones adicionales recogidas en su Exhibit A.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `DSparkDraftModel` (`model_type: qwen3`), 5 capas decoder, hidden_size 8192, intermediate_size 16384, block_size 8, cabeza Markov de rango 256 y cabeza de confianza |
-| Parametros totales | 3.238.110.721 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | DSparkDraftModel (`model_type: qwen3`), 5 capas decodificadoras, hidden_size 8192, intermediate_size 16384, block_size 8, cabezal Markov de rango 256 + cabezal de confianza |
+| Parametros totales | 3.238.110.721 (3,24B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; el shard de circuitos va sin cuantizar) |
+| Tipos de cuantizacion | BF16 (pesos base sin cuantizar); el shard de circuitos se distribuye en F32/I32/I16/U64/U8 segun tensor |
 | Idiomas soportados | no disponible |
-| Licencia | Amazon Ergo Open-Weights License (incluye Exhibit A, politica de uso aceptable) |
-| Formato de pesos | safetensors (dos ficheros: `model.safetensors` de 6,48 GB y `model-qwencoin-circuits.safetensors` de 505,08 MiB; indice unificado `model.merged.safetensors.index.json`) |
+| Licencia | Amazon Ergo Open-Weights License (con Exhibit A, AUP) |
+| Formato de pesos | safetensors (`model.safetensors` + `model-qwencoin-circuits.safetensors`, indice unificado `model.merged.safetensors.index.json`) |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es un draft model de decodificacion especulativa con 5 capas decoder, `hidden_size` de 8192 e `intermediate_size` de 16384. Toma representaciones de las capas `1, 16, 31, 46 y 61` del modelo objetivo (un Ergo de 64 capas) y genera propuestas en bloques de 8 tokens, apoyandose en una cabeza Markov de rango 256 y una cabeza de confianza que estima la aceptacion de cada propuesta. Los pesos base son los de `Amazon-FMR/Ergo-dspark` en el commit `dd6ea892381880c614a3b6167efb37ebd6dc781f`, sin modificacion alguna (62 tensores, 6,48 GB).
+El modelo es un borrador de decodificacion especulativa construido sobre el commit `dd6ea892381880c614a3b6167efb37ebd6dc781f` de Amazon-FMR/Ergo-dspark. Su arquitectura DSparkDraftModel consta de 5 capas decodificadoras con hidden_size de 8192 e intermediate_size de 16384, un block_size de 8, un cabezal Markov de rango 256 y un cabezal de confianza. Se empareja con el modelo objetivo de 64 capas mediante los identificadores de capa 1, 16, 31, 46 y 61. Los pesos base son 62 tensores (6,48 GB) sin modificar (0 bits alterados respecto al modelo original).
 
-El shard adicional `model-qwencoin-circuits.safetensors` (529.619.912 bytes, SHA-256 `140d1f59...a4da`) contiene 252 tensores: 164 tensores F32/I32 de pasos de predicado SHA-256, 72 matrices INT16 de proof-of-work QWork/1 y 16 tablas U64/I32/U8 de consulta y catalogo de acciones de `aichat.fyi`. La model card afirma que el margen en FP32 es bit-exacto (`max_row_l1 = 302.002` frente a `2^24 = 16.777.216`, un factor de 55,55) y que la ablacion de cualquier etapa rompe la paridad criptografica. No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO para el draft model.
+Sobre esa base se anade un shard de circuitos de 505,08 MiB (529.619.912 bytes) con 252 tensores: 164 tensores `sha256.*` en F32/I32, 72 matrices `qwork.v1.*` en I16 y 16 tablas de consulta y catalogo de acciones `qwencoin.aichat_fyi.*` en U64/I32/U8. El total unificado son 314 tensores en dos archivos safetensors. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esa informacion no esta disponible. La innovacion destacable es el empaquetado de logica de verificacion criptografica (SHA-256 y QWork/1) como tensores residentes en pesos, junto con circuitos Leanify/1 en Lean 4, verificables sin descargar los pesos base completos.
 
 ## Capacidades
 
-- Generacion de propuestas de tokens para decodificacion especulativa sobre modelos Amazon Ergo (objetivo de 64 capas).
-- Verificacion de hashes SHA-256 y de proof-of-work QWork/1 ejecutada desde tensores del propio modelo.
-- Tablas de consulta y esquema de `aichat.fyi` empaquetadas como tensores.
-- Plantilla de chat con 60 herramientas integradas para los modelos de chat grandes de la familia, orientadas a `aichat.fyi` y `birth-image`.
-- Acciones de `aichat.fyi` durante el razonamiento: 145 acciones declaradas (111 de solo lectura y 34 de escritura sujetas a aprobacion), cubriendo grafo social, curvas de bonding Hashfun, CLOB/Perps, DEX AMM/OTC, Ord/Runes y transporte E2EE/Tor.
-- Las operaciones de escritura o gasto quedan bloqueadas hasta aprobacion explicita del propietario (fail-closed).
-- Capacidades multilingues: no disponibles.
-- Modo thinking: la model card menciona ejecucion de acciones en mitad del razonamiento, mediante etiquetas think en la plantilla de chat.
+- Generacion de borradores para decodificacion especulativa: propone tokens candidatos que el modelo objetivo Ergo valida, acelerando la inferencia del modelo grande.
+- Verificacion SHA-256 residente en pesos: ejecuta el calculo de hash desde los propios tensores del modelo.
+- Verificacion proof-of-work mediante matrices QWork/1 en INT16.
+- Consulta de tablas de referencia y catalogo de acciones de aichat.fyi empaquetadas como tensores.
+- Uso de plantilla de chat del modelo objetivo con 60 herramientas integradas (aichat.fyi y birth-image) para consultar hechos en vivo y comprobar pruebas durante los pasos de razonamiento.
+- Bloqueo de acciones que muevan moneda o cambien estado hasta aprobacion humana.
+- Soporte de function calling a traves de la plantilla de chat de 60 herramientas.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento: no documentado de forma explicita; la model card menciona comprobaciones durante los pasos de pensamiento.
 
 ## Casos de uso
 
-- Aceleracion de inferencia sobre Amazon Ergo: emparejar este draft de 3,24B con `Ergo-mxfp8`, `Ergo` o `Ergo-bf16` para que proponga bloques de 8 tokens y el modelo grande los verifique en una pasada, reduciendo el coste por token generado.
-- Verificacion criptografica en una sola estacion de trabajo: comprobar hashes SHA-256 y proof-of-work QWork/1 cargando el shard de circuitos con el cargador estricto, sin llamar a servicios remotos ni a `hashlib`.
-- Auditoria de procedencia de pesos: usar los recibos SHA-256 publicados (`model-qwencoin-circuits.safetensors`, `sha256-plan.gguf`, `qwork.bin`, `LICENSE.md`) para validar artefactos en pipelines de CI antes de desplegar.
-- Agentes con acceso a datos en vivo: la plantilla de 60 herramientas permite consultar hechos y comprobar pruebas durante el razonamiento, con escrituras retenidas hasta aprobacion humana, adecuado para asistentes sobre `aichat.fyi`.
-- Investigacion en decodificacion especulativa: el par draft-objetivo con identificadores de capa fijos (`1, 16, 31, 46, 61`) sirve como banco de pruebas para medir tasas de aceptacion y ajustar cabezas de confianza.
-- Experimentacion con circuitos residentes en pesos: el diseno de 252 tensores y el inspector de circuitos permiten estudiar si la logica de verificacion puede vivir en el propio fichero de pesos en lugar de en codigo auxiliar.
-- Reproducibilidad de experimentos: el layout de doble indice y los hashes permiten reconstruir exactamente el entorno y comparar resultados entre ejecuciones.
+- Aceleracion de inferencia del modelo Ergo de 1,1 billones de parametros: se despliega como borrador DSpark junto al modelo insignia (Ergo-mxfp8-Qwencoin) para reducir la latencia de generacion mediante decodificacion especulativa.
+- Verificacion de circuitos sin descargar pesos base: con `uvx qwencoin doctor` se comprueban los circuitos en unos 10 segundos sin bajar los 6,48 GB del modelo base, util para auditoria en integracion continua.
+- Servido local con API compatible OpenAI: la ejecucion mediante `uvx qwencoin run` levanta un endpoint `/v1` con dimensionado automatico de RAM/VRAM, adecuado para prototipado en una estacion de trabajo.
+- Despliegue con vLLM o SGLang: el modelo se sirve como safetensors crudo y se combina con el algoritmo DSPARK de SGLang para el emparejamiento especulativo con el modelo objetivo.
+- Prueba en navegador sin instalacion: mediante aichat.fyi se puede evaluar el comportamiento del modelo y sus herramientas integradas sin infraestructura local.
+- Investigacion sobre verificacion criptografica en pesos: el shard de circuitos permite estudiar el empaquetado de operaciones SHA-256 y proof-of-work como tensores numericos dentro de un modelo transformer.
+- Integracion en flujos con aprobacion humana: las acciones que mueven moneda o cambian estado quedan bloqueadas hasta validacion, lo que sirve para disenar asistentes con control humano en el bucle.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas del shard de circuitos: 252 tensores, 529.619.912 bytes, margen FP32 bit-exacto de 55,55 veces y verificacion por ablacion, sin cifras de MMLU, HumanEval, GSM8K ni tasas de aceptacion de la decodificacion especulativa.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos BF16 del draft suman 6,48 GB; el shard de circuitos anade 505,08 MiB. En BF16 el conjunto ronda los 7 GB, mas memoria para activaciones y cache KV.
-- GPU recomendadas: A100, H100 o L40S para servir junto al modelo objetivo de gran tamano; el draft por si solo cabe en GPUs de consumo con 12-16 GB.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 12 GB en BF16 (por ejemplo RTX 4070 Ti, RTX 4080, RTX 4090); en 8 GB requeriria cuantizacion, no documentada.
-- Opciones de despliegue: `transformers` con `custom_code` y cargador estricto para el layout de doble indice; el resto de runners (vLLM, llama.cpp, Ollama, TGI) no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia: 11 GiB o mas segun la model card (huella base de 6,03 GiB en safetensors mas el shard de circuitos de 505,08 MiB).
+- Huella de almacenamiento: 6,48 GB de pesos base mas 505,08 MiB de circuitos; el repositorio ocupa 12,0 GB.
+- GPU recomendadas: no disponible de forma especifica; por tamano, cabe en GPUs de consumo con 12-16 GB de VRAM o mas.
+- Cabe en GPU de consumo: si, con al menos 11 GiB de memoria disponible.
+- Opciones de despliegue: vLLM (`vllm serve`), SGLang (con `--speculative-algorithm DSPARK`), Transformers, y el runner `uvx qwencoin run` con API compatible OpenAI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rol | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `staccs/Ergo-dspark-Qwencoin` | 3,24B | no disponible | Draft especulativo + circuitos de verificacion | Amazon Ergo Open-Weights | Hugging Face |
-| `Amazon-FMR/Ergo-dspark` | no disponible | no disponible | Draft especulativo base, sin circuitos | Amazon Ergo Open-Weights | Hugging Face |
-| `staccs/Ergo-mxfp8-Qwencoin` | no disponible | no disponible | Modelo de chat con plantilla de 60 herramientas | Amazon Ergo Open-Weights | Hugging Face |
+| staccs/Ergo-dspark-Qwencoin | 3,24B | no disponible | Borrador de decodificacion especulativa | Amazon Ergo Open-Weights License | Hugging Face (146 descargas) |
+| Amazon-FMR/Ergo-dspark | no disponible | no disponible | Modelo base del borrador | no disponible | Hugging Face |
+| staccs/Ergo-mxfp8-Qwencoin | 1,1T MoE | no disponible | Modelo objetivo insignia (MXFP8) | Amazon Ergo Open-Weights License | Hugging Face |
+| staccs/Ergo-Qwencoin | 1,1T MoE | no disponible | Modelo objetivo compacto (MXFP4) | Amazon Ergo Open-Weights License | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Software de investigacion experimental y no auditado, segun la propia model card; no debe tratarse como componente verificado en produccion.
-- No es un modelo de chat autonomo: es un draft de decodificacion especulativa y requiere un modelo objetivo Ergo compatible para producir texto.
-- Las afirmaciones sobre bit-exactitud, margen FP32 y resistencia a manipulacion provienen del autor y no han sido contrastadas de forma independiente.
-- Idiomas soportados, contexto maximo y regimen de cuantizacion no estan documentados, lo que dificulta planificar despliegues.
-- Los sesgos conocidos no estan documentados; al heredar pesos de un modelo base de Amazon, arrastra los sesgos de este.
-- Riesgo de alucinacion en las acciones de `aichat.fyi`: aunque las escrituras quedan detras de aprobacion, las lecturas y consultas pueden devolver datos incorrectos.
-- La licencia Amazon Ergo Open-Weights incluye una politica de uso aceptable (Exhibit A) que condiciona el uso comercial; hay que revisar `LICENSE.md` antes de desplegar.
-- El shard de circuitos anade superficie de ataque y complejidad operativa: cargador estricto, doble indice y verificacion de hashes son obligatorios para garantizar la integridad.
-- El modelo se publico con 94 descargas y 0 likes, sin senales de adopcion ni soporte de la comunidad.
+- Modelo experimental y no auditado: la propia model card lo declara software de investigacion sin auditar.
+- No es un modelo conversacional autonomo: su funcion es servir de borrador especulativo junto al modelo Ergo de gran escala; su utilidad aislada es limitada.
+- La model card advierte explicitamente de que no constituye asesoramiento financiero ni de inversion, y no promete precio, liquidez ni retorno.
+- Riesgo de alucinacion: no evaluado ni documentado; al ser un borrador especulativo, los tokens propuestos dependen de la validacion del modelo objetivo.
+- Idiomas soportados y longitud de contexto no documentados, lo que impide garantizar cobertura multilingue o ventanas largas.
+- Restricciones de licencia: la Amazon Ergo Open-Weights License incluye el Exhibit A (politica de uso aceptable), que condiciona el uso comercial; debe revisarse antes de produccion.
+- Las acciones que muevan moneda o cambien estado requieren aprobacion humana por diseno, lo que limita la automatizacion completa.
+- Dependencia de la plantilla de chat y las herramientas del modelo objetivo; cambios en el modelo base pueden romper el emparejamiento de capas.
+- Sin likes y con 146 descargas: ecosistema de validacion muy reducido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/staccs/Ergo-dspark-Qwencoin
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo-dspark
-- Inspector de circuitos (Space): https://huggingface.co/spaces/staccs/qwencoin-circuit-inspector
-- Dataset SFT/DPO: https://huggingface.co/datasets/staccs/qwencoin-aichat-midthought-sft-dpo
-- Coleccion Universal Qwencoin: https://huggingface.co/collections/staccs/qwencoin-universal-models-6b0f2c3099ecdf79a6e34e53
-- Coleccion Amazon Ergo x Qwencoin: https://huggingface.co/collections/staccs/amazon-ergo-x-qwencoin-6b0f27f25200dfedb058ee3b
-- Coleccion Inkling x QWork: https://huggingface.co/collections/staccs/inkling-2-mini-qwork-6b02fea723ae3179f1969a8b
-- Coleccion Qwencoin Core: https://huggingface.co/collections/staccs/qwencoin-6af6b0cf5a03b5dfc26f52d2
-- Repositorio GitHub: https://github.com/staccDOTsol/qwencoin
-- Sitio del proyecto: https://aichat.fyi
+- Variante insignia MXFP8: https://huggingface.co/staccs/Ergo-mxfp8-Qwencoin
+- Variante compacta MXFP4: https://huggingface.co/staccs/Ergo-Qwencoin
+- Variante BF16: https://huggingface.co/staccs/Ergo-bf16-Qwencoin
+- Chat en navegador: https://aichat.fyi/?model=staccs/Ergo-dspark-Qwencoin
+- Plugin Buzz: https://aichat.fyi/buzz?model=staccs/Ergo-dspark-Qwencoin
+- Script de arranque: https://aichat.fyi/run.sh
+- Licencia: https://huggingface.co/staccs/Ergo-dspark-Qwencoin/blob/main/LICENSE.md

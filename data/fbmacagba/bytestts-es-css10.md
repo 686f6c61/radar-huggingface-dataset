@@ -2,94 +2,99 @@
 
 ## Resumen
 
-BytesTTS voice es-css10 es un modelo de sintesis de voz (text-to-speech) en espanol para el motor BytesTTS, distribuido en formato ONNX. No es un modelo entrenado desde cero: es la conversion de los pesos de Coqui TTS `tts_models/es/css10/vits` (una voz VITS de un solo hablante) a ONNX, realizada por el usuario fbmacagba. El modelo original fue contribuido por Neongecko.com Inc. y entrenado sobre el corpus CSS10 Spanish.
+BytesTTS es-css10 es una voz de síntesis de voz (text-to-speech) para castellano, monoaltavoz, construida sobre la arquitectura VITS y distribuida como modelo ONNX. No es un modelo entrenado desde cero: se trata de una conversión de los pesos de Coqui TTS `tts_models/es/css10/vits`, un modelo que Coqui atribuye a Neongecko.com Inc. y que fue entrenado sobre el corpus CSS10 Spanish. La conversión a ONNX la firma el usuario fbmacagba dentro del proyecto BytesTTS, sin reentrenamiento alguno.
 
-La relevancia practica del modelo esta en su formato: al ser ONNX puro, se puede ejecutar sin la pila de Coqui TTS ni dependencias de espeak-ng, ya que la voz opera a nivel de caracteres en lugar de fonemas. Con un unico fichero `model.onnx` de unos 70,9 MB y una frecuencia de muestreo de 22.050 Hz en mono, es un candidato ligero para sintesis de voz embebida o en servidor sin GPU.
+El modelo resuelve un problema muy concreto: ofrecer una voz en castellano ligera (unos 71 MB de pesos), ejecutable en local sin dependencias de fonemización externa, ya que lee caracteres directamente y no requiere espeak-ng. Está pensado para integrarse en aplicaciones que necesitan generar audio hablado en español con baja huella de recursos, no para síntesis de alta fidelidad ni para clonación de voz.
 
-La arquitectura subyacente es VITS (Conditional Variational Autoencoder with Adversarial Learning for End-to-End Text-to-Speech, Kim et al., 2021), un modelo generativo end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujo normalizador y un discriminador adversarial durante el entrenamiento. El resultado es una voz femenina de un solo hablante, identificada como `tux`, derivada de audiolibros de LibriVox.
+Su relevancia actual es la de un componente práctico y de licencia permisiva (BSD-3-Clause) dentro del ecosistema de TTS open source: permite disponer de una voz española funcional en entornos con recursos limitados, aunque con limitaciones de entrada muy marcadas (no lee dígitos) y con un único hablante. La longitud de contexto, el número de parámetros y los datos de entrenamiento detallados no se especifican en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS con VAE condicional, flujo normalizador y decoder HiFi-GAN) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (TTS a nivel de caracter, sin ventana de contexto definida) |
-| Tipos de cuantizacion | no disponible (se distribuye como ONNX en precision original) |
-| Idiomas soportados | espanol (es) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye como ONNX en precisión original) |
+| Idiomas soportados | español (es) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX (`model.onnx`, 70.926.577 bytes) + `config.json`, `speakers.json`, `voice.json` |
+| Formato de pesos | ONNX (`model.onnx`), acompañado de `config.json`, `speakers.json` y `voice.json` |
+| Frecuencia de muestreo | 22.050 Hz, mono, 16 bits |
+| Tamano del repositorio | 0,1 GB (modelo de 70.926.577 bytes) |
+| Numero de hablantes | 1 (`tux`, predeterminado) |
+| Entrada | caracteres (no fonemas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una voz VITS de Coqui TTS entrenada sobre CSS10 Spanish, un corpus de un solo hablante compuesto por audiolibros de LibriVox leidos por Tux, en dominio publico y con licencia CC0-1.0 (Park y Mulc, Interspeech 2019). VITS combina un encoder de texto, un prior variacional condicionado por duraciones, un flujo normalizador que transforma el prior en la distribucion posterior y un decoder generativo tipo HiFi-GAN, todo entrenado de forma adversarial. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO (no aplica en TTS).
+La arquitectura es VITS, un modelo end-to-end que combina un codificador de texto, un prior variacional, un decoder generativo y un discriminador adversarial entrenado de forma conjunta, tal como describe el artículo arXiv:2106.06103. En este caso no hay innovación arquitectónica propia: el modelo es el checkpoint original de Coqui TTS para `es/css10/vits`, convertido a ONNX.
 
-La innovacion tecnica de esta distribucion concreta no esta en el entrenamiento, sino en la conversion: el checkpoint original de Coqui TTS (`tts_models--es--css10--vits.zip`, SHA-256 `3b15b180...`) se abrio en un sandbox aislado sin red, tras un escaneo de pickle, con `torch.load(weights_only=True)`. Cada peso se verifico contra el port en PyTorch de VITS de BytesTTS y se exporto a ONNX desde safetensors. El autor reporta que el port coincide con la salida de Coqui TTS con duraciones identicas y una relacion senal-error de al menos 60 dB, y que este ONNX coincide con el port con duraciones identicas y al menos 50 dB. La voz opera a nivel de caracteres, prescindiendo de espeak-ng.
+El entrenamiento original se realizó sobre el corpus CSS10 Spanish de Kyubyong Park y Thomas Mulc (Interspeech 2019), formado por audiolibros de LibriVox en dominio público leídos por el locutor Tux, con dedicación CC0. No se dispone de datos sobre número de tokens, composición exacta del dataset ni sobre si hubo ajuste por RLHF o DPO (en un modelo TTS estos mecanismos no aplican del modo habitual). La conversión se realizó abriendo el checkpoint en un entorno aislado sin red, tras un escaneo de pickle y con `torch.load(weights_only=True)`; cada peso se verificó contra el port en PyTorch de VITS de BytesTTS y se exportó a ONNX desde safetensors. El port coincide con la salida de Coqui TTS con duraciones idénticas y una relación señal-error de al menos 60 dB, y el modelo ONNX coincide con el port con al menos 50 dB.
 
 ## Capacidades
 
-- Sintesis de voz en espanol para un unico hablante (`tux`, valor por defecto).
-- Generacion de audio a 22.050 Hz en mono.
-- Procesamiento a nivel de caracter, sin necesidad de espeak-ng ni fonemizador externo.
-- Verificacion de integridad SHA-256 de todos los ficheros contra `voice.json` al cargar.
-- Carga desde directorio local mediante `BytesTTS.load_path(directory)`.
-- Integracion via CLI (`bytestts say ... --voice es-css10 -o out.wav`) y via API Python (`BytesTTS.load("es-css10")`).
-- No soporta lectura de digitos: el alfabeto no los incluye y se omiten; los numeros deben escribirse como palabras.
-- Las apostrofes tipograficas (’) se leen como `'`.
-- No dispone de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo thinking: es exclusivamente un modelo TTS.
+- Síntesis de voz en castellano a partir de texto escrito, con un único hablante (`tux`).
+- Lectura a nivel de carácter, sin necesidad de espeak-ng ni de un fonemizador externo.
+- Salida de audio WAV mono a 22.050 Hz, 16 bits.
+- Control de velocidad de habla (los ejemplos se generan a velocidad 1.0).
+- Carga mediante la librería BytesTTS (`BytesTTS.load`) o directamente desde un directorio local (`BytesTTS.load_path`), con verificación SHA-256 de cada archivo contra `voice.json`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking: es un modelo TTS, no un modelo de lenguaje.
+- No soporta visión ni audio de entrada.
+- No soporta otros idiomas distintos del español.
+- No lee dígitos: su alfabeto no los incluye y los omite; los números deben escribirse con palabras.
 
 ## Casos de uso
 
-- **Locucion automatizada de articulos y noticias**: dado que el modelo lee caracteres y no fonemas, se puede integrar en un pipeline de publicacion que convierta texto a audio sin dependencias del sistema (espeak-ng). Requiere preprocesar numeros y simbolos a palabras antes de la sintesis.
-- **Sistemas de accesibilidad en aplicaciones web o moviles**: el fichero ONNX de 70,9 MB y la ausencia de GPU obligatoria permiten empaquetar la voz en un cliente ligero para lectura de contenido en espanol.
-- **Asistentes de voz embebidos en dispositivos sin conectividad**: al ser un modelo ONNX autocontenido y verificado por SHA-256, encaja en entornos con recursos limitados donde no se quiere depender de servicios en la nube.
-- **Generacion de audiolibros o podcast a partir de texto**: la voz deriva de audiolibros de LibriVox, por lo que el timbre resulta adecuado para narracion larga; conviene trocear el texto y concatenar los WAV resultantes.
-- **Prototipado rapido de interfaces conversacionales en espanol**: la API de BytesTTS (`tts.synthesize(...).save(...)`) permite generar muestras en pocas lineas para validar flujos de UX antes de invertir en una voz comercial.
-- **Testing de pipelines de audio**: al ser determinista en duraciones y verificado contra Coqui TTS, sirve como referencia en pruebas de regresion de sistemas TTS o de postprocesado de audio.
-- **Generacion de avisos y mensajes pregrabados en aplicaciones**: util para mensajes cortos institucionales o de accesibilidad, siempre que se redacten los numeros como palabras.
+- Lectura de textos largos en aplicaciones de accesibilidad: el modelo convierte artículos o documentos en audio en castellano para usuarios con discapacidad visual, con la ventaja de ejecutarse en local y no requerir servicios en la nube.
+- Asistentes de voz embebidos en dispositivos con recursos limitados: al ocupar unos 71 MB y no necesitar espeak-ng, encaja en Raspberry Pi o sistemas empotrados que deban responder oralmente en español.
+- Generación de avisos y locuciones pregrabadas en aplicaciones móviles: permite sintetizar mensajes dinámicos (siempre que los números se escriban con palabras) sin depender de una API externa.
+- Prototipado rápido de interfaces conversacionales: útil para validar flujos de voz en español antes de invertir en un modelo TTS de mayor calidad o en un servicio comercial.
+- Audiolibros y contenido educativo de dominio público: la licencia BSD-3-Clause y el origen CC0 de los datos facilitan la redistribución del audio generado en proyectos abiertos.
+- Pruebas automatizadas de pipelines de audio: sirve como generador determinista de voz para tests de integración de sistemas de reconocimiento de voz o de procesamiento de audio.
+- Sistemas de navegación o domótica que emiten instrucciones breves en castellano: la baja latencia esperada de un modelo VITS pequeño y la ejecución local lo hacen adecuado para respuestas habladas en tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta metricas de fidelidad de la conversion: relacion senal-error de al menos 60 dB entre el port de BytesTTS y Coqui TTS, y de al menos 50 dB entre este ONNX y el port, con duraciones identicas en ambos casos.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas de fidelidad de la conversión: coincidencia con Coqui TTS con duraciones idénticas y relación señal-error de al menos 60 dB para el port en PyTorch, y de al menos 50 dB para el modelo ONNX respecto al port.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible; al ser un modelo ONNX de 70,9 MB, la inferencia puede ejecutarse en CPU sin GPU dedicada.
-- **GPU recomendadas**: no se especifican; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es sobradamente suficiente si se opta por ejecucion en GPU via ONNX Runtime.
-- **Cabe en GPU consumer**: si, con amplio margen, dado el tamano del fichero.
-- **Opciones de despliegue**: BytesTTS (CLI y API Python), ONNX Runtime directamente, o cualquier runtime compatible con ONNX. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- **Latencia y throughput**: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del modelo (unos 71 MB en ONNX), la huella es muy reducida y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime, incluidas GTX 1050, RTX 3060, RTX 4090, A100 o H100; el modelo no aprovecha la capacidad de las GPU de gama alta.
+- Cabe en GPU consumer y también en CPU: el tamaño y la ausencia de dependencias externas permiten inferencia en CPU en dispositivos de gama baja.
+- Opciones de despliegue: ONNX Runtime a través de la librería BytesTTS (`bytestts say` o la API de Python); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BytesTTS es-css10 (este) | no disponible (ONNX de 70,9 MB) | no aplica | no disponible | BSD-3-Clause | Hugging Face, ONNX |
-| Coqui TTS `tts_models/es/css10/vits` | no disponible | no aplica | referencia de fidelidad (>=60 dB frente al port) | BSD-3-Clause | Coqui TTS release `v0.8.0_models` |
-| neongeckocom/tts-vits-css10-es | no disponible | no aplica | no disponible | BSD-3-Clause | Hugging Face |
+| Modelo | Arquitectura | Idioma | Hablantes | Licencia | Formato | Contexto/entrada |
+|---|---|---|---|---|---|---|
+| BytesTTS es-css10 (este modelo) | VITS | Español | 1 | BSD-3-Clause | ONNX | Caracteres, sin dígitos |
+| Coqui TTS `tts_models/es/css10/vits` | VITS | Español | 1 | BSD-3-Clause | PyTorch | Fonemas/caracteres según configuración |
+| neongeckocom/tts-vits-css10-es | VITS | Español | 1 | BSD-3-Clause | PyTorch | No disponible |
+| Piper (voces es_ES) | VITS | Español | 1 | MIT (mayoritariamente) | ONNX | Fonemas |
 
-La comparativa se limita a las variantes de la misma voz VITS CSS10, ya que no se dispone de datos de otros modelos TTS en espanol en la informacion proporcionada.
+La comparación se limita a modelos de la misma familia (VITS en español); no se dispone de datos de rendimiento comparativo entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Sin lectura de digitos**: el alfabeto del modelo no incluye numeros, por lo que se omiten en la sintesis. Es imprescindible normalizar cifras a palabras antes de inferir.
-- **Un solo hablante**: la voz solo reproduce el timbre de `tux`; no hay control de emocion, estilo ni velocidad mas alla de lo que permita el motor.
-- **Idioma unico**: solo espanol; no soporta cambio de idioma ni mezcla de lenguas.
-- **Riesgo de uso indebido**: el autor advierte explicitamente de no usar la voz para enganar a personas. Al ser una voz sintetica derivada de un hablante real, existe riesgo de suplantacion.
-- **Sesgos**: no se documentan sesgos especificos, pero al entrenarse sobre audiolibros de dominio publico, el registro y el estilo pueden estar sesgados hacia el espanol neutro de narracion literaria.
-- **Alucinacion**: no aplica en el sentido de generacion de texto, pero si puede producir pronunciaciones incorrectas en palabras fuera del dominio del corpus CSS10.
-- **Licencia**: BSD-3-Clause permite uso comercial con condiciones (retener copyright, lista de condiciones y disclaimer; no usar nombres de titulares para promocionar productos derivados). Es obligatorio mantener la atribucion indicada por el autor en la model card.
-- **Atribucion requerida**: debe conservarse el texto de atribucion a Coqui TTS, Neongecko.com Inc., CSS10 (Kyubyong Park y Thomas Mulc) y LibriVox (lector Tux) al usar o redistribuir la voz.
-- **Fidelidad de la conversion**: aunque el autor reporta >=50 dB frente al port y duraciones identicas, no se aportan pruebas perceptuales (MOS) ni evaluaciones subjetivas.
-- **Sin soporte de prosodia avanzada**: no se documentan SSML, control de pitch, pausas ni etiquetas de estilo.
+- No lee dígitos: cualquier número debe escribirse con palabras; de lo contrario se omite en el audio.
+- Las comillas tipográficas (’) se leen como apóstrofo simple (').
+- Un solo hablante (`tux`), sin posibilidad de cambio de voz ni de clonación.
+- Solo español; no soporta otros idiomas.
+- Es una conversión de pesos, no un reentrenamiento: hereda las limitaciones y sesgos del modelo original de Coqui/Neongecko y de los audiolibros de LibriVox usados como datos.
+- Riesgo de alucinación en el sentido de pronunciación incorrecta o entonación poco natural en textos complejos, siglas o palabras fuera del dominio de entrenamiento; no se documentan evaluaciones al respecto.
+- La licencia BSD-3-Clause permite uso comercial, pero exige conservar el aviso de copyright de Neongecko.com Inc. y la atribución indicada en la model card; además, se debe mantener la atribución a CSS10 Spanish (CC0) y a LibriVox.
+- El autor advierte explícitamente que la voz solo habla como el locutor con el que fue entrenada y que no debe usarse para engañar a personas.
+- BytesTTS no está afiliado ni respaldado por Neongecko.com Inc., Coqui ni los autores de CSS10.
+- Para producción, conviene verificar la integridad de los archivos contra `voice.json` antes de cargar el modelo, tal como hace la librería.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fbmacagba/bytestts-es-css10
-- Repositorio BytesTTS: https://github.com/jared0565/bytesTTS
-- Paper VITS: https://arxiv.org/abs/2106.06103
-- Voz original en Coqui TTS: `tts_models/es/css10/vits` (release `v0.8.0_models`)
-- Repositorio de Neongecko: https://huggingface.co/neongeckocom/tts-vits-css10-es
+- Modelo en Hugging Face: https://huggingface.co/fbmacagba/bytestts-es-css10
+- Repositorio de BytesTTS: https://github.com/jared0565/bytesTTS
+- Paper de VITS: https://arxiv.org/abs/2106.06103
+- Modelo original de Neongecko: https://huggingface.co/neongeckocom/tts-vits-css10-es
 - Dataset CSS10 Spanish: https://www.kaggle.com/datasets/bryanpark/spanish-single-speaker-speech-dataset
-- Paper CSS10: Park, K. y Mulc, T. (2019), "CSS10: A Collection of Single Speaker Speech Datasets for 10 Languages", Interspeech.
+- Coqui TTS: https://github.com/coqui-ai/TTS
+- LibriVox: https://librivox.org

@@ -2,74 +2,86 @@
 
 ## Resumen
 
-Pixal3D es un modelo de difusion imagen-a-3D desarrollado por Tencent ARC, presentado en SIGGRAPH 2026, que genera modelos tridimensionales de alta fidelidad con texturas PBR completas a partir de una unica imagen. El repositorio chibifire/Pixal3D-Comfy es un reempaquetado del modelo original para su uso directo en ComfyUI, incluyendo los archivos necesarios para el pipeline completo: modelos de difusion, VAE de forma y textura, y un codificador de vision CLIP.
+Pixal3D-Comfy es un repositorio de pesos empaquetados para ComfyUI derivado del modelo TencentARC/Pixal3D, desarrollado por el usuario chibifire. No se trata de un modelo entrenado desde cero, sino de una redistribucion de los pesos originales de Pixal3D reorganizados como archivos safetensors individuales y colocados en la estructura de carpetas que espera ComfyUI (`models/diffusion_models`, `models/clip_vision`, `models/vae`). Su proposito es facilitar la instalacion del modelo en flujos de trabajo de ComfyUI sin tener que convertir ni reorganizar manualmente los pesos.
 
-El modelo se distribuye en dos variantes: base y multiview, ambas disponibles en precision bf16 y en cuantizacion int8 con conversion rotatoria. El repositorio tiene un tamano de 36.4 GB. No se dispone de informacion sobre el numero de parametros totales, la arquitectura exacta del transformer, ni la longitud de contexto, ya que se trata de un modelo de generacion de 3D y no de texto.
+El repositorio incluye los modelos de difusion estandar y multivista en formato bf16 e int8, un codificador de vision DINO y los VAE de forma y textura de TRELLIS.2. El modelo base Pixal3D es un modelo de difusion orientado a la generacion 3D, aunque la informacion disponible no detalla su arquitectura interna ni su tamano en parametros. El repositorio ocupa 36,4 GB y acumula 67 descargas en el momento de la consulta.
+
+La relevancia de esta ficha es practica: permite a desarrolladores que trabajan con ComfyUI disponer de los pesos de Pixal3D listos para usar, con una licencia MIT heredada del modelo original. No obstante, la documentacion tecnica del modelo subyacente (arquitectura, entrenamiento, benchmarks) no esta incluida en la informacion proporcionada y debe consultarse en la model card del repositorio upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion condicionada por imagen para generacion de modelos 3D, con VAE de forma y textura |
+| Arquitectura | modelo de difusion (estandar y multivista) con codificador de vision DINO y VAE de forma/textura TRELLIS.2; detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | bf16, int8_convrot |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | MIT (repositorio) / academic-only (modelo original TencentARC/Pixal3D) |
-| Formato de pesos | safetensors (single-file diffusion model) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
+| Tipos de cuantizacion | bf16 e int8 |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | safetensors (archivos unicos, `diffusion-single-file`) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline de Pixal3D combina un modelo de difusion condicionado por imagen, un codificador CLIP vision basado en DINOv3, y dos VAE de Trellis (uno para forma y otro para textura). El modelo genera representaciones latentes de geometria y material que posteriormente se decodifican en mallas y mapas PBR. La variante multiview permite generar multiples vistas consistentes de un objeto, mejorando la calidad de la reconstruccion tridimensional.
+Segun la model card, el repositorio contiene los pesos de Pixal3D empaquetados como archivos safetensors individuales para ComfyUI. La composicion incluye modelos de difusion estandar y multivista en bf16 e int8, un codificador de vision DINO y los VAE de forma y textura de TRELLIS.2. Esta combinacion sugiere un pipeline de generacion 3D que emplea difusion sobre representaciones latentes de forma y textura, con un codificador de imagen (DINO) para condicionamiento visual, aunque la informacion disponible no especifica el mecanismo exacto de integracion ni la naturaleza de la representacion 3D intermedia.
 
-No se han publicado detalles sobre el dataset de entrenamiento, el numero de tokens, ni si se aplicaron tecnicas como RLHF o DPO, ya que no es un modelo de lenguaje. La innovacion principal reside en el alineamiento pixel a pixel entre la imagen de entrada y el modelo 3D generado, junto con la incorporacion de cuantizacion int8 con conversion rotatoria para reducir el consumo de memoria sin perdidas significativas de calidad.
+No se dispone de datos sobre el numero de tokens o muestras de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras etapas de alineacion. Tampoco se documentan innovaciones tecnicas especificas del modelo upstream en la informacion proporcionada. Para obtener estos detalles es necesario consultar la model card de TencentARC/Pixal3D.
 
 ## Capacidades
 
-- Generacion de modelos 3D completos a partir de una unica imagen 2D.
-- Produccion de texturas PBR (albedo, normal, roughness, metallic) de alta calidad.
-- Soporte de generacion multiview para consistencia entre diferentes angulos del objeto.
-- Integracion nativa con ComfyUI mediante nodos y archivos reempaquetados.
-- Cuantizacion int8 disponible para reducir requerimientos de VRAM.
-- No soporta tool calling, generacion de texto, audio ni vision general fuera de la tarea de modelado 3D.
+- Generacion de contenido 3D: el modelo base Pixal3D esta orientado a tareas de generacion 3D, segun se deduce de la presencia de VAE de forma y textura de TRELLIS.2.
+- Condicionamiento por imagen: incorpora un codificador de vision DINO, lo que permite el uso de imagenes como entrada de condicionamiento.
+- Generacion multivista: el repositorio incluye un modelo de difusion multivista, lo que sugiere capacidad de generar vistas consistentes de un objeto.
+- Integracion con ComfyUI: los pesos estan empaquetados para su uso directo en flujos de trabajo de ComfyUI.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje).
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (thinking mode, vision, audio): vision via DINO; el resto no disponible.
 
 ## Casos de uso
 
-- Creacion de activos 3D para videojuegos: a partir de una ilustracion conceptual, el modelo genera una malla con texturas PBR lista para importar en motores como Unity o Unreal, acelerando el proceso de modelado manual.
-- Prototipado rapido en diseño industrial: fotografias de productos existentes se convierten en modelos 3D para validar geometria y materiales en entornos CAD o de renderizado.
-- Contenido para realidad aumentada: generar modelos 3D ligeros de productos o esculturas a partir de imagenes, integrables en experiencias AR mediante exportacion a formatos compatibles con plataformas moviles.
-- Visualizacion arquitectonica: convertir imagenes de fachadas o interiores en modelos 3D aproximados para presentaciones preliminares o estudios de volumentria.
-- E-commerce interactivo: transformar fotos de catalogo en modelos 3D para visores web, permitiendo a los clientes rotar y observar el producto desde cualquier angulo.
-- Arte y escultura digital: pinturas o dibujos 2D se traducen a esculturas 3D con texturas, sirviendo como base para artistas que trabajan en escultura digital o impresion 3D.
+- Prototipado de generacion 3D en ComfyUI: un desarrollador puede descargar el repositorio con el comando `hf download` y disponer de los pesos en las carpetas correctas para ejecutar un pipeline de generacion 3D sin conversion manual. Es adecuado porque la estructura de carpetas ya coincide con la esperada por ComfyUI.
+- Generacion de assets 3D a partir de imagenes: gracias al codificador DINO, se puede condicionar la generacion en una o varias imagenes de referencia para producir mallas o representaciones 3D, util en pipelines de creacion de contenido.
+- Generacion multivista para reconstruccion: el modelo de difusion multivista permite obtener vistas consistentes de un objeto, lo que resulta util como etapa previa a tecnicas de reconstruccion 3D o para generar turnarounds de productos.
+- Experimentacion con cuantizacion int8: al incluir pesos en int8 ademas de bf16, permite evaluar el impacto de la cuantizacion en la calidad de la generacion 3D y reducir requisitos de memoria en entornos con VRAM limitada.
+- Integracion en flujos de trabajo de artistas tecnicos: ComfyUI es una herramienta ampliamente usada en produccion de arte digital; disponer de los pesos empaquetados facilita incorporar generacion 3D a grafos existentes.
+- Investigacion y reproducibilidad: el repositorio fija una version concreta de los pesos y su organizacion, lo que facilita reproducir experimentos con Pixal3D en entornos ComfyUI.
+- Docencia y demostraciones: la instalacion simplificada reduce la friccion para mostrar pipelines de difusion 3D en talleres o clases.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de datos comparativos de rendimiento para tareas de generacion 3D (por ejemplo, metricas de fidelidad geometrica o consistencia multiview) frente a otros modelos de la categoria.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio contiene archivos por un total de 36.4 GB. El modelo en bf16 requiere una GPU con al menos 24 GB de VRAM para la variante base; la variante multiview probablemente supera ese requisito. Con cuantizacion int8, es posible que las variantes entren en GPUs de 16 GB, aunque no se dispone de datos oficiales.
-- GPU recomendadas: NVIDIA A100 (40-80 GB), H100, o RTX 4090 (24 GB) para ejecutar el modelo en bf16 sin problemas de memoria.
-- Compatibilidad con GPUs de consumo: la variante int8 puede ejecutarse en GPUs como RTX 4070 Ti (12 GB) o superiores, aunque con riesgo de limitaciones de memoria dependiendo del tamano de la imagen de entrada.
-- Opciones de despliegue: el modelo esta preparado exclusivamente para ComfyUI. No se ha documentado compatibilidad con vLLM, llama.cpp, Ollama o TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tiempos de generacion.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio ocupa 36,4 GB en disco e incluye pesos en bf16 e int8, por lo que la VRAM necesaria dependera del componente cargado y del pipeline. Como referencia orientativa, cargar los pesos en bf16 requiere memoria del orden de decenas de GB, mientras que las variantes int8 reducen ese requisito aproximadamente a la mitad.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el volumen de pesos, se espera que sea necesario al menos una GPU profesional (A100, H100) o una consumer de gama alta con suficiente VRAM para las variantes int8.
+- Cabe en GPU consumer: no confirmado; las variantes int8 podrian ser viables en GPUs con 24 GB o mas, pero no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: ComfyUI (formato nativo del repositorio). Otras opciones como vLLM, llama.cpp, Ollama o TGI no aplican a un modelo de difusion 3D de este tipo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables para presentar una tabla de rendimiento. Se puede situar cualitativamente en la categoria de modelos imagen-a-3D junto a alternativas como Hunyuan3D o TripoSR, pero sin informacion verificable sobre parametros, contexto o resultados. Los datos de licencia y formato de pesos para estas alternativas no estan disponibles en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pixal3D-Comfy (este repo) | no disponible | no aplica | safetensors para ComfyUI | MIT | Hugging Face |
+| TencentARC/Pixal3D (upstream) | no disponible | no aplica | pesos originales | MIT (segun este repo) | Hugging Face |
+| Otros modelos de generacion 3D (p. ej. TRELLIS, Hunyuan3D) | no disponible en la informacion proporcionada | no aplica | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo original TencentARC/Pixal3D tiene una licencia de uso academico, mientras que el repositorio reempaquetado declara MIT. Es necesario revisar la licencia del modelo base antes de cualquier uso comercial.
-- Puede generar geometrias incorrectas o alucinadas en objetos poco representados en su dataset de entrenamiento, especialmente en casos con iluminacion extrema o superficies ambiguas.
-- La calidad del modelo 3D depende fuertemente de la resolucion y claridad de la imagen de entrada; imagenes borrosas o con oclusiones producen resultados deficientes.
-- No acepta entradas de texto ni condiciones adicionales, por lo que el control sobre el resultado es limitado a la imagen proporcionada.
-- El gran tamano de los archivos y los altos requerimientos de VRAM dificultan su uso en equipos con hardware modesto o en despliegues cloud de bajo coste.
+- La informacion disponible no documenta sesgos conocidos del modelo; al ser un modelo de generacion 3D, puede heredar sesgos de los datos de entrenamiento de Pixal3D, que no se detallan.
+- No hay datos sobre tasas de alucinacion o de generacion de geometrias incorrectas; en modelos de difusion 3D es habitual producir artefactos o geometria inconsistente, pero no se confirma para este caso.
+- No se especifican limitaciones de contexto ni de idioma porque el modelo no es de lenguaje.
+- La licencia es MIT segun el repositorio, heredada del modelo upstream; se recomienda verificar los terminos en la model card de TencentARC/Pixal3D antes de uso comercial.
+- El repositorio es un reempaquetado no oficial realizado por un tercero (chibifire); no hay garantia de que los pesos coincidan exactamente con los del upstream ni de que se actualicen.
+- El tamano del repositorio (36,4 GB) implica requisitos de almacenamiento y ancho de banda considerables para su descarga.
+- No se documenta compatibilidad con versiones concretas de ComfyUI ni con nodos personalizados adicionales.
 
 ## Enlaces
 
-- https://huggingface.co/chibifire/Pixal3D-Comfy
-- https://huggingface.co/TencentARC/Pixal3D
-- https://github.com/PozzettiAndrea/ComfyUI-Pixal3D
-- https://docs.comfy.org/tutorials/3d/pixal3d
+- Repositorio Hugging Face: https://huggingface.co/chibifire/Pixal3D-Comfy
+- Modelo base upstream: https://huggingface.co/TencentARC/Pixal3D
+- Licencia MIT: https://opensource.org/license/mit

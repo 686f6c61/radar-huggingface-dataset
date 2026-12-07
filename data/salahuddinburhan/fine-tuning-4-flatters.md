@@ -2,87 +2,104 @@
 
 ## Resumen
 
-`salahuddinburhan/fine-tuning-4-flatters` es un ajuste fino (fine-tune) del modelo `unsloth/Llama-3.1-8B-Instruct-unsloth-bnb-4bit`, que a su vez deriva de Meta Llama 3.1 8B Instruct. Lo publica el usuario de Hugging Face `salahuddinburhan` y está pensado, segun el nombre del repositorio, para tareas de "flatters" (posiblemente generacion de halagos o mensajes de admiracion, aunque el autor no lo documenta). El modelo se ha entrenado con Unsloth y la libreria TRL de Hugging Face, dos herramientas habituales para fine-tuning eficiente en memoria.
+El modelo `salahuddinburhan/fine-tuning-4-flatters`, comercializado como Llama-3.1-8B-triage-4-Flatters, es un adaptador LoRA (PEFT) construido sobre `unsloth/Llama-3.1-8B-Instruct-unsloth-bnb-4bit` para la clasificación y triaje automático de mensajes de atención al cliente en una tienda online de Malasia. Lo desarrollan Salahuddin Burhan y Munif Haikal (Team 4-Flatters) mediante Unsloth Studio, y su función es devolver un registro JSON estructurado con tres campos: categoría, urgencia y necesidad de intervención humana.
 
-La relevancia tecnica es limitada: se trata de un modelo derivado sin model card detallada, sin datos de entrenamiento publicados y sin benchmarks. Su interes practico es como ejemplo de pipeline de fine-tuning sobre Llama 3.1 8B con Unsloth y TRL, no como modelo de proposito general. La licencia Apache 2.0 permite uso comercial, pero conviene recordar que el modelo base Llama 3.1 tiene su propia licencia de comunidad que impone condiciones adicionales.
+El problema que aborda es concreto: enrutar tickets entrantes según su tipo y prioridad y decidir si requieren escalado a un agente humano. El modelo reporta una mejora de 44% a 77% en la puntuación global de su leaderboard interno, con un salto especialmente marcado en la recall de escalado humano (42% a 87%).
 
-El repositorio ocupa 0,2 GB, lo que sugiere que los pesos publicados podrian estar en cuantizacion de 4 bits (coherente con el modelo base bnb-4bit) o que solo se ha subido una parte del modelo. No se proporciona informacion sobre el pipeline, el numero de pasos de entrenamiento ni el dataset utilizado.
+Es relevante porque ejemplifica el patrón de adaptación de un modelo instruct de 8B mediante LoRA para una tarea de salida estructurada muy acotada, con un coste de entrenamiento bajo y un formato de distribución ligero (0,2 GB de pesos de adaptador). No es un modelo generalista nuevo: es un especialista de tarea sobre Llama 3.1 8B Instruct.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1) |
-| Parametros totales | 8 mil millones (heredados del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el base Llama 3.1 8B soporta 128k tokens) |
-| Tipos de cuantizacion | no disponible; el base es bnb-4bit, el repo pesa 0,2 GB |
-| Idiomas soportados | ingles (segun tag `language: en`) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Llama 3.1 8B Instruct) con adaptador LoRA (PEFT) |
+| Parámetros totales | 8B en el modelo base; el adaptador LoRA añade pesos de bajo rango (no se especifica el número exacto) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 000 tokens en el modelo base Llama 3.1; el ejemplo de inferencia usa `max_seq_length=512` |
+| Tipos de cuantización | El base model referenciado está en bnb-4bit; el ejemplo de inferencia carga en 4 bits (`load_in_4bit=True`). No se detallan otras cuantizaciones del adaptador |
+| Idiomas soportados | Inglés (`en`) según la model card; el caso de uso es una tienda de Malasia |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base compatible |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Llama 3.1 8B Instruct, un transformer decoder-only con atencion causal estandar, 32 capas, 8 cabezas de atencion por capa (con GQA) y una dimension de embedding de 4096. El entrenamiento se ha realizado con Unsloth, que aplica kernels optimizados y tecnicas de ahorro de memoria (como LoRA o QLoRA), y con la libreria TRL de Hugging Face. La model card indica que el entrenamiento fue "2x mas rapido" con Unsloth, pero no aporta detalles sobre el dataset, el numero de tokens, la composicion de los datos ni si hubo RLHF o DPO adicional.
+El adaptador se aplica sobre Llama 3.1 8B Instruct, un transformer decoder-only con atención causal estándar. El entrenamiento se realizó con Unsloth Studio empleando low-rank adapters (LoRA), lo que permite ajustar el modelo sin modificar los pesos completos y distribuir únicamente el delta de bajo rango. El ejemplo de carga usa `FastLanguageModel` de Unsloth con `max_seq_length=512` y 4 bits, aunque la model card advierte explícitamente que la carga en 4 bits para inferencia no establece la precisión usada durante el entrenamiento.
 
-No se documenta ninguna innovacion arquitectonica propia. El modelo hereda las capacidades del Llama 3.1 8B Instruct, incluyendo su tokenizador (128k tokens de vocabulario) y su ventana de contexto extendida, aunque el fine-tune podria haber reducido la efectividad en contextos largos si el dataset de entrenamiento era corto. La ausencia de informacion sobre hiperparametros (learning rate, rango de LoRA, epochs) impide reproducir el entrenamiento.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO. La tarea de entrenamiento es de generación condicionada por un system prompt fijo que impone un esquema JSON con tres claves y valores enumerados. La innovación principal no es arquitectónica, sino de formato: forzar salida estructurada y medir el cumplimiento JSON como métrica de evaluación (98% en base, 100% tras el ajuste).
 
 ## Capacidades
 
-- Generacion de texto en ingles, heredada del modelo base Llama 3.1 8B Instruct.
-- Razonamiento basico y respuesta a instrucciones, aunque el fine-tune puede haber especializado el comportamiento hacia el dominio "flatters".
-- Generacion de codigo y matematicas: capacidades presentes en el base, pero no verificadas tras el fine-tune.
-- Soporte de tool calling / function calling: no confirmado en este fine-tune; el base Llama 3.1 lo soporta de forma nativa.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: limitadas al ingles segun el tag del repositorio, aunque el base soporta varios idiomas.
-- Modo "thinking" o vision: no disponible.
+- Generación de texto conversacional heredada de Llama 3.1 8B Instruct.
+- Clasificación de mensajes de cliente en seis categorías: `delivery`, `refund_return`, `product_fault`, `payment_billing`, `account_access`, `general_enquiry`.
+- Asignación de urgencia en tres niveles: `low`, `medium`, `high`.
+- Decisión binaria de escalado a humano (`needs_human`: `true`/`false`).
+- Salida estructurada en JSON con cumplimiento reportado del 100% en la evaluación del equipo.
+- Soporte de plantilla de chat (`apply_chat_template`) con mensaje de sistema y turno de usuario.
+- Capacidades generales del modelo base (razonamiento, código, matemáticas, tool calling) no verificadas para este adaptador concreto; el ajuste está orientado a la tarea de triaje.
+- Capacidad multilingüe limitada: la model card declara solo inglés.
 
 ## Casos de uso
 
-- Generacion de mensajes de admiracion o halago ("flatters"): el modelo parece especializado en este dominio segun el nombre del repositorio; se usaria para generar textos cortos y positivos en ingles.
-- Prototipado de pipelines de fine-tuning: sirve como ejemplo reproducible de entrenamiento con Unsloth y TRL sobre Llama 3.1 8B, util para equipos que quieran montar su propio flujo.
-- Chatbot de dominio acotado: si el fine-tune ha especializado el tono, podria usarse en asistentes conversacionales con un registro muy concreto, siempre que se valide su calidad.
-- Generacion de contenido creativo en ingles: mensajes, dedicatorias o textos promocionales con tono positivo.
-- Experimentacion academica: comparar el efecto del fine-tuning sobre un modelo base de 8B en tareas de estilo.
-- Base para nuevos fine-tunes: al estar en safetensors y con licencia Apache 2.0, puede servir como punto de partida para otros ajustes, aunque se recomienda partir del Llama 3.1 original.
+- Enrutamiento automático de tickets: el modelo lee el mensaje y devuelve la categoría, que se usa para asignar la cola o el equipo correspondiente (logística, devoluciones, facturación, etc.).
+- Priorización por urgencia: la salida `urgency` permite ordenar la cola de atención y atender primero los casos `high`, reduciendo el tiempo de primera respuesta en incidencias críticas.
+- Detección de escalado a humano: con una recall reportada del 87%, el campo `needs_human` sirve como disparador para transferir la conversación a un agente cuando el modelo detecta que la automatización no basta.
+- Preclasificación en pipelines de CRM: el JSON de salida se ingiere directamente en un sistema de ticketing (Zendesk, Freshdesk u otro) sin postprocesado de texto libre, gracias al cumplimiento JSON del 100%.
+- Análisis de volumen de incidencias: agregando las categorías y urgencias generadas se obtienen métricas de demanda por tipo de problema para priorizar mejoras de producto o de proceso.
+- Filtro de primera línea en chat de soporte: integrado con temperatura 0 y el system prompt original, clasifica el mensaje antes de invocar respuestas automáticas o agentes, actuando como capa de triaje de bajo coste.
+- Evaluación de calidad de atención: comparar la urgencia asignada por el modelo con la registrada por agentes humanos permite auditar la coherencia del proceso de triaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el equipo en su leaderboard interno (definiciones de métrica y condiciones de evaluación no verificadas de forma independiente):
+
+| Métrica | Modelo base | Modelo ajustado | Cambio (pp) |
+|---|---:|---:|---:|
+| Puntuación global | 44% | 77% | +33 |
+| Precisión de categoría | 81% | 90% | +9 |
+| Precisión de urgencia | 75% | 93% | +18 |
+| Recall de escalado humano | 42% | 87% | +45 |
+| Cumplimiento JSON | 98% | 100% | +2 |
+| Puntuación en ejemplos difíciles | 50% | 76% | +26 |
+
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, un modelo de 8B en fp16 requiere ~16 GB de VRAM; en 4 bits, ~5-6 GB.
-- GPU recomendadas: no especificadas por el autor. Para el modelo base de 8B, una RTX 4090 (24 GB) o A100 (40/80 GB) son adecuadas en fp16; una RTX 3060 de 12 GB o similar puede bastar en 4 bits.
-- Cabe en GPU consumer: probablemente si, en cuantizacion de 4 bits, en GPUs con 8 GB o mas, aunque no hay confirmacion del autor.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag), y potencialmente llama.cpp u Ollama si se generan pesos GGUF, aunque no se proporcionan.
-- Latencia y throughput: no disponibles.
+- El adaptador pesa 0,2 GB; el modelo base Llama 3.1 8B requiere cargar sus pesos completos o cuantizados.
+- Inferencia en 4 bits (bnb-4bit, como en el ejemplo): aproximadamente 5-6 GB de VRAM para los pesos, más overhead de contexto y activaciones.
+- Inferencia en FP16/BF16: aproximadamente 16 GB de VRAM solo para pesos, más margen para el contexto.
+- GPU recomendadas: A100, H100 o L40S para producción con concurrencia; RTX 4090 (24 GB) o RTX 3090 para desarrollo y despliegue en FP16.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 en FP16 y en GPUs de 8-12 GB si se usa cuantización de 4 bits.
+- Opciones de despliegue: Unsloth (`FastLanguageModel`), vLLM o TGI con el adaptador LoRA cargado sobre el base, llama.cpp/Ollama si se fusiona el adaptador en un GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada. El ejemplo usa `max_new_tokens=64` y decodificación greedy, lo que sugiere respuestas cortas y baja latencia esperable, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `salahuddinburhan/fine-tuning-4-flatters` | 8B | no disponible | apache-2.0 | Hugging Face |
-| `unsloth/Llama-3.1-8B-Instruct-unsloth-bnb-4bit` | 8B | 128k (base) | Llama 3.1 Community | Hugging Face |
-| `meta-llama/Llama-3.1-8B-Instruct` | 8B | 128k | Llama 3.1 Community | Hugging Face |
-| `mistralai/Mistral-7B-Instruct-v0.3` | 7B | 32k | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.1-8B-triage-4-Flatters (este) | 8B + LoRA | 128k (base) | Triaje de soporte con JSON | llama3.1 | Hugging Face, adaptador PEFT |
+| Llama 3.1 8B Instruct (base) | 8B | 128k | Instrucción general | llama3.1 | Hugging Face, pesos completos |
+| Mistral 7B Instruct | 7B | 32k | Instrucción general | Apache 2.0 | Hugging Face, pesos completos |
+| Qwen2.5 7B Instruct | 7B | 128k | Instrucción general, multilingüe | Apache 2.0 | Hugging Face, pesos completos |
 
-La comparativa es aproximada: no hay datos de rendimiento del fine-tune, por lo que solo se comparan parametros, contexto y licencia. El modelo base Llama 3.1 8B es la referencia natural; Mistral 7B Instruct se incluye como alternativa de tamano similar con licencia Apache 2.0.
+La comparación con modelos generalistas no es directa: este adaptador está especializado en una tarea de clasificación concreta y su ventaja se mide en su leaderboard interno, no en benchmarks públicos. Frente al Llama 3.1 8B Instruct base, la mejora reportada en recall de escalado (+45 pp) es el diferencial principal.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card detallada: no se conocen dataset, hiperparametros ni evaluacion, lo que impide valorar su calidad.
-- Riesgo elevado de alucinacion y de comportamiento impredecible fuera del dominio "flatters".
-- Idiomas: solo se declara ingles; el uso en castellano no esta soportado ni evaluado.
-- Licencia: el repo declara Apache 2.0, pero el modelo base Llama 3.1 tiene su propia licencia de comunidad que impone restricciones adicionales (por ejemplo, en el nombre del modelo y en el uso por parte de grandes plataformas). Conviene revisar ambas.
-- El repositorio pesa solo 0,2 GB, lo que sugiere pesos cuantizados o incompletos; verificar que el modelo carga correctamente antes de usarlo en produccion.
-- Sin benchmarks ni validacion externa: no se recomienda su uso en produccion sin una evaluacion propia.
-- Posibles sesgos heredados del corpus de entrenamiento de Llama 3.1 y del dataset de fine-tuning, no documentados.
+- Los resultados del leaderboard son autoinformados por el equipo; las definiciones exactas de las métricas y las condiciones de evaluación no han sido verificadas de forma independiente.
+- Persisten casos de escalado humano no detectados: la recall del 87% implica que aproximadamente 1 de cada 8 casos que requerirían humano podrían no marcarse como tales.
+- El modelo está ajustado para una tienda online de Malasia y declara solo inglés; su comportamiento en otros dominios, idiomas o jergas locales no está validado.
+- Requiere el system prompt exacto del proyecto (`system_prompt.txt`); desviarse de él puede degradar el cumplimiento del esquema JSON.
+- Es un adaptador, no un modelo completo: necesita el base model compatible y un entorno de inferencia adecuado; no funciona de forma autónoma.
+- Riesgo de alucinación en la clasificación: el JSON puede ser sintácticamente válido pero semánticamente incorrecto en mensajes ambiguos o con varias incidencias mezcladas.
+- La licencia llama3.1 impone restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos de la Llama 3.1 Community License antes de desplegar en producción.
+- El ejemplo de inferencia de la model card no ha sido ejecutado de forma independiente según la propia documentación, y algunos fragmentos del prompt de sistema aparecen truncados en la información disponible.
+- Sesgos: no se documentan análisis de sesgo; al estar entrenado sobre datos de una tienda concreta, puede heredar sesgos de ese corpus.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/salahuddinburhan/fine-tuning-4-flatters
-- Modelo base (Unsloth): https://huggingface.co/unsloth/Llama-3.1-8B-Instruct-unsloth-bnb-4bit
-- Modelo original Meta Llama 3.1 8B Instruct: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL (Hugging Face): https://github.com/huggingface/trl
+- Repositorio GitHub del proyecto: https://github.com/salahuddinburhan/Llama-3.1-8B-triage-4-Flatters
+- Gráfico comparativo de resultados: https://github.com/salahuddinburhan/Llama-3.1-8B-triage-4-Flatters/blob/main/assets/comparison.png
+- Modelo base: https://huggingface.co/unsloth/Llama-3.1-8B-Instruct-unsloth-bnb-4bit
+- Unsloth: https://github.com/unslothai/unsloth

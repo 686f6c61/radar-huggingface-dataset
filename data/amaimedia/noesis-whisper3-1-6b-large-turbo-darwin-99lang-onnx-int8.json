@@ -173,7 +173,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 66,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -193,31 +193,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NOESIS-Original-Trained-Models - a AMAImedia Collection",
-      "url": "https://huggingface.co/collections/AMAImedia/noesis-original-trained-models",
-      "snippet": "Unlock the magic of AI with handpicked models, awesome datasets, papers, and mind-blowing Spaces from AMAImedia"
-    },
-    {
-      "title": "Meta launches new AI model - BNN Bloomberg",
-      "url": "https://www.bnnbloomberg.ca/business/company-news/2026/08/10/meta-launches-new-ai-model-as-zuckerberg-champions-open-weight-push/",
-      "snippet": "Meta CEO Mark Zuckerberg called for lower U.S. barriers for open-source AI models to better compete with Chinese rivals as the social media giant released a new open-weight model on Monday and said it plans to launch more such models soon."
-    },
-    {
-      "title": "openai/whisper-large-v3 · Hugging Face",
-      "url": "https://huggingface.co/openai/whisper-large-v3",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - Const-me/Whisper: High-performance GPGPU inference of OpenAI&#x27;s ...",
-      "url": "https://github.com/Const-me/Whisper",
-      "snippet": "This project is a Windows port of the whisper.cpp implementation. Which in turn is a C++ port of OpenAI&#x27;s Whisper automatic speech recognition (ASR) model."
-    },
-    {
-      "title": "AI Models | NVIDIA Developer",
-      "url": "https://developer.nvidia.com/ai-models",
-      "snippet": "Explore and deploy top AI models built by the community, accelerated by NVIDIA&#x27;s AI inference platform, and run on NVIDIA-accelerated infrastructure."
-    }
-  ]
+  "sources": []
 }

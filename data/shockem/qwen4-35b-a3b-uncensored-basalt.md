@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Shockem/Qwen4-35B-A3B-Uncensored-Basalt es un modelo publicado en Hugging Face por el usuario Shockem bajo licencia Apache 2.0. Por la nomenclatura del identificador (Qwen4-35B-A3B), se trata presumiblemente de un modelo derivado de la familia Qwen con arquitectura de mezcla de expertos (MoE), con 35 mil millones de parametros totales y aproximadamente 3 mil millones de parametros activos por token. El sufijo "Uncensored" indica que el autor declara haber eliminado o reducido los mecanismos de rechazo y alineamiento del modelo base, y "Basalt" parece ser un nombre de variante o version propio del autor.
+Qwen4-35B-A3B-Uncensored-Basalt es un empaquetado en formato Basalt (version 2) del checkpoint sin censura de Qwen4-35B-A3B publicado por Kitani. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por Qwen, con 35.000 millones de parametros totales y 3.000 millones activos por token, del que Kitani publico una version "abliterated" mediante la tecnica Heretic 2.1.0. Shockem convierte ese checkpoint a un fichero `.basalt` unico que integra cuantizacion NVFP4 en los expertos enrutados, proyecciones densas en int8, tabla n-gram en Q8_0 y un drafter especulativo DFlash 2.
 
-La model card publicada no contiene informacion tecnica: unicamente incluye el campo de licencia Apache 2.0 y un aviso de contenido. No se documentan datos de entrenamiento, proceso de fine-tuning, idiomas soportados, contexto ni resultados de evaluacion. El repositorio registra cero descargas y cero "likes" en el momento de la consulta, y la fecha de creacion y actualizacion es la misma (4 de diciembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+La relevancia de este empaquetado reside en la integracion de tecnicas de decodificacion especulativa (DFlash 2 y MTP) y cuantizacion agresiva en un solo fichero de 43,582 GiB, pensado para servir el modelo en una sola GPU con el runtime Basalt. El modelo hereda la licencia Apache 2.0 del Qwen original.
 
-La relevancia de este modelo es por tanto limitada y debe evaluarse con cautela: se trata de una publicacion sin documentacion, sin benchmarks y sin historial de uso. Cualquier afirmacion sobre su comportamiento real (calidad de generacion, adherencia a instrucciones, capacidades multilingues) carece de respaldo verificable en la informacion disponible.
+La ficha se basa exclusivamente en la informacion disponible en la model card y en los metadatos de Hugging Face; los datos no publicados se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida de la nomenclatura "A3B"); no confirmada en la model card |
-| Parametros totales | 35B (inferidos del identificador); no confirmados |
-| Parametros activos | ~3B (inferidos del sufijo "A3B"); no confirmados |
+| Arquitectura | Transformer MoE (mezcla de expertos) con atencion y GDN (gated delta net) en proyecciones densas, segun checkpoint base Qwen4-35B-A3B |
+| Parametros totales | 35.000 millones (aproximado, segun nomenclatura del modelo base) |
+| Parametros activos | 3.000 millones (aproximado, segun nomenclatura del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | Expertos enrutados NVFP4; proyecciones densas int8 (escala FP32 por fila, amax/127); tabla n-gram Q8_0; embeddings y cabeza de salida Q8_0; drafter DFlash 2 en BF16; MTP en Q2_0 para expertos |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.basalt` (formato version 2 del runtime Basalt) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura en la model card. El identificador "Qwen4-35B-A3B" sugiere una arquitectura transformer con mezcla de expertos (MoE) de 35B parametros totales y aproximadamente 3B activos por token, siguiendo el patron de nomenclatura habitual en la familia Qwen (por ejemplo, variantes "A3B" en modelos MoE de Qwen). Sin embargo, esta inferencia no esta confirmada por el autor.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 35.000 millones de parametros totales y 3.000 millones activos. La model card menciona proyecciones densas de atencion, GDN (gated delta net) y expertos compartidos, lo que sugiere una arquitectura hibrida con componentes de atencion lineal. El checkpoint de Kitani aplica Heretic 2.1.0, una tecnica de ablacion ortogonal que preserva la magnitud, sobre 34 tensores de proyeccion, manteniendo el layout upstream (vision y MTP incluidos).
 
-Tampoco se documentan los datos de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF/DPO, ni el proceso de fine-tuning aplicado para la variante "Uncensored". Se desconoce si el modelo parte de un checkpoint oficial de Qwen o de un derivado de terceros, y no hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+El empaquetado Basalt realiza tres operaciones: conversion del checkpoint BF16 a NVFP4 para los expertos enrutados mediante `convert.py` con la regla de Model Optimizer; cuantizacion int8 de las proyecciones densas (unica copia de atencion, GDN y expertos compartidos); y sujecion del drafter DFlash 2 (RadixArk, revision `cb9d9b21`). El fichero final ocupa 43,582 GiB: 16,875 GiB de expertos, 22,027 GiB en la seccion `gguf` (mayoritariamente tabla n-gram), 1,676 GiB de proyecciones densas int8 y el drafter de 754 MiB. La tabla n-gram contiene 160.003.584 filas de 128 dimensiones, proveniente de los shards BF16 `ngram_embedding` del checkpoint (128 shards). No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el dataset.
 
 ## Capacidades
 
-- No hay informacion verificable sobre las capacidades del modelo en la documentacion proporcionada.
-- Por la nomenclatura, cabe esperar generacion de texto y, presumiblemente, capacidades de razonamiento y codigo propias de la familia Qwen, pero esto no esta confirmado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento (etiquetas think), vision o audio: no disponible.
-- La variante "Uncensored" implica, segun la practica habitual de este tipo de publicaciones, una reduccion de rechazos ante peticiones que el modelo base declinaria; el alcance exacto de esta modificacion no esta documentado.
+- Generacion de texto y razonamiento: el modelo base Qwen4-35B-A3B es un modelo de lenguaje generalista; la model card no detalla capacidades especificas.
+- Vision: el empaquetado incluye el proyector visual del checkpoint (`model.visual.*`, `vision/mmproj`, `vision/text_vocab`), por lo que el modelo conserva capacidad multimodal de entrada de imagen.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; los idiomas no estan listados en los metadatos.
+- Decodificacion especulativa: integra drafter DFlash 2 (5 capas, tamano de bloque 8, lee las capas objetivo 19, 23, 27, 31 y 35) y MTP del checkpoint original.
+- Modo sin censura: el checkpoint de Kitani aplica ablacion Heretic 2.1.0 para reducir el rechazo de contenido, lo que constituye una capacidad diferencial respecto al modelo base.
+- Etiquetas think: la model card no menciona modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-Dada la ausencia de documentacion y de validacion por la comunidad, los casos de uso que se enumeran a continuacion son hipoteticos y deberian validarse empiricamente antes de cualquier despliegue en produccion:
-
-- Experimentacion e investigacion sobre alineamiento: el modelo puede utilizarse como objeto de estudio para analizar como el fine-tuning "uncensored" altera la distribucion de respuestas y los mecanismos de rechazo respecto al modelo base.
-- Evaluacion comparativa de robustez: util para probar tecnicas de red teaming y medir la eficacia de filtros de seguridad posteriores en un pipeline propio.
-- Prototipado rapido en entornos controlados: si la arquitectura MoE de 3B activos se confirma, el coste de inferencia seria bajo en comparacion con modelos densos de 35B, lo que facilitaria pruebas exploratorias.
-- Generacion de texto creativo sin restricciones tematicas: en casos donde se requiera explorar estilos o tematicas que los modelos alineados suelen rechazar, siempre con revision humana posterior.
-- Fine-tuning adicional como base: al estar bajo Apache 2.0, puede servir como punto de partida para ajustes especificos, aunque la falta de documentacion sobre el modelo base incrementa el riesgo.
-- Despliegue en local para pruebas de infraestructura: si se publican pesos en formato GGUF o safetensors (no confirmado), podria probarse en llama.cpp u Ollama para medir latencia y throughput reales.
+- Despliegue en una sola GPU con decodificacion especulativa: el fichero `.basalt` integra DFlash 2 y el runtime lo activa por defecto en una GPU, lo que permite servir el modelo con aceleracion de decodificacion sin configuracion adicional.
+- Investigacion sobre ablacion y alineacion: el checkpoint de Kitani permite estudiar el efecto de Heretic 2.1.0 sobre 34 tensores de proyeccion en un MoE de 35B, comparando comportamiento con el modelo base.
+- Evaluacion de cuantizacion NVFP4 en MoE: el empaquetado separa expertos enrutados (NVFP4) de proyecciones densas (int8), lo que facilita analisis de degradacion por componente en tareas de generacion.
+- Procesamiento de imagenes con modelo local: la inclusion del proyector visual permite tareas de descripcion de imagen o VQA en entornos con una sola GPU, aunque la model card no detalla el rendimiento multimodal.
+- Generacion de texto sin restricciones de contenido en entornos controlados: util para investigacion sobre filtros de seguridad y comportamiento del modelo en dominios sensibles, con las advertencias legales correspondientes.
+- Servicio con runtime Basalt en produccion: el comando `basalt serve` y el soporte de `--drafter dflash2` o `--drafter mtp` permiten seleccionar la estrategia de decodificacion segun el numero de GPUs disponibles.
+- Benchmarking de tablas n-gram: la tabla Q8_0 de 160 millones de filas permite experimentar con recuperacion n-gram en el pipeline de decodificacion del runtime.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa, un modelo MoE de 35B totales requiere cargar todos los pesos en memoria; en cuantizacion de 4 bits (si estuviera disponible) rondaria los 18-20 GB, y en FP16 unos 70 GB. Estos calculos son estimaciones teoricas no confirmadas por el autor.
-- GPU recomendadas: no disponible. Si se confirma el tamano, un despliegue en FP16 requeriria GPU de clase A100 80 GB o H100; en cuantizacion 4 bits podria caber en una RTX 4090 (24 GB) o RTX 3090.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no disponible. No se confirma la publicacion de pesos en formatos compatibles con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el fichero pesa 43,582 GiB, por lo que se necesita al menos esa cantidad de memoria, mas overhead del runtime. Una GPU de 48 GB (A6000, L40S, A100 80 GB) es el minimo practico para cargar el pack completo.
+- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB, A6000 48 GB. El drafter DFlash 2 esta pensado para ejecutarse en una sola GPU.
+- Consumer GPU: no cabe en GPUs de 24 GB (RTX 4090, 3090) sin offload o particionado, dado el tamano del fichero.
+- Opciones de despliegue: runtime Basalt (`basalt serve`), con seleccion de drafter (`--drafter dflash2` o `--drafter mtp`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la model card.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Shockem/Qwen4-35B-A3B-Uncensored-Basalt | 35B (inferido) | no disponible | Apache 2.0 | Practicamente inexistente | Repositorio sin descargas ni validacion |
-| Familia Qwen MoE (modelos oficiales) | Variable (p. ej. 30B-235B) | Documentado en model card | Apache 2.0 o licencia propia segun variante | Completa, con benchmarks | Amplia adopcion y soporte en frameworks |
-| Otras variantes "uncensored" de la comunidad | Variable | Variable | Variable | Habitualmente escasa | Depende del autor |
+| Qwen4-35B-A3B-Uncensored-Basalt (este) | 35B totales / 3B activos | no disponible | NVFP4 + int8 + Q8_0 | Apache 2.0 | Hugging Face, runtime Basalt |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| kitaniai/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | no disponible | BF16 | Apache 2.0 (heredada) | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | drafter (5 capas) | no disponible | BF16 | no disponible | Hugging Face |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas. La comparacion con la familia Qwen oficial es pertinente por la nomenclatura, pero no puede confirmarse que este modelo derive de un checkpoint oficial ni que conserve sus capacidades.
+La comparativa se limita a los modelos referenciados en la model card; no se dispone de datos de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se conocen datos de entrenamiento, contexto, idiomas ni proceso de alineamiento.
-- Cero descargas y cero "likes": no hay evidencia de que el modelo haya sido probado por terceros.
-- La etiqueta "Uncensored" implica la eliminacion de mecanismos de rechazo, lo que aumenta el riesgo de generar contenido danino, sesgado o inapropiado; requiere filtros y supervision en cualquier uso real.
-- Riesgo elevado de alucinacion y de comportamiento impredecible al no existir evaluaciones publicadas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el origen de los datos de entrenamiento ni sobre posibles obligaciones derivadas del modelo base.
-- No se confirma la disponibilidad de pesos en formatos estandar (safetensors, GGUF), lo que puede impedir el despliegue con herramientas habituales.
-- La fecha de publicacion (diciembre de 2026) y la coincidencia entre creacion y actualizacion sugieren un repositorio recien creado y sin mantenimiento posterior.
-- No debe asumirse que el modelo conserva las capacidades del Qwen original: el fine-tuning "uncensored" suele degradar el rendimiento en tareas de instruccion y razonamiento.
+- Modelo sin censura: la ablacion Heretic 2.1.0 elimina parte de los filtros de rechazo, lo que puede producir contenido inapropiado, ofensivo o peligroso. No es apto para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser un modelo de lenguaje generalista, el riesgo es el habitual del modelo base.
+- Idiomas: no se especifican los idiomas soportados en los metadatos; no se puede garantizar calidad multilingue.
+- Contexto: la longitud de contexto no esta documentada en la model card.
+- Licencia: Apache 2.0 permite uso comercial, pero el contenido generado por un modelo sin censura puede infringir normativas locales; el usuario asume la responsabilidad legal.
+- Formato propietario: el fichero `.basalt` solo es compatible con el runtime Basalt; no hay pesos en safetensors ni GGUF listos para otros motores de inferencia.
+- Dependencia de versiones: los pesos se convirtieron con commits concretos del arbol Basalt (`53aa09a6`, `7981201a`, `c1de4a28`); cambios en el runtime pueden afectar la compatibilidad.
+- Cuantizacion agresiva: NVFP4 en expertos enrutados e int8 en proyecciones densas pueden degradar la calidad frente al checkpoint BF16; no se han publicado metricas de degradacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Shockem/Qwen4-35B-A3B-Uncensored-Basalt
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Shockem/Qwen4-35B-A3B-Uncensored-Basalt
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Checkpoint sin censura de Kitani: https://huggingface.co/kitaniai/Qwen4-35B-A3B-Uncensored
+- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Repositorio del runtime Basalt: https://github.com/jesdga95/basalt

@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Marquand es un modelo de lenguaje publicado en Hugging Face por el usuario a-m-0099 bajo el identificador `a-m-0099/marquand`. Se trata de un modelo de aproximadamente 1.942 millones de parametros (1,94 B) que, por sus etiquetas, esta orientado a uso conversacional y se distribuye con artefactos en formato GGUF, ademas de ser compatible con despliegues del tipo endpoints. El repositorio ocupa 3,6 GB y las etiquetas indican que el modelo esta pensado para inferencia local o en servicios gestionados que consumen pesos cuantizados.
+Marquand es una familia de dos modelos de decisión de pequeno tamano derivados de Qwen3.5 y publicados por el desarrollador independiente a-m-0099. No son modelos generativos: reciben un estado (texto o JSON) y una pregunta con opciones fijas, y devuelven una distribucion de probabilidad sobre las letras de las opciones leyendo los logits de la primera posicion de respuesta, sin generar texto. Estan pensados como sustituto local de la API Jev (System One) de TypeSafe, de la que imitan el comportamiento mediante ajuste fino supervisado.
 
-La relevancia de este modelo radica en su rango de tamano: alrededor de 2 B de parametros es la franja donde hoy se concentra la inferencia economica en hardware de consumo, con modelos que caben en GPUs de 8-12 GB e incluso en equipos con CPU y memoria unificada. Un modelo conversacional de este tamano con formato GGUF es apto para prototipos, asistentes locales y despliegues con requisitos de privacidad, siempre que su calidad y su licencia lo permitan.
+El repositorio contiene dos variantes: `marq-fast-2b` (basada en Qwen3.5-2B, 1.942.653.248 parametros reales en safetensors) y `marq-instant-0.8b` (basada en Qwen3.5-0.8B). Ambas se distribuyen en GGUF Q8_0 para llama.cpp, con los proyectores de vision originales de Qwen3.5 sin modificar, de modo que conservan capacidad multimodal de entrada. El proyecto es de caracter hobby, no esta afiliado a TypeSafe y su interes practico esta en ofrecer decisiones calibradas de baja latencia (69-130 ms por llamada de cinco preguntas en una RX 7700S) en hardware de consumo.
 
-Ahora bien, la informacion publica disponible es muy limitada. No se especifican licencia, idiomas, pipeline, longitud de contexto, arquitectura ni datos de entrenamiento, y el modelo no tiene practicamente traccion en la plataforma (0 descargas, 1 like, publicado y actualizado el mismo dia en septiembre de 2026). Cualquier evaluacion en produccion exige verificar primero la licencia y validar el modelo con pruebas propias.
+La relevancia actual es doble: por un lado, demuestra un patron de uso poco comun de los LLM, la clasificacion por lectura de logits en lugar de decodificacion autoregresiva; por otro, documenta el destilado de un servicio propietario hacia pesos abiertos Apache-2.0, lo que plantea cuestiones de licencia que el propio autor advierte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (sin documentacion; la etiqueta GGUF sugiere un transformer denso, sin confirmar) |
-| Parametros totales | 1.942.653.248 (aprox. 1,94 B) |
-| Parametros activos | no disponible (sin indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repositorio esta etiquetado como `gguf`, pero no se detallan los tipos concretos (Q4_K_M, Q8_0, etc.) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (por etiqueta) y safetensors (el recuento de parametros procede de safetensors) |
-| Tamano del repositorio | 3,6 GB |
-| Pipeline declarado | no disponible |
-| Etiquetas | gguf, endpoints_compatible, region:us, conversational |
-| Fecha de publicacion | 27 de septiembre de 2026 |
-| Ultima actualizacion | 27 de septiembre de 2026 |
-| Descargas / likes | 0 / 1 |
+| Arquitectura | Transformer Qwen3.5 (atencion estandar y linear-attention) con adaptadores LoRA fusionados |
+| Parametros totales | 1.942.653.248 (variante fast-2b); variante instant-0.8b: no disponible con precision |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens efectivos en entrenamiento (filas mas largas descartadas); contexto nativo de Qwen3.5: no disponible |
+| Tipos de cuantizacion | Q8_0 (unica publicada); Q4/Q5/Q6 posibles via conversion propia, no verificadas |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); safetensors en el repo para el conteo de parametros |
+| Modelos base | Qwen/Qwen3.5-2B y Qwen/Qwen3.5-0.8B |
+| Vision | proyectores mmproj de Qwen3.5 sin entrenar (F16 para 2B, BF16 para 0.8B) |
+| Modo de salida | softmax sobre logits de letras de opcion, sin generacion de texto |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La unica evidencia disponible son las etiquetas del repositorio: `gguf` indica que se distribuye en el formato de cuantizacion de llama.cpp y `conversational` apunta a un ajuste orientado a dialogo, pero no hay ficha tecnica, configuracion (`config.json`) descrita ni memoria de modelo que confirme si se trata de un transformer denso, un modelo con atencion por grupos (GQA), una mezcla de expertos o una arquitectura hibrida. Tampoco se conoce la longitud de contexto soportada.
+El modelo parte de los pesos de Qwen3.5 en sus variantes de 2B y 0.8B, que combinan capas de atencion completa con capas de linear-attention. Sobre esa base se aplico un LoRA de rango 32 y alpha 32 en todas las proyecciones de atencion, linear-attention y MLP, que posteriormente se fusiono en los pesos base y se exporto a GGUF en Q8_0. Solo se entrenaron los pesos del modelo de lenguaje: los proyectores de vision se mantienen intactos y funcionales.
 
-Respecto al entrenamiento, se desconoce por completo el volumen de tokens, la composicion del corpus, el idioma o idiomas de preentrenamiento y si hubo fases de ajuste fino supervisado, RLHF o DPO. El unico dato cuantitativo fiable es el recuento de parametros obtenido de los pesos en safetensors: 1.942.653.248. El tamano del repositorio (3,6 GB) es coherente con pesos sin cuantizar (1,94 B x 2 bytes ≈ 3,9 GB) o con una combinacion de cuantizaciones GGUF, pero no se dispone del desglose de archivos que permita confirmarlo.
+El entrenamiento consistio en una sola pasada sobre 16.000 ejemplos (2B) y 24.000 ejemplos (0.8B), con learning rate 2e-4, acumulacion de gradiente de 16 pasos y precision bf16, ejecutado en una unica GPU RX 7700S mediante PyTorch ROCm. La funcion de perdida es una entropia cruzada suave entre la distribucion objetivo y las probabilidades del modelo sobre las letras de las opciones, usando exactamente el mismo prompt que en inferencia. El orden de las opciones se baraja en cada ejemplo para evitar que una letra concreta aprenda una respuesta. La mezcla de datos fue 70% filas `yuri_v3` de jev-distill-corpus-v3 (etiquetadas con las probabilidades del propio Jev 1.13), 15% filas `openjev_v2` del mismo corpus y 15% filas de razonamiento dificil de Open-Jev-v1.1 con etiquetas gold. JevBench no se uso en entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` indica un ajuste para mantener dialogos multi-turno, aunque no se especifica el formato de plantilla de chat.
-- Inferencia local en formato GGUF: el modelo puede ejecutarse con llama.cpp y herramientas derivadas, lo que habilita despliegues sin conexion.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse a traves de la infraestructura de Inference Endpoints de Hugging Face.
-- Razonamiento, codigo, matematicas o vision: no disponible; no hay informacion que confirme ninguna de estas capacidades.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declara ningun idioma.
-- Modo de razonamiento explicito (thinking), audio o vision: no disponible.
+- Clasificacion de estado y pregunta en un conjunto cerrado de opciones, devolviendo probabilidades calibradas sobre cada letra.
+- Preguntas de si/no mediante dos opciones fijas (`true`/`false`), con enunciado configurable.
+- Puntuacion ordinal sobre escalas: las opciones se listan de menor a mayor y se anade la instruccion de puntuar segun los niveles.
+- Enrutamiento y triaje: elegir categoria entre opciones como facturacion o envio.
+- Entrada multimodal: al conservar los proyectores de vision de Qwen3.5, puede procesar imagenes como parte del estado (no entrenado especificamente para ello).
+- No soporta tool calling, function calling ni razonamiento multi-paso: no genera texto ni llamadas a herramientas.
+- No soporta agentes autonomos; su papel es el de componente de decision dentro de un agente externo.
+- Multilingue: no disponible; la model card declara solo ingles.
 
 ## Casos de uso
 
-- Asistente conversacional local con requisitos de privacidad: con 1,94 B de parametros, el modelo puede ejecutarse integramente en un portatil o estacion de trabajo sin enviar datos a un servicio externo, lo que encaja en entornos sanitarios, legales o industriales donde el texto no puede salir de la organizacion. Requiere validar antes la licencia.
-- Prototipado rapido de interfaces de chat: su tamano reducido permite iterar sobre prompts, plantillas y flujos de dialogo con tiempos de arranque bajos, antes de decidir si se migra a un modelo mayor.
-- Chatbot de soporte de primer nivel: para preguntas frecuentes y clasificacion inicial de incidencias, un modelo de ~2 B puede gestionar el enrutado y las respuestas simples, derivando los casos complejos a un modelo mayor o a un humano.
-- Generacion de texto asistida en herramientas internas: resumenes de correos, borradores de respuestas y reescritura de parrafos dentro de una aplicacion de escritorio o extension de navegador que consuma el modelo via GGUF.
-- Experimentacion academica y docencia: util como banco de pruebas para estudiar cuantizacion, latencia y consumo de memoria en modelos pequenos, o para comparar tecnicas de decodificacion sin necesidad de clústeres de GPU.
-- Servicio de inferencia de bajo coste: desplegado con vLLM o llama.cpp sobre una unica GPU consumer, puede atender cargas moderadas con un coste por token muy inferior al de modelos de decenas de miles de millones de parametros.
-- Generacion de datos sinteticos y aumentacion de datasets: para producir variaciones de texto, parafrasis o ejemplos de conversacion a granel donde no se exija calidad maxima.
-- Componente de sistemas con enrutado por dificultad: usar el modelo como primera etapa y escalar a un modelo mayor solo cuando la confianza o la longitud de la consulta lo justifiquen.
-
-En todos los casos, la ausencia de licencia explicita condiciona el uso comercial y debe resolverse antes de cualquier despliegue en produccion.
+- Enrutamiento de tickets de soporte: dado el texto del ticket como estado y una lista de categorias como opciones, el modelo devuelve la probabilidad de cada categoria; con 130 ms por llamada de cinco preguntas en una RX 7700S es viable en linea sobre CPU/GPU de consumo.
+- Triaje de correo o mensajes: clasificar en opciones como urgente, normal o spam, aprovechando que la salida es una distribucion y permite fijar umbrales de confianza.
+- Decisiones de NPC en videojuegos: el estado del mundo se serializa a JSON y el modelo elige entre acciones predefinidas; la variante instant-0.8b a 69 ms por llamada encaja en bucles de simulacion.
+- Verificacion de afirmaciones (si/no): comprobar si un texto cumple una condicion con las opciones `true`/`false`, util en pipelines de validacion de contenido.
+- Puntuacion ordinal de calidad: evaluar respuestas o resenas en una escala de niveles ordenados, obteniendo una distribucion sobre los niveles en lugar de una etiqueta unica.
+- Guardarraíles y moderacion ligera: decidir si una peticion debe bloquearse o derivarse, con la ventaja de que las probabilidades permiten auditar el margen de decision.
+- Clasificacion sobre capturas o imagenes: al mantener el proyector de vision, puede recibir una imagen como parte del estado para decisiones simples, aunque sin entrenamiento especifico en esa modalidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandar, ni comparaciones con modelos de la misma franja de tamano. Tampoco se dispone de mediciones de latencia, throughput (tokens por segundo) o consumo de memoria realizadas por terceros.
+| Modelo | JevBench (231 items) | Facil /48 | Estandar /72 | Dificil /111 | Llamada de 5 preguntas |
+|---|---|---|---|---|---|
+| marq-fast-2b | 163 | 48 | 63 | 52 | 130 ms |
+| Qwen3.5-2B sin entrenar | 148 | 48 | 49 | 51 | 132 ms |
+| marq-instant-0.8b | 147 | 48 | 55 | 44 | 69 ms |
+| Qwen3.5-0.8B sin entrenar | 127 | 47 | 38 | 42 | 141 ms |
+| Jev 1.13 (referencia) | 200 | no disponible | no disponible | no disponible | no disponible |
+
+Latencia medida en una RX 7700S (8 GB) con el backend Vulkan de llama.cpp, con un estado de aproximadamente 200 tokens y cinco preguntas. En 300 filas reservadas etiquetadas por el propio Jev, la concordancia con la respuesta top de Jev paso del 47% al 80% en el 2B y del 36% al 80,7% en el 0.8B.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas del recuento de parametros (1,94 B) y no proceden de mediciones publicadas del modelo:
-
-- VRAM para los pesos en FP16/BF16: aproximadamente 3,9 GB, mas memoria para cache KV y activaciones, lo que en la practica exige del orden de 5-6 GB.
-- VRAM con cuantizacion Q8_0: aproximadamente 2,1 GB de pesos.
-- VRAM con cuantizacion Q4_K_M: aproximadamente 1,2 GB de pesos, con un total tipico de 2 GB o menos.
-- La cache KV depende de la longitud de contexto y del esquema de atencion, datos no disponibles; a mayor contexto, mayor consumo.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) y en equipos Apple Silicon con memoria unificada.
-- GPU de centro de datos: A100, H100 o L40S son compatibles pero sobredimensionadas para este tamano; su uso solo se justifica por agregacion de muchas instancias.
-- Opciones de despliegue: llama.cpp y sus envoltorios (Ollama, LM Studio, llama-cpp-python) para el formato GGUF; vLLM o TGI si los safetensors del repositorio son cargables; Inference Endpoints de Hugging Face por la etiqueta `endpoints_compatible`.
-- Latencia y throughput: no disponible.
+- VRAM estimada: unos 2,1 GB para `marq-fast-2b-Q8_0.gguf` y unos 0,8 GB para `marq-instant-0.8b-Q8_0.gguf`; sumar 0,7 GB si se carga el proyector de vision del 2B.
+- Cabe holgadamente en cualquier GPU de consumo con 4 GB o mas, incluidas GTX 1650, RTX 3050, RX 6600 y superiores.
+- GPU recomendadas para produccion: cualquier GPU con soporte llama.cpp; el autor solo valido AMD + Linux con backend Vulkan (RX 7700S). No hay datos publicados para A100, H100 o RTX 4090.
+- Despliegue: llama.cpp es el unico runtime probado; Ollama o servidores compatibles con GGUF deberian funcionar pero no estan verificados. La via recomendada es el CLI `marq serve` del proyecto Marquand, que gestiona prompt, lectura de letras y calibracion.
+- Latencia: 130 ms (2B) y 69 ms (0.8B) por llamada de cinco preguntas en RX 7700S; throughput no disponible.
+- CPU: no hay mediciones publicadas; por tamano, ambos modelos son viables en CPU con llama.cpp.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo evaluado, por lo que la comparacion se limita a caracteristicas estructurales. Los datos de las alternativas proceden de su documentacion publica y no se han verificado en esta busqueda.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| marq-fast-2b | 1,94 B | 1024 tokens efectivos | Clasificacion por logits, destilado de Jev | Apache-2.0 | GGUF en HF |
+| marq-instant-0.8b | ~0,8 B | 1024 tokens efectivos | Clasificacion por logits, destilado de Jev | Apache-2.0 | GGUF en HF |
+| Qwen3.5-2B (base) | 2 B | no disponible | LLM generativo multimodal | Apache-2.0 | HF |
+| Jev 1.13 (System One, TypeSafe) | no disponible | no disponible | Decision como servicio | Propietaria | API |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| a-m-0099/marquand | 1,94 B | no disponible | no disponible | GGUF; 0 descargas |
-| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens | Apache 2.0 | ampliamente distribuido, multiples cuantizaciones |
-| Llama 3.2 1B Instruct | 1,23 B | 128.000 tokens | licencia comunitaria de Llama 3.2 | ampliamente distribuido, multiples cuantizaciones |
-| Gemma 2 2B | 2,6 B | 8.192 tokens | terminos de uso de Gemma | ampliamente distribuido, multiples cuantizaciones |
-
-La diferencia principal no es de tamano, sino de trazabilidad: las tres alternativas cuentan con licencia explicita, contexto declarado, documentacion de entrenamiento y evaluaciones publicas, mientras que para marquand todos esos datos figuran como no disponibles.
+La comparacion relevante es contra el modelo base sin ajustar, que obtiene 148 frente a 163 en JevBench con el mismo coste de latencia, y contra el servicio propietario Jev, que sigue por delante (200 frente a 163) especialmente en el tramo dificil. No se conocen otros modelos abiertos de clasificacion por lectura de logits con los que comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia: al no declararse licencia, rige el regimen por defecto de derechos de autor, lo que en la practica impide asumir derechos de uso comercial, redistribucion o modificacion sin autorizacion expresa del autor.
-- Falta de documentacion: no hay arquitectura, contexto, idiomas, datos de entrenamiento ni plantilla de chat publicados, lo que dificulta la integracion y la reproducibilidad.
-- Riesgo de alucinacion: en modelos de ~2 B la tasa de invencion de hechos es estructuralmente alta; no debe usarse como fuente de verdad sin verificacion externa ni en dominios sensibles (medicina, derecho, finanzas) sin supervision humana.
-- Sesgos: no evaluados ni documentados; se desconoce la composicion del corpus y, por tanto, el sesgo potencial por idioma, genero, origen o ideologia.
-- Cobertura idiomatica desconocida: no se declara ningun idioma, por lo que el rendimiento en castellano no puede darse por supuesto.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo ni estimar con precision el consumo de memoria asociado.
-- Traccion nula: 0 descargas y 1 like, con publicacion y actualizacion el mismo dia, indican un artefacto sin validacion por parte de la comunidad; no hay informes independientes de calidad.
-- Estado del arte superado: en la franja de 1-2 B existen modelos con licencia abierta, contexto documentado y evaluaciones publicas, lo que reduce el atractivo de una opcion sin garantias.
-- Recomendacion operativa: tratar el modelo como experimental, aislarlo en un entorno controlado, registrar todas las respuestas en fase de prueba y no exponerlo directamente a usuarios finales sin filtros.
+- Son modelos pequenos y mucho mas debiles que Jev en tareas que requieren razonamiento real; el tramo dificil de JevBench es donde mas se nota la diferencia.
+- No generan texto: cualquier uso que espere una respuesta redactada fallara. La salida es una distribucion sobre letras de opcion.
+- Dependen de un formato de prompt exacto (plantilla de chat de Qwen3.5 con etiquetas think vacias y lectura de logits en la primera posicion); desviarse de el degrada o invalida la salida.
+- Solo probados con llama.cpp en AMD + Linux; no hay validacion en CUDA, macOS ni entornos de produccion a gran escala.
+- Idioma: solo ingles declarado; el rendimiento en castellano no esta evaluado.
+- Riesgo de alucinacion estructural: al ser clasificadores, el fallo se manifiesta como una asignacion de probabilidad erronea, potencialmente con alta confianza, no como texto inventado.
+- Licencia de los datos: las etiquetas `yuri_v3` se generaron llamando a la API de TypeSafe; el autor advierte de revisar los terminos de TypeSafe antes de un uso comercial. Los pesos son Apache-2.0, igual que las bases Qwen3.5.
+- Proyecto hobby sin afiliacion con TypeSafe AI; no hay garantias de mantenimiento ni soporte.
+- Las filas de mas de 1024 tokens se descartaron en entrenamiento, por lo que estados largos no estan cubiertos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/a-m-0099/marquand
-- Paper, blog o repositorio del autor: no disponible
-- Demo o espacio asociado: no disponible
-- Resultados de la busqueda web: las entradas recuperadas tratan sobre el uso ortografico de la letra "a" en frances (Virage Prépa, Wikipedia, Wiktionnaire, La langue française) y no guardan ninguna relacion con el modelo, por lo que no se incluyen como fuentes tecnicas.
+- Repositorio del proyecto Marquand: https://github.com/a-m-0099/marquand
+- Dataset jev-distill-corpus-v3: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
+- Dataset Open-Jev-v1.1: https://huggingface.co/datasets/ZefanCai/Open-Jev-v1.1
+- Proyector de vision del 0.8B (lmstudio-community): https://huggingface.co/lmstudio-community/Qwen3.5-0.8B-GGUF
+- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B

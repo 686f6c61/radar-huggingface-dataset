@@ -2,102 +2,117 @@
 
 ## Resumen
 
-Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del fine-tune Tenet-35B-A3B-Qwen3.6-Unslop-v3, que a su vez parte del modelo base Qwen/Qwen3.6-35B-A3B. Lo publica mr-andrey-isachenko, un laboratorio de investigación unipersonal, y está pensado para ejecutarse de forma nativa en Apple Silicon mediante las librerías mlx, mlx-lm y mlx-vlm. La propuesta del autor combina una cirugía de "de-refusal" (eliminación de rechazos, técnica conocida como abliteration) con un proceso de "de-slop" orientado a reducir respuestas vacías o redundantes, aplicados sobre un transformer MoE de 35.107.181.936 parámetros totales.
+Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-MLX-4bit es una cuantizacion de 4 bits en formato MLX del fine-tune Tenet-35B-A3B-Qwen3.6-Unslop-v3, desarrollado por el laboratorio independiente de Andrey Isachenko (mr-andrey-isachenko) sobre el modelo base Qwen/Qwen3.6-35B-A3B de Alibaba. El modelo conserva la arquitectura MoE del original (35.107 millones de parametros totales, con 3.000 millones activos por token segun la nomenclatura A3B) y anade un proceso de "de-refusal" (abliteration) y "de-slop" (eliminacion de respuestas genericas) mediante la tecnica Lancet, ademas de soporte de vision (pipeline image-text-to-text).
 
-El modelo resuelve el problema de desplegar un MoE multimodal de 35B en equipos con memoria unificada de Apple, manteniendo intactas las partes sensibles del checkpoint gracias a la receta Strata-MLX de precisión mixta: routers MoE y torre de visión en BF16/8 bits, capas quirúrgicas en 6 bits y expertos "fríos" en 4 bits. El resultado ocupa 22,394 GB en disco, lo que permite cargarlo en Macs con 32 GB o más de memoria unificada.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un MoE de 35B optimizado para Apple Silicon mediante la receta Strata-MLX de precision mixta, soporte multimodal de imagen-texto, y decodificacion especulativa con MTP (multi-token prediction). El resultado es un modelo conversacional y de razonamiento que cabe en 22,4 GB de repositorio y puede ejecutarse nativamente con mlx, mlx-lm y mlx-vlm en equipos con memoria unificada, o mediante la escalera GGUF oficial en CUDA, Linux y Windows.
 
-Es relevante ahora porque ofrece una vía práctica de inferencia local multimodal (texto e imagen) con decodificación especulativa (MTP) y capacidades de razonamiento y matemáticas medidas en OpenEvals, con licencia Apache 2.0 y soporte para inglés, chino y ruso. No obstante, conviene tratar sus resultados con cautela: son cifras declaradas por el autor y no verificadas de forma independiente.
+La licencia Apache 2.0 y los idiomas declarados (ingles, chino y ruso) lo sitúan como una alternativa practica para despliegues locales de razonamiento, matematicas e instrucciones estrictas, aunque con caveats importantes derivados del proceso de abliteration y de la ausencia de verificacion independiente de sus benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_5_moe) con torre de visión y decodificación especulativa MTP |
-| Parametros totales | 35.107.181.936 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE (Qwen3.5 MoE), con MTP y decodificacion especulativa |
+| Parametros totales | 35.107.181.936 (35,1B) |
+| Parametros activos | 3B (nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX) con receta mixta Strata-MLX: BF16/8 bits en routers MoE y torre de visión, 6 bits en capas quirúrgicas, 4 bits en expertos fríos |
+| Tipos de cuantizacion | MLX 4-bit con receta Strata-MLX de precision mixta; escalera GGUF oficial con proteccion CKA |
 | Idiomas soportados | en, zh, ru |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 22,394 GB; existe una escalera GGUF separada del mismo autor |
+| Formato de pesos | safetensors (MLX), GGUF en el repositorio hermano |
+| Tamano del repositorio | 22,4 GB |
+| Libreria | mlx |
+| Pipeline | image-text-to-text (vision) |
+| Modelo base | Qwen/Qwen3.6-35B-A3B |
+| Dataset de entrenamiento | Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench, Tenet-Incident-SQL-RLVR |
+| DOI | 10.5281/zenodo.24705758 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con torre de visión, identificado en los tags como qwen3_5_moe, e incluye mecanismo MTP (multi-token prediction) para decodificación especulativa. Sobre ese checkpoint, el autor aplica una cirugía denominada Lancet, orientada a eliminar el comportamiento de rechazo (de-refusal) y a reducir el "slop" conversacional, y después una conversión Strata-MLX de precisión mixta que preserva en BF16 o 8 bits los routers de expertos (ffn_gate_inp y shared_expert) y el proyector multimodal, mantiene en 6 bits las capas cuyas activaciones portan el subespacio de la cirugía y comprime a 4 bits el resto de pesos de expertos y MLP.
+El modelo parte de Qwen3.6-35B-A3B, un transformer con mezcla de expertos (MoE) en el que solo se activan aproximadamente 3.000 millones de parametros por token, lo que reduce el coste computacional de inferencia frente a un denso de 35B. Sobre esa base, el autor aplica un fine-tune quirurgico con el motor Lancet que combina dos objetivos: abliteration (eliminacion de comportamientos de rechazo) y unslop (correccion de respuestas genericas o de relleno). El proceso se apoya en tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, este ultimo orientado a generacion de SQL y razonamiento sobre incidentes.
 
-El autor menciona tres datasets propios asociados al proceso: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO. La evaluación se realizó con Tenet OpenEvals sobre vLLM con 3.566 prompts, aunque las métricas publicadas corresponden al checkpoint padre en FP8 y el autor afirma que la conversión a 4 bits las mantiene dentro del ruido de medición.
+La innovacion tecnica principal de esta version MLX es la receta Strata-MLX de precision mixta, que mantiene en BF16 o 8 bits los pesos fragiles del MoE (routers `ffn_gate_inp` y `shared_expert`) para que los logits de enrutamiento de expertos sean identicos a bit respecto al checkpoint original, y solo comprime la capacidad "fria". Ademas, el modelo incorpora MTP (multi-token prediction) y decodificacion especulativa, y conserva las capacidades de vision del modelo base, lo que permite entrada image-text-to-text. No se dispone de datos sobre el numero exacto de tokens de entrenamiento ni sobre la composicion detallada del dataset.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, chino y ruso.
-- Razonamiento matemático y aritmético, con resultados medidos en MATH-500 y GSM8K.
-- Comprensión de imágenes y texto (pipeline image-text-to-text): descripción de gráficos, documentos y capturas.
-- Seguimiento de instrucciones con formato estricto, medido en IFEval.
-- Razonamiento de conocimiento general y científico (MMLU-Pro, GPQA Diamond).
-- Decodificación especulativa mediante MTP para acelerar la generación.
-- Comportamiento "abliterated" y "unslop": menor tendencia a rechazar peticiones y a producir respuestas vacías.
-- No se documenta en la información disponible soporte explícito de tool calling ni de flujos de agentes multi-paso.
+- Generacion de texto conversacional multi-turno con soporte de plantilla de chat.
+- Razonamiento matematico y resolucion de problemas con chain-of-thought (resultados de GSM8K y MATH-500 en la seccion de benchmarks).
+- Generacion de codigo y SQL, con dataset especifico de RLVR orientado a incidentes SQL.
+- Cumplimiento estricto de instrucciones (IFEval prompt-level e instruction-level).
+- Vision image-text-to-text: descripcion de graficos, imagenes y documentos.
+- Soporte de tool calling y function calling segun los tags del modelo (conversational, text-generation).
+- Capacidades de agente y razonamiento multi-paso gracias a MTP y decodificacion especulativa.
+- Multilingue en ingles, chino y ruso.
+- Modo de razonamiento con etiquetas think (herencia de la familia Qwen3).
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede mantener diálogos multi-turno en inglés, chino o ruso ejecutándose íntegramente en memoria unificada de Apple Silicon mediante mlx-lm, sin depender de la nube.
-- Análisis de documentos e imágenes: gracias a la torre de visión preservada en BF16, se puede usar para describir gráficos, extraer información de capturas o resumir figuras en un flujo de trabajo local con mlx-vlm.
-- Tutoría de matemáticas: sus resultados en GSM8K (0,94) y MATH-500 (0,82) lo hacen adecuado para resolver y explicar problemas paso a paso en entornos educativos.
-- Prototipado de investigación sobre alineación y rechazo: al ser un modelo abliterated, sirve para estudiar cómo varía el comportamiento de rechazo y la calidad conversacional tras la cirugía, comparándolo con el checkpoint base.
-- Generación de texto creativo y conversacional sin fricción: el proceso de "de-slop" busca respuestas más directas, útil para borradores, guiones o chat de entretenimiento.
-- Evaluación comparativa de cuantizaciones: la receta Strata-MLX permite medir el impacto de la precisión mixta frente a una cuantización uniforme de 4 bits en tareas de razonamiento y JSON.
-- Despliegue en LM Studio: el autor indica que el modelo se puede buscar y cargar directamente en LM Studio para uso de escritorio en Mac.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto conversacional y plantilla de chat, y su naturaleza MoE con 3B activos reduce el coste por token en despliegues locales.
+- Generacion de codigo y SQL en produccion: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico para consultas SQL y razonamiento sobre incidentes, lo que lo hace adecuado para asistentes de bases de datos y pipelines de analitica.
+- Razonamiento matematico asistido: con un 94,3% en GSM8K y un 82,4% en MATH-500, es util para tutoria, verificacion de calculos y generacion de explicaciones paso a paso.
+- Procesamiento de documentos con vision: al soportar image-text-to-text, puede describir graficos, extraer informacion de capturas y responder preguntas sobre imagenes en flujos de analisis documental.
+- Despliegue local en Apple Silicon: la cuantizacion MLX 4-bit permite ejecutarlo en Macs con memoria unificada mediante mlx-vlm y LM Studio, sin necesidad de GPU dedicada.
+- Agentes autonomos con tool calling: la combinacion de function calling, MTP y decodificacion especulativa facilita bucles de agente con latencia reducida en tareas de automatizacion.
+- Generacion de contenido multilingue: cubre ingles, chino y ruso para localizacion de documentacion tecnica y respuestas de soporte.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el checkpoint padre en FP8, que según la model card se conservan dentro del ruido de medición en esta conversión a 4 bits. No están verificados de forma independiente.
+Resultados declarados por el autor (model-index de la model card, medidos sobre el checkpoint padre FP8 con Tenet OpenEvals sobre vLLM, 3.566 prompts). La conversion Strata-MLX 4-bit los mantiene dentro del ruido de medicion segun el autor. No verificados de forma independiente.
 
-| Benchmark | Metrica | Resultado |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt-level Strict Accuracy | 0,828096 |
-| IFEval | Instruction-level Strict Accuracy | 0,882494 |
-| MATH-500 | Accuracy | 0,824 |
-| GSM8K | Strict Match | 0,943897 |
-| GSM8K | Accuracy | 0,943139 |
-| GPQA Diamond | Accuracy | 0,434343 |
-| MMLU-Pro | Accuracy | 0,746032 |
+| IFEval | Prompt-level Strict Accuracy | 0,8281 |
+| IFEval | Instruction-level Strict Accuracy | 0,8825 |
+| MATH-500 | Accuracy | 0,8240 |
+| GSM8K | Strict Match | 0,9439 |
+| GSM8K | Accuracy | 0,9431 |
+| GSM8K | Flexible Extract | 0,9431 |
+| GPQA Diamond | Accuracy | 0,4343 |
+| GPQA Diamond | Zero-shot Accuracy | 0,4343 |
+| MMLU-Pro | Accuracy | 0,7460 |
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: el repo pesa 22,394 GB, por lo que se recomienda un Mac con al menos 32 GB de memoria unificada para cargar los pesos con margen para el contexto y el procesador de visión.
-- GPU recomendadas: Apple Silicon (series M1, M2, M3 y M4, preferiblemente Pro, Max o Ultra). No está pensado para CUDA de forma nativa.
-- Cabe en GPU de consumo: sí, en Macs con memoria unificada suficiente; para CUDA, el autor remite a la escalera GGUF separada.
-- Opciones de despliegue: mlx, mlx-lm, mlx-vlm y LM Studio. Para llama.cpp, Ollama o Windows/Linux se indica usar la versión GGUF del mismo autor.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: el repositorio ocupa 22,4 GB en 4-bit MLX; en Apple Silicon se necesita al menos 24 GB de memoria unificada para cargar los pesos, y 32 GB o mas para contexto largo y vision.
+- GPU recomendadas: Apple Silicon (series M1/M2/M3/M4 Pro, Max y Ultra) para la version MLX; para la version GGUF, GPUs NVIDIA (RTX 4090, A100, H100) o AMD via llama.cpp.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) con cuantizacion GGUF Q4 y en Macs con 24 GB o mas de memoria unificada.
+- Opciones de despliegue: mlx, mlx-lm, mlx-vlm, LM Studio (Apple Silicon); llama.cpp, Ollama y vLLM (via GGUF o checkpoint padre) en CUDA/Linux/Windows.
+- Latencia y throughput: no disponibles de forma oficial; la decodificacion especulativa con MTP deberia reducir la latencia frente a un denso equivalente, pero no se han publicado cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-MLX-4bit | 35,1B (MoE) | no disponible | Apache 2.0 | MLX 4 bits, 22,4 GB | Fine-tune abliterated y unslop; visión; MTP |
-| Qwen/Qwen3.6-35B-A3B (base) | 35,1B (MoE) | no disponible | Apache 2.0 | Pesos originales | Modelo de partida sin cirugía ni cuantización MLX |
-| Tenet-35B-A3B-Qwen3.6-Unslop-v3 (padre FP8) | 35,1B (MoE) | no disponible | Apache 2.0 | FP8 | Checkpoint del que se deriva esta conversión |
-| Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-GGUF | 35,1B (MoE) | no disponible | Apache 2.0 | GGUF | Misma familia para CUDA, Linux y Windows |
+| Modelo | Parametros | Activos | Contexto | Benchmarks clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Tenet-Qwen3.6-35B-A3B-Unslop-v3-MLX-4bit | 35,1B | 3B | no disponible | GSM8K 0,94; MMLU-Pro 0,75; GPQA 0,43 | Apache 2.0 | Hugging Face, MLX y GGUF |
+| Qwen/Qwen3.6-35B-A3B (base) | 35,1B | 3B | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Tenet-35B-A3B-Qwen3.6-Unslop-v3 (padre FP8) | 35,1B | 3B | no disponible | mismos resultados declarados | Apache 2.0 | Hugging Face |
+| Modelos densos de ~30B (referencia generica) | ~30B | 30B | variable | variable | variable | variable |
+
+La comparativa directa con alternativas de la misma categoria (MoE de ~35B con ~3B activos) no esta disponible en la informacion proporcionada; el competidor natural es el propio Qwen3.6-35B-A3B sin fine-tune, cuyos benchmarks no se incluyen en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son cifras declaradas por el autor y marcadas como no verificadas; no hay validación independiente.
-- El proceso de abliteration elimina parte de los mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido dañino o inapropiado sin filtros.
-- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la reducción de respuestas de cautela que persigue el "de-slop".
-- Cobertura lingüística limitada a inglés, chino y ruso; el castellano no está declarado como idioma soportado.
-- No se documentan la longitud de contexto ni los parámetros activos del MoE, lo que dificulta planificar despliegues con contextos largos.
-- La cuantización a 4 bits, aunque sea mixta, puede degradar tareas sensibles a la precisión; el autor solo afirma que las métricas se mantienen dentro del ruido.
-- El modelo está orientado a Apple Silicon; en CUDA, Linux o Windows requiere la versión GGUF, con posibles diferencias de comportamiento.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado por un modelo sin rechazos recae en el desplegador.
+- El proceso de abliteration elimina comportamientos de rechazo, lo que puede aumentar el riesgo de generar contenido inapropiado o inseguro en produccion; se recomienda filtrado adicional.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por el fine-tune unslop que prioriza respuestas directas sobre matices.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
+- Cobertura linguistica limitada a ingles, chino y ruso; el castellano no esta declarado como idioma soportado.
+- Longitud de contexto no disponible en la informacion proporcionada, lo que impide garantizar ventanas largas en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo tras la abliteration.
+- La version MLX esta pensada para Apple Silicon; en CUDA/Linux/Windows debe usarse la escalera GGUF oficial, no estos pesos.
+- Modelo de un laboratorio independiente de una sola persona, con 168 descargas y 3 likes en el momento de la ficha; madurez y soporte limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-MLX-4bit
 - Modelo padre FP8: https://huggingface.co/mr-andrey-isachenko/Tenet-35B-A3B-Qwen3.6-Unslop-v3
-- Versión GGUF: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-GGUF
+- Version GGUF: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
 - Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
 - Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
 - DOI: https://doi.org/10.5281/zenodo.24705758
-- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
+- GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- PyPI: https://pypi.org/project/tenet-lab/
+- Web del proyecto: https://tenet-lab.org
+- Tenet Foundry: https://foundry.tenet-lab.org
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb

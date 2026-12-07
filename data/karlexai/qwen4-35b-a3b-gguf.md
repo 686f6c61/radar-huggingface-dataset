@@ -2,105 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el equipo Qwen (Alibaba). El checkpoint base combina 55.518.065.792 parámetros totales con aproximadamente 3.000 millones de parámetros activos por token, e incorpora además una tabla de embeddings n-gram de 20.000 millones de parámetros. Está diseñado para tareas de razonamiento, generación de código, matemáticas y conversación multimodal (texto e imagen), con un modo de razonamiento explícito controlable mediante etiquetas think.
+Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por el equipo Qwen (Alibaba). Cuenta con 35 000 millones de parametros nominales, de los cuales aproximadamente 3 000 millones estan activos por token, y anade una tabla de embeddings n-gram de 20 000 millones de parametros (`per_layer_token_embd`). Soporta entrada de texto e imagen (pipeline image-text-to-text), razonamiento con etiquetas think y conversacion multi-turno.
 
-La ficha que nos ocupa, KarLexAI/Qwen4-35B-A3B-GGUF, es una cuantización post-entrenamiento en formato GGUF publicada por KarLex AI. Su singularidad no reside en el modelo en sí, sino en la estrategia de cuantización: en los GGUF de baja precisión habituales de este modelo, más de la mitad del archivo corresponde a la tabla n-gram (`per_layer_token_embd`), almacenada a 4,5 bits. KarLex AI la guarda a 2,25 bits (tipo estándar `Q2_0`) y reinvierte el espacio ahorrado en los expertos, lo que produce archivos más pequeños con menor divergencia KL respecto al modelo BF16.
+La ficha que nos ocupa, sin embargo, no es el modelo original: es la cuantizacion GGUF de baja precision publicada por KarLexAI bajo el nombre Qwen4-35B-A3B-GGUF. Esta pensada para ejecutarse en llama.cpp estandar y ofrece cuatro variantes entre 19,29 GB y 25,68 GB que comprimen especialmente la tabla n-gram a 2,25 bits (tipo `Q2_0`) para destinar el espacio ahorrado a los expertos. El autor reporta una divergencia KL entre un 16 % y un 42 % inferior a la de los ficheros Unsloth Dynamic del mismo tamano.
 
-El resultado son cuatro variantes de 19,29 GB a 25,68 GB que caben en configuraciones de consumo y que, según el autor, superan a los archivos equivalentes de Unsloth en fidelidad (KLD entre un 24 % y un 45 % menor) ocupando menos disco. Es una release temprana: la validación se ha hecho por divergencia KL y los benchmarks (AIME 2025 y 2026) están pendientes de publicación.
+El interes actual de esta publicacion es practico: permite ejecutar un modelo MoE de 55 518 065 792 parametros reales (segun safetensors) en hardware de consumo o en una sola GPU profesional, con perdida de calidad medida y acotada frente a BF16. El repositorio acumula mas de 22 000 descargas y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con tabla de embeddings n-gram; proyector visual para imagen-texto |
-| Parametros totales | 55.518.065.792 (incluye tabla n-gram de ~20B) |
-| Parametros activos | ~3B por token (denominación A3B) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de despliegue usa `-c 32768`) |
-| Tipos de cuantizacion | IQ1_XS, IQ1_S, IQ2_S, IQ2_M (mezcla de tipos estándar GGUF; tabla n-gram en `Q2_0`) |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector visual en GGUF BF16 (`mmproj-Qwen4-35B-A3B-BF16.gguf`) |
+| Arquitectura | Transformer Mixture of Experts (MoE) con tabla de embeddings n-gram (`per_layer_token_embd`); cuantizacion GGUF |
+| Parametros totales | 55 518 065 792 (dato real de safetensors del modelo base); nominal 35B MoE + 20B de tabla n-gram |
+| Parametros activos | ~3B por token (segun el nombre A3B del modelo base) |
+| Longitud de contexto | no disponible (evaluado en categoria "long context" pero sin cifra publicada) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_S, IQ2_M (mezcla de tipos estandar GGUF; tabla n-gram a 2,25 bits `Q2_0`) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (para llama.cpp); el modelo base en safetensors/BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 55.518 millones de parámetros totales y unos 3.000 millones activos por token, al que se añade una tabla de embeddings n-gram de 20.000 millones de parámetros (`per_layer_token_embd`). Esta tabla es la que domina el tamaño de los archivos de baja precisión: en los GGUF convencionales ocupa más de la mitad del archivo a 4,5 bits. El modelo soporta entrada de imagen y texto, con un proyector visual separado que en esta release es el de ggml-org, sin modificar.
+El modelo base Qwen4-35B-A3B es un transformer MoE con unos 35 000 millones de parametros de los que se activan aproximadamente 3 000 millones por token, mas una tabla de embeddings n-gram de 20 000 millones de parametros (`per_layer_token_embd`). Esta tabla constituye mas de la mitad del peso de los ficheros GGUF de baja precision habituales. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
-Esta ficha concreta no es un modelo entrenado sino una cuantización post-entrenamiento realizada con llama.cpp, sin fine-tuning, a partir del GGUF BF16 de ggml-org y con su matriz de importancia. La arquitectura, el tokenizador y la plantilla de chat son idénticos al modelo base. La innovación está en el reparto de bits: la tabla n-gram se almacena en `Q2_0` (2,25 bits) y el espacio liberado se dedica a los expertos y a la atención, cuyo diseño por tensor sigue los archivos Dynamic de Unsloth (columnas "Experts as in" de la tabla de archivos). El sampler del modo de razonamiento de Qwen (temperatura 1.0, top-p 0.95, top-k 20) está embebido en el archivo y el esfuerzo de razonamiento por defecto es `high`, como en la plantilla original.
-
-Una limitación técnica relevante: estos GGUF no contienen la capa de predicción multi-token (MTP), porque el GGUF BF16 de ggml-org tampoco la incluye. Por tanto, no es posible usar decodificación especulativa MTP con estos archivos.
+La innovacion de esta publicacion es la estrategia de cuantizacion. En lugar de almacenar la tabla n-gram a 4,5 bits, los ficheros KLX la guardan a 2,25 bits (tipo `Q2_0`) y emplean el espacio liberado en expertos de mayor precision. El resultado son ficheros mas pequenos en disco y en RAM de sistema (la tabla se mapea en memoria, no en GPU), con una parte de pesos en GPU mayor que la de los ficheros Unsloth del mismo tamano. El autor valido los ficheros con llama.cpp estandar, midiendo divergencia KL sobre 11 conjuntos de texto, precision, tool calling, contexto largo, vision y velocidad, comparando contra seis ficheros Unsloth y BF16 con ajustes identicos.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat compatible con llama.cpp (`--jinja`).
-- Razonamiento explícito en modo thinking, con esfuerzo de razonamiento configurable (por defecto `high`).
-- Razonamiento matemático y de competición (el autor anuncia benchmarks AIME 2025 y 2026 pendientes).
-- Generación y comprensión de código.
-- Comprensión de imágenes mediante el proyector visual (`--mmproj`), incluida la localización visual (bounding boxes y puntos) con `--image-min-tokens 1024`.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no confirmado explícitamente en la información proporcionada; la plantilla de chat de Qwen4 lo soporta en el modelo base, pero esta ficha no lo documenta.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Generacion de texto conversacional multi-turno.
+- Razonamiento con modo thinking (etiquetas think).
+- Comprension de imagenes (image-text-to-text, vision).
+- Tool calling / function calling.
+- Evaluado en contexto largo (categoria "long context").
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Ejecutable en llama.cpp estandar, sin parches.
 
 ## Casos de uso
 
-- Razonamiento matemático en local: ejecutar problemas tipo AIME o demostraciones paso a paso con el modo thinking activado y esfuerzo `high`, aprovechando que el archivo IQ1_S de 20,37 GB cabe en una GPU de 24 GB junto con la caché KV.
-- Asistente de código en estación de trabajo: usar `llama-server` con `--jinja` como backend compatible con OpenAI para autocompletado, refactorización y explicación de código en un IDE, con la ventaja de que los 3B parámetros activos mantienen una latencia baja frente a un modelo denso de 35B.
-- Análisis de documentos e imágenes: pasar capturas, diagramas o páginas escaneadas junto con el prompt usando el proyector `mmproj` BF16, útil para extracción de datos estructurados o descripción de figuras técnicas.
-- Grounding visual y anotación: con `--image-min-tokens 1024`, generar cajas o puntos sobre imágenes para tareas de inspección, etiquetado o automatización de UI.
-- Despliegue en hardware de consumo: servir el modelo en una RTX 4090 o RTX 3090 (24 GB) con `-ngl 99`, manteniendo la tabla n-gram en RAM del sistema mediante memory-mapping, lo que reduce el coste de VRAM frente a un denso equivalente.
-- Prototipado e investigación de cuantización: comparar la fidelidad de distintas mezclas de tipos GGUF (KLD frente a BF16) en un MoE grande, usando los cuatro archivos como escalera de precisión.
-- Chat conversacional con contexto largo: `llama-server` con `-c 32768` para conversaciones multi-turno o resumen de documentos extensos, siempre que la caché KV quepa en la VRAM disponible.
+- Despliegue local en una sola GPU de 24 GB: el fichero KLX-IQ1_S (19,29 GB, 13,25 GB de pesos en GPU) permite ejecutar el modelo con `-ngl 99` en tarjetas como RTX 4090 o A10, dejando la tabla n-gram en RAM de sistema.
+- Asistente conversacional con imagenes: el pipeline image-text-to-text permite adjuntar capturas o documentos escaneados en conversaciones multi-turno; el fichero KLX-IQ1_M mantiene 85,2 puntos de vision frente a 86,0 de BF16.
+- Agentes con tool calling: los ficheros KLX alcanzan 86,0-87,8 puntos en tool calling (BF16: 87,2), suficiente para pipelines de agentes que invocan APIs y funciones.
+- Razonamiento con contexto largo: KLX-IQ1_M logra 98,7 en la categoria de contexto largo, por encima incluso de BF16 (97,3), lo que lo hace apto para analisis de documentos extensos.
+- Prototipado e investigacion en hardware limitado: la variante IQ2_M (25,68 GB, KLD 0,078) ofrece la mayor fidelidad de la familia y sirve para experimentar con un MoE de 55B sin infraestructura de datacenter.
+- Servicio de inferencia con restricciones de disco y RAM: al reducir la tabla n-gram de 11,5 GB a 5,8 GB, los ficheros KLX abaratan el almacenamiento y la memoria de sistema en despliegues con muchos modelos cargados.
+- Generacion de codigo con cautela: los ficheros mayores pierden mas fidelidad en codigo (KLD 0,088 y 0,083; CRUXEval-O 93,3 y 93,0) que los Unsloth equivalentes, por lo que conviene reservar esta tarea a los tamanos IQ2.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, AIME). El autor indica explícitamente que los benchmarks de AIME 2025 y 2026 llegarán en una actualización posterior. Lo que sí se publica es la fidelidad de la cuantización medida por divergencia KL frente al modelo BF16, con el siguiente protocolo: `llama-perplexity --kl-divergence` (commit `59b716523`), wikitext-2 test, 64 fragmentos de 4.096 tokens, logits base del GGUF BF16 de ggml-org, una H100 por ejecución.
+Datos publicados por el autor (una H100 por fichero, BF16 en dos; KLD menor es mejor, precision mayor es mejor):
 
-| Archivo KLX | Tamano | KLD vs BF16 | Mismo token top-1 | Pesos en GPU | Equivalente Unsloth | KLD Unsloth |
+| Fichero | Tamano | KLD medio (11 sets) | Precision | Tool calling | Contexto largo | Vision |
 |---|---|---|---|---|---|---|
-| KLX-IQ1_XS | 19,29 GB | 0,190 | 83,1 % | 13,25 GB | UD-IQ1_S (21,26 GB) | 0,275 |
-| KLX-IQ1_S | 20,37 GB | 0,151 | 84,6 % | 14,32 GB | UD-IQ1_S (21,26 GB) | 0,275 |
-| KLX-IQ2_S | 24,63 GB | 0,084 | 88,7 % | 18,59 GB | UD-IQ2_S (25,53 GB) | 0,118 |
-| KLX-IQ2_M | 25,68 GB | 0,073 | 89,5 % | 19,64 GB | UD-IQ2_M (26,60 GB) | 0,096 |
+| BF16 | 111,09 GB | 0 | 92,8 | 87,2 | 97,3 | 86,0 |
+| KLX-IQ1_S | 19,29 GB | 0,185 | 92,0 | 86,8 | 95,3 | 83,3 |
+| KLX-IQ1_M | 20,37 GB | 0,154 | 91,9 | 87,8 | 98,7 | 85,2 |
+| UD-IQ1_S | 21,27 GB | 0,265 | 86,3 | 85,2 | 92,0 | 87,7 |
+| UD-IQ1_M | 22,35 GB | 0,218 | 88,9 | 88,0 | 98,0 | 87,2 |
+| UD-IQ2_XXS | 23,40 GB | 0,169 | 89,8 | 86,8 | 97,3 | 87,2 |
+| UD-IQ2_XS | 24,47 GB | 0,140 | 90,7 | 87,8 | 94,7 | 88,0 |
+| KLX-IQ2_S | 24,63 GB | 0,088 | 91,0 | 86,0 | 98,0 | 84,8 |
+| UD-IQ2_S | 25,54 GB | 0,111 | 91,6 | 88,5 | 95,3 | 87,6 |
+| KLX-IQ2_M | 25,68 GB | 0,078 | 90,9 | 87,2 | 96,7 | 86,4 |
+| UD-IQ2_M | 26,61 GB | 0,093 | 92,5 | 86,0 | 97,3 | 87,7 |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+El autor advierte que diferencias de unos 3 puntos o menos en precision, tool calling, contexto largo y vision estan dentro del ruido entre ejecuciones (intervalos de confianza del 95 % de ±2 a ±5 puntos). Las diferencias claras aparecen en los tamanos mas pequenos: KLX-IQ1_S e IQ1_M pierden menos de 1 punto de precision frente a BF16, mientras UD-IQ1_S pierde 6,4 y UD-IQ1_M 3,8. En codigo, los ficheros KLX mayores son peores que los Unsloth del mismo tamano (KLD de codigo 0,088 y 0,083 frente a 0,069 y 0,059; CRUXEval-O 93,3 y 93,0 frente a 96,3 y 95,7). En vision, los cuatro ficheros KLX quedan 1,3-4,4 puntos por debajo de los Unsloth de tamano similar, dentro del ruido de BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada (solo pesos en GPU con `-ngl 99`): 13,25 GB (IQ1_XS), 14,32 GB (IQ1_S), 18,59 GB (IQ2_S) y 19,64 GB (IQ2_M). Hay que sumar la caché KV, que depende del contexto configurado.
-- La tabla n-gram se mantiene en RAM del sistema mediante memory-mapping, no en VRAM, tanto en estos archivos como en los de Unsloth. Esto implica reservar del orden de 6-7 GB de RAM del sistema para esa tabla, además del espacio de trabajo de llama.cpp.
-- GPU recomendadas: H100 o A100 para las pruebas de referencia y para contexto largo; RTX 4090 o RTX 3090 (24 GB) para IQ1_XS e IQ1_S con contexto moderado; IQ2_S e IQ2_M requieren 24 GB con poco margen o GPUs de 32-48 GB (RTX 5090, A6000, L40S) para contextos amplios.
-- Cabe en GPU de consumo: sí, las variantes IQ1 en 24 GB; las IQ2 en 24 GB solo con contexto reducido.
-- Despliegue: llama.cpp con soporte Qwen4 (el autor usó el commit `59b716523` del 3 de diciembre de 2026); `llama-server` con `--jinja`; descarga vía `hf download`. No se documenta soporte en vLLM, TGI u Ollama en la información proporcionada.
-- Latencia y throughput: no disponibles. Como referencia cualitativa, al ser un MoE con ~3B parámetros activos, el coste por token es sustancialmente menor que el de un denso de 35B, pero no se aportan cifras medidas.
+- VRAM estimada (pesos en GPU con `-ngl 99`): 13,25 GB (IQ1_S), 14,32 GB (IQ1_M), 18,59 GB (IQ2_S), 19,64 GB (IQ2_M); anadir la cache KV.
+- RAM de sistema: la tabla n-gram se mapea en memoria; aproximadamente 5,8 GB en los ficheros KLX (frente a 11,5 GB en Unsloth UD-IQ1_S).
+- GPU recomendadas: H100 (usada por el autor para las pruebas), A100, y en consumo RTX 4090 (24 GB) para IQ1_S, IQ1_M e IQ2_S; IQ2_M (19,64 GB de pesos) es ajustado en 24 GB y depende de la cache KV.
+- Cabe en GPU de consumo: si, IQ1_S e IQ1_M en 24 GB con holgura; IQ2 en 24 GB con contexto moderado.
+- Despliegue: llama.cpp estandar (sin parches); el autor no menciona otras opciones como vLLM u Ollama.
+- Latencia y throughput: no disponibles (el autor evaluo velocidad pero no publica cifras en el extracto).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | KLD / precision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KarLexAI/Qwen4-35B-A3B-GGUF (IQ2_M) | 55,5B totales / ~3B activos | no disponible | GGUF 2-bit mixto | Apache-2.0 | KLD 0,073; 25,68 GB |
-| unsloth/Qwen4-35B-A3B-GGUF (UD-IQ2_M) | 55,5B totales / ~3B activos | no disponible | GGUF 2-bit mixto | Apache-2.0 | KLD 0,096; 26,60 GB |
-| Qwen/Qwen4-35B-A3B (BF16) | 55,5B totales / ~3B activos | no disponible | safetensors/GGUF BF16 | Apache-2.0 | Referencia de fidelidad; KLD 0 por definición |
-| ggml-org BF16 GGUF | 55,5B totales / ~3B activos | no disponible | GGUF BF16 | Apache-2.0 | Base de logits para el cálculo de KLD; sin capa MTP |
+| KLX-IQ1_S (esta ficha) | 55,5B reales (35B MoE, 3B activos) | no disponible | KLD 0,185; precision 92,0 | Apache 2.0 | GGUF en HF |
+| UD-IQ1_S (Unsloth) | mismo base | no disponible | KLD 0,265; precision 86,3 | Apache 2.0 | GGUF en HF |
+| UD-IQ2_M (Unsloth) | mismo base | no disponible | KLD 0,093; precision 92,5 | Apache 2.0 | GGUF en HF |
+| Qwen4-35B-A3B BF16 | 55,5B reales | no disponible | KLD 0; precision 92,8 | Apache 2.0 | safetensors en HF |
 
-La comparación se limita a las variantes del mismo modelo base, que es lo que documenta la información disponible. No se aportan datos frente a otros modelos de la categoría (por ejemplo, MoE de tamaño similar de otros fabricantes).
+La comparacion se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye otros modelos de categoria similar.
 
 ## Limitaciones y advertencias
 
-- Release temprana: los benchmarks de tareas (AIME 2025 y 2026) están anunciados pero no publicados; la única validación disponible es la divergencia KL sobre wikitext-2, que mide fidelidad de distribución, no calidad en tareas.
-- Cuantización de 2 bits: los archivos IQ1 e IQ2 introducen degradación medible (KLD 0,073-0,190; coincidencia top-1 del 83-89 %). Para producción sensible a la precisión conviene usar IQ2_S o IQ2_M, o directamente el modelo en BF16.
-- Sin capa MTP: estos GGUF no incluyen la predicción multi-token, por lo que no se puede usar decodificación especulativa MTP con ellos.
-- El proyector visual es el de ggml-org sin modificar; no se documentan evaluaciones de calidad multimodal para esta cuantización.
-- Idiomas soportados no documentados en esta ficha; conviene validar el comportamiento en castellano antes de desplegar.
-- Riesgo de alucinación y sesgos: no se aportan evaluaciones específicas en la información disponible; son riesgos inherentes al modelo base y no se mitigan con la cuantización.
-- Licencia Apache-2.0: permite uso comercial, pero debe conservarse el archivo NOTICE del repositorio. KarLex AI no está afiliado a Qwen, Unsloth ni ggml-org.
-- Requiere una build de llama.cpp con soporte Qwen4; versiones anteriores no cargarán el archivo.
-- La memoria del sistema debe dimensionarse para la tabla n-gram mapeada, que no se descarga a VRAM.
+- Perdida de calidad medible frente a BF16: incluso el mejor fichero (IQ2_M) presenta KLD 0,078 y 90,9 de precision frente a 92,8 de BF16.
+- Codigo: los ficheros IQ2 son menos fieles que los Unsloth equivalentes (KLD 0,088 y 0,083 frente a 0,069 y 0,059; CRUXEval-O 93,3 y 93,0 frente a 96,3 y 95,7).
+- Vision: todos los ficheros KLX quedan 1,3-4,4 puntos por debajo de Unsloth en vision; el autor senala que cambiar solo la plantilla de chat mueve el mismo fichero hasta 1,6 puntos.
+- Las cifras de precision, tool calling, contexto largo y vision tienen intervalos de confianza de ±2 a ±5 puntos; no deben interpretarse diferencias menores como reales.
+- La tabla n-gram ocupa RAM de sistema (unos 5,8 GB en KLX); en maquinas con poca memoria el modelo puede ir mal.
+- Los pesos en GPU de los ficheros KLX son mayores que los de Unsloth del mismo tamano, lo que exige mas VRAM.
+- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; verificar antes de desplegar en produccion multilingue.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribucion.
+- Datos de entrenamiento del modelo base no disponibles; no se puede evaluar la composicion del dataset ni posibles sesgos de origen.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF BF16 de referencia: https://huggingface.co/ggml-org (GGUF BF16 de Qwen4-35B-A3B, citado en la model card)
-- Cuantizaciones de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Archivo NOTICE: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/NOTICE
-- Proyector visual: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/mmproj-Qwen4-35B-A3B-BF16.gguf
-- Sitio del autor: https://karlex.ai
+- Ficheros Unsloth comparados: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Fichero KLX-IQ1_S: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX-IQ1_S.gguf
+- Fichero KLX-IQ1_M: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX-IQ1_M.gguf
+- Fichero KLX-IQ2_S: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX-IQ2_S.gguf
+- Fichero KLX-IQ2_M: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX-IQ2_M.gguf
+- Grafico de vision general: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/resolve/main/images/overview.png
+- Grafico de memoria: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/resolve/main/images/memory.png
+- Grafico de precision: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/resolve/main/images/accuracy.png
+- Grafico de KLD por conjunto: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/resolve/main/images/kl_per_set.png

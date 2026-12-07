@@ -1,0 +1,101 @@
+{
+  "schema": 2,
+  "id": "enver/ayncoding-qwen3-8b-slim",
+  "slug": "enver-ayncoding-qwen3-8b-slim",
+  "author": "enver",
+  "url": "https://huggingface.co/enver/ayncoding-qwen3-8b-slim",
+  "created_at": "2026-09-08T23:20:03.000Z",
+  "updated_at": "2026-12-06T22:08:13.000Z",
+  "license": "aynengine-uni-prishtina-academic",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "ar"
+  ],
+  "tags": [
+    "gguf",
+    "code",
+    "qwen3",
+    "mantiq",
+    "logic",
+    "arabic",
+    "epistemology",
+    "reasoning",
+    "chain-of-thought",
+    "speculative-decoding",
+    "aynengine",
+    "unlearning",
+    "knowledge-pruning",
+    "bigcode",
+    "humaneval",
+    "text-generation",
+    "en",
+    "ar",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:quantized:Qwen/Qwen3-8B",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 147,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3537083917,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "OpenAI HumanEval",
+      "metric": "Pass@1",
+      "value": 95
+    },
+    {
+      "task": "Rigorous Code Generation",
+      "dataset": "EvalPlus HumanEval+",
+      "metric": "Pass@1",
+      "value": 89.2
+    },
+    {
+      "task": "Multi-Lingual Reasoning",
+      "dataset": "Open Arabic LLM Leaderboard (OALL)",
+      "metric": "Accuracy",
+      "value": 79.4
+    },
+    {
+      "task": "Chain-of-Thought Reasoning",
+      "dataset": "CoT Reasoning Leaderboard",
+      "metric": "Accuracy",
+      "value": 83.1
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt Strict Accuracy",
+      "value": 76.2
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "GSM8k",
+      "metric": "Accuracy",
+      "value": 81.4
+    }
+  ],
+  "sources": []
+}

@@ -2,99 +2,113 @@
 
 ## Resumen
 
-Inkling-2-Mini-Mimic-Human-GGUF es un ajuste fino (finetune) del modelo thinkingmachines/Inkling-2-Mini, un MoE con arquitectura de bucle ("looped MoE"), publicado por Cold-ServeLabs en formato GGUF. El objetivo del ajuste no es mejorar el razonamiento ni el código, sino reducir el denominado "AI slop" en la escritura generada: un adaptador LoRA quirúrgico aplicado únicamente sobre la capa `lm_head` (r=64, alpha=32) que reajusta las preferencias de decodificación hacia un registro de prosa más humano, sin tocar el backbone ni la torre de visión.
+Inkling-2-Mini-Mimic-Human es un ajuste fino (finetune) del modelo thinkingmachines/Inkling-2-Mini, un transformer de tipo Mixture of Experts con 26.070 millones de parametros totales y una arquitectura descrita por el autor como "looped MoE" (bloques L06–17 repetidos tres veces). Lo desarrolla Cold-Serve Labs, un laboratorio independiente de una sola persona, y se distribuye bajo licencia Apache 2.0. El objetivo concreto del ajuste es reducir el llamado "AI slop": la tendencia de los modelos generativos a producir prosa formulaica, repetitiva y reconocible como generada por maquina, especialmente en escritura creativa y textos largos.
 
-El modelo parte de Inkling-2-Mini, con 26.070.390.272 parámetros totales (26B) y 5B activos por token (etiqueta 26B-A5B), y conserva la licencia Apache 2.0 del modelo base. La relevancia de esta versión GGUF radica en que fusiona el adaptador de forma "lossless" en los pesos cuantizados: los tensores no afectados se verifican bit a bit (733 de 734 idénticos) y la cuantización de `output.weight` se eleva a Q8_0 o Q6_K para preservar el efecto del adaptador.
+La innovacion principal es un adaptador quirurgico aplicado unicamente sobre la capa de salida (`lm_head`), con rango 64 y alpha 32, entrenado con una tecnica propia denominada Final-Token Preference Optimization (FTPO) que cancela exactamente el termino `log Z` y usa Adam con epsilon 1e-4. El backbone (atencion, expertos enrutados y torre de vision) permanece completamente congelado, de modo que el ajuste no degrada las capacidades base del modelo. El repositorio publica cuantizaciones GGUF lossless con la matriz `lm_head` fusionada en FP32 y verificacion SHA-256 tensor a tensor.
 
-El resultado es un modelo orientado a escritura creativa, correos y prosa cotidiana que reduce el slop compuesto un 17,5% en EQ-Bench CW v3 y aumenta el pase humano "Fakespot" en 25 puntos porcentuales respecto al base, manteniendo un rendimiento casi idéntico en GSM8K e IFEval. Es una pieza interesante para quienes despliegan modelos locales de escritura y quieren evitar el estilo formulaico típico de los LLM.
+Es relevante ahora porque ofrece una via de bajo coste (el autor afirma haberlo entrenado por 0,00 USD) para mejorar la naturalidad de la prosa sin reentrenar el modelo completo, y porque publica una metodologia de evaluacion detallada y conjuntos de prueba internos orientados especificamente a medir repeticion, diversidad lexica y tasa de paso humano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucles (looped MoE, L06-17 x 3) |
-| Parametros totales | 26.070.390.272 (26B) |
-| Parametros activos | 5B (etiqueta 26B-A5B) |
+| Arquitectura | Transformer Mixture of Experts "looped" (bloques L06–17 repetidos x3); etiqueta 26B-A5B |
+| Parametros totales | 26.070.390.272 (26,07 B) |
+| Parametros activos | 5 B (aproximado, segun etiqueta A5B; no confirmado en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL y UD-IQ4_XS (con `output.weight` en Q8_0 y Q6_K respectivamente) |
+| Tipos de cuantizacion | GGUF: UD-Q3_K_XL, UD-IQ4_XS, UD-Q4_K_M, UD-Q4_K_XL, UD-Q8_K_XL |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (cuantizado); LoRA PEFT separada de 52 MB; pesos base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini emplea una arquitectura MoE con capas repetidas en bucle: el bloque L06-17 se aplica tres veces, lo que da 26B parámetros totales con solo 5B activos por token. El ajuste de Cold-ServeLabs es un adaptador LoRA de rango 64 y alpha 32 aplicado exclusivamente sobre `lm_head`, es decir, sobre la proyección de salida al vocabulario de 201k tokens. El backbone de atención, los expertos enrutados del MoE y la torre de visión nativa quedan congelados al 100%.
+El modelo base es un transformer MoE con atencion y expertos enrutados distribuidos en bloques que se repiten en bucle (L06–17 x3), con una torre de vision nativa. El finetune Mimic-Human no modifica esa estructura: aplica un adaptador LoRA de rango 64 y alpha 32 exclusivamente sobre `lm_head`, fusionado como `W_merged = W_bf16 + 0.5 * (B @ A)` en FP32. La atencion, los expertos enrutados y la torre de vision quedan 100% congelados, lo que el autor presenta como garantia de "zero backbone or vision damage".
 
-El entrenamiento usó Final-Token Preference Optimization (FTPO), una variante que cancela exactamente el término `log Z`, combinada con Adam con epsilon 1e-4, sobre 167 "pivotes" de AI-slop considerados ultrapuros (tasa de acierto del 0,0319% en prosa humana pre-IA) distribuidos en 35 palabras objetivo. El resultado declarado es un 99,90% de actualización on-target y solo un 0,10% de deriva off-target en el vocabulario, con una `rel_delta_fro` de 0,00275. La fusión en GGUF se hace en FP32 (`W_merged = W_bf16 + 0.5 * (B @ A)`) directamente sobre el `output.weight` oficial, con verificación SHA-256 de los tensores no modificados.
+El entrenamiento utiliza Final-Token Preference Optimization (FTPO), una variante de optimizacion de preferencias que cancela de forma exacta el termino `log Z` de la normalizacion, combinada con Adam configurado con epsilon 1e-4 para eliminar el ruido de redondeo BF16 en el vocabulario de 201.000 filas. El conjunto de datos son 167 "pivotes" de AI slop ultra puros distribuidos en 35 palabras, con una tasa de acierto del 0,0319% en prosa humana pre-IA. El autor reporta un 99,90% de actualizacion on-target y solo un 0,10% de spillover fuera de objetivo (rel_delta_fro = 0,00275). No se especifica el numero de tokens de entrenamiento ni la composicion completa del dataset mas alla de esa descripcion.
 
 ## Capacidades
 
-- Generación de texto en registro de prosa humana, con reducción medible de fórmulas y clichés típicos de LLM.
-- Escritura creativa: relatos, ensayos, correspondencia epistolar y diálogo multi-escena.
-- Redacción profesional cotidiana: correos de trabajo, reseñas, columnas de consejos y comunicados.
-- Razonamiento y matemáticas básicas preservadas del base (GSM8K 72,86%).
-- Seguimiento de instrucciones verificables preservado (IFEval 90,20%).
-- Capacidades de visión nativas del modelo base (torre de visión congelada, no alterada por el ajuste).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada (la model card no menciona etiquetas think para esta variante).
+- Generacion de texto y escritura creativa de forma larga (hasta 8.192 tokens en las pruebas internas del autor), con reduccion medible de repeticion de 6-gramas y mejora de diversidad lexica (distinct-4).
+- Razonamiento matematico: GSM8K-1319 evaluado con esfuerzo bajo y temperatura 0,0.
+- Seguimiento de instrucciones: IFEval-541 evaluado con temperatura 0,6.
+- Vision: el modelo base incorpora una torre de vision nativa que permanece intacta tras el finetune.
+- Capacidades conversacionales multi-turno (etiqueta "conversational").
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponible; solo se confirma documentacion de la metodologia en ingles y japones, no idiomas del modelo.
+- Modo de razonamiento extendido (thinking): no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de correos profesionales: el ajuste reduce el slop un 16% en la suite Everyday12 de correos formales, por lo que encaja en asistentes de redacción de email donde el registro formulaico resulta evidente.
-- Escritura creativa y narrativa: con una ventana de contexto no especificada pero heredada del base, sirve para relatos largos; en la prueba de estrés de 2.000 palabras reduce el slop un 42% y mejora la diversidad léxica (distinct-4 0,873).
-- Contenido editorial y blogging: para artículos, ensayos y columnas donde se busca un tono menos "generado por IA" y más cercano a prosa humana verificada con Fakespot.
-- Reseñas y contenido de producto: en la suite OOD-80 de reseñas y textos cotidianos alcanza un 30% de pase humano frente al 23,8% del base.
-- Despliegue local en estaciones de trabajo: al estar en GGUF, se puede ejecutar con llama.cpp u Ollama en hardware de consumo con las cuantizaciones de 15,73 GB y 17,63 GB.
-- Prototipado de asistentes conversacionales: la naturaleza MoE con 5B activos reduce el coste de inferencia frente a un denso de 26B, adecuado para entornos con presupuesto de GPU limitado.
-- Fine-tuning posterior sobre escritura de marca: al ser Apache 2.0 y disponer del LoRA original de 52 MB, se puede recombinar o reentrenar el adaptador sin tocar el backbone.
+- Escritura creativa y narrativa larga: el ajuste reduce la repeticion de frases de seis palabras y aumenta la diversidad lexica, lo que lo hace adecuado para generar relatos, ensayos y escenas multiples sin caer en formulas repetitivas.
+- Generacion de correos y comunicacion profesional: las pruebas internas "Everyday12" miden correos formales; el modelo mejora el slop score un 16% frente a la base, por lo que sirve para redactar emails y comunicaciones internas.
+- Redaccion de contenido editorial y marketing: al elevar la tasa de paso humano en Fakespot del 46,9% al 71,9% en escritura creativa, es util para producir borradores que no se detecten como generados por maquina.
+- Aplicaciones de escritura asistida en local: las cuantizaciones GGUF de 13,63 GB a 22,87 GB permiten desplegarlo con llama.cpp u Ollama en equipos de gama alta sin depender de la nube.
+- Generacion de documentacion tecnica y postmortems: el conjunto de stress incluye informes de incidentes y actas de reuniones vecinales, por lo que el modelo mantiene coherencia en textos estructurados de varias secciones.
+- Evaluacion y comparacion de tecnicas antislop: al publicar la LoRA exacta de 52 MB y la metodologia FTPO, sirve como referencia reproducible para investigadores que quieran medir spillover de vocabulario y calidad de prosa.
+- Prototipado de asistentes conversacionales con vision: la torre de vision congelada permite construir demos que combinen descripcion de imagenes y generacion de texto sin reentrenar el backbone.
 
 ## Benchmarks y rendimiento
 
+Resultados publicados por el autor (v2 `mimic-human-v21-eps1e4-s30`, sin system prompt):
+
 | Benchmark | Base Inkling-2-Mini | Mimic-Human v2 | Delta |
 |---|---:|---:|---:|
-| EQ-Bench Creative Writing v3 (n=32) | 54,34 | 52,54 | -1,80 |
-| EQ-Bench CW v3 Fakespot human pass | 46,9% | 71,9% | +25,0 pp |
-| EQ-Bench CW v3 AI Slop Composite | 9,98 | 8,23 | -17,5% |
-| GSM8K-1319 (T=0,0) | 71,49% | 72,86% | +1,37 pp |
-| IFEval-541 (T=0,6) | 91,50% | 90,20% | -1,30 pp |
-| SVD off-target spillover | 0,00% | 0,10% | 940x más limpio que v1 |
-| Estrés de 2.000 palabras (n=8) | slop 0,43 | slop 0,25 | -42% |
-| OOD-80 prosa cotidiana | Fakespot 23,8% | Fakespot 30,0% | +6,2 pp |
-| Everyday12 correos formales | slop 9,51 | slop 7,99 | -16,0% |
+| EQ-Bench Creative Writing v3 (n=32, juez ciego) | 54,34 | 52,54 (96,9% valido) | -1,80 |
+| EQ-Bench CW v3, Fakespot human pass no visto | 46,9% | 71,9% | +25,0 pp |
+| EQ-Bench CW v3, AI Slop Composite | 9,98 | 8,23 | -17,5% |
+| GSM8K-1319 (T=0,0, effort=low) | 71,49% (943/1319) | 72,86% (961/1319) | +1,37 pp |
+| IFEval-541 (T=0,6, effort=low) | 91,50% (495/541) | 90,20% (488/541) | -1,30 pp |
+
+Suites internas de Cold-Serve:
+
+| Suite | Base | Mimic-Human v2 | Delta |
+|---|---:|---:|---:|
+| SVD off-target vocab spillover | 0,00% | 0,10% (99,90% on-target) | 940x mas limpio que v1 |
+| Stress de forma larga 2.000 palabras (n=8) | 1/8 cortes, 6/8 6g, d4=0,852, slop 0,43 | 1/8 cortes, 3/8 6g, d4=0,873, slop 0,25 | Mejora en las 4 metricas (-42% slop) |
+| OOD-80 prosa cotidiana (n=80, T=0,80) | 100% valido, Fakespot 23,8% | 100% valido, Fakespot 30,0%, slop 5,76 | +6,2 pp |
+| Everyday12 correos formales (n=12) | slop 9,51 | slop 7,99 | -16,0% |
+
+El autor reconoce que los modelos frontera en la nube siguen por delante en rango formal. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 16-18 GB para los ficheros GGUF completos (15,73 GB IQ4_XS y 17,63 GB Q4_K_XL), más overhead de contexto KV.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_XL con contexto moderado; A100 40 GB o H100 para contextos largos y mayor paralelismo.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 (24 GB) y potencialmente en GPUs de 16 GB con offload parcial de capas a CPU.
-- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con GGUF (el tag `endpoints_compatible` sugiere integración con endpoints tipo TGI o vLLM en modo GGUF).
-- Latencia y throughput: no disponibles en la información proporcionada; al ser MoE con 5B activos, el coste por token es inferior al de un denso de 26B.
+- VRAM estimada para inferencia segun cuantizacion: Q3_K_XL 13,63 GB, IQ4_XS 15,73 GB, Q4_K_M 16,61 GB, Q4_K_XL 17,63 GB, Q8_K_XL 22,87 GB (tamanos de archivo; la VRAM real debe sumar overhead de contexto y cache KV).
+- GPU recomendadas: no especificadas por el autor; por tamano, las cuantizaciones Q3 y Q4 son compatibles con GPUs de 24 GB (RTX 3090, RTX 4090) y la Q8 requiere 24-32 GB o particionado. Para despliegue en servidor se necesitarian A100 o H100 por el tamano del modelo completo.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizaciones Q3 y Q4; la Q8_K_XL queda al limite de 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados. vLLM y TGI no estan confirmados para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Inkling-2-Mini-Mimic-Human | 26B totales / 5B activos | no disponible | Apache 2.0 | Escritura anti-slop |
-| Inkling-2-Mini (base) | 26B totales / 5B activos | no disponible | Apache 2.0 | Propósito general |
-| Mimic-Human LoRA | adaptador de 52 MB | heredado del base | Apache 2.0 | Adaptador reutilizable |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Mimic-Human | 26,07 B (5 B activos) | no disponible | Antislop sobre lm_head, escritura | Apache 2.0 | GGUF y LoRA en HF |
+| Inkling-2-Mini (base) | 26,07 B (5 B activos) | no disponible | Modelo generalista con vision | Apache 2.0 | HF |
+| Alternativas de escritura creativa de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de terceros comparables en la información proporcionada para establecer una comparativa cuantitativa con otros modelos de escritura.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste solo modifica `lm_head`; no corrige sesgos ni conocimiento factual del backbone, que permanece intacto.
-- El modelo base puede alucinar; el adaptador no incluye mecanismos de verificación factual.
-- El objetivo declarado es reducir slop en inglés; no hay información sobre rendimiento en castellano ni sobre idiomas soportados.
-- La longitud de contexto no está especificada en la información disponible; conviene verificar la del modelo base antes de usarlo en producción.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en dominios sensibles.
-- El adaptador está entrenado sobre 35 palabras de slop; puede no generalizar a otros registros formulaicos no cubiertos.
-- La cuantización IQ4_XS usa Q6_K para `output.weight`, lo que introduce una ligera pérdida (coseno 0,999920) frente a Q4_K_XL (1,000041); para máxima fidelidad al adaptador, preferir Q4_K_XL.
-- La model card cita modelos de referencia (Claude Fable 5.2, GPT-6.2 Astra, Gemini 4 Neon) que no se han podido verificar de forma independiente.
+- El ajuste solo modifica `lm_head`; no corrige sesgos ni conocimientos del backbone, que permanecen intactos.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el foco del entrenamiento es el estilo, no la factualidad.
+- EQ-Bench Creative Writing v3 baja 1,80 puntos respecto al base, lo que indica una ligera perdida de calidad medida por el juez ciego a cambio de mayor naturalidad humana.
+- IFEval baja 1,30 pp (de 91,50% a 90,20%), por lo que el seguimiento estricto de instrucciones puede degradarse levemente.
+- El autor admite que los modelos frontera en la nube siguen siendo superiores en registro formal (correos formales).
+- Idiomas soportados no documentados; el entrenamiento se describe sobre prosa en ingles, por lo que el comportamiento en castellano no esta verificado.
+- Longitud de contexto no documentada; las pruebas de forma larga usan max_tokens=8192, lo que no implica que el contexto de entrada sea ese.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y las dependencias de terceros deben verificarse por separado.
+- El modelo tiene 26 B de parametros: el despliegue en produccion requiere GPUs de 24 GB o mas incluso en cuantizacion Q3.
+- La evaluacion la realiza el propio autor con suites internas no auditadas externamente; los resultados deben tratarse como indicativos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Cold-ServeLabs/Inkling-2-Mini-Mimic-Human-GGUF
+- Repositorio GGUF: https://huggingface.co/Cold-ServeLabs/Inkling-2-Mini-Mimic-Human-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- LoRA original: https://huggingface.co/Cold-ServeLabs/Inkling-2-Mini-Mimic-Human-LoRA
-- Write-up metodológico (EN): https://coldservelabs.com/research/mimic-human
-- Write-up metodológico (JA): https://coldservelabs.com/ja/research/mimic-human
+- LoRA exacta: https://huggingface.co/Cold-ServeLabs/Inkling-2-Mini-Mimic-Human-LoRA
+- Metodologia y benchmarks (EN): https://coldservelabs.com/research/mimic-human
+- Metodologia y benchmarks (JA): https://coldservelabs.com/ja/research/mimic-human
+- Cuantizaciones upstream de referencia: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Apoyo al autor: https://ko-fi.com/coldservelabs

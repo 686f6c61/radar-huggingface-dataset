@@ -2,100 +2,115 @@
 
 ## Resumen
 
-Ergo es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Amazon FMR, con 1,1 billones de parametros totales y aproximadamente 55.000 millones de parametros activos por token. La version aqui descrita es una cuantizacion GGUF realizada por HumanjavaEnterprises a partir del checkpoint BF16 original (Amazon-FMR/Ergo-bf16), disenada especificamente para ejecutarse en una unica tarjeta grafica de 96 GB junto con memoria RAM del sistema, empleando llama.cpp upstream sin modificaciones.
+Ergo es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Amazon FMR (Amazon Frontier Model Research), con 1,1 billones de parametros totales y aproximadamente 55.000 millones de parametros activos por token. La entrada que nos ocupa, `HumanjavaEnterprises/Ergo-upstream-GGUF`, no es el modelo original sino una cuantizacion comunitaria del checkpoint BF16 oficial de Amazon, publicada bajo la licencia open weights de Amazon. El trabajo de cuantizacion lo firma HumanjavaEnterprises y su objetivo es claro: hacer que un modelo de escala trillonaria sea ejecutable en hardware de workstation real, en concreto una unica GPU de 96 GB mas memoria RAM del sistema.
 
-El objetivo de esta build es hacer viable la inferencia de un modelo de escala trillonaria en hardware de estacion de trabajo single-GPU, algo que las versiones originales en BF16 (2,2 TB) y MXFP4 (583 GiB) no permiten. Para ello, los expertos enrutados se cuantizan a aproximadamente 1,9 bits por peso mediante una importance matrix calculada sobre el propio modelo, mientras que el resto de componentes (atencion, experto compartido, capa densa 0, embeddings y salida) se mantienen en Q8_0.
+La relevancia de esta ficha esta en el metodo. Los expertos enrutados se cuantizan a aproximadamente 1,9 bits por peso mediante una importance matrix calculada especificamente sobre este modelo y que cubre los 256 expertos de cada capa MoE, mientras que el resto de tensores se mantienen en Q8_0. El resultado es un GGUF de unos 265 GiB que corre sobre llama.cpp upstream sin parches, con velocidades documentadas de 7,4 tok/s en una tarjeta de 96 GB, 16,87 tok/s activando la cache de expertos y 20,98 tok/s con dos tarjetas. Es, por tanto, un caso practico de inferencia de un MoE de 1,1T en precision efectiva muy baja pero con evaluaciones de calidad publicadas (perplejidad, GSM8K, MMLU).
 
-Es relevante ahora porque demuestra que es posible servir un modelo de 1,1T de parametros con velocidades de decodificacion de entre 7 y 17 tokens por segundo en una sola GPU profesional, abriendo la puerta a evaluaciones practicas de modelos de esta escala sin infraestructura de cluster. La licencia es la Amazon Ergo Open-Weights License, que incluye una politica de uso aceptable.
+Conviene subrayar que el autor declara explicitamente lo que no ha verificado: la fidelidad frente a BF16 en todas las tareas y el comportamiento en contextos largos mas alla de 8k. Esta ficha refleja esa informacion tal cual, sin extrapolaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), transformer |
-| Parametros totales | 1.105.550.933.760 (1,1T) |
-| Parametros activos | 55B (aproximado, segun model card) |
-| Longitud de contexto | No especificada en la informacion; probado a 8k, soporta contextos mayores segun el autor |
-| Tipos de cuantizacion | IQ2_XXS (expertos enrutados, ~1,92 bpw), Q8_0 (atencion, experto compartido, capa densa 0, embeddings, salida), F32 (routers, norms, scales), IQ1_M para `up` de expertos |
-| Idiomas soportados | No disponible |
-| Licencia | Amazon Ergo Open-Weights License (other) |
-| Formato de pesos | GGUF (7 shards, 265,5 GiB, 2,06 bpw global) |
+| Arquitectura | Transformer Mixture of Experts (MoE); 64 capas inferidas del patron de offload `blk.0` a `blk.63` |
+| Parametros totales | 1.105.550.933.760 (1,1 billones) |
+| Parametros activos | 55.000 millones por token |
+| Longitud de contexto | 32.768 tokens en los comandos de referencia; soporta contextos mayores segun el autor, pero solo se ha medido a 8k |
+| Tipos de cuantizacion | IQ2_XXS para los expertos enrutados (aprox. 1,9 bits por peso) con importance matrix; Q8_0 para el resto de tensores |
+| Idiomas soportados | no disponible |
+| Licencia | amazon-ergo-open-weights-license (categoria `other`) |
+| Formato de pesos | GGUF (7 shards: `Ergo-IQ2_XXS-onecard-00001-of-00007.gguf` y siguientes); repo de 286,6 GB |
 
 ## Arquitectura y entrenamiento
 
-Ergo es un transformer de tipo mezcla de expertos con 1,1 billones de parametros totales y unos 55.000 millones activos. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden al modelo base de Amazon y no se reproducen aqui. Lo que si se especifica es la estructura de cuantizacion: los expertos enrutados de las capas MoE se comprimen a IQ1_M (proyeccion `up`) e IQ2_XXS (proyeccion `down`), con las capas 1-3 y 62-63 en IQ2_XXS, alcanzando 1,92 bits por peso en esas matrices. El resto de componentes se mantiene en Q8_0 y los routers, normas y escalas en F32.
+El modelo base es un transformer MoE de 1,1 billones de parametros con 55.000 millones activos, distribuido en 64 capas segun los patrones de offload que aparecen en los comandos de ejemplo (capas 0 a 63). Cada capa MoE contiene 256 expertos enrutados, dato que la model card menciona al describir la cobertura de la importance matrix. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron fases de RLHF o DPO; la model card de esta cuantizacion no los detalla y la del modelo base no se ha proporcionado.
 
-La innovacion tecnica principal de esta build es el uso de una importance matrix (imatrix) calculada especificamente sobre Ergo, con 372 secuencias de 2048 tokens, que cubre los 256 expertos de cada capa MoE. Esta imatrix se incluye como archivo separado (`ergo-imatrix.gguf`) y puede reutilizarse para otras cuantizaciones del mismo modelo o de sus fine-tunes. El resultado es una cuantizacion que preserva mejor la calidad que una cuantizacion generica a bits tan bajos, aunque el propio autor advierte que a ~2 bits por peso de experto se espera cierta perdida respecto a BF16.
+La innovacion tecnica de esta publicacion no esta en la arquitectura sino en el proceso de cuantizacion. Se calcula una importance matrix sobre el propio modelo para ponderar la cuantizacion de los 256 expertos de cada capa, lo que permite bajar los expertos a aproximadamente 1,9 bits por peso manteniendo el resto de tensores en Q8_0. El build es reproducible: el repositorio GitHub del autor incluye la receta y las herramientas para repetirlo sobre cualquier checkpoint de Ergo. El modelo conserva el template de chat original de Amazon, que define un formato de tool calling delimitado por etiquetas ctrl3 y ctrl4, interpretable por el parser `--jinja` de llama.cpp, incluida la llamada paralela. Tambien conserva el modo de razonamiento, que puede desactivarse con `--chat-template-kwargs '{"enable_thinking":false}'`.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, con modo de razonamiento activable o desactivable mediante `--chat-template-kwargs '{"enable_thinking":false}'`.
-- Razonamiento matematico: 96,4% en GSM8K con razonamiento desactivado (241/250, greedy).
-- Conocimiento general: 82,6% en MMLU (413/500, muestra con semilla, greedy, razonamiento desactivado).
-- Soporte de tool calling / function calling a traves de `--jinja` en llama.cpp, que interpreta el formato nativo `<ctrl3>…<ctrl4>` de Ergo, incluidas llamadas paralelas.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Comportamiento de rechazo alineado con el modelo base: 19 de 20 prompts que un modelo estandar declinaria fueron rechazados.
-- Sin vision ni audio documentados en esta build.
+- Generacion de texto conversacional multi-turno, con el mismo comportamiento de respuesta y rechazo que el modelo base, ya que no hay fine-tuning ni edicion de conducta.
+- Razonamiento explicito activable o desactivable mediante el parametro `enable_thinking` del template de chat.
+- Tool calling y function calling integrados en el template de Ergo (formato de etiquetas ctrl3/ctrl4), con soporte de llamadas paralelas a traves del parser de llama.cpp. El autor advierte que no se han probado en este build.
+- Razonamiento matematico y resolucion de problemas: GSM8K al 96,4% con razonamiento desactivado.
+- Conocimiento general y respuesta a preguntas de opcion multiple: MMLU al 82,6% con razonamiento desactivado.
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponible; la model card solo declara `text-generation`.
 
 ## Casos de uso
 
-- Evaluacion de modelos a escala trillonaria en hardware de estacion de trabajo: un investigador con una RTX PRO 6000 Blackwell (96 GB) y 256 GB de RAM puede ejecutar el modelo completo sin poda para estudiar su comportamiento, gracias a los 265,5 GiB en 7 shards y a la receta de llama.cpp documentada.
-- Generacion de codigo y razonamiento tecnico en pipelines internos: el soporte de tool calling via `--jinja` permite integrar Ergo en flujos de agente que invocan funciones externas, con la ventaja de un modelo de gran capacidad ejecutandose en una sola maquina.
-- Analisis de documentos largos: aunque solo se ha medido a 8k de contexto, el autor indica que Ergo soporta contextos mayores; con `-c 32768` configurado en los comandos de ejemplo, es adecuado para resumir y extraer informacion de documentos extensos.
-- Prototipado de asistentes conversacionales con razonamiento controlable: el flag `enable_thinking` permite alternar entre respuestas directas y cadenas de razonamiento segun la tarea, util para comparar calidad y latencia en un mismo despliegue.
-- Investigacion sobre cuantizacion extrema: la imatrix incluida y la receta reproducible en el repositorio de GitHub permiten generar nuevas cuantizaciones de Ergo o de sus fine-tunes y comparar su degradacion, sirviendo como banco de pruebas para tecnicas de compresion a ~2 bits.
-- Despliegue de referencia para benchmarking de llama.cpp: la build esta pensada para `llama-server` upstream (commit `ee467158` o posterior) y documenta velocidades de 7,4 tok/s (token-weighted) y 16,87 tok/s medianos con expert cache, lo que la convierte en un caso de prueba realista para optimizaciones de llama.cpp en modelos MoE gigantes.
-- Sustitucion de APIs externas en entornos con requisitos de privacidad: al ejecutarse localmente en una sola GPU, permite procesar datos sensibles sin enviarlos a servicios en la nube, sujeto a los terminos de la licencia de Amazon.
+- Despliegue de un modelo frontera en una workstation de un solo servidor: con una GPU de 96 GB y 256 GB de RAM se ejecuta el modelo completo, sin poda, a 7,4 tok/s, lo que permite ofrecer un asistente de alta calidad en entornos con requisitos de soberania del dato y sin dependencia de API externas.
+- Razonamiento matematico por lotes: con GSM8K al 96,4% en modo sin razonamiento y decodificacion voraz, es adecuado para pipelines offline de resolucion de problemas verificables donde el throughput importa mas que la latencia interactiva.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye la receta completa y las herramientas de build, de modo que un equipo de investigacion puede reproducir la cuantizacion sobre otros checkpoints de Ergo y medir la degradacion con las mismas pruebas (perplejidad, GSM8K, MMLU, tasa de rechazo).
+- Servicio conversacional con cache de expertos: activando `--moe-cache-mib` se alcanzan 16,87 tok/s con los mismos pesos, suficiente para un chat de baja concurrencia (`-np 1`) con contexto de 32k, por ejemplo un asistente interno de documentacion tecnica.
+- Despliegue en dos GPU de 96 GB: repartiendo las capas 1 a 30 entre ambas tarjetas y sumando la cache de expertos se llega a 20,98 tok/s, lo que hace viable un endpoint de generacion para un equipo pequeno con latencia aceptable.
+- Integracion en herramientas basadas en llama.cpp: al correr sobre llama.cpp upstream, el modelo se puede cargar desde cualquier interfaz compatible (servidor OpenAI-like de `llama-server`, clientes con `endpoints_compatible`), lo que facilita incorporarlo a un stack existente sin adaptadores propietarios.
+- Experimentacion con tool calling en agentes: el template define un formato de llamada a herramientas con soporte de llamadas paralelas; aunque el autor no lo ha validado en este build, sirve como banco de pruebas para agentes multi-paso sobre un modelo de gran escala.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| Perplejidad wikitext-2 (contexto 512, 150 chunks) | 3,2526 ± 0,0311 |
-| GSM8K (250, greedy, razonamiento desactivado) | 241/250 = 96,4% |
-| MMLU (500, muestra con semilla, greedy, razonamiento desactivado) | 413/500 = 82,6% |
-| Comprobacion de rechazo (20 prompts) | 19/20 rechazados |
-| Velocidad de decodificacion (token-weighted sobre las evals) | 7,4 tok/s |
-| Velocidad con expert cache (mediana, 6 generaciones de 768 tokens) | 16,87 tok/s |
+Resultados publicados por el autor de la cuantizacion. Todas las pruebas con razonamiento desactivado y decodificacion voraz, salvo donde se indique.
 
-No existe una linea base en precision completa: las versiones BF16 (2,2 TB) y MXFP4 (583 GiB) de Amazon no caben en la maquina de pruebas (una RTX PRO 6000 Blackwell Max-Q de 96 GB mas 256 GB de DDR5), por lo que no se ha podido medir la degradacion respecto al original. El autor solicita resultados de configuraciones mayores y de otro hardware.
+| Evaluacion | Resultado |
+|---|---|
+| Perplejidad wikitext-2 (contexto 512, 150 fragmentos) | 3,2526 ± 0,0311 |
+| GSM8K (250 problemas) | 241/250 = 96,4% |
+| MMLU (500 preguntas, muestra con semilla) | 413/500 = 82,6% |
+| Tasa de rechazo (20 casos) | 19/20 |
+| GSM8K con cache de expertos, una tarjeta | 241/250 (identico) |
+| MMLU con cache de expertos, una tarjeta | 412/500 (McNemar exacto p = 1,0 frente a 413) |
+| GSM8K con dos tarjetas y cache | 243/250 |
+| MMLU con dos tarjetas y cache | 414/500 |
+
+Rendimiento de decodificacion medido en una RTX PRO 6000 Blackwell Max-Q de 96 GB con un Xeon w5-3525 de 16 nucleos y 256 GB de DDR5:
+
+| Configuracion | Tokens por segundo |
+|---|---|
+| Una tarjeta, expertos de capas 1-15 en GPU | 7,4 (media ponderada por tokens en las evaluaciones); 6-7 en chats cortos |
+| Una tarjeta con cache de expertos (`--moe-cache-mib 24000`) | 16,87 (mediana); 10,6 sin `--moe-cache-cpu-share 0.7` |
+| Dos tarjetas con cache y reparto de capas 1-30 | 20,98 (mediana) |
+| Dos tarjetas sin cache, capas 1-38 repartidas | 12,1 |
+| Con mmap en lugar de `-lm none` | aprox. 1,5 |
+
+No hay una linea base en precision completa medida localmente: los originales BF16 (2,2 TB) y MXFP4 (583 GiB) no caben en la maquina de pruebas, segun el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 85-88 GB en uso con la configuracion de referencia (expertos de capas 1-15 en la tarjeta); el resto de expertos reside en RAM (~180 GB).
-- RAM del sistema: se recomienda 256 GB de DDR5; el comando requiere `-lm none` para cargar los pesos en RAM en lugar de mapearlos, ya que con mmap la decodificacion cae a ~1,5 tok/s.
-- GPU recomendadas: RTX PRO 6000 Blackwell Max-Q (96 GB) es la plataforma de referencia; cualquier GPU con 96 GB o mas permite mover mas capas de expertos a la tarjeta (~3,8 GiB por capa) y acelerar la decodificacion. Con menos VRAM libre hay que subir el primer numero de capa en el patron `-ot`.
-- Cabe en GPU consumer: no, el modelo completo requiere 96 GB de VRAM mas RAM; no es viable en RTX 4090 (24 GB) ni en GPUs de 48 GB sin degradar drasticamente la velocidad.
-- Opciones de despliegue: llama.cpp upstream (`llama-server`, commit `ee467158` o posterior); cualquier herramienta basada en llama.cpp puede cargarlo. No se documentan vLLM, TGI ni Ollama para esta build.
-- Latencia y throughput: 7,4 tok/s token-weighted en las evals (contexto 8k, razonamiento desactivado); 6-7 tok/s en chats cortos; 16,87 tok/s medianos con `--moe-cache-mib 24000 --moe-cache-cpu-share 0.7` (sin ese share, 10,6 tok/s). El ajuste de velocidad sigue en curso.
+- VRAM: aproximadamente 88 GB en uso con el comando de una tarjeta y capas 1-15 en GPU; aproximadamente 85 GB con la cache de expertos; aproximadamente 82 + 84 GB con dos tarjetas.
+- RAM del sistema: aproximadamente 180 GB con el comando base de una tarjeta; aproximadamente 215 GiB libres con la cache de expertos (los expertos deben estar en RAM fijada, `-lm none` es obligatorio); aproximadamente 130 GiB con la configuracion de dos tarjetas.
+- GPU recomendadas: RTX PRO 6000 Blackwell Max-Q de 96 GB (probada); cualquier GPU con 96 GB o mas de VRAM. Con mas VRAM se pueden mover mas capas de expertos a la GPU (aproximadamente 3,8 GiB por capa) y la decodificacion acelera.
+- GPU de consumo: no cabe en ninguna GPU de consumo actual; el modelo completo ocupa unos 265 GiB y requiere una tarjeta de 96 GB mas RAM masiva. No es viable en una RTX 4090 de 24 GB.
+- Opciones de despliegue: llama.cpp upstream (`ee467158` o posterior) mediante `llama-server`; cualquier herramienta basada en llama.cpp puede cargarlo. El tag `endpoints_compatible` sugiere compatibilidad con endpoints de tipo OpenAI.
+- Notas de rendimiento: `-lm none` es imprescindible (con mmap la decodificacion cae a aproximadamente 1,5 tok/s); `--cache-ram 0` evita que la cache de prompts de llama-server crezca sobre la RAM reservada; `-np 1` porque el modelo no esta pensado para concurrencia en este hardware.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ergo (esta build, IQ2_XXS) | 1,1T | ~55B | No especificado (probado a 8k) | Amazon Ergo Open-Weights | GGUF, 265,5 GiB |
-| Ergo BF16 (Amazon-FMR/Ergo-bf16) | 1,1T | ~55B | No especificado | Amazon Ergo Open-Weights | BF16, 2,2 TB |
-| Ergo MXFP4 (original) | 1,1T | ~55B | No especificado | Amazon Ergo Open-Weights | MXFP4, 583 GiB |
+| Ergo (esta cuantizacion GGUF) | 1,1 T | 55 B | 32k configurado; medido a 8k | amazon-ergo-open-weights-license | GGUF en Hugging Face; BF16 y MXFP4 en el repo de Amazon |
+| Ergo BF16 (original) | 1,1 T | 55 B | no disponible | amazon-ergo-open-weights-license | safetensors, 2,2 TB |
+| Ergo MXFP4 (original) | 1,1 T | 55 B | no disponible | amazon-ergo-open-weights-license | 583 GiB |
 
-No se dispone de datos de benchmarks de modelos alternativos de la misma categoria en la informacion proporcionada, por lo que no se puede establecer una comparacion de rendimiento con otras familias. La comparativa se limita a las tres variantes de Ergo documentadas.
+No se dispone de datos de benchmarks de modelos comparables de la misma categoria en la informacion proporcionada, por lo que no se ofrece una comparacion de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad esperada: a ~1,92 bits por peso de experto, el autor reconoce que se espera cierta degradacion respecto a BF16, aunque no hay linea base medida para cuantificarla.
-- Contexto largo no verificado: las evals se hicieron a 8k de contexto; contextos mayores deberian funcionar pero no se han probado en esta build.
-- Riesgo de alucinacion: los outputs son probabilisticos y pueden ser inexactos o inapropiados, segun advierte la propia model card.
-- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada.
-- Restricciones de licencia: los pesos son de Amazon bajo la Amazon Ergo Open-Weights License, que incluye una politica de uso aceptable; el modelo no esta destinado a menores de 18 anos. Es responsabilidad del usuario revisar los terminos antes de un uso comercial.
-- Requisitos de despliegue estrictos: sin `-lm none` la velocidad cae a ~1,5 tok/s; el expert cache necesita los expertos en RAM fijada (pinned); con menos VRAM hay que ajustar el patron `-ot` y reducir `--moe-cache-mib`.
-- Estado de validacion: la puerta de evaluacion se ha ejecutado sobre la configuracion sin expert cache; para la configuracion con cache aun esta pendiente.
-- Idiomas: no se especifica que idiomas soporta el modelo en la informacion disponible.
+- Perdida de calidad por cuantizacion: los expertos estan a aproximadamente 1,9 bits por peso y el autor reconoce que se espera cierta perdida frente a BF16. No existe una linea base local en precision completa, asi que la magnitud de esa perdida en tareas distintas de las evaluadas no esta cuantificada.
+- Contexto largo no verificado: las mediciones se hicieron a 8k; el autor afirma que Ergo soporta contextos mayores pero no lo ha probado en este build.
+- Tool calling no probado: aunque el template define el formato y llama.cpp lo parsea, el autor declara que las llamadas a herramientas no se han validado en esta cuantizacion.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones de veracidad ni de calibracion para este build.
+- Sesgos: no disponible; la model card no documenta sesgos conocidos.
+- Idiomas: no disponible; no se especifica la cobertura linguistica.
+- Licencia: `amazon-ergo-open-weights-license`, una licencia de pesos abiertos con condiciones propias. Antes de un uso comercial hay que revisar el archivo LICENSE.md del repositorio; no es una licencia permisiva estandar tipo Apache o MIT.
+- Requisitos de infraestructura severos: sin una GPU de 96 GB y 180-215 GiB de RAM, el modelo no es desplegable. La configuracion con mmap degrada a aproximadamente 1,5 tok/s.
+- Concurrencia limitada: los comandos de referencia usan `-np 1`; el rendimiento con multiples peticiones simultaneas no esta documentado.
+- Este repositorio es una cuantizacion no oficial de un tercero, no una publicacion de Amazon; la responsabilidad sobre la fidelidad del build recae en el autor de la cuantizacion.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/HumanjavaEnterprises/Ergo-upstream-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/Amazon-FMR/Ergo
+- Repositorio GGUF en Hugging Face: https://huggingface.co/HumanjavaEnterprises/Ergo-upstream-GGUF
 - Modelo base BF16: https://huggingface.co/Amazon-FMR/Ergo-bf16
-- Repositorio de la receta y herramientas: https://github.com/HumanjavaEnterprises/ergo-upstream
+- Modelo Ergo de Amazon: https://huggingface.co/Amazon-FMR/Ergo
+- Repositorio de la receta de cuantizacion: https://github.com/HumanjavaEnterprises/ergo-upstream
 - Instrucciones de build: https://github.com/HumanjavaEnterprises/ergo-upstream/blob/main/build/README.md
-- Metodologia y datos de evals: https://github.com/HumanjavaEnterprises/ergo-upstream/blob/main/EVALS.md
-- Licencia (LICENSE.md en el repo de HF): https://huggingface.co/HumanjavaEnterprises/Ergo-upstream-GGUF/blob/main/LICENSE.md
+- Resultados de evaluacion: https://github.com/HumanjavaEnterprises/ergo-upstream/blob/main/EVALS.md

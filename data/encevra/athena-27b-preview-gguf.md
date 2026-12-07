@@ -2,102 +2,98 @@
 
 ## Resumen
 
-Athena-27B-Preview-GGUF es la distribucion cuantizada en formato GGUF del modelo Athena-27B-Preview v0.3, un ajuste fino (LoRA fusionado) sobre Qwen/Qwen3.8-27B desarrollado por Encevra. El modelo esta especializado en una tarea muy concreta: responder preguntas utilizando exclusivamente un documento o pasaje proporcionado por el usuario, citando literalmente la linea exacta en la que se basa la respuesta y emitiendo la etiqueta `ABSTAIN` cuando el pasaje no contiene la informacion solicitada. Esta orientado a razonamiento sobre documentos, QA fundamentado (grounded QA) y NLI de contratos.
+Athena-27B-Preview-GGUF es la distribucion en formato GGUF del modelo Athena-27B-Preview v0.3, desarrollado por Encevra. Se trata de un ajuste fino (LoRA fusionado) sobre Qwen/Qwen3.8-27B de 26.900 millones de parametros, especializado en razonamiento sobre documentos con respuestas fundamentadas (grounded QA) y abstencion explicita. El modelo responde unicamente a partir del texto proporcionado, cita la linea exacta en la que se apoya y devuelve `ABSTAIN` cuando el documento no contiene la respuesta.
 
-La relevancia del modelo reside en su enfoque en la abstención fiable y la trazabilidad de las respuestas, dos problemas criticos en despliegues de recuperacion aumentada (RAG) y analisis documental en entornos legales o financieros. El repositorio incluye solo dos cuantizaciones (Q4_K_M y Q6_K) generadas con llama.cpp, junto con Modelfiles para Ollama, configuracion para LM Studio y sumas de verificacion SHA256.
+Su relevancia practica radica en el formato de salida fijo y verificable: cada respuesta incluye una cita literal del pasaje, lo que permite a una persona comprobar la respuesta contra la fuente en segundos. Esto lo orienta a herramientas de revision documental, analisis de contratos y evaluacion de sistemas de respuesta fundamentada, no a chat generalista.
 
-El modelo base es un transformer denso de aproximadamente 26.900 millones de parametros (26.895.998.464 segun los pesos en safetensors), con licencia Apache 2.0. El repositorio ocupa 38,8 GB e incluye unicamente archivos de texto, sin proyector multimodal ni cabeza de prediccion multi-token.
+El repositorio contiene builds cuantizados Q4_K_M (15,59 GiB) y Q6_K (20,57 GiB) generados con llama.cpp, junto con Modelfiles de Ollama, configuracion de LM Studio y sumas de verificacion SHA256. La licencia es Apache 2.0 y el modelo base es Qwen3.8-27B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen/Qwen3.8-27B) |
+| Arquitectura | Transformer (derivada de Qwen3.8-27B, ajuste LoRA fusionado); cabeza de prediccion multi-token (MTP) no exportada |
 | Parametros totales | 26.895.998.464 (~26,9 mil millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 16.384 tokens (valor usado en los Modelfiles; no se especifica el maximo del modelo base) |
-| Tipos de cuantizacion | Q4_K_M (15,59 GiB) y Q6_K (20,57 GiB) |
-| Idiomas soportados | No disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 16.384 tokens (ventana evaluada por el autor) |
+| Tipos de cuantizacion | Q4_K_M y Q6_K (GGUF) |
+| Idiomas soportados | Ingles (evaluado en texto en ingles); no disponible lista oficial de idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (generado con convert_hf_to_gguf.py --outtype bf16 --no-mtp) |
+| Formato de pesos | GGUF (tambien LoRA adapter y pesos fusionados en repos separados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino mediante LoRA sobre Qwen/Qwen3.8-27B, un transformer denso de unos 26,9 mil millones de parametros. El adaptador v0.3 se fusiono con los pesos base y posteriormente se convirtio a GGUF con llama.cpp, omitiendo la cabeza de prediccion multi-token (`--no-mtp`) y sin exportar ningun proyector multimodal. El resultado es un modelo exclusivamente de texto.
+El modelo parte de Qwen/Qwen3.8-27B y aplica un ajuste fino mediante LoRA que posteriormente se fusiona con los pesos base. Los builds GGUF se generaron con `convert_hf_to_gguf.py --outtype bf16 --no-mtp`, dejando fuera la cabeza de prediccion multi-token y sin exportar proyector multimodal alguno, por lo que la variante es exclusivamente de texto.
 
-El entrenamiento esta orientado a tres tareas: QA fundamentado en documentos, abstención explicita y NLI de contratos. Segun la model card, el adaptador v0.3 se entreno sobre el split oficial de entrenamiento de ContractNLI, por lo que los resultados en ese benchmark no son zero-shot. El modelo fue entrenado con el modo de razonamiento (thinking) desactivado; con la plantilla estandar de Qwen3.8 es necesario desactivar thinking o inyectar un bloque think vacio, ya que el modelo no fue entrenado para usar ese bloque. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El entrenamiento se centro en documentos, mayoritariamente contratos, con el objetivo de que el modelo responda solo desde el pasaje, cite la linea de soporte y se abstenga cuando la informacion no aparece. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El modelo opera con el modo de razonamiento desactivado y produce respuestas cortas en formato fijo `ANSWER:` + `QUOTE:` o `ANSWER: ABSTAIN`.
 
 ## Capacidades
 
-- Generacion de respuestas extractivas fundamentadas en un pasaje proporcionado por el usuario, con formato fijo `ANSWER:` seguido de `QUOTE:` con palabras literales del pasaje.
-- Abstención explicita: emite `ANSWER: ABSTAIN` cuando el documento no soporta una respuesta, lo que reduce alucinaciones en tareas documentales.
-- Razonamiento sobre documentos largos y preguntas que requieren cruzar informacion entre clausulas (cross-clause reasoning).
-- NLI de contratos: determinacion de si un contrato implica, contradice o es neutral respecto a una hipotesis.
-- Generacion de texto y conversacion multi-turno dentro de la ventana de contexto configurada.
-- Modo thinking desactivado por diseno (no soporta modo de razonamiento extendido de forma nativa).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Capacidades de vision o audio: no incluidas (los archivos son solo texto, sin proyector multimodal).
+- Generacion de texto con respuesta fundamentada en el documento del prompt.
+- Cita literal de la linea de soporte (`QUOTE:`) copiada del pasaje.
+- Abstencion explicita (`ANSWER: ABSTAIN`) cuando el documento no contiene la respuesta.
+- Razonamiento sobre documentos largos con ventana de 16.384 tokens.
+- Preguntas de opcion multiple sobre documentos extensos (evaluado en LongBench v2).
+- Manejo de contradicciones, preguntas multi-hop y razonamiento entre clausulas (evaluado en LDR-v1).
+- Inferencia local mediante llama.cpp, Ollama y LM Studio.
+- No soporta vision, audio ni tool calling segun la informacion disponible; no es un modelo de chat generalista.
 
 ## Casos de uso
 
-- Revision de contratos y clausulas: el modelo recibe el texto de un contrato y una pregunta concreta (por ejemplo, sobre plazos de preaviso o penalizaciones) y devuelve la respuesta con la cita literal de la clausula, lo que permite auditoria manual de cada respuesta.
-- QA sobre documentacion interna en pipelines RAG: integrado tras un recuperador, el modelo responde solo con el fragmento recuperado y se abstiene si el fragmento no contiene la respuesta, evitando respuestas inventadas cuando la recuperacion falla.
-- Analisis de documentacion regulatoria y financiera: con 16.384 tokens de contexto puede procesar informes extensos y extraer respuestas trazables a lineas concretas del documento, util en cumplimiento normativo.
-- Verificacion de afirmaciones (fact-checking documental): dada una afirmacion y un corpus de referencia, el modelo determina si el corpus la soporta y cita la evidencia, o se abstiene si no hay soporte.
-- Asistencia legal de primera linea: clasificacion de implicaciones entre hipotesis y clausulas contractuales (NLI de contratos) para triaje previo a la revision de un abogado.
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M (15,59 GiB) y Q6_K (20,57 GiB) y a los Modelfiles incluidos, puede ejecutarse con Ollama o LM Studio en hardware de gama alta sin conexion a servicios externos, lo que facilita el tratamiento de documentos confidenciales.
-- Extraccion de respuestas en formularios o sistemas de gestion documental: el formato fijo `ANSWER:`/`QUOTE:` permite parsear la salida de forma determinista con temperatura 0 y stop strings definidos.
+- Revision de contratos: dado un contrato y una pregunta concreta (plazo de preaviso, condiciones de rescision), el modelo devuelve la respuesta junto con la clausula exacta, lo que permite al revisor validarla de inmediato.
+- Verificacion de politicas internas: comprobar si una politica cubre un supuesto determinado y obtener la linea que lo respalda, con abstencion cuando no se menciona.
+- Auditoria de respuestas automatizadas: usar el formato `ANSWER:`/`QUOTE:` para construir pipelines que validen automaticamente que la cita existe en el texto fuente.
+- Investigacion sobre abstencion: evaluar el comportamiento de un modelo entrenado para rechazar responder cuando la evidencia no esta en el documento.
+- Extraccion de datos de informes: localizar cifras o condiciones en informes largos y devolver la frase de soporte para trazabilidad.
+- Despliegue local en estaciones de trabajo: con los builds Q4_K_M o Q6_K y Ollama o LM Studio, ejecutar el modelo sin conexion para procesar documentos sensibles.
+- Evaluacion de sistemas RAG: comparar respuestas fundamentadas frente a generacion libre en tareas de QA documental.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden al adaptador v0.3 (pesos fusionados sin cuantizar), no a los archivos GGUF, que no fueron reevaluados tras la cuantizacion.
+Los resultados corresponden al adaptador v0.3, no a los ficheros cuantizados de este repositorio; el autor advierte que la cuantizacion puede alterar las respuestas. Las comparaciones se realizaron con los mismos prompts, decodificacion y puntuacion frente al modelo base Qwen3.8-27B.
 
-| Prueba | v0.3 | v0.2 |
-|---|---:|---:|
-| CUAD held-out (n=200) | 169/200 | 127/200 |
-| Documento largo held-out (n=40) | 33/40 | 18/40 |
-| Cross-clause held-out (n=40) | 39/40 | 30/40 |
-| ContractNLI test oficial (accuracy estilo paper) | 0,885 | no disponible |
+| Benchmark | Metrica | n | Qwen3.8-27B (base) | Athena-27B-Preview v0.3 |
+|---|---|---:|---|---|
+| LongBench v2 (preguntas cortas y medias, harness interno) | Opcion multiple sobre documentos de hasta 120k tokens | 395 | 23,0% (91/395) [19,2; 27,4] | 53,9% (213/395) [49,0; 58,8] |
+| LDR-v1 (interno) | Contradicciones, abstencion, multi-hop y entre clausulas | 365 | 97,5% (356/365) [95,4; 98,7] | 98,4% (359/365) [96,5; 99,2] |
 
-Advertencias de la model card: el adaptador v0.3 se entreno sobre el split oficial de entrenamiento de ContractNLI, por lo que la cifra de 0,885 no es zero-shot y esta a la par del mejor resultado publicado con fine-tuning. Las cifras de FACTS Grounding proceden de una muestra no oficial y no son una puntuacion de leaderboard. No se han publicado resultados de benchmarks de MMLU, HumanEval o GSM8K en la informacion disponible.
+En LongBench v2 el autor senala que la brecha se explica en gran medida por el formato de respuesta: 231 de 395 respuestas del modelo base no se completaron dentro del limite de 128 tokens y se contaron como incorrectas; sobre las 164 que si completo, el base obtuvo 55,5%, similar al resultado global de Athena. En LDR-v1 la diferencia no es distinguible de cero segun el intervalo de confianza pareado indicado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 15,6 GiB para Q4_K_M y 20,6 GiB para Q6_K, mas el espacio de la cache KV para el contexto configurado (16.384 tokens en los Modelfiles).
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para Q4_K_M con contexto completo; para Q6_K se recomienda disponer de al menos 24 GB y vigilar el consumo de la cache KV, o usar GPU de 40 GB o superior.
-- Cabe en GPU de consumo: Q4_K_M cabe en RTX 4090 (24 GB) y en RTX 3090 (24 GB); Q6_K es ajustado en 24 GB y puede requerir reducir el contexto o usar offload parcial a CPU.
-- Opciones de despliegue: llama.cpp (llama-cli con `--jinja` y `--chat-template-kwargs '{"enable_thinking": false}'`), Ollama (Modelfiles incluidos para Q4_K_M y Q6_K), LM Studio (model.yaml incluido). vLLM y TGI no estan documentados para estos archivos GGUF en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 16 GB para Q4_K_M (15,59 GiB) y unos 21 GB para Q6_K (20,57 GiB), mas overhead de contexto.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q6_K; A100 o H100 para despliegues con mayor concurrencia o contexto completo de 16.384 tokens.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas para Q4_K_M; Q6_K requiere margen adicional.
+- Opciones de despliegue: llama.cpp, Ollama (Modelfiles incluidos), LM Studio (model.yaml incluido); el repositorio indica compatibilidad con endpoints.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Athena-27B-Preview-GGUF | ~26,9 mil millones | 16.384 tokens (configurado) | QA fundamentado con abstención y citas | Apache 2.0 | GGUF, adaptador LoRA y pesos fusionados en Hugging Face |
-| Qwen/Qwen3.8-27B (base) | ~26,9 mil millones | No disponible | Modelo generalista | No disponible en la informacion | Hugging Face |
-| Alternativas especializadas en grounded QA | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Athena-27B-Preview-GGUF | ~26,9 mil millones | 16.384 tokens (evaluado) | QA documental con cita y abstencion | Apache 2.0 | GGUF, LoRA y pesos fusionados en Hugging Face |
+| Qwen3.8-27B (base) | ~26,9 mil millones | no disponible | Modelo generalista | no disponible | Hugging Face |
+| Alternativas especializadas en grounded QA | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparables de modelos alternativos de la misma categoria en la informacion proporcionada.
+El autor no aporta comparaciones con modelos de terceros bajo el mismo protocolo, por lo que no se dispone de datos de rendimiento frente a otras alternativas especializadas.
 
 ## Limitaciones y advertencias
 
-- Es una research preview: la model card la describe como vista previa de investigacion para QA fundamentado en documentos, no como producto listo para produccion.
-- Los benchmarks publicados describen el adaptador v0.3, no los archivos GGUF; la cuantizacion puede alterar las respuestas y no se realizo reevaluacion posterior.
-- El resultado de ContractNLI (0,885) no es zero-shot porque el modelo se entreno con el split oficial de ese benchmark; no debe interpretarse como capacidad de generalizacion a contratos no vistos.
-- Las cifras de FACTS Grounding provienen de una muestra no oficial y no constituyen una puntuacion de leaderboard.
-- El modelo fue entrenado con thinking desactivado; si se usa la plantilla estandar de Qwen3.8 sin desactivar thinking, gastara tokens en un bloque think para el que no fue entrenado y puede degradar la calidad de la respuesta.
-- Idiomas soportados no documentados; el rendimiento fuera del ingles es incierto.
-- Capacidades de tool calling, agentes multi-paso y vision no documentadas o no incluidas.
-- Riesgo de alucinacion reducido por el mecanismo de abstención, pero no eliminado; conviene validar las citas `QUOTE:` de forma automatica en produccion.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.8-27B conviene verificar las condiciones del modelo base.
+- No es un modelo de chat generalista: responde sobre el pasaje del prompt y no aporta conocimiento externo al documento.
+- Puede alucinar si se le pide informacion fuera del texto; el propio diseno mitiga esto con la abstencion, pero no lo elimina.
+- Los benchmarks se midieron sobre el adaptador v0.3 y no se repitieron sobre los ficheros cuantizados; la cuantizacion puede cambiar las respuestas.
+- Evaluado en ingles y con ventana de 16.384 tokens; no hay datos sobre otros idiomas ni sobre contextos mas largos.
+- No se han probado capacidades de imagen; no se exporto proyector multimodal.
+- No es asesoramiento legal y no debe emplearse para tomar decisiones medicas, legales o financieras sobre personas sin revision humana.
+- No se dispone de informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Encevra/Athena-27B-Preview-GGUF
-- Adaptador LoRA: https://huggingface.co/Encevra/Athena-27B-Preview
-- Pesos fusionados: https://huggingface.co/Encevra/Athena-27B-Preview-Merged
+- Repositorio del adaptador LoRA: https://huggingface.co/Encevra/Athena-27B-Preview
+- Repositorio de pesos fusionados: https://huggingface.co/Encevra/Athena-27B-Preview-Merged
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Sitio web de Encevra: https://encevra.com
-- Perfil en X: https://x.com/Encevra
+- Web del autor: https://encevra.com
+- Cuenta del autor en X: https://x.com/Encevra
+- Referencia citada en los tags (arXiv:2110.01799): https://arxiv.org/abs/2110.01799

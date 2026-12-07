@@ -2,83 +2,102 @@
 
 ## Resumen
 
-El modelo `summerMC/Qwen3.5-2B-SpeedX` es una variante no oficial del Qwen3.5-2B de Alibaba Cloud, publicada por el usuario summerMC en Hugging Face. Se trata de un modelo de generación de texto de aproximadamente 1,92 mil millones de parámetros que emplea la arquitectura de Gated Delta Networks (GDN), tal como indica el tag `qwen3_5_gdn24`. El modelo está orientado a conversación y generación de texto, y se distribuye en formato safetensors con soporte para la librería transformers.
+Qwen3.5-2B-SpeedX es un checkpoint experimental derivado de Qwen/Qwen3.5-2B, publicado por el usuario summerMC (la model card referencia el espacio JLLM), que convierte el backbone de texto del modelo original en una pila completamente recurrente. El Qwen3.5-2B original intercala capas nativas de Gated DeltaNet (GDN) con capas de atencion completa; SpeedX sustituye las seis capas de atencion completa (indices 3, 7, 11, 15, 19 y 23) por capas GDN nativas, de modo que las 24 capas realizan mezcla de tokens de forma recurrente y la decodificacion no necesita cache KV por token.
 
-La relevancia de este modelo reside en que, si bien el Qwen3.5-2B original es un modelo multimodal con una ventana de contexto de 262.144 tokens, esta variante SpeedX parece centrarse exclusivamente en texto y en una ejecución más rápida (de ahí el nombre "SpeedX"). Sin embargo, la model card es una plantilla vacía sin datos técnicos específicos, por lo que la mayor parte de las especificaciones deben considerarse no disponibles o inferidas de la familia Qwen3.5. El repositorio no registra descargas ni valoraciones, lo que sugiere que es una publicación reciente y sin validación comunitaria.
+El objetivo es doble: reducir el coste de memoria de decodificacion a estado de tamano constante, independiente de la longitud de contexto (O(1) frente a O(T) del KV cache), y acelerar la inferencia autoregresiva mediante un runtime propio con kernels GDN nativos, fusion Triton, CUDA Graph persistente y una ruta FP8 opcional. El modelo tiene 1.920.112.384 parametros reales segun safetensors, es solo texto (no incluye la torre de vision del modelo base) y se distribuye con licencia Apache-2.0.
 
-## Especificaciones técnicas
+Es relevante ahora porque ejemplifica una linea de trabajo activa: convertir transformers hibridos ya entrenados en modelos de estado recurrente puro mediante destilacion capa a capa, sin reentrenar desde cero. No obstante, el propio autor advierte que se trata de un "smoke distillation" con un calendario de entrenamiento corto, por lo que no debe asumirse paridad de capacidades con el Qwen3.5-2B original.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Gated Delta Networks (GDN) con tag `qwen3_5_gdn24` |
-| Parámetros totales | 1.920.112.384 (≈1,92 B) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base Qwen3.5-2B soporta 262.144 tokens) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer hibrido convertido a recurrente puro: 24 capas Gated DeltaNet (GDN), sin capas de atencion completa |
+| Parametros totales | 1.920.112.384 (aprox. 1,92B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (se miden rendimientos hasta 16.384 tokens) |
+| Tipos de cuantizacion | El autor menciona una ruta de inferencia FP8 experimental; no se documentan GGUF, AWQ, GPTQ ni otras cuantizaciones |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (segun metadatos del modelo base Qwen3.5-2B) |
+| Formato de pesos | Safetensors, con codigo remoto personalizado (custom_code, requiere trust_remote_code=True) |
 
 ## Arquitectura y entrenamiento
 
-La información pública de esta variante es muy limitada. Según los tags, el modelo usa una arquitectura de Gated Delta Networks (GDN), que es la base del Qwen3.5-2B de Alibaba Cloud. La arquitectura original combina Gated Delta Networks y Gated Attention en un patrón híbrido de 6 bloques (3×DeltaNet → FFN → 1×Attention → FFN), lo que permite una mezcla de eficiencia lineal y capacidad de atención tradicional. Sin embargo, no se dispone de detalles sobre si la variante SpeedX modifica este patrón, el número de capas o la configuración exacta de los bloques.
+El stack de texto original de Qwen3.5-2B sigue un patron de tres capas GDN seguidas de una capa de atencion completa, repetido a lo largo de 24 capas: 18 capas GDN nativas y 6 de atencion completa. SpeedX reemplaza esas seis capas de atencion por el modulo nativo Qwen3_5GatedDeltaNet, resultando en una secuencia GDN -> GDN -> GDN -> GDN en las 24 capas. El estado recurrente sigue la forma S_t = F(S_{t-1}, x_t), de manera que la memoria de decodificacion es aproximadamente O(1) respecto a la longitud de contexto, en contraste con el crecimiento O(T) del KV cache tradicional.
 
-No se ha publicado información sobre los datos de entrenamiento, el número de tokens procesados, ni el uso de técnicas de alineación como RLHF o DPO. El tag `custom_code` indica que el modelo requiere código personalizado para su carga en transformers, lo que puede implicar una implementación específica de la arquitectura GDN. El tag `arxiv:1910.09700` hace referencia al paper de Lacoste et al. sobre estimación del impacto ambiental, pero no aporta información sobre el entrenamiento del modelo.
+Las capas sustituidas se inicializan a partir de las capas GDN nativas vecinas y se entrenan por destilacion tomando como profesor la salida de la capa de atencion completa original. La funcion de perdida por capa combina un MSE normalizado y una distancia coseno: L = ||y_S - y_T||^2 / (E[y_T^2] + epsilon) + lambda * (1 - cos(y_S, y_T)). Se trata de una destilacion de corta duracion (descrita como smoke distillation), sin RLHF ni DPO documentados, y el autor recomienda destilacion mas larga o preentrenamiento continuado para usos serios. El runtime optimizado incluye kernels GDN nativos, fusion Triton, decodificacion greedy con CUDA Graph persistente y control selectivo de precision con ejecucion FP8.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está etiquetado como `text-generation` y `conversational`, lo que indica que es capaz de mantener diálogos multi-turno.
-- Razonamiento e instrucciones: al estar basado en la serie Qwen3.5, se espera que herede capacidades de razonamiento y seguimiento de instrucciones, aunque no hay benchmarks que lo confirmen.
-- Soporte de tool calling: no se ha confirmado explícitamente para esta variante.
-- Soporte de agentes y multi-step reasoning: no se ha confirmado.
-- Capacidades multilingües: no se han especificado idiomas soportados.
-- Capacidades especiales: no se ha confirmado modo thinking, visión o audio; el tag no incluye visión.
+- Generacion de texto autoregresiva en modo conversacional, con plantilla de chat aplicable mediante apply_chat_template.
+- Razonamiento y conocimiento factual heredados del modelo base, aunque potencialmente degradados por la destilacion corta.
+- Decodificacion sin cache KV por token: el estado recurrente tiene tamano fijo, lo que abarata el despliegue con contextos largos.
+- Inferencia acelerada mediante runtime propio: CUDA Graph exacto en BF16 y ruta FP8 experimental.
+- Compatibilidad con Hugging Face Transformers mediante codigo remoto (trust_remote_code=True).
+- No incluye capacidades de vision ni multimodalidad, pese a que el modelo base las tiene.
+- No se documenta soporte de tool calling, function calling ni flujos de agente multi-paso.
+- No se documenta cobertura multilingue especifica ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- **Generación de texto en producción**: el modelo puede emplearse para tareas de generación de texto generalista en aplicaciones donde se requiera un modelo pequeño y rápido. Su tamaño de ~1,92 B permite desplegarlo en hardware moderado, aunque la falta de licencia clara limita su uso comercial.
-- **Chatbots y asistentes conversacionales**: gracias a su etiqueta `conversational`, puede integrarse en sistemas de chat, aunque se recomienda validar su comportamiento en diálogos reales antes de usarlo en producción.
-- **Prototipado rápido de aplicaciones de IA**: al ser un modelo pequeño, es adecuado para pruebas y prototipos en entornos de desarrollo donde se necesita iterar rápidamente sin grandes costes de cómputo.
-- **Investigación académica**: investigadores que estudien arquitecturas GDN pueden usar este modelo como punto de partida para experimentos de eficiencia o para comparar con otras implementaciones.
-- **Aplicaciones de inferencia en el edge**: si la variante SpeedX cumple con la promesa de velocidad, podría ser útil para dispositivos con recursos limitados, aunque no hay datos de rendimiento que lo confirmen.
-- **Ajuste fino en dominios específicos**: el modelo puede servir como base para fine-tuning en tareas concretas, siempre que la licencia lo permita (actualmente no disponible).
+- Investigacion en modelos recurrentes: banco de pruebas para estudiar mezcla de tokens con estado fijo y comparar el comportamiento frente a capas de atencion completa en la misma familia de modelos.
+- Decodificacion de contexto largo con memoria acotada: escenarios donde el coste de KV cache es el cuello de botella (servidores con VRAM limitada, sesiones largas) y se acepta una posible perdida de calidad a cambio de memoria O(1).
+- Evaluacion de destilacion capa a capa: reproduccion del pipeline de sustitucion de capas de atencion por GDN usando las capas vecinas como inicializacion y la salida del profesor como objetivo.
+- Estudio de cuantizacion en modelos recurrentes: la ruta FP8 experimental del autor sirve como base para medir el impacto de la precision reducida en el estado recurrente.
+- Prototipado de runtimes de inferencia: validacion de CUDA Graph persistente, fusion Triton y kernels GDN en un modelo de 1,92B que cabe en una sola GPU.
+- Docencia y divulgacion tecnica: ejemplo compacto y ejecutable de las diferencias entre KV cache y memoria recurrente, con cifras de throughput medidas en NVIDIA L4.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas y los resultados de búsqueda web se refieren al modelo base Qwen3.5-2B, no a esta variante SpeedX. Por tanto, no se puede evaluar el rendimiento relativo del modelo.
+El autor publica mediciones de velocidad en una unica NVIDIA L4 de 22,03 GiB, batch size 1 y decodificacion greedy. No se publican resultados de calidad (MMLU, HumanEval, GSM8K u otros).
+
+| Contexto | Qwen3.5-2B oficial | SpeedX exacto (BF16 + CUDA Graph) | Aceleracion | SpeedX FP8 | Aceleracion |
+|---:|---:|---:|---:|---:|---:|
+| 256 | 25,90 tok/s | 60,75 tok/s | 2,35x | 79,27 tok/s | 3,06x |
+| 1.024 | 26,63 tok/s | 60,58 tok/s | 2,28x | 78,85 tok/s | 2,96x |
+| 4.096 | 26,06 tok/s | 60,67 tok/s | 2,33x | 78,47 tok/s | 3,01x |
+| 16.384 | 26,46 tok/s | 60,68 tok/s | 2,29x | 78,38 tok/s | 2,96x |
+
+Prefill medido a 16K de contexto en la ruta recurrente exacta optimizada: 10,85k tok/s para el Qwen3.5-2B oficial frente a 13,79k tok/s para SpeedX (ratio aproximado de 1,27x). El autor advierte que estas cifras dependen de su runtime optimizado y no se reproducen necesariamente con model.generate() estandar de Hugging Face.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: con 1,92 B de parámetros, en fp16 el modelo necesita aproximadamente 3,8 GB de VRAM solo para los pesos. En cuantización de 8 bits (si disponible) se reduciría a ~2 GB, y en 4 bits a ~1 GB. Sin embargo, no se han confirmado formatos de cuantización.
-- **GPU recomendadas**: una GPU con al menos 6 GB de VRAM (como una RTX 2060 o RTX 3060) podría ejecutar el modelo en fp16. Para cuantizaciones menores, tarjetas con 4 GB podrían bastar.
-- **Compatibilidad con consumer GPU**: sí, el tamaño del modelo lo hace viable en GPUs de consumo, aunque la falta de información sobre la implementación de GDN y el uso de `custom_code` puede requerir compilación adicional.
-- **Opciones de despliegue**: dado que usa la librería transformers, se puede desplegar con vLLM, TGI o llama.cpp, pero no se ha confirmado la compatibilidad con estas herramientas. El uso de `custom_code` puede limitar el despliegue en entornos que no permitan código personalizado.
-- **Latencia y throughput**: no disponible.
+- VRAM en BF16: aproximadamente 3,9 GB solo para pesos (1,92B parametros a 2 bytes), mas estado recurrente y activaciones; el repo ocupa 14,9 GB, lo que sugiere que incluye mas de una variante de pesos.
+- VRAM en FP8: alrededor de 2 GB para pesos, segun la ruta experimental del autor.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060 8 GB, RTX 4060 Ti, RTX 4070, RTX 4090); con 6 GB el margen es ajustado en BF16.
+- GPU de datacenter validadas: NVIDIA L4 (22,03 GiB) es la unica con mediciones publicadas; A100 y H100 son compatibles por arquitectura pero no hay cifras publicadas.
+- Despliegue: Hugging Face Transformers con codigo remoto y una version concreta de transformers instalada desde el commit indicado (e453228), mas kernels>=0.16.0,<0.17, accelerate>=1.1.0 y safetensors>=0.8.0. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput de referencia en L4: 60,7 tok/s (BF16 exacto) y 78,4-79,3 tok/s (FP8) con batch 1; prefill de 13,79k tok/s a 16K de contexto.
+- Latencia: no se publican medidas de time-to-first-token absolutas, solo tasas de prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-2B (original) | 2 B | 262.144 tokens | GDN + Gated Attention híbrida | Apache 2.0 | Hugging Face |
-| Qwen3.5-2B-SpeedX (este modelo) | 1,92 B | no disponible | GDN (tag) | no disponible | Hugging Face |
-| Qwen3.5-1.7B (si existe) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Arquitectura | Velocidad (L4, batch 1) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.5-2B-SpeedX | 1,92B | No disponible (evaluado hasta 16K) | 24/24 capas GDN recurrentes | 60,7 tok/s BF16; 78,4 tok/s FP8 | Apache-2.0 | Hugging Face, codigo remoto |
+| Qwen/Qwen3.5-2B (base) | No disponible en la informacion | No disponible | Hibrida GDN + atencion completa | 25,9-26,6 tok/s | Apache-2.0 | Hugging Face |
+| Otras alternativas de ~2B | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa es limitada porque no se dispone de información suficiente sobre el modelo SpeedX. El modelo base Qwen3.5-2B es la referencia más cercana, pero esta variante no incluye la visión multimodal ni la licencia Apache 2.0 confirmada. No hay datos sobre otros modelos comparables en el mismo rango de parámetros.
+La comparacion significativa disponible es exclusivamente con el modelo base, ya que la informacion proporcionada no incluye datos de otros modelos de tamano o tarea comparable. Frente al base, SpeedX ofrece entre 2,28x y 2,35x de aceleracion en BF16 exacto y hasta 3,06x en FP8, a costa de una calidad no cuantificada en los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- **Información incompleta**: la model card es una plantilla vacía; no hay datos sobre entrenamiento, evaluación, sesgos ni limitaciones específicas.
-- **Licencia desconocida**: la licencia no está especificada, lo que impide su uso comercial sin riesgo legal.
-- **Código personalizado**: el tag `custom_code` indica que se requiere código adicional para cargar el modelo, lo que puede introducir riesgos de seguridad o problemas de compatibilidad.
-- **Sesgos y alucinaciones**: al ser un modelo derivado de Qwen3.5, puede heredar sesgos del corpus de entrenamiento original, pero no hay información específica sobre esta variante.
-- **Sin validación comunitaria**: con 0 descargas y 0 likes, el modelo no ha sido evaluado por la comunidad, por lo que su calidad y estabilidad son inciertas.
-- **Riesgo de producción**: no se recomienda su uso en producción sin una validación exhaustiva y una licencia clara.
+- Destilacion corta (smoke distillation): el autor advierte explicitamente que no debe asumirse que se mantienen las capacidades de razonamiento, conocimiento factual, multilingueismo ni benchmarks del Qwen3.5-2B original.
+- Solo texto: la torre de vision del modelo base no esta incluida; cualquier caso de uso multimodal queda fuera de alcance.
+- Codigo remoto: requiere trust_remote_code=True; es necesario auditar el codigo del repositorio antes de ejecutarlo en produccion.
+- Dependencia de un runtime propietario del autor: las cifras de 60 tok/s y 79 tok/s dependen de kernels GDN, fusion Triton, CUDA Graph persistente y control de precision; la carga estandar de Transformers solo garantiza compatibilidad, no rendimiento.
+- Version de transformers fijada a un commit concreto de Git, lo que complica la integracion en entornos con versiones gestionadas.
+- Sin datos de benchmarks de calidad publicados: no es posible estimar la degradacion frente al base sin evaluacion propia.
+- Sin informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos; aplican los del modelo base, potencialmente amplificados por la destilacion.
+- Licencia Apache-2.0 heredada del modelo base, que permite uso comercial, pero el caracter experimental y la ausencia de garantias de calidad desaconsejan su uso en produccion sin evaluacion previa.
+- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, lo que limita las opciones de despliegue escalado.
+- No hay informe tecnico publicado ni resultados de validacion independientes.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/summerMC/Qwen3.5-2B-SpeedX
-- Modelo base Qwen3.5-2B (referencia): https://huggingface.co/Qwen/Qwen3.5-2B
-- Ficha de Qwen3.5-2B en Qualcomm AI Hub: https://aihub.qualcomm.com/models/qwen3_5_2b
-- Recetas vLLM para Qwen3.5-2B: https://recipes.vllm.ai/Qwen/Qwen3.5-2B
-- Especificaciones y VRAM de Qwen3.5-2B: https://apxml.com/models/qwen35-2b
-- Qwen3.5-2B en LM Studio: https://lmstudio.ai/models/qwen/qwen3.5-2b
+- Modelo en Hugging Face: https://huggingface.co/summerMC/Qwen3.5-2B-SpeedX
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Demo (Hugging Face Space): https://huggingface.co/spaces/JLLM/Qwen-speed
+- Commit de transformers requerido: https://github.com/huggingface/transformers/commit/e453228ef83ce0d756f7621ef8607220ebf5da6a
+- Repositorio de transformers: https://github.com/huggingface/transformers
+- Paquete kernels: https://pypi.org/project/kernels/

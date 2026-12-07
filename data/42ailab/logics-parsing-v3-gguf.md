@@ -2,121 +2,109 @@
 
 ## Resumen
 
-Logics-Parsing-V3 es un modelo de visión-lenguaje especializado en el análisis y la extracción estructurada de documentos (OCR con comprensión de maquetación). El modelo original lo desarrolla el equipo Logics de Alibaba, que lo publicó bajo licencia Apache-2.0, y esta ficha corresponde a la build cuantizada en GGUF publicada por el tercero 42ailab para poder ejecutarlo en local con llama.cpp. El repositorio no contiene un modelo nuevo: es una conversión de los pesos originales (base_model: Logics-MLLM/Logics-Parsing-V3) más una verificación de que la cuantización no degrada la calidad.
+Logics-Parsing-V3 es un modelo de visión-lenguaje de 0,8 mil millones de parámetros especializado en el análisis y la extracción estructurada de documentos. Fue desarrollado por el equipo Logics de Alibaba sobre una arquitectura de la familia Qwen3.5 y se publica bajo licencia Apache-2.0. Su función es convertir imágenes de páginas (escaneos, artículos, fotografías de documentos) en texto estructurado, preservando la jerarquía de encabezados, el contenido del cuerpo, las tablas y las fórmulas matemáticas en lugar de aplanarlo todo en un flujo de caracteres.
 
-El problema que ataca es concreto: extraer texto de escaneos, artículos y fotografías de páginas suele fallar en tres frentes, la maquetación (columnas, pies de figura y encabezados que se funden en un único flujo), las fórmulas (que se convierten en ruido o se pierden) y las tablas (celdas combinadas aplanadas). La propuesta del modelo es devolver texto estructurado en una sola pasada, con jerarquía de encabezados, tablas como tablas y fórmulas como fórmulas, y con un estado estructural compacto que se propaga de página a página en su modo de documento largo.
+El repositorio que nos ocupa, 42ailab/Logics-Parsing-V3-GGUF, no es un modelo nuevo: es una conversión cuantizada a formato GGUF producida por 42ailab para que el modelo original pueda ejecutarse de forma totalmente local y offline en macOS, Windows y Linux mediante llama.cpp. El paquete incluye el decodificador de texto en Q8_0 (774 MB) y el codificador visual en F16 (195 MB), de modo que el conjunto completo ocupa menos de 1 GB y cabe en un portátil convencional.
 
-Con 752.393.024 parámetros totales (aproximadamente 0,8B), la build cuantizada ocupa menos de 1 GB (774 MB el decodificador en Q8_0 y 195 MB el codificador de visión en F16), de modo que cabe en un portátil convencional y permite procesar documentos sensibles sin subirlos a la nube. Está disponible en chino e inglés, y en el momento de redactar esta ficha el repositorio registra 0 descargas y 0 likes.
+La relevancia actual del modelo reside en su relación entre tamaño y capacidad: con solo 752 millones de parámetros aborda un problema —el parseo de documentos con estructura compleja— que habitualmente se resuelve enviando los archivos a servicios en la nube. Al ejecutarse en local, resulta adecuado para contratos, documentación interna y borradores no publicados que no deberían salir de la máquina del usuario.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en la familia Qwen3.5 (modelo multimodal, pipeline image-text-to-text) |
-| Parametros totales | 752.393.024 (aproximadamente 0,8B) |
-| Parametros activos | No aplica (no se indica que sea un modelo MoE) |
+| Arquitectura | Vision-language transformer basada en la familia Qwen3.5; decodificador de texto más codificador visual |
+| Parámetros totales | 752.393.024 (aproximadamente 0,8B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 para el decodificador de texto; F16 para el codificador de visión. Se menciona Q4_K_M como comparación de fidelidad, pero no se distribuye |
-| Idiomas soportados | chino (zh) e inglés (en) |
+| Tipos de cuantización | Q8_0 para el decodificador de texto; F16 para el codificador visual (se comparó Q8_0 frente a Q4_K_M con resultado idéntico) |
+| Idiomas soportados | chino (zh), inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp): `Logics-Parsing-V3-Q8_0.gguf` y `mmproj-Logics-Parsing-V3-f16.gguf` |
-
-Datos adicionales del repositorio: tamano del repo 1,0 GB, creado el 22 de septiembre de 2026, actualizado el mismo día, 0 descargas y 0 likes.
+| Formato de pesos | GGUF (Logics-Parsing-V3-Q8_0.gguf y mmproj-Logics-Parsing-V3-f16.gguf) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un modelo de visión-lenguaje de la familia Qwen3.5, con un decodificador de texto y un codificador de visión empaquetado aparte en el fichero `mmproj` (proyección multimodal) que se mantiene en F16. El rasgo de diseño que el autor destaca es el análisis de estado recurrente entre páginas (state-recurrent parsing): en lugar de intentar meter un documento completo en una sola ventana de contexto, el modelo arrastra un estado estructural compacto de página a página, de forma que la calidad se degrada más lentamente según crece el documento. Además, la estructura y el contenido se generan en una sola pasada: la jerarquía de encabezados, la fusión de contenido entre páginas y la asociación entre figuras y texto las produce el propio modelo, no una cadena de reglas posterior.
+El modelo sigue una arquitectura de visión-lenguaje de la familia Qwen3.5, con un decodificador de texto de 0,8B parámetros y un codificador visual separado que en esta conversión se mantiene en F16 para no degradar la lectura de imágenes. La innovación técnica que destaca el autor original es el parseo con estado recurrente entre páginas: en lugar de forzar un documento completo dentro de una única ventana de contexto, el modelo transporta un estado estructural compacto de una página a la siguiente, de forma que la calidad se degrada más lentamente a medida que el documento crece. Además, la jerarquía de encabezados, la fusión de contenido entre páginas y la asociación entre figuras y texto se generan en una sola pasada del modelo, sin una cadena de reglas añadida a posteriori.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. Lo que sí consta es el trabajo de esta build: conversión de los pesos originales a un fichero cuantizado de 774 MB más un codificador de visión de 195 MB, verificación de fidelidad de la cuantización (comparación carácter a carácter de Q8_0 frente a Q4_K_M sobre la misma página, con resultado idéntico, motivo por el que se distribuye Q8_0) y empaquetado para ejecución offline en macOS, Windows y Linux.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión a GGUF realizada por 42ailab no modifica los pesos más allá de la cuantización: el autor verificó carácter a carácter que la salida de Q8_0 y Q4_K_M era idéntica en una misma página y, por ello, decidió distribuir Q8_0 para no asumir ningún riesgo de precisión.
 
 ## Capacidades
 
-- Extracción de texto estructurado a partir de imágenes de documentos: libros escaneados, artículos, fotografías de páginas.
-- Preservación de maquetación: encabezados como encabezados, cuerpo como cuerpo, tablas como tablas y fórmulas como fórmulas.
-- Reconocimiento y renderizado de notación matemática. En las comprobaciones del autor, el modelo leyó `P(E｜¬H)` correctamente y lo representó como `\neg` en una página de un libro en chino.
-- Preservación de superíndices en LaTeX, URL de proyectos y de datasets en páginas de artículos en inglés, de forma literal.
-- Manejo de tablas con celdas combinadas sin aplanarlas a una sola fila (objetivo declarado del modelo original).
-- Procesamiento de documentos largos con estado estructural entre páginas en el modo de documento largo definido por el modelo original (no operativo en esta build local; véase Limitaciones).
-- Idiomas: chino e inglés.
-- No se documenta soporte de tool calling, function calling ni de agentes multi-paso en la información disponible, más allá de la etiqueta `conversational` del repositorio.
+- Extracción de texto estructurado a partir de imágenes de páginas: encabezados como encabezados, cuerpo como cuerpo, tablas como tablas y fórmulas como fórmulas.
+- Reconocimiento óptico de caracteres (OCR) sobre escaneos de libros, artículos científicos y fotografías de documentos.
+- Preservación de notación matemática y conversión a LaTeX, incluidos superíndices y expresiones con negación lógica.
+- Detección y delimitación de regiones de layout mediante cajas (figuras, ilustraciones y gráficos).
+- Procesamiento multimodal imagen-texto a texto (pipeline image-text-to-text).
+- Ejecución conversacional a través de llama.cpp.
+- Capacidades multilingües limitadas a chino e inglés.
+- No se documenta soporte de tool calling ni de razonamiento agéntico multi-paso.
 
 ## Casos de uso
 
-- Digitalización de archivos en papel: fotografiar o escanear páginas de libros y obtener texto estructurado sin subir los ficheros a un servicio en la nube, algo relevante para bibliotecas, archivos históricos y fondos con derechos.
-- Procesamiento de contratos y documentos internos: contratos, memorandos y borradores no publicados pueden analizarse en la propia máquina, de modo que el documento nunca sale del equipo, que es el escenario que el autor plantea explícitamente.
-- Extracción de tablas para análisis de datos: al conservar la estructura de tablas y celdas combinadas, el resultado se puede convertir después a CSV o DataFrame sin una reconstrucción manual previa.
-- Conversión de artículos científicos a Markdown o LaTeX: el modelo conserva superíndices, fórmulas y URL, lo que reduce la corrección manual al alimentar repositorios de documentación o gestores de referencias.
-- Preprocesado de corpus para RAG: la salida estructurada (encabezados, cuerpo, tablas) permite trocear el documento por secciones reales en lugar de por longitud fija, lo que facilita mantener la coherencia de los fragmentos.
-- Reconocimiento de libros y material didáctico en chino: el autor documenta el caso de una página de libro en chino con palabras fácilmente confundibles, resuelta correctamente frente a otras builds de OCR de su biblioteca.
-- Despliegue en puesto de trabajo sin GPU dedicada: al ocupar menos de 1 GB, encaja en flujos de trabajo de oficina en portátiles macOS, Windows o Linux mediante la aplicación de escritorio o la CLI de 42model.
-- Verificación de integridad de cuantizaciones: el patrón de comparación Q8_0 frente a Q4_K_M descrito sirve como referencia para equipos que necesiten justificar la elección de una cuantización en producción.
+- Digitalización de contratos y documentación interna: el modelo convierte fotografías o escaneos de páginas en texto estructurado sin que el archivo abandone la máquina del usuario, lo que resulta adecuado para material confidencial que no debe subirse a servicios en la nube.
+- Extracción de tablas de informes financieros: al devolver las tablas como tablas en lugar de aplanar las celdas combinadas en una sola fila, permite alimentar directamente pipelines de análisis de datos con la estructura preservada.
+- Procesamiento de artículos científicos: conserva fórmulas matemáticas y superíndices en LaTeX, de modo que el texto extraído puede reutilizarse en editores científicos o en repositorios de publicaciones sin retoques manuales.
+- Archivado y búsqueda de libros escaneados: con menos de 1 GB de pesos y ejecución en CPU o Apple Silicon, se puede integrar en un flujo local de digitalización por lotes que procese página a página y genere índices de texto consultables.
+- OCR de campo en dispositivos sin conectividad: al ejecutarse offline en macOS, Windows y Linux, sirve para fotografiar documentos en entornos sin red y obtener el texto estructurado en el propio portátil.
+- Preprocesado para sistemas RAG sobre documentación escaneada: la salida estructurada (encabezados, cuerpo, tablas) facilita la fragmentación semántica previa a la indexación, en lugar de trocear un flujo de texto plano sin jerarquía.
+- Verificación de calidad de digitalizaciones: la comprobación de fidelidad de cuantización y las pruebas sobre páginas concretas permiten usar el modelo como referencia para validar otras herramientas de OCR en un mismo lote de documentos.
 
 ## Benchmarks y rendimiento
 
-El autor remite a las cifras oficiales del repositorio original para los resultados completos en MPDocBench y OmniDocBench v1.6. La única tabla numérica publicada por el upstream y reproducida en esta model card es la de eficiencia en MPDocBench (420 documentos / 3.135 páginas, H100, batch size 1):
+El autor del repositorio remite a las cifras oficiales del repositorio original para MPDocBench y OmniDocBench v1.6. La única tabla con números publicada por el proyecto original y reproducida en esta model card es la de eficiencia en MPDocBench (420 documentos, 3.135 páginas, H100, batch size 1):
 
-| Modelo | Tiempo total (min) | Tiempo por pagina (s) |
+| Modelo | Tiempo total (min) | Tiempo por página (s) |
 |---|---:|---:|
 | Logics-Parsing-V3 | 72,46 | 1,39 |
-| OvisOCR2 | 73,26 | 1,40 |
-| Unlimited-OCR | 90,12 | 1,72 |
-| MinerU2.5-Pro | 175,10 | 3,35 |
 
-Mediciones propias del autor de la build GGUF (macOS, Apple Silicon, Q8_0 con codificador de visión F16):
+Las comprobaciones propias del autor de la conversión (macOS, Apple Silicon, Q8_0 con codificador visual F16) son cualitativas y no constituyen un perfil de capacidades generalizable:
 
-| Comprobacion | Resultado |
+| Comprobación | Resultado |
 |---|---|
-| Fidelidad de cuantizacion (Q8_0 frente a Q4_K_M, misma pagina, caracter a caracter) | Idéntica; por eso se distribuye Q8_0 |
-| Pagina de libro en chino, palabra facilmente confundible | Leyó `你来代入` correctamente (dos builds de HunyuanOCR leyeron `你来代替`) |
-| Pagina de libro en chino, notacion matematica | Leyó `P(E｜¬H)` correctamente y lo renderizó como `\neg` |
-| Pagina de articulo en ingles | Superindices LaTeX del bloque de autores y URL de proyecto y dataset, preservados literalmente |
+| Fidelidad de cuantización (Q8_0 frente a Q4_K_M, misma página, carácter a carácter) | Idéntica |
+| Página de libro en chino, palabra fácilmente confundible | Leyó correctamente «你来代入» |
+| Página de libro en chino, notación matemática | Leyó correctamente «P(E｜¬H)» y la representó como `\neg` |
+| Página de artículo en inglés | Superíndices LaTeX del bloque de autores y URL de proyecto y dataset preservados literalmente |
 
-El propio autor advierte que las dos filas de la tabla anterior se apoyan en una sola página cada una y no deben generalizarse como perfil de capacidades. No hay resultados de MMLU, HumanEval, GSM8K ni de otras pruebas de propósito general en la información disponible.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia de tamano, el decodificador Q8_0 ocupa 774 MB y el codificador de visión F16 195 MB, lo que suma aproximadamente 969 MB de pesos.
-- El autor afirma que la build cuantizada ocupa menos de 800 MB en su conjunto práctico y que funciona en un portátil corriente.
-- GPU recomendadas: no disponibles. El entorno de medición declarado es macOS sobre Apple Silicon, sin GPU discreta.
-- Cabe en GPU de consumo: sí, según el autor, al tratarse de un modelo de 0,8B; no se enumeran modelos concretos de GPU.
-- Opciones de despliegue: llama.cpp (formato GGUF, etiqueta `llama.cpp` del repositorio), aplicación de escritorio de 42model (Model Library → OCR) y CLI (`42model download logics-parsing-v3`). No se documenta soporte para vLLM, TGI, Ollama ni otros servidores.
-- Latencia y throughput: la única referencia publicada es la de upstream en H100 con batch size 1 (1,39 s por página, 72,46 min para 3.135 páginas). No hay cifras de latencia para la build GGUF en hardware de consumo.
+- VRAM estimada para inferencia: menos de 1 GB de pesos en total (774 MB del decodificador Q8_0 más 195 MB del codificador visual F16), más el overhead del runtime de llama.cpp.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de memoria libre; también funciona en CPU y en Apple Silicon.
+- GPU recomendadas: no se especifican modelos concretos; el proyecto original reporta sus cifras de eficiencia sobre H100, pero la conversión GGUF está pensada para hardware de consumo y portátiles.
+- Opciones de despliegue: llama.cpp; el paquete se distribuye empaquetado para 42model, con aplicación de escritorio (Model Library → OCR) y CLI (`42model download logics-parsing-v3`).
+- Latencia y throughput: el proyecto original reporta 1,39 segundos por página en MPDocBench sobre H100 con batch size 1; no se han publicado cifras de latencia para la ejecución local en CPU o Apple Silicon.
+- Verificación de integridad: los valores sha256 por archivo están disponibles en la página de archivos del repositorio.
 
 ## Comparativa con modelos similares
 
-Los datos comparativos disponibles se limitan a la tabla de eficiencia de upstream; no se publican parámetros, contexto ni licencia de los competidores.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Logics-Parsing-V3 (esta conversión GGUF) | 0,8B | no disponible | Parseo de documentos con estado entre páginas | Apache-2.0 | Hugging Face, ModelScope, 42model |
+| Logics-Parsing-V3 original | 0,8B | no disponible | Parseo de documentos con estado entre páginas | Apache-2.0 | Hugging Face, ModelScope, GitHub |
+| Alternativas de OCR y parseo de documentos de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Tiempo por pagina en MPDocBench (s) | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Logics-Parsing-V3 (esta build, GGUF) | 1,39 (upstream, H100) | 752.393.024 (aproximadamente 0,8B) | no disponible | Apache-2.0 | GGUF en Hugging Face; app y CLI de 42model |
-| OvisOCR2 | 1,40 | no disponible | no disponible | no disponible | no disponible |
-| Unlimited-OCR | 1,72 | no disponible | no disponible | no disponible | no disponible |
-| MinerU2.5-Pro | 3,35 | no disponible | no disponible | no disponible | no disponible |
-
-El autor menciona además, sin cifras, dos builds de HunyuanOCR y el modelo de 7B olmOCR-2 como referencias de su biblioteca interna de evaluación. No se dispone de datos suficientes para una comparativa de rendimiento en calidad.
+No se dispone en la información proporcionada de datos de rendimiento de modelos comparables que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en local el modo de página única. El modo de documento largo con estado estructural entre páginas está definido por el modelo original, pero el motor local de esta build todavía no lo implementa.
-- Las figuras y los gráficos devuelven una ubicación, no contenido: el modelo emite cajas de maquetación para las ilustraciones y, al no haber un almacén de imágenes local, esos bloques se omiten. El texto no se ve afectado.
-- Los niveles de encabezado y los marcadores de continuación entre páginas pertenecen al modo de documento largo y no aparecen en la salida de página única.
-- La evidencia de calidad presentada por el autor se apoya en páginas sueltas (una página para la palabra confundible y una para la notación matemática); no debe extrapolarse a un perfil de capacidades.
+- Solo está operativo el modo de página única en local: el modo de documento largo que transporta estado estructural entre páginas no está conectado en el motor local, por lo que no aparecen niveles de encabezado ni marcadores de continuación entre páginas.
+- Las figuras y los gráficos devuelven una caja de localización, no su contenido; al no existir un almacén local de imágenes, esos bloques se omiten. El texto no se ve afectado.
+- Las pruebas de palabras confundibles y notación matemática se basan en una única página cada una y no deben generalizarse como perfil de capacidades.
 - Idiomas limitados a chino e inglés; no se documenta soporte de castellano ni de otras lenguas.
-- Sesgos conocidos: no disponibles. El autor no publica análisis de sesgos.
-- Riesgo de alucinación: no se documenta de forma específica para este modelo; al tratarse de un sistema de OCR y análisis de documentos, la salida debe validarse cuando se use para extraer cifras o cláusulas contractuales.
-- Este repositorio es una redistribución cuantizada, no un modelo nuevo: la capacidad pertenece al proyecto upstream y cualquier incidencia de calidad debe contrastarse con el modelo original.
-- Licencia Apache-2.0 tanto en esta build como en el upstream, por lo que el uso comercial está permitido; conviene revisar igualmente los términos de la aplicación de escritorio y de la CLI de 42model, que son herramientas de terceros distintas de los pesos.
-- Repositorio con 0 descargas y 0 likes en el momento de redactar la ficha: no hay validación por parte de la comunidad ni informes independientes de errores.
-- La fecha de creación indicada (22 de septiembre de 2026) y el identificador arXiv de las etiquetas (arXiv:2603.09677) proceden de los metadatos del repositorio y no se han podido verificar con fuentes externas.
+- Riesgo de alucinación y de errores de lectura en documentos con baja calidad de escaneo, tipografías poco habituales o layouts muy densos; no se han publicado tasas de error.
+- No se documentan sesgos conocidos del modelo ni evaluaciones de sesgo.
+- La licencia Apache-2.0 permite uso comercial, pero la capacidad pertenece al equipo Logics de Alibaba y esta conversión es una redistribución cuantizada; conviene conservar los avisos de atribución correspondientes.
+- El repositorio tiene un volumen de adopción muy bajo (257 descargas y 1 like en el momento de la consulta), por lo que la validación comunitaria es escasa.
+- La fecha de creación del repositorio (2026-09-22) es posterior a la fecha de referencia habitual de los modelos Qwen3.5; conviene verificar la procedencia y las sumas sha256 antes de desplegarlo en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/42ailab/Logics-Parsing-V3-GGUF
+- Repositorio Hugging Face de esta conversión: https://huggingface.co/42ailab/Logics-Parsing-V3-GGUF
 - Modelo base en Hugging Face: https://huggingface.co/Logics-MLLM/Logics-Parsing-V3
-- Repositorio GitHub del proyecto original (Alibaba Logics): https://github.com/alibaba/Logics-Parsing
-- Referencia arXiv incluida en las etiquetas del repositorio: arXiv:2603.09677
-- ModelScope del autor de la build: https://modelscope.cn/models/42ailab/Logics-Parsing-V3-GGUF
-- Sitio de la herramienta de escritorio y CLI: https://42model.com
-- Sitio del autor de la build: https://42ailab.com
-
-Nota sobre la búsqueda web: los resultados recuperados en la búsqueda no guardan relación con el modelo (corresponden a páginas de herramientas de gestión de marketing de Meta) y no aportan información utilizable, por lo que no se han incluido.
+- Repositorio GitHub del proyecto original: https://github.com/alibaba/Logics-Parsing
+- ModelScope: https://modelscope.cn/models/42ailab/Logics-Parsing-V3-GGUF
+- Sitio del autor de la conversión: https://42ailab.com
+- Plataforma de distribución: https://42model.com
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Referencia arXiv citada en los tags: arxiv:2603.09677 (no verificada en la información disponible)

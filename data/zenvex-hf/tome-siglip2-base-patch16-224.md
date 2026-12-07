@@ -2,80 +2,87 @@
 
 ## Resumen
 
-ToMe-SigLIP2 es un envoltorio experimental del modelo vision-language SigLIP2 de Google, desarrollado por el usuario zenvex-hf, que incorpora Token Merging (ToMe) sobre el codificador visual. La idea central consiste en fusionar dinámicamente parches visuales similares durante la inferencia mediante emparejamiento soft bipartito, reduciendo el número de tokens que procesan las capas del encoder y, con ello, el coste computacional. El modelo mantiene la cabeza de clasificación zero-shot y la extracción de embeddings imagen-texto del SigLIP2 original, por lo que puede usarse tanto para clasificación zero-shot como para búsqueda visual.
+ToMe-SigLIP2 es un envoltorio de Token Merging (ToMe) construido sobre el modelo vision-lenguaje `google/siglip2-base-patch16-224`. Lo desarrolla el usuario `zenvex-hf` y su objetivo es reducir el numero de tokens visuales durante la inferencia del codificador de vision, aplicando un emparejamiento suave bipartito (`bipartite_soft_matching_merge`) entre parches similares en cada capa del encoder. El resultado es un modelo que mantiene la funcionalidad de clasificacion zero-shot y extraccion de embeddings de SigLIP2, pero con un coste computacional ajustable mediante el parametro `r` (`tokens_to_prune_per_layer`).
 
-La arquitectura subyacente es un transformer vision-language de tipo dual encoder con 375 millones de parámetros, construido sobre google/siglip2-base-patch16-224 (parches de 16x16 píxeles sobre imágenes de 224x224). La innovación aportada por este repositorio no está en los pesos preentrenados, sino en el mecanismo de fusión de tokens configurable mediante el parámetro `r` (tokens a fusionar por capa), que permite ajustar el equilibrio entre latencia y precisión en tiempo de ejecución.
+La relevancia actual del modelo radica en la eficiencia: en pipelines de vision de baja latencia, busqueda visual o despliegues en el borde, comprimir los tokens visuales puede reducir el coste por imagen sin necesidad de reentrenar el backbone. El modelo conserva los pesos de SigLIP2 base (375 millones de parametros) y anade la logica de fusion de tokens como codigo personalizado cargado con `trust_remote_code=True`.
 
-Es relevante ahora porque demuestra una vía práctica de aceleración de modelos de visión sin reentrenamiento, útil en pipelines de baja latencia o despliegues en el borde. No obstante, se trata de un modelo de nicho con 92 descargas, sin benchmarks publicados y con código personalizado que requiere `trust_remote_code=True`.
+Se distribuye bajo licencia Apache 2.0, con pesos en safetensors y un tamano de repositorio de 4,5 GB. No es un modelo generativo de texto: su pipeline es `zero-shot-image-classification` y su uso principal es la extraccion de caracteristicas y la clasificacion de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-language dual encoder (SigLIP2) con Token Merging bipartito soft sobre el encoder visual |
+| Arquitectura | Transformer vision-lenguaje (SigLIP2) con envoltorio de Token Merging (ToMe) |
 | Parametros totales | 375.187.970 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión; ventana de texto no especificada) |
-| Tipos de cuantizacion | No disponible (pesos safetensors sin variantes GGUF/INT8 publicadas) |
-| Idiomas soportados | Inglés para los prompts de texto (según model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision; ventana de texto no especificada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (prompts de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con código personalizado `auto_map`) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 4,5 GB |
+| Modelo base | google/siglip2-base-patch16-224 |
+| Resolucion de entrada | 224 x 224 (patch 16) |
+| Libreria | transformers (custom code, `auto_map`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo envuelve el backbone SigLIP2 (`Siglip2Model`) en una clase `PreTrainedModel` personalizada (`TomeSiglip2Model`) registrada mediante `auto_map`, junto con su configuración `TomeSiglip2Config`. Sobre las embeddings visuales se instala un forward pre-hook que gestiona la patchificación de tensores 4D y la construcción de la forma espacial; sobre cada capa del encoder visual se aplican forward hooks que fusionan tokens de parche mediante `bipartite_soft_matching_merge`, con el número de tokens a fusionar por capa controlado por el parámetro `r` (`tokens_to_prune_per_layer`).
+El modelo envuelve el backbone `Siglip2Model` dentro de un `PreTrainedModel` personalizado (`TomeSiglip2Model`) con su propia configuracion (`TomeSiglip2Config`). La innovacion principal es un pre-hook sobre los embeddings de vision que gestiona la conversion de tensores de imagen 4D en parches y la construccion de la forma espacial, junto con hooks en cada capa del encoder de vision que fusionan dinamicamente tokens de parche similares. El grado de fusion se controla con `tokens_to_prune_per_layer` (`r`), que determina cuantos tokens se eliminan por capa.
 
-No hay información sobre un proceso de entrenamiento adicional: el repositorio es un finetune/envoltorio del modelo base google/siglip2-base-patch16-224, cuyos pesos originales provienen del preentrenamiento de Google (pares imagen-texto a gran escala, detalles no incluidos en la información disponible). No se documenta RLHF, DPO ni composición del dataset. La innovación técnica destacable es exclusivamente la fusión de tokens en inferencia, que reduce el cómputo sin modificar los pesos del backbone.
+No se especifica en la informacion disponible si hubo un proceso de entrenamiento adicional, ajuste fino o RLHF sobre el modelo base. El modelo parece ser una adaptacion de inferencia (wrapper) sobre los pesos originales de SigLIP2, no un modelo reentrenado. La model card menciona advertencias sobre la verificacion de las formas de `vision_model.embeddings.patch_embedding.weight` y la calibracion de umbrales de probabilidad, lo que sugiere que la carga de pesos y el comportamiento de los parches requieren validacion en datos reales.
 
 ## Capacidades
 
-- Clasificación de imágenes zero-shot mediante prompts de texto y función sigmoide sobre `logits_per_image`.
-- Extracción de embeddings imagen-texto para búsqueda visual, filtrado y similitud semántica.
-- Fusión configurable de tokens visuales en tiempo de ejecución mediante el atributo `r` (por ejemplo 0, 4, 6 u 8), que reduce latencia a costa de detalle espacial.
-- Integración con `transformers` mediante `AutoModel` y `AutoProcessor` con `trust_remote_code=True`.
-- Soporte de prompts de texto en inglés.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, audio ni generación de texto libre.
+- Clasificacion de imagenes zero-shot mediante comparacion de embeddings imagen-texto.
+- Extraccion de embeddings de imagen y de texto para busqueda y filtrado.
+- Fusion configurable de tokens visuales en tiempo de inferencia mediante el parametro `r` (por ejemplo, 0, 4, 6 u 8).
+- Reduccion de coste computacional en el encoder de vision a cambio de cierta perdida de detalle espacial.
+- Integracion con `AutoModel` y `AutoProcessor` de transformers mediante `trust_remote_code=True`.
+- Uso en demos interactivas (Gradio Spaces) y pipelines de vision de baja latencia.
+- No soporta generacion de texto, tool calling ni razonamiento multi-paso (no es un modelo de lenguaje generativo).
 
 ## Casos de uso
 
-- Clasificación zero-shot en producción: etiquetar imágenes con categorías definidas por texto sin reentrenar, ajustando `r` para equilibrar precisión y latencia según el catálogo de clases.
-- Búsqueda visual y filtrado semántico: generar embeddings de imagen y texto para recuperar imágenes similares en un motor de búsqueda interno, aprovechando la reducción de tokens para indexar grandes volúmenes.
-- Pipelines de baja latencia en el borde: desplegar el modelo en dispositivos con recursos limitados donde la fusión de tokens reduce el coste del encoder visual, aceptando una ligera pérdida de detalle.
-- Moderación de contenido asistida: clasificar imágenes en categorías predefinidas con umbrales calibrados sobre las probabilidades sigmoides, revisando previamente la calibración en imágenes reales.
-- Demos interactivas en Gradio Spaces: prototipar interfaces de clasificación o búsqueda visual con el parámetro `r` ajustable en vivo para mostrar el compromiso velocidad-precisión.
-- Preprocesado en sistemas de visión a mayor escala: usar los embeddings como entrada de un clasificador posterior o de un sistema de recuperación, reduciendo el coste del encoder en la fase de extracción.
+- Clasificacion zero-shot de imagenes en produccion: el modelo permite etiquetar imagenes con categorias definidas por prompts de texto sin reentrenamiento, ajustando `r` para equilibrar latencia y precision en el catalogo de imagenes.
+- Busqueda visual y filtrado de contenido: los embeddings de imagen y texto permiten construir indices vectoriales para recuperacion semantica de imagenes, con la ventaja de que la fusion de tokens reduce el coste de indexacion a gran escala.
+- Despliegue en el borde o en dispositivos con recursos limitados: al reducir los tokens visuales por capa, el modelo disminuye el coste de atencion y puede ejecutarse en hardware modesto donde el SigLIP2 completo seria demasiado costoso.
+- Moderacion de contenido asistida: clasificacion de imagenes en categorias de riesgo mediante prompts, con calibracion de umbrales sobre datos reales antes de confiar en las puntuaciones sigmoideas.
+- Demos interactivas y prototipado rapido: integracion en Gradio Spaces para experimentar con distintos valores de `r` y comparar velocidad frente a precision.
+- Preprocesamiento en pipelines de vision por computador: generacion de embeddings de imagen para alimentar clasificadores posteriores o sistemas de recomendacion visual, reduciendo el coste del encoder.
+- Investigacion sobre eficiencia en modelos vision-lenguaje: banco de pruebas para estudiar el compromiso entre compresion de tokens y calidad de representacion en arquitecturas SigLIP2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 375 millones de parámetros en fp32 los pesos ocupan aproximadamente 1,5 GB, y en fp16 alrededor de 0,75 GB, a lo que se suma memoria para activaciones y batch.
-- GPU recomendadas: no especificadas en la información disponible; por tamaño, cabe en GPUs de consumo como RTX 3060/4060/4090 y en aceleradores de datacenter (A100, H100) sin problema.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 4 GB de VRAM en fp16, aunque no hay cifras oficiales.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (el modelo no es de generación de texto).
-- Latencia y throughput estimados: no disponibles; la reducción de tokens con `r` mayor debería disminuir el coste del encoder, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 375 millones de parametros en precision completa (fp32) se situaria en torno a 1,5 GB solo de pesos, mas activaciones y memoria del procesador de imagen. En fp16/bf16 el peso se reduce aproximadamente a la mitad.
+- GPU recomendadas: no especificadas en la informacion disponible; por tamano, cabria en GPUs consumer modernas (por ejemplo, RTX 3060 en adelante) y en GPUs de datacenter (A100, H100) para lotes grandes.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo, aunque no hay confirmacion oficial.
+- Opciones de despliegue: transformers con `AutoModel` y `AutoProcessor`, requiriendo `trust_remote_code=True` por el codigo personalizado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles; dependen del valor de `r` y del hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Token merging | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ToMe-SigLIP2 (este) | 375 M | Imágenes 224x224, parches 16x16 | Sí, configurable (`r`) | Apache 2.0 | Hugging Face, código personalizado |
-| google/siglip2-base-patch16-224 | ~375 M | Imágenes 224x224, parches 16x16 | No | Apache 2.0 | Hugging Face, transformers estándar |
-| SigLIP original (base-patch16-224) | ~203 M | Imágenes 224x224 | No | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto / entrada | Licencia | Notas |
+|---|---|---|---|---|
+| ToMe-SigLIP2 base patch16-224 (este modelo) | 375 M | Imagen 224x224 | Apache 2.0 | SigLIP2 con fusion de tokens configurable |
+| google/siglip2-base-patch16-224 | 375 M aprox. | Imagen 224x224 | Apache 2.0 | Modelo base sin fusion de tokens; mayor coste por imagen |
+| SigLIP original base patch16-224 | no disponible | Imagen 224x224 | Apache 2.0 | Generacion anterior del backbone; sin mejoras de SigLIP2 |
+| CLIP ViT-B/16 | no disponible | Imagen 224x224 | MIT (segun version) | Alternativa clasica de vision-lenguaje zero-shot |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa se basa en caracteristicas generales; no hay datos de rendimiento publicados en la informacion disponible para establecer diferencias cuantitativas de precision entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- La fusión de tokens con `r` alto puede mezclar detalles finos u objetos pequeños, degradando la clasificación en escenas complejas.
-- Requiere verificar las formas de `vision_model.embeddings.patch_embedding.weight` y calibrar los umbrales de probabilidad sobre imágenes reales antes de confiar en las puntuaciones sigmoides.
-- Necesita `trust_remote_code=True` para cargarse, lo que implica ejecutar código del repositorio; solo debe hacerse desde fuentes de confianza.
-- No está pensado para uso clínico, médico ni para decisiones autónomas de alto riesgo sin validación y calibración específicas.
-- Los prompts de texto están documentados solo en inglés; el comportamiento multilingüe no está verificado.
-- Sin benchmarks publicados ni métricas de latencia oficiales; el rendimiento real debe medirse en el caso de uso concreto.
-- Repositorio de nicho (92 descargas, 0 likes) sin mantenimiento documentado; la licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías y validación recae en el integrador.
+- La fusion de tokens con valores altos de `r` puede mezclar detalles visuales finos u objetos pequenos, degradando la precision en tareas que dependen de informacion espacial detallada.
+- Requiere `trust_remote_code=True` para cargar el modelo, lo que implica ejecutar codigo personalizado del repositorio; solo debe hacerse desde repositorios de confianza.
+- Es necesario verificar las formas de los pesos de `patch_embedding` y calibrar los umbrales de probabilidad sobre imagenes reales antes de confiar en las puntuaciones sigmoideas en produccion.
+- Los prompts de texto estan en ingles; el soporte multilingue no esta documentado.
+- No es adecuado para decisiones clinicas, medicas o autonomas de alto riesgo sin validacion y calibracion especificas.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- No se han publicado benchmarks que permitan cuantificar la perdida de precision frente al modelo base en distintos valores de `r`.
 
 ## Enlaces
 

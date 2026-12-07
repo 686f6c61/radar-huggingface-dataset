@@ -2,100 +2,105 @@
 
 ## Resumen
 
-WebBrain-LingLoop-8B-A1.3B-LoopUD-GGUF es un conjunto de cuantizaciones GGUF del modelo base webbrain-one/WebBrain-LingLoop-8B-A1.3B, un transformer con bucles (looped transformer) de arquitectura MoE derivado de inclusionAI/Ling-3.0-tiny. El autor de las cuantizaciones es Travis (thestashthai / Canopy Seed), mientras que el modelo base lo desarrolla el equipo WebBrain. El repositorio aplica una técnica propia denominada LoopUD v2 (Loop-Aware Dynamic Quantization), que ajusta la precision por tensor teniendo en cuenta que solo el nucleo recurrente se ejecuta dos veces.
+WebBrain-LingLoop-8B-A1.3B-LoopUD-GGUF es una coleccion de cuantizaciones GGUF experimentales del modelo base webbrain-one/WebBrain-LingLoop-8B-A1.3B, un transformer con bucles (looped transformer) construido sobre los pesos MoE de inclusionAI/Ling-3.0-tiny. El autor de la cuantizacion es thestashthai (proyecto Canopy Seed), mientras que el modelo original lo desarrolla el equipo WebBrain (esokullu) a partir de los pesos base de inclusionAI / Ant Group bajo licencia MIT.
 
-El problema que aborda es el coste de almacenamiento y la velocidad de inferencia de un modelo de 7.900 millones de parametros totales con aproximadamente 1.300 millones de parametros activos (MoE). Las cuantizaciones LoopUD reducen el tamano entre un 17,5 % y un 36,6 % frente a las cuantizaciones oficiales Q6_K y Q4_K_M, manteniendo o mejorando la divergencia KL en corpus de wiki, codigo y tool calling.
+El modelo resuelve el problema del coste de despliegue en inferencia local: aplica una tecnica propia denominada LoopUD v2 (Loop-Aware Dynamic Quantization), que combina un imatrix multidominio (WikiText-2, Python y JSON sintetico de tool-calling) con un barrido de sensibilidad por capa para asignar tipos de tensor de forma no uniforme. El resultado son ficheros entre 4,64 GB y 6,04 GB que reducen el tamano entre un 17 % y un 37 % respecto a las cuantizaciones oficiales Q6_K y Q4_K_M, manteniendo divergencia KL (KLD) y acuerdo top-1 cercanos al BF16 de referencia.
 
-Es relevante ahora porque demuestra que un esquema de cuantizacion sensible a la estructura de bucles permite obtener un GGUF de 6,04 GB que supera al Q6_K oficial de 7,32 GB en calidad de tool calling y en velocidad de generacion (175,0 frente a 152,7 tok/s), lo que abarata el despliegue en GPU de consumo.
+Es relevante ahora porque demuestra que las arquitecturas con bucles (loop count T=2) admiten estrategias de cuantizacion especificas que superan a las recetas genericas de llama.cpp en el eje tamano/calidad/velocidad. El modelo tiene 7.906.024.864 parametros totales (aproximadamente 7,9 B) y requiere un parche especifico de llama.cpp (bailingmoe3_loop) para funcionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer) MoE, tipo bailingmoe3_loop |
+| Arquitectura | Transformer con bucles (looped transformer) sobre MoE base Ling-3.0-tiny; tipo de grafo bailingmoe3_loop en llama.cpp |
 | Parametros totales | 7.906.024.864 (7,9 B) |
-| Parametros activos | Aproximadamente 1,3 B (segun el sufijo A1.3B del nombre) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | LoopUD-Q6_v2 (6,04 GB), LoopUD-Q6_v2b (5,79 GB), LoopUD-Q4_Match (4,64 GB), LoopUD-IQ3_Compact (3,96 GB, sonda) |
-| Idiomas soportados | No disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (los benchmarks usan ctx=512) |
+| Tipos de cuantizacion | LoopUD-Q6_v2, LoopUD-Q6_v2b, LoopUD-Q4_Match, LoopUD-Q6_v1, LoopUD-IQ3_Compact (probe) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); el modelo base dispone de BF16 GGUF oficial |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con bucles: un nucleo recurrente (bloques 4 a 19) se ejecuta dos veces en la profundidad de bucle entrenada (T=2), mientras que el preludio (bloques 1 a 3) y la coda (bloques 20 a 22) se ejecutan una sola vez. La arquitectura combina componentes de mezcla de expertos (MoE) con capas de atencion y capas de estado (tensores ssm_*), y deriva de inclusionAI/Ling-3.0-tiny de inclusionAI / Ant Group, publicado bajo licencia MIT.
+El modelo base es un transformer con bucles: el bloque de capas se ejecuta repetidamente (loop count T=2 en la configuracion entrenada), lo que incrementa la profundidad efectiva sin aumentar el numero de parametros. Los pesos proceden del MoE inclusionAI/Ling-3.0-tiny de inclusionAI / Ant Group, sobre el que WebBrain aplica el esquema de bucles. En llama.cpp se representa mediante el tipo de grafo bailingmoe3_loop, que anade el parametro LLAMA_LOOP_COUNT=N y que requiere aplicar un parche sobre master d4adfb4 (140 KB) para poder cargar los pesos.
 
-El autor de las cuantizaciones no entrena el modelo, sino que parte del GGUF BF16 oficial y aplica una matriz de importancia (imatrix) equilibrada de varios dominios: WikiText-2, Python de la biblioteca estandar y JSON de tool calling, con 800 fragmentos. La innovacion principal es LoopUD v2, que asigna precision por tensor segun un barrido de sensibilidad de 47 sondas por capa (Q6_K a IQ3_S) midiendo KLD y top-1 en wiki y codigo. La receta fija en Q8_0 toda la infraestructura no experta (token_embd, output, capa densa L0, attn_*, ssm_*, ffn_*_shexp) y mantiene en F32 los tensores loop_*, el router ffn_gate_inp y las normas. Ademas, el autor publica un parche para llama.cpp (bailingmoe3_loop-on-master-d4adfb4.patch) que anade el tipo bailingmoe3_loop y la variable LLAMA_LOOP_COUNT=N.
+El entrenamiento original del modelo base no esta documentado en la informacion disponible (numero de tokens, composicion del dataset, RLHF/DPO). Lo que si esta documentado es el proceso de cuantizacion: LoopUD v2 realiza un barrido de sensibilidad de 47 sondas por capa (Q6_K frente a IQ3_S, midiendo KLD y top-1 en wiki y code), construye un imatrix balanceado de 800 chunks (WikiText-2 + Python stdlib + JSON de tool-calling) y genera recetas exactas de --tensor-type-file para llama-quantize. La innovacion clave es tratar de forma asimetrica las capas del bucle y dejar output.weight en F32 (~965 MB) mientras se comprimen token_embd, attn_*, ssm_* y ffn_*_shexp.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato GGUF para llama.cpp.
-- Soporte de tool calling y function calling, con un corpus de evaluacion especifico de JSON de llamadas a herramientas.
-- Razonamiento multi-paso y ejecucion en bucle, gracias a la profundidad de bucle T=2 entrenada.
-- Generacion de codigo, con evaluacion sobre Python de la biblioteca estandar.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidad de vision o audio: no disponible.
-- Modo thinking explicito: no disponible.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento multi-paso mediante la profundidad efectiva que aporta el bucle T=2.
+- Tool calling / function calling: el imatrix de calibracion incluye JSON sintetico de llamadas a herramientas y la cuantizacion se evalua especificamente en ese dominio.
+- Generacion de codigo: se evalua KLD y top-1 sobre un corpus de Python (stdlib).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio o modo thinking explicito: no disponibles en la informacion proporcionada.
+- Compatibilidad con endpoints (tag endpoints_compatible) para servir via API.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: la variante Q4_Match de 4,64 GB cabe en GPUs con 8 GB de VRAM y permite ejecutar un MoE de 7,9 B con unos 1,3 B activos en equipos domesticos.
-- Servicio de tool calling en produccion: la variante Q6_v2 mejora la KLD de tool calling (0,0300 frente a 0,0344 del Q6_K) y alcanza un top-1 del 95,9 %, lo que la hace adecuada para agentes que emiten JSON de llamadas a funciones.
-- Asistente de codigo en IDE: la variante Q6_v2 mantiene top-1 del 96,8 % en codigo, con velocidad de generacion de 175 tok/s en una RTX 4070 Ti SUPER, suficiente para autocompletado interactivo.
-- Backend de chatbot multi-turno: el modelo base es conversacional y el GGUF es compatible con endpoints de llama.cpp, por lo que puede servirse con llama-server detras de una API compatible con OpenAI.
-- Evaluacion e investigacion de tecnicas de cuantizacion: el repositorio incluye las recetas exactas de llama-quantize, los datos del barrido de sensibilidad y la imatrix, lo que permite reproducir y extender el experimento LoopUD.
-- Prototipado de agentes con presupuesto de VRAM limitado: la variante IQ3_Compact de 3,96 GB permite probar flujos de agente en GPUs de 6-8 GB, aceptando mayor perdida de calidad (KLD de wiki 0,2501).
-- Inferencia en CPU o entornos sin GPU dedicada: al ser GGUF, puede ejecutarse con llama.cpp en CPU, aunque el rendimiento no se detalla en la informacion disponible.
+- Despliegue local en GPU de consumo: el fichero LoopUD-Q4_Match (4,64 GB) cabe en GPUs de 8 GB VRAM y permite ejecutar el modelo con -ngl 99 en una RTX 4070 Ti SUPER a 181,9 tok/s de generacion, adecuado para asistentes personales offline.
+- Servicio de agentes con tool calling: el imatrix incluye JSON de llamadas a herramientas y la variante Q6_v2 mejora la KLD en el slice de tools (0,0300 frente a 0,0344 de Q6_K), por lo que es la opcion recomendada para pipelines de function calling donde la fidelidad en la estructura JSON es critica.
+- Generacion de codigo en produccion: con KLD de 0,0124 en el corpus Python y 96,8 % de acuerdo top-1, el modelo es apto para autocompletado y generacion de scripts en entornos con VRAM limitada, integrable en editores via llama.cpp.
+- Evaluacion e investigacion de cuantizacion: el repositorio incluye las recetas .rules, el barrido de sensibilidad (sensitivity_optA.tsv) y el imatrix, lo que permite reproducir el experimento y comparar estrategias de cuantizacion en arquitecturas con bucles.
+- Prototipado de bajo coste en CPU/GPU mixto: las variantes Q4_Match y Q6_v2b (5,79 GB) permiten servir el modelo en estaciones de trabajo sin GPU dedicada usando llama.cpp con offload parcial.
+- Chat multi-turno con contexto moderado: los benchmarks se ejecutan a ctx=512, por lo que el modelo es adecuado para conversaciones cortas y tareas de clasificacion o extraccion, no para contextos largos sin validacion adicional.
 
 ## Benchmarks y rendimiento
 
-Medidos en RTX 4070 Ti SUPER (16 GB VRAM, CUDA 13.2, sm_89), todas las capas en VRAM (-ngl 99), ctx=512, b=512, T=2. Corpus de test: wiki (64 fragmentos, ~16k tokens), code (32 fragmentos, ~8k tokens), tools (24 fragmentos, ~6k tokens).
+Resultados medidos en RTX 4070 Ti SUPER (16 GB VRAM, CUDA 13.2, sm_89), -ngl 99, ctx=512, b=512, T=2. KLD y top-1 frente a logits BF16 oficiales. Velocidad con llama-bench -p 512 -n 128.
 
-| Modelo | Tamano (GB) | vs. Q6_K | Wiki KLD | Wiki Top-1 | Code KLD | Code Top-1 | Tools KLD | Tools Top-1 | tg128 tok/s | pp512 tok/s |
+| Modelo | Tamano (GB) | vs Q6_K | Wiki KLD | Wiki Top-1 | Code KLD | Code Top-1 | Tools KLD | Tools Top-1 | tg128 tok/s | pp512 tok/s |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | BF16 (referencia) | 15,85 | — | — | — | — | — | — | — | 117,7 | 3720 |
 | Q6_K (oficial) | 7,32 | 0,0 % | 0,0204 | 93,8 % | 0,0112 | 97,0 % | 0,0344 | 95,6 % | 152,7 | 7777 |
-| LoopUD-Q6_v2 | 6,04 | −17,5 % | 0,0216 | 93,5 % | 0,0124 | 96,8 % | 0,0300 | 95,9 % | 175,0 | 8291 |
-| LoopUD-Q6_v2b | 5,79 | −20,9 % | 0,0336 | 92,3 % | 0,0184 | 96,2 % | 0,0382 | 95,6 % | 177,0 | 8123 |
-| LoopUD-Q6_v1 | 5,81 | −20,6 % | 0,0404 | 91,4 % | 0,0213 | 95,9 % | 0,0566 | 94,2 % | 174,5 | 8479 |
-| Q4_K_M (oficial) | 5,62 | −23,2 % | 0,1062 | 85,9 % | 0,0623 | 93,1 % | 0,1246 | 91,1 % | 166,3 | 7569 |
-| LoopUD-Q4_Match | 4,64 | −36,6 % | 0,1042 | 86,6 % | 0,0567 | 93,6 % | 0,1141 | 92,3 % | 181,9 | 6865 |
-| LoopUD-IQ3_Compact | 3,96 | −45,9 % | 0,2501 | 79,3 % | 0,1500 | 89,7 % | 0,2224 | 89,1 % | 185,5 | 7952 |
+| LoopUD-Q6_v2 | 6,04 | -17,5 % | 0,0216 | 93,5 % | 0,0124 | 96,8 % | 0,0300 | 95,9 % | 175,0 | 8291 |
+| LoopUD-Q6_v2b | 5,79 | -20,9 % | 0,0336 | 92,3 % | 0,0184 | 96,2 % | 0,0382 | 95,6 % | 177,0 | 8123 |
+| LoopUD-Q6_v1 | 5,81 | -20,6 % | 0,0404 | 91,4 % | 0,0213 | 95,9 % | 0,0566 | 94,2 % | 174,5 | 8479 |
+| Q4_K_M (oficial) | 5,62 | -23,2 % | 0,1062 | 85,9 % | 0,0623 | 93,1 % | 0,1246 | 91,1 % | 166,3 | 7569 |
+| LoopUD-Q4_Match | 4,64 | -36,6 % | 0,1042 | 86,6 % | 0,0567 | 93,6 % | 0,1141 | 92,3 % | 181,9 | 6865 |
+| LoopUD-IQ3_Compact | 3,96 | -45,9 % | 0,2501 | 79,3 % | 0,1500 | 89,7 % | 0,2224 | 89,1 % | 185,5 | 7952 |
+
+No se han publicado resultados de benchmarks downstream (BFCL, IFEval, HumanEval, MMLU) en la informacion disponible; las mediciones son exclusivamente a nivel de logits sobre slices pequenos (~16k wiki, ~8k Python, ~6k tools).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,64 GB para Q4_Match, 5,79 GB para Q6_v2b, 6,04 GB para Q6_v2 y 3,96 GB para IQ3_Compact, sin contar el espacio de contexto KV.
-- GPU de referencia en las pruebas: RTX 4070 Ti SUPER de 16 GB (sm_89). Con -ngl 99 todas las capas caben en VRAM.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas para Q4_Match y Q6_v2b; Q6_v2 requiere unos 8 GB o mas.
-- Despliegue: llama.cpp (llama-cli, llama-server) con el parche bailingmoe3_loop para soportar la arquitectura de bucles; requiere la variable LLAMA_LOOP_COUNT=N. Ollama, vLLM o TGI no estan confirmados en la informacion disponible.
-- Rendimiento medido: 175,0 tok/s (Q6_v2), 177,0 tok/s (Q6_v2b) y 181,9 tok/s (Q4_Match) en generacion (tg128); 8291, 8123 y 6865 tok/s en prefill (pp512) respectivamente.
-- El parche de llama.cpp se aplica sobre el commit master d4adfb4.
+- VRAM estimada: 4,64 GB (Q4_Match) hasta 6,04 GB (Q6_v2) para los pesos; anadir overhead de contexto KV (a ctx=512 el consumo es bajo, pero crece linealmente con la ventana).
+- GPU recomendadas: RTX 4070 Ti SUPER 16 GB (configuracion medida), RTX 4090, A100, H100. Cualquier GPU con al menos 8 GB VRAM puede ejecutar Q4_Match con -ngl 99.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; Q4_Match tambien en GPUs de 8 GB.
+- Opciones de despliegue: llama.cpp (requiere el parche bailingmoe3_loop sobre master d4adfb4), llama-bench, endpoints compatibles con API; Ollama y vLLM no estan confirmados en la informacion disponible.
+- Latencia y throughput: 175,0 tok/s (Q6_v2), 177,0 tok/s (Q6_v2b), 181,9 tok/s (Q4_Match) en generacion tg128; prompt processing pp512 entre 6865 y 8291 tok/s.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| WebBrain-LingLoop-8B-A1.3B LoopUD-Q6_v2 | 7,9 B (1,3 B activos) | No disponible | MIT | GGUF | 6,04 GB, 175 tok/s, mejor tools KLD que Q6_K |
-| WebBrain-LingLoop-8B-A1.3B Q6_K oficial | 7,9 B (1,3 B activos) | No disponible | MIT | GGUF | 7,32 GB, 152,7 tok/s |
-| WebBrain-LingLoop-8B-A1.3B Q4_K_M oficial | 7,9 B (1,3 B activos) | No disponible | MIT | GGUF | 5,62 GB, 166,3 tok/s, peor KLD en todos los corpus |
-| inclusionAI/Ling-3.0-tiny | No disponible | No disponible | MIT | No disponible | Modelo base MoE del que deriva |
+| WebBrain-LingLoop-8B-A1.3B-LoopUD (este) | 7,9 B | no disponible | MIT | GGUF | Cuantizacion LoopUD v2, 4,64-6,04 GB |
+| WebBrain-LingLoop-8B-A1.3B (oficial) | 7,9 B | no disponible | MIT | BF16 GGUF | Referencia sin cuantizar, 15,85 GB |
+| Ling-3.0-tiny (inclusionAI) | no disponible | no disponible | MIT | safetensors/GGUF | Pesos MoE base del modelo |
+| Qwen3-8B (referencia de categoria) | 8 B | no disponible | Apache 2.0 | safetensors/GGUF | Alternativa densa de tamano similar, sin bucles |
+
+La comparativa con modelos densos de 8 B es orientativa: este modelo se distingue por la arquitectura con bucles y por la receta de cuantizacion LoopUD, no por benchmarks downstream publicados.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones LoopUD requieren el parche bailingmoe3_loop en llama.cpp; sin el, el modelo no se carga correctamente.
-- La calidad se degrada de forma notable en IQ3_Compact (KLD de wiki 0,2501 frente a 0,0204 de Q6_K), por lo que no se recomienda para produccion.
-- El modelo base es un derivado experimental de Ling-3.0-tiny; no se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K.
-- No hay informacion sobre sesgos, idiomas soportados ni comportamiento multilingue.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documenta ninguna mitigacion especifica.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base y de los pesos originales de inclusionAI.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
-- La fecha de creacion indicada (2026-12-03) es futura respecto a la redaccion de esta ficha; conviene verificar la vigencia de los datos.
+- Las mediciones son solo a nivel de logits (KLD y top-1) sobre slices pequenos; no hay benchmarks de tareas downstream (BFCL, IFEval, coding) publicados, por lo que el rendimiento real en produccion no esta validado.
+- Requiere un parche especifico de llama.cpp (bailingmoe3_loop + LLAMA_LOOP_COUNT=N); sin el, los ficheros no cargan en versiones estandar.
+- Los benchmarks se ejecutan a ctx=512; el comportamiento en contextos largos no esta documentado.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingue.
+- Riesgo de alucinacion no cuantificado; el modelo base no documenta proceso de alineacion (RLHF/DPO) en la informacion disponible.
+- Sesgos conocidos no disponibles.
+- Licencia MIT permite uso comercial, pero el modelo base Ling-3.0-tiny tambien es MIT; verificar la cadena de atribucion en despliegues derivados.
+- La variante IQ3_Compact (3,96 GB) muestra degradacion severa (Wiki KLD 0,2501, top-1 79,3 %) y no se recomienda para produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/thestashthai/WebBrain-LingLoop-8B-A1.3B-LoopUD-GGUF
+- Hugging Face (este repo): https://huggingface.co/thestashthai/WebBrain-LingLoop-8B-A1.3B-LoopUD-GGUF
 - Modelo base: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B
 - GGUF oficial del modelo base: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B-GGUF
-- Pesos MoE originales: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Precedente de arquitectura en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33298
+- Pesos MoE base (inclusionAI/Ling-3.0-tiny): https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Proyecto Canopy Seed: https://canopyseeds.com
+- Metodo LoopUD: https://canopyseeds.com/knowledge/broot-65b-looped-quant/
+- Repositorio BoB en GitHub: https://github.com/tyoung515-svg/bob
+- PR de llama.cpp bailingmoe2_loop: https://github.com/ggml-org/llama.cpp/pull/33298
 - Perfil del autor: https://huggingface.co/thestashthai

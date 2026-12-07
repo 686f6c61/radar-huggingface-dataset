@@ -1,112 +1,88 @@
 # minpeter/koasr-1.7b
 
 ## Resumen
+koasr-1.7b es un modelo de reconocimiento automático del habla (ASR) especializado en coreano, desarrollado por el usuario minpeter sobre la base de Qwen/Qwen3-ASR-1.7B. La versión publicada, etiquetada como v4.2.1, es una fusión de pesos en BF16 al 50/50 de dos variantes previas: v4.1 (dictado coreano sin censura y protección contra alucinaciones en silencio) y v4.2 (desambiguación fonética de homófonos y unificación del conjunto WildBench). El modelo resuelve el problema del dictado por voz en coreano en condiciones reales de micrófono, incluyendo cambio de código coreano-inglés (code-switching) y terminología técnica propia del desarrollo de software.
 
-koasr-1.7b es un modelo de reconocimiento automatico del habla (ASR) especializado en coreano y en code-switching coreano-ingles, desarrollado por el usuario minpeter y publicado en Hugging Face. Se construye mediante fine-tuning supervisado sobre el modelo base Qwen/Qwen3-ASR-1.7B, un transformer encoder-decoder orientado a transcripcion de audio con aproximadamente 2.038 millones de parametros totales segun los pesos en safetensors.
+Con 2.038.052.480 parámetros reales según los pesos en safetensors, el modelo se presenta como una alternativa ligera y desplegable en CPU mediante cuantización GGUF. Su relevancia actual radica en que combina una licencia Apache-2.0 totalmente permisiva para uso comercial con un rendimiento medido en CER (tasa de error de caracteres) sobre audio real, y en que corrige la alucinación en silencio que afectaba a la variante v4.2, manteniéndola en 0/20 sobre el conjunto Silence-20.
 
-La propuesta diferencial del modelo es su procedencia de datos "commercial-safe": el autor declara que el corpus de entrenamiento (209,66 horas, 78.355 enunciados) no contiene datos de AI Hub ni material con licencia CC-BY-NC, lo que elimina las restricciones de uso comercial que afectan a buena parte de los fine-tunes coreanos disponibles. Esto lo posiciona como alternativa para productos que necesitan ASR coreano con licencia Apache-2.0 limpia.
-
-Tecnicamente, el modelo aplica una estrategia de model soup anclada al base (0,55 del trial T1 + 0,35 del trial T2 + 0,10 del modelo base) tras un proceso de fine-tuning multi-trial, y publica un benchmark reproducible de 4.409 clips con intervalos de confianza bootstrap. Su punto fuerte declarado es el manejo de code-switching coreano-ingles y la supresion de alucinaciones en silencios, con una tasa del 0,0 % frente al 33,3 % de un fine-tune comparable.
+La ficha se basa exclusivamente en la información publicada en la model card y en los metadatos de Hugging Face; los datos no presentes se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para ASR (derivada de Qwen3-ASR) |
-| Parametros totales | 2.038.052.480 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (modelo base Qwen/Qwen3-ASR-1.7B, familia Qwen3-ASR) |
+| Parametros totales | 2.038.052.480 (2,04 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor reporta inferencia en bf16 y fp16) |
-| Idiomas soportados | Coreano (ko), ingles (en); code-switching ko-en |
+| Tipos de cuantizacion | GGUF, con variante Q8_0 verificada en benchmarks; safetensors en BF16 |
+| Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen3-ASR-1.7B |
-| Tamano del repo | 24,5 GB |
-| Pipeline | automatic-speech-recognition |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
+No se detalla en la información disponible la arquitectura interna del modelo base Qwen3-ASR-1.7B (si es transformer encoder-decoder, atención lineal u otra variante). Lo que sí se documenta es el proceso de construcción de esta versión: v4.2.1 es una fusión de pesos en BF16 al 50/50 (denominada cand_a_50_50) de los modelos v4.1 y v4.2, ambos derivados por ajuste fino del mismo base Qwen/Qwen3-ASR-1.7B.
 
-El modelo hereda la arquitectura de Qwen3-ASR-1.7B, un sistema de reconocimiento automatico del habla basado en transformer que procesa audio y genera transcripciones de texto. Sobre esta base, el autor aplica un fine-tuning supervisado con un corpus propio de 209,66 horas y 78.355 enunciados, estrictamente filtrado para seguridad comercial y sin fuga de datos de evaluacion (reserva el 5 % de los hashes, condicion `hash % 5 == 0`, para el split de SVQ).
-
-La composicion del dataset incluye Emilia-YODAS KO, YODAS2 KO con code-switch, Google SVQ (solo split de entrenamiento), Zeroth-Korean (con limite de uso), FLEURS KO+EN (entrenamiento), MINDS-14 KO, negativos de silencio y ruido no verbal, y aumentacion con RIR de OpenSLR SLR26 y telefonia G.711 μ-law a 8 kHz. El proceso de entrenamiento combina multiples trials (N-Trial fine-tuning) y finaliza con un model soup anclado al base con pesos 0,55/0,35/0,10, una tecnica de interpolacion de pesos que busca estabilizar el rendimiento y preservar capacidades del modelo original.
+El entrenamiento y la evaluación se apoyan en el conjunto de datos minpeter/koasr-wildbench, y la model card declara explícitamente 0 % de datos provenientes de AI Hub, 0 % de licencias CC-BY-NC y 0 % de fuga de evaluación (eval leakage). Las variantes previas incorporan objetivos concretos: v4.1 aporta dictado coreano sin censura y un mecanismo de protección contra silencio (0/20 en Silence-20), mientras que v4.2 aporta desambiguación de homófonos fonéticos y un conjunto WildBench unificado. La fusión busca combinar ambas ganancias sin reintroducir la alucinación en silencio.
 
 ## Capacidades
-
-- Transcripcion de audio a texto en coreano e ingles, con deteccion automatica de idioma (`language=None`).
-- Code-switching coreano-ingles: manejo de enunciados que alternan ambos idiomas dentro de la misma frase.
-- Transcripcion de terminos latinos incrustados en coreano (nombres de marcas, siglas, extranjerismos).
-- Robustez ante ruido real de smartphone y audio telefonico de banda estrecha (8 kHz, μ-law).
-- Supresion de alucinaciones en segmentos de silencio o audio no verbal (0,0 % declarado en el benchmark del autor).
-- Inferencia por lotes (batch) con throughput escalable en GPU.
-- No se documentan capacidades de tool calling, agentes, vision ni audio multimodal mas alla del propio ASR.
+- Reconocimiento automático del habla en coreano con soporte de cambio de código coreano-inglés.
+- Dictado por voz orientado a terminología de programación y desarrollo (vibe-coding), incluyendo términos como OCR, 대시보드, 파이프 y 오마이오픈코드.
+- Desambiguación de homófonos fonéticos en audio de micrófono real (por ejemplo, grabaciones con AirPods).
+- Transcripción de audio telefónico de banda estrecha (8 kHz), evaluada en el conjunto Tel-10.
+- Manejo robusto de silencio y ruido de fondo: 0/20 alucinaciones en Silence-20 con ruido gaussiano a -55 dB y tono de sala real.
+- Detección de inicio de habla (onset): 11/14 casos intactos que pasan a 9/14 al recortar 180 ms.
+- No se documentan capacidades de visión, audio más allá de ASR, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
-
-- Transcripcion de reuniones y llamadas en coreano: el modelo procesa audio de reuniones con posibles incrustaciones en ingles, adecuado para equipos internacionales que operan en Corea del Sur.
-- Subtitulado automatico de contenido audiovisual: genera transcripciones para plataformas de video con licencia Apache-2.0, sin las restricciones de uso comercial de datasets como AI Hub.
-- Atencion al cliente por voz: integrable en sistemas IVR o call centers para transcribir llamadas telefonicas de 8 kHz, escenario para el que el autor reporta un CER del 3,050 % en su benchmark Gold 8kHz.
-- Analisis de conversaciones con code-switching: util en entornos donde los hablantes mezclan coreano e ingles (soporte tecnico, comercio internacional), con un WER declarado del 24,35 % en el split especifico de code-switching.
-- Generacion de actas y notas de voz: transcripcion de grabaciones de movil con ruido ambiente, respaldada por el 4,704 % de error en el split de ruido real SVQ.
-- Pipelines de datos para entrenamiento de modelos de lenguaje en coreano: conversion de corpus de audio a texto con licencia limpia para uso comercial.
-- Accesibilidad: subtitulado en tiempo real de eventos o clases en coreano, con throughput de 10,80x RTFx en A100 en modo batch 1.
+- Dictado de código y documentación técnica: el modelo transcribe terminología de desarrollo en coreano e inglés mezclados, lo que lo hace adecuado para desarrolladores que dictan nombres de funciones, comandos o comentarios en un IDE.
+- Transcripción de reuniones de ingeniería: con 0/20 alucinaciones en silencio, evita insertar texto inventado durante pausas, algo crítico en actas de reuniones con turnos de palabra.
+- Subtitulado y notas de voz en coreano: su CER de 2,02 % en Gold-30 sobre audio real permite generar transcripciones de alta fidelidad para notas de voz o mensajes dictados.
+- Atención al cliente con grabaciones telefónicas: el rendimiento en Tel-10 (CER 1,19 % a 8 kHz) lo habilita para transcribir llamadas de centros de contacto en coreano.
+- Procesamiento por lotes en CPU: la disponibilidad de GGUF Q8_0 y su tamaño de 2,04 mil millones de parámetros permiten desplegarlo en servidores sin GPU para pipelines de transcripción masiva.
+- Aplicaciones comerciales cerradas: la licencia Apache-2.0 y la ausencia declarada de datos AI Hub o CC-BY-NC facilitan su integración en productos propietarios sin restricciones de atribución adicionales.
+- Evaluación de calidad de audio y micrófonos: los conjuntos Silence-20 y onset permiten usar el modelo como referencia para medir ruido de sala o detección de inicio de habla en pruebas de hardware.
 
 ## Benchmarks y rendimiento
+Resultados publicados en la model card para GGUF Q8_0, transcribe.cpp v0.5.2, CPU y `--language ko`:
 
-Resultados publicados por el autor en el benchmark propio de 4.409 clips (metricas de error, menor es mejor; bootstrap de 1.000 remuestreos, IC 95 %):
+| Modelo (Q8_0 GGUF) | Gold-30 CER | Zeroth-10 CER | FLEURS-10 CER | Tel-10 (8 kHz) CER | Silence-20 alucinaciones | Onset (intacto→recorte 180 ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| 1.7b-v4 | 2,10 % | 2,58 % | 2,44 % | 1,19 % | 20/20 | 10/14 → 9/14 |
+| 1.7b-v4.1 | 2,40 % | 2,36 % | 3,56 % | 1,19 % | 0/20 | 11/14 → 9/14 |
+| 1.7b-v4.2 | 2,47 % | 2,36 % | 4,00 % | 0,95 % | 3/20 | 10/14 → 9/14 |
+| 1.7b-v4.2.1 (main) | 2,02 % | 2,36 % | 2,44 % | 1,19 % | 0/20 | 11/14 → 9/14 |
 
-| Modelo | Licencia / datos | Gold 16k (1.395) | Gold 8kHz tel. (1.395) | SVQ ruido real (800) | Code-switch ko-en (120) | Latin en coreano (49) | Retencion EN (350) | Alucinacion en silencio (150) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| koasr-1.7b v3 | Apache-2.0, 0 % AI Hub | 2,617 % | 3,050 % | 4,704 % | 24,35 % | 9,11 % | 2,508 % | 0,0 % |
-| TeamUNIVA/qwen3_asr_1.7b_ko | Fine-tune con AI Hub | 2,573 % | 2,884 % | 6,043 % | 58,17 % | 11,17 % | 2,692 % | 33,3 % |
-| openai/whisper-large-v3-turbo | MIT | 2,888 % | 3,338 % | 6,815 % | 75,78 % | no disponible | 2,446 % | 74,0 % |
-| Qwen/Qwen3-ASR-1.7B (base) | Apache-2.0 | 3,154 % | 3,581 % | 5,121 % | 41,15 % | 9,95 % | 1,843 % | 0,0 % |
-
-Desglose del split Gold 16k por subconjunto (CER con `kocer`): Zeroth (449 clips) 1,425 %; CommonVoice KO 26.0 (564 clips) 6,319 %; FLEURS KO (382 clips) 1,508 %.
-
-Rendimiento de inferencia declarado:
-
-| GPU | Precision | Batch | Latencia media | Throughput (RTFx) | VRAM pico |
-|---|---|---:|---:|---:|---:|
-| NVIDIA A100-80GB | bf16 | 1 | 1.048,7 ms | 10,80x | no disponible |
-| NVIDIA A100-80GB | bf16 | 16 | no disponible | 67,8x | no disponible |
-| NVIDIA Tesla T4 (16GB) | fp16 | 1 | 1.722,0 ms | 6,50x | 4,89 GB |
-| NVIDIA Tesla T4 (16GB) | fp16 | 8 | no disponible | 32,29x | 4,89 GB |
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que se trata de un modelo ASR y no de un modelo de lenguaje general.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 4,89 GB en fp16 con batch 8 sobre Tesla T4, segun datos verificados del autor. En bf16 el consumo es comparable.
-- GPU recomendadas: A100-80GB para maximo throughput (67,8x RTFx con batch 16); T4 de 16 GB valida para produccion con lotes pequenos.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en fp16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 en adelante). No se publican medidas especificas para estas GPU.
-- Despliegue: el quickstart oficial usa la libreria `qwen_asr` con `Qwen3ASRModel.from_pretrained` y `device_map="cuda:0"`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia: 1.048,7 ms por clip en A100 bf16 batch 1; 1.722,0 ms en T4 fp16 batch 1.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 2,04 mil millones de parámetros, un despliegue en BF16 requeriría aproximadamente 4 GB de memoria, y en Q8_0 alrededor de 2 GB, aunque estas cifras son estimaciones a partir del recuento de parámetros y no aparecen en la model card.
+- GPU recomendadas: no disponible; la evaluación publicada se realizó en CPU con transcribe.cpp v0.5.2.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo, aunque no se detallan modelos concretos ni requisitos mínimos.
+- Opciones de despliegue: transcribe.cpp v0.5.2 (verificado en la model card); GGUF compatible con llama.cpp y Ollama por formato, aunque no se confirma su soporte explícito; safetensors para frameworks de inferencia estándar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+| Modelo | Parametros | Contexto | CER Gold-30 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| koasr-1.7b | 2.038 M | no disponible | Apache-2.0 | ko, en | 0 % AI Hub; mejor code-switching y 0 % alucinacion en silencio |
-| TeamUNIVA/qwen3_asr_1.7b_ko | ~2.000 M (Qwen3-ASR 1.7B) | no disponible | no disponible | ko | Fine-tune con AI Hub; mejor CER en Gold 16k (2,573 %) pero 33,3 % de alucinacion en silencio |
-| openai/whisper-large-v3-turbo | ~809 M | 30 s de audio | MIT | multilingue | Menor en coreano que los fine-tunes de Qwen3-ASR; 74 % de alucinacion en silencio en el benchmark del autor |
-| Qwen/Qwen3-ASR-1.7B (base) | 2.038 M | no disponible | Apache-2.0 | multilingue | Base sin fine-tune; mejor retencion de ingles (1,843 %) pero peor en el resto de splits coreanos |
+| koasr-1.7b v4.2.1 | 2,04 mil millones | no disponible | 2,02 % | Apache-2.0 | Hugging Face (188 descargas) |
+| koasr-1.7b v4.1 | 2,04 mil millones | no disponible | 2,40 % | Apache-2.0 | Hugging Face (rama preservada) |
+| koasr-1.7b v4.2 | 2,04 mil millones | no disponible | 2,47 % | Apache-2.0 | Hugging Face (rama preservada) |
+| Qwen/Qwen3-ASR-1.7B (base) | 2,04 mil millones (aproximado) | no disponible | no disponible | no disponible | Hugging Face |
+
+La comparativa se limita a las variantes del propio modelo y su base, ya que la información proporcionada no incluye datos de otros modelos ASR coreanos comparables.
 
 ## Limitaciones y advertencias
-
-- Los benchmarks proceden del autor del modelo y de su propio dataset de evaluacion (`koasr-wildbench`); no hay validacion independiente publicada.
-- El CER en CommonVoice KO 26.0 (6,319 %) es notablemente superior al de otros splits, lo que sugiere menor robustez ante audio de dominio abierto o de hablantes diversos.
-- El WER en code-switching (24,35 %) sigue siendo alto en terminos absolutos, aunque mejora ampliamente a los competidores.
-- Solo cubre coreano e ingles; no es un modelo multilingue general.
-- No se documentan sesgos demograficos ni evaluaciones por acento, genero o edad.
-- Riesgo de alucinacion bajo en silencios segun el autor, pero no se han publicado pruebas con audio musical, ruido extremo o habla solapada.
-- Licencia Apache-2.0 permite uso comercial, pero el usuario debe verificar la procedencia de los datos subyacentes (YODAS, Emilia, FLEURS, Zeroth, MINDS-14) para su propio cumplimiento normativo.
-- El repo ocupa 24,5 GB, lo que puede ser un inconveniente para despliegues con almacenamiento limitado.
-- No se dispone de informacion sobre cuantizaciones GGUF/ONNX ni soporte en runtimes de inferencia alternativos.
+- El modelo está especializado en coreano e inglés; no se documenta soporte para otros idiomas, por lo que su uso en castellano u otras lenguas no está validado.
+- Aunque la model card declara 0/20 alucinaciones en Silence-20, persiste el riesgo de alucinación en condiciones de audio no cubiertas por los conjuntos de evaluación.
+- El rendimiento en Tel-10 (1,19 %) es peor que el de v4.2 (0,95 %), lo que indica una ligera regresión en audio telefónico de 8 kHz respecto a esa variante.
+- La detección de inicio de habla se degrada al recortar 180 ms (de 11/14 a 9/14), lo que puede afectar a transcripciones con recortes agresivos.
+- No se detallan sesgos conocidos, composición completa del dataset de entrenamiento ni limitaciones de contexto.
+- La licencia Apache-2.0 permite uso comercial, pero el autor declara explícitamente la ausencia de datos AI Hub y CC-BY-NC; conviene verificar esta declaración antes de un despliegue en producción regulada.
+- El número de descargas (188) y de likes (1) es bajo, por lo que la validación comunitaria es limitada.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/minpeter/koasr-1.7b
-- Dataset de benchmark: https://huggingface.co/datasets/minpeter/koasr-wildbench
-- Demo interactiva: https://huggingface.co/spaces/minpeter/koasr-showcase
-- Coleccion de la suite KoASR: https://huggingface.co/collections/minpeter/koasr-commercial-safe-korean-asr-suite
+- Hugging Face: https://huggingface.co/minpeter/koasr-1.7b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Modelo comparable: https://huggingface.co/TeamUNIVA/qwen3_asr_1.7b_ko
-- Modelo comparable: https://huggingface.co/openai/whisper-large-v3-turbo
+- Dataset de evaluación: https://huggingface.co/datasets/minpeter/koasr-wildbench

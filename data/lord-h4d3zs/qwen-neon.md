@@ -2,49 +2,48 @@
 
 ## Resumen
 
-qwen-neon es un modelo de lenguaje publicado por el usuario Lord-H4D3ZS en Hugging Face, distribuido como un fine-tune con fusión de LoRA sobre Qwen/Qwen3.8-27B y orientado a tareas de código. El autor lo presenta como una build unificada para investigación en seguridad autorizada, CTF y DFIR (respuesta a incidentes y forense digital). Se distribuye principalmente en formato GGUF bajo licencia Apache 2.0.
+qwen-neon es un adaptador LoRA publicado por el usuario Lord-H4D3ZS sobre el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo independiente: el repositorio contiene pesos de adaptador (safetensors y una versión en GGUF de 0,32 GB) que deben aplicarse sobre el modelo base para funcionar. El autor lo etiqueta como orientado a código ("coder") y lo distribuye bajo licencia Apache 2.0.
 
-La ficha presenta una discrepancia importante entre la metadata y el contenido: el campo `base_model` apunta a un modelo de 27B, pero el recuento real de parámetros en safetensors es de 159.383.552 (aproximadamente 159 millones), y el único artefacto GGUF listado ocupa 0,32 GB. Es decir, los pesos publicados no corresponden a un modelo de 27B, sino a un modelo de escala mucho menor. Esta inconsistencia debe tenerse en cuenta antes de cualquier evaluación.
+El dato de parámetros reportado por Hugging Face (159.383.552, es decir, unos 159 millones) corresponde al tamaño de los tensores del adaptador, no al modelo completo. El modelo base declarado, Qwen3.8-27B, aporta la mayor parte de la capacidad; el adaptador modifica el comportamiento del modelo en la dirección del ajuste fino realizado por el autor.
 
-El modelo tiene un interés limitado para producción: no hay pipeline declarado, no se especifican idiomas, no hay benchmarks y la model card es mínima. Su relevancia es principalmente como artefacto de experimentación comunitaria en el ecosistema Qwen, no como modelo listo para despliegue serio.
+La relevancia de esta ficha es limitada y conviene ser explícito: se trata de un adaptador con muy poca tracción (220 descargas, 0 likes en el momento de la consulta), sin model card detallada, sin datos de entrenamiento publicados y sin benchmarks. Su interés práctico reside en la posibilidad de aplicar un ajuste fino ligero sobre Qwen3.8-27B mediante llama.cpp o vLLM, o de usar la variante fusionada y cuantizada que el autor referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen; detalles no disponibles) |
-| Parametros totales | 159.383.552 (según safetensors); el autor declara base de 27B, dato inconsistente |
-| Parametros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | no disponible (el ejemplo de la model card usa `-c 8192`) |
-| Tipos de cuantizacion | GGUF (cuantización concreta no especificada) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Qwen3.8-27B |
+| Parametros totales | 159.383.552 (tamaño del adaptador; el modelo base no se incluye en el repo) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en el adaptador; depende del modelo base (el ejemplo de la model card usa `-c 8192`) |
+| Tipos de cuantizacion | adaptador en safetensors y GGUF (0,32 GB); el base admite las cuantizaciones propias de Qwen3.8-27B |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no permite reconstruir la arquitectura con rigor. El autor indica que se trata de un "unified LoRA-merged coder build", es decir, un fine-tune sobre Qwen/Qwen3.8-27B en el que se han fusionado los adaptadores LoRA en los pesos base y posteriormente se ha convertido a GGUF. No se especifican la composición del dataset de ajuste, el número de tokens de entrenamiento, ni si hubo etapas de RLHF o DPO.
+El repositorio contiene un adaptador LoRA, es decir, matrices de bajo rango que se suman a determinadas capas del transformer base Qwen3.8-27B. El archivo `qwen27b-unified-lora.gguf` (0,32 GB) es el adaptador en formato GGUF y, tal como advierte el autor, no es ejecutable por sí solo: requiere cargarlo junto con el modelo base mediante `llama-server -m  --lora qwen27b-unified-lora.gguf`.
 
-Tampoco se detalla ninguna innovación técnica (atención lineal, decodificación especulativa, modos de razonamiento, etc.). La model card aclara únicamente que esta build no está "abliterated" (sin censura eliminada) y remite a una variante separada para ese fin. Dado que el recuento de parámetros de los safetensors no coincide con el modelo base declarado, no es posible confirmar qué arquitectura subyace realmente a los pesos publicados.
+No se han publicado datos sobre el conjunto de entrenamiento, el número de tokens utilizados, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se documenta el rango del LoRA, las capas objetivo ni los hiperparámetros de entrenamiento. La etiqueta "coder" sugiere un ajuste orientado a generación de código, pero no hay evidencia publicada que lo cuantifique. El autor menciona una variante fusionada y cuantizada lista para usar en `Lord-H4D3ZS/qwen-neon-abliterated`.
 
 ## Capacidades
 
-- Generación de texto y código: el autor la etiqueta como build "coder", orientada a tareas de programación.
-- Investigación en seguridad: uso declarado para CTF, DFIR y seguridad autorizada.
-- Conversión a GGUF: compatible con el ecosistema llama.cpp y llama-server.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generación de texto y código heredadas del modelo base Qwen3.8-27B, presumiblemente reforzadas en el dominio de programación por el ajuste LoRA (sin datos que lo confirmen).
+- Razonamiento multi-paso y matemáticas: dependen íntegramente del modelo base; el adaptador no documenta capacidades adicionales.
+- Tool calling y function calling: no documentado en el adaptador; debe verificarse contra el modelo base.
+- Soporte de agentes: no documentado.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no documentadas para el adaptador.
 
 ## Casos de uso
 
-- Experimentación con fine-tunes comunitarios de Qwen: sirve para probar pipelines de fusión de LoRA y conversión a GGUF antes de aplicarlos a modelos mayores.
-- Laboratorios de CTF: el modelo puede usarse como asistente local para generar y explicar scripts de explotación en entornos controlados, siempre dentro de un marco de seguridad autorizada.
-- Forense digital (DFIR): apoyo en la redacción de consultas y scripts de análisis de artefactos, con revisión humana obligatoria.
-- Inferencia local en hardware modesto: al ocupar 0,32 GB en GGUF, puede ejecutarse en CPU o GPU de gama baja para pruebas rápidas de concepto.
-- Evaluación comparativa de cuantizaciones: útil como banco de pruebas para medir degradación de calidad entre formatos GGUF en modelos pequeños.
-- Docencia y demostraciones: permite ilustrar el flujo completo de publicación de un modelo (safetensors, GGUF, model card) sin requerir infraestructura pesada.
+- Ajuste de un asistente de código sobre Qwen3.8-27B: aplicar el LoRA con llama.cpp (`--lora`) para obtener un comportamiento especializado en programación sin reentrenar el modelo completo, aprovechando que el adaptador pesa solo 0,32 GB.
+- Despliegue ligero en producción con llama-server: cargar el base GGUF más el adaptador y servir una API compatible con OpenAI para tareas de autocompletado de código, con contexto de 8k configurable en el ejemplo del autor.
+- Evaluación comparativa de ajustes finos: usar el adaptador como punto de partida para medir, con un harness propio, si el ajuste mejora sobre el base en tareas de código, dado que no hay benchmarks publicados.
+- Prototipado rápido en una sola máquina: al no requerir fusionar pesos, permite alternar entre el base y el adaptador sin duplicar el almacenamiento del modelo completo.
+- Integración en pipelines de CI/CD para revisión de código: siempre que se valide previamente la calidad del adaptador, puede desplegarse como servicio interno de sugerencias o detección de errores en diffs.
+- Base para nuevos ajustes incrementales: al ser un adaptador Apache 2.0, puede servir como inicialización para fine-tunings posteriores con LoRA sobre el mismo base.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en GGUF de 0,32 GB; los safetensors de 159M parámetros ocupan aproximadamente 0,6 GB en fp16.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es más que suficiente; también funciona en CPU.
-- Cabe holgadamente en GPU consumer y en sistemas integrados con suficiente RAM.
-- Despliegue: llama.cpp / llama-server (comando de ejemplo en la model card: `llama-server -m qwen27b-unified-lora.gguf -c 8192 -ngl 99 --jinja`), Ollama y potencialmente vLLM si se convierten los safetensors.
-- Latencia y throughput: no disponibles; por el tamaño, se espera latencia muy baja, pero no hay mediciones publicadas.
+- El adaptador en sí ocupa 0,32 GB en GGUF y el repo completo 1,0 GB; el coste real de VRAM lo determina el modelo base Qwen3.8-27B.
+- Para el base en precisión completa (BF16), se necesitan aproximadamente 54 GB de VRAM, lo que exige A100 80 GB, H100 80 GB o varias GPU.
+- Con cuantización de 4 bits del base, la inferencia puede caber en una RTX 4090 (24 GB) o en una RTX 3090, dependiendo del contexto configurado.
+- Despliegue recomendado: llama.cpp / llama-server con `--lora` para el adaptador GGUF; vLLM o TGI admiten LoRA en safetensors si se sirve el base en esos frameworks.
+- Latencia y throughput: no disponibles; dependen del hardware y de la cuantización del base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Lord-H4D3ZS/qwen-neon | 159M (safetensors) | no disponible | Apache 2.0 | Hugging Face, 175 descargas |
-| Qwen/Qwen3.8-27B (base declarado) | 27B | no disponible | no disponible en la información | Hugging Face |
-| Lord-H4D3ZS/qwen-neon-abliterated | no disponible | no disponible | no disponible | Hugging Face (variante del autor) |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| qwen-neon (este) | Adaptador de 159 M sobre Qwen3.8-27B | Depende del base | Apache 2.0 | safetensors, GGUF | Sin benchmarks ni datos de entrenamiento |
+| Qwen3.8-27B (base) | 27B (aprox.) | No disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo completo; el adaptador se apoya en él |
+| qwen-neon-abliterated | No disponible | No disponible | No disponible | No disponible | Variante fusionada y cuantizada citada por el autor |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos suficientes para comparar rendimiento con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia crítica de metadata: el `base_model` declarado (27B) no concuerda con los 159M parámetros reales en safetensors ni con el tamaño del GGUF (0,32 GB). Verificar los pesos antes de usarlos.
-- Ausencia de benchmarks: no hay evidencia publicada de calidad en código, matemáticas o razonamiento.
-- Model card mínima: sin información sobre datos de entrenamiento, idiomas ni sesgos.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; sin evaluación específica, no puede acotarse.
-- Uso declarado restringido por el autor a seguridad autorizada, CTF y DFIR; el uso comercial no está avalado por documentación técnica, aunque la licencia sea Apache 2.0.
-- Contexto no confirmado: el ejemplo de la model card usa 8192 tokens, pero no se garantiza como máximo soportado.
-- Sin pipeline declarado en Hugging Face: la integración automática con la API de inferencia no está disponible.
+- No es un modelo autónomo: sin el base Qwen3.8-27B no funciona; el archivo GGUF del adaptador no se ejecuta por sí solo.
+- Ausencia total de documentación sobre datos de entrenamiento, hiperparámetros y evaluación; no es posible verificar la calidad del ajuste.
+- Riesgo de alucinación heredado del modelo base, sin métricas publicadas que lo acoten.
+- Sin información sobre sesgos, idiomas soportados ni comportamiento en dominios sensibles.
+- Tracción muy baja (220 descargas, 0 likes): no hay evidencia de uso en producción ni comunidad que lo valide.
+- La licencia Apache 2.0 del adaptador no exime de cumplir las condiciones del modelo base; conviene revisar la licencia de Qwen3.8-27B antes de uso comercial.
+- El autor referencia una variante "abliterated"; ese tipo de modificaciones puede alterar el comportamiento del modelo de formas no documentadas y debe evaluarse con cuidado antes de desplegarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lord-H4D3ZS/qwen-neon
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.8-27B
-- Variante abliterated mencionada por el autor: https://huggingface.co/Lord-H4D3ZS/qwen-neon-abliterated
-- Repositorio de llama.cpp (para el comando de despliegue): https://github.com/ggerganov/llama.cpp
+- Repositorio del adaptador: https://huggingface.co/Lord-H4D3ZS/qwen-neon
+- Variante fusionada citada por el autor: https://huggingface.co/Lord-H4D3ZS/qwen-neon-abliterated
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

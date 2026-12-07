@@ -2,83 +2,87 @@
 
 ## Resumen
 
-LEMON (Learning Embeddings from Morphology Of Nuclei) es un modelo fundacional de visión por computador especializado en la representación de morfología nuclear en patología computacional. Lo desarrollan Loïc Chadoutaud, Alice Blondel, Hana Feki, Jacqueline Fontugne, Emmanuel Barillot y Thomas Walter, y se publica en el artículo arXiv:2603.25802 (2026). La versión aquí descrita es un port a formato timm de los pesos originales, publicado por el usuario 1aurent en Hugging Face.
+LEMON es un modelo fundacional de vision (ViT) especializado en morfología nuclear a nivel de célula individual para patología computacional. Lo desarrollan Loïc Chadoutaud, Alice Blondel, Hana Feki, Jacqueline Fontugne, Emmanuel Barillot y Thomas Walter, y esta versión concreta (`vit_base_patch8_224.lemon`) es un port a la librería `timm` publicado por el usuario `1aurent` en Hugging Face. El modelo se entrenó con MoCo v3 (aprendizaje autosupervisado contrastivo) sobre aproximadamente 10 millones de imágenes de núcleos individuales de 40x40 píxeles extraídas de unas 10.000 láminas TCGA.
 
-El modelo es un Vision Transformer de base con parches de 8x8 (ViT-B/8), 85,2 millones de parámetros y una dimensión de embedding de 768. Se preentrena con MoCo v3 de forma auto-supervisada sobre aproximadamente 10 millones de imágenes de células individuales de 40x40 píxeles extraídas de unas 10.000 láminas de TCGA. Su función es generar embeddings de 768 dimensiones para cada célula, que sirven como representación base para tareas posteriores de análisis histológico.
+El problema que resuelve es la representación compacta y transferible de morfología nuclear: en lugar de entrenar un clasificador desde cero para cada tarea de patología (detección de mitosis, grading, subtipado tumoral), se extraen embeddings del backbone y se entrena una cabeza ligera encima. Es relevante porque los modelos fundacionales específicos de dominio permiten reutilizar representaciones en cohortes y tareas distintas con pocos datos etiquetados, algo crítico en patología computacional donde las anotaciones son caras.
 
-Su relevancia radica en que ofrece una representación fundacional específica para morfología nuclear, un dominio donde los modelos genéricos de visión no capturan bien las particularidades de las imágenes histológicas a nivel celular. Al estar disponible en formato timm con pesos idénticos a los originales y licencia MIT, facilita su integración en pipelines de patología computacional sin necesidad de adaptar código propietario.
+Arquitectura ViT-Base con parches de 8x8 sobre entradas de 40x40 píxeles y 85,2 millones de parámetros. La salida es un vector de características por imagen, por lo que el pipeline declarado es `feature-extraction`, no generación ni clasificación directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-B/8): patch size 8, embed dim 768, depth 12, 12 heads, MLP ratio 4, qkv bias, LayerNorm (eps 1e-6), pos-embed absoluto aprendido |
-| Parametros totales | 85.224.960 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 3x40x40 píxeles, 26 tokens incl. CLS) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
+| Arquitectura | Vision Transformer (ViT-Base), entrenamiento autosupervisado MoCo v3 |
+| Parametros totales | 85.224.960 (85,2 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada 40 x 40 x 3 píxeles) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía timm/PyTorch pero no documentada) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato timm) |
+| Formato de pesos | safetensors (repo de 0,3 GB), cargable con `timm` |
 
 ## Arquitectura y entrenamiento
 
-LEMON emplea un Vision Transformer de base con parches de 8x8 píxeles, 12 bloques de transformador, 12 cabezas de atención y dimensión de embedding de 768. La entrada nativa es de 40x40 píxeles, lo que produce 26 tokens (25 parches más el token CLS). La representación global se obtiene mediante pooling del token CLS. El modelo usa pos-embeddings absolutos aprendidos para la resolución de 40x40 y permite entradas mayores (por ejemplo 224x224) mediante interpolación de pos-embeddings cuando se activa `dynamic_img_size`.
+El backbone es un ViT-Base estándar adaptado a imágenes pequeñas: parches de 8x8 sobre entradas de 40x40 píxeles (25 parches por imagen) y 3 canales RGB. El entrenamiento es autosupervisado con MoCo v3, una variante de aprendizaje contrastivo con momentum encoder y cola de negativos, sobre aproximadamente 10 millones de recortes de núcleos individuales de 40x40 píxeles procedentes de unas 10.000 láminas TCGA. No se documenta en la model card el uso de RLHF, DPO ni ajuste supervisado posterior; el modelo se distribuye como backbone de extracción de características.
 
-El preentrenamiento es auto-supervisado con MoCo v3 sobre aproximadamente 10 millones de imágenes de células individuales de 40x40 píxeles a 0,25 µm/píxel (aumento 40x), extraídas de cerca de 10.000 láminas del conjunto TCGA. No se indica en la información disponible el uso de RLHF, DPO ni ajuste supervisado posterior. El port a timm remapea los pesos 1:1 de forma bit-idéntica desde el checkpoint original `lemon_vitb8.pth.tar` (arquitectura `vitb8`, backbone `module.base_encoder.*` del checkpoint MoCo v3).
+La innovación principal es el dominio: en lugar de un ViT genérico entrenado en ImageNet, LEMON se preentrena sobre morfología nuclear a resolución de célula única, lo que produce representaciones más discriminativas para tareas de patología que un backbone genérico. El paper asociado (arXiv:2603.25802) describe el modelo fundacional completo; esta ficha corresponde únicamente al checkpoint ViT-Base portado a `timm`.
 
 ## Capacidades
 
-- Extracción de embeddings de 768 dimensiones para imágenes de células individuales (morfología nuclear).
-- Representación auto-supervisada entrenada específicamente en imágenes histológicas a nivel celular.
-- Soporte de entradas variables mediante interpolación de pos-embeddings (`dynamic_img_size = True`), aunque la resolución nativa es 40x40.
-- Preprocesado integrado en `pretrained_cfg` de timm (input 3x40x40, interpolación bilineal, crop_pct 1.0, media y desviación típica específicas de LEMON).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo de visión, no de lenguaje).
-- No dispone de capacidades multilingües, de audio ni de modo de razonamiento.
+- Extracción de embeddings de imágenes de núcleos celulares (salida vectorial por imagen).
+- Representaciones útiles como backbone para clasificación, clustering y recuperación de morfología nuclear.
+- Transferencia a tareas de patología computacional: subtipado tumoral, grading, detección de mitosis y análisis de morfología.
+- Aprendizaje autosupervisado: no requiere etiquetas para producir características.
+- Integración nativa con `timm` (`timm.create_model`), incluidas las transformaciones de normalización y redimensionado resueltas por `resolve_model_data_config`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No soporta texto, audio ni visión general: la entrada está restringida a recortes de 40x40 píxeles de núcleos.
 
 ## Casos de uso
 
-- Clasificación de tipos celulares en patología: usar los embeddings CLS de 768 dimensiones como entrada a un clasificador ligero (regresión logística, MLP) para distinguir subtipos nucleares en láminas histológicas.
-- Segmentación y agrupamiento de núcleos: agrupar embeddings de células individuales con técnicas como k-means o UMAP para descubrir poblaciones morfológicas en un tejido.
-- Búsqueda por similitud de células: indexar embeddings de un banco de células y recuperar las más parecidas morfológicamente para revisión por patólogos.
-- Detección de anomalías morfológicas: entrenar detectores de células atípicas comparando embeddings frente a una distribución de referencia de células normales.
-- Preentrenamiento transferido para tareas downstream: inicializar un cabezal de clasificación de grado tumoral o de subtipo histológico con el backbone LEMON congelado o ajustado finamente.
-- Análisis de cohorts a gran escala: procesar millones de células de múltiples láminas TCGA para estudios de asociación entre morfología nuclear y variables clínicas, aprovechando el bajo coste computacional del ViT-B/8 a 40x40.
+- Clasificación de subtipos tumorales: extraer embeddings de recortes nucleares de una cohorte y entrenar una regresión logística o un MLP ligero encima; el backbone preentrenado en TCGA reduce la necesidad de datos etiquetados.
+- Detección de mitosis: usar los embeddings como entrada a un clasificador binario mitosis/no mitosis en imágenes de 40x40, aprovechando que el modelo se entrenó precisamente sobre morfología nuclear.
+- Recuperación de núcleos similares: indexar embeddings y hacer búsqueda por similitud para encontrar casos morfológicamente parecidos en una base de datos de patología.
+- Control de calidad de segmentación: detectar recortes anómalos o mal segmentados comparando su embedding con la distribución de referencia de la cohorte.
+- Clustering no supervisado de morfología: agrupar núcleos por fenotipo para descubrir subpoblaciones celulares sin etiquetas.
+- Preentrenamiento para tareas downstream con pocos datos: inicializar un clasificador de grading o de respuesta a tratamiento cuando solo se dispone de cientos de anotaciones.
+- Extracción de características en pipelines de investigación: generar representaciones por lote para análisis estadístico o modelos de supervivencia en estudios de patología computacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni equivalentes de patología (por ejemplo, AUC en tareas downstream); solo referencia el paper arXiv:2603.25802, cuyos resultados no se detallan en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 85,2 millones de parámetros (unos 341 MB en FP32, unos 171 MB en FP16). Con entradas de 40x40 y batch pequeño, la VRAM necesaria es inferior a 1 GB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; para alto throughput se recomiendan A100, H100 o RTX 4090. Para lotes grandes de células, una RTX 3090 o RTX 4090 es más que suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3060, etc.).
-- Opciones de despliegue: timm con PyTorch (vía `timm.create_model('hf-hub:1aurent/vit_base_patch8_224.lemon', pretrained=True)`), exportación a ONNX o TorchScript; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de visión de este tipo).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el modelo (85,2 M de parámetros, ~0,34 GB de pesos); el consumo real depende del tamaño de lote y de las activaciones.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; A100, H100 o RTX 4090 son sobredimensionadas para este backbone y solo se justifican para procesar lotes grandes.
+- Cabe en GPU de consumo: sí, en GTX 1660, RTX 3060, RTX 4060 y superiores; también en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: `timm` con PyTorch (vía `timm.create_model` desde el hub), exportación a ONNX o TorchScript para servir en producción; no hay soporte documentado para vLLM, llama.cpp ni Ollama (no es un modelo de lenguaje).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; al tratarse de entradas de 40x40 con 25 parches, el coste por imagen es bajo y el throughput vendrá limitado por el preprocesado y la E/S.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LEMON (este modelo) | 85,2 M | 3x40x40 px (nativa) | MIT | Hugging Face (timm) |
-| Alternativas de patología computacional | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto / entrada | Entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LEMON ViT-Base (este) | 85,2 M | 40x40 px, parche 8x8 | MoCo v3, ~10 M núcleos TCGA | MIT | Hugging Face (`1aurent/vit_base_patch8_224.lemon`) |
+| LEMON original (`aliceblondel/LEMON`) | no disponible | no disponible | MoCo v3 sobre TCGA | MIT | Hugging Face (`lemon_vitb8.pth.tar`) |
+| ViT-Base ImageNet (timm) | ~86 M | 224x224 px, parche 16x16 | Supervisado ImageNet | Apache 2.0 / MIT según checkpoint | Amplia |
 
-No se dispone en la información proporcionada de datos sobre modelos comparables de patología computacional a nivel celular (por ejemplo, otros modelos fundacionales de núcleos o de parches histológicos) con los que establecer una comparación cuantitativa. Se indica "no disponible".
+La comparación con backbones genéricos de ImageNet es la referencia natural: LEMON está especializado en morfología nuclear y entradas pequeñas, mientras que un ViT-Base de ImageNet ofrece representaciones generales pero menos adaptadas al dominio. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en imágenes de células individuales a 40x40 píxeles y 0,25 µm/píxel; su uso fuera de ese dominio (otras resoluciones, otras modalidades de imagen) requiere validación empírica.
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta instrucciones.
-- Riesgo de sesgo derivado del conjunto de entrenamiento (TCGA): la distribución de tejidos, tinciones y poblaciones puede no representar otros entornos clínicos o laboratorios.
-- No se documentan evaluaciones de robustez, calibración ni alucinación (en el sentido de representaciones erróneas) en la información disponible.
-- Aunque la licencia es MIT y permite uso comercial, se recomienda revisar las condiciones de los datos originales de TCGA para cualquier aplicación clínica.
-- No apto para diagnóstico clínico directo sin validación regulatoria y supervisión profesional.
-- El port a timm no incluye cabezal de clasificación (`num_classes=0`); es un extractor de características, no un clasificador listo para usar.
+- El modelo está especializado en recortes de núcleos de 40x40 píxeles; no es adecuado para imágenes de campo completo ni para visión general.
+- No procesa texto ni audio; no soporta generación, razonamiento ni agentes.
+- Riesgo de sesgo de dominio: entrenado sobre láminas TCGA, puede generalizar peor a otras fuentes (distintos escáneres, tinciones o laboratorios) sin validación previa.
+- Riesgo de alucinación no aplica en el sentido de modelos generativos, pero los embeddings pueden producir agrupaciones engañosas si la segmentación de entrada es deficiente.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los datos TCGA subyacentes y del paper original para atribución.
+- No hay información publicada sobre cuantización, latencia ni benchmarks downstream; validar el rendimiento en la tarea concreta antes de producción.
+- El número de descargas (67) y likes (0) indica adopción temprana; no hay evidencia comunitaria de robustez en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1aurent/vit_base_patch8_224.lemon
-- Pesos y código originales: https://huggingface.co/aliceblondel/LEMON
-- Artículo (arXiv): https://arxiv.org/abs/2603.25802
-- DOI: https://doi.org/10.48550/arXiv.2603.25802
+- Hugging Face: https://huggingface.co/1aurent/vit_base_patch8_224.lemon
+- Modelo original LEMON: https://huggingface.co/aliceblondel/LEMON
+- Paper LEMON: https://arxiv.org/abs/2603.25802
+- Repositorio HistoSSLscaling (imagen de ejemplo): https://github.com/owkin/HistoSSLscaling
+- Librería timm: https://github.com/huggingface/pytorch-image-models

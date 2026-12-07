@@ -2,101 +2,109 @@
 
 ## Resumen
 
-`danaeludy/my_awesome_model` es un modelo de clasificación de texto obtenido mediante fine-tuning de `distilbert/distilbert-base-uncased`, la versión destilada de BERT con 66.955.010 parámetros. Lo publica el usuario danaeludy en Hugging Face y su model card se ha generado automáticamente con la herramienta `Trainer` de Transformers, sin documentación adicional sobre el conjunto de datos, las etiquetas ni el uso previsto. Es, por tanto, un modelo de demostración o de experimentación, no un artefacto listo para producción.
+my_awesome_model es un modelo de clasificación de texto obtenido mediante fine-tuning de distilbert-base-uncased, publicado por el usuario danaeludy en Hugging Face. Se trata de un modelo encoder-only de la familia DistilBERT, con 66.955.010 parámetros totales, entrenado con la librería Transformers y exportado en formato safetensors. Su propósito es la clasificación de secuencias de texto, presumiblemente binaria o multiclase, aunque la model card no especifica la tarea concreta ni el dataset empleado.
 
-La relevancia práctica es limitada pero ilustrativa: sirve como ejemplo canónico del flujo de fine-tuning para clasificación de texto con la librería Transformers, con un resultado declarado de 0,931 de accuracy y 0,2365 de pérdida sobre un conjunto de evaluación no identificado. Su tamaño reducido (unos 0,5 GB de repositorio, 67 millones de parámetros) permite ejecutarlo en CPU y en cualquier GPU de consumo, y la licencia Apache 2.0 facilita su reutilización.
+El modelo parte de distilbert-base-uncased, la versión destilada de BERT base, que reduce el número de capas a la mitad (6 capas transformer) manteniendo una dimensión oculta de 768 y 12 cabezas de atención. DistilBERT conserva aproximadamente el 97% del rendimiento de BERT base con un 40% menos de parámetros, lo que lo convierte en una opción ligera para tareas de clasificación en producción con requisitos de latencia y coste bajos.
 
-Arquitectura transformer encoder de 6 capas con 66 millones de parámetros, ventana de 512 tokens (límite propio de DistilBERT) y tokenizador WordPiece en inglés sin distinción de mayúsculas. No es un modelo generativo: no produce texto libre, solo una etiqueta por secuencia.
+La relevancia de esta ficha es limitada: se trata de un modelo de demostración generado automáticamente por el Trainer de Hugging Face, con una model card incompleta (el propio autor indica "More information needed" en varias secciones) y sin resultados de benchmarks publicados en el model-index. Aun así, los datos de entrenamiento reportados (accuracy de 0,9301 en validación) permiten caracterizar su comportamiento en la tarea concreta para la que fue ajustado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, 6 capas, destilado de BERT-base) |
+| Arquitectura | Transformer encoder-only (DistilBERT, 6 capas, 768 dimensiones ocultas, 12 cabezas de atencion) |
 | Parametros totales | 66.955.010 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite de `distilbert-base-uncased`; no declarado en la model card) |
-| Tipos de cuantizacion | no disponible en el repositorio; al ser un modelo de 67 M paramétricos admite cuantización a int8 y fp16 con herramientas estándar (PyTorch, ONNX Runtime) |
-| Idiomas soportados | no disponible en la model card; el tokenizador base es WordPiece en inglés sin distinción de mayúsculas, por lo que el entrenamiento se realizó previsiblemente en inglés |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; DistilBERT base admite hasta 512 tokens de entrada |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible; el modelo base distilbert-base-uncased esta entrenado principalmente en ingles |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repositorio de 0,5 GB, librería transformers) |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Modelo base | distilbert/distilbert-base-uncased |
+| Tamano del repositorio | 1.1 GB |
+| Descargas | 39 |
+| Likes | 0 |
+| Fecha de creacion | 2026-10-28 |
+| Ultima actualizacion | 2026-11-06 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `distilbert-base-uncased`, un transformer encoder de 6 capas y 66 millones de parámetros obtenido por destilación de conocimiento de BERT-base (12 capas, 110 M). DistilBERT reduce el número de capas a la mitad conservando el ancho de representación (768 dimensiones), lo que rebaja el coste computacional aproximadamente un 40 % a cambio de una pérdida moderada de rendimiento en las tareas originales. La cabeza de clasificación es una capa lineal sobre el token `[CLS]`, sustituida durante el fine-tuning.
+La arquitectura es un transformer encoder-only de tipo DistilBERT, la variante destilada de BERT base. Consta de 6 capas transformer con 768 dimensiones ocultas y 12 cabezas de atencion, lo que da lugar a los 66.955.010 parametros reportados en safetensors. Sobre esta base se anade una cabeza de clasificacion de secuencia (pooler + capa lineal) cuyo numero de clases no se especifica en la model card. El modelo base distilbert-base-uncased fue entrenado mediante destilacion de conocimiento a partir de BERT base, con un vocabulario WordPiece de 30.522 tokens y entrenamiento sobre texto en ingles sin distincion de mayusculas.
 
-El entrenamiento se realizó con el `Trainer` de Transformers durante 2 épocas, con learning rate 2e-5, batch de 16 en entrenamiento y evaluación, optimizador `AdamW_TORCH_FUSED` (betas 0,9/0,999, epsilon 1e-8), scheduler lineal y semilla 42, hasta el paso 3126 (1563 pasos por época). El conjunto de datos no se identifica en la model card («unknown dataset»), y no se declara ninguna técnica de alineación (RLHF, DPO) ni innovación arquitectónica adicional. Con 1563 pasos por época y batch 16, el volumen de entrenamiento rondaría los 25.000 ejemplos por época si no se aplicó acumulación de gradientes, extremo que la model card no confirma.
+El fine-tuning se realizo con el Trainer de Hugging Face sobre un dataset no identificado (la model card indica "unknown dataset"). Los hiperparametros documentados son: learning rate de 2e-05, batch size de entrenamiento y evaluacion de 8, semilla 42, optimizador AdamW con betas (0,9, 0,999) y epsilon 1e-08, scheduler lineal y 2 epocas. El entrenamiento consta de 6.250 pasos (3.125 por epoca). No se documenta el uso de RLHF, DPO ni ninguna tecnica de alineacion adicional, algo esperable en un modelo encoder-only de clasificacion.
+
+La evolucion del entrenamiento muestra una perdida de entrenamiento que baja de 0,2527 a 0,1589 entre la primera y la segunda epoca, mientras que la perdida de validacion se mantiene practicamente plana (0,2885 en la epoca 1 frente a 0,2935 en la epoca 2) y la accuracy sube de 0,9061 a 0,9301. Este patron sugiere un cierto sobreajuste a partir de la primera epoca, aunque sin datos del conjunto de test no puede confirmarse.
 
 ## Capacidades
 
-- Clasificación de secuencias de texto en un número de clases no especificado (el cabezal de clasificación se define en el checkpoint, pero la model card no documenta las etiquetas).
-- Inferencia sobre entradas de hasta 512 tokens; las secuencias más largas se truncan.
-- Ejecución en CPU con latencia baja gracias a los 67 M de parámetros.
-- Compatible con el pipeline `text-classification` de Transformers y con Text Embeddings Inference (etiqueta `text-embeddings-inference` y `endpoints_compatible` en el repositorio).
-- No soporta generación de texto, razonamiento multi-paso, código, matemáticas, visión ni audio.
-- No soporta tool calling ni function calling: es un clasificador, no un modelo de instrucciones.
-- No soporta flujos de agentes ni modo «thinking».
-- Capacidades multilingües: no disponibles; el vocabulario base es inglés.
+- Clasificacion de texto: tarea principal del modelo, con una accuracy de 0,9301 en el conjunto de evaluacion reportado por el autor.
+- Inferencia encoder-only: genera una distribucion de probabilidad sobre las clases de salida a partir de la representacion contextual del token [CLS]; no genera texto libre.
+- Procesamiento de secuencias de hasta 512 tokens (limite del modelo base DistilBERT), aunque la model card no lo confirma explicitamente.
+- Compatible con Text Embeddings Inference y endpoints de Hugging Face (tags `text-embeddings-inference` y `endpoints_compatible`).
+- No soporta tool calling ni function calling: es un modelo de clasificacion, no un modelo generativo.
+- No soporta razonamiento multi-paso ni comportamiento agente.
+- Capacidades multilingues no documentadas; el modelo base esta entrenado fundamentalmente en ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- **Clasificación de tickets de soporte**: siempre que se reentrene con un conjunto etiquetado propio, el modelo puede asignar categorías a mensajes de hasta 512 tokens con un coste de inferencia mínimo en CPU, lo que permite desplegarlo en el backend sin GPU dedicada.
-- **Moderación de comentarios en inglés**: clasificador binario o multiclase de toxicidad o spam sobre textos cortos, con latencia de milisegundos y posibilidad de ejecutarse en el mismo proceso que la aplicación.
-- **Enrutado de correo entrante**: asignación de departamento (ventas, facturación, soporte técnico) a partir del asunto y el primer párrafo del cuerpo, dado que la ventana de 512 tokens cubre la mayoría de correos tras el truncado.
-- **Etiquetado de reseñas de producto**: clasificación de sentimiento o de temática en reseñas breves, con un coste de entrenamiento de minutos en una única GPU de consumo.
-- **Filtro previo en pipelines de datos**: primera etapa de cribado para descartar documentos irrelevantes antes de pasarlos a un modelo mayor, reduciendo el coste total del pipeline.
-- **Prototipado y docencia**: ejemplo reproducible de fine-tuning con `Trainer` para demostrar el flujo completo (tokenización, hiperparámetros, evaluación y publicación en el Hub).
-- **Extracción de señales en tiempo real**: clasificación de eventos o mensajes en streaming dentro de un sistema de monitorización, donde el modelo cabe en memoria (menos de 300 MB en fp32) y no requiere infraestructura de inferencia especializada.
+- Clasificacion de tickets de soporte: el modelo puede asignar una categoria predefinida (por ejemplo, facturacion, incidencia tecnica, reclamacion) a cada mensaje entrante; su tamano reducido permite procesar miles de tickets por minuto en CPU.
+- Moderacion de contenido en foros o comentarios: con una cabeza de clasificacion binaria (toxico/no toxico) y 66,9 M de parametros, se puede desplegar en el borde o en un servicio ligero con latencia de milisegundos.
+- Analisis de sentimiento en resenas de producto: ajustando la cabeza de salida a tres clases (positivo, neutro, negativo), el modelo sirve como clasificador de bajo coste para pipelines de analitica de opinion.
+- Filtrado de spam en correo o formularios: la arquitectura encoder-only es adecuada para clasificacion binaria de textos cortos con requisitos de throughput alto y presupuesto de GPU nulo.
+- Enrutamiento de consultas en un chatbot: usar el modelo como clasificador de intencion previo a un LLM generativo, de modo que solo las consultas complejas se envien al modelo grande y las simples se resuelvan con respuestas predefinidas.
+- Etiquetado de datos a gran escala: emplear el modelo para preetiquetar corpus de entrenamiento (active learning) antes de la revision humana, reduciendo el coste de anotacion en proyectos de NLP.
+- Clasificacion de documentos en pipelines de ingestion: categorizar articulos, informes o correos en un sistema ETL documental, aprovechando que el modelo cabe en CPU y no requiere GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-La model card solo declara métricas sobre un conjunto de evaluación no identificado, y el `model-index` del repositorio no contiene resultados. No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible.
+El model-index de la model card no contiene resultados publicados (`results: []`). Los unicos datos disponibles son los de validacion durante el entrenamiento, reportados por el autor:
 
-| Metrica | Valor | Conjunto |
+| Metrica | Epoca 1 (step 3125) | Epoca 2 (step 6250) |
 |---|---|---|
-| Loss (evaluación, época 1) | 0,2166 | no identificado |
-| Accuracy (evaluación, época 1) | 0,9152 | no identificado |
-| Loss (evaluación, época 2) | 0,2365 | no identificado |
-| Accuracy (evaluación, época 2) | 0,9310 | no identificado |
-| Loss (entrenamiento, época 1) | 0,2227 | no identificado |
-| Loss (entrenamiento, época 2) | 0,1419 | no identificado |
+| Training loss | 0,2527 | 0,1589 |
+| Validation loss | 0,2885 | 0,2935 |
+| Accuracy | 0,9061 | 0,9301 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, GLUE, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM en fp32**: aproximadamente 268 MB de pesos, más activaciones y overhead del runtime; en la práctica cabe en menos de 1 GB.
-- **VRAM en fp16**: aproximadamente 134 MB de pesos.
-- **VRAM en int8**: aproximadamente 67 MB de pesos.
-- **CPU**: viable para inferencia en producción a baja concurrencia; un único núcleo moderno procesa secuencias de 128 tokens en decenas de milisegundos.
-- **GPU recomendadas**: cualquier GPU con al menos 2 GB de memoria; no requiere A100 ni H100. Una RTX 4090, RTX 3060 o incluso una GTX 1650 son suficientes. El entrenamiento de 2 épocas cabe en una GPU de consumo.
-- **Opciones de despliegue**: pipeline de Transformers, Text Embeddings Inference (soportado según las etiquetas del repositorio), ONNX Runtime, TorchServe, FastAPI con `pipeline`, o exportación a GGUF para llama.cpp en caso de necesitar cuantización agresiva (no publicada en el repositorio).
-- **Latencia y throughput**: no disponibles como cifras oficiales. Por el tamaño del modelo, se espera un throughput de miles de secuencias por segundo en GPU y de centenares por segundo en CPU multinúcleo, con batch 16-64.
+- VRAM estimada para inferencia en fp32: aproximadamente 268 MB solo para pesos (66,9 M de parametros x 4 bytes), mas activaciones y overhead del runtime; en la practica, menos de 1 GB.
+- VRAM estimada en fp16: aproximadamente 134 MB para pesos; el modelo completo se ejecuta comodamente en cualquier GPU consumer.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de VRAM (GTX 1050, RTX 2060, RTX 3060, RTX 4090, etc.); tambien es viable en CPU.
+- GPU recomendadas: no requiere GPU dedicada; para lotes grandes se recomienda una T4, L4 o RTX 4090 por su relacion coste/throughput.
+- Opciones de despliegue: transformers (Pipeline de text-classification), Text Embeddings Inference (tag `text-embeddings-inference`), endpoints de Hugging Face (tag `endpoints_compatible`), ONNX Runtime y TorchScript para optimizacion en CPU.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput de miles de secuencias por segundo en GPU moderna y de cientos en CPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `danaeludy/my_awesome_model` | 66,9 M | 512 tokens | accuracy 0,931 en conjunto no identificado | Apache 2.0 | Hugging Face; 0 descargas, 0 likes |
-| `distilbert/distilbert-base-uncased` | 66,9 M | 512 tokens | modelo base sin fine-tuning; resultados GLUE publicados por el autor original | Apache 2.0 | ampliamente usado |
-| `google-bert/bert-base-uncased` | 110 M | 512 tokens | superior al destilado en GLUE, con ~65 % más de parámetros | Apache 2.0 | referencia estándar |
-| `FacebookAI/roberta-base` | 124,6 M | 514 tokens | mejor rendimiento medio en clasificación, mayor coste | MIT | ampliamente usado |
-| `microsoft/deberta-v3-small` | 141,5 M | 512 tokens | habitualmente superior en tareas de clasificación; requiere tokenizador SentencePiece | MIT | ampliamente usado |
+| my_awesome_model (este) | 66,9 M | 512 (segun base) | Clasificacion de texto | apache-2.0 | Hugging Face |
+| distilbert-base-uncased | 66,9 M | 512 | Modelo base (MLM) | apache-2.0 | Hugging Face |
+| bert-base-uncased | 110 M | 512 | Modelo base (MLM) | apache-2.0 | Hugging Face |
+| roberta-base | 125 M | 512 | Modelo base (MLM) | mit | Hugging Face |
 
-La comparación de rendimiento con este modelo concreto no es posible: no hay resultados de benchmarks estándar y el conjunto de evaluación no está identificado, por lo que la accuracy de 0,931 no es comparable con las cifras de GLUE de los modelos citados.
+La comparativa se limita a modelos base de la misma familia o tamano, ya que la model card no identifica la tarea concreta ni el dataset, lo que impide comparar rendimiento frente a clasificadores especificos. No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- **Conjunto de datos desconocido**: la model card indica explícitamente «unknown dataset» y «More information needed» en descripción, usos previstos y datos de entrenamiento. No es posible saber qué etiquetas predice el modelo ni en qué dominio se entrenó.
-- **Sobreajuste probable**: la pérdida de entrenamiento baja de 0,2227 a 0,1419 entre épocas, mientras que la de validación sube de 0,2166 a 0,2365 y la accuracy mejora solo 1,6 puntos. La segunda época no aporta generalización y el checkpoint final es probablemente el peor de los dos en validación.
-- **Riesgo de alucinación**: no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza en entradas fuera de distribución; no se han publicado métricas de calibración.
-- **Limitación de contexto**: 512 tokens con truncado; textos más largos pierden información sin aviso.
-- **Idioma**: el tokenizador base es inglés sin distinción de mayúsculas; el rendimiento en castellano no está documentado y previsiblemente será deficiente.
-- **Licencia**: Apache 2.0 permite uso comercial y modificación, pero al derivar de `distilbert-base-uncased` conviene conservar los avisos de copyright y verificar las condiciones del modelo base.
-- **Madurez**: repositorio con 0 descargas y 0 likes, creado y actualizado el mismo día, generado automáticamente por `Trainer`. No hay tests, demo, paper ni issues. No debe usarse en producción sin reentrenamiento y evaluación propios.
-- **Sesgos**: no documentados; los sesgos del corpus inglés de DistilBERT (Wikipedia y BookCorpus) se heredan sin mitigación declarada.
-- **Versiones de framework**: entrenado con Transformers 5.21.0, PyTorch 2.15.0, Datasets 5.1.0 y Tokenizers 0.23.3, versiones que pueden requerir ajustes para cargar el modelo en entornos más antiguos.
+- Model card incompleta: el autor indica "More information needed" en descripcion, usos previstos, limitaciones y datos de entrenamiento; no se conoce la tarea exacta ni el numero de clases.
+- Dataset de entrenamiento desconocido: no puede evaluarse la representatividad ni los sesgos del corpus utilizado.
+- Riesgo de alucinacion no aplicable en sentido estricto (no es generativo), pero si de clasificaciones erroneas fuera de la distribucion de entrenamiento.
+- Posible sobreajuste: la perdida de validacion aumenta ligeramente entre la epoca 1 y la 2 mientras la de entrenamiento cae, sin datos de test que confirmen la generalizacion.
+- Idioma: el modelo base esta entrenado principalmente en ingles; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
+- Contexto limitado a 512 tokens por la arquitectura DistilBERT; textos mas largos requieren truncamiento o fragmentacion.
+- Licencia apache-2.0: permite uso comercial y modificacion, pero el modelo se distribuye sin garantias y sin soporte del autor.
+- Sin mantenimiento aparente: 39 descargas, 0 likes y una unica actualizacion una semana despues de la creacion; no es un modelo recomendado para produccion sin una evaluacion previa sobre datos propios.
+- El tag `generated_from_trainer` y la plantilla automatica indican que el autor no reviso la model card, por lo que los metadatos pueden ser incompletos o imprecisos.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/danaeludy/my_awesome_model)
-- [Modelo base: distilbert/distilbert-base-uncased](https://huggingface.co/distilbert/distilbert-base-uncased)
-- No se han encontrado en la búsqueda web enlaces relevantes al modelo, a un paper, a un blog técnico ni a un repositorio de código. Los resultados devueltos por la búsqueda no guardan relación con el modelo y se han descartado.
+- Modelo en Hugging Face: https://huggingface.co/danaeludy/my_awesome_model
+- Modelo base DistilBERT: https://huggingface.co/distilbert/distilbert-base-uncased
+- Documentacion de Transformers (text-classification): https://huggingface.co/docs/transformers/tasks/sequence_classification
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Paper de DistilBERT (Sanh et al., 2019): https://arxiv.org/abs/1910.01108

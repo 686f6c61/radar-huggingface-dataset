@@ -2,212 +2,107 @@
 
 ## Resumen
 
-KucLab Hertz 0.5 es un asistente conversacional bilingüe checo-inglés especializado en STEM, programación y desarrollo web, desarrollado por KucLab sobre el modelo base `google/gemma-4-12B-it` de Google. Se trata de un fine-tuning LoRA (r=8, alpha=16) fusionado en los pesos del modelo base, entrenado mediante QLoRA sobre un corpus auto-destilado. El objetivo principal de esta versión es modificar la personalidad del modelo hacia un tono más directo y con humor seco u oscuro, reduciendo las muletillas reflexivas del tipo «como IA no puedo…», y mejorar la calidad del código web generado evitando patrones genéricos de «AI slop».
+KucLab Hertz 0.5 es un ajuste fino mediante LoRA del modelo google/gemma-4-12B-it, desarrollado por KucLab con el objetivo de crear un asistente especializado en disciplinas STEM (física, química, biología y matemáticas), programación y desarrollo web, con soporte nativo para checo e inglés. El modelo parte de los 11.950 millones de parámetros del Gemma 4 12B instructivo de Google y hereda su ventana de contexto de 262.144 tokens, aunque se despliega por defecto con `num_ctx` de 65.536.
 
-El modelo hereda del base una ventana de contexto de 262 144 tokens, aunque se despliega por defecto con `num_ctx` de 65 536. Los pesos se distribuyen en formato GGUF (cuantización Q4_K_M, aproximadamente 7,4 GB) para su uso con llama.cpp u Ollama, junto con el adaptador LoRA crudo. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones. Su relevancia radica en ser un ejemplo de fine-tuning dirigido a un idioma minoritario (checo) con un corpus muy reducido (1036 filas), y en la transparencia con la que se publican las regresiones de rendimiento detectadas.
+La propuesta diferencial de Hertz 0.5 no es tanto el rendimiento bruto como el perfil de personalidad: el autor buscó un tono directo, con humor seco o negro cuando encaja, menos coletillas defensivas del tipo "como IA no puedo" en temas ordinarios, y una instrucción explícita contra el "AI slop" en la generación de código web (sin degradados genéricos, sin glassmorphism gratuito, sin copy de marketing cliché). El entrenamiento se realizó por autodestilación: Qwen3.8-27B actuó como profesor generador de datos y el modelo final se ajustó sobre ese corpus.
 
-## Especificaciones técnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | Transformer (base: `google/gemma-4-12B-it`) |
-| Parametros totales | 11,95 mil millones (base) |
-| Parametros activos | no aplicable (modelo denso) |
-| Longitud de contexto | 262 144 tokens (nativo), 65 536 por defecto en despliegue |
-| Tipos de cuantizacion | GGUF Q4_K_M (7,4 GB) |
-| Idiomas soportados | Checo (cs), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, safetensors (adaptador LoRA) |
-
-## Arquitectura y entrenamiento
-
-La arquitectura es la del modelo base `gemma-4-12B-it`, un transformer denso de 11,95 mil millones de parámetros con soporte nativo de 262 144 tokens de contexto y capacidades de *tool calling*. Hertz 0.5 se obtiene mediante un fine-tuning LoRA de rango 8 y alpha 16, entrenado con QLoRA y fusionado en los pesos base en bf16 antes de cuantizarse a GGUF. El corpus de entrenamiento consta de 1036 filas: 285 nuevas generadas en esta ronda mediante auto-destilación (conceptos STEM, personalidad/humor, componentes de desarrollo web y planificación de agentes paso a paso) y 736 filas reutilizadas del corpus de Hertz 0.4.
-
-El proceso de auto-destilación utiliza a `Qwen3.8-27B` de Alibaba/Tongyi como modelo maestro que genera las respuestas de entrenamiento, sin que el propio Hertz participe en la generación de datos. No se menciona el uso de RLHF ni DPO en el proceso. La innovación principal es la dirección del fine-tuning hacia la personalidad y el estilo de salida, más que hacia la capacidad bruta, lo que produce un cambio medible en el comportamiento del modelo.
-
-## Capacidades
-
-- Generación de texto conversacional en checo e inglés con personalidad directa y humor seco u oscuro, evitando muletillas reflexivas en temas cotidianos.
-- Razonamiento STEM en física, química, biología y matemáticas, aunque con una precisión inferior a la del modelo base.
-- Generación de código limpio para desarrollo web (HTML/CSS), entrenado para evitar patrones genéricos de «AI slop» como degradados, glassmorphism o textos de marketing clichés.
-- Soporte de *tool calling* y *function calling*: el modelo base lo soporta de forma nativa, pero el fine-tuning no ha añadido ejemplos de entrenamiento específicos para uso de herramientas.
-- Planificación de agentes paso a paso (*agentic step-by-step planning*) gracias a los ejemplos añadidos en esta versión.
-- Terminología científica checa-inglesa mejorada: el modelo logra el mejor resultado del proyecto en el benchmark de términos técnicos (75,7 % total).
-- Identificación correcta como modelo KucLab (no como «Gemma») mediante el sistema de prompts y el LoRA.
-
-## Casos de uso
-
-- **Asistencia STEM en checo**: estudiantes e investigadores de habla checa pueden plantear problemas de física, matemáticas o química en su idioma nativo y recibir explicaciones coherentes. El modelo está entrenado específicamente con terminología científica checa, aunque su precisión en opción múltiple es inferior al modelo base.
-- **Generación de código web con estilo propio**: desarrolladores web que buscan componentes HTML/CSS limpios y sin el aspecto genérico de las IA. El modelo está entrenado para evitar gradientes, glassmorphism y textos de marketing cliché, produciendo código semántico y honesto.
-- **Traducción de terminología científica checo-inglés**: el modelo logra un 81,6 % en CS→EN y un 69,9 % en EN→CS en el benchmark de 206 términos técnicos, siendo útil para documentación técnica, papers y glosarios.
-- **Chat con personalidad en entornos de soporte**: para comunidades checas que quieran un asistente con carácter y sin respuestas evasivas en temas cotidianos. El modelo mantiene los límites de seguridad en solicitudes dañinas, pero evita el exceso de cortesía.
-- **Prototipado de agentes con planificación paso a paso**: aunque el fine-tune no añade ejemplos de tool calling, el modelo puede razonar de forma secuencial para tareas de planificación, útil en prototipos de agentes con frameworks como LangChain.
-- **Despliegue local en hardware modesto**: con la cuantización Q4_K_M de 7,4 GB, el modelo cabe en GPUs consumer de 8-16 GB y puede ejecutarse con Ollama en una laptop, ideal para aplicaciones offline en contextos educativos.
-
-## Benchmarks y rendimiento
-
-El autor publica resultados de dos benchmarks propios, medidos con la misma metodología, prompts y cuantización (Ollama Q4_K_M) para ambos modelos. Es importante señalar que el subconjunto MMLU-Pro STEM es propio del proyecto (240 preguntas), no la versión oficial completa.
-
-**MMLU-Pro STEM (240 preguntas, subconjunto del proyecto)**
-
-| Materia | Base (gemma-4-12B-it) | Hertz 0.5 | Delta |
-|---|---|---|---|
-| Biologia | 86,7 % | 78,3 % | −8,4 pp |
-| Quimica | 61,7 % | 53,3 % | −8,4 pp |
-| Matematicas | 83,3 % | 78,3 % | −5,0 pp |
-| Fisica | 71,7 % | 65,0 % | −6,7 pp |
-| **Total** | **75,8 %** | **68,8 %** | **−7,0 pp** |
-
-**Terminologia cientifica checa (206 terminos, CS↔EN)**
-
-| Direccion | Hertz 0.3 | Hertz 0.5 | Delta |
-|---|---|---|---|
-| CS→EN | 79,6 % | 81,6 % | +2,0 pp |
-| EN→CS | 51,5 % | 69,9 % | +18,4 pp |
-| **Total** | **65,5 %** | **75,7 %** | **+10,2 pp** |
-
-Para contexto, Google publica un 77,2 % en el MMLU-Pro completo para `gemma-4-12B-it`, cercano a la medición del propio proyecto (75,8 %) sobre su subconjunto STEM. La regresión de 7 puntos en el subconjunto STEM es real y confirmada con metodología corregida; el autor lo atribuye a la escasez de datos STEM nuevos en esta ronda.
-
-## Requisitos de hardware
-
-- **VRAM estimada**: el GGUF Q4_K_M pesa aproximadamente 7,4 GB, por lo que cabe en GPUs consumer con 8-16 GB de VRAM (RTX 3070, RTX 4060, RTX 4090, etc.). Con contexto de 65 536 tokens la memoria puede superar los 10-12 GB.
-- **GPU recomendadas**: para inferencia local, una RTX 3090/4090 o equivalente ofrece margen suficiente. Para despliegue servidor, A100 o H100 si se usa el modelo sin cuantizar.
-- **Opciones de despliegue**: llama.cpp, Ollama (comando `ollama pull hf.co/KucLab/kuclab-hertz-0.5:Q4_K_M`), y compatible con vLLM o TGI si se usan pesos sin cuantizar.
-- **Latencia**: no se publican datos de latencia ni throughput en la información disponible. El tamaño de 7,4 GB en Q4_K_M sugiere una generación de unos 30-60 tokens/s en hardware consumer moderno, pero es una estimación no confirmada.
-
-## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | MMLU-Pro (subconjunto) | Terminologia checa | Licencia |
-|---|---|---|---|---|---|
-| **Hertz 0.5** | 11,95B | 262 144 | 68,8 % | 75,7 % | Apache 2.0 |
-| **Hertz 0.4** | 11,95B | 262 144 | no publicado | no publicado | Apache 2.0 |
-| **Hertz 0.3** | 11,95B | 262 144 | no publicado | 65,5 % | Apache 2.0 |
-| `gemma-4-12B-it` (base) | 11,95B | 262 144 | 75,8 % (proyecto) / 77,2 % (oficial) | no aplicable | Apache 2.0 |
-| Qwen3.8-27B (teacher) | 27B | no disponible | no disponible | no disponible | Apache 2.0 |
-
-La comparación directa más relevante es con su modelo base `gemma-4-12B-it`: el fine-tuning añade personalidad y mejora la terminología checa, pero sacrifica precisión en STEM. Comparado con otros modelos bilingües checos, no hay datos públicos de modelos comparables en la información disponible.
-
-## Limitaciones y advertencias
-
-- **Regresión en STEM**: la precisión en MMLU-Pro STEM es 7 puntos porcentuales inferior a la del modelo base (68,8 % vs 75,8 %), confirmada con metodología corregida. Esto significa que para tareas de razonamiento matemático o científico puro, el modelo base es mejor.
-- **Corpus de entrenamiento muy pequeño**: solo 1036 filas (285 nuevas en esta versión), lo que limita la generalización y puede provocar sobreajuste a los estilos de las respuestas del teacher.
-- **Solo dos idiomas**: checo e inglés. No hay soporte para otros idiomas, incluido el español.
-- **Tool calling sin entrenamiento específico**: aunque el base soporta function calling, el fine-tune no añadió ejemplos de uso de herramientas, por lo que el rendimiento en tareas de agentes con herramientas no está garantizado.
-- **Riesgo de alucinación**: al ser un modelo de 12B con entrenamiento limitado, puede generar respuestas plausibles pero incorrectas en dominios especializados, especialmente en checo donde hay menos datos de preentrenamiento.
-- **Sin pasos de des-censura**: el cambio de personalidad no elimina los límites de seguridad reales; las solicitudes dañinas siguen siendo rechazadas.
-- **Benchmarks limitados**: los resultados publicados provienen de subconjuntos propios del proyecto, no de los benchmarks públicos completos, por lo que no son directamente comparables con los números oficiales de otros modelos.
-
-## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/KucLab/kuclab-hertz-0.5
-- Versión anterior Hertz 0.4: https://huggingface.co/KucLab/kuclab-hertz-0.4
-- Versión anterior Hertz 0.3: https://huggingface.co/KucLab/kuclab-hertz-0.3
-- Sitio de KucLab: https://kuclab.org/
-- Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Entrada en Free2AITools: https://free2aitools.com/model/kuclab/kuclab-hertz-0.4</think>## Resumen
-
-KucLab Hertz 0.5 es un asistente conversacional bilingüe checo e inglés orientado a STEM, programación y desarrollo web, desarrollado por KucLab sobre el modelo base `google/gemma-4-12B-it`. Se trata de un ajuste fino LoRA (r=8, alpha=16) fusionado en los pesos del modelo, entrenado con QLoRA sobre un corpus auto-destilado. El objetivo principal de esta versión es modificar la personalidad del modelo hacia un tono más directo y con humor seco u oscuro, reduciendo las muletillas reflexivas del tipo «como IA no puedo...», y mejorar la calidad del código web generado evitando patrones genéricos de «AI slop».
-
-El modelo hereda del base una ventana de contexto nativa de 262 144 tokens, aunque se despliega por defecto con un `num_ctx` de 65 536. Los pesos se distribuyen en formato GGUF (cuantización Q4_K_M, aproximadamente 7,4 GB) para su uso con llama.cpp u Ollama, junto con el adaptador LoRA crudo. La licencia Apache 2.0 permite uso comercial sin restricciones. Su relevancia radica en ser un ejemplo de ajuste fino dirigido a un idioma de baja representación (checo) con un corpus muy reducido (1036 filas), y en la transparencia con la que se publican las regresiones de rendimiento medidas.
+Es relevante ahora porque documenta con inusual honestidad un compromiso real medido: el ajuste mejora la terminología checa (+10,2 puntos porcentuales en su benchmark interno) pero degrada la precisión STEM de opción múltiple en 7,0 puntos respecto al modelo base. La ficha refleja esos datos tal como los publica el autor, sin suavizarlos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base: `google/gemma-4-12B-it`) |
-| Parametros totales | 11,95 mil millones (base) |
-| Parametros activos | No aplicable (modelo denso) |
-| Longitud de contexto | 262 144 tokens nativo, 65 536 en despliegue por defecto |
-| Tipos de cuantizacion | GGUF Q4_K_M (~7,4 GB) |
-| Idiomas soportados | Checo (cs), ingles (en) |
+| Arquitectura | Transformer decoder-only (base google/gemma-4-12B-it) con adaptador LoRA fusionado |
+| Parametros totales | 11.907.350.576 (11,95B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens nativos; despliegue por defecto con 65.536 |
+| Tipos de cuantizacion | GGUF Q4_K_M (~7,4 GB); pesos bf16 tras la fusión del LoRA |
+| Idiomas soportados | Checo (cs) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF, safetensors (adaptador LoRA) |
+| Formato de pesos | safetensors, GGUF, adaptador LoRA en bruto |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base `gemma-4-12B-it`, un transformer denso de 11,95 mil millones de parametros con soporte nativo de 262 144 tokens de contexto y capacidades de tool calling. Hertz 0.5 se construye mediante un adaptador LoRA de rango 8 y alpha 16, entrenado con QLoRA y fusionado en los pesos base en bf16 antes de cuantizarse a GGUF.
+El modelo es un transformer decoder-only de 11,95B parámetros heredado de Gemma 4 12B instructivo. Sobre esa base se aplicó un ajuste QLoRA con rango r=8 y alpha=16, que posteriormente se fusionó en los pesos en bf16 y se cuantizó a GGUF Q4_K_M para su distribución. El adaptador representa aproximadamente el 0,2% de los parámetros totales, un rango muy bajo que explica en parte el compromiso observado entre estilo y capacidad de razonamiento.
 
-El corpus de entrenamiento consta de 1036 filas: 285 generadas en esta ronda mediante auto-destilacion (conceptos STEM, personalidad y humor, componentes web, planificacion de agentes paso a paso) y 736 reutilizadas del corpus de Hertz 0.4. El proceso de auto-destilacion utiliza como maestro a Qwen3.8-27B de Alibaba/Tongyi, que genera las respuestas de entrenamiento sin que el propio modelo participe en la generacion de datos. No se menciona el uso de RLHF ni DPO en la informacion disponible.
-
-La innovacion principal del ajuste es el enfoque en personalidad y estilo de salida mas que en capacidad bruta, lo que se refleja en una regresion medible en STEM multiple-choice y una mejora en la terminologia tecnica checa.
+El corpus de entrenamiento consta de 1.036 filas: 285 nuevas en esta ronda (conceptos y términos STEM, personalidad y humor, componentes de desarrollo web, planificación agéntica paso a paso) más 736 reutilizadas del corpus de Hertz 0.4. Los datos se generaron por autodestilación usando Qwen3.8-27B de Alibaba/Tongyi (Apache 2.0) como profesor generador; el modelo final no se entrena a sí mismo, solo consume las respuestas producidas por el profesor. No se documentan fases de RLHF ni DPO, ni el número total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto en checo e ingles con personalidad directa y humor seco u oscuro, sin exceso de cortesias en temas cotidianos.
-- Razonamiento STEM en matematicas, fisica, quimica y biologia, con precision inferior a la del modelo base (regresion confirmada).
-- Generacion de codigo HTML/CSS limpio y semantico, entrenado para evitar gradientes, glassmorphism y copy de marketing generico.
-- Soporte de tool calling nativo heredado del base, aunque el ajuste no anadio ejemplos especificos de uso de herramientas.
-- Planificacion de agentes paso a paso, con ejemplos de agentic step-by-step planning incluidos en los datos de entrenamiento.
-- Terminologia cientifica checa-inglesa mejorada, con el mejor resultado del proyecto en el benchmark de terminos (75,7 % total).
-- Identificacion correcta como modelo KucLab, no como Gemma, gracias al LoRA y al system prompt.
+- Generación de texto conversacional en checo e inglés con registro directo y humor seco o negro cuando el contexto lo permite.
+- Razonamiento y explicación de conceptos STEM: física, química, biología y matemáticas.
+- Traducción de terminología científica checo-inglés en ambos sentidos, con especial mejora en inglés a checo.
+- Generación de código, con énfasis en HTML/CSS y componentes de desarrollo web de estilo limpio y semántico.
+- Planificación agéntica paso a paso, a partir de un conjunto reducido de ejemplos incorporados en esta versión.
+- Identificación correcta como modelo de KucLab (no como Gemma) cuando se aplica el system prompt del Modelfile.
+- Rechazo de peticiones objetivamente dañinas o ilegales, con menor hedge reflexivo en temas ordinarios.
+- Compatibilidad con endpoints y con el pipeline de text-generation.
 
 ## Casos de uso
 
-- Asistencia STEM en checo: estudiantes e investigadores de habla checa pueden plantear problemas de fisica, matematicas o quimica en su idioma nativo y recibir respuestas coherentes, aunque con una precision menor que el modelo base.
-- Generacion de componentes web con estilo propio: desarrolladores que buscan codigo HTML/CSS sin el aspecto generico de las IA, con HTML semantico, sin gradientes ni glassmorphism y copy honesto.
-- Traduccion de terminologia cientifica checo-ingles: con un 81,6 % en CS→EN y un 69,9 % en EN→CS, es util para glosarios, documentacion tecnica y papers.
-- Chat con personalidad en comunidades de desarrollo: para foros o bots de soporte donde se busca un asistente con tono directo y humor, sin rechazos reflexivos en temas cotidianos.
-- Prototipado de agentes con planificacion paso a paso: los ejemplos de agentic planning permiten usarlo como base para agentes que descomponen tareas en pasos, aunque sin fine-tuning especifico de tool calling.
-- Despliegue local en hardware modesto: con el GGUF Q4_K_M de 7,4 GB, puede ejecutarse en GPU consumer de 8-16 GB via Ollama o llama.cpp, ideal para aplicaciones offline educativas en checo.
+- Asistencia técnica en checo para equipos de ingeniería: el modelo traduce y explica terminología científica entre checo e inglés con una precisión del 75,7% en el benchmark interno del autor, útil para documentación bilingüe.
+- Generación de componentes web en producción: produce HTML/CSS semántico sin patrones visuales genéricos, adecuado para integrarse en flujos de maquetación donde se penaliza el estilo "generado por IA".
+- Tutoría de conceptos STEM en inglés: explica física, química y biología con un tono directo, aunque con precisión inferior al base en opción múltiple (68,8% frente a 75,8% en el subconjunto MMLU-Pro STEM del autor).
+- Prototipado de planificaciones agénticas: los ejemplos de planificación paso a paso permiten usarlo como borrador de planes multi-paso antes de derivar la ejecución a un agente con herramientas.
+- Soporte conversacional multi-turno en checo: la ventana de 65.536 tokens por defecto permite mantener contexto extenso en conversaciones de atención técnica o consultoría.
+- Traducción de documentación científica checo-inglés: el salto de +18,4 puntos en inglés a checo lo hace viable para localización de glosarios y fichas técnicas.
+- Despliegue local en estaciones de trabajo: la cuantización Q4_K_M de 7,4 GB permite ejecutarlo en GPU de consumo con suficiente VRAM para inferencia interactiva.
 
 ## Benchmarks y rendimiento
 
-El autor publica dos benchmarks medidos con la misma metodologia, prompts y cuantizacion (Ollama Q4_K_M) para ambos modelos. El subconjunto MMLU-Pro STEM es propio del proyecto (240 preguntas), no la version completa publica.
+Los datos proceden de la model card del autor. Las cifras de MMLU-Pro STEM se obtuvieron sobre un subconjunto propio de 240 preguntas retenidas, no sobre el conjunto público completo, por lo que no son directamente comparables con la cifra oficial de Google.
 
-**MMLU-Pro STEM (subconjunto del proyecto, 240 preguntas)**
-
-| Materia | Base (gemma-4-12B-it) | Hertz 0.5 | Delta |
+| Benchmark | Base gemma-4-12B-it | Hertz 0.5 | Delta |
 |---|---|---|---|
-| Biologia | 86,7 % | 78,3 % | −8,4 pp |
-| Quimica | 61,7 % | 53,3 % | −8,4 pp |
-| Matematicas | 83,3 % | 78,3 % | −5,0 pp |
-| Fisica | 71,7 % | 65,0 % | −6,7 pp |
-| **Total** | **75,8 %** | **68,8 %** | **−7,0 pp** |
+| MMLU-Pro STEM — Biología | 86,7% | 78,3% | −8,4 pp |
+| MMLU-Pro STEM — Química | 61,7% | 53,3% | −8,4 pp |
+| MMLU-Pro STEM — Matemáticas | 83,3% | 78,3% | −5,0 pp |
+| MMLU-Pro STEM — Física | 71,7% | 65,0% | −6,7 pp |
+| MMLU-Pro STEM — Total | 75,8% | 68,8% | −7,0 pp |
 
-**Terminologia cientifica checa (206 terminos CS↔EN)**
-
-| Direccion | Hertz 0.3 | Hertz 0.5 | Delta |
+| Benchmark de terminología checa | Hertz 0.3 | Hertz 0.5 | Delta |
 |---|---|---|---|
-| CS→EN | 79,6 % | 81,6 % | +2,0 pp |
-| EN→CS | 51,5 % | 69,9 % | +18,4 pp |
-| **Total** | **65,5 %** | **75,7 %** | **+10,2 pp** |
+| CS→EN | 79,6% | 81,6% | +2,0 pp |
+| EN→CS | 51,5% | 69,9% | +18,4 pp |
+| Total | 65,5% | 75,7% | +10,2 pp |
 
-El MMLU-Pro oficial de Google para `gemma-4-12B-it` es de 77,2 % (test completo de ~12 000 preguntas), lo que sirve como control de coherencia con el subconjunto propio (75,8 %). La regresion de 7 puntos porcentuales en STEM es real y confirmada con metodologia corregida; el autor la atribuye a la escasez de datos STEM nuevos en esta ronda (solo 285 filas nuevas) y al rango bajo del adaptador LoRA (r=8).
+Como referencia, Google publica un 77,2% para google/gemma-4-12B-it en el MMLU-Pro completo con su harness oficial, cifra cercana al 75,8% medido por el autor en su subconjunto reducido. El autor advierte que una primera pasada de evaluación con timeout de 300 segundos produjo un 48,8% artefactual; los números de la tabla corresponden a la repetición con timeout de 1.200 segundos y metodología idéntica para ambos modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF Q4_K_M pesa ~7,4 GB, por lo que cabe en GPUs consumer de 8-16 GB (RTX 3070, RTX 4060, RTX 4090). Con contexto de 65 536 tokens, el uso de memoria puede superar los 10-12 GB.
-- GPUs recomendadas: RTX 3090 o RTX 4090 para inferencia local comoda; A100 o H100 para despliegue servidor con pesos sin cuantizar.
-- Opciones de despliegue: llama.cpp, Ollama (comando `ollama pull hf.co/KucLab/kuclab-hertz-0.5:Q4_K_M`), y compatible con vLLM o TGI si se usan pesos sin cuantizar.
-- Latencia y throughput: no se publican datos en la informacion disponible. Con 7,4 GB en Q4_K_M, se puede esperar una generacion de 30-60 tokens/s en GPUs consumer modernas, aunque es una estimacion no confirmada.
+- VRAM estimada: ~7,4 GB para GGUF Q4_K_M; aproximadamente 24 GB para pesos bf16 completos.
+- GPU recomendadas: RTX 4090 o RTX 3090 para Q4_K_M con contexto amplio; A100 40/80 GB o H100 para bf16 y contextos cercanos a 262.144 tokens.
+- Cabe en GPU de consumo: sí, con Q4_K_M en tarjetas de 12 GB o más, con margen limitado si se usa el contexto por defecto de 65.536 tokens.
+- Opciones de despliegue: llama.cpp y Ollama mediante el Modelfile del repositorio (recomendado por el autor para aplicar el system prompt); también compatible con endpoints y con el pipeline de text-generation de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro (subconjunto) | Term. checa | Licencia |
+| Modelo | Parámetros | Contexto | MMLU-Pro (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KucLab Hertz 0.5 | 11,95B | 262 144 | 68,8 % | 75,7 % | Apache 2.0 |
-| KucLab Hertz 0.4 | 11,95B | 262 144 | no disponible | no disponible | Apache 2.0 |
-| KucLab Hertz 0.3 | 11,95B | 262 144 | no disponible | 65,5 % | Apache 2.0 |
-| `gemma-4-12B-it` (base) | 11,95B | 262 144 | 75,8 % (proyecto) / 77,2 % (oficial) | no disponible | Apache 2.0 |
-| Qwen3.8-27B (teacher) | 27B | no disponible | no disponible | no disponible | Apache 2.0 |
+| KucLab Hertz 0.5 | 11,95B | 262.144 | 68,8% (subconjunto propio de 240 preguntas) | Apache 2.0 | Hugging Face, GGUF y LoRA |
+| google/gemma-4-12B-it | 11,95B | 262.144 | 77,2% (set completo oficial) | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B | 27B (no confirmado) | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-La comparacion mas relevante es con su modelo base: el ajuste fino sacrifica 7,0 puntos en STEM a cambio de personalidad y mejora en terminologia checa. No hay datos publicos de otros modelos bilingues checo-ingles en la informacion disponible.
+La comparación con Qwen3.8-27B es relevante porque ese modelo actuó como profesor de destilación, pero no se dispone de sus especificaciones completas ni de resultados en los benchmarks del autor. No se han identificado otros ajustes checo-inglés de temática STEM directamente comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Regresion en STEM confirmada: el modelo pierde 7,0 puntos porcentuales en MMLU-Pro STEM frente al base, lo que lo hace menos fiable para tareas de razonamiento cientifico puro.
-- Corpus de entrenamiento muy reducido: 1036 filas en total, con riesgo de sobreajuste a los estilos del teacher y a los ejemplos concretos.
-- Solo dos idiomas: checo e ingles, sin soporte para otros idiomas, incluido el espanol.
-- Tool calling sin fine-tuning especifico: aunque el base lo soporta nativamente, no se anadieron ejemplos de uso de herramientas, por lo que el rendimiento en tareas de agentes reales no esta garantizado.
-- Riesgo de alucinacion: al ser un modelo de 12B con entrenamiento limitado, puede generar respuestas incorrectas pero plausibles, especialmente en dominios cientificos complejos.
-- Sin desbloqueo de seguridad: el cambio de personalidad no elimina los limites de seguridad reales; las solicitudes daninas siguen siendo rechazadas.
-- Benchmarks no comparables: los numeros publicados provienen de subconjuntos propios del proyecto, no de los benchmarks publicos completos, por lo que no son directamente comparables con otros modelos.
+- Regresión STEM medida y confirmada: −7,0 puntos en MMLU-Pro STEM respecto al modelo base, consistente en las cuatro disciplinas evaluadas.
+- El adaptador LoRA de rango 8 (~0,2% de parámetros) parece insuficiente para preservar la precisión STEM mientras se modifica el estilo; el autor lo reconoce explícitamente.
+- Corpus de entrenamiento muy pequeño (1.036 filas, solo 285 nuevas), lo que limita la generalización más allá de los dominios cubiertos.
+- Cobertura lingüística restringida a checo e inglés; no hay evidencia de calidad en otras lenguas.
+- El benchmark de terminología checa usa 206 términos retenidos del propio proyecto, no un conjunto estándar externo.
+- La ausencia de benchmark numérico para la calidad del código web genera dudas sobre la afirmación de evitar el "AI slop"; solo hay verificación por muestreo manual.
+- Riesgo de alucinación inherente a un modelo de 12B ajustado con datos sintéticos de destilación, no cuantificado en la documentación.
+- El humor seco o negro puede resultar inapropiado en entornos corporativos o de atención al cliente sin filtrado adicional.
+- Para obtener la identidad y personalidad correctas es obligatorio usar `ollama create` con el Modelfile; un `ollama pull` simple devuelve el GGUF sin system prompt y el modelo se identifica como Gemma genérico.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 incorpora sus propias condiciones de uso que deben verificarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KucLab/kuclab-hertz-0.5
-- Version anterior Hertz 0.4: https://huggingface.co/KucLab/kuclab-hertz-0.4
-- Version anterior Hertz 0.3: https://huggingface.co/KucLab/kuclab-hertz-0.3
-- Sitio de KucLab: https://kuclab.org/
+- Sitio del autor: https://kuclab.org
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Entro en Free2AITools: https://free2aitools.com/model/kuclab/kuclab-hertz-0.4
+- Modelfile para Ollama: https://huggingface.co/KucLab/kuclab-hertz-0.5/resolve/main/Modelfile
+- Repositorio GGUF Q4_K_M: https://huggingface.co/KucLab/kuclab-hertz-0.5 (variante Q4_K_M)

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-DeepFaune/deepfaune-yolov8s_960 es un modelo de deteccion de objetos basado en la arquitectura YOLOv8s, entrenado por la iniciativa DeepFaune del CNRS para la clasificacion automatica de especies animales en imagenes y videos de camaras trampa (camera traps). El sufijo "960" hace referencia a la resolucion de entrada de 960 pixeles, superior a la resolucion estandar de YOLOv8 (640), lo que resulta coherente con la necesidad de detectar animales pequenos o lejanos en escenas de campo abierto.
+DeepFaune-yolov8s_960 es un modelo de deteccion de objetos basado en la arquitectura YOLOv8s (variante "small" de Ultralytics), entrenado por la iniciativa DeepFaune del CNRS para la identificacion automatica de fauna europea en imagenes de camaras trampa. El modelo resuelve el problema de clasificar y localizar especies animales en fotografias de campo, una tarea que tradicionalmente requiere revision manual de grandes volumenes de imagenes.
 
-El modelo se enmarca en un ecosistema mas amplio: DeepFaune ofrece un software libre y gratuito que ejecuta sus modelos para clasificar fauna salvaje, con el objetivo de asistir en el seguimiento de la biodiversidad. Este repositorio concreto contiene unicamente los pesos YOLOv8s, no la aplicacion completa.
+La relevancia del modelo radica en su aplicacion practica para investigacion ecologica y monitorizacion de biodiversidad: permite procesar lotes masivos de imagenes de camaras trampa de forma automatizada. El sufijo "960" hace referencia a la resolucion de entrada de 960 pixeles usada en inferencia, superior a la resolucion estandar de YOLOv8 (640), lo que mejora la deteccion de animales pequenos o lejanos en el encuadre.
 
-La relevancia actual del modelo radica en su aplicacion practica a la monitorizacion ecologica a gran escala, donde el volumen de imagenes generadas por camaras trampa desborda la capacidad de revision manual. No obstante, la informacion publica disponible sobre este repositorio especifico es muy limitada: la model card apenas indica el autor y la licencia, y no se detallan parametros, dataset de entrenamiento ni metricas.
+El modelo se distribuye como pesos PyTorch (.pt) y se usa directamente mediante la libreria `ultralytics`. Esta entrenado especificamente sobre fauna europea, por lo que su dominio de aplicacion es acotado geografica y taxonomicamente. No es un modelo de lenguaje: es un detector de objetos de vision por computador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8s (deteccion de objetos, familia Ultralytics YOLOv8) |
-| Parametros totales | no disponible |
+| Arquitectura | YOLOv8s (Ultralytics), detector de objetos de una etapa |
+| Parametros totales | no disponible (variante "small" de YOLOv8; el numero exacto no se indica en la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision; no procesa texto) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | no disponible (el tamano del repo figura como 0.0 GB) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en .pt; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de vision; las clases detectadas son especies de fauna europea) |
+| Licencia | CC BY-SA 4.0 para los pesos; el software DeepFaune usa CeCILL (compatible con GNU GPL) |
+| Formato de pesos | PyTorch (.pt), cargable con `ultralytics` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a YOLOv8s, la variante "small" de la familia YOLOv8 de Ultralytics: un detector de objetos de una sola etapa (single-stage) con backbone CNN y cabeza de deteccion desacoplada. El identificador "960" sugiere un entrenamiento o inferencia a resolucion de entrada de 960x960 pixeles, mayor que la resolucion por defecto de 640, lo que mejora la deteccion de objetos pequenos a costa de mayor coste computacional.
+El modelo emplea la arquitectura YOLOv8 en su variante "s" (small), un detector de objetos de una sola etapa que combina un backbone de extraccion de caracteristicas con un cuello de agregacion multiescala y una cabeza de deteccion sin anclas (anchor-free). La inferencia se realiza a una resolucion de 960 pixeles, superior a la resolucion por defecto de YOLOv8, lo que esta relacionado con la necesidad de detectar animales de tamano pequeno o parcialmente ocultos en imagenes de camaras trampa.
 
-No se dispone de informacion publica sobre el numero de imagenes de entrenamiento, la composicion del dataset, las clases objetivo ni si se aplicaron tecnicas de aumento de datos o ajuste fino especificas. La model card del repositorio se limita a indicar que el modelo fue entrenado por la iniciativa DeepFaune, sin detallar el proceso. Tampoco se documenta si hubo entrenamiento sobre datasets propios de camaras trampa europeas ni el desglose de especies cubiertas.
+El entrenamiento fue realizado por la iniciativa DeepFaune del CNRS sobre un corpus de imagenes de camaras trampa de fauna europea, segun se describe en la publicacion asociada (Rigoudy et al., 2023, European Journal of Wildlife Research). La model card no detalla el numero de imagenes de entrenamiento, la composicion exacta del dataset, el numero de clases ni si se aplicaron tecnicas de aumento de datos o ajuste fino especificas. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.), al tratarse de un detector estandar de la familia YOLOv8.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes: localiza y clasifica animales en fotografias de camaras trampa.
-- Procesamiento de fotogramas de video: al ser un detector por fotograma, puede aplicarse a secuencias de video extrayendo frames.
-- Deteccion a resolucion 960: adecuada para animales pequenos, lejanos o parcialmente ocultos en escenas amplias.
-- Integracion en pipelines de vision por computador mediante el ecosistema Ultralytics YOLOv8 (formato de pesos no confirmado en este repositorio).
-- No dispone de capacidades de texto, tool calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
-- Capacidades multilingues: no aplica.
+- Deteccion de objetos en imagenes: localiza animales mediante cajas delimitadoras (bounding boxes) con coordenadas xyxy.
+- Identificacion de fauna europea: entrenado especificamente sobre especies de la fauna europea capturadas en camaras trampa.
+- Umbral de confianza configurable: permite filtrar detecciones por confianza (ejemplo de la model card con `conf=0.6`).
+- Resolucion de entrada ajustable a 960 pixeles (`imgsz=960`) para mejorar la deteccion de objetos pequenos.
+- Integracion con la libreria `ultralytics`, que ofrece API para inferencia sobre imagenes locales, URLs y lotes.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision.
+- No dispone de modo "thinking" ni capacidades de audio o texto.
 
 ## Casos de uso
 
-- Monitorizacion de biodiversidad: procesar lotes de imagenes de camaras trampa para inventariar especies presentes en un area y estimar frecuencias de avistamiento, reduciendo la revision manual.
-- Seguimiento de fauna en proyectos de conservacion: detectar automaticamente la presencia de especies objetivo en reservas y corredores ecologicos para informar decisiones de gestion.
-- Estudios de ecologia del comportamiento: extraer detecciones y marcas temporales de secuencias de video para analizar patrones de actividad horaria o estacional.
-- Filtrado previo de grandes volumenes de imagenes: descartar fotogramas sin animales (falsos disparos de la camara) antes de un analisis mas fino o de una clasificacion de especie a nivel de modelo superior.
-- Ciencia ciudadana y educacion ambiental: integrar el detector en aplicaciones o talleres donde ciudadanos clasifiquen imagenes de fauna con asistencia automatica.
-- Investigacion reproducible: servir como componente de referencia en estudios que comparan detectores genericos frente a modelos especializados en camaras trampa.
+- Monitorizacion de biodiversidad: procesar lotes de imagenes de camaras trampa para cuantificar la presencia de especies en un area de estudio, sustituyendo la revision manual por deteccion automatizada.
+- Estudios de ecologia de poblaciones: estimar frecuencias de avistamiento y patrones de actividad de fauna europea a partir de detecciones con cajas delimitadoras y umbral de confianza ajustable.
+- Gestion cinegetica y de espacios protegidos: identificar especies en imagenes de campo para inventarios y seguimiento de poblaciones en reservas y parques naturales.
+- Deteccion de fauna en infraestructuras: analizar imagenes de pasos de fauna o corredores ecologicos para evaluar su uso por parte de animales.
+- Investigacion academica reproducible: usar los pesos publicos con la libreria `ultralytics` para replicar experimentos de deteccion de fauna europea citando la iniciativa DeepFaune.
+- Preprocesado de datasets: filtrar y etiquetar automaticamente grandes volumenes de imagenes de camaras trampa antes de una revision humana, reduciendo el coste de anotacion.
+- Educacion y divulgacion: demostraciones de vision por computador aplicada a conservacion usando el ejemplo de inferencia de la model card.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; YOLOv8s a 960 px requiere mas memoria que a 640 px, pero sigue siendo un modelo ligero apto para GPU de gama media.
-- GPU recomendadas: no especificadas por el autor; por la clase de modelo, una GPU consumer moderna (por ejemplo, RTX 3060 o superior) seria suficiente en la mayoria de escenarios.
-- Cabe en GPU consumer: probablemente si, dada la variante "s" de YOLOv8, aunque no hay confirmacion oficial en la informacion disponible.
-- Opciones de despliegue: no documentadas en el repositorio; el ecosistema Ultralytics YOLOv8 suele desplegarse con PyTorch, ONNX Runtime o TensorRT, pero no se confirma el formato de pesos de este repositorio.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de una variante YOLOv8s (small) con entrada de 960 pixeles, el consumo es moderado y cabe con holgura en GPUs de consumo, aunque la cifra exacta no se documenta.
+- GPU recomendadas: no especificadas en la model card; por el tamano de la variante "s" y la resolucion 960, una GPU de consumo moderna (gama RTX) es suficiente para inferencia.
+- Cabe en GPU de consumo: si, previsiblemente, dada la variante "small" y el formato .pt; no se detalla el modelo concreto.
+- Opciones de despliegue: libreria `ultralytics` (PyTorch) segun la model card; no se documentan exportaciones a ONNX, TensorRT, vLLM, llama.cpp ni Ollama (estas ultimas no aplican a un detector de vision).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Resolucion | Licencia | Notas |
-|---|---|---|---|---|
-| DeepFaune/deepfaune-yolov8s_960 | YOLOv8s | 960 | CC BY-SA 4.0 | Este modelo; pesos especificos de DeepFaune |
-| YOLOv8s estandar (Ultralytics) | YOLOv8s | 640 | AGPL-3.0 | Detector generico, no especializado en fauna |
-| Megadetector | Detector CNN (familia YOLO/Faster R-CNN en versiones) | variable | no disponible en esta busqueda | Detector de referencia para camaras trampa, mantenido por Microsoft AI for Good |
+| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepFaune-yolov8s_960 | YOLOv8s | no disponible (variante small) | no aplica | CC BY-SA 4.0 (pesos) | Hugging Face, via `ultralytics` |
+| YOLOv8s estandar (Ultralytics) | YOLOv8s | variante small | no aplica | AGPL-3.0 (software) | Ultralytics, ampliamente disponible |
+| YOLOv8m / YOLOv8l (Ultralytics) | YOLOv8 medium/large | variantes medium/large | no aplica | AGPL-3.0 | Ultralytics |
+| Megadetector | Detector de fauna (familia YOLO) | no disponible | no aplica | no disponible en esta informacion | Proyecto de conservacion, ampliamente usado |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
+La comparativa se limita a detectores de la familia YOLO y a Megadetector como referencia de deteccion de fauna en camaras trampa; no se dispone de datos de rendimiento comparativo en la informacion proporcionada. La diferencia clave de DeepFaune-yolov8s_960 frente a YOLOv8 estandar es su entrenamiento especifico sobre fauna europea y la resolucion de entrada de 960 pixeles.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy escasa: la model card no documenta dataset, clases, metricas ni proceso de entrenamiento, lo que dificulta evaluar su idoneidad sin pruebas propias.
-- El repositorio figura con 0.0 GB de tamano, lo que sugiere que los pesos podrian no estar subidos o que la informacion esta incompleta; conviene verificar antes de usarlo en produccion.
-- Licencia CC BY-SA 4.0: permite uso comercial con atribucion, pero obliga a compartir las obras derivadas bajo la misma licencia, lo que puede condicionar productos propietarios.
-- Riesgo de falsos positivos y negativos en condiciones de baja iluminacion, oclusion, animales parcialmente visibles o especies morfologicamente similares; no hay metricas publicadas para cuantificarlo.
-- Sesgo potencial hacia la fauna presente en el dataset de entrenamiento (probablemente europea, dado el origen CNRS); el rendimiento en otras regiones biogeograficas es desconocido.
-- Al ser un detector de objetos, no proporciona clasificacion taxonomica fina por si solo salvo que el entrenamiento lo cubra; puede requerir un modelo de clasificacion complementario.
-- No apto para tareas de texto, razonamiento o agentes.
+- Dominio acotado: entrenado para fauna europea; su rendimiento fuera de ese ambito geografico o taxonomico no esta garantizado.
+- Sesgos de dataset: al depender de imagenes de camaras trampa, puede verse afectado por sesgos de composicion (especies, habitats, condiciones de iluminacion) no documentados en la model card.
+- Riesgo de falsos positivos y negativos: como todo detector, requiere ajuste del umbral de confianza (`conf`) segun el caso de uso.
+- Sin datos de rendimiento publicados en la informacion disponible: no se pueden citar metricas (mAP, precision, recall) para evaluar su calidad.
+- Licencia CC BY-SA 4.0 en los pesos: permite uso comercial con atribucion y compartir igual, pero obliga a citar y referenciar el nombre `DeepFaune`; el software usa CeCILL (compatible con GPL).
+- Falta de documentacion tecnica: la model card no detalla numero de clases, tamano del dataset de entrenamiento ni proceso de anotacion.
+- No es un modelo generativo ni de lenguaje: no debe evaluarse con criterios de LLM (contexto, benchmarks de texto, etc.).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/DeepFaune/deepfaune-yolov8s_960
-- Sitio oficial DeepFaune (CNRS): https://www.deepfaune.cnrs.fr/
-- Sitio oficial DeepFaune (version en ingles): https://www.deepfaune.cnrs.fr/en/
-- Documentacion del software DeepFaune: https://deepfaune.pages.math.cnrs.fr/software/
-- DeepFaune en CNRS Sciences informatiques: https://www.ins2i.cnrs.fr/fr/deepfaune
-- Noticia Universidad de Savoie Mont Blanc sobre DeepFaune: https://www.univ-smb.fr/2025/05/27/deepfaune-lintelligence-artificielle-au-service-de-la-biodiversite/
+- Hugging Face: https://huggingface.co/DeepFaune/deepfaune-yolov8s_960
+- Iniciativa DeepFaune (CNRS): https://www.deepfaune.cnrs.fr/en/
+- Publicacion asociada (Rigoudy et al., 2023): https://doi.org/10.1007/s10344-023-01742-7
+- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/deed.en
+- Licencia CeCILL: http://www.cecill.info
+- Licencia GNU GPL: http://www.gnu.org/licenses/gpl-3.0.html
+- Libreria Ultralytics (YOLO): no disponible en la informacion proporcionada

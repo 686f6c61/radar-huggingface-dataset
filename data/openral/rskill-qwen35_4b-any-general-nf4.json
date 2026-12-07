@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 68,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 4539265536,
   "parameters_human": "4.54B",
@@ -55,16 +55,5 @@
   "renamed_to": "OpenRAL/rskill-qwen35_4b-any-general",
   "renamed_at": "2026-12-03T10:24:21.650Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-qwen35_4b-any-general-nf4 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-qwen35_4b-any-general-nf4",
-      "snippet": "Qwen3.5-4B is a natively-multimodal foundation model trained from scratch on interleaved text, image, and video tokens. Given an RGB image or video clip and a natural-language question, it returns a free-form text answer grounded in the visual content. License Apache-2.0 Apache-2.0 Qwen3.5-4B beats ..."
-    },
-    {
-      "title": "openral/rskills/qwen35-4b-nf4/README.md at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/blob/master/rskills/qwen35-4b-nf4/README.md",
-      "snippet": "OpenRAL rSkill — Qwen3.5-4B natively-multimodal video-language model packaged as an NF4 bitsandbytes vlm rSkill (ADR-0047). Accepts RGB image or video frames plus a natural-language query; returns a text answer."
-    }
-  ]
+  "sources": []
 }

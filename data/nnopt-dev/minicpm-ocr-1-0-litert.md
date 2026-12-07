@@ -2,102 +2,99 @@
 
 ## Resumen
 
-MiniCPM-OCR-1.0-LiteRT es un port del modelo de OCR multimodal MiniCPM-OCR-1.0 de OpenBMB a formato LiteRT (TFLite) para ejecucion on-device en el SoC Snapdragon 8 Elite Gen 5 (SM8850) de Qualcomm, verificado sobre un Samsung Galaxy S26+ con Android 16. El trabajo de portabilidad y optimizacion lo ha realizado nnopt (job NN-EF0726), que publica los pesos compilados anticipadamente (AOT) para la NPU Hexagon HTP v81 junto con el runtime, los assets del tokenizer y los scripts de despliegue via adb.
+MiniCPM-OCR-1.0-LiteRT es un port del modelo openbmb/MiniCPM-OCR-1.0 compilado por nnopt-dev para ejecutarse íntegramente en la NPU Hexagon del Qualcomm Snapdragon 8 Elite Gen 5 (SM8850), el chip que equipa el Samsung Galaxy S26+. No es un modelo nuevo: es el mismo modelo OCR multimodal de OpenBMB (image + text -> text) exportado a 10 grafos LiteRT/TFLite en FP16 y acompañado de un runner de Android precompilado que gestiona el preprocesado en CPU y la inferencia en NPU. El objetivo es claro: llevar OCR multimodal de calidad a un teléfono de consumo sin depender de la nube.
 
-El modelo original resuelve la tarea de reconocimiento optico de caracteres sobre imagenes, con pipeline image-text-to-text: recibe una imagen y un prompt de texto y genera texto. Este port mantiene la funcionalidad OCR del modelo base pero la empaqueta en 10 grafos TFLite ejecutables integramente en la NPU, con precision FP16 sobre el HTP y pesos bf16 almacenados en fp16.
+La relevancia de este repositorio es doble. Por un lado, demuestra que un modelo de visión-lenguaje orientado a OCR puede caber y ejecutarse en un móvil con aceleración NPU real (100% de los grafos en Hexagon HTP v81), con métricas verificadas: 98,3% de acuerdo en el siguiente token frente al código de referencia, 197 tokens/s de prefill, 31,1 tokens/s de decode y 3.467 MB de pico de memoria. Por otro, sirve de plantilla reproducible para quien quiera portar modelos similares a hardware móvil concreto.
 
-La relevancia de esta ficha es practica: demuestra que un modelo OCR multimodal puede correr en un telefono comercial con 3.467 MB de memoria pico, 197 tokens/s de prefill y 31,1 tokens/s de decodificacion, alcanzando un 98,3% de acuerdo de siguiente token respecto al codigo de referencia. Es un caso de estudio de despliegue movil con NPU, no un modelo nuevo.
+El repositorio ocupa 4,0 GB e incluye los pesos (10 grafos .tflite y embeddings bf16 almacenados en fp16) más el runner; el runtime QNN 2.50.0 de Qualcomm se descarga aparte desde Maven Central. La licencia es Apache 2.0, igual que el modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base MiniCPM-OCR-1.0; port a LiteRT con 10 grafos AOT para SM8850) |
+| Arquitectura | Transformer multimodal (image-text-to-text) del modelo base MiniCPM-OCR-1.0; exportado a 10 grafos LiteRT/TFLite para NPU Hexagon |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 en NPU (HTP); E/S de grafo en fp32; pesos bf16 almacenados en fp16 |
+| Tipos de cuantizacion | FP16 en HTP (E/S de grafo en FP32, pesos bf16 almacenados como fp16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (models/*.tflite, 10 grafos) + embed.bf16; runtime QNN obtenido aparte |
+| Formato de pesos | .tflite (10 grafos) + embed.bf16 (embeddings de tokens) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base MiniCPM-OCR-1.0 (tipo de transformer, numero de capas, dimension oculta, regimen de entrenamiento, volumen de tokens o uso de RLHF/DPO). Lo que si documenta la model card es el proceso de portabilidad: nnopt compilo anticipadamente 10 grafos TFLite especificos para el SoC SM8850, asignando todos los grafos del modelo a la NPU Hexagon HTP v81 y dejando en CPU las operaciones auxiliares (decodificacion JPEG, resize, tokenizer, lookup de embeddings y argmax). La verificacion se realizo contra el codigo de referencia del modelo original sobre entradas ocultas, con un umbral de acuerdo de siguiente token del 98,0% y un resultado de 98,3% en precision original. No se emplea decodificacion especulativa.
+El repositorio no describe la arquitectura interna del modelo base, solo su proceso de exportación. Lo que sí se detalla es el pipeline de despliegue: diez grafos LiteRT precompilados AOT para el SM8850, con toda la inferencia del modelo en la NPU Hexagon HTP v81 y el trabajo auxiliar (decodificación JPEG, redimensionado, tokenizador, búsqueda de embeddings y argmax) en CPU. Los pesos del checkpoint original en bf16 se almacenan como fp16 para la HTP, con E/S de grafo en fp32. El runner usa LiteRT 2.3.1 mediante la API C de CompiledModel con el dispatch de Qualcomm y QNN 2.50.0.
 
-El runtime es LiteRT 2.3.1 mediante la API C CompiledModel con dispatch de Qualcomm, sobre QNN 2.50.0. Los pesos del checkpoint original (bf16) se almacenan en fp16 para la ejecucion en la NPU. El repositorio incluye los 10 grafos y los assets del tokenizer; el runtime QNN se descarga desde Maven Central bajo licencia de Qualcomm.
+No se proporcionan datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF/DPO). Tampoco se menciona decodificación especulativa: la model card indica explícitamente "no speculative decoding". La innovación destacable es la propia portabilidad: un modelo OCR multimodal ejecutándose enteramente en NPU móvil con verificación contra el código de referencia del modelo original.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) sobre imagenes: modalidad image + text -> text.
-- Generacion de texto condicionada a imagen y prompt, con salida en JSON opcional segun los flags del runner (`--out out.json`).
-- Ejecucion integra en NPU Hexagon (100% de los grafos del modelo en HTP), con soporte de hasta 256 tokens nuevos por invocacion en el ejemplo documentado.
-- Metricas de ejecucion exportables (`--metrics metrics.json`): latencia, throughput y memoria.
-- No se documentan capacidades de tool calling, function calling, agentes, vision general (mas alla de OCR) ni modo thinking.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- OCR multimodal: recibe una imagen y un prompt de texto y devuelve texto (image + text -> text).
+- Respuesta a preguntas sobre imágenes ("ask about an image"), no solo extracción literal de texto.
+- Ejecución on-device en NPU, sin conexión a servicios externos durante la inferencia.
+- Generación de hasta un número configurable de tokens nuevos (por ejemplo, 256 en el ejemplo de la model card).
+- Salida estructurada en JSON (out.json) más métricas de ejecución (metrics.json).
+- No se documentan tool calling, function calling, agentes, modo thinking, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Digitalizacion de documentos en movil: el modelo procesa una imagen capturada con la camara y devuelve el texto reconocido, ejecutandose integramente en la NPU del telefono sin enviar la imagen a un servidor, lo que es adecuado para documentos sensibles.
-- Escaneo de recibos y facturas en aplicaciones Android: con 3.467 MB de memoria pico y 31,1 tokens/s de decodificacion, cabe en un flujo de captura y extraccion de texto en primer plano sin bloquear la interfaz de forma apreciable.
-- Accesibilidad: lectura en voz alta de texto impreso para usuarios con discapacidad visual, aprovechando la ejecucion local y la independencia de conectividad.
-- Procesamiento por lotes offline: el runner acepta imagen y prompt por linea de comandos y escribe JSON de salida, lo que permite integrarlo en scripts de adb para procesar lotes de imagenes capturadas en el dispositivo.
-- Prototipado de pipelines OCR en investigacion de sistemas: sirve como referencia reproducible (REPRO.md) para medir latencia, throughput y memoria de un OCR multimodal en hardware movil concreto.
-- Validacion de portabilidad de modelos: util para equipos que evaluan si un modelo OCR de su stack puede migrarse a LiteRT y NPU Qualcomm, usando los 98,3% de acuerdo de siguiente token como criterio de fidelidad.
+- Digitalización de documentos en el móvil: el modelo procesa una foto capturada con la cámara y devuelve el texto extraído, ejecutándose en la NPU del Galaxy S26+ con un TTFT de 4,04 s y 31,1 tokens/s de decode, adecuado para escaneos de una página.
+- Extracción de datos de facturas y tickets: con un prompt que pida campos concretos (importe, fecha, emisor), el modelo responde en formato JSON directamente consumible por una app de contabilidad, sin enviar la imagen a la nube.
+- Accesibilidad: lectura en voz alta de texto impreso (carteles, menús, etiquetas) para usuarios con discapacidad visual, aprovechando que todo el cómputo ocurre en el dispositivo y no requiere conectividad.
+- Procesamiento de documentos sensibles: al no salir la imagen del teléfono, encaja en escenarios con requisitos de privacidad (sanidad, banca, legal) donde subir documentos a un servicio externo no es aceptable.
+- Automatización de flujos en campo: apps de logística o inspección que fotografían albaranes o matrículas y necesitan la transcripción inmediata en el propio dispositivo, con 3.467 MB de pico de memoria, compatible con el resto de apps del teléfono.
+- Referencia para portabilidad de modelos: equipos que quieran llevar su propio modelo OCR a hardware Snapdragon pueden usar este repositorio como plantilla reproducible (fetch.sh, deploy.sh, run.sh, build.sh) y validar resultados con el kit de verificación de nnopt.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados por nnopt sobre Samsung Galaxy S26+ (Snapdragon 8 Elite Gen 5, Android 16):
+Resultados verificados por nnopt en un Samsung Galaxy S26+ real (Android 16, Snapdragon 8 Elite Gen 5):
 
 | Metrica | Valor |
 |---|---|
-| Acuerdo de siguiente token | 98,3% (umbral 98,0%, precision original) |
+| Acuerdo en siguiente token vs. referencia | 98,3% (umbral mínimo 98,0%) |
 | Prefill | 197 tokens/s |
-| Decodificacion | 31,1 tokens/s |
+| Decode | 31,1 tokens/s |
 | Time to first token | 4,04 s |
 | Tiempo de carga | 1,65 s |
 | Memoria pico | 3.467 MB |
-| Grafos en NPU | 10 (100%) |
-| Decodificacion especulativa | no |
+| Grafos en NPU | 10 (NPU 100%) |
+| Decodificación especulativa | no |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo: Samsung Galaxy S26+ con Snapdragon 8 Elite Gen 5 (SM8850) y Android 16; los grafos estan compilados AOT para ese SoC concreto.
-- NPU: Hexagon HTP v81 con QNN 2.50.0; el runtime se obtiene via `fetch.sh` desde Maven Central.
-- Memoria: pico de 3.467 MB; se recomiendan unos 3,5 GB libres de almacenamiento y RAM.
-- Almacenamiento: aproximadamente 3,9 GB para runner, LiteRT, librerias QNN, 10 grafos NPU y assets.
-- Host: adb, curl y unzip para el despliegue; la reconstruccion de runner o assets (`build.sh`) requiere los pesos originales.
-- Opciones de despliegue: LiteRT 2.3.1 con dispatch Qualcomm sobre la API C CompiledModel; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato.
-- Latencia y throughput: 4,04 s hasta el primer token, 197 tokens/s en prefill y 31,1 tokens/s en decodificacion; carga en 1,65 s.
+- Dispositivo: smartphone con Snapdragon SM8850 (Samsung Galaxy S26+), Android 16.
+- NPU: Hexagon HTP v81, con todos los grafos del modelo ejecutándose en ella.
+- Almacenamiento y RAM: aproximadamente 3,5 GB libres; pico de memoria medido de 3.467 MB.
+- Runtime: LiteRT 2.3.1 (CompiledModel C API, dispatch Qualcomm) y QNN 2.50.0, descargado por fetch.sh desde Maven Central.
+- Herramientas en el host: adb, curl y unzip.
+- No cabe en GPU de consumo ni en servidores convencionales: los grafos están compilados AOT específicamente para el SM8850, por lo que no son portables a otras GPUs o NPUs sin recompilar.
+- Opciones de despliegue: runner de Android incluido (deploy.sh + run.sh); reconstruir el runner o los assets requiere los pesos originales del modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Hardware objetivo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniCPM-OCR-1.0-LiteRT (este) | TFLite + embed.bf16 | Snapdragon 8 Elite Gen 5 (NPU Hexagon) | no disponible | Apache 2.0 | Hugging Face |
-| openbmb/MiniCPM-OCR-1.0 | no disponible | GPU generica | no disponible | Apache 2.0 | Hugging Face |
-| Otros ports LiteRT de OCR | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniCPM-OCR-1.0-LiteRT (este) | Port LiteRT para NPU SM8850 | no disponible | Apache 2.0 | Hugging Face, pesos incluidos (4,0 GB) |
+| openbmb/MiniCPM-OCR-1.0 | Modelo base multimodal | no disponible | Apache 2.0 | Hugging Face |
+| Otros modelos OCR on-device | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento del modelo base ni de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
+No se dispone de datos de rendimiento de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: los 10 grafos estan compilados AOT para el SoC SM8850; no funcionaran en otros chips sin recompilacion.
-- Requiere Android 16 y un Galaxy S26+ (o dispositivo con el mismo SoC); no es un artefacto portable a cualquier telefono.
-- Precision FP16 en NPU con pesos bf16 almacenados en fp16: puede introducir desviaciones respecto al modelo original, aunque el acuerdo medido es del 98,3%.
-- El runtime QNN no se incluye en el repositorio y se descarga desde Maven Central bajo licencia de Qualcomm, lo que anade una dependencia externa y condiciones de uso propias.
-- La licencia Apache 2.0 cubre el port y el modelo base; conviene revisar LICENSE y NOTICE del repositorio.
-- No se documentan sesgos, tasas de alucinacion ni cobertura idiomatica; al tratarse de OCR, los errores de reconocimiento en imagenes de baja calidad o dominios no vistos son un riesgo no cuantificado.
-- El ejemplo documentado limita la generacion a 256 tokens nuevos; no se especifica la longitud de contexto real del modelo.
-- La reconstruccion del runner o de los assets requiere los pesos originales del modelo base.
+- Hardware muy específico: los 10 grafos están compilados AOT para el Snapdragon SM8850; no funcionan en otros chips sin recompilación.
+- Requiere Android 16, adb y aproximadamente 3,5 GB libres de almacenamiento y RAM.
+- El runtime QNN de Qualcomm no se incluye en el repositorio: se descarga desde Maven Central bajo la licencia de Qualcomm, no bajo Apache 2.0.
+- No se documentan sesgos, riesgo de alucinación ni limitaciones de idioma del modelo base; conviene evaluarlos antes de usarlo en producción.
+- El modelo está orientado a OCR y respuesta sobre imágenes; no se documentan capacidades de agente, tool calling ni razonamiento multi-paso.
+- La licencia Apache 2.0 permite uso comercial, pero debe respetarse el NOTICE y la licencia del modelo base de OpenBMB.
+- Los resultados de rendimiento (98,3% de acuerdo, 31,1 tokens/s) provienen de un único dispositivo y una única verificación; pueden variar con la carga térmica y el estado del teléfono.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nnopt-dev/MiniCPM-OCR-1.0-LiteRT
+- Repositorio en Hugging Face: https://huggingface.co/nnopt-dev/MiniCPM-OCR-1.0-LiteRT
 - Carpeta del port: https://huggingface.co/nnopt-dev/MiniCPM-OCR-1.0-LiteRT/tree/main/sm8850-npu-fp16
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-OCR-1.0
-- Plataforma nnopt: https://nnopt.dev
-- Informe de verificacion: `report.html` dentro de la carpeta `sm8850-npu-fp16/`
-- Reproducibilidad: `REPRO.md` dentro de la carpeta del port
+- nnopt: https://nnopt.dev

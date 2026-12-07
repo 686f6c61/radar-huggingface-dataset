@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "JThomas-CoE/coe-qwen3.6-hc-coding_python-ppret-r25-19b-a3b-q4_k_m",
+  "slug": "jthomas-coe-coe-qwen3-6-hc-coding_python-ppret-r25-19b-a3b-q4_k_m",
+  "author": "JThomas-CoE",
+  "url": "https://huggingface.co/JThomas-CoE/coe-qwen3.6-hc-coding_python-ppret-r25-19b-a3b-q4_k_m",
+  "created_at": "2026-12-07T04:12:05.000Z",
+  "updated_at": "2026-12-07T04:12:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "moe",
+    "pruned",
+    "gguf",
+    "python",
+    "coding",
+    "qwen3.6",
+    "college-of-experts",
+    "ppret",
+    "en",
+    "base_model:Qwen/Qwen3.6-35B-A3B",
+    "base_model:finetune:Qwen/Qwen3.6-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.6-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

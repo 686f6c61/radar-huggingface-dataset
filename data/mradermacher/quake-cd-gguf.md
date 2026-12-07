@@ -2,97 +2,116 @@
 
 ## Resumen
 
-QUAKE-CD-GGUF es la version cuantizada del modelo QUAKE-CD, publicada por el usuario mradermacher en formato GGUF para su uso con llama.cpp y herramientas compatibles. El modelo original (An-Xiao/QUAKE-CD) es un modelo conversacional de aproximadamente 8.190 millones de parametros, lo que lo situa en la categoria de modelos de tamano medio (8B) aptos para despliegue en hardware de consumo. Esta version GGUF incluye multiples niveles de cuantizacion (desde Q2_K hasta F16, pasando por IQ4_XS y Q8_0), lo que permite ajustar el equilibrio entre calidad y uso de memoria.
+QUAKE-CD es un modelo de vision-lenguaje especializado en deteccion de cambios (change detection) sobre imagenes de teledeteccion (remote sensing). El modelo original fue desarrollado por An-Xiao y esta construido sobre la arquitectura Qwen3-VL, con aproximadamente 8.190 millones de parametros. La version aqui descrita es una cuantizacion GGUF realizada por mradermacher, que permite ejecutar el modelo en hardware mas modesto mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo de 8B en local mediante llama.cpp, Ollama o interfaces compatibles con GGUF. Sin embargo, la informacion publicada por el autor es muy escasa: no se especifican licencia, idiomas, contexto, datos de entrenamiento ni benchmarks. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026, lo que sugiere un modelo reciente y de baja difusion.
+El modelo aborda un problema concreto: comparar pares de imagenes satelitales o aereas de la misma zona tomadas en momentos distintos y describir o localizar los cambios producidos (edificaciones nuevas, deforestacion, inundaciones, etc.). La innovacion principal es el uso de una representacion en quadtree para procesar imagenes de alta resolucion de forma eficiente, combinada con las capacidades de razonamiento visual de Qwen3-VL.
 
-Dado que la model card original no aporta detalles tecnicos sobre arquitectura, entrenamiento o evaluacion, esta ficha se limita a los datos verificables (parametros, formatos de cuantizacion, tamano del repo) e indica explicitamente "no disponible" en todo aquello que no se ha publicado.
+Esta ficha se centra en la version GGUF, que ofrece 13 variantes de cuantizacion desde Q2_K (3,4 GB) hasta f16 (16,5 GB), mas dos ficheros mmproj (Q8_0 y f16) para el codificador multimodal. La licencia Apache 2.0 facilita su uso comercial, y el modelo esta etiquetado unicamente para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, inferido por el formato GGUF y el pipeline conversacional) |
-| Parametros totales | 8.190.735.360 (~8,19B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-language model basado en Qwen3-VL con representacion quadtree para imagenes de alta resolucion |
+| Parametros totales | 8.190.735.360 (8,19 mil millones) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de 18,3 GB; original en safetensors segun datos de parametros) |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en Q8_0 y f16 |
+| Idiomas soportados | Ingles (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
+
+Datos adicionales de la cuantizacion:
+
+| Fichero | Tipo | Tamano (GB) | Notas |
+|---|---|---|---|
+| QUAKE-CD.mmproj-Q8_0.gguf | mmproj Q8_0 | 0,9 | suplemento multimodal |
+| QUAKE-CD.mmproj-f16.gguf | mmproj f16 | 1,3 | suplemento multimodal |
+| QUAKE-CD.Q2_K.gguf | Q2_K | 3,4 | calidad baja |
+| QUAKE-CD.Q3_K_S.gguf | Q3_K_S | 3,9 | |
+| QUAKE-CD.Q3_K_M.gguf | Q3_K_M | 4,2 | calidad inferior |
+| QUAKE-CD.Q3_K_L.gguf | Q3_K_L | 4,5 | |
+| QUAKE-CD.IQ4_XS.gguf | IQ4_XS | 4,7 | |
+| QUAKE-CD.Q4_K_S.gguf | Q4_K_S | 4,9 | rapido, recomendado |
+| QUAKE-CD.Q4_K_M.gguf | Q4_K_M | 5,1 | rapido, recomendado |
+| QUAKE-CD.Q5_K_S.gguf | Q5_K_S | 5,8 | |
+| QUAKE-CD.Q5_K_M.gguf | Q5_K_M | 6,0 | |
+| QUAKE-CD.Q6_K.gguf | Q6_K | 6,8 | muy buena calidad |
+| QUAKE-CD.Q8_0.gguf | Q8_0 | 8,8 | rapido, mejor calidad |
+| QUAKE-CD.f16.gguf | f16 | 16,5 | 16 bpw, excesivo |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo original QUAKE-CD. Por el numero de parametros (8,19B) y el pipeline "conversational" declarado en los tags, se trata presumiblemente de un transformer decoder-only de escala 8B, pero no hay confirmacion oficial. La model card del repositorio GGUF no incluye detalles sobre tipo de atencion, uso de MoE, capas, dimensiones ocultas ni vocabulario.
+QUAKE-CD parte de Qwen3-VL, un transformer multimodal que combina un codificador visual con un modelo de lenguaje. Sobre esa base, el modelo incorpora una representacion en quadtree para gestionar pares de imagenes de teledeteccion de alta resolucion: la imagen se descompone recursivamente en cuadrantes, lo que permite centrar el computo en las regiones con cambios potenciales en lugar de procesar todos los pixeles por igual. Esta estrategia reduce el coste computacional asociado a imagenes de gran tamano, habituales en escenas satelitales.
 
-Tampoco se dispone de datos sobre el entrenamiento: numero de tokens, composicion del dataset, uso de RLHF/DPO, tecnicas de alineacion o innovaciones como decodificacion especulativa o atencion lineal. La unica informacion tecnica verificable es que la cuantizacion se genero con quantize_version 2 y output_tensor_quantised 1, y que el tipo de conversion fue "hf" (a partir de pesos Hugging Face). Cualquier afirmacion adicional sobre el entrenamiento seria especulativa y no se incluye.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se especifica la estrategia exacta de fusion de las dos imagenes (pre y post) ni el mecanismo de atencion empleado para el quadtree. Toda esa informacion figura como no disponible en la documentacion accesible. La cuantizacion de mradermacher se ha realizado en formato GGUF estatico (quantize_version 2, output_tensor_quantised 1, convert_type hf), sin cuantizaciones ponderadas o imatrix en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" indica que el modelo esta orientado a dialogos multi-turno, aunque no se detallan capacidades especificas.
-- Razonamiento y codigo: no disponible; no hay evidencia publicada de capacidades de codigo, matematicas o razonamiento multi-paso.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en la model card.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante la infraestructura de Hugging Face, pero no se detalla mas.
+- Deteccion de cambios en pares de imagenes de teledeteccion: identifica y describe diferencias entre una imagen de referencia y una imagen posterior de la misma zona.
+- Razonamiento visual sobre imagenes de alta resolucion gracias a la representacion en quadtree.
+- Generacion de descripciones en lenguaje natural de los cambios detectados (formato conversacional).
+- Procesamiento multimodal imagen-texto heredado de Qwen3-VL.
+- Soporte de conversacion multi-turno (etiqueta conversational en Hugging Face).
+- Capacidades de tool calling y function calling: no confirmadas en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: la model card solo declara ingles.
+- Modo thinking: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado de chatbots locales: al estar en formato GGUF, el modelo puede cargarse con llama.cpp u Ollama en un equipo de sobremesa para experimentar con dialogos conversacionales sin depender de la nube. Es adecuado por su tamano de 8B, que cabe en GPUs de consumo con cuantizaciones Q4.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion (desde Q2_K hasta F16), lo que permite medir la degradacion de calidad frente al uso de memoria en un mismo modelo base, util para decidir el nivel optimo en produccion.
-- Despliegue en entornos con recursos limitados: las variantes Q2_K y Q3_K permiten ejecutar el modelo en equipos con poca VRAM o incluso en CPU, a costa de menor fidelidad, para tareas de generacion de texto no criticas.
-- Integracion en pipelines de Hugging Face: el tag "endpoints_compatible" posibilita servirlo mediante endpoints gestionados, util para pruebas de concepto rapidas sin infraestructura propia.
-- Base para fine-tuning posterior: al existir pesos originales en safetensors (segun el dato de parametros), el modelo puede servir como punto de partida para ajuste fino, aunque la falta de licencia clara es un riesgo a evaluar.
-- Experimentacion academica con modelos de 8B: investigadores pueden usar las distintas cuantizaciones para estudiar el efecto de la precision en tareas conversacionales, siempre que la licencia lo permita (no disponible).
+- Monitorizacion de deforestacion: el modelo puede comparar imagenes satelitales de una misma region tomadas con meses de diferencia y describir que areas han perdido cobertura vegetal, aprovechando el procesamiento quadtree para escenas de alta resolucion.
+- Deteccion de nuevas construcciones: util para ayuntamientos y organismos de planificacion urbana que necesitan identificar edificaciones no declaradas comparando ortofotos de distintas fechas.
+- Evaluacion de danos por catastrofes: tras una inundacion o un incendio, el modelo compara imagenes pre y post evento y genera un informe textual de las zonas afectadas, agilizando la respuesta de emergencias.
+- Seguimiento de cambios en infraestructura agricola: permite detectar nuevos invernaderos, balsas de riego o cambios de cultivo en explotaciones extensas a partir de imagenes aereas periodicas.
+- Analisis de expansion urbana: comparar pares de imagenes de una ciudad en distintos anos para describir el crecimiento de la mancha urbana y las zonas de nuevo desarrollo.
+- Verificacion de cumplimiento ambiental: organismos reguladores pueden usar el modelo para comprobar si una explotacion minera o industrial ha modificado su huella respecto a la imagen de referencia autorizada.
+- Investigacion en teledeteccion: el formato GGUF permite desplegar el modelo en entornos con GPU de consumo para experimentacion academica, sin necesidad de infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de la cuantizacion no incluye metricas de evaluacion, y no se dispone de datos del modelo base en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun 8,19B parametros):
-  - F16: ~16,4 GB solo pesos, mas overhead de contexto; requiere GPU de 24 GB o superior.
-  - Q8_0: ~8,7 GB; viable en RTX 4090 (24 GB) y A100/H100.
-  - Q6_K: ~6,7 GB; cabe en RTX 4080/4090 y GPUs de 12 GB o mas.
-  - Q5_K_M: ~5,7 GB; cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB.
-  - Q4_K_M: ~4,9 GB; cabe en GPUs de 8 GB (RTX 3070, RTX 4060) con contexto moderado.
-  - Q3_K_M: ~3,9 GB; viable en GPUs de 6-8 GB.
-  - Q2_K: ~3,0 GB; ejecutable en CPU o GPUs de 4 GB con contexto reducido.
-- GPU recomendadas: A100 40/80 GB o H100 para F16 y Q8_0 con contexto largo; RTX 4090 para Q8_0/Q6_K; RTX 3090/4080 para Q5/Q4; RTX 3060 12 GB para Q4/Q3.
-- Cabe en GPU de consumo: si, en practicamente todas las cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan los pesos originales en safetensors.
-- Latencia y throughput: no disponible; no se han publicado mediciones.
+- VRAM estimada para inferencia (solo pesos): desde 3,4 GB con Q2_K hasta 16,5 GB con f16. A esa cifra hay que sumar el fichero mmproj (0,9 GB en Q8_0 o 1,3 GB en f16) y el espacio para el contexto KV cache.
+- Configuracion recomendada en consumer: Q4_K_M (5,1 GB) mas mmproj Q8_0 (0,9 GB) permite ejecutar el modelo en GPUs de 8 GB o mas, como RTX 3060 Ti, RTX 4060 Ti o RTX 3070.
+- Configuracion de alta calidad: Q8_0 (8,8 GB) mas mmproj f16 (1,3 GB) requiere alrededor de 10-12 GB de VRAM, adecuado para RTX 4070 Ti, RTX 4080 o RTX 4090.
+- f16 (16,5 GB) mas mmproj f16 requiere mas de 18 GB, por lo que necesita RTX 4090 (24 GB), A100 o H100, o bien ejecucion parcial en CPU.
+- Despliegue: llama.cpp y cualquier frontend compatible con GGUF (Ollama, LM Studio, koboldcpp). El pipeline declarado es transformers, por lo que tambien puede usarse el modelo base en safetensors con vLLM o TGI, aunque esta version concreta esta pensada para llama.cpp.
+- Latencia y throughput: no disponibles. El procesamiento de imagenes de alta resolucion con quadtree puede incrementar el tiempo de prefill respecto a modelos visuales convencionales.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales. Se comparan con modelos genericos de escala 8B ampliamente conocidos, sin afirmar superioridad en calidad.
+La informacion disponible no permite una comparativa cuantitativa fiable. Se ofrece una comparacion estructural con alternativas plausibles de la misma categoria (vision-lenguaje para teledeteccion o modelos base subyacentes):
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Enfoque | Contexto | Licencia | Formato GGUF |
 |---|---|---|---|---|---|
-| QUAKE-CD-GGUF | ~8,19B | no disponible | no disponible | GGUF | Hugging Face (0 descargas) |
-| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community | safetensors, GGUF | Amplia |
-| Mistral 7B | 7,3B | 32K | Apache 2.0 | safetensors, GGUF | Amplia |
-| Qwen2.5 7B | 7,6B | 128K | Apache 2.0 (mayoria variantes) | safetensors, GGUF | Amplia |
+| QUAKE-CD (esta ficha) | 8,19 mil millones | VLM + quadtree para change detection | no disponible | Apache 2.0 | Si |
+| Qwen3-VL (base) | segun variante | VLM generalista | no disponible | no disponible | no disponible |
+| Modelos de change detection clasicos (p. ej. basados en CNN o Siamese) | habitualmente < 1 mil millones | Segmentacion binaria de cambios | no aplica | variable | no |
 
-La comparativa de rendimiento no esta disponible para QUAKE-CD, por lo que no es posible establecer una jerarquia de calidad frente a estos modelos.
+No se dispone de datos de rendimiento comparado con estos u otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es un riesgo critico para produccion.
-- Idiomas no declarados: se desconoce si el modelo soporta castellano con calidad suficiente; probablemente este orientado al ingles u otro idioma no especificado.
-- Contexto desconocido: sin dato de ventana de contexto, no se puede planificar su uso en tareas de documentos largos o conversaciones extensas.
-- Riesgo de alucinacion: inherente a los modelos generativos de 8B; sin benchmarks ni evaluacion publicada, el riesgo es dificil de cuantificar.
-- Sesgos conocidos: no disponibles; no se ha publicado informacion sobre alineacion o mitigacion de sesgos.
-- Baja difusion: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S): pueden degradar notablemente la coherencia y la calidad del dialogo; se recomienda Q4_K_M o superior para uso real.
-- Fecha de creacion (diciembre de 2026): modelo muy reciente; puede carecer de soporte en herramientas y de documentacion adicional.
-- Sin informacion sobre tool calling ni agentes: no se debe asumir que soporte function calling en produccion.
+- La model card solo declara soporte de ingles; el rendimiento en castellano no esta verificado.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado sobre datos de teledeteccion podria presentar sesgos geograficos (mejor cobertura de ciertas regiones) o temporales.
+- Riesgo de alucinacion: como todo VLM, puede describir cambios inexistentes o pasar por alto cambios sutiles, especialmente en cuantizaciones bajas (Q2_K, Q3_K_S).
+- La cuantizacion Q2_K y Q3_K_M estan marcadas por el propio autor como de calidad baja o inferior.
+- No se especifica la longitud de contexto ni el tamano maximo de imagen soportado; conviene validar ambos antes de usarlo en produccion.
+- No hay cuantizaciones imatrix o ponderadas disponibles, lo que puede penalizar la calidad frente a otros modelos con ese tipo de cuantizacion.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base An-Xiao/QUAKE-CD por si impone condiciones adicionales.
+- El modelo esta especializado en change detection; su uso como VLM generalista puede dar resultados inferiores a modelos de proposito general.
+- El repo ocupa 75,3 GB en total, por lo que la descarga completa no es practica; conviene descargar solo el quant y el mmproj necesarios.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/QUAKE-CD-GGUF
-- Modelo original: https://huggingface.co/An-Xiao/QUAKE-CD
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo base: https://huggingface.co/An-Xiao/QUAKE-CD
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#QUAKE-CD-GGUF
+- FAQ y peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

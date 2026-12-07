@@ -2,49 +2,56 @@
 
 ## Resumen
 
-`WiTi4Bit/gemma-3-1b-it-qnm-4bit` es una cuantizacion de 4 bits del modelo instructivo `google/gemma-3-1b-it`, publicada por el usuario WiTi4Bit en Hugging Face. Se trata de un derivado comunitario, no oficial, que aplica una tecnica de cuantizacion (identificada en el nombre como "qnm") al checkpoint original de Google. El objetivo es reducir el peso en memoria del modelo para facilitar su despliegue en hardware modesto.
+WiTi4Bit/gemma-3-1b-it-qnm-4bit es una version cuantizada a 4 bits del modelo Gemma 3 1B instructivo de Google, publicada por el usuario WiTi4Bit. Aplica una tecnica propia denominada QNM (quantization noise mitigation, segun la nomenclatura del repositorio) orientada a preservar la dinamica de transicion de precision durante la cuantizacion, un enfoque que el autor etiqueta como "precision-transition-dynamics". El resultado es un checkpoint de aproximadamente 0,6 GB de pesos en formato safetensors, pensado para despliegue en entornos de edge computing.
 
-El modelo base, Gemma 3 1B Instruct, es un transformer decoder-only de la familia Gemma 3 de Google, disenado para generacion de texto y conversacion con un equilibrio entre calidad y eficiencia. Esta version cuantizada conserva la arquitectura `gemma3_text` y se distribuye en formato `safetensors` para su uso con la libreria `transformers`.
+El modelo subyacente, Gemma 3 1B IT, es un transformer decoder-only de la familia Gemma 3 de Google, disenado para tareas de generacion de texto e instrucciones con un equilibrio entre calidad y eficiencia. La cuantizacion a 4 bits reduce drasticamente el peso en disco y la VRAM necesaria, lo que permite ejecutar el modelo en dispositivos con recursos limitados como Raspberry Pi, moviles de gama alta o GPUs de consumo de gama baja.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un artefacto de cuantizacion de un modelo pequeno (el safetensors declarado contiene 584.673.536 parametros, coherente con los ~1B del modelo base tras el proceso de cuantizacion/empaquetado), pensado para entornos donde el espacio y la VRAM son escasos. El repositorio esta restringido (gated) y no presenta descargas ni likes en el momento de la consulta.
+La relevancia de esta ficha radica en que combina una familia de modelos ampliamente adoptada (Gemma 3) con una tecnica de cuantizacion agresiva (4 bits) y un enfoque de mitigacion de ruido que, segun el autor, busca minimizar la degradacion de calidad tipica de las cuantizaciones de baja precision. No obstante, la informacion publica disponible es limitada: no se detallan los resultados de evaluacion ni la metodologia completa de QNM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`gemma3_text`) |
-| Parametros totales | 584.673.536 (segun safetensors del repo cuantizado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (tag `8-bit` presente en el repo; tecnica "qnm" segun el nombre) |
-| Idiomas soportados | no disponible |
-| Licencia | gemma (Gemma Terms of Use) |
+| Arquitectura | Transformer decoder-only (gemma3_text), derivada de google/gemma-3-1b-it |
+| Parametros totales | 584.673.536 (segun safetensors del checkpoint cuantizado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits (q4m), con tecnicas de mitigacion de ruido de cuantizacion (QNM) |
+| Idiomas soportados | No disponible en la informacion proporcionada (heredados del modelo base Gemma 3, que soporta multilingue, pero sin confirmacion explicita) |
+| Licencia | other (heredada de Gemma, sujeta a los terminos de uso de Gemma) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 0,6 GB |
+| Libreria | transformers |
+| Acceso | Restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Modelo base | google/gemma-3-1b-it |
+| DOI | 10.57967/hf/11408 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-3-1b-it` es un transformer decoder-only de la familia Gemma 3, ajustado con instrucciones (variante `-it`). Esta version concreta aplica una cuantizacion de 4 bits sobre dicho checkpoint. No se dispone de informacion detallada sobre el algoritmo de cuantizacion "qnm" empleado, ni sobre calibracion, granularidad (por canal, por grupo) o si se preservan capas en mayor precision.
+La arquitectura subyacente es la de Gemma 3 1B IT: un transformer decoder-only con atencion multi-cabeza, normalizacion RMSNorm y las innovaciones propias de la familia Gemma 3 (incluyendo mejoras en la ventana de contexto respecto a generaciones anteriores, aunque el valor exacto no se detalla en la informacion disponible). El checkpoint aqui descrito no es un modelo entrenado desde cero, sino una cuantizacion post-entrenamiento del modelo instructivo de Google.
 
-No hay informacion publicada sobre el proceso de entrenamiento del modelo base en la informacion proporcionada (numero de tokens, composicion del dataset, uso de RLHF/DPO). Tampoco se documentan innovaciones tecnicas adicionales en esta cuantizacion.
+El proceso de cuantizacion aplicado es QNM (quantization noise mitigation) a 4 bits, con la etiqueta "precision-transition-dynamics" que sugiere un analisis de como se propaga el error al reducir la precision de los pesos. El autor no documenta en la informacion proporcionada el numero de tokens de calibracion, la composicion del dataset de calibracion ni si se aplico algun ajuste fino posterior a la cuantizacion. Tampoco se detalla si se emplearon tecnicas como GPTQ, AWQ o variantes propias. El modelo base Gemma 3 1B IT fue entrenado por Google con datos multilingues y ajustado con RLHF, pero esos detalles corresponden al modelo original y no se reproducen aqui.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo instructivo base.
-- Seguimiento de instrucciones (variante `-it`).
-- Generacion de codigo y respuesta a preguntas, en la medida en que lo soporte el modelo base de 1B.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados en el repo).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto e instrucciones en varios idiomas (heredadas del modelo base Gemma 3 1B IT, aunque el conjunto exacto de idiomas no esta confirmado en la informacion disponible).
+- Razonamiento basico y respuesta a preguntas de conocimiento general, limitado por el tamano de 1B parametros.
+- Generacion de codigo simple y explicaciones tecnicas de nivel introductorio.
+- Operaciones matematicas sencillas y aritmetica de varios pasos, con fiabilidad limitada por el tamano del modelo.
+- Capacidad de seguir instrucciones conversacionales multi-turno, dependiendo de la ventana de contexto del modelo base.
+- No se documenta soporte explicito de tool calling ni function calling en la informacion proporcionada.
+- No se documenta modo thinking, vision ni audio en esta variante cuantizada.
+- Orientado a despliegue en edge AI, con requisitos de memoria reducidos gracias a los 4 bits.
 
 ## Casos de uso
 
-- Prototipado rapido en local: al ser una cuantizacion de 4 bits de un modelo de ~1B, permite iterar en portatiles sin GPU dedicada o con GPU de gama baja, usando `transformers` con carga en CPU o CUDA.
-- Despliegue en dispositivos con VRAM limitada: util para entornos edge, contenedores pequenos o instancias con poca memoria donde un checkpoint en fp16 no cabria.
-- Generacion de texto auxiliar en pipelines: tareas de resumen corto, clasificacion o reescritura donde no se requiere un modelo grande y prima la latencia y el coste.
-- Chatbot ligero de proposito general: conversacion multi-turno basica para demos o entornos de prueba, aceptando las limitaciones de un modelo de 1B.
-- Evaluacion de tecnicas de cuantizacion: sirve como artefacto de comparacion frente al modelo base `google/gemma-3-1b-it` para medir degradacion por cuantizacion.
-- Experimentacion academica y docencia: permite reproducir experimentos con Gemma 3 en hardware asequible y con requisitos de almacenamiento reducidos (repo de 0.6 GB).
+- Asistentes locales en dispositivos de borde: el checkpoint de 0,6 GB permite ejecutar un modelo de instrucciones en Raspberry Pi 5, moviles de gama alta o mini-PCs sin GPU dedicada, ofreciendo respuestas conversacionales offline.
+- Clasificacion y extraccion de informacion en pipelines ligeros: con 1B parametros y cuantizacion 4 bits, se puede integrar en servicios de etiquetado de texto o extraccion de entidades donde la latencia y el coste de memoria son criticos.
+- Prototipado rapido de aplicaciones de chat: al ser un modelo instructivo pequeno, sirve para validar interfaces conversacionales y flujos de prompt engineering antes de escalar a modelos mayores.
+- Generacion de texto asistida en entornos con restricciones de privacidad: al ejecutarse localmente, evita enviar datos a APIs externas, adecuado para borradores de documentos internos.
+- Educacion y demos de cuantizacion: util como caso de estudio para investigadores que analizan el impacto de QNM y la degradacion de calidad en modelos de 1B a 4 bits.
+- Filtrado y resumen de textos cortos en aplicaciones moviles: la ventana de contexto del modelo base permite procesar parrafos o correos, con la ventaja de un peso minimo en el dispositivo.
+- Pruebas de integracion con transformers: al estar en formato safetensors y libreria transformers, facilita la evaluacion comparativa frente al modelo base en FP16/BF16.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +59,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; por el tamano del repo (0.6 GB) y la cuantizacion de 4 bits, la inferencia deberia caber en menos de 2 GB de VRAM, aunque no hay medicion publicada.
-- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer moderna (GTX 16xx, RTX 20xx/30xx/40xx) deberia poder alojarlo.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano reducido del checkpoint, aunque no hay confirmacion oficial.
-- Opciones de despliegue: `transformers` (libreria declarada), `text-generation-inference` (tag presente), y potencialmente `llama.cpp`/`Ollama` si se genera un GGUF, aunque no se declara ese formato.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,6-1,0 GB para los pesos en 4 bits, mas overhead de activaciones y cache KV; en la practica, entre 1,5 y 3 GB dependiendo de la longitud de contexto y del backend.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060); en GPUs de datacenter (A100, H100) el modelo es sobredimensionado para el hardware y se infrautilizaria.
+- Cabe en GPU de consumo: si, en practicamente todas las GPUs de consumo modernas, e incluso en iGPUs con memoria unificada.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp/Ollama si se convierte a GGUF, vLLM (previa conversion y compatibilidad con el esquema de cuantizacion), TGI con soporte limitado.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependeran del backend y del hardware, pero en un dispositivo de borde se espera un throughput de decenas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WiTi4Bit/gemma-3-1b-it-qnm-4bit | 584.673.536 (safetensors) | no disponible | gemma | safetensors | Cuantizacion 4 bits, repo gated |
-| google/gemma-3-1b-it | ~1B (modelo base) | no disponible | gemma | safetensors | Checkpoint original en mayor precision |
-| Otros derivados cuantizados de Gemma 3 1B | no disponible | no disponible | gemma | GGUF/safetensors | No se dispone de datos en la informacion proporcionada |
+| WiTi4Bit/gemma-3-1b-it-qnm-4bit | 584 M (checkpoint cuantizado) | No disponible | 4 bits (QNM) | other (Gemma) | Gated en HF |
+| google/gemma-3-1b-it | 1 B (aprox.) | No disponible en esta ficha | FP16/BF16 original | Gemma terms | Gated en HF |
+| Llama 3.2 1B Instruct | 1,2 B | 128 K | Multiples (GGUF, AWQ) | Llama 3.2 Community | Abierto con aceptacion |
+| Qwen2.5 1.5B Instruct | 1,5 B | 32 K | Multiples (GGUF, AWQ) | Apache 2.0 | Abierto |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparativa se limita a datos publicos de los modelos base; no se dispone de resultados de benchmarks de esta variante cuantizada que permitan una comparacion de rendimiento real.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto comunitario no oficial: no esta validado por Google ni por el equipo de Gemma.
-- La cuantizacion de 4 bits puede degradar la calidad respecto al modelo base; no se documenta la magnitud de esa degradacion.
-- El repositorio esta restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargarlo.
-- La licencia `gemma` impone las Gemma Terms of Use, con restricciones de uso comercial y obligaciones de atribucion; conviene revisarlas antes de cualquier despliegue en produccion.
-- No se declaran idiomas soportados ni longitud de contexto, lo que dificulta planificar su uso en escenarios multilingues o de contexto largo.
-- Riesgo de alucinacion inherente a un modelo de ~1B, especialmente en tareas de razonamiento o conocimiento factual.
-- No hay informacion sobre sesgos conocidos ni sobre evaluaciones de seguridad del derivado cuantizado.
-- El tag `8-bit` en el repo resulta contradictorio con el nombre "4bit"; conviene verificar la precision real de los pesos antes de usarlo.
+- La cuantizacion a 4 bits introduce degradacion de calidad respecto al modelo base en FP16/BF16; el grado exacto no esta documentado con metricas en la informacion disponible.
+- El modelo base de 1B parametros tiene capacidad limitada para razonamiento complejo, matematicas avanzadas y conocimiento factual extenso; es propenso a alucinaciones en preguntas especializadas.
+- Los sesgos del modelo base Gemma 3 (derivados de sus datos de entrenamiento) se heredan y pueden amplificarse o alterarse por la cuantizacion.
+- La licencia "other" remite a los terminos de uso de Gemma; es necesario revisar las condiciones de Google para uso comercial, que incluyen restricciones de uso aceptable.
+- El acceso es restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- No se documentan los idiomas soportados ni la longitud de contexto efectiva tras la cuantizacion; conviene validar ambos aspectos antes de usarlo en produccion.
+- No hay informacion sobre el dataset de calibracion ni sobre posibles sesgos introducidos por QNM; la reproducibilidad de la cuantizacion no esta garantizada.
+- Para produccion con requisitos de calidad alta, se recomienda comparar contra el modelo base en BF16 y contra alternativas de mayor tamano.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/WiTi4Bit/gemma-3-1b-it-qnm-4bit
+- Modelo en Hugging Face: https://huggingface.co/WiTi4Bit/gemma-3-1b-it-qnm-4bit
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
+- DOI asociado: https://doi.org/10.57967/hf/11408
 - Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Documentacion de Gemma 3: https://ai.google.dev/gemma/docs

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "ck0x/friday-2-350m-base",
+  "slug": "ck0x-friday-2-350m-base",
+  "author": "ck0x",
+  "url": "https://huggingface.co/ck0x/friday-2-350m-base",
+  "created_at": "2026-11-27T07:58:37.000Z",
+  "updated_at": "2026-12-06T20:50:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 634,
+  "trending_score": 0,
+  "parameters": 347136256,
+  "parameters_human": "347.1M",
+  "storage_bytes": 218378794845,
+  "storage_human": "218.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

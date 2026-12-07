@@ -2,99 +2,101 @@
 
 ## Resumen
 
-AuroraTTS-100K es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por AuroraAI-Research y exportado al formato GGUF del motor loom.cpp por loom-ai-org. A diferencia de los TTS neuronales convencionales, no emplea un vocoder neuronal: su arquitectura combina un codificador convolucional, una BiGRU, predictores de duración y tono (pitch), y un sintetizador DSP de tipo armónico-más-ruido (harmonic-plus-noise). El resultado es un modelo extremadamente compacto, con alrededor de 95.638 parámetros según la model card (112.371 según los metadatos de safetensors), que genera audio a 22,05 kHz.
+AuroraTTS-100K es un modelo de sintesis de voz (text-to-speech) en ingles desarrollado por AuroraAI-Research y exportado al formato GGUF por loom-ai-org para su ejecucion con el runtime loom.cpp. A diferencia de los TTS neuronales convencionales, no emplea un vocoder neuronal: combina un codificador convolucional con una BiGRU, predictores de duracion y tono, y un sintetizador DSP de tipo armonico-mas-ruido (harmonic-plus-noise) que genera la forma de onda final a 22,05 kHz. El resultado es un modelo extremadamente compacto, del orden de 95.638 parametros segun la model card (el recuento de safetensors del repo indica 111.855), lo que lo situa en la categoria de TTS embebible y de bajisimo coste computacional.
 
-Este export está pensado para ejecutarse con loom-py (paquete `loom-py-rt`), que interpreta un único fichero GGUF autodescriptivo que incluye las topologías del grafo, el tokenizador y el script controlador. Requiere `loom-py-rt` 1.0.0rc20 o superior, ya que utiliza celdas GRU en el barrido recurrente del motor y el estilo fonémico `arpabet` del front-end de texto, ambos introducidos en esa versión.
+Esta ficha corresponde a la exportacion `loom-ai-org/auroratts-100k-loom`, un unico fichero GGUF autodescriptivo que incluye las topologias del grafo, el lexico fonetico opcional y el driver de inferencia. El modelo base es `AuroraAI-Research/AuroraTTS-100K` y la exportacion conserva sus pesos sin modificar en la variante F32. La relevancia actual reside en su tamano (menos de 1 MB en disco) y en que permite sintesis de voz en CPU sin dependencias de aprendizaje profundo pesadas, a costa de una calidad y expresividad muy limitadas frente a los TTS neuronales modernos.
 
-Su relevancia es la de un TTS de huella mínima (0,5 MB en F32) que cabe en cualquier dispositivo y sirve como referencia de despliegue ligero, aunque limitado a una única voz (LJSpeech) y al idioma inglés. Es un trabajo en curso, con calidad de fonemización condicionada al lexicón que se le suministre.
+El modelo solo soporta ingles y una unica voz (entrenada sobre LJSpeech), con licencia Apache 2.0 heredada del modelo base. Su publico objetivo son desarrolladores que necesitan un TTS ligero para prototipos, sistemas embebidos o pipelines donde el coste por sintesis debe ser minimo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador convolucional + BiGRU + predictores de duración y pitch + sintetizador DSP harmonic-plus-noise (sin vocoder neuronal) |
-| Parametros totales | 95.638 según model card; 112.371 según metadatos de safetensors |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantizacion | F32 y Q8_0 por canal (`q8_0_pc`); solo se cuantizan las dos últimas capas de los predictores de duración y pitch |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF (F32 y Q8_0) |
+| Arquitectura | Codificador convolucional + BiGRU + predictores de duracion y tono + sintetizador DSP armonico-mas-ruido (sin vocoder neuronal) |
+| Parametros totales | 95.638 (model card); 111.855 (safetensors del repo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, sin contexto de texto en el sentido de LLM) |
+| Tipos de cuantizacion | F32 y Q8_0 per-channel (solo capas finales de los predictores de duracion y tono) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (loom.cpp), fichero autodescriptivo con grafo y driver embebidos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se aleja del paradigma encoder-decoder con vocoder neuronal. El texto se convierte en fonemas (ARPAbet con dígitos de acentuación) mediante un front-end G2P; un codificador convolucional procesa esa secuencia y una BiGRU modela el contexto temporal. Dos predictores, uno de duración y otro de pitch (F0 en escala logarítmica), generan las trayectorias prosódicas. La síntesis final la realiza un sintetizador DSP de tipo armónico-más-ruido, que sustituye al vocoder neuronal y explica el reducido número de parámetros. La frecuencia de muestreo de salida es de 22,05 kHz.
+La arquitectura es una cadena TTS clasica no neuronal en su etapa final: un codificador convolucional procesa la secuencia de fonemas, una BiGRU modela el contexto temporal, y dos predictores (duracion y tono, este ultimo sobre log-F0) generan los parametros acusticos. La sintesis final la realiza un sintentizador DSP de tipo armonico-mas-ruido a 22,05 kHz, que sustituye al vocoder neuronal habitual. Esta eleccion explica el reducido numero de parametros y la velocidad de inferencia, pero tambien limita la naturalidad de la voz.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que la voz es única y proviene de LJSpeech. La innovación técnica destacable es la exportación a un GGUF autodescriptivo con grafo, tokenizador y driver embebidos, y el uso de celdas GRU dentro del barrido recurrente del motor loom.cpp. La fase armónica se acumula en doble precisión para todas las locuciones, mientras que el modelo original solo lo hace por encima de 32.768 muestras (1,5 s).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que la voz es unica y proviene de LJSpeech. La exportacion a loom.cpp conserva los pesos originales en F32 (con una desviacion de la forma de onda de 4,8e-4 respecto al modelo original, dentro de la dispersion f32-vs-f64 del propio modelo base). La variante Q8_0 cuantiza solo las dos ultimas capas (de 32 de ancho) de los predictores de duracion y tono, ya que el resto de pesos son kernels depthwise o de 56 de ancho que no admiten int8 per-channel; el ahorro es de 6 KB y no aporta ganancia de velocidad.
+
+Una innovacion destacable es el uso de semillas deterministas: la mitad de ruido del sintetizador se extrae del flujo de ATen, de modo que `seed=s` reproduce exactamente lo que daria `torch.manual_seed(s)` seguido de la funcion `synthesize` del modelo original. La fase armonica se acumula en doble precision para todas las locuciones.
 
 ## Capacidades
 
-- Síntesis de voz en inglés a 22,05 kHz a partir de texto o de fonemas ARPAbet.
-- Control de velocidad mediante el parámetro `speed`, que divide las duraciones.
-- Control de tono mediante `pitch_shift`, que se suma al log-F0.
-- Reproducibilidad determinista con `seed`, equivalente a `torch.manual_seed` seguido de `synthesize` del modelo original.
-- Fonemización integrada mediante `orthography2ipa` y un lexicón CMUdict en IPA (incluido en el repo).
-- Aceptación de fonemas externos vía `phonemes=` para máxima calidad (por ejemplo, tokens de g2p_en).
-- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-step.
-- Capacidad multilingüe: únicamente inglés; una sola voz.
+- Sintesis de voz en ingles a partir de texto (text-to-speech) a 22,05 kHz.
+- Entrada alternativa por fonemas ARPAbet con digitos de acento, tal como los produce g2p_en, mediante el argumento `phonemes=`.
+- Lexico fonetico integrado (CMUdict en IPA) para la puerta de texto de alto nivel.
+- Control de velocidad mediante `speed=` (divide las duraciones) y de tono mediante `pitch_shift=` (sumado a log-F0).
+- Salida determinista por semilla (`seed=`), reproducible respecto al modelo original.
+- Streaming por frases: la API `text2speech.stream` emite una pieza por frase (`stream.exact` es False, las uniones difieren de una llamada unica).
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni razonamiento multi-paso; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Locución de avisos y notificaciones en aplicaciones de escritorio o móviles: el modelo pesa 0,5 MB y puede embeberse en binarios sin dependencias de red, generando frases cortas en inglés a 22,05 kHz.
-- Sistemas de accesibilidad en dispositivos de recursos limitados: lectura de texto en pantalla en Raspberry Pi o microcontroladores con suficiente CPU, gracias al sintetizador DSP sin vocoder neuronal.
-- Pruebas de concepto y prototipado de pipelines TTS: sirve como baseline ligero para comparar calidad de fonemización (la model card reporta 12,3 % WER con el lexicón incluido frente a 8,5 % con g2p_en).
-- Generación de audio para entornos de test automatizados: la reproducibilidad con `seed` permite tests de regresión deterministas sobre la forma de onda.
-- Investigación en síntesis DSP: como referencia de arquitectura híbrida convolucional-BiGRU con sintetizador armónico-más-ruido, útil para estudiar el compromiso entre tamaño y calidad.
-- Educación y demos de loom.cpp: ejemplo mínimo de export GGUF autodescriptivo con driver embebido para aprender el flujo de loom-exporter y loom-py.
-- Síntesis por lotes de frases cortas en inglés con control de velocidad y tono, por ejemplo para generar variantes de una misma locución en pruebas de usabilidad.
+- Prototipado rapido de interfaces de voz: permite generar audio de prueba en CPU en milisegundos sin descargar modelos de cientos de MB, adecuado para validar flujos de UX antes de invertir en un TTS neuronal.
+- Sistemas embebidos y dispositivos con recursos limitados: con menos de 1 MB en disco y sin vocoder neuronal, puede integrarse en firmware o aplicaciones de borde donde no cabe un modelo de difusion o un vocoder basado en redes.
+- Generacion de avisos y notificaciones cortas: frases como alertas, confirmaciones o mensajes de estado se sintetizan con latencia minima y coste despreciable por llamada.
+- Pruebas automatizadas de pipelines de audio: la reproducibilidad por semilla permite comparar regresiones de audio de forma determinista en CI, usando el WER de Whisper como metrica de calidad.
+- Educacion y accesibilidad en entornos sin GPU: lectura de texto a voz para aplicaciones de aprendizaje de ingles o lectores de pantalla ligeros, aceptando la limitacion de una unica voz.
+- Investigacion en TTS de bajo coste: sirve como linea base para comparar tecnicas de sintesis DSP frente a vocoders neuronales en terminos de calidad, latencia y huella de memoria.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| WER (Whisper small, 30 frases LibriSpeech, lexicón incluido) | 12,3 % |
-| WER (Whisper small, 30 frases LibriSpeech, tokens de g2p_en) | 8,5 % |
-| WER (Whisper, 60 síntesis, F32) | 10,4 % |
-| WER (Whisper, 60 síntesis, Q8_0_pc) | 10,6 % |
-| Fidelidad de forma de onda F32 frente al original | 4,8e-4 |
+Los unicos datos publicados en la informacion disponible son metricas de error de palabra (WER) medidas con Whisper small sobre sintesis del propio modelo:
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto en la información disponible, al no tratarse de un modelo de lenguaje.
+| Metrica | F32 | Q8_0 per-channel | Referencia (g2p_en) |
+|---|---|---|---|
+| WER en 30 frases de LibriSpeech (puerta de texto con lexico) | no disponible | no disponible | 8,5 % |
+| WER en 30 frases de LibriSpeech (puerta de texto con lexico, modelo exportado) | 12,3 % | no disponible | no disponible |
+| WER en 60 sintesis | 10,4 % | 10,6 % | no disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no aplican a un modelo TTS.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es de 0,5 MB y se ejecuta en CPU.
-- GPU recomendadas: no necesarias; cualquier CPU moderna es suficiente. No se dispone de datos de aceleración GPU.
-- Cabe en cualquier GPU consumer e incluso en dispositivos embebidos; el cuello de botella es el sintetizador DSP y el front-end G2P, no la memoria.
-- Despliegue: `loom-py-rt` (PyPI) con `loom.cpp` como motor; requiere versión 1.0.0rc20 o superior.
-- Latencia y throughput: no disponibles en la información proporcionada. El fichero Q8_0_pc no es más rápido que F32 según la model card.
+- VRAM estimada: inferior a 0,1 GB; el modelo F32 ocupa 0,5 MB en disco y la variante Q8_0 0,5 MB (6 KB menos). Cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU (RTX 4090, A100, H100) ejecutaria la inferencia sin cuello de botella, pero no es necesario.
+- Cabe en GPU consumer: si, en todas, incluida cualquier iGPU o SoC.
+- Opciones de despliegue: runtime loom.cpp mediante el paquete `loom-py-rt` (PyPI), con API de alto nivel `text2speech.infer` y `text2speech.stream`. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles de forma numerica; por el tamano y la ausencia de vocoder neuronal se espera latencia muy baja en CPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / idioma | Vocoder | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AuroraTTS-100K (este export) | ~95,6 K | No aplica | WER 8,5-12,3 % (Whisper small) | Apache-2.0 | GGUF en Hugging Face, 28 descargas |
-| AuroraAI-Research/AuroraTTS-100K (original) | ~95,6 K | No aplica | Referencia upstream | Apache-2.0 | Pesos originales en Hugging Face |
-| TTS neuronales con vocoder (p. ej. VITS, Piper) | Millones | No aplica | No disponible en esta ficha | Variable | No disponible |
+| AuroraTTS-100K (esta ficha) | ~95.638 | Ingles, una voz | DSP armonico-mas-ruido | Apache 2.0 | GGUF en HF, runtime loom-py |
+| Piper TTS | no disponible | Multilingue, multiples voces | VITS neural | MIT (segun proyecto) | ONNX, ampliamente desplegado |
+| Coqui TTS (modelos ligeros) | no disponible | Multilingue | VITS / Tacotron | MPL 2.0 (varia) | Python, HF |
+| Kokoro TTS | no disponible | Ingles y otros | Estilo neuronal ligero | Apache 2.0 | ONNX, HF |
 
-No se dispone de datos comparativos de benchmarks frente a alternativas concretas en la información proporcionada.
+La comparativa cuantitativa con alternativas no esta disponible en la informacion proporcionada; los datos de Piper, Coqui y Kokoro son orientativos y no se han verificado en esta busqueda.
 
 ## Limitaciones y advertencias
 
-- Solo inglés y una única voz (LJSpeech); no hay soporte multilingüe ni de cambio de hablante.
-- El front-end de texto integrado no es el original: pierde puntuación y obtiene peor WER (12,3 % frente a 8,5 % con g2p_en). Para calidad upstream hay que pasar los tokens de g2p_en como `phonemes=`.
-- El fonemizador `orthography2ipa` es un reemplazo provisional; en inglés requiere un lexicón de referencia para reglas de acentuación y fonemización contextual.
-- Riesgo de alucinación acústica y errores de pronunciación en palabras fuera del lexicón o con ortografía atípica.
-- El fichero Q8_0_pc apenas reduce tamaño (6 KB) y no aporta velocidad; la cuantización solo afecta a las dos últimas capas de los predictores.
-- Licencia Apache-2.0 permite uso comercial, pero el lexicón CMUdict incluido es BSD-2-Clause y debe conservarse su aviso.
-- Dependencia estricta de `loom-py-rt` >= 1.0.0rc20; versiones anteriores rechazan las celdas GRU y el estilo `arpabet`.
-- Proyecto en estado de trabajo en curso, con 28 descargas y 0 likes; sin garantías de mantenimiento.
-- La acumulación en doble precisión de la fase armónica difiere del original por debajo de 1,5 s, lo que puede introducir diferencias menores en locuciones cortas.
+- Solo ingles y una unica voz (LJSpeech); no hay soporte multilingue ni cambio de hablante.
+- La puerta de texto de alto nivel no es el front-end original: usa orthography2ipa con CMUdict y obtiene un 12,3 % de WER frente al 8,5 % con los tokens de g2p_en; ademas descarta la puntuacion. Para calidad maxima hay que pasar los tokens de g2p_en como `phonemes=`.
+- Calidad acustica limitada por el sintetizador DSP: no alcanza la naturalidad de los TTS neuronales modernos.
+- Riesgo de alucinacion acustica y errores de pronunciacion en palabras fuera del lexico o con ortografia irregular, ya que el fonemizador integrado es un "navaja suiza" y no un G2P neuronal completo.
+- El streaming no es exacto (`stream.exact` es False): las uniones entre frases difieren de una sintesis unica.
+- La cuantizacion Q8_0 apenas reduce tamano (6 KB) y no acelera la inferencia; no aporta ventajas practicas.
+- Licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones del mismo.
+- El proyecto loom-py se declara "work in progress"; la API y el formato pueden cambiar.
+- El recuento de parametros difiere entre la model card (95.638) y los safetensors del repo (111.855); conviene tomar el dato de la model card como referencia del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/loom-ai-org/auroratts-100k-loom
 - Modelo base: https://huggingface.co/AuroraAI-Research/AuroraTTS-100K
 - Repositorio loom.cpp: https://github.com/loom-ai-org/loom.cpp
-- Repositorio loom-exporter: https://github.com/loom-ai-org/loom-exporter
 - Repositorio loom-py: https://github.com/loom-ai-org/loom-py
-- Lexicón CMUdict: https://github.com/cmusphinx/cmudict
+- Exportador loom-exporter: https://github.com/loom-ai-org/loom-exporter
+- CMUdict: https://github.com/cmusphinx/cmudict
+- Lexico incluido: https://huggingface.co/loom-ai-org/auroratts-100k-loom/resolve/main/lexicons/en_US-cmudict.tsv

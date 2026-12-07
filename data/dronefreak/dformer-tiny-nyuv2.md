@@ -2,87 +2,92 @@
 
 ## Resumen
 
-DFormer-Tiny es un modelo de segmentación semántica RGB-D desarrollado por el grupo VCIP de la Universidad de Nankai (Bowen Yin, Xuying Zhang, Zhong-Yu Li, Li Liu, Ming-Ming Cheng y Qibin Hou) y publicado en ICLR 2024. Resuelve el problema de asignar una clase semántica a cada píxel de una escena interior combinando información de color (RGB) y de profundidad (D), algo crítico en robótica, navegación asistida y realidad aumentada.
+DFormer-Tiny es un modelo de segmentación semántica RGB-D (imagen en color más mapa de profundidad) desarrollado por el grupo VCIP de la Universidad de Nankai (Bowen Yin, Xuying Zhang, Zhong-Yu Li, Li Liu, Ming-Ming Cheng y Qibin Hou) y presentado en el artículo "DFormer: Rethinking RGBD Representation Learning for Semantic Segmentation" (ICLR 2024). El repositorio `dronefreak/dformer-tiny-nyuv2` es un espejo no oficial que redistribuye los pesos originales del checkpoint DFormer-Tiny entrenado sobre el dataset NYUv2 de interiores, sin modificarlos, y añade una copia en formato `safetensors` junto con un `config.json` descriptivo.
 
-La variante alojada en este repositorio es la más pequeña de la familia (DFormer-T), con 6.008.760 parámetros y entrenada sobre el conjunto NYUv2. El repositorio es un espejo no oficial que redistribuye los pesos originales sin modificarlos, añadiendo una copia en `safetensors` y un `config.json` con metadatos de procedencia. La arquitectura es un encoder RGB-D preentrenado en ImageNet-1K con profundidad más una cabeza decodificadora ligera.
+El modelo resuelve la tarea de segmentación semántica densa en escenas de interior, asignando una clase (suelo, pared, mesa, silla, etc.) a cada píxel a partir de una imagen RGB y su profundidad asociada. Con solo 6.008.760 parámetros, es una variante "tiny" pensada para entornos con recursos limitados, y según los autores alcanza un mIoU de 51,8 en NYUv2 a escala única.
 
-Su relevancia radica en que demuestra que un modelo de apenas 6 millones de parámetros puede alcanzar 51,8 de mIoU en NYUv2, lo que lo hace viable para despliegue en dispositivos con recursos limitados. Es un modelo puramente de visión: no genera texto ni soporta instrucciones en lenguaje natural.
+Su relevancia actual radica en que demuestra que un modelo de menos de 10 millones de parámetros puede obtener resultados razonables en segmentación RGB-D de interiores, lo que lo hace atractivo para robótica móvil, realidad aumentada o domótica embebida. No es un modelo de lenguaje: no genera texto ni procesa instrucciones, sino que produce mapas de segmentación por píxel. El contexto de "ventana" de tokens no aplica aquí.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFormer (encoder RGB-D + cabeza decodificadora ligera) |
+| Arquitectura | DFormer (transformer RGB-D con encoder preentrenado en ImageNet-1K con profundidad y decoder ligero) |
 | Parametros totales | 6.008.760 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no procesa secuencias de texto) |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en precisión original) |
-| Idiomas soportados | no aplica (modelo de segmentación de imágenes) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en FP32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de visión; sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, PyTorch `.pth`, PyTorch `.pth.tar` (encoder) |
+| Formato de pesos | `.pth` (checkpoint original), `model.safetensors` (pesos bit-exactos), `.pth.tar` (encoder preentrenado) |
 
 ## Arquitectura y entrenamiento
 
-DFormer propone un rediseño del aprendizaje de representaciones RGB-D para segmentación semántica. El encoder se preentrena en ImageNet-1K incorporando información de profundidad, y se combina con una cabeza decodificadora ligera para la tarea de segmentación. La variante Tiny es la de menor capacidad de la familia y está pensada para escenarios con restricciones de cómputo.
+DFormer es un transformer específicamente diseñado para RGB-D. La innovación principal del artículo es el uso de un encoder preentrenado en ImageNet-1K que incorpora información de profundidad desde la fase de preentrenamiento, en lugar de fusionar RGB y profundidad solo en etapas tardías. El modelo completo combina ese encoder con un decoder ligero que produce la segmentación densa. La variante Tiny es la de menor capacidad de la familia.
 
-El modelo se entrena sobre NYUv2, un conjunto de escenas interiores con pares RGB-profundidad y anotaciones densas por píxel. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de ajuste fino adicionales. El repositorio incluye el encoder DFormer-T preentrenado en ImageNet-1K con profundidad bajo `pretrained/`, que sirve para inicializar el entrenamiento.
+El checkpoint de este repositorio se ha entrenado sobre NYUv2, un dataset de escenas de interior con anotaciones semánticas por píxel y mapas de profundidad. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste fino adicionales (RLHF, DPO u otras), por lo que esos datos deben considerarse no disponibles. El repositorio incluye además el encoder DFormer-Tiny preentrenado en `pretrained/DFormer_Tiny.pth.tar`, que según la model card almacena argumentos de entrenamiento y requiere cargarse con `weights_only=False`.
 
 ## Capacidades
 
-- Segmentación semántica densa de escenas interiores a partir de pares RGB-D.
-- Fusión de información de color y profundidad para desambiguar clases visualmente similares.
-- Inferencia por píxel sobre imágenes de resolución estándar de NYUv2.
-- Modelo puramente visual: no soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingües, de audio ni de modo de razonamiento extendido.
+- Segmentación semántica densa por píxel sobre imágenes RGB-D de escenas de interior (NYUv2: 40 clases).
+- Fusión multimodal RGB + profundidad mediante encoder preentrenado con información de profundidad.
+- Inferencia a escala única con un mIoU reportado de 51,8 sobre NYUv2.
+- Modelo extremadamente compacto (6,0 M de parámetros), apto para despliegue en dispositivos con recursos limitados.
+- Sin soporte de tool calling ni function calling (no es un modelo de lenguaje).
+- Sin capacidades de agente ni razonamiento multi-paso.
+- Sin capacidades multilingües (no procesa texto).
+- Sin modo "thinking", visión generativa, audio ni otras capacidades especiales más allá de la segmentación.
 
 ## Casos de uso
 
-- Robótica de interiores: el modelo etiqueta cada píxel de la escena captada por una cámara RGB-D, permitiendo al robot identificar suelo, muebles y obstáculos para planificar trayectorias.
-- Navegación asistida para personas con discapacidad visual: con 6 millones de parámetros puede ejecutarse en hardware embebido y describir la escena en tiempo real a partir de la profundidad.
-- Realidad aumentada: la segmentación densa permite ocluir objetos virtuales tras elementos reales, usando la profundidad para estimar su posición relativa.
-- Análisis de escenas interiores a gran escala: procesamiento por lotes de capturas RGB-D para inventariar objetos y superficies en entornos domésticos u oficinas.
-- Preprocesado para modelos de reconstrucción 3D: las máscaras semánticas por píxel alimentan pipelines de mapeo y reconstrucción volumétrica.
-- Investigación en visión por computador: modelo de referencia ligero para comparar arquitecturas RGB-D y validar nuevas técnicas de fusión multimodal en NYUv2.
+- Robótica móvil de interior: el modelo recibe el par RGB + profundidad de una cámara (por ejemplo, RealSense) y produce un mapa semántico que permite a un robot identificar suelo transitable, obstáculos y mobiliario con solo 6 M de parámetros, lo que facilita su ejecución en la computadora embebida del robot.
+- Realidad aumentada: superponer etiquetas o efectos sobre superficies y objetos de una habitación en tiempo real, aprovechando que el modelo es lo bastante pequeño para ejecutarse en un dispositivo móvil con GPU integrada.
+- Domótica y asistentes de hogar: interpretar la escena de una habitación para que un asistente responda preguntas del tipo "¿dónde está la mesa?" o active rutinas según la presencia de objetos, usando la segmentación como entrada a un sistema de reglas.
+- Mapeo semántico en SLAM: integrar las predicciones por fotograma en un mapa 3D semántico de un edificio, ya que el modelo procesa RGB-D de forma compatible con pipelines de odometría visual.
+- Análisis de accesibilidad: detectar obstáculos, escalones o zonas no transitables en imágenes de interior para aplicaciones de navegación asistida.
+- Preetiquetado y aumento de datos: usar el modelo como anotador automático de imágenes de interior para acelerar la creación de datasets de segmentación, dado su bajo coste computacional.
+- Investigación y docencia: servir de referencia compacta para experimentos de segmentación RGB-D y para comparar arquitecturas con presupuestos de parámetros reducidos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| mIoU (NYUv2, escala única) | 51,8 |
+| Benchmark | Metrica | DFormer-Tiny (NYUv2) |
+|---|---|---|
+| NYUv2 | mIoU (single-scale) | 51,8 |
 
-Dato reportado por los autores originales y recogido en la model card. No se dispone de otros resultados comparativos en la información proporcionada.
+El único dato de rendimiento publicado en la información disponible es el mIoU de 51,8 reportado por los autores para esta variante sobre NYUv2 a escala única. No se han publicado en la información disponible resultados de otros benchmarks ni comparaciones numéricas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 6 millones de parámetros (unos 24 MB en fp32 y unos 12 MB en fp16), por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; también es viable en CPU para inferencia por lotes pequeños.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060 o superiores, e incluso en hardware embebido tipo Jetson.
-- Opciones de despliegue: el modelo se carga con el código oficial de DFormer (PyTorch); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los pesos (6 M de parámetros, ~24 MB) más las activaciones; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU moderna sirve; para tiempo real se sugiere RTX 3060/4060 o superiores, así como A100/H100 si se procesan lotes grandes.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos 2 GB de VRAM; también es viable en CPU para inferencia no interactiva.
+- Opciones de despliegue: el código oficial de VCIP-RGBD/DFormer (PyTorch) es la vía documentada; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | mIoU NYUv2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DFormer-Tiny (este) | 6,0 M | no aplica | 51,8 | MIT | Hugging Face (espejo) |
-| Otras variantes DFormer (S, B, L) | no disponible | no aplica | no disponible | MIT | Repositorio oficial |
-| Alternativas RGB-D de la misma categoría | no disponible | no aplica | no disponible | no disponible | no disponible |
+| DFormer-Tiny (este) | 6,0 M | Segmentación RGB-D | Imagen RGB + profundidad | MIT | Hugging Face (espejo) + repo oficial |
+| DFormer (variantes mayores) | no disponible | Segmentación RGB-D | Imagen RGB + profundidad | MIT | Repo oficial VCIP-RGBD/DFormer |
+| Otros modelos de segmentación RGB-D | no disponible | Segmentación RGB-D | Imagen RGB + profundidad | no disponible | no disponible |
 
-No se dispone de datos suficientes en la información proporcionada para comparar con modelos alternativos concretos.
+La información disponible solo permite comparar con las demás variantes de la familia DFormer, cuyos recuentos de parámetros y resultados no se detallan en la model card. No se dispone de datos suficientes para una comparación numérica con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Es un espejo no oficial: los pesos son idénticos a los originales, pero la publicación no está respaldada por los autores.
-- El modelo está entrenado exclusivamente en NYUv2, un conjunto de escenas interiores; su rendimiento en exteriores u otros dominios no está garantizado.
-- No es un modelo de lenguaje: no procesa texto, no responde a instrucciones y no tiene capacidades de razonamiento simbólico.
-- Riesgo de degradación ante condiciones de iluminación, oclusiones o sensores de profundidad distintos a los de NYUv2.
-- No se documentan análisis de sesgos ni evaluaciones de robustez en la model card.
-- La licencia MIT permite uso comercial, pero conviene citar el trabajo original y verificar los términos del repositorio oficial.
-- El checkpoint `.pth.tar` del encoder requiere cargarse con `weights_only=False`, lo que implica un riesgo de seguridad si el archivo no es de confianza.
+- Es un espejo no oficial: los pesos son idénticos a los originales, pero el mantenimiento y el soporte dependen de un tercero; para producción conviene partir del repositorio oficial.
+- El mIoU de 51,8 es moderado; en escenas complejas o con clases poco representadas la precisión por clase puede ser baja.
+- Entrenado exclusivamente en NYUv2 (interiores); el rendimiento en exteriores u otros dominios no está garantizado y requeriría ajuste fino.
+- No es un modelo de lenguaje: no procesa texto, no responde preguntas y no admite instrucciones en lenguaje natural.
+- Riesgo de alucinación en el sentido de predicciones erróneas de clase en píxeles ambiguos u ocluidos; no debe usarse como única fuente en aplicaciones críticas de seguridad.
+- Sesgos potenciales derivados de la distribución del dataset NYUv2 (tipologías de habitación, iluminación y mobiliario limitadas).
+- Licencia MIT, que permite uso comercial, pero se recomienda citar el trabajo original y conservar los avisos de atribución.
+- El encoder preentrenado se distribuye como `.pth.tar` con argumentos de entrenamiento; cargarlo requiere `weights_only=False`, lo que implica riesgos de seguridad si el archivo no es de confianza.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dronefreak/dformer-tiny-nyuv2
+- Repositorio del modelo: https://huggingface.co/dronefreak/dformer-tiny-nyuv2
 - Paper (arXiv): https://arxiv.org/abs/2309.09668
-- Repositorio oficial: https://github.com/VCIP-RGBD/DFormer
-- Dataset NYUv2 (espejo): https://huggingface.co/datasets/dronefreak/NYUv2
+- Código oficial: https://github.com/VCIP-RGBD/DFormer
+- Dataset mirror en Hugging Face: https://huggingface.co/datasets/dronefreak/NYUv2

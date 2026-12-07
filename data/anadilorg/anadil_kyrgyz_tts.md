@@ -2,104 +2,96 @@
 
 ## Resumen
 
-Anadil_Kyrgyz_TTS (AnadilKyrgyzTTS) es un adaptador LoRA de síntesis de voz (text-to-speech) para kirguís (`kir`), desarrollado por Anadilorg y publicado bajo licencia MIT. No es un modelo completo, sino un ajuste fino de bajo rango (r=32, α=32) aplicado sobre el modelo base openbmb/VoxCPM2, con un tamaño de adaptador de aproximadamente 72 MB, 384 tensores y unos 18,1 millones de parámetros en F32. Forma parte de la familia "Anadil" de adaptadores TTS para lenguas minorizadas (laz, zazaki, adigué, kurmanji, armenio y ladino), y el kirguís es su incorporación más reciente.
+AnadilKyrgyzTTS es un adaptador LoRA de síntesis de voz (text-to-speech) para el idioma kirguís (ISO 639-3: `kir`), desarrollado por Anadilorg sobre el modelo base openbmb/VoxCPM2. Se enmarca en la familia "Anadil" de adaptadores TTS para lenguas minoritarias y de bajos recursos (laz, zazaki, adigué, kurmanji, armenio, ladino), y su objetivo es dotar al kirguís de una voz sintética funcional en herramientas digitales donde apenas existe cobertura comercial. El adaptador se entrenó con 29.987 segmentos de un único hablante procedentes de la contribución `ky` de Mozilla Common Voice.
 
-El modelo resuelve un problema muy concreto: la ausencia de voces sintéticas de calidad para una lengua túrquica de Asia Central con recursos digitales limitados. Se entrenó con 29.987 segmentos de un único hablante procedentes de la contribución `ky` de Mozilla Common Voice (3.065 clips de un solo colaborador), durante 5.000 pasos de entrenamiento, y genera audio de salida a 48 kHz. La síntesis funciona con clonación por referencia: se aporta un wav del hablante objetivo y el modelo reproduce su timbre.
+El modelo no es un transformer de texto generativo, sino un adaptador sobre un sistema TTS de dos etapas (modelo de lenguaje y módulo DiT de difusión para la generación acústica). El adaptador ocupa unos 72 MB (384 tensores, ~18,1 M parámetros en F32) y produce audio a 48 kHz. La inferencia requiere descargar los pesos del modelo base VoxCPM2 y aplicar el LoRA encima, con un consumo de memoria recomendado de ~9 GB en fp32.
 
-Su relevancia actual es doble. Por un lado, demuestra que un adaptador de apenas decenas de megabytes puede dotar de voz a una lengua de bajos recursos reutilizando un modelo base grande. Por otro, es un caso representativo de la estrategia de adaptadores LoRA aplicados a TTS multilingüe, con despliegue sencillo mediante la librería `voxcpm` y una interfaz Gradio local. La contrapartida es que la model card no reporta ninguna métrica objetiva de calidad y todos los ejemplos publicados son frases vistas durante el entrenamiento.
+Su relevancia actual reside en dos factores: la escasez de sistemas TTS abiertos para lenguas túrquicas de Asia Central y la licencia MIT, que permite uso comercial sin restricciones de atribución más allá de la propia licencia. No obstante, el alcance es deliberadamente limitado: un solo hablante, sin métricas objetivas de calidad publicadas y con ejemplos de audio que corresponden a frases vistas durante el entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r=32, α=32) sobre openbmb/VoxCPM2; el ajuste afecta a las capas LM y DiT del modelo base |
-| Parametros totales | ~18,1 millones en el adaptador (384 tensores, F32); parametros del modelo base no disponibles |
-| Longitud de contexto | no disponible (no se especifica en la model card) |
-| Tipos de cuantizacion | Adaptador distribuido en F32; no se documentan versiones GGUF, INT8 ni otras cuantizaciones |
-| Idiomas soportados | Kirguis (`kir`); los metadatos incluyen tambien `tr` (turco), pero el entrenamiento declarado es solo en kirguis |
-| Licencia | MIT (la licencia del modelo base VoxCPM2 no se detalla en la informacion disponible) |
-| Formato de pesos | safetensors (adaptador LoRA); el modelo base se descarga por separado desde openbmb/VoxCPM2 |
-
-Datos adicionales: frecuencia de muestreo de salida de 48 kHz, hablante único identificado como `spk_tmp_001`, 5.000 pasos de entrenamiento, tamano del repositorio ~0,1 GB, version 0.1.0, fecha declarada 2026.
+| Arquitectura | Adaptador LoRA sobre VoxCPM2 (LM + capas DiT); no disponible el detalle completo de la arquitectura base |
+| Parámetros totales | ~18,1 M en el adaptador (384 tensores, F32); los del modelo base no se especifican |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (el adaptador se distribuye en F32; el modelo base se descarga aparte) |
+| Idiomas soportados | Kirguís (`kir`); la model card declara también `tr` en los metadatos |
+| Licencia | MIT |
+| Formato de pesos | Safetensors (adaptador LoRA); el modelo base se obtiene por separado desde openbmb/VoxCPM2 |
+| Frecuencia de muestreo de salida | 48 kHz |
+| Método de ajuste | LoRA con r=32, α=32, aplicado a capas LM y DiT |
+| Pasos de entrenamiento | 5.000 |
+| Datos de entrenamiento | 29.987 segmentos, un único hablante, Common Voice `ky` (3.065 clips) |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA sobre VoxCPM2. Segun la model card, los rangos de bajo rango se inyectan en las capas LM y DiT del modelo base, lo que sugiere una arquitectura compuesta por un modelo de lenguaje que modela la secuencia textual/latente y un transformer de difusion (DiT) que genera el audio a partir de esas representaciones. No se aportan en la informacion disponible detalles sobre el numero de capas, la dimension oculta, el tokenizador de audio ni el mecanismo exacto de condicionamiento por referencia del modelo base.
+El adaptador se construye sobre VoxCPM2, un sistema TTS que combina un modelo de lenguaje encargado de la predicción de tokens acústicos con un módulo DiT (Diffusion Transformer) que genera la forma de onda final. El ajuste se realizó mediante LoRA de rango 32 y α 32 aplicado simultáneamente a las capas del modelo de lenguaje y del DiT, con 5.000 pasos de entrenamiento sobre 29.987 segmentos de audio de un único contribuyente de Mozilla Common Voice en kirguís (3.065 clips originales, presumiblemente expandidos o segmentados hasta esa cifra). No se documenta el número de tokens de audio, la composición exacta del dataset ni si hubo etapas de RLHF o DPO, algo poco habitual en TTS.
 
-El entrenamiento se realizo sobre 29.987 segmentos de un unico hablante extraidos de la contribucion `ky` de Mozilla Common Voice, que corresponden a 3.065 clips originales. Es un volumen de datos pequeno y monohablante, lo que explica tanto la rapidez del ajuste (5.000 pasos) como la limitacion estructural del resultado: el modelo aprende el estilo y el timbre de ese colaborador concreto. No se menciona el uso de RLHF, DPO ni ningun otro ajuste por preferencias, algo poco habitual en TTS y que en este caso no aplica. La generacion emplea un parametro de guiado `cfg_value=2.0` y 10 pasos de inferencia por defecto.
+La innovación técnica destacable es el propio enfoque de adaptación: en lugar de reentrenar un TTS completo para una lengua de bajos recursos, se reutiliza un modelo base multilingüe y se especializa con un adaptador de apenas 72 MB. El sistema de inferencia emplea clonación de voz zero-shot a partir de un clip de referencia (`reference_wav`), con parámetros configurables como `cfg_value` (por defecto 2.0) e `inference_timesteps` (por defecto 10), lo que sugiere un muestreo de difusión con pocos pasos para reducir latencia.
 
 ## Capacidades
 
-- Sintesis de voz en kirguis a partir de texto, con salida a 48 kHz.
-- Clonacion de voz por referencia: acepta un wav del hablante objetivo (`--reference`) para aproximar su timbre, incluido el del hablante de entrenamiento (`samples/1.wav`).
-- Ajuste fino especifico de hablante: reproduce con mas fidelidad el estilo del colaborador de Common Voice usado en el entrenamiento.
-- Control de la generacion mediante parametros de inferencia (`cfg_value`, `inference_timesteps`).
-- Interfaz de linea de comandos (`inference.py`) y API de Python (`AnadilKyrgyzTTS.synthesize`).
-- Demo web local con Gradio (`demo.py`, puerto 7860).
-- Utilidades de validacion incluidas: `test_smoke.py --weights-only` para comprobar la integridad de los pesos y `test_smoke.py` para una prueba completa de sintesis.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada (el modelo es exclusivamente text-to-speech).
+- Síntesis de voz en kirguís a partir de texto escrito en alfabeto cirílico.
+- Clonación de voz zero-shot: acepta un clip WAV de referencia para aproximar el timbre del hablante objetivo.
+- Salida de audio a 48 kHz, adecuada para producción de contenido sin remuestreo adicional.
+- Control de la calidad y el compromiso entre fidelidad y velocidad mediante `cfg_value` e `inference_timesteps`.
+- Interfaz de línea de comandos (`inference.py`) y API de Python (`AnadilKyrgyzTTS.synthesize`).
+- Demo local con Gradio (`demo.py`) para pruebas interactivas en el puerto 7860.
+- Scripts de verificación de integridad de pesos (`test_smoke.py --weights-only`) y de prueba funcional completa.
+- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de los LLM: es exclusivamente un sistema de síntesis de voz.
 
 ## Casos de uso
 
-- Lectura de pantalla y accesibilidad: integrado en lectores de pantalla para usuarios kirguisparlantes con discapacidad visual, aprovechando que el modelo es ligero (72 MB de adaptador) y puede ejecutarse junto al modelo base en una sola GPU.
-- Audiolibros y prensa hablada: conversion de articulos, boletines o capitulos de libros al kirguis hablado con una voz consistente, gracias a que el modelo mantiene un unico timbre estable en todo el texto.
-- Locucion de avisos publicos y contenido institucional: generacion de anuncios para transporte, sanidad o administracion en Kirguistan, donde la disponibilidad de locutores profesionales en kirguis es limitada.
-- Doblaje y preservacion de la voz de un hablante concreto: uso de la clonacion por referencia para doblar material nuevo conservando el timbre de una persona (por ejemplo, un narrador o un informante linguistico), siempre con su consentimiento.
-- Asistentes conversacionales en kirguis: combinado con un modelo de reconocimiento de voz y un LLM, permite construir un asistente por voz de extremo a extremo para una lengua que apenas tiene soporte comercial.
-- Material educativo y aprendizaje de idiomas: generacion de ejercicios de pronunciacion y dictado en kirguis para escuelas y cursos de lengua, con la ventaja de reproducir una pronunciacion nativa.
-- Investigacion en linguistica y documentacion: produccion de corpus de audio sintetico alineado con texto para experimentos de normalizacion, evaluacion de ASR o estudios comparativos entre lenguas turquicas.
-- Prototipado rapido de productos de voz: al ser un adaptador pequeno y con licencia MIT, permite validar una hipotesis de producto de voz en kirguis antes de invertir en grabaciones profesionales.
+- **Locución automatizada de contenidos en kirguís:** el modelo permite generar narraciones para vídeos, audiolibros o pódcast en kirguís sin depender de un hablante nativo en plantilla, usando el clip del hablante de Common Voice como referencia de timbre.
+- **Accesibilidad para usuarios kirguís:** conversión de textos digitales (noticias, documentación, avisos administrativos) a audio para personas con discapacidad visual, aprovechando la licencia MIT para integrarlo en aplicaciones de terceros.
+- **Aprendizaje de idiomas:** generación de material de escucha para estudiantes de kirguís, con pronunciación controlada y repetible, útil en plataformas educativas de lenguas túrquicas.
+- **Sistemas de megafonía y avisos públicos:** integración en aplicaciones de anuncios en estaciones, aeropuertos o servicios municipales de Kirguistán, donde la latencia no es crítica y el texto es corto.
+- **Investigación en TTS de bajos recursos:** el adaptador sirve como punto de partida reproducible (MIT, 72 MB) para experimentar con otras lenguas de Asia Central mediante la misma receta LoRA sobre VoxCPM2.
+- **Prototipado de asistentes de voz locales:** combinado con un ASR kirguís, permite construir un pipeline de voz bidireccional para demos o pruebas de concepto en entornos con poca cobertura de proveedores comerciales.
+- **Doblaje de material formativo interno:** organizaciones que operan en Kirguistán pueden generar pistas de voz para cursos internos sin contratar servicios de locución, siempre que acepten la limitación de un único timbre.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han calculado metricas automaticas de calidad (WER, UTMOS u otras) y que los cinco ejemplos de audio publicados corresponden a frases vistas por el modelo durante el entrenamiento, por lo que no sirven como evidencia de generalizacion a texto nuevo.
-
-| Metrica | Resultado |
-|---|---|
-| WER | no disponible |
-| UTMOS / MOS | no disponible |
-| Similitud de hablante | no disponible |
-| Latencia de sintesis | no disponible |
-| Throughput | no disponible |
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han calculado métricas automáticas de calidad (WER, UTMOS u otras) y que los cinco ejemplos de audio publicados corresponden a frases vistas durante el entrenamiento, por lo que no constituyen una evaluación de generalización.
 
 ## Requisitos de hardware
 
-- Memoria recomendada: aproximadamente 9 GB segun la model card para inferencia en fp32.
-- GPU recomendadas: CUDA es la opcion preferida por el autor. Una GPU con 12 GB de VRAM o mas (RTX 3060 12 GB, RTX 4070, RTX 4080/4090, A10, L4) deberia ser suficiente para el conjunto base + adaptador en fp32 segun la cifra declarada; no se especifican modelos de gama alta concretos.
-- Cabe en GPU de consumo: si, previsiblemente, en tarjetas con al menos 12 GB de VRAM, dado el requisito declarado de ~9 GB. Cualquier GPU con menos memoria requerira cuantizacion del modelo base, no documentada en esta ficha.
-- Apple Silicon: compatible pero mas lento, segun la propia model card.
-- Opciones de despliegue: libreria `voxcpm` con PyTorch y torchaudio; script `inference.py` por linea de comandos; API de Python; demo Gradio local. No se documenta soporte para vLLM, TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles. Los valores por defecto de inferencia son `cfg_value=2.0` e `inference_timesteps=10`, parametros que afectan directamente al coste computacional.
+- **Memoria:** la model card recomienda ~9 GB de memoria para inferencia en fp32, incluyendo el modelo base VoxCPM2 y el adaptador.
+- **GPU:** se prefiere CUDA; no se especifican modelos concretos de GPU. Por el consumo de 9 GB, encajan tarjetas con 12 GB o más de VRAM (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090, A100, H100). En GPUs de 8 GB sería necesario cuantizar el modelo base, opción no documentada.
+- **Consumer GPU:** sí, cabe en GPUs de consumo con al menos 12 GB de VRAM; en Apple Silicon funciona pero con mayor lentitud según el autor.
+- **Despliegue:** el repositorio proporciona scripts propios (`inference.py`, `demo.py` con Gradio) y la librería `voxcpm`. No se documenta soporte para vLLM, TGI, llama.cpp ni Ollama, que en cualquier caso no aplican a un sistema TTS de este tipo.
+- **Latencia y throughput:** no disponibles. El parámetro `inference_timesteps=10` sugiere un muestreo de difusión de pocos pasos, pero no se publican cifras de tiempo real (RTF) ni de audio generado por segundo.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos tecnicos de modelos alternativos, por lo que la comparacion cuantitativa no es posible. Se ofrece una comparacion cualitativa de categoria, marcando como "no disponible" todo dato que no consta en la documentacion facilitada.
-
-| Modelo | Tipo | Parametros | Idiomas | Licencia | Datos comparativos |
+| Modelo | Tipo | Idiomas | Datos de entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Anadil_Kyrgyz_TTS | Adaptador LoRA TTS sobre VoxCPM2 | ~18,1 M en el adaptador | kir (metadatos: tambien tr) | MIT | Referencia de esta ficha |
-| openbmb/VoxCPM2 | Modelo base TTS | no disponible | no disponible | no disponible | Modelo sobre el que se aplica el LoRA; sin datos en la informacion disponible |
-| Otros adaptadores de la familia Anadil (laz, zazaki, adigue, kurmanji, armenio, ladino) | Adaptadores LoRA TTS | no disponible | lenguas minorizadas respectivas | no disponible | Mencionados en la model card, sin especificaciones |
-| Alternativas TTS con soporte de kirguis (por ejemplo, sistemas multilingues o de Meta MMS) | no disponible | no disponible | no disponible | no disponible | No se aportan datos en la informacion disponible |
+| AnadilKyrgyzTTS | LoRA sobre VoxCPM2 | Kirguís | 29.987 segmentos, 1 hablante | MIT | Hugging Face, 68 descargas |
+| VoxCPM2 (base) | TTS completo | No disponible en la información | No disponible | No disponible en la información | Hugging Face (openbmb) |
+| Otros adaptadores "Anadil" (laz, zazaki, adigué, kurmanji, armenio, ladino) | LoRA sobre VoxCPM2 | Lenguas minoritarias respectivas | No disponible | MIT (según la familia) | Hugging Face (Anadilorg) |
+
+No se dispone de información sobre alternativas TTS específicas para kirguís con las que comparar parámetros, contexto o rendimiento; la comparación con sistemas comerciales multilingües (por ejemplo, APIs de síntesis de voz) no puede cuantificarse sin datos de benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Hablante unico: el modelo esta ajustado sobre un solo colaborador de Common Voice; no genera multiples voces de forma nativa. Cualquier otra voz exige clonacion por referencia y su fidelidad no esta cuantificada.
-- Datos de entrenamiento escasos: 29.987 segmentos de un unico hablante (3.065 clips originales). El modelo tiende a reproducir el estilo de ese hablante y puede degradarse ante registros, dominios o longitudes de frase alejados de esa distribucion.
-- Ausencia de metricas objetivas: no hay WER, UTMOS, MOS ni similitud de hablante publicados. Los cinco ejemplos de audio son frases vistas en entrenamiento, por lo que no constituyen evidencia de generalizacion. Cualquier evaluacion en produccion debe hacerse con un conjunto de test propio y ciego.
-- Idioma: aunque los metadatos incluyen `tr`, el entrenamiento declarado es exclusivamente en kirguis. No hay evidencia de calidad en turco ni en otras lenguas turquicas.
-- Riesgo de alucinacion acustica: como en cualquier TTS, el modelo puede producir pronunciaciones incorrectas, prosodia anomala o artefactos ante texto con numeros, abreviaturas, palabras extranjeras o signos de puntuacion poco frecuentes en el corpus de entrenamiento.
-- Licencia del modelo base: el adaptador es MIT, pero el uso comercial depende tambien de la licencia de openbmb/VoxCPM2, que no se detalla en la informacion disponible. Debe verificarse antes de desplegar.
-- Procedencia de los datos: el corpus proviene de una donacion voluntaria a Mozilla Common Voice. La clonacion de voz de personas identificables exige consentimiento explicito y cumple la normativa aplicable de proteccion de datos.
-- Madurez: version 0.1.0, con 0 descargas y 0 likes en el momento de la consulta, sin validacion por parte de terceros.
-- Riesgo de sesgo de hablante y de variedad dialectal: al provenir de un unico colaborador, la variedad de kirguis representada es una sola y puede no reflejar las hablas del sur, del norte ni de comunidades fuera de Kirguistan.
-- Restriccion practica de memoria: se recomienda aproximadamente 9 GB de memoria para fp32, lo que excluye GPUs de gama baja y hace que la inferencia en Apple Silicon sea notablemente mas lenta.
+- **Un solo hablante:** el adaptador está entrenado sobre un único contribuyente de Common Voice; la variedad de timbres es prácticamente nula y la clonación zero-shot con otras referencias es una aproximación, no una capacidad garantizada.
+- **Dataset corto y homogéneo:** 29.987 segmentos de una sola persona implican un sesgo claro hacia el estilo, acento y calidad de grabación de ese hablante.
+- **Sin métricas objetivas:** no hay WER, UTMOS ni evaluaciones de inteligibilidad publicadas; los ejemplos de audio son frases de entrenamiento y no demuestran generalización a texto nuevo.
+- **Riesgo de alucinación acústica:** como todo TTS, puede producir pronunciaciones incorrectas, omisiones o artefactos en palabras fuera del vocabulario observado, especialmente en neologismos, nombres propios y préstamos.
+- **Cobertura limitada del kirguís:** al provenir de un corpus de lectura de Common Voice, puede degradarse en registros coloquiales, dialectos del sur o texto con mezcla de ruso, frecuente en Kirguistán.
+- **Idioma `tr` en metadatos:** la model card declara turco en los metadatos de idioma, pero no se documenta entrenamiento específico en turco; no debe asumirse calidad en esa lengua.
+- **Uso comercial:** la licencia MIT lo permite, pero deben respetarse las condiciones de la licencia del modelo base VoxCPM2, que no se detallan en la información disponible.
+- **Clonación de voz y suplantación:** el modelo puede imitar voces a partir de un clip de referencia; es obligatorio contar con consentimiento explícito del hablante y está prohibido su uso para suplantación, engaño o fraude. Los audios generados deberían identificarse como sintéticos.
+- **Dependencia del modelo base:** el adaptador no funciona de forma autónoma; requiere descargar VoxCPM2 y disponer de ~9 GB de memoria, lo que complica despliegues en entornos muy restringidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Anadilorg/Anadil_Kyrgyz_TTS
-- Modelo base: https://huggingface.co/openbmb/VoxCPM2
-- Fichero de licencia del repositorio: https://huggingface.co/Anadilorg/Anadil_Kyrgyz_TTS/blob/main/LICENSE
-- Ejemplos de audio originales y sintetizados: https://huggingface.co/Anadilorg/Anadil_Kyrgyz_TTS/tree/main/samples
-- Mozilla Common Voice (origen del corpus `ky`): https://commonvoice.mozilla.org/
-- Nota sobre la busqueda web: los resultados recuperados no guardan relacion con el modelo y no aportan enlaces adicionales utiles (contenian articulos sobre auriculares AirPods Max y un indice de tarjetas graficas). No se han encontrado papers, repositorios ni demos adicionales en la informacion disponible.
+- Modelo base VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
+- Organización Anadilorg: https://huggingface.co/Anadilorg
+- Ejemplo de audio original 1: https://huggingface.co/Anadilorg/Anadil_Kyrgyz_TTS/resolve/main/samples/1.wav
+- Ejemplo de audio sintetizado 1: https://huggingface.co/Anadilorg/Anadil_Kyrgyz_TTS/resolve/main/samples/1a.wav
+- Mozilla Common Voice (corpus `ky`): https://commonvoice.mozilla.org/

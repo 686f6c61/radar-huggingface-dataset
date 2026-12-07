@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Store Finder - Lidl US",
-      "url": "https://www.lidl.com/c/store-finder/s10089075",
-      "snippet": "Store Finder & Opening Hours Search by your Zip Code or City to find your nearest Lidl and start saving!"
-    },
-    {
-      "title": "Store Finder - Lidl GB",
-      "url": "https://www.lidl.co.uk/c/store-finder/s10023098",
-      "snippet": "Pop your postcode into the box and click your nearest store to see opening times and all the offers within grabbing distance. Never …"
-    },
-    {
-      "title": "LIDL - Store Locator & Hours",
-      "url": "https://www.storeopeninghours.com/retailers/lidl",
-      "snippet": "The operating hours for the Lidl stores are usually from 8 AM to 9 PM, but we advise you to first check the precise hours using our …"
-    },
-    {
-      "title": "Postal Code Locator | Israel Post",
-      "url": "https://doar.israelpost.co.il/en/locatezip",
-      "snippet": "Enter the locality name, street name, and house number to retrieve the postal code."
-    },
-    {
-      "title": "לב תל אביב (דיזנגוף סנטר) | LEV",
-      "url": "https://www.lev.co.il/location/telaviv/",
-      "snippet": "יש לקודד את כרטיס החניה בעמדות הקידוד, הנמצאות במבואות הקולנוע. יש להעביר את כרטיס החנייה לאחר החתמתו באחת מעמדות התשלום וזאת טרם …"
-    }
-  ]
+  "sources": []
 }

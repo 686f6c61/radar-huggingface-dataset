@@ -2,99 +2,97 @@
 
 ## Resumen
 
-DaisyRose-27B-MLX-4bit es una cuantización de 4 bits del modelo RadixArk/DaisyRose-27B, convertida al formato MLX por Xylolabs para su ejecución en hardware Apple Silicon. El modelo base es un transformer de tipo qwen3_5 con aproximadamente 26.900 millones de parámetros totales, y esta versión cuantizada ocupa 15,49 GB en disco. La conversión omite explícitamente la torre de visión del modelo original, por lo que se trata de un modelo exclusivamente de texto.
+DaisyRose-27B-MLX-4bit es una cuantizacion en 4 bits, en formato MLX, del modelo RadixArk/DaisyRose-27B, publicada por Xylolabs. El modelo base es un transformer de aproximadamente 26.900 millones de parametros (26.895.993.856 segun los safetensors del repo) etiquetado con la arquitectura `qwen3_5`, lo que lo situa en la familia de modelos derivados de Qwen 3.5. Esta version esta pensada especificamente para ejecutarse en hardware Apple Silicon mediante la libreria `mlx-lm`, y ocupa 15,49 GB en disco.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo de ~27B en equipos Mac con memoria unificada de 36 GB o superior, manteniendo una ventana de contexto de hasta 128K o 256K tokens según el hardware. La cuantización MLX 4-bit de Xylolabs reporta una divergencia KL media de 0,0191 frente a BF16 en WikiText-2, con una concordancia top-1 del 93,52%, lo que la sitúa por delante de otras cuantizaciones 4-bit comparables en la propia model card.
+El problema que resuelve es el de permitir ejecutar un modelo de casi 27.000 millones de parametros en equipos de consumo con memoria unificada, como un Mac Studio con 36 GB, manteniendo una fidelidad alta respecto al modelo original en BF16: una divergencia KL media de 0,019141 y un 93,52% de acuerdo top-1 en WikiText-2. Es relevante ahora porque el ecosistema MLX permite aprovechar la memoria unificada de los chips Apple para inferencia local de modelos grandes, algo que en GPUs discretas de consumo resulta inviable sin cuantizaciones mas agresivas.
 
-La licencia Apache 2.0 permite uso comercial y modificación, lo que la convierte en una opción atractiva para despliegues en producción sobre infraestructura Apple. No obstante, la información pública disponible es limitada: no se detallan los datos de entrenamiento del modelo base, los idiomas soportados ni resultados de benchmarks estándar como MMLU o HumanEval.
+La conversion omite explicitamente la torre de vision del modelo base, por lo que esta variante es solo de texto. La licencia es Apache 2.0, lo que facilita su uso comercial, y el repo incluye documentacion de precision comparada con la version de 8 bits y con el modelo en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia qwen3_5) |
-| Parametros totales | 26.895.993.856 (~26,9B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | 128K (36 GB unificados) / 256K (48 GB o más) |
-| Tipos de cuantizacion | 4-bit (esta versión); existe también 8-bit de Xylolabs |
+| Arquitectura | Transformer, familia `qwen3_5` (etiqueta del repo) |
+| Parametros totales | 26.895.993.856 (~26,9 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 256K segun hardware (128K en configuracion de 36 GB) |
+| Tipos de cuantizacion | 4 bits (esta version); existe variante de 8 bits del mismo autor |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), librería mlx-lm 0.32.2 |
+| Formato de pesos | safetensors (MLX), libreria `mlx-lm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base RadixArk/DaisyRose-27B emplea una arquitectura transformer identificada en los tags como qwen3_5, con 26.895.993.856 parámetros totales según los pesos en safetensors. La model card de esta cuantización no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documenta ninguna innovación técnica específica del modelo base más allá de su familia arquitectónica.
+La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta `qwen3_5`, que sugiere un transformer derivado de la familia Qwen 3.5. No se especifica si emplea mezcla de expertos (MoE), atencion lineal u otras innovaciones. El numero de parametros (26,9 mil millones) es coherente con un modelo denso de esa escala, pero no se confirma en la documentacion proporcionada.
 
-La contribución técnica de esta ficha es la conversión y cuantización a MLX 4-bit realizada por Xylolabs. Según la model card, la conversión omite la torre de visión del modelo original, de modo que el resultado es un modelo de texto puro. La cuantización se evalúa mediante divergencia KL media frente a BF16 y concordancia top-1 en tres conjuntos: WikiText-2, datos de chat y texto reservado (held-out). Los pesos 4-bit fueron reemplazados el 2026-12-02, mejorando la KL en WikiText-2 de 0,0440 a 0,0191 y en held-out de 0,0700 a 0,0378.
+Respecto al entrenamiento, la model card de esta cuantizacion no aporta datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. Esta ficha describe una conversion de pesos, no un entrenamiento: Xylolabs tomo los pesos de texto de RadixArk/DaisyRose-27B, los convirtio a MLX y los cuantizo a 4 bits, omitiendo la torre de vision. La model card indica que la version de 4 bits fue reemplazada el 2026-12-02 para mejorar la fidelidad (KL en WikiText-2 de 0,0440 a 0,0191). No se documentan innovaciones tecnicas adicionales como decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general, según el pipeline text-generation.
-- Razonamiento y respuesta multi-turno, con ventana de contexto de hasta 128K o 256K tokens según la memoria disponible.
-- Capacidades multilingües: no documentadas en la información disponible.
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
-- Capacidades de visión: ausentes en esta cuantización (la torre de visión se omite en la conversión).
-- Modo thinking, audio u otras capacidades especiales: no documentadas en la información disponible.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base, aunque no se detallan en la model card.
+- Procesamiento solo de texto: la conversion omite la torre de vision, por lo que no admite imagenes.
+- Contexto largo: hasta 256K tokens en configuraciones de memoria amplia (segun la tabla de hardware del autor).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling y function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Modo thinking: no documentado.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones multi-turno con contexto largo (128K–256K tokens) ejecutándose íntegramente en un Mac Studio con 36 GB o más de memoria unificada, sin depender de la nube.
-- Procesamiento de documentos extensos: con 256K tokens de contexto en configuraciones de 48 GB o superiores, es adecuado para resumir, extraer información o responder preguntas sobre contratos, informes o bases de código completas.
-- Generación de texto y redacción asistida en flujos de trabajo de escritorio: integrable mediante `mlx_lm.generate` o `mlx_lm.chat` en scripts y herramientas locales para borradores, reescritura y resúmenes.
-- Prototipado e investigación en Apple Silicon: sirve como banco de pruebas para experimentos de cuantización y evaluación de divergencia KL, dado que la model card publica métricas comparativas frente a otras cuantizaciones.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente en hardware Apple, los datos no salen del dispositivo, lo que encaja en escenarios con datos sensibles donde no se permite el envío a APIs externas.
-- Evaluación comparativa de cuantizaciones: útil para equipos que necesitan medir el impacto de 4-bit frente a 8-bit en tareas de chat y texto general antes de decidir qué variante desplegar.
-- Chatbot de soporte interno sin conexión: con la licencia Apache 2.0 y ejecución local, puede integrarse en herramientas internas de empresa para atención a empleados o consultas sobre documentación.
+- Inferencia local en Mac con memoria unificada: un Mac Studio con 36 GB puede ejecutar el modelo a 4 bits con contexto de 128K, lo que permite trabajar con documentos largos sin enviar datos a la nube.
+- Asistente de desarrollo en local: al ejecutarse con `mlx-lm chat`, puede usarse como asistente de codigo en el propio equipo, manteniendo el codigo y los datos dentro del entorno del desarrollador.
+- Procesamiento de documentos extensos: con ventanas de hasta 256K tokens en equipos de 48 GB o mas, es adecuado para resumir o analizar contratos, informes o bases de codigo completas.
+- Prototipado y experimentacion: la licencia Apache 2.0 y el formato MLX facilitan probar tecnicas de prompting o RAG en local antes de pasar a produccion.
+- Chat conversacional offline: la etiqueta `conversational` y el pipeline de generacion de texto permiten montar un chatbot de uso interno sin conexion.
+- Evaluacion de cuantizacion: sirve como referencia practica para medir el impacto de la cuantizacion a 4 bits frente a 8 bits o BF16 en tareas propias, usando las metricas KL y top-1 publicadas como punto de partida.
+- Despliegue en estaciones de trabajo Apple: equipos con 64 GB o mas pueden usar la variante de 8 bits del mismo autor si se requiere mayor fidelidad.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad de cuantización (divergencia KL media y concordancia top-1 frente a BF16), no benchmarks de tareas estándar como MMLU o HumanEval.
+La model card publica metricas de fidelidad de cuantizacion (divergencia KL media respecto a BF16 y acuerdo top-1) sobre WikiText-2, chat y texto reservado. No se publican resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K).
 
-| Cuantización | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
+| Version | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Reservado KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| MLX 8-bit | 28,58 GB | 0,001034 | 97,89% | 0,002293 | 98,62% | 0,001117 | 98,54% |
 | MLX 4-bit (esta) | 15,49 GB | 0,019141 | 93,52% | 0,030330 | 94,82% | 0,037781 | 93,60% |
-| netprojects 8-bit | 29,03 GB | 0,001034 | 97,89% | 0,002293 | 98,62% | 0,001117 | 98,54% |
-| netprojects 4-bit | 15,37 GB | 0,047142 | 89,73% | 0,051893 | 93,01% | 0,073584 | 90,22% |
-| mlx-community 4-bit | 15,13 GB | 0,047091 | 89,87% | 0,050570 | 92,92% | 0,072811 | 90,09% |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| MLX 8-bit | 28,58 GB | 0,001034 | 97,887% | 0,002293 | 98,623% | 0,001117 | 98,539% |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 15,49 GB para los pesos 4-bit; se recomienda al menos 36 GB de memoria unificada para contexto de 128K y 48 GB o más para 256K.
-- GPU recomendadas: Apple Silicon (Mac Studio M5 Max con GPU de 32 o 40 núcleos, Mac Studio M5 Ultra). No está pensado para GPU NVIDIA; la librería es MLX, específica de Apple.
-- ¿Cabe en GPU de consumo? Sí, en equipos Apple con memoria unificada suficiente; no aplica a GPU discretas de consumo tipo RTX 4090 por la dependencia de MLX.
-- Opciones de despliegue: `mlx-lm` versión 0.32.2 mediante `mlx_lm.generate` y `mlx_lm.chat`. No se documentan opciones para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: 15,49 GB de pesos en 4 bits; el consumo real anade cache KV segun la longitud de contexto.
+- Hardware Apple: Mac Studio M5 Max con 32 nucleos de GPU y 36 GB de memoria unificada (contexto 128K); M5 Max de 40 nucleos con 48 GB (256K); M5 Ultra con 96 GB o mas (256K).
+- GPU discretas: el formato MLX esta disenado para Apple Silicon; no se documenta soporte en GPUs NVIDIA o AMD para esta conversion.
+- Cabe en equipos de consumo Apple con 36 GB o mas de memoria unificada.
+- Despliegue: `mlx-lm==0.32.2` mediante `mlx_lm.generate` y `mlx_lm.chat`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| DaisyRose-27B MLX 4-bit (esta) | ~26,9B | 128K–256K | MLX safetensors | Apache 2.0 | KL WikiText-2 0,0191; top-1 93,52% |
-| DaisyRose-27B MLX 8-bit | ~26,9B | 128K–256K | MLX safetensors | Apache 2.0 | KL WikiText-2 0,001034; top-1 97,89%; 28,58 GB |
-| DaisyRose-27B netprojects 4-bit | ~26,9B | no disponible | no disponible | Apache 2.0 (heredada) | KL WikiText-2 0,047142; top-1 89,73% |
-| DaisyRose-27B mlx-community 4-bit | ~26,9B | no disponible | MLX | Apache 2.0 (heredada) | KL WikiText-2 0,047091; top-1 89,87% |
+| DaisyRose-27B MLX 4-bit | ~26,9 mil millones | 128K-256K | MLX safetensors | Apache 2.0 | Esta ficha; 15,49 GB |
+| DaisyRose-27B MLX 8-bit | ~26,9 mil millones | 256K | MLX safetensors | Apache 2.0 | 28,58 GB; mayor fidelidad (KL 0,001034 en WikiText-2) |
+| RadixArk/DaisyRose-27B (base) | ~26,9 mil millones | no disponible | safetensors | Apache 2.0 | Modelo original en BF16 con torre de vision |
 
-La comparativa se limita a variantes del mismo modelo base, ya que la información disponible no incluye modelos de otros autores con los que contrastar parámetros, contexto y rendimiento de tareas.
+No se dispone de datos de benchmarks de capacidad para comparar con alternativas de la misma categoria; la comparacion se limita a las variantes de cuantizacion del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Sin torre de visión: esta cuantización omite explícitamente el componente de visión del modelo original, por lo que no admite entradas de imagen.
-- Idiomas no documentados: no se especifica qué lenguas soporta el modelo base, lo que impide garantizar calidad en castellano u otros idiomas.
-- Sin benchmarks de tareas: no hay resultados de MMLU, HumanEval, GSM8K ni similares, por lo que el rendimiento real en tareas no está validado públicamente.
-- Dependencia de Apple Silicon: la librería MLX solo funciona en hardware Apple; no es desplegable en GPU NVIDIA ni en entornos x86 convencionales.
-- Pérdida de fidelidad por cuantización: la KL media de 0,0191 y la concordancia top-1 del 93,52% implican una degradación medible frente a BF16, especialmente en texto held-out (KL 0,0378).
-- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, requiere validación en producción.
-- Sesgos: no documentados en la información proporcionada.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar el archivo NOTICE por la conversión de pesos realizada por Xylolabs.
-- Contexto máximo condicionado al hardware: 256K solo es viable con 48 GB o más de memoria unificada; con 36 GB el límite práctico es 128K.
+- Solo texto: la conversion omite la torre de vision, por lo que no puede procesar imagenes aunque el modelo base si pudiera.
+- Formato especifico de Apple Silicon: requiere MLX y `mlx-lm`; no es directamente usable en GPUs NVIDIA ni en la mayoria de stacks de servidor.
+- Perdida de fidelidad por cuantizacion: 93,52% de acuerdo top-1 en WikiText-2 implica que aproximadamente 1 de cada 15 tokens puede diferir del modelo en BF16.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- Idiomas: no se especifica que idiomas soporta; conviene validar el comportamiento en castellano antes de usarlo en produccion.
+- Contexto: la ventana de 256K depende de la memoria del equipo; en configuraciones de 36 GB se limita a 128K.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el fichero `NOTICE` por las condiciones de la conversion.
+- Tool calling y agentes: no documentados; no asumir su disponibilidad sin probarla.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/DaisyRose-27B-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/DaisyRose-27B-MLX-4bit
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Repositorio de conversión de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante de 8 bits: https://huggingface.co/Xylolabs/DaisyRose-27B-MLX-8bit
+- Benchmarks completos: https://huggingface.co/Xylolabs/DaisyRose-27B-MLX-4bit/blob/main/BENCHMARKS.md
+- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- MLX: https://github.com/ml-explore/mlx

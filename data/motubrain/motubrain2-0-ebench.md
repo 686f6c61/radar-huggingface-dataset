@@ -2,58 +2,59 @@
 
 ## Resumen
 
-MotuBrain2.0-EBench es una política de manipulación robótica de cuatro cámaras obtenida por fine-tuning del modelo base Motubrain2.0-Base, un modelo mundo-acción (world-action model) de aproximadamente 20.000 millones de parámetros desarrollado por Motubrain. El checkpoint resuelve la conversión de una representación base de tres vistas a una entrada de cuatro flujos de cámara sincronizados (vista superior, vista general y dos vistas de muñeca) para predecir secuencias de acciones (action chunks) en entornos de manipulación móvil y de mesa.
+Motubrain2.0-EBench es una política de manipulación robótica de cuatro cámaras, ajustada finamente a partir de Motubrain2.0-Base, un modelo mundo-acción de aproximadamente 20.000 millones de parámetros desarrollado por Motubrain (GensPI). El modelo resuelve el problema de control robótico generalista: a partir de observaciones RGB sincronizadas de varias vistas, el estado del robot y una instrucción en lenguaje natural, predice secuencias de acciones (chunks) para un brazo manipulador con chasis móvil. Es relevante porque un único checkpoint cubre tanto tareas de manipulación móvil como tareas de destreza sobre mesa, y lo hace con resultados que lideran la comparativa publicada en su informe de evaluación (73,5 % de éxito global en 26 tareas de EBench).
 
-La relevancia del modelo reside en su resultado en EBench, un benchmark de manipulación robótica: alcanza un 73,5 % de tasa de éxito global y 83,5/100 de puntuación global sobre 510 episodios de simulación oficiales, repartidos en 19 tareas de manipulación móvil y 7 tareas diestras de sobremesa. Según la model card, es la política con mejor resultado global entre las comparadas en el informe, superando a la variante Nano en 11,0 puntos porcentuales de éxito.
+El modelo combina un transformador de difusión (DiT) para la generación de acciones con un VAE de vídeo (Wan 2.2), un codificador de texto T5Gemma y un estimador de profundidad (Depth Anything 3). Los pesos liberados corresponden a la media móvil exponencial (EMA) tras 50.000 pasos de ajuste fino sobre el modelo base. El repositorio ocupa 39 GB en safetensors y los pesos están en BF16.
 
-El modelo se distribuye en formato safetensors con pesos en BF16 (39 GB de repositorio) y requiere componentes externos para la inferencia: el VAE de Wan2.2, el codificador de texto T5Gemma y Depth Anything 3. La licencia y los idiomas soportados no están declarados en la información disponible.
+La ficha se centra en el contrato de entrada/salida del checkpoint, sus resultados en EBench y los requisitos para ejecutarlo en inferencia offline. No se dispone de información sobre el entrenamiento del modelo base ni sobre sus datos de preentrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | World-action model (política de manipulación robótica multimodal); detalles internos no disponibles |
-| Parametros totales | 19.524.185.191 (≈19,5 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (historial de observaciones con codificación `causal_5_to_2` y stride de 3) |
+| Arquitectura | Modelo mundo-acción (world-action model) con DiT para acciones, VAE de vídeo Wan 2.2, codificador de texto T5Gemma y Depth Anything 3 |
+| Parametros totales | 19.524.185.191 (~19,5 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la política consume una ventana de 5 fotogramas por vista: primer fotograma del episodio y 4 fotogramas previos separados 3 pasos) |
 | Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible (acepta instrucciones en lenguaje natural, idioma no especificado) |
-| Licencia | no disponible |
+| Idiomas soportados | no disponible (instrucciones en texto plano; el codificador es T5Gemma) |
+| Licencia | CC BY-NC-SA 4.0 |
 | Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-MotuBrain2.0-EBench es un fine-tuning del modelo base Motubrain2.0-Base, descrito por el autor como un world-action model de 20B. La política combina cuatro flujos de imagen sincronizados con una instrucción de lenguaje para predecir un action chunk. El ajuste parte de los tres embeddings de vista aprendidos del modelo base y añade un embedding inicializado aleatoriamente para la cámara superior. Las imágenes de vista general y superior se redimensionan a un área objetivo de 120.000 píxeles, mientras que cada imagen de muñeca usa 30.000 píxeles.
+El checkpoint es una política de manipulación de cuatro cámaras construida sobre Motubrain2.0-Base. La política recibe observaciones RGB de las cámaras izquierda, de supervisión (overlook), derecha y superior (top), además del primer fotograma del episodio y cuatro fotogramas anteriores espaciados 3 pasos, y un estado del robot de 19 dimensiones (poses de ambos brazos, ambas pinzas y chasis, con posición XYZ y cuaternión XYZW). Con esa entrada y la instrucción en texto, predice un chunk de acciones.
 
-El entrenamiento consistió en 50.000 pasos de fine-tuning y los pesos publicados corresponden a la media móvil exponencial (EMA) del modelo. La inferencia integra explícitamente el VAE de Wan2.2-TI2V-5B, el codificador de texto T5Gemma-9B y Depth Anything 3 (DA3-LARGE-1.1), lo que sugiere una arquitectura de difusión condicionada por texto, profundidad y observaciones visuales, aunque el autor no detalla la composición interna del transformer ni el volumen de datos de entrenamiento. No se especifica si hubo RLHF, DPO u otras etapas de alineación.
+El ajuste fino parte de los tres embeddings de vista aprendidos del modelo base y añade un embedding inicializado aleatoriamente para la cámara superior. Las imágenes de supervisión y superior se redimensionan a un área objetivo de 120.000 píxeles; cada imagen de muñeca usa 30.000 píxeles. El modelo nativo devuelve, además de `decoded_action` (36 × 19), las acciones DiT (`action`, 36 × 55 con 22/55 canales activos), los latentes de vídeo predichos (`video`) y una máscara booleana `decoded_valid`. Los pesos liberados son la EMA tras 50.000 pasos de ajuste fino. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de acciones robóticas en forma de action chunks a partir de observaciones visuales multi-cámara y una instrucción en lenguaje natural.
-- Manipulación móvil: cubre 19 tareas de navegación y manipulación en EBench.
-- Manipulación diestra de sobremesa: cubre 7 tareas de precisión con manos robóticas.
-- Fusión de cuatro cámaras sincronizadas (vista superior, vista general y dos vistas de muñeca) con el texto de la instrucción.
-- Codificación de historial temporal mediante `causal_5_to_2` con stride de 3.
-- Salida con máscara de validez (`decoded_valid`) para las coordenadas de acción en unidades del controlador.
-- Integración con el cliente de evaluación de EBench para rollouts en simulación.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Predicción de acciones de manipulación robótica en chunks de 36 pasos y 19 canales (poses de dos brazos, pinzas, incrementos XY del chasis y canal de guiñada fijado a cero).
+- Control de manipulación móvil y de destreza sobre mesa con una única política.
+- Fusión de cuatro flujos de cámara sincronizados con historial temporal (codificación `causal_5_to_2` con paso de 3 fotogramas).
+- Condicionamiento por instrucción en lenguaje natural en texto plano.
+- Predicción de latentes de vídeo como salida auxiliar del modelo mundo-acción.
+- Estimación de profundidad integrada mediante Depth Anything 3.
+- Salida con máscara de validez (`decoded_valid`) para filtrar coordenadas no válidas.
+- No se ha documentado soporte de tool calling, function calling, agentes multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Manipulación móvil en simulación: el modelo se conecta al cliente de evaluación de EBench para ejecutar políticas sobre 19 tareas de navegación y manipulación, usando las cuatro cámaras y la instrucción como entrada.
-- Tareas diestras de sobremesa: sirve para evaluar políticas de precisión en 7 tareas de mesa, donde las dos vistas de muñeca aportan la información espacial necesaria para el control fino.
-- Investigación en world-action models: permite reproducir el protocolo de evaluación del autor y comparar variantes (Base, Nano) sobre el mismo conjunto de 510 episodios.
-- Desarrollo de pipelines de robot learning: el checkpoint sirve como punto de partida para fine-tuning sobre nuevos perfiles de robot, sustituyendo el perfil EBench por la configuración del controlador propio.
-- Evaluación comparativa de políticas: su tabla de resultados frente a π₀, π₀.₅, OpenWAM-α, PICA-WAM y otros permite usarlo como referencia en estudios de manipulación.
-- Prototipado de control por lenguaje: la combinación de instrucción textual y observaciones visuales permite probar interfaces de control en lenguaje natural en entornos simulados antes de trasladarlas a hardware.
+- Manipulación móvil en simulación GenManip: la política se conecta al cliente de evaluación de EBench y ejecuta las 19 tareas de manipulación móvil con el embodiment ARX Lift2, usando las cuatro cámaras y el estado de 19 dimensiones.
+- Tareas de destreza sobre mesa: el mismo checkpoint resuelve las 7 tareas de tabletop de EBench, lo que permite reutilizar una sola política para ambos entornos sin cambiar de modelo.
+- Evaluación comparativa de políticas robóticas: sirve como referencia fuerte (73,5 % de éxito global) para contrastar nuevos métodos en el protocolo de EBench.
+- Investigación en modelos mundo-acción: las salidas de latentes de vídeo permiten estudiar la relación entre la predicción visual y la acción generada.
+- Generación de datos sintéticos de trayectorias: los chunks de acción con máscara de validez pueden alimentar pipelines de imitación o de aumento de datos en simulación.
+- Adaptación a nuevos embodiments: el contrato de perfil (`profile.json`) y normalización permite mapear el controlador y la codificación de historial a otros robots, partiendo de los pesos ajustados.
+- Prototipado de control con instrucciones en lenguaje natural: la entrada de instrucción en texto plano facilita interfaces de alto nivel para especificar tareas sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre EBench (510 episodios de simulación oficiales; SR = tasa de éxito, score sobre 100):
+Resultados publicados en la model card sobre 510 episodios oficiales de simulación de EBench (19 tareas de manipulación móvil y 7 de tabletop; SR = tasa de éxito, score sobre 100):
 
-| Política | SR móvil (%) | Score móvil | SR sobremesa (%) | Score sobremesa | SR global (%) | Score global |
+| Política | SR móvil (%) | Score móvil | SR tabletop (%) | Score tabletop | SR global (%) | Score global |
 |---|---:|---:|---:|---:|---:|---:|
-| **Motubrain 2.0-WAM (este release)** | **72,7** | **83,3** | **75,7** | **84,0** | **73,5** | **83,5** |
+| Motubrain 2.0-WAM (este release) | 72,7 | 83,3 | 75,7 | 84,0 | 73,5 | 83,5 |
 | Motubrain 2.0-WAM Nano | 64,5 | 78,0 | 57,1 | 71,3 | 62,5 | 76,2 |
 | PICA-WAM | 67,5 | 78,3 | 45,0 | 66,3 | 61,4 | 74,9 |
 | OpenWAM-α | 60,2 | 74,1 | 42,1 | 59,6 | 55,3 | 70,0 |
@@ -68,46 +69,47 @@ Resultados publicados en la model card sobre EBench (510 episodios de simulació
 | Fast-WAM | 34,0 | 46,1 | 2,9 | 13,0 | 25,6 | 37,1 |
 | X-VLA | 29,3 | 40,2 | 8,6 | 24,1 | 23,7 | 35,8 |
 
-No se han publicado resultados de benchmarks de propósito general (MMLU, HumanEval, GSM8K) en la información disponible.
+El checkpoint supera a la variante Nano en 11,0 puntos porcentuales de éxito y 7,3 puntos de score en las 26 tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 19,5 B de parámetros en BF16, los pesos ocupan aproximadamente 39 GB; se necesita una GPU con al menos 40-48 GB de VRAM para cargar el modelo junto con los componentes auxiliares (VAE de Wan2.2, T5Gemma-9B y DA3-LARGE-1.1).
-- GPU recomendadas: A100 80 GB, H100 80 GB o GPUs con 48 GB o más (por ejemplo, L40S, RTX 6000 Ada). La model card exige una máquina CUDA con soporte BF16.
-- GPU de consumo: no cabe en GPUs de consumo de 24 GB (RTX 4090, RTX 3090) en BF16 sin cuantización, y no se documentan pesos cuantizados.
-- Opciones de despliegue: inferencia offline mediante `python -m motubrain2.inference` con el extra `geometry` del repositorio de Motubrain; integración con el cliente de evaluación de EBench para simulación. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. La inferencia usa un sampler Euler con 30 pasos, `video-shift` 6 y `action-shift` 1.
+- VRAM estimada: no disponible de forma explícita; con ~19,5 B de parámetros en BF16 los pesos ocupan aproximadamente 39 GB, por lo que se requiere una GPU con al menos 40 GB de memoria para cargar el modelo completo en BF16.
+- GPU recomendadas: no disponibles en la información; por tamaño, encajan A100 80 GB, H100 80 GB o GPUs con 48 GB o más.
+- GPU de consumo: no cabe en GPUs de consumo típicas (RTX 4090 de 24 GB) en BF16 sin cuantización, y no se documentan tipos de cuantización.
+- Despliegue: inferencia offline mediante `python -m motubrain2.inference` del repositorio Motubrain-2.0, con el extra `geometry`. Carga por separado el VAE Wan 2.2, el codificador T5Gemma y Depth Anything 3; requiere acceso aprobado a T5Gemma y una máquina CUDA con soporte BF16. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Muestreo: schedule Euler de 30 pasos con `--video-shift 6` y `--action-shift 1`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | SR global EBench (%) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Motubrain 2.0-WAM (este release) | ≈19,5 B | no disponible | 73,5 | no disponible | Hugging Face (safetensors) |
-| Motubrain 2.0-WAM Nano | no disponible | no disponible | 62,5 | no disponible | misma familia |
+| Motubrain2.0-EBench | ~19,5 B | no disponible | 73,5 | CC BY-NC-SA 4.0 | Hugging Face |
+| Motubrain 2.0-WAM Nano | no disponible | no disponible | 62,5 | no disponible | no disponible |
 | PICA-WAM | no disponible | no disponible | 61,4 | no disponible | no disponible |
 | π₀.₅ | no disponible | no disponible | 41,4 | no disponible | no disponible |
-| π₀ | no disponible | no disponible | 33,7 | no disponible | no disponible |
 
-La comparación se limita a los datos de EBench publicados en la model card; no se dispone de parámetros, contexto ni licencia de las alternativas.
+Las alternativas se comparan únicamente por su resultado en EBench según la tabla publicada; no se dispone de datos de parámetros, contexto ni licencia para ellas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Idiomas no declarados: se desconoce el rendimiento de las instrucciones en castellano u otros idiomas distintos del usado en el entrenamiento.
-- Evaluación exclusivamente en simulación (510 episodios de EBench); no se documentan pruebas en hardware físico.
-- Requiere acceso aprobado a T5Gemma en Hugging Face y componentes externos (Wan2.2, DA3) para la inferencia, lo que añade dependencias y posibles fallos de integración.
-- El perfil de robot y la normalización de acciones deben coincidir con los del entrenamiento (`causal_5_to_2`, stride 3); un perfil distinto puede degradar el rendimiento.
-- Riesgo de alucinación y de acciones inválidas en entornos fuera de distribución; la salida incluye una máscara `decoded_valid` que debe comprobarse antes de ejecutar acciones.
-- Sin datos publicados sobre sesgos, robustez ante cambios de iluminación, oclusiones o variaciones de cámara.
-- El checkpoint es la EMA tras 50.000 pasos; no se documenta el número de tokens ni la composición del dataset de fine-tuning.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial y exige compartir las obras derivadas bajo la misma licencia.
+- El checkpoint está ajustado para el embodiment ARX Lift2 en la simulación GenManip; su transferencia a robots reales u otros entornos no está validada en la información disponible.
+- El contrato de entrada es estricto: requiere cuatro cámaras sincronizadas, historial de cinco fotogramas por vista con paso de 3, estado de 19 dimensiones y normalización que coincida con la revisión de los pesos.
+- La conversión de cuaterniones de XYZW a WXYZ y la expansión de las pinzas a los dedos emparejados son pasos manuales obligatorios para ejecutar en GenManip.
+- Requiere acceso aprobado a T5Gemma y descarga de modelos auxiliares (Wan 2.2, Depth Anything 3), lo que añade dependencias externas y latencia de carga.
+- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de la distribución de EBench; los resultados proceden exclusivamente de simulación.
+- El canal de guiñada de las acciones está fijado a cero, lo que limita la rotación del chasis en las trayectorias generadas.
+- No se dispone de información sobre cuantización, por lo que el despliegue en hardware limitado no está soportado de forma documentada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Motubrain/MotuBrain2.0-EBench
 - Modelo base: https://huggingface.co/Motubrain/Motubrain2.0-Base
-- Repositorio de código Motubrain 2.0: https://github.com/shengshu-ai/Motubrain-2.0
-- Documentación de evaluación: https://github.com/shengshu-ai/Motubrain-2.0/blob/main/docs/evaluation.md#ebench
+- Código de Motubrain 2.0: https://github.com/shengshu-ai/Motubrain-2.0
+- Documentación de evaluación (EBench): https://github.com/shengshu-ai/Motubrain-2.0/blob/main/docs/evaluation.md#ebench
 - Documentación de uso e instalación: https://github.com/shengshu-ai/Motubrain-2.0/blob/main/docs/usage.md
-- Página de EBench: https://internrobotics.github.io/EBench-home/
-- Documentación de EBench: https://internrobotics.github.io/EBench-doc/
-- Codificador de texto T5Gemma: https://huggingface.co/google/t5gemma-9b-9b-prefixlm-it
+- EBench: https://internrobotics.github.io/EBench-home/
+- T5Gemma (codificador de texto): https://huggingface.co/google/t5gemma-9b-9b-prefixlm-it
+- Wan 2.2 (VAE de vídeo): https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
+- Depth Anything 3: https://huggingface.co/depth-anything/DA3-LARGE-1.1

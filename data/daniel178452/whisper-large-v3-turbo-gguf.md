@@ -2,102 +2,95 @@
 
 ## Resumen
 
-Whisper Large v3 Turbo en formato GGUF es una conversión del modelo de reconocimiento automático de voz (ASR) Whisper Large v3 Turbo de OpenAI, publicada por el usuario Daniel178452 como copia fiel de la conversión original de handy-computer para el runtime transcribe.cpp. El modelo resuelve la transcripción de voz a texto en local, sin conexión a internet, y está pensado para integrarse en aplicaciones de dictado y subtitulado como el proyecto surr para KDE Plasma. Su relevancia radica en que mantiene prácticamente la calidad del Whisper Large v3 completo con la mitad de parámetros y una latencia mucho menor.
+Whisper Large v3 Turbo en formato GGUF es una conversión del modelo de reconocimiento automático del habla (ASR) de OpenAI, empaquetado para su ejecución mediante transcribe.cpp. El modelo original fue entrenado por OpenAI y convertido a GGUF por handy-computer; este repositorio de Daniel178452 es una copia fiel (mismo SHA-256) pensada para que la aplicación de dictado por voz surr pueda seguir distribuyendo el modelo si el origen original deja de estar disponible. Es, por tanto, un artefacto de distribución más que un modelo nuevo.
 
-Arquitectónicamente es un transformer encoder-decoder con el mismo codificador que Large v3 pero con el decodificador reducido de 32 a 4 capas, lo que da un total de 808.904.208 parámetros frente a los 1,55 mil millones del Large v3. Cubre 100 idiomas y destaca especialmente en portugués de Brasil, con un 13,51% de tasa de error de palabra (WER) en la media de tres conjuntos de evaluación medidos por surr, frente al 13,00% del Large v3 completo.
+La arquitectura es la de Whisper Large v3 Turbo: un transformer encoder-decoder con el encoder intacto y el decodificador reducido de 32 a 4 capas, lo que rebaja el total de parámetros a 808.904.208 (frente a los 1.550 millones del Large v3 completo). El resultado es un modelo que conserva casi toda la calidad del Large v3 con una latencia mucho menor, lo que lo hace apto para dictado en tiempo real y transcripción local sin conexión.
 
-Se distribuye únicamente en dos cuantizaciones GGUF (Q8_0 y Q5_K_M) bajo licencia MIT, con un tamaño de repositorio de 1,5 GB. No es un modelo de propósito general: es un ASR especializado, sin capacidades de generación de texto libre, razonamiento ni tool calling.
+Su relevancia actual radica en tres factores: soporte de 100 idiomas, licencia MIT que permite uso comercial sin restricciones, y un tamaño (886 MB en Q8_0, 620 MB en Q5_K_M) que cabe en cualquier equipo doméstico. El autor reporta un WER del 13,51% en portugués de Brasil, muy cerca del 13,00% del Large v3 completo, y 341 ms para transcribir 10 segundos de audio en una RTX 3060.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), decodificador reducido a 4 capas |
-| Parametros totales | 808.904.208 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer encoder-decoder (Whisper Large v3 Turbo) |
+| Parámetros totales | 808.904.208 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, según arquitectura Whisper) |
-| Tipos de cuantizacion | Q8_0 (886 MB) y Q5_K_M (620 MB) |
-| Idiomas soportados | 100 idiomas, entre ellos en, zh, de, es, ru, ko, fr, ja, pt, tr, pl, ca, nl, ar, sv, it, id, hi, fi, vi, he, uk, el, ms, cs, ro, da, hu, ta, no, th, ur, hr, bg, lt, la, mi, ml, cy, sk, te, fa, lv, bn, sr, az, sl, kn, et, mk, br, eu, is, hy, ne, mn, bs, kk, sq, sw, gl, mr, pa, si, km, sn, yo, so, af, oc, ka, be, tg, sd, gu, am, yi, lo, uz, fo, ht, ps, tk, nn, mt, sa, lb, my, bo, tl, mg, as, tt, haw, ln, ha, ba, jw, su, yue |
+| Tipos de cuantización | Q8_0 (886 MB), Q5_K_M (620 MB) |
+| Idiomas soportados | 100 idiomas, incluyendo es, en, pt, zh, de, ru, ko, fr, ja, tr, pl, ca, nl, ar, sv, it, id, hi, fi, vi, he, uk, el, ms, cs, ro, da, hu, ta, no, th, ur, hr, bg, lt, la, mi, ml, cy, sk, te, fa, lv, bn, sr, az, sl, kn, et, mk, br, eu, is, hy, ne, mn, bs, kk, sq, sw, gl, mr, pa, si, km, sn, yo, so, af, oc, ka, be, tg, sd, gu, am, yi, lo, uz, fo, ht, ps, tk, nn, mt, sa, lb, my, bo, tl, mg, as, tt, haw, ln, ha, ba, jw, su, yue |
 | Licencia | MIT |
-| Formato de pesos | GGUF (para transcribe.cpp; no compatible con whisper.cpp) |
+| Formato de pesos | GGUF (transcribe.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del Whisper Large v3 Turbo de OpenAI, que a su vez es una variante optimizada del Whisper Large v3. La innovación principal del Turbo es la reducción del decodificador de 32 a 4 capas manteniendo intacto el codificador, lo que recorta los parámetros de 1,55 mil millones a 809 millones y acelera la inferencia sin degradar apenas la calidad. Whisper emplea un esquema encoder-decoder sobre espectrogramas Mel de audio, con una ventana de 30 segundos por segmento y tokens especiales para detección de idioma, timestamps y transcripción.
+Whisper Large v3 Turbo mantiene el encoder del Whisper Large v3 y reduce el decodificador de 32 a 4 capas. Esta asimetría es la clave de su eficiencia: el encoder procesa el audio (representaciones mel-espectrograma de 30 segundos) y el decodificador genera los tokens de texto de forma autorregresiva. Al recortar el decodificador, el coste computacional de generación cae drásticamente y el número de parámetros pasa de 1.550 millones a 808,9 millones, sin apenas pérdida de precisión.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; el modelo original de OpenAI se entrenó con 680.000 horas de audio etiquetado o pseudo-etiquetado según el paper de referencia (arXiv:2212.04356), pero ese dato pertenece al Whisper original y no se detalla en esta ficha. La conversión a GGUF la realizó handy-computer para su runtime transcribe.cpp, y Daniel178452 publica una copia idéntica con los mismos SHA-256, sin ninguna modificación, para garantizar la disponibilidad del modelo si la fuente original cambia o desaparece.
+El modelo original fue entrenado por OpenAI sobre un corpus masivo de audio y texto multilingüe (los detalles exactos de composición y número de tokens no están disponibles en la información proporcionada). La conversión a GGUF realizada por handy-computer no altera los pesos, solo el formato de serialización, y este repositorio es una copia bit a bit de esa conversión (revisión 5eaf945). No se documentan en la ficha técnicas como decodificación especulativa ni atención lineal; la innovación principal es la reducción del decodificador.
 
 ## Capacidades
 
 - Transcripción de voz a texto en 100 idiomas, con detección automática de idioma.
-- Traducción de voz a texto en inglés (capacidad heredada de Whisper).
-- Generación de marcas de tiempo a nivel de segmento.
-- Reconocimiento robusto en condiciones de ruido moderado y acentos diversos, según el comportamiento típico de la familia Whisper.
-- Ejecución completamente local y offline, sin envío de audio a servidores externos.
-- Buen rendimiento específico en portugués de Brasil (13,51% WER).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
-- No dispone de modo thinking, visión ni audio generativo.
+- Reconocimiento robusto en condiciones variables (ruido, acentos, audio telefónico) heredado del entrenamiento de Whisper.
+- Generación de subtítulos y transcripciones con marcas de tiempo (formato SRT en la CLI de surr).
+- Funcionamiento totalmente offline, sin envío de audio a servicios externos.
+- Dictado en tiempo real con pegado automático del texto en la aplicación activa (integración surr).
+- Procesamiento por lotes de archivos de audio y vídeo desde línea de comandos.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- No dispone de capacidades de visión, audio generativo ni modo thinking.
 
 ## Casos de uso
 
-- Dictado por voz en el escritorio: integración en surr para KDE Plasma, donde el usuario mantiene pulsada una tecla, habla y el texto se pega en la posición del cursor; el audio nunca sale del equipo, lo que lo hace adecuado para entornos con requisitos de privacidad.
-- Subtitulado automático de reuniones y vídeos: la CLI de surr permite transcribir un archivo de audio o vídeo y exportar un SRT con marcas de tiempo (`surr --transcribe reunion.mp3 --output reunion.srt`), útil para documentar reuniones internas sin subir contenido sensible a la nube.
-- Transcripción de notas de voz y entrevistas: con 809 millones de parámetros y cuantización Q5_K_M de 620 MB, cabe en equipos modestos y permite procesar lotes de audio en local con latencia baja.
-- Accesibilidad: generación de subtítulos en directo para personas con discapacidad auditiva en aplicaciones de videollamada, aprovechando la velocidad del modelo (341 ms para 10 s de audio en una RTX 3060).
-- Archivado y búsqueda de contenido audiovisual: transcripción masiva de una biblioteca de podcasts o clases para indexar y buscar por texto, con la ventaja de que el procesamiento es local y no incurre en costes por minuto de API.
-- Aplicaciones de atención al cliente con grabaciones: transcripción de llamadas para análisis de calidad y cumplimiento normativo, manteniendo las grabaciones dentro de la infraestructura de la empresa.
-- Prototipado de asistentes de voz: al ser un modelo MIT y ejecutable con transcribe.cpp, sirve como componente ASR en pipelines de voz locales que combinen reconocimiento, un LLM y síntesis de voz.
+- Dictado por voz en el escritorio: la integración con surr permite mantener pulsada una tecla, hablar y obtener el texto pegado en el cursor, con el audio procesado íntegramente en local. Adecuado por su baja latencia (341 ms por 10 s de audio en RTX 3060) y su tamaño reducido.
+- Subtitulado automático de reuniones y clases: la CLI de surr acepta archivos de audio o vídeo y genera SRT con marcas de tiempo, útil para documentar sesiones sin depender de servicios en la nube.
+- Transcripción de entrevistas y notas de voz: el soporte de 100 idiomas permite procesar material multilingüe con un solo modelo y sin cambiar de pipeline.
+- Cumplimiento y privacidad en sectores regulados: al ejecutarse offline y con licencia MIT, encaja en entornos sanitarios, legales o financieros donde el audio no puede salir del perímetro.
+- Accesibilidad: conversión de voz a texto para personas con movilidad reducida o como apoyo a la lectura de contenido audiovisual.
+- Archivado y búsqueda de contenido hablado: transcripción masiva de grabaciones para indexarlas y hacerlas buscables, aprovechando el throughput del modelo cuantizado en GPU de gama media.
+- Prototipado de asistentes de voz: como componente ASR en pipelines propios, al ser un GGUF ejecutable con transcribe.cpp y con licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son los de la model card, medidos por el proyecto surr:
-
-| Metrica | Whisper Large v3 Turbo (GGUF) | Whisper Large v3 |
+| Métrica | Valor | Referencia |
 |---|---|---|
-| WER medio en pt-BR (3 conjuntos) | 13,51% | 13,00% |
-| Parametros | 808.904.208 | ~1.550 millones |
-| Capas del decodificador | 4 | 32 |
-| Latencia (10 s de audio, RTX 3060) | 341 ms | no disponible |
+| WER en portugués de Brasil (media de 3 conjuntos) | 13,51% | Whisper Large v3 completo: 13,00% |
+| Latencia de transcripción (10 s de audio, RTX 3060) | 341 ms | no disponible para comparación |
+| Parámetros | 808.904.208 | Large v3: 1.550 millones |
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que por otra parte no aplican a un modelo ASR. Tampoco se aportan cifras de WER para otros idiomas distintos del portugués de Brasil.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible; estos no aplican a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB para Q8_0 (886 MB de pesos) y unos 0,7 GB para Q5_K_M (620 MB), más el overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; la model card cita una RTX 3060 con 341 ms para 10 s de audio. GPU de datacenter como A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU discreta moderna (GTX 1650 en adelante) e incluso puede ejecutarse en CPU, aunque con mayor latencia.
-- Opciones de despliegue: transcribe.cpp (runtime nativo de estos GGUF) y surr como aplicación de escritorio. No es compatible con whisper.cpp, que usa el formato ggml-*.bin.
-- Latencia y throughput: 341 ms para 10 s de audio en RTX 3060 según la model card; no se proporcionan cifras de throughput agregado ni de latencia en CPU.
+- VRAM estimada: aproximadamente 1 GB para Q8_0 y 0,7 GB para Q5_K_M, más el overhead de contexto y buffers de audio.
+- GPU recomendadas: RTX 3060 (medición reportada de 341 ms por 10 s), RTX 4090, A100 o H100 para despliegues de alto throughput.
+- Cabe en cualquier GPU consumer con al menos 2 GB de VRAM; también puede ejecutarse en CPU, aunque la latencia será mayor (no se proporcionan cifras de CPU).
+- Opciones de despliegue: transcribe.cpp (formato nativo) y la aplicación surr. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que estos no soportan el formato GGUF específico de transcribe.cpp.
+- Throughput y latencia: 341 ms para 10 s de audio en RTX 3060; el resto de configuraciones no está documentado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | WER pt-BR | Licencia | Formato |
+| Modelo | Parámetros | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Whisper Large v3 Turbo (este) | 808,9 M | 30 s por segmento | 13,51% | MIT | GGUF (transcribe.cpp) |
-| Whisper Large v3 | ~1.550 M | 30 s por segmento | 13,00% | MIT | safetensors, GGUF (whisper.cpp) |
-| Whisper Large v3 Turbo (original OpenAI) | 809 M | 30 s por segmento | no disponible | MIT | safetensors |
-| Whisper Small | ~244 M | 30 s por segmento | no disponible | MIT | safetensors, GGUF |
+| Whisper Large v3 Turbo GGUF (este) | 808,9 M | 100 | MIT | GGUF (transcribe.cpp) | WER pt-BR 13,51%; 341 ms/10 s en RTX 3060 |
+| Whisper Large v3 (original) | 1.550 M | 100 | MIT | safetensors, etc. | WER pt-BR 13,00%; mayor coste computacional |
+| Whisper Large v3 Turbo (original OpenAI) | 808,9 M | 100 | MIT | safetensors | Mismo modelo base, sin cuantizar; requiere framework estándar |
 
-La comparativa se limita a la familia Whisper porque no se dispone en la información proporcionada de datos de WER de alternativas como Distil-Whisper o modelos ASR de otros proveedores. Frente al Large v3 completo, este Turbo pierde 0,51 puntos de WER en portugués de Brasil pero reduce parámetros a la mitad y multiplica la velocidad; frente al original de OpenAI, la diferencia es solo el formato GGUF y el runtime.
+No se dispone de datos de benchmarks de otros modelos ASR comparables en la información proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: como todos los modelos Whisper, puede inventar texto en segmentos con silencio, ruido o música, y repetir frases en bucles.
-- El WER de 13,51% en portugués de Brasil es una media de tres conjuntos medidos por surr; el rendimiento en otros idiomas y dominios (jerga técnica, acentos fuertes) puede ser considerablemente peor.
-- No es compatible con whisper.cpp: quien tenga un pipeline basado en ggml-*.bin deberá migrar a transcribe.cpp o convertir los pesos.
-- La ventana de audio es de 30 segundos por segmento; para audio largo el runtime debe segmentar y gestionar los cortes, con riesgo de pérdida de contexto entre segmentos.
-- Es una copia sin modificar de la conversión de handy-computer; los posibles errores de conversión o cuantización son responsabilidad del conversor original, no del publicador de esta copia.
-- Licencia MIT: permite uso comercial sin restricciones, pero se recomienda conservar el aviso de copyright de OpenAI y de handy-computer incluidos en LICENSE y NOTICE.
-- No sirve para tareas de NLP general: no genera texto libre, no razona y no soporta tool calling; usarlo fuera de ASR no tiene sentido.
-- La fecha de creación del repositorio (2026-12-02) y el reducido número de descargas (973) y likes (0) sugieren un proyecto reciente y poco validado por la comunidad; conviene verificar los SHA-256 antes de desplegarlo en producción.
+- Riesgo de alucinación: como todo modelo Whisper, puede generar texto plausible en segmentos con silencio, ruido o audio ininteligible.
+- Sesgos: el rendimiento varía notablemente entre idiomas; los idiomas con menos datos de entrenamiento presentan WER mucho mayor. El dato de calidad reportado (13,51%) corresponde solo a portugués de Brasil.
+- Limitación de contexto: la arquitectura Whisper procesa audio en ventanas de 30 segundos; audios largos requieren segmentación y pueden perder coherencia en los cortes.
+- Restricciones de licencia: licencia MIT, permite uso comercial sin restricciones, pero se recomienda conservar los avisos de copyright de OpenAI y handy-computer incluidos en LICENSE y NOTICE.
+- Este repositorio es una copia de un tercero; la responsabilidad de mantenimiento y actualizaciones recae en el autor de la conversión original (handy-computer).
+- No apto para tareas de generación de texto, razonamiento o código: es exclusivamente un modelo ASR.
+- La compatibilidad está limitada a transcribe.cpp y surr; no se garantiza funcionamiento con otros runners GGUF.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Daniel178452/whisper-large-v3-turbo-gguf
 - Modelo original de OpenAI: https://huggingface.co/openai/whisper-large-v3-turbo
-- Conversión original de handy-computer: https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf
-- Runtime transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Conversión original GGUF: https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf
 - Proyecto surr: https://github.com/DanielFreitasDev/surr
-- Paper de Whisper: https://arxiv.org/abs/2212.04356
-- Archivo Q8_0: https://huggingface.co/Daniel178452/whisper-large-v3-turbo-gguf/resolve/main/whisper-large-v3-turbo-Q8_0.gguf
-- Archivo Q5_K_M: https://huggingface.co/Daniel178452/whisper-large-v3-turbo-gguf/resolve/main/whisper-large-v3-turbo-Q5_K_M.gguf
+- transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Paper de Whisper (arXiv:2212.04356): https://arxiv.org/abs/2212.04356

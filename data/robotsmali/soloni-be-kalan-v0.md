@@ -2,81 +2,99 @@
 
 ## Resumen
 
-`soloni-be-kalan-v0` es un modelo de reconocimiento automático de voz (ASR) desarrollado por el laboratorio RobotsMali AI4D Lab, específicamente adaptado para el idioma bambara (bm) y orientado a materiales educativos y habla infantil. Se trata de un fine-tuning del modelo base `RobotsMali/soloni-114m-tdt-ctc-v2`, entrenado con NVIDIA NeMo, que combina las arquitecturas FastConformer, TDT (Token-and-Duration Transducer) y CTC (Connectionist Temporal Classification) en un único modelo híbrido de 114 millones de parámetros.
+`soloni-be-kalan-v0` es un modelo de reconocimiento automático del habla (ASR) especializado en bambara (`bm`), una lengua mandé hablada principalmente en Mali. Lo desarrolla RobotsMali AI4D Lab y parte de un ajuste fino del modelo base `RobotsMali/soloni-114m-tdt-ctc-v2`, adaptado específicamente a materiales educativos y a habla infantil. Con 114 millones de parámetros, es un modelo compacto pensado para despliegue en entornos de bajos recursos computacionales, algo crítico en el contexto lingüístico para el que se ha construido.
 
-El modelo resuelve el problema de la falta de sistemas ASR funcionales para lenguas africanas de bajos recursos, en particular el bambara, hablado principalmente en Malí. Su relevancia radica en que reduce significativamente la tasa de error en habla infantil temprana (de 56% a 29% WER) y alcanza un rendimiento notable en lectura narrativa fluida (hasta 7% WER), lo que lo convierte en una herramienta útil para aplicaciones educativas y de alfabetización. El modelo soporta decodificación tanto TDT como CTC, y está disponible bajo licencia CC-BY-4.0.
+La arquitectura es un híbrido FastConformer-TDT-CTC implementado en NVIDIA NeMo, con dos decodificadores entrenados conjuntamente: una rama autorregresiva TDT (Token-and-Duration Transducer) que actúa como decodificador por defecto, y una rama CTC convolucional. FastConformer introduce un submuestreo convolucional depthwise-separable de factor 8 sobre el Conformer estándar, lo que reduce la longitud de la secuencia antes de entrar en el codificador y abarata el coste de inferencia.
+
+Su relevancia actual radica en dos factores: por un lado, ataca el problema del habla infantil en una lengua de bajos recursos, donde los sistemas genéricos fallan estrepitosamente (el autor reporta una reducción del 56 % al 29 % de WER en menores de 10 años); por otro, lo hace con un modelo de 114 M de parámetros y licencia CC-BY-4.0, lo que facilita su integración en aplicaciones educativas y de alfabetización sin depender de infraestructura pesada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid FastConformer-TDT-CTC |
-| Parametros totales | 114 millones |
+| Arquitectura | Hybrid FastConformer-TDT-CTC (Conformer con downsampling convolucional depthwise-separable 8x) |
+| Parametros totales | 114 M |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR, no procesa texto como entrada) |
+| Longitud de contexto | no disponible (modelo ASR; ventana definida por el preprocesador de NeMo, no especificada en la model card) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | bambara (bm) |
+| Idiomas soportados | Bambara (`bm`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | checkpoint NeMo (.nemo) |
+| Formato de pesos | checkpoint NeMo (`.nemo`); repo de 0,5 GB; no se listan safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza una arquitectura híbrida FastConformer-TDT-CTC. FastConformer es una optimización del Conformer estándar que incorpora un submuestreo convolucional depthwise-separable de 8x, reduciendo la complejidad computacional. El modelo cuenta con dos decodificadores independientes pero entrenados conjuntamente: un decodificador TDT auto-regresivo (rama por defecto) y un decodificador convolucional optimizado mediante pérdida CTC. Esta doble rama permite flexibilidad en la decodificación y mejora la robustez.
+El modelo emplea la arquitectura Hybrid FastConformer-TDT-CTC de NeMo. FastConformer optimiza el Conformer estándar mediante un submuestreo convolucional depthwise-separable de factor 8, que reduce la resolución temporal de las representaciones acústicas antes del codificador. Sobre esa representación operan dos cabezas entrenadas conjuntamente: un decodificador TDT autorregresivo (rama por defecto) y un decodificador convolucional optimizado con pérdida CTC. El checkpoint se creó con NeMo 2.5.0.
 
-El fine-tuning se realizó sobre el subconjunto combinado Main + Duplicate del dataset `RobotsMali/an-be-kalan-bench`, que totaliza 45.6 horas de audio. Se empleó un mecanismo de early stopping con una paciencia de 15 épocas, y el entrenamiento concluyó en la época 20. De forma deliberada, se omitió SpecAugment (aumento espectral sintético), ya que los autores observaron que la variabilidad física de las voces humanas actuaba como un regularizador más efectivo que la inyección de ruido artificial en este dominio específico.
+El ajuste fino se realizó sobre el subconjunto expandido "Main + Duplicate" del dataset `RobotsMali/an-be-kalan-bench`, con un total de 45,6 horas de audio (el split principal son 1,6 h de lecturas limpias del proyecto GAIFE). La configuración incluyó parada temprana con ventana de paciencia de 15 épocas sobre un conjunto de validación con la misma distribución que el benchmark, y la convergencia se alcanzó en la época 20. Un detalle técnico destacable es que se omitió `SpecAugment` de forma explícita: el autor argumenta que la variabilidad vocal natural de hablantes humanos actuó como regularizador superior al enmascaramiento espectral sintético en este dominio concreto, evitando el colapso de vocabulario y el sobreajuste léxico típicos de corpus pequeños. No se documentan fases de RLHF ni DPO, algo esperable en un modelo ASR.
 
 ## Capacidades
 
-- Reconocimiento de voz automático en idioma bambara, tanto para habla adulta como infantil.
-- Soporte de doble decodificación: TDT (Token-and-Duration Transducer) y CTC (Connectionist Temporal Classification), seleccionables según el caso de uso.
-- Procesamiento de audio mono de 16 kHz, con remuestreo automático si la entrada no cumple esa frecuencia.
-- Optimizado para materiales educativos y lectura infantil, con especial rendimiento en texto narrativo fluido y secuencial.
-- Capacidad de transcripción de audio en tiempo real o por lotes mediante la API de NeMo.
-- No incluye capacidades de tool calling, agentes, visión ni generación de texto; es exclusivamente un modelo de ASR.
+- Transcripción de voz a texto en bambara (`bm`), con foco en lectura infantil y materiales educativos.
+- Decodificación dual: TDT autorregresiva (por defecto) y CTC, seleccionable mediante la estrategia de decodificación de NeMo.
+- Entrada de audio WAV mono a 16 kHz; el preprocesador de NeMo remuestrea automáticamente si la entrada no está a 16 kHz.
+- Rendimiento especialmente bueno en texto narrativo fluido y secuencial (hasta 7 % de WER según el autor).
+- Soporte de decodificación con beam search y mecanismos de key phrase boosting (con matices de compatibilidad entre versiones de NeMo, ver limitaciones).
+- No soporta tool calling, function calling, agentes, visión ni audio más allá de la transcripción; es un modelo ASR puro.
+- Capacidad multilingüe: no disponible; está entrenado únicamente para bambara.
 
 ## Casos de uso
 
-- Alfabetización infantil en bambara: el modelo puede transcribir lecturas de niños para aplicaciones de evaluación de fluidez lectora, permitiendo a maestros y padres hacer seguimiento del progreso sin intervención manual.
-- Creación de audiolibros educativos: transcripción automática de narraciones en bambara para generar subtítulos o textos sincronizados, facilitando la producción de contenido accesible.
-- Asistentes de voz para entornos escolares: integración en dispositivos o aplicaciones que respondan a comandos de voz en bambara, mejorando la interacción en aulas con recursos limitados.
-- Archivado y digitalización de material oral: transcripción de grabaciones históricas o entrevistas en bambara para preservar y documentar la lengua y la cultura.
-- Evaluación de pronunciación en aplicaciones de aprendizaje de idiomas: el modelo puede detectar errores de articulación en hablantes no nativos o niños, proporcionando retroalimentación automática.
-- Investigación lingüística: análisis de corpus de habla infantil en bambara, permitiendo estudios sobre adquisición del lenguaje y variación dialectal.
+- Alfabetización infantil en Mali: el modelo transcribe lecturas en voz alta de niños y permite calcular métricas de fluidez y precisión lectora automáticamente, aprovechando su ajuste específico a habla infantil (reducción del WER del 56 % al 29 % en menores de 10 años).
+- Evaluación automática de programas educativos GAIFE: integrado en una plataforma que puntúa la lectura de los alumnos, el modelo sustituye la corrección manual en aulas con ratios alumno-profesor muy altos.
+- Aplicaciones de lectura guiada en dispositivos de bajos recursos: con 114 M de parámetros y un checkpoint de 0,5 GB, puede ejecutarse en hardware modesto o incluso en el borde, algo esencial en zonas con conectividad limitada.
+- Transcripción de cuentos y material narrativo en bambara: el modelo alcanza hasta 7 % de WER en texto narrativo fluido, por lo que es adecuado para digitalizar y subtitular contenido de lectura secuencial.
+- Investigación lingüística en lenguas mandé: permite generar transcripciones a escala de corpus orales en bambara para estudios fonéticos y léxicos.
+- Herramientas de accesibilidad para hablantes de bambara: dictado y subtitulado en tiempo casi real en aplicaciones de comunicación, siempre que se acepte el coste de una GPU modesta o CPU con latencia mayor.
+- Punto de partida para ajuste fino en lenguas relacionadas: al ser un modelo pequeño con licencia permisiva, sirve como base para adaptaciones a otras lenguas de la región con corpus limitados.
 
 ## Benchmarks y rendimiento
 
-El autor declara los siguientes resultados en el benchmark oficial `RobotsMali/an-be-kalan-bench` (split test, idioma bambara):
+Resultados declarados por el autor en la model card (no verificados de forma independiente, `verified: false`):
 
-| Metrica | Valor |
-|---|---|
-| Test WER | 22.0 |
-| Test CER | 8.0 |
+| Benchmark | Split | Metrica | Valor |
+|---|---|---|---|
+| An be kalan Children's Reading Benchmark (`RobotsMali/an-be-kalan-bench`) | test (`bm`) | WER | 22 % |
+| An be kalan Children's Reading Benchmark (`RobotsMali/an-be-kalan-bench`) | test (`bm`) | CER | 8 % |
 
-Además, la model card reporta mejoras cualitativas adicionales: reducción del WER en habla infantil temprana (<10 años) de 56% a 29%, y rendimiento de hasta 7% WER en texto narrativo fluido. Estos datos son declarados por el autor y no han sido verificados de forma independiente.
+Datos adicionales aportados en el texto de la model card: WER del 29 % en habla de menores de 10 años (frente al 56 % del baseline) y WER de hasta el 7 % en texto narrativo fluido y secuencial. No se han publicado resultados comparativos con otros modelos ASR en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM en la documentación disponible. Dado el tamaño del modelo (114M parámetros), se estima que puede ejecutarse en GPUs consumer con al menos 4-6 GB de VRAM, aunque no hay confirmación oficial.
-- El modelo se carga mediante NVIDIA NeMo, por lo que requiere una GPU compatible con CUDA para inferencia eficiente. Se ha observado un error de `CUDA error: invalid argument` en el decodificador TDT con CUDA Graphs, que puede desactivarse configurando `use_cuda_graph_decoder = False`.
-- Opciones de despliegue: el modelo se integra con el ecosistema NeMo (pip install nemo-toolkit['asr']). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, ya que es un modelo ASR y no un LLM.
-- La latencia y el throughput no están documentados. Al ser un modelo compacto, se espera un rendimiento en tiempo real en hardware moderno, pero no hay cifras oficiales.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 114 M de parámetros en FP32 el peso ronda los 0,45 GB, por lo que la huella de memoria es muy reducida (del orden de 1-2 GB incluyendo activaciones y buffers de decodificación).
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA es suficiente; no se requiere A100 ni H100. Una RTX 4090, RTX 3090 o incluso GPUs de gama media (T4, RTX 3060) cubren holgadamente la inferencia.
+- Cabe en GPU de consumo: sí, con amplio margen; también es viable en CPU para transcripciones por lotes con latencia mayor.
+- Opciones de despliegue: NVIDIA NeMo (`nemo-toolkit['asr']`) es la vía oficial. No se documentan exportaciones a ONNX, TensorRT, GGUF ni integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El decodificador TDT puede usar CUDA Graphs, lo que sugiere optimización para baja latencia, aunque en algunas GPUs es necesario desactivarlo por errores de CUDA.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros modelos ASR específicos para bambara con los que comparar directamente. El modelo base `RobotsMali/soloni-114m-tdt-ctc-v2` es su predecesor inmediato, y `soloni-be-kalan-v0` es su versión fine-tuned para el dominio educativo. No hay datos públicos de modelos alternativos para esta lengua en la información proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que la comparación cuantitativa no está disponible. A nivel cualitativo:
+
+| Modelo | Parametros | Idioma | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `RobotsMali/soloni-be-kalan-v0` | 114 M | Bambara | no disponible | CC-BY-4.0 | Hugging Face (NeMo) |
+| `RobotsMali/soloni-114m-tdt-ctc-v2` (base) | 114 M | Bambara | no disponible | no disponible en la informacion | Hugging Face (NeMo) |
+| Alternativas ASR multilingües (p. ej. Whisper) | no disponible en la informacion | Multilingüe | no disponible | no disponible en la informacion | no disponible en la informacion |
+
+No se han publicado en la informacion disponible resultados de benchmarks frente a modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Brecha de rendimiento en habla infantil temprana (<10 años): aunque el modelo reduce el WER de 56% a 29% en este grupo, las características fisiológicas de los niños pequeños (perfiles acústicos no formados, ritmos de habla erráticos) siguen suponiendo un desafío fuera de dominio.
-- Limitaciones en texto corto y repetitivo: el modelo muestra un rendimiento inferior en secuencias de tokens dispersas y altamente repetitivas (por ejemplo, *Kuloriw* o *Jate*), donde los sesgos del modelo de lenguaje previo dominan.
-- Compatibilidad con NeMo: el checkpoint fue creado con NeMo 2.5.0. Cargarlo con versiones más recientes (observado con 2.7.x) puede fallar debido al esquema de decodificación estricto que espera `key_phrase_items_list`. Se proporciona un workaround en la model card.
-- Dependencia de NVIDIA NeMo: el modelo no es utilizable sin instalar el toolkit de NeMo, lo que limita su portabilidad a entornos sin GPU NVIDIA.
-- Licencia CC-BY-4.0: permite uso comercial y modificación, pero requiere atribución. No hay restricciones adicionales conocidas.
-- Riesgo de alucinación: al ser un modelo ASR, no genera texto libre, pero puede producir transcripciones erróneas en condiciones de audio ruidoso o habla no nativa, lo que debe tenerse en cuenta en aplicaciones críticas.
+- Brecha de rendimiento en primera infancia: aunque mejora el baseline, el habla de menores de 10 años sigue siendo un desafío fuera de dominio por perfiles acústicos aún no formados y ritmos de habla erráticos (29 % de WER en ese cohorte).
+- Limitación estructural en secuencias cortas y repetitivas: en matrices de tokens escasas y altamente repetitivas (p. ej. "Kuloriw" o "Jate") los sesgos del prior del modelo de lenguaje dominan y el rendimiento se degrada.
+- Modelo en investigación activa: el autor lo etiqueta explícitamente como parte de un esfuerzo de investigación en curso; no debe asumirse estabilidad de API ni de comportamiento en producción.
+- Compatibilidad de versiones: el checkpoint se creó con NeMo 2.5.0; cargarlo con versiones más recientes (observado en 2.7.x) puede fallar porque el esquema estricto de decodificación espera `key_phrase_items_list` (issue NVIDIA-NeMo/Speech#15658). Existe un parche documentado.
+- Posible error de CUDA Graphs: en algunas GPUs el decodificador TDT lanza `RuntimeError: CUDA error: invalid argument`; hay que desactivar `use_cuda_graph_decoder` en la configuración de decodificación.
+- Cobertura lingüística única: solo bambara; no es un modelo multilingüe y no debe esperarse transferencia a otras lenguas sin ajuste fino.
+- Riesgo de alucinación: como todo modelo ASR, puede generar texto plausible donde el audio es ambiguo o ruidoso, especialmente en dominios alejados del corpus de entrenamiento.
+- Sesgos: no se documentan análisis de sesgo por género, edad o dialecto; el corpus se centra en lecturas limpias del proyecto GAIFE, lo que puede infrarepresentar variantes dialectales del bambara.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero obliga a citar al autor y a indicar cambios; conviene revisar los términos exactos antes de integrarlo en productos.
+- Datos de benchmark no verificados: los valores de WER y CER son declaraciones del autor (`verified: false`) y no han pasado una validación independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RobotsMali/soloni-be-kalan-v0
 - Modelo base: https://huggingface.co/RobotsMali/soloni-114m-tdt-ctc-v2
 - Dataset de benchmark: https://huggingface.co/datasets/RobotsMali/an-be-kalan-bench
-- Issue de compatibilidad con NeMo: https://github.com/NVIDIA-NeMo/Speech/issues/15658
+- Repositorio de NVIDIA NeMo: https://github.com/NVIDIA/NeMo
+- Issue de compatibilidad NeMo: https://github.com/NVIDIA-NeMo/Speech/issues/15658

@@ -2,73 +2,90 @@
 
 ## Resumen
 
-StellarAI-Tiny es un modelo de lenguaje causal bilingüe (chino e inglés) de aproximadamente 50 millones de parámetros (0.05B), desarrollado desde cero por AMT-Studio. Está diseñado para entornos con recursos muy limitados: funciona en CPU con 4 GB de RAM y ocupa unos 93 MB en pesos. Su principal valor es servir como herramienta educativa y de prototipado rápido, no como modelo de producción. Incluye un codificador de visión híbrido CNN+ViT y un bloque de fusión cross-attention, lo que le confiere capacidades multimodales incipientes, aunque el entrenamiento de visión se realizó solo con datos de texto y requiere fine-tuning adicional para tareas de VQA. La arquitectura es un transformer de 4 capas con RoPE, 6 cabezas de atención y un tamaño de contexto de 1024 tokens. Su licencia MIT permite uso comercial sin restricciones.
+StellarAI-1-beta-0.05b (también referido como StellarAI-Tiny) es un modelo de lenguaje causal bilingüe chino-inglés desarrollado por AMT-Studio, entrenado desde cero con soporte multimodal de visión. Con 24,5 millones de parámetros reales en sus pesos safetensors (el autor declara ~50M en la model card), está concebido como un experimento educativo y de prototipado que pueda ejecutarse en CPU con 4 GB de RAM. Su arquitectura combina un transformer de texto de 4 capas con RoPE, un codificador visual híbrido CNN + ViT y un bloque de fusión con cross-attention.
 
-## Especificaciones técnicas
+El modelo destaca no por su rendimiento —entrenado sobre apenas 19.846 líneas de datos bilingües durante 12.000 pasos— sino por su enfoque: pesos ligeros (~93 MB), licencia MIT totalmente permisiva, tokenizador BPE propio, sistema de plugins integrado para tool calling con el formato `[TOOL:xxx]` y una implementación personalizada de `PreTrainedModel` que requiere `trust_remote_code=True`. Es relevante como banco de pruebas de bajo coste para experimentar con arquitecturas multimodales y flujos de tool calling sin infraestructura GPU.
+
+Sus cifras de entrenamiento son modestas: pérdida final de 4,06 (perplejidad ≈ 58), longitud de secuencia de 128 durante el entrenamiento y una ventana de contexto máxima de 1.024 tokens. No es un modelo para producción, sino una pieza didáctica que ilustra el ciclo completo de diseño, entrenamiento y publicación de un LLM multimodal en miniatura.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal de 4 capas con codificador de visión híbrido CNN+ViT y bloque de fusión cross-attention |
-| Parametros totales | ~50M (0.05B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | No disponible (solo se distribuyen pesos en safetensors y PyTorch) |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Arquitectura | Transformer causal con RoPE (4 capas de texto) + codificador visual CNN (4 capas) + ViT (2 capas) + bloque de fusión (1 capa) con self-attention y cross-attention |
+| Parametros totales | 24.524.048 (dato real de safetensors); el autor declara ~50M en la model card |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens (`max_position_embeddings`); entrenado con secuencias de 128 tokens |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en float32; safetensors y pytorch_model.bin) |
+| Idiomas soportados | Chino (zh) e inglés (en), con tokenización mixta |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (model.safetensors) y PyTorch (pytorch_model.bin) |
+| Formato de pesos | safetensors (93,6 MB) y pytorch_model.bin (93,6 MB); requiere código personalizado (`trust_remote_code=True`) |
+
+Otras especificaciones: `d_model` 384, 6 cabezas de atención, `intermediate_size` 1536, `vocab_size` configurado en 32.000 (aunque el vocabulario BPE real es de 11.030 tokens), tamaño del repositorio 0,2 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer causal con 4 capas de texto (d_model=384, 6 cabezas, FFN intermedio de 1536, activación GELU) y codificación posicional RoPE. Para la parte visual, emplea un extractor CNN de 4 capas (canales 24→48→96→192) seguido de un transformer ViT de 2 capas con 6 cabezas. Un bloque de fusión de 1 capa combina las representaciones de texto e imagen mediante self-attention y cross-attention, y la cabeza de salida comparte pesos con la capa de embedding. El vocabulario BPE tiene 11,030 tokens.
+La arquitectura sigue un diseño de transformer causal compacto: embeddings de token de dimensión 384, cuatro capas de self-attention multi-cabeza (6 cabezas) con codificación posicional rotatoria (RoPE), y una FFN con activación GELU de dimensión intermedia 1536. La LM head comparte pesos con el embedding de entrada (weight tying). El componente visual es un híbrido: un extractor CNN de 4 capas (24→48→96→192 canales) seguido de un ViT de 2 capas y 6 cabezas, cuyas representaciones se integran mediante un bloque de fusión de una capa que combina self-attention y cross-attention con una FFN de 1536.
 
-El entrenamiento se realizó en CPU durante aproximadamente 3.2 horas, con 12,000 pasos (5,000 de base + 7,000 de entrenamiento general) sobre un corpus de 19,846 líneas de datos bilingües que abarcan IA, informática, NLP, matemáticas, programación, razonamiento, diálogo y plugins. Se usó AdamW (lr=3e-4, weight decay=0.01), programación de tasa de aprendizaje con cosine annealing y warmup de 100 pasos, batch size de 4, longitud de secuencia de 128 y gradient clipping de 1.0. La pérdida final fue de 4.06 (perplejidad ≈ 58). El objetivo fue predicción del siguiente token con un tokenizer BPE personalizado.
+El entrenamiento se realizó desde cero en CPU durante aproximadamente 3,2 horas, con 12.000 pasos totales (5.000 de base y 7.000 de entrenamiento general), optimizador AdamW (lr=3e-4, weight decay 0,01), schedule de cosine annealing con 100 pasos de warmup, batch size 4, longitud de secuencia 128 y gradient clipping de 1,0. El corpus consistió en 19.846 líneas de datos bilingües mezclando datos artesanales, instrucciones sintéticas y datasets chinos de NLP en más de 10 dominios (IA, ciencias de la computación, NLP, matemáticas, programación, razonamiento, diálogo y plugins). El objetivo fue next-token prediction con un tokenizador BPE propio (`SimpleTokenizer`, 11.030 tokens). No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto causal en chino e inglés, con capacidad de completar frases y producir texto coherente a nivel básico.
-- Soporte multimodal incipiente: el codificador de visión puede procesar imágenes, pero la generación de respuestas visuales (VQA) requiere fine-tuning con pares imagen-texto.
-- Sistema de plugins integrado para tool calling: calculadora, base de conocimiento, traductor, herramientas de texto y consultas de tiempo, usando el formato `[TOOL:xxx]`.
-- Razonamiento básico y generación de diálogo, aunque con calidad limitada por el pequeño tamaño del corpus.
-- Capacidad de ejecución en CPU con 4 GB de RAM, lo que lo hace accesible para entornos sin GPU.
-- Tokenización BPE personalizada que mezcla caracteres chinos e ingleses en un mismo vocabulario.
+- Generación de texto causal bilingüe chino-inglés con tokenización mixta.
+- Razonamiento básico y respuesta a instrucciones dentro de los dominios del corpus de entrenamiento.
+- Codificación y matemáticas elementales (incluidos en la mezcla de datos de entrenamiento).
+- Soporte multimodal de visión a nivel arquitectónico (codificador CNN + ViT con fusión por cross-attention), aunque el codificador visual se preentrenó solo con datos de texto y la VQA requiere fine-tuning adicional con pares imagen-texto.
+- Tool calling mediante el formato aprendido `[TOOL:xxx]`, con plugins integrados de calculadora, base de conocimiento, traductor, herramientas de texto y consultas de hora.
+- Capacidades de agente limitadas: el propio autor indica que la precisión de llamada a herramientas necesita mejoras.
+- No dispone de modo de razonamiento extendido ni etiquetas think, ni de soporte de audio.
 
 ## Casos de uso
 
-- Prototipado de aplicaciones de chat en entornos con hardware limitado: el modelo puede integrarse en demos o MVPs que requieran generación de texto sin depender de servicios en la nube, gracias a su bajo consumo de memoria y CPU.
-- Enseñanza de conceptos de LLM en cursos universitarios o bootcamps: su tamaño reducido permite a estudiantes inspeccionar el código, modificar la arquitectura y entender el flujo completo de entrenamiento e inferencia.
-- Experimentación con fine-tuning para tareas específicas: al ser un modelo pequeño y con licencia MIT, es adecuado para probar técnicas de adaptación (por ejemplo, LoRA) sobre dominios concretos como resúmenes o clasificación de texto.
-- Demostraciones de generación bilingüe: puede usarse para ilustrar diferencias de comportamiento entre chino e inglés en generación de texto, o para pruebas de tokenización multilingüe.
-- Pruebas de integración de tool calling: su sistema de plugins permite evaluar flujos de llamada a herramientas en un entorno controlado, aunque la precisión de las llamadas es limitada.
-- Investigación académica sobre modelos pequeños: sirve como punto de partida para estudiar el impacto del tamaño del corpus, la arquitectura híbrida o las estrategias de fusión multimodal en modelos de baja escala.
+- Docencia y formación en LLM: el modelo permite recorrer de principio a fin el ciclo de vida de un transformer (tokenizador BPE, entrenamiento, publicación en Hugging Face) en una CPU portátil, con un coste de entrenamiento de horas y no de semanas.
+- Prototipado rápido de pipelines de generación de texto: sirve para validar integraciones con `transformers`, formateo de prompts, decodificación con `temperature`/`top_k` y gestión de tokens especiales antes de escalar a modelos mayores.
+- Pruebas de concepto de tool calling: el formato `[TOOL:xxx]` y los plugins integrados permiten experimentar con parseo de llamadas y orquestación de herramientas en un entorno controlado y sin coste de GPU.
+- Investigación sobre fusión multimodal: el bloque de cross-attention entre texto y visión es un banco de pruebas asequible para estudiar estrategias de alineación visión-lenguaje con recursos mínimos.
+- Evaluación de tokenizadores bilingües: su vocabulario BPE mixto chino-inglés de 11.030 tokens permite comparar la eficiencia de compresión de texto frente a tokenizadores multilingües de referencia.
+- Despliegue en entornos con restricciones extremas: con 93 MB de pesos y 4 GB de RAM, puede ejecutarse en dispositivos de borde, contenedores ligeros o CI para pruebas de humo de infraestructura de inferencia.
+- Generación de texto de relleno o demostraciones interactivas: adecuado para widgets, demos y tutoriales donde el objetivo es mostrar el flujo de inferencia, no la calidad del contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta la pérdida final de entrenamiento (4.06) y la perplejidad aproximada (58), sin comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la pérdida final de entrenamiento de 4,06 (perplejidad ≈ 58) sobre el corpus de 19.846 líneas.
 
 ## Requisitos de hardware
 
-- CPU con 4 GB de RAM es suficiente para inferencia, según la model card.
-- Los pesos ocupan aproximadamente 93 MB, por lo que caben en cualquier GPU con al menos 1 GB de VRAM si se desea acelerar la inferencia (aunque no se especifica soporte oficial para GPU).
-- Compatible con la librería `transformers` de Hugging Face, usando `trust_remote_code=True` para cargar el código personalizado.
-- No se proporcionan datos de latencia ni throughput. Al ser un modelo de 50M de parámetros, se espera una generación rápida en CPU, pero no hay mediciones oficiales.
-- Opciones de despliegue: inferencia local con Python y `transformers`, o integración en scripts personalizados. No se mencionan compatibilidades con vLLM, llama.cpp u Ollama.
+- VRAM estimada: no requiere GPU; los pesos en float32 ocupan ~93,6 MB y el modelo completo cabe holgadamente en 4 GB de RAM en CPU.
+- GPU recomendadas: no disponibles ni necesarias; cualquier GPU consumer (incluso integradas) puede ejecutarlo, aunque no se documentan aceleraciones específicas.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090) y en CPU de gama baja.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (vía oficial documentada); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF hace improbable el despliegue en llama.cpp sin conversión manual.
+- Latencia y throughput: no disponibles; el autor solo indica que el entrenamiento de 12.000 pasos tardó ~3,2 horas en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente en la documentación proporcionada para realizar una comparativa con otros modelos de tamaño similar (por ejemplo, TinyLlama, GPT-2 pequeño o modelos de 50M de parámetros). No se han publicado benchmarks comparativos ni se mencionan alternativas en la model card.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| StellarAI-1-beta-0.05b | 24,5M reales (~50M declarados) | 1.024 | zh, en | MIT | Multimodal CNN+ViT, tool calling, entrenado desde cero |
+| SmolLM-135M (HuggingFace) | 135M | 2.048 | en (principalmente) | Apache 2.0 | Entrenado con corpus mucho mayor; sin visión |
+| TinyLlama-1.1B | 1,1B | 2.048 | en (principalmente) | Apache 2.0 | 3T tokens de entrenamiento; sin visión |
+| Qwen2.5-0.5B | 0,49B | 32.768 | multilingüe | Apache 2.0 | Contexto largo y tool calling nativo; sin visión en esta variante |
+
+La comparación es orientativa: StellarAI es dos a tres órdenes de magnitud menor en parámetros y en volumen de entrenamiento que las alternativas, por lo que no es competitivo en calidad de generación. Su ventaja diferencial es la licencia MIT combinada con un codificador visual integrado y un tamaño de 93 MB, algo que ninguno de los modelos de la tabla ofrece en ese rango.
 
 ## Limitaciones y advertencias
 
-- Conocimiento muy limitado: entrenado solo con ~19,846 líneas de datos curados, la cobertura de conocimiento es estrecha y puede producir contenido inexacto o desactualizado.
-- Alta probabilidad de alucinación: el modelo puede generar afirmaciones falsas, incoherentes o sin sentido, especialmente fuera de los dominios del corpus.
-- Calidad de generación limitada: adecuado para demostrar modelado de lenguaje básico, pero no para diálogo de producción ni tareas que requieran precisión.
-- Capacidad de visión incompleta: el codificador de visión se preentrenó solo con datos de texto; la respuesta a imágenes (VQA) requiere fine-tuning adicional con pares imagen-texto.
-- Precisión de tool calling deficiente: aunque aprendió el formato `[TOOL:xxx]`, la exactitud de las llamadas a plugins necesita mejoras.
-- No apto para entornos de producción, ni para dominios médicos, legales o financieros.
-- El contexto máximo es de 1024 tokens, lo que limita tareas que requieran ventanas largas.
-- El entrenamiento se realizó en CPU con un corpus pequeño, por lo que el modelo puede tener sesgos derivados de la composición de los datos (no se detalla la procedencia exacta).
+- Conocimiento muy limitado: entrenado con ~19.846 líneas, la cobertura factual es estrecha y el modelo puede producir contenido inexacto, sin sentido o alucinado.
+- Calidad de generación insuficiente para diálogo de nivel producción; el propio autor lo desaconseja para entornos de producción.
+- La capacidad de visión es arquitectónica pero no funcional: el codificador visual se preentrenó solo con texto y la VQA requiere fine-tuning con pares imagen-texto.
+- La precisión del tool calling con el formato `[TOOL:xxx]` es baja según el autor.
+- Ventana de contexto efectiva muy reducida: 1.024 tokens máximos y entrenamiento con secuencias de 128, lo que limita conversaciones multi-turno y documentos largos.
+- No apto para dominios médico, legal o financiero.
+- Discrepancia entre los parámetros declarados (~50M) y los reales en safetensors (24,5M), y entre el `vocab_size` de configuración (32.000) y el vocabulario BPE real (11.030); conviene verificar la configuración antes de integrarlo.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código Python del autor; auditar `modeling_stellarai.py`, `configuration_stellarai.py` y `tokenization_stellarai.py` antes de usarlo en cualquier entorno.
+- Licencia MIT: permite uso comercial sin restricciones, pero ello no exime de las limitaciones técnicas anteriores.
+- Sesgos conocidos: no documentados por el autor; cabe esperar los derivados del corpus sintético y de los datasets chinos de NLP utilizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AMT-Studio/StellarAI-1-beta-0.05b
-- No se proporcionan otros enlaces (papers, repositorios, demos) en la información disponible.
+- Hugging Face: https://huggingface.co/AMT-Studio/StellarAI-1-beta-0.05b
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

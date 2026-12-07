@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 67,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 3255388466,
   "parameters_human": "3.26B",
@@ -56,16 +56,5 @@
   "renamed_to": "OpenRAL/rskill-molmoact2-franka_panda-libero_spatial",
   "renamed_at": "2026-12-03T10:24:12.700Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-molmoact2-franka_panda-libero_spatial-nf4 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-molmoact2-franka_panda-libero_spatial-nf4",
-      "snippet": "OpenRAL rSkill — MolmoAct2 (Ai2's open action reasoning model: a Molmo2-ER embodied-reasoning VLM backbone with a flow-matching continuous-action expert) finetuned on the LIBERO benchmark and NF4-quantized so the ~5.5 B-param model fits an 8 GB GPU."
-    },
-    {
-      "title": "OpenRAL/rskill-molmoact2-franka_panda-libero_spatial-nf4 at main",
-      "url": "https://huggingface.co/OpenRAL/rskill-molmoact2-franka_panda-libero_spatial-nf4/tree/main",
-      "snippet": "Instructions to use OpenRAL/rskill-molmoact2-franka_panda-libero_spatial-nf4 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    }
-  ]
+  "sources": []
 }

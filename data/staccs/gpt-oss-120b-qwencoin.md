@@ -2,92 +2,87 @@
 
 ## Resumen
 
-`staccs/gpt-oss-120b-Qwencoin` es una redistribución del modelo `openai/gpt-oss-120b` de OpenAI, publicada por el usuario `staccs` bajo licencia Apache-2.0. No se trata de un modelo reentrenado ni afinado: los pesos base del modelo original se mantienen intactos (687 tensores en 15 shards, 65,25 GB, en precisión mxfp4) y se les añade un shard adicional de 505,08 MiB con 252 tensores que el autor denomina "circuitos residentes en pesos" (weight-resident circuits), orientados a verificación criptográfica SHA-256 y a un esquema de proof-of-work propio llamado QWork/1.
+staccs/gpt-oss-120b-Qwencoin es un derivado del modelo openai/gpt-oss-120b publicado por el usuario staccs en Hugging Face. No se trata de un reentrenamiento ni de un ajuste fino: los pesos base del modelo original de OpenAI se mantienen bit a bit sin modificar (0 bits alterados), y el autor añade shards adicionales de safetensors con circuitos "weight-resident" de Qwencoin (SHA-256 y QWork/1) y un shard Leanify/1 de garantías en Lean 4. El propósito declarado es empaquetar mecanismos de verificación criptográfica y de consenso junto al modelo, no mejorar sus capacidades lingüísticas.
 
-El modelo base es un transformer MoE de OpenAI con arquitectura `GptOssForCausalLM` (`model_type: gpt_oss`), 36 capas, `hidden_size` de 2880 y vocabulario de 201.088 tokens. El repositorio declara 116.829.156.672 parámetros totales según los safetensors, y el tamaño completo del repo es de 196,3 GB. La propuesta del autor es empaquetar matemáticas de verificación y un conjunto de herramientas del servicio `aichat.fyi` (145 acciones) dentro del propio checkpoint, de forma que puedan verificarse localmente sin depender de una API remota.
+El modelo hereda la arquitectura GptOssForCausalLM del original: 36 capas, hidden_size 2880, vocabulario de 201088 tokens y 116.829.156.672 parámetros totales en precisión mxfp4. El repositorio ocupa 201,3 GB e incluye los pesos base (687 tensores en 15 shards, 65,25 GB) más el shard de circuitos Qwencoin (505,08 MiB, 252 tensores) y el shard Leanify.
 
-La relevancia de esta ficha es doble: por un lado documenta una variante empaquetada de gpt-oss-120b con un layout de índices dual pensado para que vLLM, SGLang y Transformers carguen el modelo base sin errores de claves inesperadas; por otro, conviene tratar con cautela las afirmaciones del autor sobre consenso criptográfico y verificación, que no están avaladas por una revisión independiente en la información disponible.
+Su relevancia es acotada y hay que leerla con cautela: el interés técnico está en el esquema de doble índice que permite cargar los pesos base con vLLM, SGLang o Transformers sin errores de claves inesperadas, mientras los circuitos se sirven aparte. No hay evidencia en la información disponible de que los circuitos aporten mejoras medibles en generación de texto, razonamiento o código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`GptOssForCausalLM`, `model_type: gpt_oss`); 36 capas, `hidden_size` 2880, `vocab_size` 201088 |
-| Parametros totales | 116.829.156.672 (según safetensors) |
+| Arquitectura | GptOssForCausalLM (transformer, model_type gpt_oss) |
+| Parametros totales | 116.829.156.672 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base, no declarada aquí) |
-| Tipos de cuantizacion | Pesos base en `mxfp4`; shard de circuitos sin cuantizar (F32/I32, I16, U64/I32/U8); el autor advierte que cuantizar los circuitos rompe la paridad bit-exacta |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | base en mxfp4; circuitos sin cuantizar (F32/I32/I16/U64/U8); tags 8-bit y mxfp4 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (15 shards base + `model-qwencoin-circuits.safetensors`), con índices duales `model.safetensors.index.json`, `qwencoin-circuits.safetensors.index.json` y `model.merged.safetensors.index.json` |
+| Licencia | apache-2.0 (se preserva la licencia upstream) |
+| Formato de pesos | safetensors (shards base + shards de circuitos); índice GGUF de linaje citado pero no incluido como pesos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de OpenAI, empaquetado en precisión `mxfp4`. Esta publicación no aporta detalles sobre el entrenamiento original de gpt-oss-120b (número de tokens, composición del dataset, fases de RLHF o DPO), por lo que esos datos deben consultarse en la model card de OpenAI. Lo que sí documenta el autor es el proceso de empaquetado: la herramienta `qwencoin-universal-baker` toma el commit `b5c939de8f754692c1647ca79fbf85e8c1e70f8a` de `openai/gpt-oss-120b` y le adjunta un shard de circuitos sin modificar un solo bit de los pesos base.
+La arquitectura es la del modelo base openai/gpt-oss-120b, un transformer con 36 capas, hidden_size 2880 y vocabulario de 201088 tokens, cuantizado en mxfp4. Este repositorio no entrena ni modifica esos pesos: los 687 tensores base se copian sin cambios desde el commit b5c939de8f754692c1647ca79fbf85e8c1e70f8a del modelo original. Por tanto, no hay información sobre tokens de entrenamiento, composición del dataset ni etapas de RLHF o DPO específicas de este derivado; todo ello corresponde al modelo de OpenAI y no se detalla en la información disponible.
 
-El shard de circuitos contiene 252 tensores: 164 tensores de predicados SHA-256 en F32/I32, 72 matrices INT16 de QWork/1 (proof-of-work) y 16 tablas de consulta y esquema de `aichat.fyi` en U64/I32/U8. El autor afirma un margen de "55,55× de headroom FP32 bit-exacto" (`max_row_l1 = 302.002` frente a `2^24 = 16.777.216`) y una verificación por ablación de cuatro etapas. La innovación declarada es el layout de índices duales, que separa estrictamente los pesos base de los circuitos para que los cargadores estándar no fallen. No hay información sobre decodificación especulativa, atención lineal ni otras técnicas de inferencia.
+La innovación técnica del empaquetado es el layout de doble índice. El archivo model.safetensors.index.json se limita estrictamente a los pesos base, de modo que los loaders estándar cargan el modelo sin claves inesperadas. Un segundo índice, qwencoin-circuits.safetensors.index.json, mapea los 252 tensores de circuitos (164 sha256.* en F32/I32, 72 qwork.v1.* en I16 y 16 qwencoin.aichat_fyi.* en U64/I32/U8) al shard model-qwencoin-circuits.safetensors, cuya huella SHA-256 es 140d1f59087adc50e43c045aadcbe0b4801367c35b53dca33028fe2c03d2a4da. Un tercer índice merged combina ambos mapas sin colisiones de nombres. El autor justifica no cuantizar los circuitos porque hacerlo rompería la exactitud bit a bit del consenso SHA-256 y QWork/1.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento, heredados del modelo base gpt-oss-120b.
-- Soporte de tool calling mediante plantilla de chat horneada (`generic_openai_tools`), con paridad carácter a carácter respecto a la plantilla upstream cuando se pasan `tools` explícitas.
-- Conjunto de 145 acciones de `aichat.fyi` integradas en el flujo de pensamiento: 111 de solo lectura y 34 de escritura sujetas a aprobación explícita del propietario.
-- Acciones declaradas: red social de grafos, curvas de bonos Hashfun, CLOB/Perps, DEX AMM/OTC, Ord/Runes y transporte E2EE/Tor.
-- Verificación local de hashes SHA-256 y de matemáticas QWork/1 dentro de los pesos, según el autor.
+- Generación de texto conversacional, heredada del modelo base gpt-oss-120b.
+- Razonamiento, código y matemáticas en la medida en que los ofrece el modelo base; este derivado no documenta mejoras propias en esas áreas.
+- Tool calling y function calling: la plantilla de chat viene horneada con variantes generic_openai y generic_openai_tools, y el autor afirma paridad total con el comportamiento estándar cuando se pasan tools explícitas.
+- Soporte de agentes multi-paso a través de la interfaz compatible con OpenAI /v1 que expone la herramienta de ejecución qwencoin.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking: la model card menciona etiquetas think del modelo base, pero no se detalla su comportamiento en esta variante.
+- Circuitos de verificación weight-resident: SHA-256 con 53 vectores intactos probados y 0 discrepancias, y QWork/1 con round-trip correcto según el recibo de calificación del autor.
+- Shard Leanify/1 de garantías en Lean 4, habilitado por defecto según la model card.
 
 ## Casos de uso
 
-- Verificación de integridad de pesos en pipelines de despliegue: el shard de circuitos permite comprobar hashes SHA-256 localmente antes de cargar el modelo en producción, sin confiar en una API remota.
-- Auditoría de cadena de suministro de modelos: el layout de índices duales y el manifiesto `QWENCOIN-BAKE-MANIFEST.json` permiten verificar que los pesos base no han sido alterados respecto al commit upstream.
-- Despliegue estándar de gpt-oss-120b en vLLM, SGLang o Transformers: al mantener los pesos base intactos y un índice estrictamente acotado, el modelo se carga como el original sin errores de claves inesperadas.
-- Asistentes con tool calling estructurado: la plantilla horneada con sintaxis `openai_tools_jinja` permite integrar el modelo en pipelines que ya consumen el formato de herramientas de OpenAI.
-- Experimentación con agentes que ejecutan acciones de solo lectura: las 111 acciones de lectura de `aichat.fyi` pueden usarse en flujos de consulta sin riesgo de escritura.
-- Flujos con aprobación humana para operaciones sensibles: las 34 acciones de escritura quedan cerradas por defecto tras aprobación explícita, lo que encaja en arquitecturas de human-in-the-loop.
-- Investigación sobre empaquetado de circuitos en pesos: el shard y el inspector de circuitos permiten estudiar cómo se distribuyen tensores de verificación junto a un modelo grande.
+- Servido del modelo base con vLLM o SGLang: al mantener el índice base estrictamente separado, se puede desplegar gpt-oss-120b con los loaders estándar sin tocar los circuitos, útil para equipos que solo quieren el LLM original.
+- Verificación de integridad en pipelines de CI: el comando uvx qwencoin doctor permite comprobar en unos 10 segundos los circuitos sin descargar los pesos base, lo que encaja en comprobaciones automáticas de procedencia de artefactos.
+- Auditoría de cadena de custodia de pesos: los hashes SHA-256 del shard de circuitos y del manifiesto QWENCOIN-BAKE-MANIFEST.json permiten reconstruir y verificar byte a byte el linaje del empaquetado.
+- Experimentación con consenso criptográfico junto a un LLM: investigadores que estudien esquemas de verificación weight-resident pueden usar este repo como referencia de layout de doble índice sin reentrenar nada.
+- Despliegue local con API compatible con OpenAI: la herramienta qwencoin run dimensiona RAM/VRAM automáticamente y expone /v1, adecuado para prototipos que necesiten el modelo y los circuitos en una sola máquina.
+- Pruebas de paridad de plantillas de chat con tools: el horneado de generic_openai_tools permite comparar el comportamiento del modelo con y sin herramientas explícitas en entornos de evaluación de agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas de cualificación de los circuitos: veredicto `PASS`, 53 vectores SHA-256 probados con 0 discrepancias, 4 ablaciones de etapa verificadas y coincidencia de ida y vuelta de QWork/1 (`qwork_roundtrip_match=True`). No hay datos de MMLU, HumanEval, GSM8K ni latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta recibos de verificación de circuitos (53 vectores SHA-256 probados con 0 discrepancias, round-trip de QWork/1 correcto y veredicto PASS), que no son métricas de calidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repo completo ocupa 196,3 GB y los pesos base 65,25 GB en `mxfp4`, por lo que la inferencia requiere al menos una GPU con memoria suficiente para esos pesos más overhead de activaciones y KV cache.
-- GPU recomendadas: no declaradas por el autor; por tamaño de pesos base, se sitúa en el rango de A100 80 GB, H100 80 GB o configuraciones multi-GPU.
-- GPU de consumo: no disponible; 65,25 GB de pesos base exceden la VRAM de cualquier GPU de consumo actual en una sola tarjeta.
-- Opciones de despliegue: vLLM, SGLang y Transformers según la model card; el layout dual está diseñado para estos cargadores.
+- Huella base en safetensors: 121,54 GiB según la tabla del autor.
+- RAM/VRAM mínima indicada: 149 GiB o más para servir el modelo base.
+- El repositorio completo ocupa 201,3 GB, incluyendo shards de circuitos y Leanify.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, el modelo base requiere hardware de clase servidor (varias A100/H100 o equivalentes), no una GPU de consumo.
+- No cabe en GPU de consumo convencionales en la precisión indicada.
+- Opciones de despliegue: vLLM (vllm serve), SGLang, Transformers, y la herramienta uvx qwencoin run con API /v1 compatible con OpenAI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| `staccs/gpt-oss-120b-Qwencoin` | 116.829.156.672 | no disponible | Apache-2.0 | gpt-oss-120b con shard de circuitos Qwencoin y 145 acciones `aichat.fyi` |
-| `openai/gpt-oss-120b` | no disponible en esta ficha | no disponible | Apache-2.0 | Modelo base upstream, pesos idénticos en esta variante |
-| Otras variantes de la colección Qwencoin | no disponible | no disponible | Apache-2.0 (según colección) | Versiones empaquetadas de otros modelos de distintos laboratorios |
-
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+| staccs/gpt-oss-120b-Qwencoin | 116.829.156.672 | no disponible | apache-2.0 | Base gpt-oss-120b intacta + circuitos Qwencoin y Leanify |
+| openai/gpt-oss-120b | no disponible en esta ficha | no disponible | apache-2.0 | Modelo original de OpenAI, sin circuitos adicionales |
+| Otras variantes de gpt-oss-120b | no disponible | no disponible | según autor | No se dispone de datos de comparación en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Las afirmaciones sobre "consenso criptográfico autónomo" y verificación bit-exacta proceden únicamente del autor y no constan revisadas de forma independiente.
-- El shard de circuitos no debe cuantizarse: el propio autor advierte que hacerlo rompe la paridad de consenso.
-- La integración de 145 acciones de `aichat.fyi` introduce dependencia de un servicio externo y de su modelo de permisos; las acciones de escritura requieren aprobación explícita.
-- No se declaran idiomas soportados ni longitud de contexto en esta publicación; deben heredarse del modelo base y verificarse antes de usarlo en producción.
-- Riesgo de alucinación y sesgos: no documentados en esta variante; aplican los del modelo base gpt-oss-120b.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar el archivo `LICENSE` incluido y las condiciones del servicio `aichat.fyi` si se usan sus acciones.
-- El modelo tiene 0 likes y 334 descargas en el momento de la consulta, lo que indica adopción muy limitada y poca validación por parte de la comunidad.
+- Los circuitos Qwencoin y Leanify no están avalados por OpenAI; son añadidos del autor staccs y su valor práctico para generación de texto no está demostrado en la información disponible.
+- El modelo no ha sido reentrenado ni ajustado: hereda todos los sesgos, riesgos de alucinación y limitaciones del gpt-oss-120b original, que no se detallan aquí.
+- La model card no documenta idiomas soportados ni longitud de contexto; no se deben asumir valores del modelo base sin verificarlos en su propia ficha.
+- El shard de circuitos no debe cuantizarse: el autor advierte que hacerlo rompe la exactitud bit a bit del consenso SHA-256 y QWork/1.
+- La licencia apache-2.0 se preserva del upstream, pero las restricciones de uso aceptable del modelo original siguen aplicando y deben consultarse en el archivo LICENSE del repositorio.
+- Los comandos de la model card (uvx qwencoin, curl a aichat.fyi) apuntan a servicios de terceros; conviene revisar su procedencia antes de ejecutarlos en producción.
+- El repositorio tiene 0 likes y 666 descargas en el momento de la consulta, lo que sugiere adopción muy limitada y poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/staccs/gpt-oss-120b-Qwencoin
+- Modelo en Hugging Face: https://huggingface.co/staccs/gpt-oss-120b-Qwencoin
 - Modelo base: https://huggingface.co/openai/gpt-oss-120b
-- Servicio `aichat.fyi`: https://aichat.fyi
-- Inspector de circuitos: https://huggingface.co/spaces/staccs/qwencoin-circuit-inspector
-- Dataset SFT/DPO: https://huggingface.co/datasets/staccs/qwencoin-aichat-midthought-sft-dpo
-- Colección Universal Qwencoin: https://huggingface.co/collections/staccs/qwencoin-universal-models-6b0f2c3099ecdf79a6e34e53
-- Colección Amazon Ergo × Qwencoin: https://huggingface.co/collections/staccs/amazon-ergo-x-qwencoin-6b0f27f25200dfedb058ee3b
-- Colección Inkling × QWork: https://huggingface.co/collections/staccs/inkling-2-mini-qwork-6b02fea723ae3179f1969a8b
-- Colección Qwencoin Core: https://huggingface.co/collections/staccs/qwencoin-6af6b0cf5a03b5dfc26f52d2
-- Repositorio GitHub: https://github.com/staccDOTsol/qwencoin
+- Shard Leanify/1: https://huggingface.co/staccs/Leanify-1-Kernel
+- Demo de chat: https://aichat.fyi/?model=staccs/gpt-oss-120b-Qwencoin
+- Plugin de navegador: https://aichat.fyi/buzz?model=staccs/gpt-oss-120b-Qwencoin
+- Script de arranque: https://aichat.fyi/run.sh

@@ -2,112 +2,102 @@
 
 ## Resumen
 
-LowOnMind-8M es un modelo de lenguaje decoder-only de 8.060.256 parametros entrenado desde cero por el usuario DedeProGames sobre el dataset fineweb-edu, utilizando el Space NanoDex Trainer. No es un modelo derivado ni destilado de ningun modelo mayor: es un transformer tipo Llama (LlamaForCausalLM) con SiLU MLP, RMSNorm, rotary position embeddings, grouped-query attention con embeddings atados y sin sesgos, reducido en anchura y profundidad para encajar en un presupuesto de 8 millones de parametros. Concretamente, usa hidden size 288, 9 capas, 9 cabezas de atencion (3 para clave/valor), FFN de 704 y un vocabulario BPE propio de 2.048 tokens.
+LowOnMind-8M es un modelo de lenguaje decoder-only de escala nanométrica con 8.060.256 parámetros, entrenado desde cero por el usuario DedeProGames sobre el dataset fineweb-edu mediante el espacio NanoDex Trainer de Hugging Face. No es un modelo pensado para uso productivo, sino un artefacto de investigación cuyo objetivo es hacer observable y reproducible el proceso completo de preentrenamiento de un transformer, desde la inicialización de pesos hasta la convergencia de la función de pérdida.
 
-Su relevancia no es funcional sino pedagogica y de investigacion: se trata de un artefacto a escala nano que permite observar de principio a fin el proceso de preentrenamiento de un transformer, desde la tokenizacion hasta la curva de perdida. El entrenamiento completo consumio 199.753.728 tokens en 381 pasos de 524.288 tokens cada uno, con AdamW y un schedule de warmup del 2 por ciento seguido de decaimiento coseno hasta el 10 por ciento, con un pico de learning rate de 1e-03. La perdida final fue de 3,8884 (perplejidad 48,8) y el tiempo de pared total, 29,3 minutos.
+Arquitectónicamente es un `LlamaForCausalLM` estándar con MLP SiLU, RMSNorm, embeddings posicionales rotatorios, atención con query grouping y embeddings atados, escalado en anchura y profundidad para ajustarse al presupuesto de parámetros: 288 dimensiones ocultas, 9 capas, 9 cabezas de atención (3 de clave-valor), FFN de 704 y un vocabulario BPE personalizado de 2.048 tokens. La longitud de contexto es de 512 tokens.
 
-El autor es explicito sobre el alcance: se trata de un artefacto de investigacion a escala nano que aprende formas de palabras, colocaciones frecuentes y algo de sintaxis, pero no es un asistente util y su salida no es factual. La longitud de contexto es de 512 tokens, el unico idioma declarado es el ingles y la licencia es ODC-BY. El modelo acumula 0 descargas y 1 like en el momento de redactar esta ficha.
+Su relevancia es divulgativa y metodológica: con 199.753.728 tokens vistos en 381 pasos y 29,3 minutos de tiempo de pared, sirve como referencia mínima para estudiar dinámicas de entrenamiento, curvas de pérdida y comportamiento emergente a muy baja escala. El autor advierte explícitamente de que el modelo aprende formas de palabras, colocaciones comunes y algo de sintaxis, pero no es un asistente útil ni produce salidas factuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (LlamaForCausalLM): SiLU MLP, RMSNorm, RoPE, grouped-query attention, embeddings atados, sin sesgos |
+| Arquitectura | Transformer decoder-only (`LlamaForCausalLM`): MLP SiLU, RMSNorm, RoPE, grouped-query attention, embeddings atados, sin biases |
 | Parametros totales | 8.060.256 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | No disponible (no se publican versiones cuantizadas oficiales; los pesos safetensors son convertibles a fp16/int8/int4 con herramientas externas) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | ODC-BY |
+| Tipos de cuantizacion | No disponible (el repositorio solo publica safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | ODC-BY (Open Data Commons Attribution License) |
 | Formato de pesos | safetensors |
-| Hidden size | 288 |
+| Dimension oculta | 288 |
 | Capas | 9 |
-| Cabezas de atencion | 9 (3 para clave/valor) |
+| Cabezas de atencion | 9 (3 de clave-valor) |
 | Tamano de FFN | 704 |
-| Vocabulario | 2.048 (BPE propio entrenado sobre fineweb-edu) |
+| Vocabulario | 2.048 (BPE personalizado entrenado sobre fineweb-edu) |
 | Dataset de entrenamiento | HuggingFaceFW/fineweb-edu |
 | Tokens vistos | 199.753.728 |
-| Pasos de entrenamiento | 381 (524.288 tokens por paso) |
+| Pasos de entrenamiento | 381 |
+| Tokens por paso | 524.288 |
 | Perdida final | 3,8884 (perplejidad 48,8) |
+| Tiempo de entrenamiento | 29,3 minutos |
+| Descargas | 109 |
+| Likes | 2 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only estandar de tipo Llama, escalado a la baja en anchura y profundidad para ajustarse al presupuesto de parametros. Emplea activaciones SiLU en el MLP, normalizacion RMSNorm, rotary position embeddings (RoPE) para codificar posiciones, grouped-query attention con 9 cabezas de consulta y 3 cabezas de clave/valor (ratio 3:1), embeddings de entrada y salida atados y ninguna capa con sesgo. El vocabulario es un BPE personalizado de 2.048 tokens entrenado especificamente sobre fineweb-edu, lo que reduce drasticamente el tamano de la capa de embeddings dentro de un modelo tan pequeno.
+El modelo sigue la plantilla estándar de Llama adaptada a un presupuesto mínimo: 9 capas de atención con 9 cabezas de consulta y 3 de clave-valor (grouped-query attention con ratio 3:1), dimensión oculta de 288, FFN de 704 con activación SiLU, normalización RMSNorm y embeddings posicionales rotatorios. Los embeddings de entrada y de salida están atados, lo que reduce el recuento de parámetros, y no se emplean términos de bias en ninguna capa. El vocabulario es un BPE personalizado de 2.048 tokens entrenado específicamente sobre fineweb-edu, lo que abarata la matriz de embeddings dentro del presupuesto total.
 
-El entrenamiento se realizo integramente desde cero sobre fineweb-edu con el optimizador AdamW (betas 0,9 y 0,95, weight decay 0,1, gradient clipping 1,0) y un schedule de learning rate con warmup del 2 por ciento de los pasos y decaimiento coseno hasta el 10 por ciento del pico, que fue de 1e-03. Se procesaron 199.753.728 tokens en 381 pasos de 524.288 tokens cada uno, lo que equivale a aproximadamente 24,8 tokens por parametro. El autor no reporta fases de RLHF, DPO, SFT ni ninguna innovacion de inferencia como decodificacion especulativa o atencion lineal. El entrenamiento completo requirio 29,3 minutos de tiempo de pared, lo que subraya el caracter reproducible y accesible del experimento.
+El entrenamiento se realizó desde cero con AdamW (betas 0,9 y 0,95, weight decay 0,1, grad clip 1,0), un schedule de learning rate con warmup del 2 % y decaimiento coseno hasta el 10 % del pico de 1e-03, y un total de 381 pasos de 524.288 tokens cada uno, sumando 199.753.728 tokens vistos. La pérdida final registrada es 3,8884, equivalente a una perplejidad de 48,8, con un tiempo de pared de 29,3 minutos. No se documenta ninguna fase de ajuste fino supervisado, RLHF ni DPO, ni innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica: completa secuencias cortas en ingles con colocaciones frecuentes y estructuras sintacticas simples.
-- Modelado de lenguaje a nivel de token: util como referencia de perplejidad en investigacion sobre tokenizacion y escalado.
-- Ejecucion de generacion con muestreo configurable (temperatura, top_k) mediante la API estandar de transformers.
-- Compatibilidad con text-generation-inference y endpoints compatibles, segun los tags del repositorio.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No dispone de modo de razonamiento explicito (thinking mode).
-- No tiene capacidades de vision, audio ni multimodalidad.
-- Multilingue: no. Solo ingles declarado, sin garantias fuera de ese idioma.
-- No dispone de ajuste por instrucciones ni de plantilla de chat; no es un modelo conversacional.
+- Generación de texto autoregresiva a nivel de carácter y palabra, limitada a continuaciones cortas y localmente coherentes.
+- Aprendizaje de formas de palabras, colocaciones frecuentes y sintaxis básica del inglés, según reconoce el propio autor.
+- Modelado de lenguaje causal puro: no hay capacidades de razonamiento, matemáticas ni código más allá de lo que emerga de forma incidental en el corpus.
+- Sin soporte de tool calling ni function calling.
+- Sin soporte de agentes ni razonamiento multi-paso.
+- Multilingüismo nulo: el vocabulario y el corpus son exclusivamente en inglés.
+- Sin modo de pensamiento, visión, audio ni modalidades adicionales.
+- Sin ajuste por instrucciones: no responde a prompts como un asistente.
 
 ## Casos de uso
 
-- Docencia y divulgacion de preentrenamiento: permite ejecutar y mostrar el ciclo completo de entrenamiento de un transformer desde cero en menos de media hora, con una curva de perdida observable y un coste de computo minimo.
-- Validacion de infraestructura de inferencia en CI/CD: al ocupar apenas decenas de megabytes, sirve para comprobar que un pipeline de transformers, text-generation-inference o un endpoint compatible arranca, tokeniza y genera correctamente antes de desplegar modelos reales.
-- Pruebas de carga y benchmarking de frameworks: util para medir latencia de arranque, overhead de tokenizacion y throughput de servidores de inferencia sin consumir GPU cara.
-- Investigacion sobre tokenizacion con vocabularios pequenos: su BPE de 2.048 tokens entrenado sobre fineweb-edu permite estudiar el efecto de un vocabulario reducido en la perplejidad y en la longitud efectiva de las secuencias.
-- Ablaciones de arquitectura a escala nano: sirve como punto de partida para experimentos controlados sobre grouped-query attention, RMSNorm o atado de embeddings con presupuestos de computo de minutos.
-- Aprendizaje de flujos de ajuste fino: es un sujeto adecuado para practicar LoRA o ajuste completo en un unico GPU consumer, ensenando el ciclo datos-entrenamiento-evaluacion sin coste prohibitivo.
-- Pruebas de sistemas de deteccion de texto generado o de marcas de agua: su salida claramente no factual y de baja coherencia lo convierte en un caso limite util para validar clasificadores.
-- Relleno de texto sintetico para pruebas de interfaz: puede usarse para poblar demos, maquetas o tests de UI donde el contenido solo debe parecer texto plausible, nunca ser veraz.
+- Docencia y divulgación sobre preentrenamiento: el modelo permite mostrar en clase, de principio a fin, cómo un transformer aprende desde pesos aleatorios hasta una perplejidad de 48,8 en menos de media hora de cómputo.
+- Reproducción de experimentos a pequeña escala: sirve como línea base para comparar cambios de arquitectura, tokenizador o schedule de learning rate sin incurrir en costes de GPU significativos.
+- Estudio de tokenizadores BPE: al incluir un vocabulario de 2.048 tokens entrenado sobre fineweb-edu, permite analizar el efecto del tamaño de vocabulario en la calidad de las continuaciones a baja escala.
+- Pruebas de infraestructura de entrenamiento: con 381 pasos y 29,3 minutos de tiempo de pared, es útil para validar pipelines de datos, checkpoints y logging antes de escalar a modelos mayores.
+- Análisis de curvas de pérdida y dinámicas de optimización: la pérdida final documentada (3,8884) y el schedule coseno permiten estudiar convergencia temprana y estabilidad con AdamW en modelos minúsculos.
+- Generación de texto controlada en entornos de prueba: útil para verificar integraciones con `transformers`, text-generation-inference o endpoints compatibles sin depender de modelos grandes ni de APIs externas.
+- Investigación sobre alucinación a baja escala: permite observar cómo un modelo con 8 millones de parámetros produce texto plausible en forma pero no factual, como caso extremo de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es la perdida final de entrenamiento (3,8884) y su perplejidad asociada (48,8). No hay datos de MMLU, HellaSwag, ARC, GSM8K, HumanEval ni de ninguna otra evaluacion estandar, ni comparaciones con modelos de tamano similar.
-
-| Metrica | Valor |
-|---|---|
-| Perdida final de entrenamiento | 3,8884 |
-| Perplejidad final | 48,8 |
-| Benchmarks estandar (MMLU, GSM8K, HumanEval, etc.) | No disponibles |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la pérdida final de entrenamiento (3,8884) y la perplejidad correspondiente (48,8) sobre el propio objetivo de modelado de lenguaje; no hay evaluaciones en MMLU, HumanEval, GSM8K ni conjuntos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cualquier precision. En fp32 los pesos ocupan aproximadamente 32 MB; en fp16/bf16, unos 16 MB; en int8, unos 8 MB; en int4, unos 4 MB. Hay que sumar el coste del vocabulario (2.048 entradas) y de las activaciones con contexto de 512 tokens, que es despreciable.
-- GPU recomendadas: cualquier GPU sirve. El modelo cabe holgadamente en una RTX 3060, RTX 4090, A100 o H100, pero tambien se ejecuta en CPU, en una Raspberry Pi o en un entorno de Google Colab gratuito.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer de los ultimos diez anos, e incluso en aceleradores integrados.
-- Opciones de despliegue: transformers (ruta oficial documentada por el autor), text-generation-inference (el repositorio incluye el tag text-generation-inference y endpoints_compatible), y conversion a GGUF para llama.cpp u Ollama mediante herramientas externas. vLLM es tecnicamente viable pero sobredimensionado para este tamano.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de tokens por segundo ni de latencia de primera respuesta en ninguna plataforma.
+- VRAM estimada para inferencia: inferior a 100 MB en fp32 (8,06 millones de parámetros ocupan unos 32 MB en fp32, 16 MB en fp16 y 8 MB en int8), más el overhead del runtime y la caché KV para 512 tokens de contexto.
+- GPU recomendadas: cualquier GPU moderna, incluida una GTX 1050 o una iGPU con suficiente memoria compartida; también funciona en CPU sin problema.
+- Cabe holgadamente en cualquier GPU de consumo, incluso en teléfonos y dispositivos embebidos.
+- Opciones de despliegue: `transformers` (soporte nativo, indicado en la model card), text-generation-inference (etiqueta `text-generation-inference` presente), endpoints compatibles y, en general, cualquier runtime que cargue safetensors; no se documentan pesos GGUF para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño, la generación en GPU debería ser de milisegundos por token, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo que permitan una comparacion cuantitativa. La tabla siguiente compara unicamente caracteristicas estructurales y de licencia con alternativas de escala similar, tomando los datos de sus fichas publicas, que no han sido verificados en la informacion proporcionada en esta busqueda.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| LowOnMind-8M | 8,06 M | 512 | ODC-BY | Hugging Face, safetensors | Entrenado desde cero sobre fineweb-edu con NanoDex Trainer; pérdida final 3,8884 |
+| TinyLlama-1.1B | 1,1 B | 2.048 | Apache 2.0 | Hugging Face, múltiples formatos | Dos órdenes de magnitud mayor; orientado a uso práctico tras ajuste por instrucciones |
+| SmolLM-135M | 135 M | 2.048 | Apache 2.0 | Hugging Face, GGUF, ONNX | Modelo pequeño de referencia para despliegue en dispositivo; contexto cuatro veces mayor |
+| GPT-2 small | 124 M | 1.024 | MIT | Hugging Face, múltiples formatos | Referencia histórica de modelo pequeño preentrenado; contexto el doble |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LowOnMind-8M (DedeProGames) | 8,06 M | 512 | ODC-BY | Hugging Face, transformers |
-| Pythia-14M (EleutherAI) | ~14 M | 2.048 (segun ficha publica) | Apache-2.0 (segun ficha publica) | Hugging Face |
-| GPT-2 small (OpenAI) | 124 M | 1.024 (segun ficha publica) | MIT (segun ficha publica) | Hugging Face y multiples espejos |
-
-La diferencia principal frente a esas alternativas es que LowOnMind-8M es sustancialmente mas pequeno, tiene un vocabulario mucho mas reducido (2.048 frente a 50.257 en GPT-2) y una ventana de contexto mas corta. No hay datos que permitan afirmar cual rinde mejor en tareas de lenguaje.
+La comparación con estos modelos es asimétrica por diseño: LowOnMind-8M está uno o dos órdenes de magnitud por debajo en parámetros y no compite en calidad. Su interés es metodológico y reproducible, no de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que se trata de un artefacto de investigacion a escala nano: con este numero de parametros y este presupuesto de tokens el modelo solo aprende formas de palabras, colocaciones comunes y algo de sintaxis.
-- No es un asistente util y su salida no es factual. Cualquier afirmacion que genere debe considerarse inventada por defecto.
-- Riesgo de alucinacion: maximo, no solo por limitaciones de conocimiento sino porque el modelo no ha sido ajustado para responder preguntas ni para seguir instrucciones.
-- No dispone de ajuste por instrucciones ni de plantilla de chat, por lo que no mantiene conversaciones coherentes de forma nativa.
-- Limitacion de contexto: 512 tokens, insuficiente para documentos largos, historiales de conversacion extensos o generacion de codigo en ficheros completos.
-- Limitacion de idioma: solo ingles declarado. El comportamiento en castellano u otros idiomas no esta documentado ni es esperable que sea util.
-- Sesgos: no se documenta ninguna evaluacion de sesgos. Al entrenarse sobre fineweb-edu, hereda los sesgos y el sesgo de seleccion de ese corpus filtrado.
-- Licencia ODC-BY: permite uso comercial y derivados siempre que se atribuya la autoria de forma adecuada y se indique si se han introducido cambios. No incluye garantias.
-- Caveat para produccion: no debe desplegarse como componente orientado al usuario final ni como fuente de informacion. Su uso razonable es la investigacion, la docencia y las pruebas de infraestructura.
-- El repositorio registra 0 descargas y 1 like, por lo que no existe comunidad, soporte ni mantenimiento documentado.
+- El propio autor califica el modelo como artefacto de investigación a escala nano: no es un asistente útil y sus salidas no son factuales.
+- Riesgo de alucinación muy alto: con 8 millones de parámetros y 200 millones de tokens vistos, el modelo genera texto formalmente plausible pero sin garantía de veracidad.
+- Contexto limitado a 512 tokens, insuficiente para conversaciones multi-turno o documentos largos.
+- Solo inglés; el vocabulario BPE de 2.048 tokens no cubre otras lenguas.
+- Sin ajuste por instrucciones ni alineación: no sigue instrucciones ni respeta formatos de chat.
+- Sesgos heredados de fineweb-edu, un corpus filtrado por calidad educativa pero no exento de sesgos de representación.
+- La licencia ODC-BY permite uso comercial con atribución, pero su aplicación a un modelo de pesos (y no solo a datos) conviene verificarla con asesoramiento legal.
+- El repositorio ocupa 0,0 GB según la ficha, coherente con el tamaño mínimo de los pesos; no hay garantía de mantenimiento futuro ni de versiones adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DedeProGames/LowOnMind-8M
 - Perfil del autor: https://huggingface.co/DedeProGames
-- Dataset de entrenamiento fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- NanoDex Trainer Space: https://huggingface.co/spaces/hugging-science/nanodex-trainer
-
-Nota: la busqueda web realizada no devolvio ningun resultado relevante sobre este modelo; los enlaces recuperados corresponden a paginas de soporte de YouTube y no guardan relacion con el contenido de esta ficha. No se han encontrado papers, blogs tecnicos, repositorios ni demos adicionales asociados al modelo.
+- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- NanoDex Trainer (espacio de entrenamiento): https://huggingface.co/spaces/hugging-science/nanodex-trainer

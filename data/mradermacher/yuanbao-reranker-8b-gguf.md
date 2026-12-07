@@ -2,85 +2,92 @@
 
 ## Resumen
 
-Yuanbao-Reranker-8B-GGUF es la versión cuantizada en formato GGUF del modelo Yuanbao-Reranker-8B, publicado por el usuario mradermacher a partir de los pesos originales de Yuanbao-Search. Se trata de un modelo de reranking de 8.188.548.096 parámetros (aproximadamente 8.190 millones), diseñado para reordenar un conjunto de documentos candidatos según su relevancia respecto a una consulta, una etapa habitual en pipelines de recuperación aumentada por generación (RAG) y búsqueda semántica.
+Yuanbao-Reranker-8B-GGUF es la version cuantizada en formato GGUF del modelo Yuanbao-Reranker-8B, un reranker de 8.188.548.096 parametros desarrollado por Yuanbao-Search. Este repositorio, mantenido por mradermacher, ofrece los pesos originales convertidos a GGUF con el objetivo de facilitar la inferencia local y el despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta publicación reside en el formato: al estar disponible en GGUF con múltiples niveles de cuantización (desde Q2_K hasta x-f16), el modelo puede ejecutarse en entornos con llama.cpp y herramientas compatibles, lo que facilita su despliegue en infraestructura de consumo o en servidores sin GPU de gran capacidad. El autor indica que se trata de cuantizaciones estáticas generadas a partir del modelo original alojado en Yuanbao-Search.
+El modelo esta disenado para tareas de recuperacion de informacion (information retrieval), reordenacion de resultados en pipelines RAG (retrieval-augmented generation) y busqueda sobre texto y codigo. Su base arquitectonica se asocia a la familia Qwen3, segun las etiquetas del repositorio, lo que sugiere un transformer denso de aproximadamente 8.000 millones de parametros con capacidades multilingues declaradas para chino, ingles y otros idiomas.
 
-La información pública disponible es limitada: la model card del repositorio GGUF no incluye detalles sobre arquitectura, datos de entrenamiento, licencia ni idiomas soportados, más allá de los metadatos técnicos de cuantización. Esta ficha refleja únicamente los datos verificables y marca explícitamente como "no disponible" todo aquello que no aparece en la información proporcionada.
+La relevancia actual de esta ficha radica en que permite ejecutar un reranker de 8B en hardware de consumo mediante cuantizaciones que van desde 3,4 GB (Q2_K) hasta 16,5 GB (f16), manteniendo la licencia Apache 2.0 del modelo original, lo que facilita su uso comercial y su integracion en sistemas de recuperacion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Transformer denso (familia Qwen3, segun etiquetas del repo) |
 | Parametros totales | 8.188.548.096 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); pesos originales en safetensors según metadatos de parámetros |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | zh, en, multilingual (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (original en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo original Yuanbao-Reranker-8B en la documentación proporcionada. Por el nombre y la tarea (reranking), se trata presumiblemente de un modelo de tipo cross-encoder o de un transformer con cabeza de clasificación de relevancia, pero este extremo no está confirmado en la información disponible. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+El modelo base Yuanbao-Reranker-8B es un transformer denso de aproximadamente 8.180 millones de parametros, vinculado a la familia Qwen3 segun las etiquetas del repositorio. Esta especializado en tareas de reranking dentro de pipelines de recuperacion, es decir, recibe una consulta y un conjunto de documentos candidatos y produce una puntuacion de relevancia para reordenarlos. La model card del repositorio cuantizado no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF o DPO, por lo que estos datos deben considerarse no disponibles en la informacion proporcionada.
 
-Lo único documentado en el repositorio es el proceso de cuantización: se han generado cuantizaciones estáticas (quantize_version 2, output_tensor_quantised 1) a partir de los pesos convertidos con convert_type hf, es decir, partiendo de los pesos en formato Hugging Face del modelo original. No se mencionan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+La innovacion principal de este repositorio no reside en el modelo en si, sino en el proceso de cuantizacion estatica realizado por mradermacher, que genera versiones GGUF con distintos niveles de compresion. Segun la model card, no se han publicado (por parte del autor de la cuantizacion) variantes con imatrix o cuantizacion ponderada en el momento de la publicacion, lo que implica que las cuantizaciones disponibles son estaticas y pueden presentar una degradacion de calidad algo mayor en los niveles bajos que sus equivalentes con imatrix.
 
 ## Capacidades
 
-- Reranking de documentos: el uso previsto es reordenar un conjunto de pasajes o documentos candidatos según su relevancia respecto a una consulta dada.
-- Integración en pipelines de recuperación: pensado para la segunda etapa de sistemas de búsqueda y RAG, tras una recuperación inicial por similitud vectorial o BM25.
-- Ejecución en formato GGUF: compatible con llama.cpp y herramientas derivadas, lo que permite inferencia local.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse a través de infraestructura de endpoints compatibles.
-- Capacidades conversacionales: la etiqueta "conversational" aparece en los metadatos, aunque no se detalla su alcance.
-- Capacidades multilingües: no disponible.
-- Tool calling / function calling: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Reranking de documentos para pipelines RAG: puntua la relevancia de pasajes respecto a una consulta.
+- Recuperacion de informacion sobre texto (text-retrieval) y sobre codigo (code-retrieval), segun las etiquetas del repositorio.
+- Soporte multilingue declarado para chino, ingles y otros idiomas (etiqueta "multilingual").
+- Compatibilidad con vLLM y sentence-transformers segun las etiquetas del repositorio.
+- Endpoints compatibles (etiqueta "endpoints_compatible"), lo que facilita su integracion en servicios de inferencia.
+- Capacidad conversacional declarada en las etiquetas del repositorio.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras recuperar decenas de fragmentos con un modelo de embeddings, el reranker reordena los candidatos por relevancia real respecto a la pregunta del usuario antes de pasarlos al modelo generador, mejorando la precisión de las respuestas.
-- Búsqueda empresarial interna: reordenar resultados de un buscador sobre documentación corporativa, wikis o tickets de soporte para que los resultados más pertinentes aparezcan primero.
-- Atención al cliente con base de conocimiento: seleccionar los artículos de ayuda más relevantes para cada consulta entrante antes de que un modelo generativo redacte la respuesta.
-- Búsqueda académica o legal: priorizar pasajes de papers o documentos normativos según su relevancia para una consulta concreta, reduciendo el ruido de la recuperación inicial.
-- Filtrado de candidatos en sistemas de recomendación de contenido textual: reordenar noticias, artículos o publicaciones según su afinidad con el perfil o la consulta del usuario.
-- Evaluación de calidad de recuperación: usar el modelo como juez de relevancia para medir y comparar el rendimiento de distintos sistemas de recuperación en fase de desarrollo.
-- Despliegue en entornos con recursos limitados: gracias a las cuantizaciones Q4_K_M o Q5_K_M, puede ejecutarse en estaciones de trabajo sin GPU de datacenter para prototipado y pruebas.
+- Reranking en pipelines RAG: tras una primera fase de recuperacion por similitud vectorial, el modelo reordena los candidatos para mejorar la precision del contexto entregado al LLM generador. Su tamano de 8B permite captar senales semanticas mas finas que rerankers ligeros.
+- Busqueda en bases de codigo: la etiqueta code-retrieval sugiere su uso para localizar fragmentos de codigo relevantes en repositorios grandes, reordenando resultados de busquedas lexicas o vectoriales.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_S y Q4_K_M (4,9 y 5,1 GB) permiten ejecutar el reranker en GPUs de consumo con 8 GB de VRAM, integrandolo en herramientas de desarrollo locales.
+- Atencion al cliente con base de conocimiento: el modelo puede reordenar articulos de ayuda o FAQs antes de que un LLM componga la respuesta, reduciendo alucinaciones al priorizar documentos realmente relevantes.
+- Sistemas de busqueda empresarial multilingues: al soportar chino, ingles y otros idiomas, puede emplearse en buscadores internos de documentacion con contenido mixto.
+- Evaluacion de calidad en experimentos de recuperacion: su licencia Apache 2.0 permite usarlo como componente de referencia en benchmarks internos de IR sin restricciones comerciales.
+- Servicio de reranking via API: la compatibilidad con vLLM y endpoints permite exponerlo como microservicio dedicado dentro de una arquitectura de recuperacion escalable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantización Q4_K_M, un modelo de ~8.190 millones de parámetros ocupa aproximadamente 4,5-5 GB de pesos; con Q8_0, en torno a 8,5-9 GB; con x-f16, unos 16,4 GB. Estas cifras son estimaciones por tamaño de parámetros, no datos publicados por el autor.
-- GPU recomendadas: para x-f16 o Q8_0, GPU con 16-24 GB de VRAM (RTX 4090, A10G, L4 con holgura limitada); para Q4_K_M o Q5_K_M, GPU de 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4060 Ti 16 GB).
-- Cabe en GPU de consumo: sí, en la mayoría de cuantizaciones Q4 y Q5; las variantes Q2_K e IQ4_XS caben en GPU de 6-8 GB con contexto moderado.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con GGUF; también puede servirse mediante endpoints compatibles según la etiqueta del repositorio.
-- Latencia y throughput: no disponible. Al ser un reranker, el coste por consulta depende del número de documentos a reordenar, dato que no se especifica.
+- VRAM estimada para inferencia: aproximadamente 3,4 GB (Q2_K), 4,9-5,1 GB (Q4_K_S / Q4_K_M), 5,8-5,9 GB (Q5), 6,8 GB (Q6_K), 8,8 GB (Q8_0) y 16,5 GB (f16), segun los tamanos de fichero publicados.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A100 y H100 para las cuantizaciones mas altas o para mayor throughput.
+- Cabe en GPU de consumo: si, desde una GTX 1660 6 GB con Q4_K_S hasta una RTX 4090 con Q8_0 o f16.
+- Opciones de despliegue: llama.cpp, Ollama (a partir de GGUF), vLLM (segun etiquetas), sentence-transformers y servidores compatibles con endpoints.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Yuanbao-Reranker-8B-GGUF | 8.188.548.096 | no disponible | no disponible | GGUF | Hugging Face |
-| Alternativas de reranking de ~8B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Yuanbao-Reranker-8B-GGUF | 8.188.548.096 | no disponible | Apache 2.0 | GGUF | Hugging Face |
+| Yuanbao-Reranker-8B (original) | 8.188.548.096 | no disponible | Apache 2.0 | safetensors | Hugging Face |
+| BGE-Reranker-v2-m3 | no disponible en esta ficha | no disponible | no disponible | safetensors, GGUF (comunidad) | Hugging Face |
+| Jina Reranker v2 | no disponible en esta ficha | no disponible | no disponible | safetensors | Hugging Face |
 
-No se dispone de información suficiente sobre modelos comparables de la misma categoría y tamaño en la documentación proporcionada para establecer una comparativa rigurosa.
+La comparacion cuantitativa con alternativas no puede completarse porque la informacion proporcionada no incluye benchmarks ni especificaciones detalladas de los modelos competidores.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio GGUF no documenta la licencia del modelo original; antes de un uso comercial es imprescindible verificar la licencia en el repositorio Yuanbao-Search/Yuanbao-Reranker-8B.
-- No se especifican los idiomas soportados; el rendimiento en castellano o en idiomas distintos del inglés es desconocido.
-- No se documenta la longitud de contexto, lo que impide planificar el tamaño máximo de documento o consulta que puede procesar.
-- Al ser un modelo de reranking, no está pensado para generación de texto libre; su uso fuera de la tarea de ordenación de candidatos puede producir resultados sin sentido.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar la calidad del ranking; para producción se recomienda Q5_K_M o superior.
-- No hay datos publicados de benchmarks que permitan estimar la calidad del reranking frente a alternativas.
-- Riesgo de sesgos y alucinación: no evaluado en la información disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y sin validación comunitaria.
+- Las cuantizaciones estaticas de baja precision (Q2_K, Q3_K_S) pueden degradar la calidad del reranking; se recomienda Q4_K_M o superior para produccion.
+- No se han publicado cuantizaciones con imatrix o ponderadas por el autor, lo que limita las opciones de optimizacion fina de calidad.
+- La longitud de contexto no esta documentada, lo que impide garantizar el comportamiento con documentos muy largos.
+- El modelo esta especializado en reranking; no debe emplearse como LLM generativo general.
+- Riesgo de sesgos inheridos del corpus de entrenamiento del modelo base, no documentado en la informacion disponible.
+- La model card no detalla el dataset de entrenamiento ni los procesos de alineacion, lo que dificulta evaluar riesgos de alucinacion o sesgo.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base original antes de un despliegue comercial a gran escala.
+- El repositorio tiene 0 likes y fue creado recientemente (2026-12-03), por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Yuanbao-Reranker-8B-GGUF
-- Modelo original: https://huggingface.co/Yuanbao-Search/Yuanbao-Reranker-8B
+- Repositorio Hugging Face (cuantizado): https://huggingface.co/mradermacher/Yuanbao-Reranker-8B-GGUF
+- Modelo base original: https://huggingface.co/Yuanbao-Search/Yuanbao-Reranker-8B
+- Pagina de descargas del autor: https://hf.tst.eu/model#Yuanbao-Reranker-8B-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Empresa responsable de la cuantizacion: https://www.nethype.de/

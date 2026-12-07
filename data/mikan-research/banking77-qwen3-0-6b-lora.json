@@ -48,6 +48,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Intent classification",
+      "dataset": "Banking77",
+      "metric": "Accuracy",
+      "value": 85.6
+    }
+  ],
   "sources": []
 }

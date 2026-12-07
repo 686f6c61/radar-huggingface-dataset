@@ -2,103 +2,103 @@
 
 ## Resumen
 
-FoLA (Forethought with Latent Actions) es un modelo de generación de imágenes texto-a-imagen desarrollado por Fuxiang Zhai y colaboradores, construido sobre el modelo multimodal unificado BAGEL-7B-MoT de ByteDance-Seed. Su propuesta central es internalizar el efecto de las listas de verificación (checklists) derivadas del prompt en una guía latente, de modo que el modelo pueda generar imágenes en una sola pasada sin necesidad de decodificar texto intermedio explícito. Esto lo sitúa en la categoría de modelos de generación de imágenes con razonamiento mejorado, pero con una innovación clave: el razonamiento ocurre en el espacio latente en lugar de en el espacio textual.
+FoLA (Forethought with Latent Actions) es un modelo multimodal unificado orientado a la generacion de imagenes a partir de texto, desarrollado por Fuxiang Zhai y colaboradores (Sixiang Chen, Tengjun Huang, Yingjin Li y Lei Zhu). Se construye sobre el backbone BAGEL-7B-MoT de ByteDance-Seed y anade un LoRA de generacion de rango 32, una politica latente de 26,2 millones de parametros y un embedding de fin, lo que permite generar imagenes en una sola pasada sin necesidad de decodificar texto intermedio explicito.
 
-Técnicamente, FoLA añade sobre BAGEL-7B-MoT un LoRA de generación de rango 32, una política latente de 26,2 millones de parámetros y un embedding de fin (end embedding). El modelo completo contiene 14.267.045.952 parámetros y se distribuye en formato safetensors (FP32 para el backbone y la política latente, BF16 para el embedding de fin), con un tamaño de repositorio de 29,7 GB. La licencia es Apache 2.0, lo que facilita su uso comercial y su integración en productos derivados.
+La propuesta central es internalizar el efecto de checklists derivadas del prompt en una guia latente, en lugar de generar razonamiento textual visible antes de la imagen. Esto se traduce en mejoras medibles en fidelidad al prompt y composicion frente al BAGEL original, con un coste computacional menor que los enfoques de razonamiento explicito. El modelo se distribuye con licencia Apache 2.0 y pesos en safetensors, con un total de 14.267.045.952 parametros reportados en el repositorio.
 
-La relevancia de FoLA radica en que mejora de forma medible a BAGEL en benchmarks de fidelidad prompt-imagen (GenEval, DPG-Bench, GenEval 2 y T2I-CompBench++) manteniendo una arquitectura unificada y un coste de inferencia de una sola pasada. Frente a enfoques de razonamiento explícito como IRG o Uni-CoT, FoLA evita la decodificación de texto intermedio, lo que reduce latencia y complejidad de pipeline. El modelo se publica junto con el dataset FoLA-14K y código de inferencia, evaluación y entrenamiento.
+Es relevante ahora porque combina dos lineas activas de investigacion: los modelos multimodales unificados y el razonamiento latente aplicado a generacion visual. Al publicarse como adaptador sobre BAGEL-7B-MoT, permite reutilizar infraestructura existente y evaluar la mejora de forma aislada, lo que facilita su adopcion en pipelines de investigacion y prototipado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo multimodal unificado basado en BAGEL-7B-MoT (Mixture of Transformers, MoT) con LoRA de generación de rango 32, política latente de 26,2M de parámetros y end embedding |
-| Parámetros totales | 14.267.045.952 |
-| Parámetros activos | No disponible (el modelo base es MoE/MoT, pero no se especifica el número de parámetros activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos distribuidos en FP32 y BF16; no se documentan cuantizaciones GGUF, AWQ, GPTQ, etc.) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal unificado (Mixture-of-Transformers, BAGEL-7B-MoT) con LoRA de generacion y politica latente |
+| Parametros totales | 14.267.045.952 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP32 y BF16; sin GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors 28,7 GB; fola_adapter.safetensors 388 MB; fola_sft_adapter.safetensors 283 MB; ae.safetensors para el autoencoder de imagen) |
+| Formato de pesos | safetensors (model.safetensors, fola_adapter.safetensors, fola_sft_adapter.safetensors, ae.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-FoLA se construye sobre BAGEL-7B-MoT, un modelo multimodal unificado de ByteDance-Seed que combina un transformer multimodal con un mecanismo de Mezcla de Transformers (MoT) para procesar texto e imagen. Sobre esta base, FoLA incorpora tres componentes: un LoRA de generación de rango 32 (en FP32, sin fusionar), una política latente de 26,2 millones de parámetros que aprende a producir la guía latente a partir del prompt, y un embedding de fin en BF16 que marca la terminación del proceso de generación. El resultado es un modelo que genera imágenes en una sola pasada, sin decodificar una checklist textual explícita.
+FoLA parte de BAGEL-7B-MoT, un modelo multimodal unificado basado en Mixture-of-Transformers que comparte representaciones entre comprension de texto e imagen y generacion visual. Sobre ese backbone, FoLA incorpora tres componentes: un LoRA de generacion de rango 32 (en FP32 y sin fusionar en los pesos base), una politica latente de 26,2 millones de parametros que transforma la informacion derivada del prompt en guia latente, y un embedding de fin en BF16 que marca la transicion a la generacion. El resultado es un proceso de una sola pasada en el que la "reflexion" ocurre en el espacio latente en lugar de en texto decodificado.
 
-El entrenamiento se organiza en dos etapas. La primera, FoLA-SFT, aplica un ajuste supervisado con EMA sobre el LoRA de generación, produciendo el adaptador opcional `fola_sft_adapter.safetensors`. La segunda etapa introduce la política latente y el embedding de fin para internalizar el razonamiento en el espacio latente. El modelo se acompaña del dataset FoLA-14K, aunque la model card no detalla el número total de tokens de entrenamiento ni la composición exacta del corpus. La innovación técnica destacable es precisamente la sustitución del razonamiento textual explícito por una guía latente, lo que elimina la necesidad de decodificación especulativa de texto y reduce el coste computacional por imagen.
+El entrenamiento se articula en dos etapas segun los artefactos publicados: una etapa de ajuste supervisado (FoLA-SFT), cuyo LoRA EMA se distribuye como adaptador opcional, y una etapa posterior que produce el modelo FoLA final. El repositorio incluye el dataset FoLA-14K, lo que sugiere un corpus de aproximadamente 14.000 ejemplos para el ajuste. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica destacable es precisamente el razonamiento latente: evitar la decodificacion de cadenas de texto explicitas para reducir latencia y coste manteniendo la mejora en fidelidad al prompt.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen de alta fidelidad con resolución de 1024×1024 en la configuración de evaluación reportada.
-- Razonamiento latente previo a la generación: la política latente internaliza el efecto de checklists derivadas del prompt sin decodificar texto intermedio.
-- Generación en una sola pasada, sin pipeline multi-etapa de razonamiento explícito.
-- Modelo multimodal unificado heredado de BAGEL-7B-MoT, lo que en principio permite procesar entradas multimodales, aunque la model card se centra en la tarea texto-a-imagen.
-- Soporte de composición compleja de escenas, atributos y relaciones espaciales, evidenciado por los resultados en GenEval 2 y T2I-CompBench++.
-- No se documenta soporte de tool calling, function calling, agentes, audio ni modo thinking explícito en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de imagenes a partir de texto (text-to-image) en resolucion 1024x1024 segun el protocolo de evaluacion.
+- Razonamiento latente previo a la generacion: la guia derivada del prompt se internaliza sin emitir texto intermedio.
+- Modelo multimodal unificado heredado de BAGEL-7B-MoT, con capacidad de comprension de texto e imagen ademas de generacion.
+- Soporte de checklists implicitas derivadas del prompt para mejorar composicion y atributos.
+- Compatibilidad con el ecosistema BAGEL: puede cargarse como adaptador sobre el modelo base.
+- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes, audio ni modo thinking explicito con etiquetas think.
 
 ## Casos de uso
 
-- Generación de imágenes para marketing y publicidad: el modelo permite crear ilustraciones y creatividades a partir de descripciones textuales detalladas, con una fidelidad prompt-imagen alta (GenEval 86,36) adecuada para campañas que requieren coherencia entre el brief y el resultado visual.
-- Prototipado rápido de conceptos visuales en diseño de producto: la generación en una sola pasada reduce la latencia del pipeline, lo que facilita iterar sobre variaciones de un concepto sin esperar a la decodificación de razonamientos textuales intermedios.
-- Generación de ilustraciones para documentación técnica y educativa: la capacidad de composición compleja (T2I-CompBench++ 55,04) permite representar escenas con múltiples objetos, atributos y relaciones espaciales, útil para diagramas conceptuales y material didáctico.
-- Creación de assets para videojuegos y entornos interactivos: el modelo puede producir texturas, concept art y elementos de escena a partir de prompts descriptivos, integrándose en pipelines de producción de contenido.
-- Investigación en generación multimodal con razonamiento latente: FoLA sirve como base reproducible (código y dataset FoLA-14K publicados) para estudiar cómo internalizar el razonamiento en el espacio latente en lugar del textual.
-- Generación de imágenes condicionada por listas de verificación implícitas: en flujos donde el prompt contiene múltiples requisitos (por ejemplo, "un gato naranja sobre una mesa de madera con una taza azul al fondo"), la política latente ayuda a cubrir todos los elementos sin necesidad de un paso de planificación textual explícito.
-- Despliegue en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales sin las restricciones de licencias no comerciales habituales en modelos generativos.
+- Generacion de ilustraciones para publicaciones: el modelo produce imagenes 1024x1024 fieles a prompts detallados, adecuado para portadas y material editorial donde la composicion importa.
+- Prototipado de conceptos visuales en diseno: permite iterar rapidamente sobre descripciones complejas aprovechando la guia latente para respetar atributos multiples.
+- Investigacion en generacion visual condicionada: sirve como base reproducible (adaptador sobre BAGEL-7B-MoT) para estudiar razonamiento latente frente a razonamiento explicito.
+- Evaluacion comparativa de modelos unificados: su integracion con GenEval, DPG-Bench, GenEval 2 y T2I-CompBench++ facilita benchmarks estandarizados en laboratorio.
+- Generacion de imagenes en pipelines de investigacion con recursos limitados: al ser un adaptador de 388 MB sobre BAGEL, se reutiliza infraestructura ya desplegada sin reentrenar el backbone.
+- Creacion de datasets sinteticos de imagen: util para aumentar corpus de entrenamiento en tareas de vision con control fino sobre atributos del prompt.
+- Demostraciones y articulos tecnicos: la pagina de proyecto y el codigo publico permiten reproducir resultados y mostrar ejemplos en publicaciones.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor bajo un protocolo emparejado (49 pasos Euler, timestep shift 3.0, text guidance 4.0, 1024×1024). En negrita el mejor resultado; subrayado el segundo mejor.
+Resultados bajo protocolo comun (49 pasos Euler, timestep shift 3.0, text guidance 4.0, 1024x1024). En negrita el mejor; subrayado el segundo mejor.
 
 | Modelo | GenEval | DPG-Bench | GenEval 2 | T2I-CompBench++ |
 |---|---|---|---|---|
-| GPT Image 2 (cerrado) | 89,0 | 85,98 | — | — |
-| Nano Banana 2 (cerrado) | 83,0 | 86,90 | — | — |
-| Janus-Pro-7B (unificado) | 80,0 | 84,19 | — | — |
-| OmniGen2 (unificado) | 80,0 | 83,57 | — | — |
-| IRG (razonamiento) | 85,0 | — | — | — |
-| Uni-CoT (razonamiento) | 83,0 | — | — | — |
-| BAGEL (reproducido) | 77,40 | 85,54 | 22,07 | 51,02 |
-| FoLA-SFT | 79,79 | 86,87 | 25,25 | 52,99 |
-| FoLA | 86,36 | 88,05 | 31,21 | 55,04 |
+| GPT Image 2 (cerrado) | 89.0 | 85.98 | no disponible | no disponible |
+| Nano Banana 2 (cerrado) | 83.0 | 86.90 | no disponible | no disponible |
+| Janus-Pro-7B | 80.0 | 84.19 | no disponible | no disponible |
+| OmniGen2 | 80.0 | 83.57 | no disponible | no disponible |
+| IRG | 85.0 | no disponible | no disponible | no disponible |
+| Uni-CoT | 83.0 | no disponible | no disponible | no disponible |
+| BAGEL (reproducido) | 77.40 | 85.54 | 22.07 | 51.02 |
+| FoLA-SFT | 79.79 | 86.87 | 25.25 | 52.99 |
+| FoLA | 86.36 | 88.05 | 31.21 | 55.04 |
 
-FoLA supera a BAGEL en las cuatro métricas (GenEval +8,96 puntos, DPG-Bench +2,51, GenEval 2 +9,14, T2I-CompBench++ +4,02) y supera a IRG y Uni-CoT en GenEval. En DPG-Bench supera a todos los modelos abiertos comparados y se acerca a Nano Banana 2 (86,90) y GPT Image 2 (85,98), aunque queda por debajo de GPT Image 2 en GenEval (86,36 frente a 89,0).
+FoLA supera a BAGEL reproducido en las cuatro metricas y mejora a FoLA-SFT en todas ellas, con un salto especialmente marcado en GenEval 2 (31,21 frente a 22,07 del base) y en GenEval (86,36 frente a 77,40). En DPG-Bench queda por delante de Nano Banana 2 (88,05 frente a 86,90) y en GenEval se situa por debajo de GPT Image 2 (89,0) pero por encima del resto de modelos comparados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo completo en FP32/BF16 ocupa 28,7 GB en disco; en memoria requiere al menos ~30 GB para cargar el backbone y el LoRA sin fusionar. El adaptador FoLA-only (388 MB) sobre BAGEL-7B-MoT reduce el peso adicional, pero sigue requiriendo cargar el backbone de ~7B de parámetros.
-- GPU recomendadas: A100 40 GB, H100 80 GB o GPUs con al menos 32 GB de VRAM para el modelo completo. El adaptador sobre BAGEL puede ejecutarse en GPUs de 24 GB si se aplica cuantización del backbone, aunque no se documentan cuantizaciones oficiales.
-- ¿Cabe en GPU de consumo? El modelo completo no cabe en GPUs de consumo de 24 GB sin cuantización; el adaptador FoLA-only sobre BAGEL-7B-MoT podría intentarse en RTX 4090 (24 GB) con cuantización del backbone, pero no está documentado ni validado por el autor.
-- Opciones de despliegue: el autor publica código de inferencia, evaluación y entrenamiento en GitHub (https://github.com/fuxiangzhai/FoLA). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el modelo es de generación de imágenes y no de texto.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el repositorio completo ocupa 29,7 GB, con model.safetensors de 28,7 GB; se recomienda al menos 32 GB de VRAM para cargar el modelo completo en BF16/FP32, y en torno a 16-24 GB si se usa solo el adaptador sobre BAGEL-7B-MoT con precision reducida.
+- GPU recomendadas: A100 (40/80 GB), H100 (80 GB) y L40S para produccion; RTX 4090 (24 GB) puede ser suficiente con el adaptador y precision BF16, aunque el modelo completo requerira offload.
+- Cabe en GPU de consumo: si, en RTX 4090 o RTX 3090 (24 GB) usando el adaptador fola_adapter.safetensors sobre BAGEL-7B-MoT y tecnicas de offload; el modelo completo de 28,7 GB no cabe en una sola GPU de 24 GB sin cuantizacion u offload.
+- Opciones de despliegue: el repositorio solo documenta uso via PyTorch y huggingface_hub; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI. El codigo de inferencia, evaluacion y entrenamiento esta en el repositorio de GitHub del proyecto.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La generacion se realiza en una sola pasada con 49 pasos Euler, lo que reduce el coste frente a enfoques de razonamiento explicito, pero no se publican cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GenEval | DPG-Bench | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GenEval | DPG-Bench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| FoLA | 14,27B (total) | No disponible | 86,36 | 88,05 | Apache 2.0 | Hugging Face + GitHub |
-| BAGEL-7B-MoT | ~7B (MoT) | No disponible | 77,40 (reproducido) | 85,54 | Apache 2.0 | Hugging Face (ByteDance-Seed) |
-| Janus-Pro-7B | ~7B | No disponible | 80,0 | 84,19 | No disponible | Hugging Face |
-| OmniGen2 | No disponible | No disponible | 80,0 | 83,57 | No disponible | Hugging Face |
-| Uni-CoT | No disponible | No disponible | 83,0 | — | No disponible | No disponible |
+| FoLA | 14.267 M (total) | no disponible | 86.36 | 88.05 | Apache 2.0 | Hugging Face (pesos abiertos) |
+| BAGEL-7B-MoT | ~7B (MoE) | no disponible | 77.40 | 85.54 | Apache 2.0 | Hugging Face |
+| Janus-Pro-7B | 7B | no disponible | 80.0 | 84.19 | no disponible | Hugging Face |
+| OmniGen2 | no disponible | no disponible | 80.0 | 83.57 | no disponible | Hugging Face |
+| Uni-CoT | no disponible | no disponible | 83.0 | no disponible | no disponible | no disponible |
 
-FoLA ofrece el mejor equilibrio entre fidelidad prompt-imagen y licencia permisiva entre los modelos abiertos comparados, superando a BAGEL, Janus-Pro-7B y OmniGen2 en GenEval y DPG-Bench. Frente a modelos cerrados como GPT Image 2 y Nano Banana 2, FoLA queda por debajo en GenEval pero se acerca en DPG-Bench, con la ventaja de ser reproducible y de licencia Apache 2.0.
+FoLA ofrece la mejor puntuacion en GenEval y DPG-Bench entre los modelos abiertos comparados, con licencia Apache 2.0 y pesos publicos. Frente a BAGEL-7B-MoT, la mejora es sustancial en GenEval (+8,96 puntos) y GenEval 2 (+9,14 puntos). Los modelos cerrados GPT Image 2 y Nano Banana 2 mantienen ventaja en GenEval (89,0) o en DPG-Bench (86,90), pero no son reproducibles ni desplegables localmente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan análisis de sesgos en la model card; al heredar el backbone de BAGEL-7B-MoT, es probable que arrastre sesgos de los datos de entrenamiento de este, pero no hay evidencia publicada en la información disponible.
-- Riesgo de alucinación visual: como todo modelo generativo texto-a-imagen, puede producir elementos no solicitados o interpretar erróneamente relaciones espaciales complejas; los benchmarks muestran margen de mejora frente a GPT Image 2 en GenEval.
-- Limitaciones de contexto e idioma: no se especifica la longitud de contexto ni los idiomas soportados; la model card está en inglés y no documenta comportamiento multilingüe.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de BAGEL-7B-MoT (Copyright 2025 ByteDance Ltd., Apache 2.0), por lo que deben conservarse los avisos de atribución correspondientes.
-- Caveat para producción: el LoRA de generación se distribuye sin fusionar en FP32, lo que incrementa el uso de memoria; el adaptador FoLA-only requiere cargar el backbone BAGEL-7B-MoT por separado. No hay cuantizaciones oficiales ni soporte documentado para servidores de inferencia estándar (vLLM, TGI, etc.).
-- El modelo está orientado a generación de imágenes; no se documentan capacidades de texto, código, matemáticas ni tool calling, por lo que no debe evaluarse como un LLM de propósito general.
+- Sesgos conocidos: no documentados en la informacion disponible; al heredar el backbone BAGEL-7B-MoT, puede arrastrar sesgos del dataset original de ByteDance.
+- Riesgo de alucinacion visual: como todo modelo generativo, puede producir imagenes que no correspondan fielmente al prompt en escenarios complejos o con atributos contradictorios, aunque los benchmarks muestran mejora frente al base.
+- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados; la evaluacion se centra en prompts en ingles segun los benchmarks estandar.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe mantener el aviso de copyright de ByteDance Ltd. y del autor original, y cumplir las condiciones del modelo base BAGEL-7B-MoT.
+- Caveat de produccion: el LoRA se distribuye sin fusionar en FP32, lo que incrementa el uso de memoria; para despliegue conviene fusionar o usar el adaptador sobre BAGEL con precision reducida.
+- Dependencia del codigo externo: la inferencia requiere el repositorio de GitHub del proyecto, ya que no hay integracion documentada con frameworks de serving estandar.
+- Madurez: el modelo es reciente (creado en noviembre de 2026) y cuenta con pocas descargas (70) y un like, por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FuxiangZhai/FoLA
-- Página del proyecto: https://fuxiangzhai.github.io/FoLA/
-- Código: https://github.com/fuxiangzhai/FoLA
+- Hugging Face del modelo: https://huggingface.co/FuxiangZhai/FoLA
+- Modelo base: https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
+- Pagina del proyecto: https://fuxiangzhai.github.io/FoLA/
+- Codigo en GitHub: https://github.com/fuxiangzhai/FoLA
 - Dataset FoLA-14K: https://huggingface.co/datasets/FuxiangZhai/FoLA-14K
-- Paper (arXiv): https://arxiv.org/abs/2611.36426
-- Modelo base BAGEL-7B-MoT: https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
+- Paper en arXiv: https://arxiv.org/abs/2611.36426

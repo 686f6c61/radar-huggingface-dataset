@@ -2,85 +2,85 @@
 
 ## Resumen
 
-Roboturn PEAR-RL lr1e6-b32 es un checkpoint intermedio de un experimento de aprendizaje por refuerzo (PEAR-RL) llevado a cabo por el usuario zimplex sobre el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo final ni de un lanzamiento estable: es el estado del optimizador en el paso 50 de un plan de 100 pasos, con el entrenamiento aún en curso. El pipeline declarado es image-text-to-text, lo que sitúa al modelo en la categoría de modelos multimodales de entrada imagen y texto, heredada del Qwen3.8-27B subyacente.
+Roboturn PEAR-RL (lr1e6-b32, checkpoint 100) es un export completo de pesos de un modelo multimodal image-text-to-text derivado de Qwen3.8-27B, publicado por el usuario zimplex en Hugging Face. Se trata del resultado de un proceso de ajuste fino mediante el receta "Roboturn" con PEAR-RL (un esquema de aprendizaje por refuerzo), ejecutado durante 100 pasos de optimizador con learning rate 1e-06, batch 32, N=8, 124 tareas de entrenamiento y 30 turnos por episodio. El checkpoint corresponde al paso final de la ejecucion, con entrenamiento y validacion final completados.
 
-El interés técnico del checkpoint reside en su receta de entrenamiento: PEAR-RL con un ritmo de aprendizaje de 1e-6, 32 grupos de prompts por lote, ocho trayectorias por grupo y 30 turnos por trayectoria, sobre 124 tareas de Roboturn con semillas 1000–1999. Esta configuración apunta a un entrenamiento orientado a razonamiento multi-turno y agentes, más que a un ajuste supervisado clásico.
+El modelo conserva la arquitectura declarada del checkpoint base: Qwen3_5ForConditionalGeneration, con pesos en bfloat16 y soporte de entradas de vision. Cuenta con 27.356.728.560 parametros totales (unos 27,36 mil millones) y un repositorio de 111,3 GB en dos ficheros safetensors. La relevancia de esta publicacion es fundamentalmente metodologica: documenta de forma exhaustiva checksums, revision de codigo fuente y artefactos de entrenamiento, lo que permite reproducibilidad y auditoria del proceso de RL aplicado sobre un modelo multimodal de ~27B.
 
-Es importante subrayar que, según la propia model card, la subida de los pesos está pendiente de verificación SHA256 de todos los ficheros fijados por generación, y que la tarjeta por sí sola no indica que el checkpoint esté listo para inferencia. Por tanto, debe tratarse como material experimental de investigación, no como un modelo para producción.
+No obstante, se trata de un checkpoint intermedio de una receta de investigacion, con muy poca traccion en la comunidad (66 descargas, 0 likes en el momento de la consulta) y sin model card que detalle capacidades, idiomas o resultados de benchmarks mas alla de la validacion interna de 223 casos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del modelo base Qwen/Qwen3.8-27B; no se detalla en la informacion proporcionada) |
-| Parametros totales | no disponible (el nombre del modelo base sugiere 27B, pero no se confirma en la informacion) |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal image-text-to-text) |
+| Parametros totales | 27.356.728.560 (~27,36B) |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que se preserva la licencia del modelo base en el fichero LICENSE, sin especificarla) |
-| Formato de pesos | no disponible (se mencionan ficheros de modelo y processor exportados desde el checkpoint sellado; no se detalla el formato) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (2 shards, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura concreta no se describe en la informacion proporcionada; el checkpoint se inicializa a partir de la revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0` de Qwen/Qwen3.8-27B y se exporta con la librería transformers. El pipeline declarado es image-text-to-text, por lo que hereda las capacidades multimodales del modelo base.
+El modelo parte del checkpoint Qwen3.8-27B y se exporta con la configuracion Qwen3_5ForConditionalGeneration, una arquitectura transformer multimodal que acepta entradas de imagen y texto (pipeline image-text-to-text) y produce texto. Los pesos se publican en bfloat16 en dos ficheros safetensors (49.993.926.496 bytes y 5.641.144.848 bytes respectivamente), acompanados de tokenizer, chat template, preprocessor de imagen y video, y configuracion de generacion. El repositorio incluye verificacion SHA256 de todos los ficheros y comprobacion anonima de tamanos y checksums contra la revision publica.
 
-El entrenamiento es un experimento de aprendizaje por refuerzo denominado PEAR-RL, con receta `hongxin/pear-rl-20261119` y fuente cualificada `fc99556dc1fa62ac7fa27871b08954703ad8df85`. Los hiperparámetros documentados son: ritmo de aprendizaje 1e-6, 32 grupos de prompts por lote, ocho trayectorias por grupo y 30 turnos por trayectoria, sobre 124 tareas de Roboturn con semillas 1000–1999. El checkpoint corresponde al paso 50 de un plan de 100 pasos. Los ficheros de modelo y processor se exportan desde el checkpoint de entrenamiento completo y sellado, mientras que el estado del optimizador, el scheduler, el RNG y la TransferQueue se conservan por separado para reanudar el entrenamiento con estado completo. No se especifican en la informacion disponible detalles sobre volumen de tokens, composición del dataset ni uso de RLHF o DPO más allá del propio esquema de RL.
+El entrenamiento consiste en un ajuste con PEAR-RL sobre 124 tareas, batch 32, N=8 y 30 turnos, con learning rate 1e-06 durante 100 pasos de optimizador. La validacion se realizo sobre un conjunto comun de 223 casos con temperatura 0,2 y N=1. El autor conserva los logs numericos y curvas de entrenamiento en GitHub, pero no se detalla en la model card la composicion del dataset, el numero de tokens de entrenamiento ni si se aplicaron etapas de RLHF/DPO adicionales mas alla del propio PEAR-RL. Los ficheros publicados contienen unicamente pesos e inferencia; el estado del optimizador, RNG y loader permanece en el checkpoint nativo privado.
 
 ## Capacidades
 
-- Generación multimodal image-text-to-text, heredada del pipeline declarado y del modelo base Qwen/Qwen3.8-27B.
-- Entrenamiento orientado a razonamiento multi-turno: la receta usa 30 turnos por trayectoria, lo que sugiere especialización en interacciones prolongadas.
-- Aprendizaje por refuerzo con grupos de prompts y múltiples trayectorias por grupo, esquema típico de optimización de políticas para tareas de razonamiento y agentes.
-- Capacidades específicas de tool calling, function calling, agentes o thinking mode: no disponibles en la informacion proporcionada.
-- Capacidades multilingües: no disponibles en la informacion proporcionada.
-- Capacidades de audio o visión más allá del pipeline declarado: no disponibles en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno (tag "conversational").
+- Procesamiento conjunto de imagen y texto (image-text-to-text), incluyendo preprocessor de video declarado en el repositorio.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen3.8-27B (no verificado de forma independiente en esta publicacion).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el esquema de entrenamiento con 30 turnos sugiere interaccion multi-turno, pero no se documenta.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo: el checkpoint permite reproducir y analizar la dinámica de entrenamiento PEAR-RL en el paso 50, comparando la evolución de la política frente a pasos posteriores del mismo experimento.
-- Reanudación de entrenamiento con estado completo: al conservarse por separado el estado del optimizador, scheduler, RNG y TransferQueue, es adecuado para continuar el experimento desde el paso 50 hasta el 100 en infraestructura de entrenamiento.
-- Evaluación de recetas de RL multi-turno: los 30 turnos por trayectoria y los 32 grupos por lote permiten estudiar cómo afecta la profundidad de interacción a la calidad de las respuestas en tareas de Roboturn.
-- Estudio de dinámica de políticas con múltiples trayectorias: las ocho trayectorias por grupo facilitan análisis de varianza y de señal de recompensa dentro de cada grupo de prompts.
-- Validación de pipelines de exportación y verificación de integridad: el requisito de SHA256 sobre los ficheros fijados por generación convierte este checkpoint en un caso práctico para probar flujos de sellado y verificación de artefactos.
-- Experimentación académica con modelos multimodales de gran tamaño: sirve como base para comparar el efecto del RL sobre las capacidades image-text-to-text del modelo original en entornos controlados de laboratorio.
+- Investigacion en aprendizaje por refuerzo: el modelo sirve como referencia reproducible de una receta PEAR-RL sobre un modelo multimodal de ~27B, con checksums y logs publicos para replicar o auditar el experimento.
+- Evaluacion comparativa de checkpoints: al ser un checkpoint final de 100 pasos, permite comparar el efecto del ajuste RL frente al modelo base Qwen3.8-27B en tareas de validacion controladas.
+- Prototipado de asistentes multimodales: el pipeline image-text-to-text permite construir demos de descripcion de imagenes y dialogo sobre contenido visual, aunque sin garantias de calidad documentadas.
+- Experimentos de vision-lenguaje en laboratorio: util para estudiar como el ajuste RL afecta a tareas que combinan imagen y texto en entornos de investigacion con conjuntos de validacion propios.
+- Base para ajuste fino posterior: al publicarse en safetensors y bfloat16 con licencia Apache 2.0, puede reutilizarse como punto de partida para otros experimentos de RL o SFT.
+- Auditoria de artefactos de entrenamiento: el repositorio documenta checksums, revision de codigo fuente y verificacion de integridad, lo que lo hace util como caso de estudio de buenas practicas de publicacion de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona una validacion interna sobre 223 casos a temperatura 0,2 y N=1, sin detallar metricas ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño efectivo depende de los parámetros reales del modelo base, que no se confirman en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es transformers; no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
-- Advertencia de despliegue: la model card indica que la subida de pesos está pendiente de verificación SHA256 y que la tarjeta no garantiza que el checkpoint esté listo para inferencia.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 55 GB solo para pesos (27,36B parametros x 2 bytes), mas overhead de activaciones y KV cache; en la practica se recomienda un entorno con 80 GB o mas.
+- Cuantizacion: no se publican versiones GGUF ni cuantizadas; habria que generarlas a partir de los safetensors. En 8 bits se estimarian ~28 GB y en 4 bits ~14 GB, pero son estimaciones no verificadas.
+- GPU recomendadas: A100 80 GB, H100 80 GB o multiples GPU con tensor parallelism. En consumer GPU no cabe en bfloat16 en una sola tarjeta de 24 GB (RTX 4090); requeriria cuantizacion agresiva o offloading.
+- Opciones de despliegue: transformers (declarado), y potencialmente vLLM o TGI si la arquitectura Qwen3_5 esta soportada por dichos frameworks (no confirmado en la informacion). llama.cpp/Ollama requeririan conversion a GGUF no disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Roboturn PEAR-RL lr1e6-b32 | no disponible | no disponible | sin benchmarks publicados | no disponible | checkpoint intermedio, pesos pendientes de verificación |
-| Qwen/Qwen3.8-27B (modelo base) | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | publicado en Hugging Face |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Roboturn PEAR-RL (este) | ~27,36B | no disponible | Apache 2.0 | Hugging Face, 66 descargas | Checkpoint de investigacion, multimodal |
+| Qwen3.8-27B (base) | ~27B | no disponible | segun modelo base | Hugging Face | Modelo original del que deriva |
+| Alternativas multimodales ~27B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados para comparar |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoria. El unico punto de referencia claro es el modelo base Qwen3.8-27B.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: corresponde al paso 50 de 100, con entrenamiento en curso; su calidad no representa la del experimento completado.
-- Pesos pendientes de verificación: la subida de los ficheros de modelo está pendiente de la verificación SHA256 de todos los artefactos fijados por generación, por lo que la inferencia no está garantizada.
-- Licencia no especificada: la model card remite a la licencia del modelo base sin detallarla; debe consultarse el fichero LICENSE antes de cualquier uso comercial.
-- Idiomas no declarados: no se documentan los idiomas soportados, lo que impide garantizar cobertura multilingüe.
-- Sesgos y alucinaciones: no se documentan en la informacion proporcionada; al tratarse de un modelo de gran tamaño entrenado con RL, persisten los riesgos habituales de sesgo y fabricación de contenido.
-- Contexto y cuantizaciones no documentados: no hay datos sobre longitud de contexto ni formatos de cuantización, lo que dificulta planificar el despliegue.
-- Uso previsto experimental: la ausencia de benchmarks y de evaluación publicada desaconseja su uso en producción.
+- Es un checkpoint intermedio de una receta de investigacion; el autor indica que es intermedio salvo que su paso sea 100, y en este caso lo es, pero no hay evaluacion publica de calidad.
+- Ausencia de benchmarks publicos: no se puede afirmar su rendimiento en MMLU, HumanEval, GSM8K ni tareas multimodales.
+- No se declaran idiomas soportados, por lo que el comportamiento multilingue es incierto.
+- Riesgo de alucinacion y sesgos heredados del modelo base Qwen3.8-27B, no evaluados en esta publicacion.
+- Longitud de contexto no documentada; no apto para planificacion de produccion sin verificacion previa.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado de Qwen3.8-27B conviene revisar las condiciones del modelo base.
+- El repositorio no incluye estado de optimizador ni datos de entrenamiento completos, lo que limita la reproducibilidad total del proceso.
+- Traccion muy baja (66 descargas, 0 likes): no hay validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zimplex/roboturn-pear-rl-lr1e6-b32-20261119
+- Hugging Face: https://huggingface.co/zimplex/roboturn-pear-rl-lr1e6-b32-20261119
+- Repositorio GitHub con logs y curvas de entrenamiento: https://github.com/zhouqqhh/roboturn/tree/codex/pear-rl-training-artifacts-20261126
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Receta de entrenamiento referenciada: `hongxin/pear-rl-20261119` (no se proporciona URL en la informacion disponible)
-- Fuente cualificada referenciada: `fc99556dc1fa62ac7fa27871b08954703ad8df85` (no se proporciona URL en la informacion disponible)

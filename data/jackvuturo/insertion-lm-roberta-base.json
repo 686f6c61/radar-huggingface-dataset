@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "jackvuturo/insertion-lm-roberta-base",
+  "slug": "jackvuturo-insertion-lm-roberta-base",
+  "author": "jackvuturo",
+  "url": "https://huggingface.co/jackvuturo/insertion-lm-roberta-base",
+  "created_at": "2026-12-06T22:44:41.000Z",
+  "updated_at": "2026-12-06T22:44:51.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "insertion-transformer",
+    "non-autoregressive",
+    "text-generation",
+    "slogan-generation",
+    "en",
+    "dataset:HuggingFaceFW/fineweb",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "base_model:FacebookAI/roberta-base",
+    "base_model:finetune:FacebookAI/roberta-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 183971421,
+  "parameters_human": "184.0M",
+  "storage_bytes": 1471914452,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "FacebookAI/roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

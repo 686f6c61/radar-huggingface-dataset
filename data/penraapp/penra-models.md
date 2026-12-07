@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Penra offline models es un paquete de artefactos de inferencia on-device publicados por PenraApp para su aplicación de notas Penra (Android). No se trata de un modelo único, sino de una colección de pesos convertidos y cuantizados a formatos ligeros (LiteRT/TFLite, ONNX y GGUF) que la aplicación descarga y ejecuta localmente, sin servidor. El repositorio agrupa componentes heterogéneos para tres tareas: reconocimiento de escritura manuscrita y OCR, reconocimiento de voz (ASR) y búsqueda semántica de notas.
+Penra offline models es un repositorio de artefactos de inferencia empaquetados y convertidos por PenraApp para su aplicación de notas Penra en Android. No se trata de un modelo único entrenado desde cero, sino de una colección de ficheros en formatos LiteRT (`.litertlm`), TFLite, ONNX y GGUF que la aplicación descarga para ejecutar reconocimiento de escritura manual, conversión de voz a texto y búsqueda semántica de notas completamente en el dispositivo, sin servidor. El repositorio agrupa conversiones de modelos abiertos de terceros (Gemma 4 E4B y E2B, EmbeddingGemma 2, Whisper large-v3-turbo, NVIDIA Nemotron 3.5 ASR Streaming 0.6B, UVDoc de PaddlePaddle, PP-OCRv6) junto con componentes propios de Penra (lector de líneas con LoRA y cabeza CTC, modelos de carácter por idioma y un modelo de ordenación de líneas).
 
-La mayoría de los artefactos derivan de modelos abiertos de terceros: Gemma 4 E4B y Gemma 4 E2B para lectura de escritura y voz, EmbeddingGemma 2 para embeddings de búsqueda y para un modelo turco de voz, UVDoc para rectificación de páginas fotografiadas, OpenAI Whisper large-v3-turbo (con un LoRA turco de Penra fusionado) y NVIDIA Nemotron 3.5 ASR Streaming 0.6B para transcripción en vivo. El número de parámetros reportado en safetensors (99.260.363) corresponde a uno de los componentes, no al conjunto completo.
+El dato de parámetros totales reportado en safetensors es de 99.260.363, aunque esta cifra no describe un modelo monolítico: corresponde a la suma de los pesos en formato safetensors presentes en el repositorio, que mezcla componentes de distinto tamaño y función. El repositorio ocupa 10,8 GB e incluye 506 descargas y ningún "like" en el momento de la consulta. La licencia es mixta y depende del fichero: Apache 2.0 para los derivados de Gemma 4, EmbeddingGemma 2 y PaddleOCR, MIT para Whisper, OpenMDW 1.1 para Nemotron y CC BY-SA 4.0 para el modelo turco de mstkyvz y las listas de palabras.
 
-El interés del paquete es práctico: demuestra un pipeline de despliegue móvil completo con conversión de formato, cuantización int4/int8, decodificación especulativa con un drafter MTP y verificación de integridad mediante `manifest.json` con SHA-256. Es relevante para desarrolladores que quieran replicar inferencia offline multimodal en Android con presupuestos de memoria ajustados (8 GB y menos).
+La relevancia actual del repositorio reside en su enfoque de despliegue: ofrece variantes seleccionables según la memoria del teléfono (8 GB frente a menos), firmas de visión de 1120 y 560 tokens, decodificación especulativa con un drafter MTP, cuantización int4 e int8 y particionado para GPU con una variante segura en fp16. Es un caso práctico de empaquetado on-device multi-modelo más que un modelo de propósito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible de forma unificada; el paquete incluye un LLM multimodal basado en Gemma 4 (E4B/E2B), un modelo de embeddings (EmbeddingGemma 2), un modelo de rectificación de documentos (UVDoc, PaddlePaddle), un encoder-decoder Transformer de ASR (Whisper large-v3-turbo) y un modelo streaming RNN-T (Nemotron 3.5 ASR Streaming 0.6B) |
-| Parámetros totales | 99.260.363 (dato de safetensors, corresponde a un componente del paquete, no al conjunto) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (la firma de visión es de 1120 o 560 tokens según bundle; la ventana de audio de Whisper es de 30 s) |
-| Tipos de cuantización | Int4 (encoder Whisper), int8 (EG2 turco, Nemotron streaming), mixta (decoder Whisper), q8_0 (GGUF de diarización) |
-| Idiomas soportados | No disponibles de forma agregada; Whisper cubre 15 idiomas; hay componentes específicos para turco |
-| Licencia | Mixta: Apache 2.0 (Gemma 4, EmbeddingGemma 2, UVDoc), MIT (Whisper), OpenMDW 1.1 (Nemotron), CC BY-SA 4.0 (EG2 turco y listas de palabras) |
-| Formato de pesos | LiteRT (`.litertlm`, `.tflite`), ONNX (`.onnx`), GGUF (`.gguf`), JSON (tokenizer) y binarios propios (`.bin`, `.txt`) |
+| Arquitectura | Colección heterogénea: bundles LiteRT-LM basados en Gemma 4 (E4B y E2B), encoder de visión EmbeddingGemma 2 con LoRA y cabeza CTC, encoder-decoder Whisper large-v3-turbo, RNN-T de Nemotron 3.5 ASR Streaming 0.6B, UVDoc (PaddlePaddle), detector PP-OCRv6 medium y modelos de carácter y ordenación propios |
+| Parametros totales | 99.260.363 (suma de pesos safetensors del repositorio; no corresponde a un modelo único) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de audio de 30 s en Whisper; firma de visión de 1120 o 560 tokens en los bundles OCR) |
+| Tipos de cuantizacion | int4 (encoder Whisper), int8 (lector de líneas, encoder de streaming Nemotron, modelo turco CTC), precisión mixta (decoder Whisper), q8_0 (GGUF de diarización), fp16 (variante GPU segura) |
+| Idiomas soportados | 15 idiomas en Whisper; modelos de carácter para turco, checo, danés, alemán, inglés, español, finés, francés, italiano, neerlandés, noruego, polaco, portugués, rumano y sueco; turco específico en el modelo CTC |
+| Licencia | Mixta: Apache 2.0, MIT, OpenMDW 1.1 y CC BY-SA 4.0 según el fichero |
+| Formato de pesos | LiteRT-LM (`.litertlm`), TFLite, ONNX, GGUF, safetensors, binarios propios (`.bin`) y JSON de tokenizer |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena modelos desde cero: es un conjunto de conversiones, cuantizaciones y repaquetados de modelos abiertos. Los bundles `penra-ocr-1120.litertlm` y `penra-ocr-560.litertlm` derivan de Gemma 4 E4B y el `penra-e2b-1120.litertlm` de Gemma 4 E2B; el sufijo numérico indica el tamaño de la firma de visión en tokens (1120 o 560), y el bundle de 560 incluye además un drafter MTP para decodificación especulativa, pensado para GPUs móviles lentas. La aplicación selecciona un bundle u otro según la memoria del teléfono.
+El repositorio no documenta un entrenamiento unificado. Los bundles `penra-ocr-1120.litertlm`, `penra-ocr-560.litertlm` y `penra-e2b-1120.litertlm` son conversiones de Gemma 4 E4B y E2B a LiteRT-LM, con vocabulario recortado y una firma de visión de 1120 o 560 tokens; la variante de 560 tokens incorpora además un drafter MTP para decodificación especulativa. El lector de líneas `penra-lines-reader-r5b` reutiliza el encoder de visión de EmbeddingGemma 2 sin modificar y añade LoRA y una cabeza CTC entrenadas por Penra; se distribuye en versión CPU int8 con una firma por anchura de línea y en dos partes para GPU, una de ellas reescrita para ser exacta bajo aritmética fp16 (las entradas de normalización se escalan antes de elevar al cuadrado, porque la variante `gpu-p1` original desborda en fp16).
 
-Para voz, se incluyen dos rutas. La primera es Whisper large-v3-turbo convertido a TFLite con un LoRA turco de Penra fusionado en los pesos, separado en encoder (ventana de 30 s, pesos int4) y decoder con caché KV en precisión mixta. La segunda es un modelo turco más rápido (`eg2_tr_fc8.tflite`) construido sobre embeddinggemma2-turkish-stt de mstkyvz, con cuantización int8 de las capas fully connected, embeddings de prompt horneados en el fichero y un modelo de lenguaje de 3-gramas de turco hablado convertido a binario compacto. La transcripción en vivo usa Nemotron 3.5 ASR Streaming 0.6B, dividido en un encoder streaming int8 y una red de predicción/joint RNN-T. UVDoc se usa para aplanar páginas fotografiadas antes del OCR.
+Los componentes de voz incluyen Whisper large-v3-turbo con un LoRA turco de Penra fusionado y separado en encoder (ventana de 30 s, pesos int4) y decoder con caché KV en precisión mixta; un modelo turco más rápido basado en `embeddinggemma2-turkish-stt` de mstkyvz con encoder EmbeddingGemma 2 y lector CTC int8, acompañado de un modelo de lenguaje de 3-gramas de turco hablado y una lista de palabras; y el encoder de streaming y el decoder RNN-T de NVIDIA Nemotron 3.5 ASR Streaming 0.6B en int8 para transcripción en vivo. Para el procesamiento de páginas se incluyen UVDoc para aplanar fotografías, el detector de líneas PP-OCRv6 medium en ONNX y un modelo propio de ordenación de líneas entrenado con páginas sintéticas. Los modelos de carácter por idioma y las listas de palabras de FrequencyWords completan la cadena de corrección. No se especifican volúmenes de tokens, composición del dataset ni si hubo RLHF o DPO en los componentes propios.
 
 ## Capacidades
 
-- Reconocimiento de escritura manuscrita y OCR sobre imágenes de notas, con rectificación previa de perspectiva mediante UVDoc.
-- Reconocimiento de voz offline en 15 idiomas mediante Whisper large-v3-turbo, con ventana de audio de 30 s.
-- Reconocimiento de voz específico para turco, con variante rápida basada en EmbeddingGemma 2 y 3-gramas.
-- Transcripción en vivo durante la grabación mediante el encoder streaming de Nemotron 3.5 ASR.
-- Búsqueda semántica de notas mediante embeddings de texto de EmbeddingGemma 2 (270M).
-- Diarización de hablantes (quién habló y cuándo), marcada como planificada en la model card.
-- Verificación de integridad de los artefactos mediante `manifest.json` con tamaños y SHA-256.
-- Ejecución completamente local, sin conexión a servidor.
+- Reconocimiento de escritura manual sobre páginas fotografiadas, con aplanamiento previo de la imagen, detección de líneas, lectura línea a línea y ordenación en secuencia de lectura.
+- Conversión de voz a texto con Whisper large-v3-turbo en 15 idiomas, con ventana de audio de 30 s y pesos int4 en el encoder.
+- Transcripción en vivo durante la grabación mediante el encoder de streaming y el decoder RNN-T de Nemotron 3.5 ASR Streaming 0.6B.
+- Reconocimiento de voz específico para turco con el modelo CTC basado en EmbeddingGemma 2, apoyado en un modelo de 3-gramas de turco hablado.
+- Búsqueda semántica de notas mediante `embeddinggemma-2-text-270m.litertlm`, que indexa y recupera notas por significado.
+- Corrección ortográfica y lingüística por idioma mediante modelos de carácter para 15 lenguas.
+- Diarización de hablantes (quién habló y cuándo) mediante `nemotron-3-diarization-q8_0.gguf`, marcada como planificada en la model card.
+- Selección adaptativa de bundle según la memoria del dispositivo y decodificación especulativa con drafter MTP en la variante de 560 tokens.
+- Verificación de integridad de cada fichero mediante tamaño y SHA-256 declarados en `manifest.json`.
 
 ## Casos de uso
 
-- Aplicación de notas con OCR offline: el bundle `penra-ocr-1120.litertlm` procesa páginas manuscritas en el propio dispositivo, sin enviar imágenes a la nube, lo que resulta adecuado para contenido sensible.
-- Digitalización de páginas fotografiadas: `uvdoc.onnx` corrige la deformación de la página antes de pasarla al lector, mejorando la tasa de acierto del OCR en capturas con perspectiva.
-- Dictado de notas por voz: Whisper large-v3-turbo en TFLite permite transcribir fragmentos de hasta 30 s en 15 idiomas sin conexión.
-- Dictado rápido en turco: `eg2_tr_fc8.tflite` con el 3-grama reduce la latencia en dispositivos modestos frente a la ruta Whisper completa.
-- Transcripción en vivo durante la grabación: el encoder streaming de Nemotron 3.5 ASR muestra texto mientras el usuario habla, útil para reuniones o apuntes rápidos.
-- Búsqueda de notas por significado: EmbeddingGemma 2 indexa y recupera notas por similitud semántica en lugar de coincidencia exacta de palabras.
-- Despliegue en dispositivos de gama media/baja: el bundle `penra-e2b-1120.litertlm` está pensado para teléfonos con menos memoria, permitiendo mantener la funcionalidad en hardware restrictivo.
+- Digitalización de cuadernos y apuntes manuscritos: la cadena UVDoc, detector PP-OCRv6 y lector de líneas convierte una fotografía de página en texto estructurado, con corrección por modelo de carácter del idioma correspondiente. Es adecuada porque todo el proceso ocurre en el dispositivo y no requiere subir imágenes a un servidor.
+- Notas de voz transcritas sin conexión: Whisper large-v3-turbo en int4 permite convertir grabaciones de hasta 30 s por ventana en texto en 15 idiomas, útil en entornos sin cobertura o con requisitos de privacidad.
+- Subtitulado o dictado en vivo: el encoder de streaming y el decoder RNN-T de Nemotron generan texto mientras se graba, con una latencia adecuada para dictado en movilidad.
+- Búsqueda semántica en un archivo personal de notas: el modelo de embeddings de 270M indexa las notas y recupera resultados por significado en lugar de por coincidencia literal, sin salir del teléfono.
+- Dictado específico en turco: el modelo CTC int8 con modelo de 3-gramas de turco hablado ofrece una alternativa más rápida que Whisper para usuarios turcos, a costa de cubrir un solo idioma.
+- Aplicaciones de accesibilidad: conversión de texto manuscrito y voz a texto en el propio dispositivo para usuarios con dificultades de lectura o escritura, sin depender de servicios en la nube.
+- Procesamiento de documentos con requisitos de privacidad: al no enviar datos a servidores, la cadena de OCR y ASR encaja en entornos donde el contenido no puede salir del dispositivo.
+- Investigación sobre despliegue on-device: el repositorio sirve como referencia de conversión a LiteRT, cuantización int4/int8, particionado GPU y decodificación especulativa en Android.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión (WER, CER, exactitud de OCR) ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no disponible de forma numérica. La model card indica que el bundle de 1120 tokens está pensado para teléfonos con 8 GB de memoria, y que existe un bundle E2B para dispositivos con menos memoria.
-- GPU recomendadas: no disponibles. El objetivo es hardware móvil con GPU; no se mencionan A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: no documentada; el formato LiteRT/TFLite apunta a aceleradores móviles (GPU/NPU del teléfono), no a GPUs de escritorio.
-- Opciones de despliegue: LiteRT (`.litertlm`, `.tflite`), ONNX Runtime (`.onnx`) y llama.cpp u otro runtime GGUF para el artefacto de diarización `nemotron-3-diarization-q8_0.gguf`. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. La única indicación cualitativa es que el bundle de 560 tokens con drafter MTP es "más rápido en teléfonos con GPU lenta".
+- VRAM estimada: no disponible de forma agregada; el repositorio se distribuye para ejecución en teléfonos Android, no para GPU de escritorio.
+- Los bundles OCR están pensados para telefonos con 8 GB de memoria (`penra-ocr-1120.litertlm`) o con menos memoria (`penra-e2b-1120.litertlm`); la variante de 560 tokens está pensada para telefonos con GPU lenta.
+- GPU de escritorio recomendadas: no disponible; el repositorio no documenta despliegue en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no disponible como dato documentado; los formatos LiteRT y TFLite están orientados a aceleradores móviles (GPU/NPU del teléfono).
+- Opciones de despliegue: LiteRT-LM para los bundles `.litertlm`, intérprete TFLite para los `.tflite`, ONNX Runtime para `uvdoc.onnx` y `penra-lines-det-v6m.onnx`, y un runtime GGUF para `nemotron-3-diarization-q8_0.gguf`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card solo indica que la variante de 560 tokens es más rápida en telefonos con GPU lenta.
+- Almacenamiento: el repositorio completo ocupa 10,8 GB, aunque la aplicación descarga un único bundle de lectura según la memoria del dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Penra offline models | 99,26 M (componente safetensors); conjunto no disponible | No disponible | LiteRT, ONNX, GGUF | Mixta (Apache 2.0, MIT, OpenMDW 1.1, CC BY-SA 4.0) | Paquete on-device para OCR, ASR y búsqueda |
-| Gemma 4 E4B / E2B (origen) | No disponible | No disponible | Safetensors originales | Apache 2.0 | LLM multimodal base |
-| OpenAI Whisper large-v3-turbo (origen) | No disponible | Ventana de audio de 30 s | Original | MIT | ASR |
-| NVIDIA Nemotron 3.5 ASR Streaming 0.6B (origen) | 0,6 B | Streaming | Original | OpenMDW 1.1 | ASR en streaming |
+| Penra offline models | 99.260.363 en safetensors (repositorio agregado) | no disponible | Suite on-device para OCR manuscrito, ASR y búsqueda semántica en Android | Mixta (Apache 2.0, MIT, OpenMDW 1.1, CC BY-SA 4.0) | Hugging Face, 506 descargas |
+| Gemma 4 E4B / E2B | no disponible | no disponible | Modelos base de los bundles OCR de Penra | Apache 2.0 | Modelo abierto de origen |
+| Whisper large-v3-turbo | no disponible | ventana de audio de 30 s | ASR multilingüe encoder-decoder | MIT | Modelo abierto de origen |
+| NVIDIA Nemotron 3.5 ASR Streaming 0.6B | 0,6B (según nombre) | no disponible | ASR en streaming RNN-T | OpenMDW 1.1 | Modelo abierto de origen |
 
-La comparación directa con un único modelo alternativo no es significativa, ya que Penra es un agregado de artefactos convertidos de varios modelos base. Los datos de los modelos de origen figuran como "no disponible" porque la información proporcionada no incluye sus especificaciones completas.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo entrenado por Penra: son conversiones y cuantizaciones de modelos de terceros, provistas "as is" y sin garantía.
-- La licencia es mixta y cada artefacto arrastra la de su origen; el uso comercial requiere revisar cada componente, en particular los ficheros CC BY-SA 4.0 (EG2 turco y listas de palabras), que imponen compartir bajo la misma licencia las adaptaciones.
-- El componente de diarización está marcado como planificado, por lo que puede no estar operativo.
-- No se publican métricas de precisión (WER, CER, exactitud de OCR) ni comparativas de rendimiento.
-- Los idiomas soportados no están documentados de forma agregada; Whisper cubre 15 idiomas y varios componentes son específicos de turco.
-- La ventana de audio de Whisper está limitada a 30 s por fragmento.
-- La selección de bundle depende de la memoria del dispositivo, lo que puede degradar la calidad (firma de visión de 560 frente a 1120 tokens) en teléfonos con menos recursos.
-- La atribución a los autores originales no implica respaldo de mstkyvz, Google ni NVIDIA a Penra o a estas conversiones.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; son heredados de los modelos base.
+- El repositorio no es un modelo único: agregar sus pesos en una cifra de parámetros puede inducir a error al evaluar su tamaño real.
+- La licencia es mixta y depende de cada fichero; el uso comercial exige revisar la licencia concreta del artefacto utilizado, en particular los componentes CC BY-SA 4.0 (modelo turco de mstkyvz y listas de palabras) y OpenMDW 1.1 (Nemotron).
+- Los componentes propios de Penra (lector de líneas, modelos de carácter, modelo de ordenación) no documentan volúmenes de entrenamiento ni evaluación, por lo que su calidad fuera de los idiomas cubiertos es incierta.
+- La diarización de hablantes está marcada como planificada, no como funcionalidad disponible.
+- Whisper procesa ventanas de 30 s; no se documenta el comportamiento en grabaciones más largas.
+- El modelo CTC turco cubre un único idioma y no sustituye a un ASR multilingüe.
+- No se documentan sesgos, tasas de alucinación ni evaluaciones de robustez para ningún componente.
+- La variante `gpu-p1` original del lector de líneas desborda en fp16; debe usarse `gpu-p1-fp16safe` en GPUs con aritmética fp16.
+- El despliegue está orientado a Android mediante LiteRT y TFLite; no se documenta soporte para servidores, vLLM, llama.cpp, Ollama ni TGI.
+- La integridad de los ficheros depende de la verificación de tamaño y SHA-256 de `manifest.json`; omitirla puede provocar fallos silenciosos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/PenraApp/penra-models
 - Aplicación Penra en Google Play: https://play.google.com/store/apps/details?id=com.penra.app
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- NVIDIA Nemotron 3.5 ASR Streaming 0.6B: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- NVIDIA Nemotron 3 Diarization: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- OpenAI Whisper large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo
-- embeddinggemma2-turkish-stt (mstkyvz): https://huggingface.co/mstkyvz/embeddinggemma2-turkish-stt
-- google/embeddinggemma-2: https://huggingface.co/google/embeddinggemma-2
-- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- Modelo base turco de referencia: https://huggingface.co/mstkyvz/embeddinggemma2-turkish-stt
+- Listas de palabras FrequencyWords (Hermit Dave), commit 525f9b5: no disponible como enlace en la información proporcionada.

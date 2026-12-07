@@ -2,99 +2,96 @@
 
 ## Resumen
 
-`Sridharccc/dummy-model` es un modelo publicado en Hugging Face por el usuario Sridharccc cuyo nombre y model card indican que se trata de un artefacto de prueba ("dummy model"), no de un modelo entrenado para uso real. La model card es la plantilla autogenerada por Hugging Face (`transformers`) y no contiene ninguna descripcion sustantiva: todos los campos de autor, financiacion, tipo de modelo, idiomas, licencia, datos de entrenamiento y evaluacion aparecen como `[More Information Needed]`.
+Sridharccc/dummy-model es un checkpoint publicado en Hugging Face por el usuario Sridharccc bajo la librería transformers. A pesar de su nombre, no se trata de un modelo generativo moderno sino de un modelo de tipo CamemBERT, es decir, un encoder transformer basado en RoBERTa adaptado originalmente al francés y reutilizado aquí con cabecera de fill-mask (masked language modeling). El repositorio tiene un tamaño de 0,4 GB y contiene 110.655.493 parámetros reales según los pesos en safetensors.
 
-Los metadatos tecnicos disponibles indican que se empaqueta como un modelo `transformers` con pesos en `safetensors`, etiquetado con la libreria `camembert` y el pipeline `fill-mask`. El recuento real de parametros extraido del fichero de pesos es de 110.655.493 (aproximadamente 110,7 millones), lo que situa el artefacto en el rango de tamano de un encoder tipo RoBERTa/CamemBERT base. El repositorio ocupa 0,4 GB.
+La model card es la plantilla autogenerada por Hugging Face y no aporta información sustantiva: todos los campos relevantes (autoría real, datos de entrenamiento, licencia, idiomas, evaluación) figuran como "More Information Needed". El repositorio lleva el tag arxiv:1910.09700, que corresponde al paper de CamemBERT, lo que sugiere que los pesos derivan de ese linaje, aunque no hay confirmación explícita ni documentación de un fine-tuning concreto.
 
-Su relevancia practica para desarrolladores e investigadores es esencialmente nula como modelo de produccion: sirve, como mucho, como ejemplo de estructura de repositorio Hugging Face, como banco de pruebas para pipelines de carga (`AutoModelForMaskedLM`, `pipeline("fill-mask")`) o como fixture en tests de integracion. No debe confundirse con un modelo CamemBERT oficial ni evaluarse como tal.
+Por tanto, la ficha debe leerse como una evaluación de un artefacto de disponibilidad limitada: útil para experimentación con enmascarado de tokens en francés o como base para fine-tuning, pero sin garantías documentadas de calidad, licencia ni procedencia de los datos. Cualquier uso en producción debería ir precedido de una validación propia del checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta de libreria `camembert`, pipeline `fill-mask`; no se detalla en la model card) |
-| Parametros totales | 110.655.493 (dato real de `safetensors`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos `safetensors`; no hay GGUF ni variantes cuantizadas en el repo) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder tipo CamemBERT (RoBERTa adaptado a francés) |
+| Parametros totales | 110.655.493 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (CamemBERT base usa típicamente 512 tokens, sin confirmar en este repo) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | no disponible (por linaje CamemBERT, francés; sin confirmar) |
 | Licencia | no disponible |
-| Formato de pesos | `safetensors` |
-| Tamano del repositorio | 0,4 GB |
-| Libreria / pipeline | `transformers` / `fill-mask` |
-| Fecha de creacion | 2026-11-11 |
-| Fecha de actualizacion | 2026-11-11 |
+| Formato de pesos | safetensors |
+| Pipeline | fill-mask |
+| Libreria | transformers |
+| Tamano del repo | 0,4 GB |
+| Descargas | 69 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La model card no aporta informacion sobre arquitectura, objetivo de entrenamiento, datos, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO). Los unicos indicios son las etiquetas del repositorio: libreria `camembert` (familia de encoders tipo RoBERTa adaptada al frances por el laboratorio ALMANACH de Inria) y pipeline `fill-mask`, lo que sugiere, si el artefacto fuese genuino, un encoder bidireccional con objetivo de enmascarado. Sin embargo, no hay evidencia en la informacion proporcionada de que los pesos correspondan a un CamemBERT real, a un modelo reentrenado o a pesos aleatorios inicializados.
+La arquitectura corresponde a un encoder transformer de tipo BERT/RoBERTa con aproximadamente 110 millones de parámetros, coherente con el tamaño de CamemBERT-base. El pipeline declarado es fill-mask, lo que implica que el modelo se utiliza para predecir tokens enmascarados en una secuencia, no para generación autoregresiva. El tag arxiv:1910.09700 apunta al paper de CamemBERT (Martin et al., 2019), que describe un entrenamiento sobre el corpus OSCAR en francés con objetivos de masked language modeling y sentence order prediction, pero no hay evidencia en este repositorio de que los pesos hayan sido reentrenados, fine-tuneados o modificados respecto al checkpoint original.
 
-No se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, atencion dispersa, etc.). El unico elemento verificable del entrenamiento es la referencia generica a la calculadora de impacto de carbono de Lacoste et al. (2019), presente en la plantilla por defecto y sin datos cumplimentados (hardware, horas, proveedor cloud, emisiones: todos `[More Information Needed]`).
+No se dispone de información sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas específicas de este checkpoint. La model card no documenta hiperparámetros, infraestructura de cómputo ni procedimiento de preprocesado. Todo indica que se trata de una subida automática de pesos sin documentación asociada.
 
 ## Capacidades
 
-- Relleno de mascaras (`fill-mask`): es la unica capacidad declarada por el pipeline del repositorio; predice tokens enmascarados en una secuencia, tipico de encoders bidireccionales.
-- Generacion de texto autoregresiva: no disponible; el pipeline declarado no es `text-generation`.
-- Razonamiento, codigo, matematicas: no disponible.
-- Vision, audio: no disponible.
-- Tool calling / function calling: no disponible.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Modo "thinking": no disponible.
-
-En la practica, dado que se trata de un modelo dummy sin model card sustantiva, no hay garantia de que estas capacidades funcionen mas alla de que la arquitectura cargue en `transformers`.
+- Enmascarado de tokens (fill-mask): predice la palabra o subword que ocupa una posición enmascarada en una frase, típicamente en francés por herencia de CamemBERT.
+- Representaciones contextuales: al ser un encoder, puede emplearse para extraer embeddings de frases o tokens para tareas downstream (clasificación, NER, similitud).
+- Fine-tuning supervisado: admite ajuste fino con cabeceras específicas para clasificación de texto, etiquetado de secuencias o question answering extractivo.
+- Capacidades multilingües: no confirmadas; el linaje sugiere francés, pero no hay documentación que lo verifique.
+- Tool calling / function calling: no soportado (no es un modelo instructivo ni generativo).
+- Razonamiento multi-paso y agentes: no soportado.
+- Modo thinking, visión, audio: no soportado.
 
 ## Casos de uso
 
-- Pruebas de integracion de pipelines: usar el repositorio como fixture para verificar que un codigo de carga (`AutoTokenizer.from_pretrained`, `AutoModelForMaskedLM.from_pretrained`, `pipeline("fill-mask")`) funciona de extremo a extremo antes de apuntar a un modelo real.
-- Validacion de infraestructura de despliegue: sirve para comprobar rutas de descarga, cache local, permisos y formato `safetensors` en un entorno nuevo (por ejemplo, un runner de CI o un contenedor con `transformers` instalado), dado su tamano reducido de 0,4 GB.
-- Ejemplo didactico de estructura de repositorio: util en talleres o documentacion interna para mostrar como se organizan `config.json`, `tokenizer` y pesos `safetensors` en el Hub.
-- Pruebas de humo de endpoints compatibles: la etiqueta `endpoints_compatible` permite verificar el enrutado de un endpoint de inferencia gestionado sin incurrir en coste de un modelo grande.
-- Benchmark de latencia de infraestructura: medir tiempos de carga y arranque de un proceso `transformers` con un modelo de 110 M de parametros como linea base, antes de escalar a modelos mayores.
-- No apto para tareas de NLP reales (clasificacion, extraccion, generacion, atencion al cliente, codigo en produccion): no hay evidencia de calidad ni de entrenamiento, por lo que cualquier uso productivo seria un error de seleccion.
+- Experimentación con fill-mask en francés: cargar el modelo con `AutoModelForMaskedLM` y evaluar predicciones sobre frases con tokens enmascarados para comprobar si los pesos se comportan como un CamemBERT base funcional.
+- Base para fine-tuning de clasificación de texto: añadir una cabecera de clasificación y ajustar sobre un dataset etiquetado propio (por ejemplo, análisis de sentimiento o detección de tópicos), aprovechando que el encoder ya está preentrenado.
+- Extracción de embeddings para búsqueda semántica: usar las representaciones del encoder para indexar documentos y construir un sistema de recuperación vectorial en dominios francófonos, previa validación de la calidad de los embeddings.
+- Etiquetado de secuencias (NER): fine-tunear con una capa token-classification para reconocimiento de entidades en textos franceses, como nombres de personas u organizaciones.
+- Question answering extractivo: adaptar el modelo con una cabecera de QA sobre SQuAD-fr o un corpus propio, ya que la arquitectura encoder es la estándar para esta tarea.
+- Docencia y pruebas de infraestructura: al ser un checkpoint pequeño (0,4 GB), sirve para validar pipelines de despliegue con transformers, endpoints compatibles o pruebas de integración en CI sin consumir recursos significativos.
+- Prototipado de pipelines NLP: usar el modelo como componente de enmascarado en una cadena de preprocesado o aumentación de datos (masked token prediction para generar variantes de frases).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye la seccion `Evaluation` con todos los campos marcados como `[More Information Needed]`, sin datos de MMLU, HumanEval, GSM8K, GLUE, XNLI ni de ninguna otra tarea.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,44 GB solo para pesos (110.655.493 parametros x 4 bytes), mas activaciones y overhead del runtime; en la practica cabe en cualquier GPU consumer con 4 GB o mas.
-- VRAM estimada en FP16/BF16: aproximadamente 0,22 GB para pesos, mas activaciones; viable incluso en GPUs de gama baja y en CPU.
-- GPU recomendadas: innecesarias; cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) sobra para este tamano. Para produccion real de un encoder de 110 M, una T4 o una L4 serian mas que suficientes.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2-4 GB de VRAM; tambien en CPU y en entornos con poca memoria.
-- Opciones de despliegue: `transformers` (via `pipeline("fill-mask")`), servidores compatibles con la API de `transformers` (la etiqueta `endpoints_compatible` lo indica), y conversion a ONNX si se necesita. No se publican pesos GGUF, por lo que `llama.cpp`/`Ollama` no son opciones directas sin conversion previa. `vLLM` y `TGI` estan orientados a modelos generativos y no cubren de forma nativa el pipeline `fill-mask` de un encoder.
-- Latencia y throughput: no disponibles; no hay datos publicados. A titulo orientativo no verificable, un encoder de 110 M en GPU moderna suele procesar lotes pequenos en decenas de milisegundos, pero esto no esta confirmado para este artefacto.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB para los pesos (110,6 M de parámetros × 4 bytes), más overhead de activaciones y del runtime de PyTorch, lo que sitúa el consumo real en torno a 1-2 GB según el tamaño de batch y la longitud de secuencia.
+- VRAM estimada en fp16: aproximadamente 0,22 GB de pesos; el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4090, T4, A100 o H100 funcionan sin problema, aunque el modelo está sobredimensionado para hardware de gama alta.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU dedicadas modernas e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (PyTorch), endpoints compatibles de Hugging Face, ONNX Runtime si se exporta, y servidores de inferencia como TGI o vLLM (aunque estos están optimizados para generación autoregresiva y no aportan ventaja para fill-mask).
+- Latencia y throughput estimados: no disponibles; para un encoder de 110 M de parámetros se esperan latencias de milisegundos por batch pequeño en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Sridharccc/dummy-model` | 110.655.493 | no disponible | fill-mask (declarado) | no disponible | Hugging Face, repo de 0,4 GB |
-| `camembert-base` (Inria ALMANACH) | ~110 M | 512 tokens (segun ficha oficial) | fill-mask, encoder frances | MIT (segun ficha oficial) | Hugging Face, ampliamente usado |
-| `roberta-base` (Meta AI) | ~125 M | 512 tokens (segun ficha oficial) | fill-mask, encoder ingles | MIT (segun ficha oficial) | Hugging Face, referencia de la familia |
-| `bert-base-multilingual-cased` (Google) | ~178 M | 512 tokens (segun ficha oficial) | fill-mask, multilingue | Apache 2.0 (segun ficha oficial) | Hugging Face, muy extendido |
+| Sridharccc/dummy-model | 110,6 M | no disponible | fill-mask | no disponible | Hugging Face, 69 descargas |
+| CamemBERT base (camembert-base) | ~110 M | 512 tokens | fill-mask / encoder | MIT | Hugging Face, ampliamente usado |
+| RoBERTa base | ~125 M | 512 tokens | fill-mask / encoder | MIT | Hugging Face |
+| DistilBERT multilingüe | ~135 M | 512 tokens | fill-mask / encoder | Apache 2.0 | Hugging Face |
 
-La comparacion es estructural (tamano y pipeline declarado), no de rendimiento: no hay benchmarks de `Sridharccc/dummy-model` que permitan situarlo frente a `camembert-base`, `roberta-base` o `bert-base-multilingual-cased`. Los datos de los modelos alternativos provienen de sus fichas oficiales y deben verificarse en el Hub antes de usarlos.
+La comparación con CamemBERT base es la más directa por linaje y tamaño. La diferencia principal es que el checkpoint de Sridharccc carece de documentación, licencia declarada y métricas, mientras que los modelos oficiales ofrecen model cards completas y comunidades activas. No hay datos de rendimiento para comparar numéricamente.
 
 ## Limitaciones y advertencias
 
-- Modelo dummy: el nombre y la model card plantilla indican que no es un modelo entrenado para uso real; no hay evidencia de que produzca predicciones utiles en `fill-mask`.
-- Model card vacia: autor, financiacion, tipo de modelo, idiomas, licencia, datos de entrenamiento y evaluacion estan sin cumplimentar; cualquier integracion basada en estas etiquetas es una suposicion.
-- Licencia no disponible: sin licencia explicita no hay base legal clara para uso comercial; hay que contactar al autor o tratar el artefacto como no redistribuible.
-- Idiomas no declarados: no se puede asumir soporte del frances (a pesar de la etiqueta `camembert`) ni de ningun otro idioma.
-- Riesgo de alucinacion y sesgos: no evaluables; no hay informes de sesgo, evaluacion de toxicidad ni analisis de robustez.
-- Sin contexto documentado: no se conoce la longitud maxima de secuencia, lo que impide planificar tareas con entradas largas.
-- Sin cuantizaciones publicadas: no hay GGUF ni ONNX en el repo; cualquier despliegue en `llama.cpp`/`Ollama` requeriria conversion propia y no esta validado.
-- Fechas de creacion y actualizacion (2026-11-11) y cero descargas / cero likes: repositorio practicamente sin uso ni validacion comunitaria; no hay historial de issues que permita contrastar su comportamiento.
-- Para produccion: no recomendado. Si se necesita un encoder tipo CamemBERT, usar `camembert-base` o `roberta-base` con sus fichas y evaluaciones oficiales.
+- La model card es la plantilla autogenerada y no documenta autoría, datos, licencia ni evaluación; no hay garantía sobre la procedencia de los pesos.
+- Licencia no disponible: no se puede asumir uso comercial sin aclaración previa del autor, lo que supone un riesgo legal en producción.
+- Idiomas no declarados: aunque el linaje CamemBERT sugiere francés, no hay confirmación; el rendimiento en castellano es incierto.
+- Al ser un modelo fill-mask, no genera texto libre ni soporta instrucciones, tool calling ni razonamiento multi-paso.
+- Riesgo de sesgos y alucinaciones inherente a los corpus web (OSCAR en el caso de CamemBERT) no documentado en este repositorio.
+- Sin benchmarks publicados: no se puede verificar la calidad del checkpoint frente al CamemBERT original.
+- Nombre "dummy-model" y escaso número de descargas (69) y likes (0): indicios de un artefacto de prueba más que de un modelo mantenido.
+- No hay cuantizaciones oficiales (GGUF, AWQ, GPTQ) ni versiones ONNX publicadas.
+- Cualquier uso en producción requiere validación empírica propia y, preferiblemente, sustitución por el checkpoint oficial de CamemBERT con licencia clara.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Sridharccc/dummy-model
-- Paper de referencia citado en la plantilla (Lacoste et al., 2019, impacto de carbono): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact
-- `camembert-base` (modelo de referencia de la familia declarada): https://huggingface.co/camembert-base
-- `roberta-base` (modelo de referencia de la familia RoBERTa): https://huggingface.co/roberta-base
-- `bert-base-multilingual-cased` (alternativa multilingue comparable en tamano): https://huggingface.co/bert-base-multilingual-cased
-- Documentacion de `transformers` sobre `fill-mask`: https://huggingface.co/docs/transformers/main_classes/pipelines#transformers.FillMaskPipeline
+- Modelo en Hugging Face: https://huggingface.co/Sridharccc/dummy-model
+- Paper de CamemBERT (tag arxiv:1910.09700): https://arxiv.org/abs/1910.09700
+- Modelo oficial CamemBERT base: https://huggingface.co/camembert/camembert-base
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact#compute
+- Paper de Lacoste et al. (2019) sobre emisiones: https://arxiv.org/abs/1910.09700

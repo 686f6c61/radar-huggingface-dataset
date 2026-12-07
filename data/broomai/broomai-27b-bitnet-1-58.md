@@ -2,93 +2,101 @@
 
 ## Resumen
 
-BroomAI-27B-BitNet-1.58 es un modelo de lenguaje publicado en Hugging Face por el autor BroomAI bajo licencia Apache 2.0. Por su denominacion, el modelo se presenta como una variante de 27.000 millones de parametros cuantizada a 1,58 bits por peso, siguiendo el esquema de cuantizacion ternaria (valores {-1, 0, +1}) popularizado por la familia BitNet. Este tipo de cuantizacion extrema reduce el peso en memoria aproximadamente un orden de magnitud frente a pesos en FP16, lo que permite plantear el despliegue de modelos de gran tamano en hardware mas modesto.
+BroomAI-27B-BitNet-1.58 es una cuantizacion ternaria (1.58 bits por peso) del modelo Qwen/Qwen3.8-27B, publicada por BroomAI, una iniciativa de investigacion en IA para el borde (edge AI) sin animo de lucro con sede en India. El artefacto principal no es un conjunto de pesos en safetensors ni GGUF, sino un binario propietario de 8,2488 GB en formato `.broom` v3, acompanado de un runtime en C++17 con kernels AVX2 que implementan inferencia sin multiplicaciones (multiplication-free) mediante tablas de busqueda y la instruccion `pshufb`.
 
-Sin embargo, la informacion disponible es muy limitada. La model card publicada no contiene mas que la declaracion de licencia, sin descripcion de arquitectura, datos de entrenamiento, tokenizador, idiomas soportados ni instrucciones de uso. El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que sugiere una publicacion muy reciente o sin difusion. No se dispone de pipeline declarado ni de metadatos de idioma.
+El objetivo declarado es ejecutar un modelo de 27B parametros en CPU pura, sin GPU, con un consumo de memoria muy reducido gracias a la representacion ternaria de los pesos (valores en {-1, 0, +1}). La model card reporta mediciones en 4 vCPU Intel Xeon con 30 GB de RAM, donde la version v3 alcanza 0,774 tok/s de decodificacion end-to-end, con mejoras de hasta 25,83x en la latencia de la cabeza LM respecto a la version v2.
 
-Por tanto, esta ficha recoge unicamente lo verificable a partir de los metadatos del repositorio y contextualiza el modelo dentro de la familia de tecnicas BitNet, marcando explicitamente como "no disponible" cualquier dato que el autor no haya publicado. Los desarrolladores interesados deberian tratar el modelo como no validado hasta que exista documentacion tecnica adicional.
+La relevancia de esta ficha radica en su caracter experimental: propone un pipeline de cuantizacion propio (calibracion bidireccional KL en etapa 2), un formato binario cerrado y un runtime especifico, lo que lo aleja de los ecosistemas estandar (llama.cpp, vLLM, TGI). El modelo conserva la pipeline image-text-to-text del modelo base Qwen3.8-27B, aunque la model card no documenta el comportamiento de la torre visual tras la cuantizacion ternaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer con pesos ternarios BitNet, no confirmado por el autor) |
-| Parametros totales | 27.000 millones (segun el nombre del modelo) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer derivada de Qwen3.8-27B con cuantizacion ternaria BitNet 1.58-bit y runtime C++17 AVX2 |
+| Parametros totales | 27B (heredados del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 1,58 bits por peso (ternaria, segun el nombre del modelo) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | 1.58-bit ternaria (pesos en {-1, 0, +1}); cabeza LM en q8 (8 bits) |
+| Idiomas soportados | en, hi |
+| Licencia | Apache-2.0 |
+| Formato de pesos | binario propietario `.broom` v3 (8,2488 GB); no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del modelo sugiere una implementacion del esquema BitNet 1.58, en el que los pesos se restringen a tres valores discretos (-1, 0, +1) y las multiplicaciones matriciales se sustituyen por sumas y desplazamientos, lo que reduce drasticamente el coste computacional y de memoria. No obstante, el autor no confirma ni la arquitectura base, ni si se trata de un modelo entrenado desde cero con cuantizacion ternaria o de una cuantizacion posterior de un modelo denso existente.
+La arquitectura subyacente es la del modelo Qwen/Qwen3.8-27B, sobre la que BroomAI aplica un pipeline de cuantizacion ternaria a 1.58 bits. Los pesos se representan en tres valores {-1, 0, +1}, lo que permite sustituir las multiplicaciones matriciales por sumas y selecciones mediante tablas de busqueda (`pshufb` en AVX2). La cabeza LM se mantiene en 8 bits (q8head) para preservar la fidelidad de la distribucion de salida. El binario final contiene 1.253 tensores y ocupa 8,2488 GB, con checksum SHA-256 publicado.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. Se desconoce igualmente si incorpora innovaciones como atencion lineal, decodificacion especulativa o mezcla de expertos.
+El proceso de cuantizacion incluye una "calibracion bidireccional KL en etapa 2" (Stage-2 Bidirectional KL calibration), descrita como autoria de Kushagra Singh (BroomAI). No se detalla en la model card el numero de tokens de calibracion, la composicion del dataset `BroomAI/BroomAI-mixture-of-data` ni si hubo fases de RLHF o DPO posteriores a la cuantizacion. El runtime incorpora decodificacion especulativa mediante un esquema MTP (multi-token prediction) con verificacion por lotes, reportado con 0,000000 de error en las pruebas del autor.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por el autor, aunque es la funcion esperada en un modelo de lenguaje de esta categoria.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen3.8-27B.
+- Procesamiento image-text-to-text segun la pipeline declarada, aunque no se documenta el estado de la torre visual tras la cuantizacion.
+- Soporte de los idiomas en (ingles) e hi (hindi), segun los metadatos de la model card.
+- Inferencia en CPU sin GPU mediante el runtime `.broom` v3 con kernels AVX2.
+- Decodificacion especulativa MTP con verificacion por lotes (T=4 reportado).
+- No se documenta soporte de tool calling, function calling, modo thinking ni capacidades de audio.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
 
 ## Casos de uso
 
-Dada la ausencia de documentacion tecnica y de validacion publica, los casos de uso solo pueden plantearse de forma hipotetica, condicionados a que el modelo funcione segun lo que sugiere su nombre:
-
-- Investigacion en cuantizacion extrema: serviria como objeto de estudio para analizar la calidad de modelos de 27.000 millones de parametros con pesos ternarios, comparando su rendimiento frente a variantes en FP16 o INT8.
-- Despliegue en hardware con memoria limitada: si la cuantizacion a 1,58 bits es efectiva, el modelo ocuparia del orden de 5-6 GB de pesos, lo que permitiria probar modelos de gran tamano en GPUs de consumo, aunque el rendimiento real esta por verificar.
-- Experimentacion academica con kernels ternarios: util para validar implementaciones de kernels especializados (por ejemplo, bitnet.cpp o variantes de llama.cpp) sobre un checkpoint concreto.
-- Generacion de texto en entornos con restricciones energeticas: la sustitucion de multiplicaciones por sumas podria reducir el consumo en inferencia, un escenario relevante para despliegues en el borde.
-- Evaluacion comparativa de tecnicas de compresion: como referencia dentro de estudios que midan la degradacion de calidad al reducir la precision de los pesos.
-- Prototipado interno: para equipos que quieran explorar el ecosistema BitNet antes de comprometerse con un modelo documentado y validado.
-
-En todos los casos, el uso en produccion requeriria una evaluacion previa independiente, ya que no existen benchmarks ni pruebas publicadas.
+- Despliegue en entornos sin GPU: el modelo esta disenado para ejecutarse en CPU con AVX2 y 30 GB de RAM, lo que permite servir inferencia en servidores sin aceleradores o en estaciones de trabajo modestas.
+- Prototipado en notebooks de Kaggle: la model card incluye un notebook listo para ejecutar en CPU (30 GB RAM) con descarga del binario y compilacion del runtime, util para evaluar el modelo sin infraestructura propia.
+- Investigacion en cuantizacion ternaria: sirve como referencia reproducible para estudiar el impacto de BitNet 1.58-bit sobre un modelo de 27B, con metricas de latencia y error absoluto maximo publicadas.
+- Procesamiento de texto en hindi e ingles: adecuado para tareas de generacion y conversacion en esos dos idiomas, con la salvedad de la ausencia de datos de calidad por idioma.
+- Experimentos de decodificacion especulativa: el runtime expone un modo `--bench-mtp` que permite medir la eficiencia de verificacion por lotes en hardware concreto.
+- Educacion y divulgacion: el codigo C++17 y el binario permiten ilustrar tecnicas de inferencia sin multiplicaciones y de compilacion de kernels SIMD en cursos de sistemas.
+- Analisis de imagenes y texto: si la torre visual opera correctamente tras la cuantizacion, podria emplearse para tareas multimodales ligeras, aunque esto no esta verificado en la informacion disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card, medidos en 4 vCPU Intel Xeon sin GPU:
+
+| Metrica | `.broom` v2 | `.broom` v3 AVX2 |
+|---|---|---|
+| Tamano del binario | 10,4689 GB | 8,2488 GB |
+| Carga zero-copy `mmap` | 1,95 ms | 2,99 ms (1.253 tensores) |
+| Latencia cabeza LM (248.320 x 5.120) | 1.631,78 ms/tok | 63,16 ms/tok (25,83x) |
+| Capa 1.58-bit (5.120 x 17.408, T=1) | 64,74 ms/capa | 4,92 ms/capa (13,1x) |
+| Lote especulativo MTP (T=4) | no disponible | 2,56 ms/tok verificado (1,92x) |
+| Prefill de prompt (104 tokens) | 407,25 s | 54,50 s (7,47x) |
+| Decodificacion end-to-end | 0,154 tok/s | 0,774+ tok/s (5,02x) |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: si se confirma la cuantizacion a 1,58 bits, los pesos de 27.000 millones de parametros ocuparian aproximadamente 5,3 GB (27e9 x 1,58 / 8). A ello habria que sumar el coste de activaciones, cache KV y overhead del runtime, no cuantificado.
-- GPU recomendadas: no disponible. En el escenario optimista de pesos ternarios, una GPU de consumo con 8-12 GB de VRAM podria ser suficiente para los pesos, pero se desconoce el soporte real de kernels.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no disponible. El formato de pesos no esta declarado, por lo que no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama, TGI ni bitnet.cpp.
-- Latencia y throughput estimados: no disponible.
+- RAM: aproximadamente 8,25 GB para el binario `.broom` v3, mas overhead del runtime; la model card valida el funcionamiento en una sesion de 30 GB de RAM.
+- CPU: se requiere soporte AVX2 (y compilacion con `-march=native -fopenmp`); las mediciones se realizaron en 4 vCPU Intel Xeon.
+- GPU: no se requiere GPU; no se documenta soporte para CUDA, ROCm ni Metal.
+- GPU de consumo: irrelevante para este artefacto, ya que el objetivo es CPU pura.
+- Opciones de despliegue: runtime propio `broom_cli` en C++17; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: 0,774+ tok/s de decodificacion end-to-end y 54,50 s de prefill para 104 tokens en el hardware de referencia.
+- Latencia por capa: 4,92 ms por capa ternaria de 5.120 x 17.408 con T=1.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de este modelo (benchmarks, contexto, idiomas) que permitan una comparacion rigurosa. A modo de contexto de categoria, se citan referencias del ecosistema BitNet, sin que ello implique equivalencia de calidad:
-
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Estado |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| BroomAI-27B-BitNet-1.58 | 27.000 M (segun nombre) | 1,58 bits (segun nombre) | no disponible | Apache 2.0 | Sin documentacion ni benchmarks |
-| Microsoft BitNet b1.58 2B4T | 2.000 M | 1,58 bits | 4.096 tokens | MIT | Documentado y con benchmarks publicados |
-| Modelos densos de ~27B en FP16 | ~27.000 M | 16 bits | variable | variable | Referencia de calidad, mayor huella de memoria |
+| BroomAI-27B-BitNet-1.58 | 27B | no disponible | 1.58-bit ternaria + q8head | Apache-2.0 | Runtime `.broom` v3 en CPU AVX2 |
+| Qwen/Qwen3.8-27B (modelo base) | 27B | no disponible | Original en precision completa | no disponible en esta ficha | Ecosistema estandar (safetensors) |
+| BitNet b1.58 (referencia conceptual de Microsoft) | escalas 700M a 3.9B en publicaciones | no disponible | 1.58-bit ternaria nativa | no disponible en esta ficha | Investigacion |
 
-La comparacion con el modelo de Microsoft es solo orientativa: se trata de ordenes de magnitud distintos y no hay datos que permitan equiparar rendimiento.
+La comparacion con alternativas de la misma categoria es limitada: no se dispone de datos de calidad ni de contexto para el modelo base en esta ficha, y BitNet b1.58 es una linea de investigacion con modelos de menor tamano. No disponible para una comparativa cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, datos, tokenizador ni instrucciones de uso, lo que impide una evaluacion seria.
-- Sin benchmarks ni evaluaciones publicadas: no se puede afirmar nada sobre la calidad de las respuestas, el riesgo de alucinacion o el sesgo.
-- Cero descargas y cero likes: no hay evidencia de que el modelo haya sido probado por terceros.
-- Formato de pesos no declarado: no se puede confirmar que sea cargable por los runtimes habituales.
-- Idiomas no declarados: se desconoce si el modelo maneja castellano con calidad suficiente.
-- Riesgo de que el nombre no refleje el contenido real del checkpoint (por ejemplo, que no sea realmente ternario o que los parametros no sean 27B).
-- Licencia Apache 2.0: permite uso comercial segun los terminos de dicha licencia, pero el autor no aporta garantias sobre el origen de los datos de entrenamiento ni sobre posibles reclamaciones de terceros.
-- No apto para produccion sin validacion independiente previa.
+- No se han publicado resultados de benchmarks de calidad; se desconoce la degradacion respecto al modelo base Qwen3.8-27B tras la cuantizacion ternaria.
+- El formato `.broom` v3 es propietario y solo se ejecuta con el runtime C++17 del autor, lo que limita la portabilidad y la integracion con herramientas estandar.
+- El rendimiento reportado (0,774 tok/s) es muy bajo para uso interactivo en produccion; el prefill de 104 tokens tarda 54,50 s en el hardware de referencia.
+- No se documenta la longitud de contexto soportada ni el comportamiento de la torre visual tras la cuantizacion.
+- Solo se declaran los idiomas en e hi; no hay evaluacion multilingue publicada.
+- Riesgo de alucinacion no cuantificado; la cuantizacion agresiva puede incrementar la perdida de fidelidad en tareas de razonamiento y matematicas.
+- La licencia Apache-2.0 permite uso comercial, pero el binario y el runtime dependen de un unico mantenedor y de un pipeline de calibracion no replicado publicamente.
+- El modelo se publica como artefacto experimental de una iniciativa sin animo de lucro; no hay garantias de mantenimiento ni de soporte.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/BroomAI/BroomAI-27B-BitNet-1.58
-- Paper de referencia BitNet b1.58 (Microsoft Research): https://arxiv.org/abs/2402.17764
-- Implementacion de referencia bitnet.cpp: https://github.com/microsoft/BitNet
-- Repositorio de Microsoft BitNet b1.58 2B4T: https://huggingface.co/microsoft/bitnet-b1.58-2B-4T
+- Modelo en Hugging Face: https://huggingface.co/BroomAI/BroomAI-27B-BitNet-1.58
+- Notebook de Kaggle CPU: https://kaggle.com/kernels/welcome?src=https://huggingface.co/BroomAI/BroomAI-27B-BitNet-1.58/resolve/main/run_broom_kaggle_cpu.ipynb
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Dataset de calibracion: https://huggingface.co/datasets/BroomAI/BroomAI-mixture-of-data

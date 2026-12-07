@@ -2,114 +2,119 @@
 
 ## Resumen
 
-PhoneAgent-1.7B es un modelo de lenguaje de 1.728 millones de parámetros afinado por el desarrollador independiente alexc09 sobre LiquidAI/LFM3-1.7B, un transformer denso de la familia LFM3. Su propósito es actuar como asistente en el propio teléfono: interpreta peticiones en lenguaje natural ("Catch me up", "Reply to Sam that I'm running late") y las traduce en llamadas a 18 herramientas que operan sobre los datos locales del dispositivo (correo, SMS, WhatsApp, llamadas, buzón de voz, calendario, contactos, recordatorios y notas).
+PhoneAgent-1.7B es un ajuste fino del modelo LiquidAI/LFM3-1.7B desarrollado por el usuario alexc09, orientado a ejecutarse en el propio telefono movil como asistente personal. El modelo resuelve peticiones del tipo "ponme al dia" o "responde a Sam que voy tarde" invocando herramientas sobre los datos locales del dispositivo: correo, mensajes, WhatsApp, llamadas, buzón de voz, calendario, contactos, recordatorios y notas. Ha sido entrenado con 18 herramientas telefonicas concretas y funciona mejor cuando se le proporcionan esas definiciones de herramientas.
 
-El modelo se entrenó mediante un LoRA de rango 16 fusionado posteriormente en los pesos, sobre 4.000 conversaciones sintéticas generadas por GLM-5.3-Flash en teléfonos ficticios, sin datos reales de usuarios. Se distribuye en safetensors a precisión completa (para transformers y vLLM) y en cuatro cuantizaciones GGUF para llama.cpp, con un tamaño que va de 1.049 MiB a 1.761 MiB, pensadas para ejecución en dispositivo.
+Tecnicamente es un LoRA de rango 16 fusionado en los pesos de un transformer de 1.728.801.536 parametros (aproximadamente 1,7 mil millones), con licencia lfm1.0 y soporte exclusivo de ingles. Su propuesta de valor es el despliegue on-device: se distribuye en cuantizaciones GGUF para llama.cpp y en formato LiteRT-LM para el runtime de Google, con un archivo recomendado (Q5_K_M) de 1.200 MiB que alcanza 120/138 en el test propio del autor.
 
-Su relevancia radica en el enfoque de seguridad por diseño: el modelo nunca envía nada por sí mismo; las respuestas, mensajes y reenvíos quedan como borradores a la espera de que el usuario pulse Enviar, y las llamadas y direcciones abren las aplicaciones correspondientes. Es un caso concreto de agente de tool calling de pequeño tamaño orientado a privacidad y despliegue local.
+El interes actual radica en que demuestra que un modelo de menos de 2.000 millones de parametros puede gestionar flujos de agente multi-paso sobre datos personales con un diseno de seguridad por defecto: nunca envia nada por si mismo, sino que prepara borradores y deja la accion final al usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia LFM3 de LiquidAI), fine-tune LoRA fusionado |
+| Arquitectura | Transformer (LFM3 de LiquidAI), ajuste fino LoRA fusionado |
 | Parametros totales | 1.728.801.536 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 16.384 tokens (contexto usado en las mediciones) |
-| Tipos de cuantizacion | GGUF: Q4_K_M, Q5_K_M, Q6_K, Q8_0; safetensors a precision completa; LiteRT-LM en repositorio aparte |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens en las pruebas del autor; 8.192 en el test en telefono |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF); precision completa en safetensors; LiteRT-LM en repo aparte |
 | Idiomas soportados | Ingles (en) |
-| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors, GGUF, .litertlm (repo separado) |
+| Licencia | lfm1.0 (license: other, license_name: lfm1.0) |
+| Formato de pesos | safetensors, GGUF, LiteRT-LM (.litertlm) |
+| Modelo base | LiquidAI/LFM3-1.7B |
+| Dataset de entrenamiento | alexc09/PhoneAgent-data |
+| Tamano del repositorio | 14,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-1.7B, un transformer denso de 1.700 millones de parámetros. Sobre él se aplicó un ajuste fino supervisado con LoRA de rango 16 y tasa de aprendizaje 1e-4 durante 2 épocas, tras lo cual el adaptador se fusionó en los pesos, de modo que la distribución final es un modelo único sin adaptadores separados. No se documenta en la información disponible el uso de RLHF, DPO ni decodificación especulativa.
+El modelo parte de LiquidAI/LFM3-1.7B, un transformer de aproximadamente 1,7 mil millones de parametros. Sobre el se aplico un ajuste fino LoRA de rango 16 con tasa de aprendizaje 1e-4 durante 2 epocas, tras lo cual el adaptador se fusiono en los pesos, dando lugar a un unico conjunto de pesos de precision completa. El entrenamiento se realizo con 4.000 conversaciones sinteticas sobre telefonos ficticios (bandejas de entrada, personas y calendarios inventados), generadas por GLM-5.3-Flash bajo licencia MIT. No se utilizaron datos reales de usuarios.
 
-Los datos de entrenamiento consisten en 4.000 conversaciones sintéticas sobre teléfonos ficticios (bandejas de entrada, contactos y calendarios inventados), generadas por GLM-5.3-Flash bajo licencia MIT y publicadas en el dataset alexc09/PhoneAgent-data. No se emplearon datos reales de usuarios. El modelo está diseñado para funcionar con las definiciones de las 18 herramientas de teléfono: search, get_item, list_cal_events, create_cal_event, move_cal_event, lookup_contact, draft_reply, draft_message, create_reminder, list_reminders, complete_reminder, forward_item, call, remember, forget, set_timer, open_directions y update_reminder.
+La innovacion principal no es arquitectonica sino de diseno de interaccion: el modelo esta especializado en invocar 18 herramientas telefonicas (`search`, `get_item`, `list_cal_events`, `create_cal_event`, `move_cal_event`, `lookup_contact`, `draft_reply`, `draft_message`, `create_reminder`, `list_reminders`, `complete_reminder`, `forward_item`, `call`, `remember`, `forget`, `set_timer`, `open_directions`, `update_reminder`) y en distinguir entre acciones que requieren confirmacion del usuario (envios, llamadas, eventos de calendario, borrado de notas) y acciones directas (recordatorios, temporizadores, notas guardadas). El autor no documenta el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés orientada a tareas de asistente personal.
-- Tool calling y function calling con 18 herramientas específicas de telefonía; funciona mejor con esas definiciones exactas.
-- Razonamiento multi-paso: resolución de tareas que requieren varias llamadas encadenadas (búsqueda, lectura, borrador de respuesta).
-- Búsqueda y resumen sobre datos locales: correo, SMS, WhatsApp, llamadas, buzón de voz, calendario, contactos, recordatorios y notas.
-- Borradores de respuesta y mensajes que esperan confirmación del usuario antes de enviarse.
-- Gestión de recordatorios y temporizadores, incluidos creación, listado, finalización y actualización.
-- Creación y movimiento de eventos de calendario con confirmación del usuario.
-- Llamadas telefónicas y apertura de direcciones en la aplicación de mapas, siempre con intervención del usuario.
-- Memoria ligera mediante las herramientas remember y forget para notas guardadas.
-- Capacidad de contención ("restraint"): decidir no actuar o preguntar al usuario antes de ejecutar una acción.
-- No dispone de visión, audio ni modo de razonamiento extendido según la información disponible.
+- Generacion de texto conversacional en ingles orientada a tareas de asistencia personal.
+- Tool calling y function calling sobre las 18 herramientas telefonicas definidas; el modelo rinde mejor con esas definiciones exactas.
+- Razonamiento multi-paso para tareas compuestas como resúmenes del dia, busquedas combinadas o preparacion de respuestas.
+- Busqueda y recuperacion sobre correo, SMS, WhatsApp, llamadas, buzon de voz, calendario, contactos, recordatorios y notas.
+- Redaccion de borradores de respuesta y de mensajes nuevos, sin envio automatico.
+- Creacion y movimiento de eventos de calendario sujetos a confirmacion del usuario.
+- Gestion de recordatorios, temporizadores y notas guardadas de forma directa.
+- Apertura del marcador telefonico y de la aplicacion de mapas para la accion final del usuario.
+- Capacidad de "ponerme al dia": sintesis de informacion relevante dispersa entre fuentes.
+- Capacidad de recordar y olvidar datos explicitamente (`remember`, `forget`).
+- No dispone de vision, audio ni modo de razonamiento extendido segun la informacion disponible.
+- Multilingue: no disponible; solo ingles.
 
 ## Casos de uso
 
-- Resumen diario del dispositivo ("Catch me up"): el modelo recorre correo, mensajes, llamadas y calendario con las herramientas search y get_item, y sintetiza un resumen de lo relevante del día. Es adecuado porque está entrenado específicamente sobre esas fuentes y con contexto de 16.384 tokens.
-- Redacción de respuestas asistida: ante "Reply to Sam that I'm running late", localiza el hilo con search, identifica al contacto con lookup_contact y genera un borrador con draft_reply que el usuario revisa y envía manualmente.
-- Gestión de agenda: creación y reprogramación de eventos con create_cal_event y move_cal_event, con confirmación explícita del usuario antes de aplicar cambios.
-- Recordatorios y temporizadores: creación directa con create_reminder y set_timer, y seguimiento con list_reminders, complete_reminder y update_reminder; es el flujo donde el modelo actúa sin confirmación adicional.
-- Reenvío de información entre canales: localizar un elemento con search y reenviarlo con forward_item como borrador pendiente de aprobación.
-- Navegación y llamadas rápidas: apertura del marcador con call y de la aplicación de mapas con open_directions, dejando la acción final al usuario.
-- Asistente embebido en aplicaciones móviles: al pesar entre 1.049 y 1.761 MiB en GGUF y requerir entre 1.476 y 2.181 MiB de RAM pico, puede integrarse en un runtime llama.cpp dentro de una app sin depender de la nube.
+- Asistente de bandeja de entrada en el telefono: el modelo busca en correo, SMS y WhatsApp, resume lo importante y prepara borradores de respuesta que el usuario revisa y envia. Es adecuado porque opera sobre las herramientas locales y nunca envia de forma autonoma.
+- Resumen diario personalizado ("catch me up"): combina calendario, recordatorios y mensajes no leidos para producir un resumen accionable. El contexto de 16.384 tokens permite incluir varios resultados de busqueda en una sola pasada.
+- Programacion de reuniones asistida: localiza contactos, consulta disponibilidad en el calendario y crea el evento, que queda pendiente de confirmacion del usuario.
+- Gestion de recordatorios y temporizadores: crea, actualiza y completa recordatorios directamente, util para tareas rapidas de baja friccion.
+- Preparacion de llamadas y navegacion: abre el marcador o la aplicacion de mapas con los datos ya rellenados, reduciendo pasos manuales.
+- Atencion de mensajes en movilidad: redacta respuestas contextuales a partir del historial de conversacion sin requerir conexion a servicios en la nube, ya que el modelo corre en el dispositivo.
+- Privacidad por diseno para datos sensibles: al ejecutarse localmente en cuantizaciones de 1-2 GB, evita enviar correos, mensajes y contactos a servidores externos, lo que encaja en escenarios con requisitos de residencia de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. Precisión completa sobre vLLM con decodificación greedy; cuantizaciones GGUF medidas con llama.cpp sobre 4 núcleos de CPU de servidor, contexto de 16.384 tokens y sin memory mapping.
+Resultados publicados por el autor. Test propio sobre 138 tareas retenidas en telefonos ficticios; Orvena es un benchmark externo de agentes (parte en ingles, 48 tareas). Precision completa evaluada en vLLM con decodificacion greedy.
 
-| Test | Modelo base (LFM3-1.7B) | PhoneAgent-1.7B | Mejor |
+| Prueba | Modelo base | PhoneAgent-1.7B | Mejor |
 |---|---|---|---|
-| Test propio (/138) | 86 | 116 | PhoneAgent |
-| Mobile Actions, filas exactas | 89,1 % | 85,4 % | Modelo base |
-| Orvena, total (/48) | 29 | 33 | Dentro del ruido |
-| Orvena restraint (/2) | 0 | 1 | Dentro del ruido |
-| Orvena ask (/1) | 0 | 0 | Igual |
+| Test propio (/138) | 86 | 116 | este modelo |
+| Mobile Actions (filas exactas) | 89,1% | 85,4% | modelo base |
+| Orvena (total, /48) | 29 | 33 | dentro del ruido |
+| Orvena restraint (/2) | 0 | 1 | dentro del ruido |
+| Orvena ask (/1) | 0 | 0 | igual |
 
-Rendimiento por cuantización (llama.cpp, 4 núcleos de CPU):
+Rendimiento por cuantizacion (llama.cpp, 4 nucleos de CPU de servidor, contexto 16.384, sin memory mapping):
 
-| Fichero | Tamano | Test propio (/138) | Orvena (/48) | RAM pico | Vel. prompt (tok/s) | Vel. generacion (tok/s) |
+| Archivo | Tamano | Test propio (/138) | Orvena (/48) | RAM pico | Velocidad prompt (tok/s) | Velocidad generacion (tok/s) |
 |---|---|---|---|---|---|---|
 | Q4_K_M | 1.049 MiB | 113 | 28 | 1.476 MiB | 100 | 23,1 |
-| Q5_K_M (recomendado) | 1.200 MiB | 120 | 31 | 1.628 MiB | 107 | 20,6 |
+| Q5_K_M | 1.200 MiB | 120 | 31 | 1.628 MiB | 107 | 20,6 |
 | Q6_K | 1.362 MiB | 113 | 29 | 1.786 MiB | 105 | 20,2 |
 | Q8_0 | 1.761 MiB | 117 | 30 | 2.181 MiB | 77 | 16,2 |
 
-El autor advierte que, con estos tamaños de muestra, una diferencia inferior a unas 12 tareas en el test propio está dentro del ruido (dos errores estándar de la diferencia). La precisión completa sobre vLLM obtiene 116/138 en el test propio.
+En un Samsung Galaxy S23 Ultra (contexto 8.192, greedy, 10 peticiones), el Q8_0 en CPU fue el mas rapido: 18,7 s de media por peticion (15,7 s hasta la primera palabra), 131 tok/s de prompt y 16,8 tok/s de generacion, con 34,2 mWh por peticion. El Q5_K_M en GPU (Adreno 740, OpenCL, flash attention) tardo 33,7 s por peticion con 6,0 tok/s de generacion y 32,6 mWh.
 
 ## Requisitos de hardware
 
-- Inferencia en dispositivo: Q5_K_M requiere unos 1.628 MiB de RAM pico; Q4_K_M baja a 1.476 MiB; Q8_0 sube a 2.181 MiB.
-- GPU de consumo: el modelo a precisión completa (unos 3,5 GB en FP16) cabe holgadamente en tarjetas de 8 GB o más, como RTX 3060, RTX 4060 o RTX 4090.
-- GPU de centro de datos: A100 y H100 son sobredimensionadas para este tamaño; su uso solo se justifica por agregación de muchas peticiones concurrentes.
-- Despliegue en servidor: transformers o vLLM con los pesos safetensors; llama.cpp para GGUF en CPU o en dispositivo.
-- Despliegue en movil: llama.cpp con los ficheros GGUF; existe una variante LiteRT-LM para el runtime de Google en el repositorio alexc09/PhoneAgent-1.7B-LiteRT.
-- Throughput medido en CPU (4 núcleos): entre 16,2 y 23,1 tokens/s de generación y entre 77 y 107 tokens/s de procesamiento de prompt según cuantización. No se publican cifras de latencia en GPU ni en teléfono.
+- VRAM/RAM para inferencia: entre 1.476 MiB (Q4_K_M) y 2.181 MiB (Q8_0) de RAM pico en llama.cpp; el modelo completo en safetensors requiere aproximadamente 3,5 GB en FP16.
+- GPU de servidor: A100, H100 o similares para despliegue en vLLM a precision completa; el modelo es lo bastante pequeno para compartir GPU con otros servicios.
+- GPU de consumo: cabe holgadamente en cualquier GPU con 4 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090, etc.); en telefonos, el Adreno 740 del Galaxy S23 Ultra ejecuta todas las capas en GPU via OpenCL.
+- Despliegue: vLLM y transformers para safetensors; llama.cpp para GGUF; LiteRT-LM para el runtime de Google en Android; Ollama y TGI no estan documentados por el autor pero son compatibles con el formato GGUF/safetensors en general.
+- Latencia: en servidor con 4 nucleos de CPU, 100-107 tok/s de prompt y 16-23 tok/s de generacion; en telefono, 6-17 tok/s de generacion y 18,7-48,0 s por peticion completa segun archivo y dispositivo.
+- Consumo energetico: 32,6-80,9 mWh por peticion en el Galaxy S23 Ultra, con avisos termicos de ninguno a moderado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PhoneAgent-1.7B | 1,7 B | 16.384 | Tool calling sobre datos del telefono, 18 herramientas | lfm1.0 | Hugging Face (safetensors, GGUF, LiteRT) |
-| LiquidAI/LFM3-1.7B (base) | 1,7 B | No disponible en la informacion | Modelo generalista | lfm1.0 | Hugging Face |
-| GLM-5.3-Flash (profesor) | No disponible en la informacion | No disponible en la informacion | Generacion de datos sinteticos | MIT | No disponible en la informacion |
+| PhoneAgent-1.7B | 1,7 B | 16.384 (probado) | Agente telefonico on-device | lfm1.0 | Hugging Face, GGUF, LiteRT-LM |
+| LiquidAI/LFM3-1.7B (base) | 1,7 B | no disponible | Modelo generalista | lfm1.0 | Hugging Face |
+| Modelos de agente movil de 3-7 B | 3-7 B | variable | Agente general | variable | variable |
 
-El modelo base supera a PhoneAgent en Mobile Actions (89,1 % frente a 85,4 % en filas exactas), lo que indica que el ajuste fino especializa el modelo en su conjunto de herramientas a costa de generalidad en comandos de aplicaciones ajenos a ese esquema. No se dispone de datos de otros asistentes de telefonía comparables en la información proporcionada.
+La comparacion directa mas relevante es con su modelo base: PhoneAgent mejora el test propio de 86 a 116 sobre 138, pero empeora en Mobile Actions (85,4% frente a 89,1%), lo que indica una especializacion clara en el dominio telefonico a costa de generalidad. No se dispone de datos de otros modelos comparables en la informacion proporcionada; para alternativas de la misma categoria (asistentes on-device de menos de 2 B) los datos son "no disponible".
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documenta comportamiento en castellano ni en otros idiomas.
-- Está especializado en sus 18 herramientas; su rendimiento cae fuera de ese esquema, como muestra el resultado inferior en Mobile Actions frente al modelo base.
-- Entrenado exclusivamente con datos sintéticos de teléfonos ficticios; puede generalizar mal a estructuras de datos reales muy distintas.
-- Riesgo de alucinación en la síntesis de resúmenes y borradores, mitigado en parte por el diseño de confirmación antes de enviar.
-- Las diferencias de puntuación por debajo de unas 12 tareas en su test propio están dentro del ruido estadístico; no deben interpretarse como mejoras reales.
-- La licencia lfm1.0 ("other") impone condiciones específicas; debe revisarse el fichero LICENSE antes de cualquier uso comercial.
-- El modelo no envía mensajes ni realiza llamadas por sí mismo, pero las herramientas que ejecuta (recordatorios, temporizadores, notas) actúan directamente, lo que exige validar la integración en producción.
-- No se documentan sesgos específicos ni evaluaciones de seguridad más allá de los conjuntos restraint y ask de Orvena, con muy pocos casos (2 y 1 respectivamente).
-- El repositorio ocupa 14,7 GB por acumular todas las cuantizaciones y los pesos completos; conviene descargar solo el fichero necesario.
+- Solo soporta ingles; no hay evidencia de rendimiento en castellano u otros idiomas.
+- Entrenado exclusivamente con datos sinteticos sobre telefonos ficticios; puede generalizar peor a la variedad real de bandejas de entrada, nombres y formatos de fecha.
+- Riesgo de alucinacion en resumenes y borradores, especialmente cuando la busqueda devuelve resultados ambiguos o vacios.
+- Peor rendimiento que el modelo base en Mobile Actions (85,4% frente a 89,1%), lo que sugiere cierta perdida de capacidad generalista tras el ajuste fino.
+- Las diferencias de menos de unas 12 tareas en el test propio estan dentro del ruido estadistico; no deben interpretarse como mejoras reales.
+- Depende de las definiciones exactas de las 18 herramientas; con otras herramientas o esquemas distintos el rendimiento puede degradarse.
+- Licencia lfm1.0: es necesario revisar los terminos del archivo LICENSE del repositorio antes de un uso comercial; no es una licencia permisiva tipo Apache o MIT.
+- El diseno de seguridad depende de la aplicacion anfitriona: el modelo prepara borradores y solicita confirmacion, pero la app debe implementar correctamente esos flujos para evitar envios no deseados.
+- Los tiempos medidos en telefono corresponden a una sola ejecucion por archivo y dispositivo, con posible contaminacion termica; deben tratarse como orientativos.
+- No se documentan sesgos especificos, pero al entrenarse con datos sinteticos generados por un LLM puede heredar sesgos de ese generador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alexc09/PhoneAgent-1.7B
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Variante LiteRT-LM: https://huggingface.co/alexc09/PhoneAgent-1.7B-LiteRT
+- Repositorio LiteRT-LM: https://huggingface.co/alexc09/PhoneAgent-1.7B-LiteRT
 - Dataset de entrenamiento: https://huggingface.co/datasets/alexc09/PhoneAgent-data
-- Benchmark Mobile Actions: https://huggingface.co/datasets/google/mobile-actions
-- Benchmark Orvena: https://huggingface.co/datasets/Orvena/orvena-bench
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Licencia: LICENSE (incluida en el repositorio del modelo)
+- Paper, blog o demo adicionales: no disponible

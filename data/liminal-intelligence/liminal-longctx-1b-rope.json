@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "liminal-intelligence/liminal-longctx-1b-rope",
+  "slug": "liminal-intelligence-liminal-longctx-1b-rope",
+  "author": "liminal-intelligence",
+  "url": "https://huggingface.co/liminal-intelligence/liminal-longctx-1b-rope",
+  "created_at": "2026-12-07T02:04:12.000Z",
+  "updated_at": "2026-12-07T02:04:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "research",
+    "liminal-intelligence",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "liminal - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/liminal",
+      "snippet": "liminal : définition, synonymes, orthographe et exemples. Qui est au niveau du seuil de perception, qui est tout juste perceptible…Read more"
+    },
+    {
+      "title": "Espace liminaire — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Espace_liminaire",
+      "snippet": "Dans l' esthétique Internet, un espace liminaire (aussi connu sous le nom de liminal space en anglais, souvent mal traduit en français …Read more"
+    },
+    {
+      "title": "Définition de liminal | Dictionnaire français - La langue française",
+      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/liminal",
+      "snippet": "Mar 31, 2024 · Liminal - Adjectif Relatif à un état ou une phase de transition, situé à la frontière entre deux états, espaces ou …Read more"
+    },
+    {
+      "title": "liminal — Wiktionnaire, le dictionnaire libre",
+      "url": "https://fr.wiktionary.org/wiki/liminal",
+      "snippet": "Je ne me sentais ni en sécurité ni en danger, mais quelque part entre les deux, dans un espace liminal, passant d’une vie à l’autre. …Read more"
+    },
+    {
+      "title": "Définitions : liminal - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/liminal/47178",
+      "snippet": "liminal - Définitions Français : Retrouvez la définition de liminal, ainsi que les synonymes... - synonymes, homonymes, difficultés, …Read more"
+    }
+  ]
+}

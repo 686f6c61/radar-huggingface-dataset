@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Wstf-Odin-Forge es un modelo de lenguaje ultracompacto de 0,6 mil millones de parametros (596.049.920 segun los pesos en safetensors) desarrollado por Wasserstoff Innovation. Se construye mediante ajuste fino sobre Qwen/Qwen3-0.6B y se distribuye con licencia Apache-2.0. Su proposito no es la generacion de texto generalista, sino actuar como orquestador agentico especializado en la emision de procedimientos operativos estandar (SOP) autenticos por oficio, con anclaje temporal, planificacion de flujos de trabajo y llamada estricta a herramientas.
+Wstf-Odin-Forge (v3.1) es un modelo de lenguaje ultracompacto de 0,6 mil millones de parámetros desarrollado por Wasserstoff Innovation (Wasserstoff-AI), construido mediante ajuste fino sobre Qwen/Qwen3-0.6B. Está diseñado específicamente como orquestador agéntico conversacional, con énfasis en descubrimiento interactivo de requisitos, aplicación de procedimientos operativos estándar (SOP) profesionales y razonamiento temporal con soporte de tool calling y function calling. Se distribuye bajo licencia Apache-2.0 en formatos BF16 safetensors, GGUF Q8_0 y Q4_K_M, además de un Modelfile listo para Ollama.
 
-El modelo aborda un problema concreto: los LLM generalistas tienden a producir SOP genericos y desactualizados, y fallan al mapear cada etapa de un procedimiento a las herramientas disponibles en un runtime agentico. Odin-Forge aplica, ya en el primer turno, reglas doradas especificas de cada profesion (abogacia, ingenieria de software, diseno UX, edicion de video, guion) dentro de etiquetas think, y emite planes estructurados compatibles con LangGraph, Ollama y llama.cpp.
+El modelo resuelve el problema de integrar un agente ligero capaz de ejecutarse en CPU o hardware de consumo manteniendo una alta fiabilidad en la generación de JSON válido para herramientas (100 % en formato y 98,3 % en validez estricta de esquema sobre n=120 según el autor). Incorpora un modo de razonamiento con etiquetas think heredado de Qwen3, y aplica "reglas de oro" específicas por oficio dentro de ese bloque de razonamiento para generar SOP estructurados en seis etapas.
 
-Su relevancia actual reside en la combinacion de un tamano minimo (inferencia en CPU y GPU de consumo) con un cumplimiento estricto de esquemas JSON y tool calling, lo que lo hace apto para despliegues en el borde y entornos con recursos limitados. El contexto maximo no esta declarado en la informacion disponible.
+Su relevancia actual radica en la combinación de tamaño reducido (596 millones de parámetros reales en safetensors), huella mínima (378 MB en Q4_K_M) y throughput de aproximadamente 88-91 tokens por segundo en CPU, lo que lo hace adecuado para pipelines LangGraph, RAG temporal y despliegues locales sin GPU. El contexto operativo recomendado en los ejemplos de la model card es de 8192 tokens.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3-0.6B) |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (safetensors), GGUF Q8_0 (8,50 BPW), GGUF Q4_K_M (5,24 BPW) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-0.6B) |
+| Parámetros totales | 596.049.920 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; los ejemplos usan num_ctx=8192 |
+| Tipos de cuantización | BF16 (safetensors), GGUF Q8_0 (8,50 BPW), GGUF Q4_K_M (5,24 BPW) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (BF16), GGUF, Modelfile de Ollama |
 
 ## Arquitectura y entrenamiento
 
-Odin-Forge es un ajuste fino de Qwen3-0.6B, un transformer decoder-only denso. La model card describe una "arquitectura cognitiva de cuatro fases" orientada a la planificacion SOP: identificacion del oficio y reglas doradas, anclaje temporal y verificacion de fuentes, mapeo de etapas a herramientas y auditoria de calidad. El modelo conserva la plantilla nativa de Qwen3, incluyendo etiquetas think para el razonamiento y el formato de tool calling de dicha familia.
+El modelo parte de Qwen/Qwen3-0.6B, un transformer decoder-only con modo de razonamiento nativo mediante etiquetas think y plantilla de herramientas integrada. Wasserstoff-AI ha realizado un ajuste fino orientado a tres ejes: descubrimiento conversacional (formular preguntas aclaratorias ante peticiones ambiguas en lugar de disparar llamadas a herramientas de forma prematura), aplicación de SOP profesionales por oficio (abogado, diseñador UI/UX, editor de vídeo, guionista, ingeniero de software y oficios no vistos en zero-shot como líder de ensayo clínico) y orquestación estricta de tool calling con esquemas JSON.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card si menciona componentes funcionales como memoria de errores (bug-memory), recuperacion aumentada temporal (temporal-RAG) y planificacion de tablero de larga duracion, que sugieren un entrenamiento orientado a tareas agenticas y verificacion de frescura documental, aunque sin especificar la metodologia exacta.
+La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se documenta que las "reglas de oro" por oficio se aplican dentro del bloque de razonamiento (etiquetas think) y que el modelo genera SOP estructurados en seis etapas mapeadas directamente a las herramientas disponibles. La innovación principal es la combinación de razonamiento temporal (verificación de la fecha actual antes de responder consultas de frescura, detección de documentos obsoletos y resolución de conflictos legales multi-hop) con un comportamiento conversacional corregido en v3.1 que evita bucles y llamadas a herramientas prematuras sin necesidad de system prompt.
 
 ## Capacidades
 
-- Generacion de SOP profesionales por oficio: abogacia, ingenieria de software, diseno UX/producto, edicion de video y guion, con reglas especificas por disciplina.
-- Razonamiento con etiquetas think para auditar y estructurar el plan antes de responder.
-- Tool calling y function calling con cumplimiento estricto de esquema JSON (100% de validez declarada en 220 casos).
-- Orquestacion agentica y planificacion multi-paso, con soporte declarado para LangGraph y reanudacion de planes de larga duracion.
-- Anclaje temporal: verificacion de la fecha actual, deteccion de documentos obsoletos y busqueda en fuentes primarias con filtro since_date.
-- Memoria de errores y recuperacion aumentada (bug-memory, RAG, temporal-RAG).
-- Generalizacion zero-shot a oficios no vistos (evaluada en Clinical Trial Lead).
-- Capacidades multilingues: solo ingles declarado.
+- Generación de texto conversacional multi-turno con preguntas aclaratorias ante prompts ambiguos.
+- Razonamiento con modo think (etiquetas think) heredado de Qwen3.
+- Tool calling y function calling con salida JSON estructurada y validación estricta de esquema.
+- Orquestación agéntica multi-paso: planificación en tablero de tareas, adquisición de documentación web oficial y bucles de memoria episódica de errores.
+- Generación de SOP profesionales en seis etapas para distintos oficios, con checklist de QA.
+- Razonamiento temporal: consulta de fecha actual, detección de documentación obsoleta y resolución de conflictos legales multi-hop.
+- Integración con LangGraph mediante langchain-ollama y bind_tools.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Generacion de SOP para equipos legales: el modelo produce procedimientos de investigacion y redline de contratos (por ejemplo, adendas de privacidad SaaS) aplicando IRAC y jerarquia de autoridades, util para estandarizar el trabajo de equipos juridicos internos.
-- Orquestacion de agentes en LangGraph: emite planes estructurados que mapean cada etapa a herramientas concretas, lo que permite integrarlo como nodo planificador en pipelines agenticos existentes.
-- Asistencia en ingenieria de software: genera procedimientos de depuracion con analisis de radio de impacto, ediciones minimas y guardarrailes de seguridad, adecuado para flujos de CI/CD con verificacion automatizada.
-- Diseno de producto y UX: elabora matrices de estados (vacio, carga, error) y checklists de accesibilidad WCAG AA, util para equipos que necesitan plantillas de revision consistentes.
-- Postproduccion de video: produce SOP de ingesta, montaje A-Roll/B-Roll, mezcla de loudness LUFS y control de calidad final, aplicable como guia operativa en estudios pequenos.
-- Despliegue en el borde o en CPU: con GGUF Q4_K_M (378 MB) puede ejecutarse en Ollama sobre hardware de consumo o servidores sin GPU, para asistentes internos de bajo coste.
-- Verificacion de frescura documental en RAG: comprueba fechas y descarta fuentes cacheadas obsoletas antes de responder, util en bases de conocimiento corporativas que requieren trazabilidad temporal.
+- Descubrimiento de requisitos en asistentes de producto: ante un prompt vago como "quiero crear una app", el modelo formula preguntas aclaratorias concisas (plataforma, audiencia, problema central, stack) antes de proponer una arquitectura, evitando llamadas prematuras a herramientas.
+- Orquestación de agentes en LangGraph: se integra vía ChatOllama con bind_tools, exponiendo herramientas como obtención de fecha o inicialización de tablero de tareas, y devuelve tool_calls con JSON válido en el 100 % de los casos evaluados por el autor.
+- Generación de SOP legales: con el rol de abogado senior corporativo, produce un SOP de seis etapas con checklist de QA para revisar un DPA de SaaS empresarial, apoyándose en sus reglas de oro específicas del oficio.
+- Planificación de producción audiovisual: como editor de vídeo senior, genera un SOP editorial completo (especificaciones de entrega, radio cut de A-Roll, B-Roll, audio LUFS, color, QC) para un documental 4K de YouTube.
+- RAG temporal y verificación de vigencia documental: comprueba primero la fecha actual, detecta estatutos o documentos obsoletos y selecciona fuentes oficiales de 2026 frente a blogs o foros.
+- Despliegue local en CPU para prototipado: con Q4_K_M (378 MB) y aproximadamente 91 tok/s en CPU, permite iterar sobre flujos agénticos en portátiles sin GPU.
+- Automatización de planificación de tareas: inicializa planes estructurados con objetivo, lista de tareas y checklist mediante herramientas dedicadas, útil en pipelines de gestión de proyectos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados de forma independiente):
 
-| Metrica | Valor |
-|---|---|
-| Temporal Freshness, Self-Audit & Legal Multi-Hop (n=10) | 100,0% |
-| Professional SOP Personalities Score (7 oficios, 2 zero-shot) | 93,5 / 100 |
-| Unseen Orchestration Pass Rate (n=120) | 90,8% |
-| Core Tool & Bug-Memory Pass Rate (n=100) | 83,0% |
-| Strict Tool-Call Schema Validity (n=220) | 100,0% |
-| Zero-Shot Cloud Security & Ops Rules (dominio no visto) | 100,0% |
+| Métrica | Resultado | Contexto |
+|---|---|---|
+| Professional SOP Personalities Score | 90,6 / 100 | 7 oficios, 2 zero-shot; 9/10 superados |
+| Temporal Freshness, Self-Audit & Legal Multi-Hop | 80,0 % | n=10; base Qwen3-0.6B: 40,0 % |
+| Valid Tool-Call JSON Format | 100,0 % | n=120 |
+| Strict Tool-Call Schema Validity | 98,3 % | n=120 |
+| Unseen Orchestration Pass Rate | 76,7 % | n=120 |
 
-La model card anade cifras internas adicionales no incluidas en el model-index: 87,3% agregado en 220 casos no vistos, 65,0 en codigo multi-archivo en vivo y 5/5 en reglas de seguridad cloud. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Desglose por oficio en SOP: Lawyer 100/100, UI/UX Designer 100/100, Video Editor 100/100, Screenwriter 100/100, Software Engineer 90/100, Clinical Trial Lead (zero-shot) 97/100. En tool calling: 100 % en Task Board Planning, Custom Tool Schemas y Official Web Docs Acquisition; 86,7 % en Episodic Bug-Memory loops.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,2 GB en BF16; unos 0,7 GB con GGUF Q8_0 y unos 0,45 GB con Q4_K_M (mas overhead de contexto).
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM; no requiere A100 ni H100. Funciona en RTX 4090, RTX 3060 y GPUs integradas modestas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna, y tambien en CPU pura con Q4_K_M.
-- Opciones de despliegue: Ollama (via hf.co con etiqueta Q8_0 o Q4_K_M), llama.cpp, Transformers, vLLM y text-generation-inference (declarado en los tags).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 1,2 GB en BF16 (safetensors de 1,19 GB); 610 MB en Q8_0; 378 MB en Q4_K_M.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para BF16; el modelo está pensado principalmente para CPU.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en sistemas sin GPU dedicada.
+- Opciones de despliegue: Ollama (recomendado, con Modelfile incluido), llama.cpp, Transformers, vLLM y text-generation-inference (etiqueta tgi en el repo); compatible con endpoints.
+- Rendimiento en CPU según el autor: aproximadamente 88 tok/s con Q8_0 y 91 tok/s con Q4_K_M.
+- Contexto operativo recomendado: 8192 tokens (num_ctx=8192 en los ejemplos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Wstf-Odin-Forge | 0,6B | no disponible | Orquestacion agentica y SOP | Apache-2.0 |
-| Qwen3-0.6B (base) | 0,6B | no disponible | Texto general | Apache-2.0 |
-| Modelos agenticos de 0,5-1B | no disponible | no disponible | Tool calling general | variable |
+| Wstf-Odin-Forge v3.1 | 0,6 B | no disponible (ejemplos a 8192) | Apache-2.0 | Agente conversacional, SOP, tool calling, razonamiento temporal |
+| Qwen/Qwen3-0.6B (base) | 0,6 B | no disponible en esta ficha | Apache-2.0 | Modelo generalista con modo think y tool calling |
+| Qwen3-1.7B | 1,7 B | no disponible en esta ficha | Apache-2.0 | Generalista de mayor tamaño, misma familia |
 
-La comparacion con alternativas especializadas en orquestacion agentica de tamano similar no esta disponible en la informacion proporcionada; el referente directo es su modelo base Qwen3-0.6B, sobre el que anade ajuste especifico para SOP y tool calling estricto.
+El único punto de comparación cuantitativo disponible es el modelo base: en la métrica de frescura temporal y multi-hop legal, Odin-Forge alcanza 80,0 % frente al 40,0 % de Qwen3-0.6B. No se dispone de datos comparativos con otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- El contexto maximo no esta documentado, lo que dificulta dimensionar conversaciones largas o documentos extensos.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente; deben tomarse con cautela.
-- Riesgo de alucinacion inherente a un modelo de 0,6B, especialmente en dominios legales o de seguridad donde la precision es critica.
-- El rendimiento en codigo multi-archivo en vivo es bajo (65,0 declarado), por lo que no es adecuado como generador de codigo principal.
-- Sesgos no documentados en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo se apoya en Qwen3-0.6B; conviene revisar las condiciones de la familia base.
-- No debe usarse como sustituto de revision profesional en contextos legales, clinicos o de seguridad sin supervision humana.
+- Idioma: la model card declara únicamente inglés; el rendimiento en castellano no está evaluado y probablemente sea inferior.
+- Tamaño reducido: con 0,6 B de parámetros, la profundidad de razonamiento generalista y el conocimiento factual son limitados frente a modelos de mayor escala; riesgo elevado de alucinación en dominios no cubiertos por sus SOP.
+- Benchmarks no verificados: todas las métricas proceden del autor y están marcadas como no verificadas; los tamaños de muestra son pequeños (n=10 en frescura temporal).
+- Longitud de contexto: no se especifica en la model card; los ejemplos usan 8192 tokens, por lo que contextos mayores no están garantizados.
+- Orquestación en escenarios no vistos: la tasa de éxito en orquestación no vista es del 76,7 %, lo que implica un margen de error relevante en producción.
+- Bucles de memoria episódica de errores: 86,7 % de éxito, el punto más débil del tool calling declarado.
+- Licencia Apache-2.0: permite uso comercial, pero no se ofrece garantía ni soporte; conviene auditar el comportamiento en dominios sensibles (legal, clínico) antes de producción.
+- Dependencia del modo think: el comportamiento de razonamiento depende de la plantilla de Qwen3; usar plantillas incorrectas puede degradar la calidad de las respuestas y del tool calling.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Wasserstoff-AI/odin-forge
-- Sitio del desarrollador: https://thewasserstoff.com
+- Modelo en Hugging Face: https://huggingface.co/Wasserstoff-AI/odin-forge
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Sitio del desarrollador: https://thewasserstoff.com

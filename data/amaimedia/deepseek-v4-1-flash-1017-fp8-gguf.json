@@ -5,7 +5,7 @@
   "author": "AMAImedia",
   "url": "https://huggingface.co/AMAImedia/DeepSeek-V4.1-Flash-1017-FP8-GGUF",
   "created_at": "2026-10-17T14:56:54.000Z",
-  "updated_at": "2026-12-03T13:55:05.000Z",
+  "updated_at": "2026-12-06T04:16:55.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -136,7 +136,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1304,
+  "downloads_30d": 1289,
   "trending_score": 0,
   "parameters": 748494684784,
   "parameters_human": "748.49B",

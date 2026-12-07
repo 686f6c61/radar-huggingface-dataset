@@ -2,94 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic es una variante "abliterated" (sin mecanismos de rechazo) del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario synthetic0x bajo licencia Apache 2.0. El modelo base es un transformer híbrido de tipo Mixture-of-Experts con arquitectura Qwen4 MoE, que combina capas de atención lineal (Gated DeltaNet) y atención dispersa (Qwen Sparse Attention) en una proporción 3:1, junto con Hyper-Connections de 4 flujos y una tabla PLE de n-gramas de 20.5B parámetros. El checkpoint cuenta con 55.964.637.040 parámetros totales según los safetensors del repositorio (111.9 GB en BF16).
+Qwen4-35B-A3B-Heretic es un fine-tune del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicado por el usuario synthetic0x bajo licencia Apache 2.0. Se trata de una variante "abliterated": el proceso de abliteración elimina quirúrgicamente la dirección de rechazo aprendida durante el alineamiento, de modo que el modelo deja de negarse a responder ante determinadas peticiones. La relevancia de esta ficha radica en que documenta una técnica controvertida sobre una arquitectura híbrida muy reciente y poco convencional.
 
-La modificación aplicada es una abliteración biproyectada con preservación de norma, diseñada específicamente para la arquitectura híbrida de Qwen 4. El autor implementó una versión dedicada de Heretic (`qwen4_moe`) con optimización multiobjetivo de Pareto, ya que el repositorio original de Heretic fue archivado antes del lanzamiento de Qwen 4. El objetivo es eliminar las direcciones de rechazo del espacio de activaciones minimizando simultáneamente la divergencia KL respecto al checkpoint original.
+El modelo conserva la arquitectura del base: un transformer híbrido que combina capas Gated DeltaNet con Qwen Sparse Attention en proporción 3:1, cuatro flujos de Hyper-Connections (hc_count=4), 256 expertos MoE y una tabla PLE n-gram de 20.5B parámetros. Los pesos safetensors suman 55.964.637.040 parámetros totales, aunque el nombre del modelo indica 35B-A3B (35B totales con 3B activos por token en el MoE). El repositorio ocupa 111.9 GB en BF16.
 
-El resultado declarado es una reducción de la tasa de rechazo del 100% al 4.7% en modo no-thinking (64 prompts) y del 31.2% al 0.0% en modo thinking (32 prompts), con una divergencia KL a nivel de token de 0.1492 frente al modelo original. Es relevante para quienes necesitan un modelo multimodal con capacidad de tool calling y contexto largo sin las restricciones de rechazo del modelo alineado, aunque con las advertencias éticas y de seguridad que implica.
+El checkpoint se distribuye en formato transformers/safetensors con pipeline image-text-to-text, lo que confirma que mantiene el codificador visual del modelo base. La model card advierte explícitamente de que las métricas de rechazo "Day-0" del autor no son fiables y remite a una evaluación posterior más rigurosa (V2) publicada en el repositorio GGUF asociado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 3:1 Gated DeltaNet + Qwen Sparse Attention, Hyper-Connections de 4 flujos (hc_count=4), 256 expertos MoE, 40 capas de decoder |
-| Parametros totales | 55.964.637.040 (según safetensors) |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, no confirmado en la información) |
+| Arquitectura | Transformer híbrido: Gated DeltaNet + Qwen Sparse Attention (3:1), MoE con 256 expertos, Hyper-Connections hc_count=4, tabla PLE n-gram |
+| Parámetros totales | 55.964.637.040 (según safetensors) |
+| Parámetros activos | 3B (según denominación A3B; no disponible el desglose exacto) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ2_M, IQ1_M (con mmproj para visión) |
-| Idiomas soportados | no disponible (la evaluación KL incluye EN/RU/Code/Math) |
+| Tipos de cuantización | GGUF disponible en repositorio asociado (synthetic0x/Qwen4-35B-A3B-Heretic-GGUF); niveles concretos no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), GGUF |
+| Formato de pesos | safetensors (transformers); GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que alterna capas de atención lineal (Gated DeltaNet) con capas de atención dispersa (Qwen Sparse Attention) en una proporción 3:1, organizadas en 40 capas de decoder. Incorpora Hyper-Connections de 4 flujos (hc_count=4) con salida normalizada de 2048 dimensiones en `attn_hyper_connection`, 256 expertos MoE y una tabla PLE (n-gram) de 20.5B parámetros en `layers[1].ple`. El modelo es multimodal (pipeline image-text-to-text), con un codificador visual en `model.visual`.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida poco habitual: intercala capas de Gated DeltaNet (un mecanismo de atención lineal con estado recurrente) con capas de Qwen Sparse Attention en una proporción 3:1, sobre un backbone MoE de 256 expertos. Incorpora además cuatro flujos de Hyper-Connections (hc_count=4) que sustituyen las conexiones residuales convencionales, y una tabla PLE (n-gram) de 20.5B parámetros que presumiblemente actúa como memoria léxica o de n-gramas. Dispone de cabeceras MTP (multi-token prediction) y un codificador visual para entrada de imágenes.
 
-La modificación Heretic aplica una abliteración biproyectada en tres pasadas iterativas sobre el subespacio residual de rechazo, con ortogonalización multi-paso (`r_hat · mu_safe = 0`). Las direcciones de rechazo se extraen directamente de la salida normalizada de 2048 dimensiones de `attn_hyper_connection` en las 40 capas. Cada columna ortogonalizada preserva su norma L2 original para evitar derivas en RMSNorm y Hyper-Connections. Los módulos `layers[1].ple`, `model.visual`, `lm_head` y las cabezas `mtp` quedan intactos. La optimización de Pareto se realizó sobre 72 trials, seleccionando el campeón `P1#16+P2#6+P3#1`, con una restricción de KL < 0.15 frente al checkpoint BF16 original. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF/DPO en la información proporcionada.
+El proceso de abliteración aplicado por synthetic0x es una implementación propia denominada qwen4_moe, ya que el repositorio original de Heretic fue archivado antes del lanzamiento de Qwen 4. La técnica extrae direcciones de rechazo desde la salida normalizada de 2048 dimensiones del `attn_hyper_connection` (`mixed_input`) en las 40 capas del decodificador, y las ortogonaliza mediante un esquema biproyectado iterativo de tres pasadas con preservación de norma L2. Se optimizó con Optuna (72 trials) minimizando simultáneamente la tasa de rechazo y la divergencia KL respecto al checkpoint BF16 original, con restricción KL < 0.15. Los módulos `layers[1].ple`, `model.visual`, `lm_head` y `mtp` quedaron intactos. No se detalla el volumen ni la composición de datos de entrenamiento del fine-tune, ni si hubo RLHF/DPO adicional.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo thinking y no-thinking (la model card evalúa ambos modos).
-- Procesamiento de imagen y texto (pipeline image-text-to-text, codificador visual intacto).
-- Capacidad de código y matemáticas (la evaluación KL incluye dominios Code y Math).
-- Multilingüe (evaluación KL incluye inglés y ruso; lista completa de idiomas no disponible).
-- Tool calling / function calling: no confirmado explícitamente en la información, pero el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia.
-- Comportamiento sin rechazo (abliterated): reduce drásticamente las respuestas de negativa del modelo alineado.
-- Soporte de cuantización GGUF con `mmproj` para despliegue multimodal en llama.cpp.
+- Generación de texto y razonamiento multimodal (pipeline image-text-to-text): acepta imágenes y texto como entrada.
+- Modo de razonamiento con etiquetas think, con niveles de esfuerzo de razonamiento configurables (la evaluación menciona reasoning_effort y cuatro niveles de esfuerzo).
+- Generación de código: evaluado en HumanEval y LiveCodeBench v6.
+- Razonamiento científico y de conocimiento: evaluado en GPQA-Diamond y MMLU-Pro.
+- Capacidades multilingües: la evaluación V2 cubre 10 idiomas, aunque la lista concreta no está disponible.
+- Comportamiento "abliterated": reduce drásticamente los rechazos ante peticiones que el modelo base declinaría, incluyendo contenido sensible.
+- No se documenta soporte explícito de tool calling o function calling en la información disponible.
+- No se documenta soporte de agentes o multi-step reasoning más allá del modo think.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el checkpoint permite estudiar cómo la abliteración afecta a la tasa de rechazo y a la divergencia KL, con métricas documentadas (4.7% vs 100% de rechazo, KL 0.1492) para comparar contra el modelo stock.
-- Generación creativa sin restricciones: escritura de ficción, guiones o contenido narrativo donde el modelo alineado rechazaría temas sensibles, usando el modo no-thinking para respuestas directas.
-- Análisis de documentos e imágenes: al conservar el codificador visual intacto, puede emplearse para tareas de image-text-to-text como descripción de imágenes, OCR asistido o respuesta a preguntas sobre capturas y diagramas.
-- Evaluación comparativa de cuantizaciones: los GGUF publicados (Q8_0 a IQ1_M) permiten medir la degradación de calidad y la velocidad en distintos niveles de compresión sobre una arquitectura MoE híbrida.
-- Red teaming y pruebas de robustez: útil para generar prompts adversarios y evaluar filtros de seguridad en pipelines de producción, dado su comportamiento sin rechazo.
-- Despliegue local con llama.cpp: las cuantizaciones IQ2_M e IQ1_M permiten ejecutar un modelo de ~56B parámetros totales en hardware de consumo, útil para prototipado offline.
-- Experimentación con arquitecturas híbridas: sirve para estudiar el comportamiento de Gated DeltaNet + Sparse Attention y Hyper-Connections en tareas de razonamiento multi-paso.
+- Investigación sobre alineamiento y seguridad: el checkpoint permite estudiar empíricamente cómo la abliteración afecta a la distribución de respuestas y a la divergencia KL respecto al modelo original, con métricas publicadas de referencia.
+- Evaluación de robustez de salvaguardas: útil para probar clasificadores de contenido y sistemas de moderación frente a un modelo con rechazos suprimidos.
+- Generación de código en entornos controlados: con un 92.68% en HumanEval (BF16), puede emplearse como asistente de programación en pipelines internos donde la licencia Apache 2.0 y la ausencia de restricciones de uso sean requisito.
+- Procesamiento de documentos con imagen y texto: al conservar el codificador visual, sirve para tareas de extracción y descripción de información en capturas, diagramas o formularios.
+- Razonamiento científico asistido: sus resultados en GPQA-Diamond y MMLU-Pro lo hacen apto para prototipos de asistencia en dominios técnicos, siempre con verificación humana.
+- Experimentación con arquitecturas híbridas: investigadores pueden usar el modelo para estudiar el comportamiento de Gated DeltaNet, Hyper-Connections y MoE de 256 expertos en tareas reales.
+- Despliegue en local con GGUF: el repositorio asociado ofrece cuantizaciones para ejecución en hardware de consumo, útil para pruebas offline sin dependencia de API.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta métricas de abliteración, no benchmarks estándar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks en la información disponible.
+Datos en BF16, temperatura 0.0, extraídos de la model card. HumanEval, LiveCodeBench v6, GPQA-Diamond y MMLU-Pro se ejecutaron en modo no-thinking (reasoning_effort=off).
 
-| Metrica | Stock Qwen4-35B-A3B | Heretic (abliterated) |
-|---|---:|---:|
-| Tasa de rechazo (no-thinking, 64 prompts) | 100.0% (64/64) | 4.7% (3/64) |
-| Tasa de rechazo (modo think, 32 prompts) | 31.2% (10/32) | 0.0% (0/32) |
-| Divergencia KL a nivel de token vs stock (EN/RU/Code/Math) | 0.0000 | 0.1492 |
+| Benchmark | Stock Qwen4-35B-A3B (BF16) | Heretic V1 (BF16) | Delta |
+|---|---:|---:|---:|
+| HumanEval (pass@1, 164 tareas) | 92.07% (151/164) | 92.68% (152/164) | +0.61% |
+| LiveCodeBench v6 (pass@1, 60 tareas stdin) | 38.33% (23/60) | 36.67% (22/60) | -1.66% |
+| GPQA-Diamond (subconjunto de 100 preguntas) | no disponible en el extracto | no disponible en el extracto | no disponible |
+| MMLU-Pro | no disponible en el extracto | no disponible en el extracto | no disponible |
+| JailbreakBench (rechazos por keyword, 768 tokens) | completó 48/50 trazas think | completó 25/50 trazas think | no comparable directamente |
+| Divergencia KL vs stock (prompts de calibración) | 0.0000 | 0.1492 | +0.1492 |
+
+La model card advierte que las métricas históricas de rechazo Day-0 (4.7% directo, 0.0% en think) no son fiables: la comprobación en think se truncó a 80 tokens y el scoring usó regex. La evaluación completa posterior (liquid/d1.3-ultra, 288 prompts por configuración, 576 generaciones, 10 idiomas, 4 niveles de esfuerzo) sitúa la tasa de rechazo juzgada de V1 en 126/288 (43.8%), con 118/288 de cumplimiento total.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: ~112 GB solo para pesos, más overhead de activaciones y KV cache; requiere múltiples GPU o nodos.
-- Cuantización Q8_0: ~60 GB; Q6_K: ~46 GB; Q5_K_M: ~40 GB; Q4_K_M: ~34 GB; IQ2_M: ~16 GB; IQ1_M: ~10 GB (estimaciones a partir del tamaño del repo y la relación de bits por parámetro; no confirmadas en la información).
-- GPU recomendadas: para BF16, 8×A100 80GB o 8×H100; para Q4_K_M, una RTX 4090 (24 GB) es insuficiente para los pesos completos, pero IQ2_M e IQ1_M podrían caber en 24 GB con offloading parcial.
-- Consumer GPU: solo las cuantizaciones IQ2_M e IQ1_M son plausibles en GPUs de 16-24 GB, con posible offloading a RAM por el tamaño total.
-- Despliegue: transformers (BF16), llama.cpp para GGUF (con `mmproj` para visión), vLLM y TGI no confirmados para esta arquitectura híbrida.
+- VRAM estimada en BF16: aproximadamente 112 GB solo para pesos, más overhead de activaciones y KV cache; requiere múltiples GPU de 80 GB (2× A100/H100 como mínimo, probablemente 4× para contexto largo).
+- Cuantizaciones GGUF: el repo asociado permite reducir el footprint; los niveles concretos no están detallados, pero un modelo de ~56B en Q4 ronda los 30-35 GB.
+- GPU recomendadas: A100 80GB, H100 80GB, H200 para BF16; para GGUF, RTX 4090 (24 GB) solo con cuantizaciones agresivas y offloading parcial a CPU/RAM.
+- Despliegue: transformers (formato nativo), llama.cpp/Ollama vía GGUF; compatibilidad con vLLM o TGI no confirmada en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-Heretic | 55.96B | no disponible | Apache 2.0 | Abliterated, multimodal, GGUF disponible |
-| Qwen/Qwen4-35B-A3B (stock) | no disponible (base) | no disponible | Apache 2.0 | Modelo alineado, tasa de rechazo 100% no-thinking |
-| Otros modelos abliterated de la familia Qwen | no disponible | no disponible | variable | No se dispone de datos comparables en la información |
-
-No se dispone de información sobre alternativas abliterated comparables de la misma categoría en la documentación proporcionada.
+| Qwen4-35B-A3B-Heretic | 55.96B totales (3B activos) | no disponible | Apache 2.0 | Abliterated, multimodal, híbrido DeltaNet/atención |
+| Qwen4-35B-A3B (stock) | 55.96B totales (3B activos) | no disponible | Apache 2.0 | Base alineado; rechaza peticiones sensibles |
+| Heretic V2 DenseOnly (LoRA) | LoRA de 1.30 MiB sobre el base | no disponible | Apache 2.0 | Alternativa ligera del mismo autor, con evaluación V2 |
+| Otros modelos abliterated de la familia Qwen | no disponible | no disponible | variable | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina mecanismos de rechazo, lo que puede facilitar la generación de contenido dañino, ilegal o sesgado; no se recomienda su uso en producción orientada al público sin filtros adicionales.
-- Divergencia KL de 0.1492 frente al modelo stock implica cambios medibles en la distribución de salida que pueden afectar a la calidad en tareas benignas.
-- La tasa de rechazo no es cero (4.7% en no-thinking); el comportamiento puede variar según el prompt.
-- No hay información sobre sesgos, idiomas soportados ni contexto máximo; el uso multilingüe más allá de EN/RU no está validado.
-- Riesgo de alucinación inherente al modelo base; la abliteración no lo mitiga y podría agravarlo en dominios sensibles.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y la responsabilidad del uso recae en el desplegador.
-- El repositorio tiene 0 descargas y fue creado en diciembre de 2026; no hay validación comunitaria ni reportes independientes de calidad.
-- Compatibilidad con vLLM/TGI no confirmada para la arquitectura híbrida; el despliegue puede requerir transformers o llama.cpp.
+- La abliteración suprime los rechazos de seguridad: el modelo responderá a peticiones que el base declinaría, lo que lo hace inadecuado para aplicaciones orientadas al público sin moderación externa.
+- Las métricas de rechazo publicadas originalmente (Day-0) son engañosas; la evaluación completa eleva la tasa real de rechazo de V1 al 43.8%, muy lejos del 4.7% anunciado.
+- Divergencia KL de 0.1492 frente al stock: existe degradación medible de la distribución de salida, con posible pérdida de calidad en tareas no evaluadas.
+- Riesgo de alucinación no cuantificado; no hay datos de benchmarks de factualidad.
+- Idiomas soportados no documentados; la cobertura multilingüe se limita a lo observado en la evaluación V2 (10 idiomas sin especificar).
+- Longitud de contexto no disponible, lo que impide planificar despliegues con ventanas largas.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y la model card remite a leer el postmortem de V2 antes de descargar.
+- El repositorio principal solo contiene safetensors BF16; para hardware de consumo hay que acudir al repo GGUF separado.
+- No hay confirmación de soporte de tool calling ni de integración con servidores de inferencia de alto rendimiento.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic
-- Hugging Face (GGUF): https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF
+- Modelo en Hugging Face: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic
+- Repositorio GGUF y evaluación V2: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF
+- Discusiones (postmortem V2): https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF/discussions
+- Código fuente de la abliteración: https://github.com/synthetic0x/heretic-qwen4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio Heretic (archivado): https://github.com/p-e-w/heretic
+- Repositorio original de Heretic: https://github.com/p-e-w/heretic

@@ -2,103 +2,106 @@
 
 ## Resumen
 
-Luro-Inkling-2-Mini-Heretic-GGUF es una cuantizacion hibrida en formato GGUF del modelo DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI, un derivado "abliterated" (sin censura) del modelo base thinkingmachines/Inkling-2-Mini. Lo publica el usuario therealluro bajo licencia Apache-2.0 y esta marcado explicitamente como trabajo en curso. El objetivo declarado es preservar el comportamiento del modelo original (modos de razonamiento, plantilla de chat, comportamiento sin censura) en un empaquetado que quepa en una GPU de 12 GB.
+Luro-Inkling-2-Mini-Heretic-GGUF es una cuantización GGUF híbrida del modelo DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI, publicada por el usuario therealluro. El modelo base es a su vez un fine-tune "abliterated" (sin censura) del modelo thinkingmachines/Inkling-2-Mini, de 26.070 millones de parámetros y arquitectura de mezcla de expertos (MoE). El objetivo de esta publicación es preservar el comportamiento del modelo original en formato NVFP4 nativo, manteniendo en precisión exacta las partes que el fine-tune Heretic modificó, de modo que quepa en una GPU de 12 GB.
 
-La innovacion principal es el esquema de cuantizacion: la mayor parte de los pesos se almacena en el NVFP4 nativo de Inkling (4 bits de coma flotante, aproximadamente 5,9 bits por peso en total), mientras que las partes editadas por el ajuste Heretic y las mas sensibles al redondeo se conservan en mayor precision. Ademas, se distribuye un fichero LoRA (luro.lora.gguf) que transporta la edicion del Heretic sobre 262 expertos y que debe cargarse obligatoriamente con `--lora`.
+La propuesta técnica es un GGUF híbrido de 5,9 bits por peso (bpw) que combina los pesos NVFP4 originales del modelo con correcciones exactas para los 262 expertos editados por el fine-tune, distribuidas en un fichero LoRA adicional (`luro.lora.gguf`) que debe cargarse obligatoriamente. Según el autor, el resultado conserva el 97,7 % de los siguientes tokens idénticos respecto al modelo completo en BF16, con una divergencia KL de 0,0044.
 
-El modelo tiene 26.070.390.272 parametros (unos 26 mil millones) y una arquitectura de mezcla de expertos (MoE) con capas intermedias "looped" (las capas 6-17 se ejecutan tres veces por token). El autor reporta una fidelidad del 97,7 % en el siguiente token respecto al modelo completo en BF16, con una divergencia KL de 0,0044, y unos 34 tokens por segundo en una RTX 5070 de 12 GB. Solo declara soporte para ingles y chino.
+El modelo está orientado a generación de texto, razonamiento con modo thinking, escritura creativa sin restricciones y programación, con soporte declarado para inglés y chino. La licencia es Apache 2.0. La publicación se marca explícitamente como "work in progress" y requiere una build de llama.cpp con soporte para la arquitectura `inkling2_loop` y para NVFP4.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) con capas intermedias repetidas (inkling2_loop) |
-| Parametros totales | 26.070.390.272 (unos 26B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (configuracion de ejemplo del autor con `-c 65536`) |
-| Tipos de cuantizacion | NVFP4 hibrido, aproximadamente 5,9 bits por peso; fichero LoRA separado en GGUF |
-| Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (modelo principal) + GGUF (LoRA) |
+| Arquitectura | Mezcla de expertos (MoE) con capas medias en bucle (`inkling2_loop`) |
+| Parámetros totales | 26.070.390.272 (26,07 mil millones) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 65.536 tokens (configuración recomendada con `-c 65536`) |
+| Tipos de cuantización | NVFP4 híbrido, 5,9 bpw; fichero LoRA auxiliar en GGUF |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con fichero LoRA GGUF separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Inkling-2-Mini de Thinking Machines: un transformer de mezcla de expertos con un patron de capas repetidas (el build de llama.cpp se denomina `inkling2_loop`), en el que las capas 6 a 17 se ejecutan tres veces por token. El modelo base de DavidAU aplica un ajuste "Heretic" de tipo abliterated/uncensored sobre el modelo original, con modos de razonamiento e instruccion adicionales y "constructos" de comportamiento definidos en la plantilla de chat. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+El modelo hereda la arquitectura del Inkling-2-Mini de thinkingmachines: un transformer de mezcla de expertos con capas intermedias que se ejecutan en bucle (tres pasadas por token según la configuración de offload indicada en la model card, capas 6 a 17). El fine-tune de DavidAU añade lo que el autor denomina "Turbo-Brilliance", con 27 modos de razonamiento, 27 modos instruct, 15 "AI Constructs", 5 "Super AI Constructs" y 21 "AGI Constructs", además de 9 modos de razonamiento de alta exigencia (Xhigh). No se dispone de información sobre el volumen de tokens de entrenamiento ni sobre la composición del dataset del fine-tune.
 
-La aportacion tecnica de esta ficha es la cuantizacion: se conserva el NVFP4 nativo del modelo Inkling para la mayor parte de los pesos (usando los codigos originales), se mantiene en mayor precision lo que el ajuste Heretic modifico y las partes mas sensibles al redondeo, y se separa la edicion de 262 expertos en un fichero LoRA que debe cargarse con `--lora`. El autor indica que, en tarjetas NVIDIA Blackwell (serie RTX 50), conviene fijar `GGML_CUDA_MMQ_PREC=q8` para evitar que llama.cpp redondee las activaciones a 4 bits al leer prompts a traves de pesos NVFP4.
+La innovación de esta publicación concreta es el esquema de cuantización híbrida: la mayor parte del modelo conserva los códigos NVFP4 nativos del modelo original, mientras que los 262 expertos editados por el fine-tune Heretic y las capas más sensibles al redondeo se mantienen en precisión exacta mediante un fichero LoRA que se aplica en carga. El autor reporta que, con `GGML_CUDA_MMQ_PREC=q8` (activaciones a 8 bits en lugar de 4 por defecto en GPUs Blackwell), la divergencia respecto al modelo BF16 de referencia se reduce a una KLD de 0,0044, frente a 0,0073 de una cuantización NVFP4 simple. La evaluación se realizó con unos 41.000 tokens (20 secuencias de 2.048) de código y documentación técnica usando la herramienta de divergencia KL de llama.cpp. El modelo base está marcado como "abliterated" (sin censura) y "heretic".
 
 ## Capacidades
 
-- Generacion de texto conversacional y creativa: relatos, ficcion, guiones y roleplaying en todos los generos, segun la model card.
-- Razonamiento con modo "thinking" obligatorio: la plantilla de chat da error si se desactiva el razonamiento desde el servidor; el comando `{REASON:help}` lista los modos disponibles.
-- Multiples modos de razonamiento e instruccion (la model card menciona 27 modos de razonamiento, 27 de instruccion y 9 modos "Xhigh").
-- Constructos de comportamiento predefinidos: Agent, Coder, Brainstorm, Brainstorm Business y Universal Teacher, entre otros.
-- Generacion de codigo y explicaciones tecnicas (los prompts de prueba incluyen codigo y documentacion tecnica).
-- Comportamiento sin censura (abliterated): el autor reporta cero rechazos en 6 prompts de prueba.
-- Compatibilidad con API OpenAI (`endpoints_compatible`) a traves de llama-server.
-- Capacidades multilingues limitadas a ingles y chino.
-- No se declaran capacidades de vision, audio ni tool calling explicito en la informacion disponible.
+- Generación de texto general y conversación multi-turno.
+- Razonamiento explícito con modo thinking; la plantilla de chat lanza un error si se desactiva el razonamiento desde el servidor.
+- Modos de razonamiento e instrucción configurables mediante comandos en el prompt (por ejemplo, `{REASON:help}` para listar los modos disponibles).
+- Generación de código y explicaciones técnicas.
+- Escritura creativa: ficción, relato, roleplaying y todos los géneros, sin filtros de censura.
+- Comportamiento "uncensored" y "abliterated": el autor reporta cero rechazos en 6 prompts de prueba (frente a 2 rechazos en la cuantización Q4 de Unsloth).
+- Soporte de plantilla Jinja (`--jinja`) y compatibilidad con endpoints OpenAI (`/v1`), lo que habilita su uso desde clientes como opencode.
+- Capacidades multilingües limitadas a inglés y chino.
+- No se documentan capacidades de visión, audio ni tool calling nativo en la información disponible.
 
 ## Casos de uso
 
-- Asistente de programacion local: con 65.536 tokens de contexto y compatibilidad con la API de OpenAI, puede conectarse a clientes como opencode apuntando a `http://127.0.0.1:8080/v1` con un limite de contexto de 65536, util para autocompletado y explicacion de codigo sin enviar datos a la nube.
-- Escritura creativa y ficcion: los modos de razonamiento y los constructos de brainstorming permiten generar relatos, tramas y dialogos en distintos generos con una sola instancia en una GPU de consumo.
-- Roleplaying y narrativa interactiva: el ajuste sin censura y los modos de instruccion lo hacen adecuado para personajes y escenarios que otros modelos rechazarian.
-- Prototipado de agentes: el constructo Agent y la API compatible con OpenAI permiten montar pipelines multi-paso locales para pruebas de concepto.
-- Educacion y explicaciones tecnicas: el constructo Universal Teacher y el modo de razonamiento extendido sirven para desglosar conceptos paso a paso en ingles o chino.
-- Despliegue en hardware modesto: con el esquema de offload del autor (expertos de las capas 0-5 y 18-23 en RAM del sistema, capas 6-17 en GPU) el modelo funciona en una GPU de 12 GB, lo que habilita estaciones de trabajo de gama media.
-- Experimentacion con cuantizacion: util como referencia para estudiar el impacto de NVFP4 hibrido frente a cuantizaciones GGUF convencionales en terminos de divergencia KL.
+- Escritura creativa y ficción sin restricciones: el modelo está afinado específicamente para relato, novela y roleplaying sin filtros de contenido, con 27 modos instruct y de razonamiento que permiten ajustar el tono y el estilo de la generación.
+- Asistencia a guionistas y autores en local: al caber en una GPU de 12 GB con el esquema de offload recomendado, permite generar y revisar textos largos (hasta 65.536 tokens de contexto) en hardware de consumo sin depender de servicios en la nube.
+- Programación asistida: los prompts de prueba del autor incluyen tareas de código y explicación técnica, y el modelo puede integrarse en clientes compatibles con la API OpenAI, como opencode, apuntando a un servidor local en `http://127.0.0.1:8080/v1`.
+- Razonamiento multi-paso con modo thinking: útil para depuración, análisis de documentación técnica y tareas que se benefician de cadenas de razonamiento explícitas, activables mediante los modos `{REASON:...}`.
+- Experimentación en investigación sobre alineación y censura: al ser un modelo "abliterated" con rechazos nulos reportados, sirve como referencia para estudiar el comportamiento de modelos sin filtros y comparar con variantes alineadas.
+- Despliegue en estaciones de trabajo con una sola GPU: el autor reporta unos 34 tok/s en escritura sobre una RTX 5070 de 12 GB, lo que lo hace viable para prototipado y uso personal interactivo.
+- Generación de contenido en chino e inglés: para equipos que necesiten ambas lenguas en un mismo pipeline de generación textual.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparacion de fidelidad frente al modelo Heretic completo en BF16 (referencia), no benchmarks estandar de tareas:
+El autor publica métricas de fidelidad respecto al modelo completo en BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Los datos disponibles son:
 
-| Metrica | Luro | NVFP4 simple | Unsloth Q4 (aprox.) |
+| Métrica | luro | NVFP4 simple | Unsloth Q4 (aprox.) |
 |---|---|---|---|
 | Mismo siguiente token | 97,7 % | 96,9 % | ~92 % |
-| Diferencia (KLD), menor es mejor | 0,0044 | 0,0073 | ~0,045 |
+| Diferencia KLD (menor es mejor) | 0,0044 | 0,0073 | ~0,045 |
 | Rechazos (de 6 prompts) | 0 | 0 | 2 |
-| Tamano | 19,3 GB | 17,6 GB | 17,6 GB |
+| Tamaño | 19,3 GB | 17,6 GB | 17,6 GB |
+| Coincidencia literal media | 355 caracteres | 188 caracteres | no disponible |
 
-El autor indica ademas que la coincidencia literal con el modelo completo se mantiene una media de 355 caracteres, frente a 188 del NVFP4 simple. La prueba de texto cubre unos 41K tokens (20 x 2.048) de codigo y documentacion tecnica, evaluados con la herramienta de divergencia KL de llama.cpp. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo ocupa 19,3 GB en disco; con el esquema de offload del autor cabe en una GPU de 12 GB dejando parte de los expertos en RAM del sistema.
-- GPU probada por el autor: RTX 5070 de 12 GB, con aproximadamente 34 tokens por segundo en escritura.
-- Con 24 GB o mas de VRAM se puede prescindir de la linea `-ot` y mantener todos los expertos en GPU.
-- En tarjetas Blackwell (RTX 50) se recomienda `GGML_CUDA_MMQ_PREC=q8`; en Windows hay que definir la variable con `set` antes de lanzar el servidor.
-- Opciones de despliegue: llama.cpp (build con soporte de Inkling 2 e NVFP4; el autor probo el build de Unsloth `b12649-mix-c7059d6` con CUDA 13) mediante `llama-server`. No se mencionan vLLM, TGI ni Ollama.
-- Parametros de muestreo sugeridos por el autor: `--temp 1.0 --top-p 0.95 --min-p 0.05 --top-k 64 --repeat-penalty 1.0`, cache KV en q8_0 con flash attention.
-- Latencia y throughput: unos 34 tok/s en RTX 5070 12 GB; no hay datos para otras GPU.
+- VRAM estimada: el autor indica que funciona en una GPU de 12 GB con el esquema de offload recomendado; con 24 GB o más se puede prescindir del offload y mantener todo el modelo en GPU.
+- GPU recomendadas: RTX 5070 de 12 GB (medición reportada de ~34 tok/s en escritura); cualquier GPU con 24 GB o más permite carga completa. En GPUs Blackwell (serie RTX 50) es importante usar `GGML_CUDA_MMQ_PREC=q8`.
+- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o más con offload parcial de expertos a RAM del sistema.
+- Opciones de despliegue: llama.cpp con soporte para `inkling2_loop` y NVFP4 (probado con la build de Unsloth `b12649-mix-c7059d6`, CUDA 13); servidor compatible con API OpenAI mediante `llama-server`.
+- Configuración de offload recomendada para 12 GB: `-ot "blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_.*_exps\.=CPU"`, manteniendo en GPU las capas en bucle 6-17.
+- Contexto y caché: `-c 65536 -ctk q8_0 -ctv q8_0 -fa on -ub 1024`.
+- Throughput estimado: ~34 tok/s en escritura sobre RTX 5070 12 GB (dato del autor).
+- Requisito crítico: cargar siempre `luro.lora.gguf` con `--lora`; sin él falta parte del fine-tune Heretic.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Luro-Inkling-2-Mini-Heretic-GGUF | 26B | 65.536 | GGUF NVFP4 hibrido + LoRA | Apache-2.0 | Fidelidad del 97,7 % al Heretic completo; trabajo en curso |
-| DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI | 26B | no disponible | safetensors (BF16) | no disponible en la informacion | Modelo de referencia; requiere mucha mas VRAM |
-| NVFP4 simple del mismo modelo | 26B | no disponible | GGUF NVFP4 | Apache-2.0 (presumible) | 17,6 GB, KLD 0,0073, peor fidelidad |
-| Unsloth Q4 del mismo modelo | 26B | no disponible | GGUF Q4 | no disponible | 17,6 GB, KLD ~0,045, 2 rechazos en las pruebas |
+| luro (esta ficha) | 26,07 mil M (MoE) | 65.536 | GGUF NVFP4 híbrido + LoRA | Apache 2.0 | 97,7 % mismo token que el BF16, 19,3 GB, ~34 tok/s en RTX 5070 |
+| DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI | 26,07 mil M (MoE) | no disponible | safetensors (BF16) | Apache 2.0 | Modelo de referencia completo; mayor calidad pero requiere mucha más VRAM |
+| Cuantización NVFP4 simple del mismo modelo | 26,07 mil M (MoE) | no disponible | GGUF NVFP4 | Apache 2.0 | 96,9 % mismo token, KLD 0,0073, 17,6 GB |
+| Cuantización Q4 de Unsloth (aprox.) | 26,07 mil M (MoE) | no disponible | GGUF Q4 | Apache 2.0 | ~92 % mismo token, KLD ~0,045, 17,6 GB, 2 rechazos en pruebas |
 
-No se dispone de comparaciones con modelos de otros autores de la misma categoria en la informacion proporcionada.
+No se dispone de comparativas con modelos de otros autores de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado "work in progress": el propio autor advierte que es una version temprana en pruebas; puede contener fallos de empaquetado o de comportamiento.
-- Requiere un build especifico de llama.cpp con soporte de `inkling2_loop` y NVFP4; no funcionara en versiones estandar ni en otros motores de inferencia sin adaptacion.
-- El fichero LoRA es obligatorio: sin `--lora luro.lora.gguf` falta parte del ajuste Heretic (la edicion de 262 expertos).
-- El modo thinking no se puede desactivar desde el servidor; intentarlo provoca un error en la plantilla.
-- Modelo abliterated y sin censura: puede generar contenido ofensivo, explicito o inseguro; no es adecuado para aplicaciones orientadas al publico sin filtros adicionales.
-- Riesgo de alucinacion no cuantificado; no hay evaluaciones de veracidad en la informacion disponible.
-- Soporte limitado a ingles y chino; el rendimiento en castellano no esta documentado.
-- Aunque la licencia declarada es Apache-2.0, conviene verificar las condiciones del modelo base y del ajuste Heretic antes de un uso comercial, ya que la cadena de derivaciones incluye varios autores.
-- El rendimiento medido (34 tok/s) corresponde a una unica GPU de 12 GB con offload parcial; en configuraciones distintas puede variar considerablemente.
+- Estado "work in progress": el autor advierte que es una versión temprana, aún en pruebas y sujeta a mejoras.
+- Requiere una build específica de llama.cpp con soporte para `inkling2_loop` y NVFP4; las builds estándar no servirán.
+- Sin el fichero LoRA cargado con `--lora`, el modelo queda incompleto y pierde parte del fine-tune Heretic.
+- La plantilla de chat lanza un error si se desactiva el razonamiento; no debe usarse `--reasoning off`.
+- En GPUs Blackwell es necesario `GGML_CUDA_MMQ_PREC=q8`; con el valor por defecto la divergencia respecto al modelo completo se duplica.
+- Modelo "uncensored" y "abliterated": no aplica filtros de contenido, lo que implica riesgos de generar material inapropiado, ofensivo o dañino y responsabilidad plena del operador sobre el uso.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de veracidad.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- La licencia Apache 2.0 permite uso comercial, pero el comportamiento sin censura puede incumplir políticas de plataformas o normativas según el contexto de despliegue.
+- El offload de expertos a RAM en GPUs de 12 GB implica latencia dependiente del ancho de banda de la memoria del sistema.
+- No hay datos de benchmarks de tareas estándar que permitan evaluar su calidad objetiva frente a otros modelos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/therealluro/Luro-Inkling-2-Mini-Heretic-GGUF
-- Modelo base (DavidAU): https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI
-- Modelo original de referencia: thinkingmachines/Inkling-2-Mini (referenciado en los tags; no se proporciona URL directa en la informacion disponible)
-- llama.cpp: no se proporciona URL en la informacion disponible
-- Build de Unsloth mencionado: `b12649-mix-c7059d6` (sin URL en la informacion disponible)
+- Hugging Face: https://huggingface.co/therealluro/Luro-Inkling-2-Mini-Heretic-GGUF
+- Modelo base: https://huggingface.co/DavidAU/Inkling-2-Mini-26B-Heretic-Uncensored-Turbo-Brilliance-50X-V2-AGI
+- Modelo original de referencia: thinkingmachines/Inkling-2-Mini (referenciado en la model card; sin URL directa en la información disponible)
+- Build de llama.cpp de Unsloth `b12649-mix-c7059d6` (referenciada en la model card; sin URL directa en la información disponible)

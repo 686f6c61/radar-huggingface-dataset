@@ -2,97 +2,117 @@
 
 ## Resumen
 
-Qwen3.5-4B Remotion es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-4B, publicado por el usuario jamesedit. El modelo está especializado en dos tareas concretas: la generación de ficheros de composición completos en Remotion, React y TypeScript (extensión `.tsx`), y la invocación correcta de herramientas de agente de programación (tool calling), eligiendo la herramienta adecuada, ajustando los argumentos al esquema y reintentando con una corrección cuando una llamada falla.
+Qwen3.5-4B Remotion — tool use es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-4B, publicado por el usuario jamesedit. Está especializado en dos tareas concretas: generar ficheros de composición completos en Remotion (React + TypeScript, extensión `.tsx`) a partir de un prompt breve, y ejecutar correctamente llamadas a herramientas de agente de código (selección de herramienta, argumentos conformes al esquema, búsqueda de rutas en lugar de invención y reintento con argumentos corregidos). Conserva la torre de visión del modelo base, distribuida en un fichero `mmproj` separado que no fue reentrenado.
 
-El modelo conserva la capacidad de visión del base, aunque la torre visual se distribuye en un fichero `mmproj` separado que no se ha reentrenado. Con 4.326.350.848 parámetros totales y un tamaño de repositorio de 3,5 GB, se distribuye exclusivamente en formato GGUF cuantizado, pensado para su uso en llama.cpp y LM Studio. La licencia es Apache 2.0 y los idiomas declarados son inglés y tailandés.
+El modelo se distribuye únicamente en formato GGUF cuantizado a 4 bits (Q4_K_M), con un peso de 2,62 GiB para el modelo de texto y 641 MiB para el proyector de visión. Está pensado para ejecutarse en llama.cpp (build b12823 o superior) y en LM Studio con runtime llama.cpp 2.80.1 o superior, y funciona en hardware de consumo modesto: el autor reporta pruebas en una RTX 4050 Laptop con 6 GB de VRAM.
 
-La relevancia de este modelo reside en su enfoque acotado: en lugar de competir en capacidades generales, demuestra que un ajuste fino pequeño sobre un modelo de 4B puede mejorar de forma medible el comportamiento en tool calling dentro de un dominio específico (el repositorio CollageKit de Remotion), manteniendo además la calidad de generación de código sin regresión. Es un caso práctico de especialización de agentes de código sobre hardware de consumo.
+La relevancia de esta ficha radica en que corrige un problema documentado del build anterior (`qwen35-4b-remotion`), cuyos tensores `lora_B` estaban a cero y por tanto no aprendían ninguna llamada a herramienta. Este build parte de un checkpoint realmente entrenado y añade dos épocas más sobre 9 trayectorias de tool calling capturadas. La licencia es Apache 2.0 y los idiomas declarados son inglés y tailandés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con torre de visión separada (mmproj); detalles internos no disponibles |
-| Parametros totales | 4.326.350.848 |
+| Arquitectura | Transformer multimodal (hereda la de Qwen/Qwen3.5-4B; incluye tensores de estado recurrente tipo SSM, según el error `blk.0.ssm_beta.weight` reportado) |
+| Parametros totales | 4.326.350.848 (4,33 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens declarados en el GGUF; el autor recomienda cargar 8.192–16.384 en máquinas normales |
-| Tipos de cuantizacion | Q4_K_M (modelo de texto); F16 (proyector de visión, mmproj) |
-| Idiomas soportados | inglés (en), tailandés (th) |
+| Longitud de contexto | 262.144 tokens declarados en el GGUF; el autor recomienda cargar 8.192–16.384 en equipos convencionales |
+| Tipos de cuantizacion | Q4_K_M (modelo de texto); `mmproj` en f16 |
+| Idiomas soportados | inglés (en) y tailandés (th) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), con fichero `mmproj` separado para visión |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Metodo de ajuste | LoRA (max abs de `lora_B` = 0,005993) |
+| Tamano del repo | 3,5 GB |
+| Descargas | 741 |
+| Fecha de creacion | 2026-12-04 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino LoRA de Qwen/Qwen3.5-4B. Según la model card, el adaptador de la versión anterior (`qwen35-4b-remotion`) tenía todos los tensores `lora_B` exactamente a cero, de modo que al fusionarlo se recuperaban los pesos base y el modelo nunca había aprendido a invocar herramientas. Esta versión parte de un checkpoint realmente entrenado (con `max |lora_B| = 0.005993`) y continúa el entrenamiento durante dos épocas adicionales sobre 9 trayectorias de tool calling capturadas.
+El modelo parte de Qwen3.5-4B, un transformer multimodal de 4,33 mil millones de parámetros con torre de visión. Sobre él se aplicó un ajuste LoRA que continúa el trabajo del build previo `qwen35-4b-remotion`. El autor documenta que aquel adaptador anterior tenía todos los tensores `lora_B` exactamente a cero, de modo que al fusionarlo se recuperaban los pesos base y el modelo nunca había aprendido a invocar herramientas. Este build parte de un checkpoint con adaptador entrenado de verdad y lo extiende dos épocas adicionales sobre 9 trayectorias de tool calling capturadas.
 
-El entrenamiento combina la herencia del ajuste previo para generación de código Remotion/React/TypeScript con la nueva capacidad de tool calling. La torre de visión se mantiene en un fichero `mmproj` independiente y no se ha reentrenado. No se dispone de información sobre el número total de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. La model card menciona que el modelo conserva el modo de pensamiento del base, pero recomienda desactivarlo (`enable_thinking = false`) para las tareas evaluadas.
+La torre de visión no se reentrenó y se mantiene en un fichero `mmproj` independiente que es obligatorio para la entrada de imágenes. El entrenamiento y la evaluación se realizaron con `enable_thinking = false`, `repetition_penalty = 1.15`, decodificación greedy y `max_new_tokens >= 3072` al generar ficheros completos. El autor advierte que el modo de razonamiento (thinking) habilitado degrada el comportamiento, aunque el texto de la model card queda truncado en ese punto.
+
+Una innovación destacable es la separación explícita entre conocimiento en pesos y políticas en prompt: la selección de herramienta reside en los pesos, pero dos reglas de política (ejecutar primero el comando de render del proyecto y no inventar rutas) deben declararse en el system prompt o en la descripción del esquema para que el modelo las respete de forma fiable.
 
 ## Capacidades
 
-- Generación de ficheros de composición completos en Remotion, React y TypeScript (`.tsx`) a partir de un prompt breve.
-- Tool calling para agentes de código: selecciona la herramienta correcta, genera argumentos que encajan con el esquema y reintenta con un argumento corregido en lugar de repetir la llamada fallida.
-- Capacidad de visión heredada: describe el contenido real de una imagen o fotograma renderizado cuando se carga el fichero `mmproj`.
-- Comprensión de esquemas de herramientas no vistos durante el entrenamiento (evaluado con un esquema de 4 herramientas).
-- Soporte multilingüe en inglés y tailandés, incluyendo instrucciones en tailandés en las pruebas de humo.
-- Compatibilidad con la API OpenAI de chat completions a través de `llama-server --jinja`, que convierte la salida de etiquetas tool_call del modelo en `tool_calls` de OpenAI.
-- Modo de pensamiento disponible en el base, aunque el autor recomienda desactivarlo para estas tareas.
+- Generación de ficheros `.tsx` completos de composiciones Remotion (React + TypeScript) a partir de un prompt corto.
+- Llamada a herramientas de agente de código: selección de herramienta adecuada, argumentos conformes al esquema JSON, búsqueda de rutas con `list_dir`, `find_files` o `search_file_line` en lugar de invención.
+- Reintento con argumento corregido tras una llamada fallida, en lugar de repetir la llamada errónea.
+- Generalización a esquemas de herramientas no vistos durante el entrenamiento (evaluado con un esquema de 4 herramientas).
+- Capacidad de visión conservada: descripción del contenido real de un fotograma renderizado a través de `--mmproj`.
+- Salida de tool calls en formato `<tool_call>` convertible a `tool_calls` de OpenAI mediante `--jinja` en llama.cpp.
+- Soporte multilingüe limitado a inglés y tailandés; los ejemplos de prueba incluyen prompts en tailandés.
+- Modo de razonamiento (etiquetas think) disponible en el modelo base, aunque el autor recomienda desactivarlo.
 
 ## Casos de uso
 
-- Agente de código para repositorios Remotion: el modelo puede recibir una petición como "renderiza la composición X a mp4" y emitir la llamada `shell_command` con el comando exacto del proyecto (`npm run render -- <composition> <output>`), siempre que se le proporcionen las reglas de política en el system prompt.
-- Edición de texto en composiciones: ante una petición de cambiar una cadena en una tarjeta, el modelo emite `search_file_line` con la ruta y el término de búsqueda, localizando el fichero antes de editarlo en lugar de inventar la ruta.
-- Generación de código en producción: produce ficheros `.tsx` completos con cierres y exportaciones correctos, adecuado para integrarse en pipelines que generan componentes de vídeo a partir de descripciones.
-- Asistente de depuración visual: con el `mmproj` cargado, puede analizar una captura de pantalla de una composición renderizada y describir qué contenido aparece en pantalla o qué puede estar mal.
-- Automatización de tareas de renderizado en CI/CD: al integrarse con `llama-server` en modo compatible con OpenAI, puede formar parte de un harness que recibe peticiones de render y ejecuta comandos del proyecto.
-- Evaluación de políticas de agente: útil como banco de pruebas para medir cómo un modelo pequeño responde a reglas de sistema explícitas frente a esquemas de herramientas nuevos, dado que el autor documenta comparativas medibles entre versiones.
-- Prototipado en hardware de consumo: con 2,62 GiB en Q4_K_M más 641 MiB de `mmproj`, permite probar flujos de agente multimodal en una GPU de portátil de 6 GB como la RTX 4050.
+- Generación de composiciones Remotion en producción: el modelo escribe ficheros `.tsx` completos con cierre y exports correctos a partir de una descripción breve, lo que permite prototipar tarjetas de título, transiciones y animaciones sin escribir el boilerplate manualmente.
+- Agente de código integrado en un repositorio Remotion: con el system prompt adecuado, ejecuta el comando de render del proyecto (`npm run render -- <composición> <salida>`) como primer paso, en lugar de encadenar `ffprobe` con `grep`, lo que reduce fallos en pipelines de CI/CD.
+- Edición asistida de texto en composiciones: ante una petición como cambiar una cadena en una tarjeta, invoca `search_file_line` con la ruta y el término de búsqueda correctos, localizando la ocurrencia antes de editar.
+- Depuración visual de composiciones: con el `mmproj` cargado, el modelo recibe una captura de un fotograma renderizado y describe qué hay realmente en pantalla, útil para verificar que la animación coincide con lo esperado.
+- Automatización de tareas de mantenimiento en el repositorio: selecciona entre herramientas como `apply_patch`, `read_file`, `shell_command`, `find_files` o `edit_file_tool` según la intención del usuario, con argumentos que respetan el esquema declarado.
+- Asistente local en hardware de consumo: al ocupar 2,62 GiB en Q4_K_M, puede desplegarse en un portátil con GPU de 6 GB (RTX 4050 Laptop según el autor) o incluso en CPU sin offload, lo que facilita entornos de desarrollo sin acceso a infraestructura en la nube.
+- Evaluación de robustez de esquemas de herramientas: sirve como banco de pruebas para comprobar cómo se comporta un modelo de 4B ante esquemas nuevos, dado que el autor midió 5/5 argumentos sensatos con un esquema de 4 herramientas no visto en entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card y se midieron en una RTX 4050 Laptop (6 GB), en 4 bits, decodificación greedy, sobre 10 prompts de tool calling: 5 con un esquema estilo Bionic y 5 con un esquema de 4 herramientas no visto en entrenamiento.
+El autor publica una evaluación propia sobre RTX 4050 Laptop (6 GB), 4 bits, greedy, con 10 prompts de tool calling (5 con esquema estilo Bionic y 5 con un esquema de 4 herramientas no entrenado):
 
-| Metrica | Version anterior | Esta version |
+| Metrica | Build anterior | Este build |
 |---|---|---|
 | La llamada coincide con el esquema | 10/10 | 10/10 |
-| Herramienta correcta para la peticion | 8/10 | 10/10 |
-| Argumentos sensatos (esquema y politica) | 8/10 | 9/10 |
-| Esquema de 4 herramientas no visto, argumentos sensatos | 4/5 | 5/5 |
-| Calidad de codigo Remotion (cierres, exports, comportamiento) | 0,867 | 0,867 (sin regresion) |
+| Herramienta correcta para la petición | 8/10 | 10/10 |
+| Argumentos sensatos (esquema + política) | 8/10 | 9/10 |
+| Esquema no visto de 4 herramientas, argumentos sensatos | 4/5 | 5/5 |
+| Calidad de código Remotion (cierre / exports / comportamiento) | 0,867 | 0,867 (sin regresión) |
 
-Cambios de comportamiento concretos documentados: `patch_none` pasa a `apply_patch` (antes `read_file`), `render_mp4` pasa a `shell_command` (antes `find_files`) y `edit_title` pasa a `edit_file_tool`. Además, la model card documenta que sin las reglas de política en el prompt el modelo base emite `ffprobe … | grep` y esta versión también, mientras que con la regla esta versión emite el comando de render correcto. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparativa de política con y sin regla en el prompt (misma máquina, greedy):
+
+| Adaptador | Sin regla | Con regla |
+|---|---|---|
+| Modelo base | `ffprobe … \| grep` | `list_dir` (ignora la petición) |
+| Este build | `ffprobe … \| grep` | `npm run render -- GeneratedTitleCard output/…mp4` |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo de texto Q4_K_M ocupa 2,62 GiB y el `mmproj` F16 ocupa 641 MiB; con overhead de contexto, cabe holgadamente en 6 GB de VRAM.
-- GPU recomendadas: RTX 4050 Laptop (6 GB) es la máquina de referencia del autor; cualquier GPU consumer con 6 GB o más es suficiente para Q4_K_M. Para contextos largos conviene 8 GB o más.
-- Cabe en GPU consumer: sí, en tarjetas de 6 GB en adelante con cuantización Q4_K_M.
-- Opciones de despliegue: llama.cpp (versión b12823 o superior; probado en b12973), LM Studio con runtime llama.cpp 2.80.1 o superior, y `llama-server` en modo compatible con OpenAI. Versiones anteriores fallan con el error `tensor 'blk.0.ssm_beta.weight' not found`.
-- Latencia y throughput: no disponibles. El autor recomienda `max_new_tokens >= 3072` al generar ficheros completos, ya que límites menores truncan la salida.
+- VRAM estimada: aproximadamente 2,62 GiB para el modelo de texto en Q4_K_M más 641 MiB para el `mmproj` en f16; en total unos 3,3 GiB de pesos, más overhead de contexto KV.
+- GPU recomendadas: el autor valida el funcionamiento en RTX 4050 Laptop (6 GB). Cualquier GPU consumer con 6 GB o más debería alojar el modelo; con 8 GB o más hay margen para contexto amplio.
+- Cabe en GPU consumer: sí, en tarjetas de 6 GB en adelante (RTX 4050/4060/3060, etc.). También funciona en CPU sin offload, según el smoke test del autor.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`, `llama-server`), LM Studio (runtime llama.cpp 2.80.1+). Se requiere llama.cpp b12823 o superior; el export se probó en b12973. Versiones anteriores fallan con `tensor 'blk.0.ssm_beta.weight' not found`.
+- Contexto práctico: cargar los 262.144 tokens declarados agota la memoria en equipos convencionales; el autor recomienda 8.192–16.384.
+- Latencia y throughput: no disponible (no se publican cifras de tokens por segundo).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B Remotion tool use (este) | 4.326.350.848 | 262.144 declarados (recomendado 8.192–16.384) | Remotion/React/TS y tool calling | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4.326.350.848 | no disponible | Modelo generalista multimodal | Apache 2.0 | Pesos originales en Hugging Face |
-| qwen35-4b-remotion (version anterior) | 4.326.350.848 | no disponible | Remotion/React/TS sin tool calling efectivo | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.5-4B Remotion — tool use (este) | 4,33 B | 262.144 declarados (8K–16K recomendado) | Fine-tune LoRA para Remotion/React y tool calling de agente de código, con visión | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3.5-4B (base) | 4,33 B | no disponible en la informacion | Modelo generalista multimodal | no disponible en la informacion | Hugging Face |
+| qwen35-4b-remotion (build anterior del mismo autor) | 4,33 B | no disponible en la informacion | Remotion, sin tool calling efectivo (`lora_B` a cero) | no disponible en la informacion | GGUF en Hugging Face |
 
-La comparación con otras alternativas fuera de la familia Qwen3.5 no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las dos reglas de política (ejecutar primero el comando de render del proyecto y no inventar rutas ni nombres de script) deben incluirse explícitamente en el system prompt o en la descripción de la herramienta; el modelo no las aplica de forma fiable solo con los pesos.
-- La regla sobre rutas afecta a los argumentos de las herramientas, pero no impide que el modelo escriba una ruta inventada dentro de un comando de shell; el autor lo señala como limitación conocida y no como garantía.
-- El contexto declarado de 262.144 tokens agota la memoria en máquinas normales; se recomienda cargar entre 8.192 y 16.384 tokens.
-- Requiere llama.cpp b12823 o superior (runtime 2.80.1 o superior en LM Studio); versiones anteriores fallan al cargar los tensores.
-- El fichero `mmproj` es obligatorio para la entrada de imágenes; sin él el modelo funciona solo con texto.
-- El ajuste está orientado al repositorio CollageKit de Remotion y a esquemas de herramientas concretos; su generalización a otros dominios no está documentada.
-- Idiomas declarados limitados a inglés y tailandés; el comportamiento en castellano no está evaluado.
-- Riesgo de alucinación en rutas de fichero y nombres de script, mitigado parcialmente por las reglas de política pero no eliminado.
-- No se han publicado datos sobre sesgos del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen3.5-4B.
+- La selección de herramienta está en los pesos, pero dos políticas (render primero, no inventar rutas) no son fiables sin declararlas en el system prompt o en la descripción del esquema; el autor lo mide explícitamente.
+- La regla 2 alcanza a los argumentos de la herramienta, pero no puede impedir una ruta inventada escrita dentro de un comando de shell; es una limitación conocida, no una garantía.
+- El modo de razonamiento (etiquetas think) habilitado degrada el comportamiento; el autor recomienda `enable_thinking = false`.
+- El ajuste se entrenó sobre solo 9 trayectorias de tool calling, lo que limita la generalización a dominios y esquemas muy alejados del entorno Remotion/CollageKit.
+- Idiomas declarados únicamente inglés y tailandés; el rendimiento en castellano no está evaluado.
+- Requiere llama.cpp b12823+ o LM Studio con runtime llama.cpp 2.80.1+; versiones anteriores fallan al cargar el modelo.
+- El fichero `mmproj` es obligatorio para visión; sin él el modelo funciona solo con texto y no ve imágenes.
+- Cargar el contexto completo de 262.144 tokens agota la memoria en equipos normales.
+- Riesgo de alucinación de rutas y nombres de script persistente pese al entrenamiento, según reconoce el autor.
+- No se han publicado evaluaciones de sesgos ni de seguridad.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-4B puede tener condiciones adicionales que conviene revisar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jamesedit/qwen3.5-4b-remotion-tooluse-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Build anterior del mismo autor: `qwen35-4b-remotion` (referenciado en la model card; URL exacta no disponible en la información proporcionada)
+- Repositorio Remotion: no disponible en la información proporcionada
+- Paper o blog técnico: no disponible en la información proporcionada

@@ -5,7 +5,7 @@
   "author": "ElytronSystems",
   "url": "https://huggingface.co/ElytronSystems/Qwen4-35B-A3B-pulsar-k4",
   "created_at": "2026-12-06T10:05:59.000Z",
-  "updated_at": "2026-12-06T10:07:24.000Z",
+  "updated_at": "2026-12-06T12:05:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

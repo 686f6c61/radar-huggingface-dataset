@@ -66,6 +66,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "typed decisions (noul / choice / score) — agreement with the TypeSafe Jev 1.13 teacher",
+      "dataset": "jev-distill-corpus-v3 · test_set_30k",
+      "metric": "mean KL(target ‖ model), all test rows (25,376 of 29,955 targets are TypeSafe Jev 1.13 distributions)",
+      "value": 0.021
+    },
+    {
+      "task": "typed decisions (noul / choice / score) — agreement with the TypeSafe Jev 1.13 teacher",
+      "dataset": "jev-distill-corpus-v3 · test_set_30k",
+      "metric": "noul AUROC",
+      "value": 0.996
+    },
+    {
+      "task": "typed decisions (noul / choice / score) — agreement with the TypeSafe Jev 1.13 teacher",
+      "dataset": "jev-distill-corpus-v3 · test_set_30k",
+      "metric": "noul Brier (vs. target probability, all rows)",
+      "value": 0.0015
+    },
+    {
+      "task": "typed decisions (noul / choice / score) — agreement with the TypeSafe Jev 1.13 teacher",
+      "dataset": "jev-distill-corpus-v3 · test_set_30k",
+      "metric": "score expected-value MAE (0–5 scale)",
+      "value": 0.103
+    },
+    {
+      "task": "typed decisions (noul / choice / score) — agreement with the TypeSafe Jev 1.13 teacher",
+      "dataset": "jev-distill-corpus-v3 · test_set_30k",
+      "metric": "ECE (15 bins, after temperature)",
+      "value": 0.0007
+    },
+    {
+      "task": "typed decisions (noul / choice / score) — agreement with the TypeSafe Jev 1.13 teacher",
+      "dataset": "jev-distill-corpus-v3 · test_set_30k",
+      "metric": "choice top-1 agreement (all rows)",
+      "value": 0.898
+    },
+    {
+      "task": "typed decisions (noul / choice / score) — agreement with the TypeSafe Jev 1.13 teacher",
+      "dataset": "jev-distill-corpus-v3 · test_set_30k",
+      "metric": "choice top-1 agreement (decisive-target rows, top-2 gap ≥ 0.1)",
+      "value": 0.954
+    },
+    {
+      "task": "code generation — System 2 path (base lm_head, adapter off)",
+      "dataset": "HumanEval",
+      "metric": "pass@1 (greedy, completion-style prompt)",
+      "value": 0.707
+    }
+  ],
   "sources": []
 }

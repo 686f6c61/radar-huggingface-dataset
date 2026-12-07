@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "calebcho80/qwen2.5-1.5b-http-status",
+  "slug": "calebcho80-qwen2-5-1-5b-http-status",
+  "author": "calebcho80",
+  "url": "https://huggingface.co/calebcho80/qwen2.5-1.5b-http-status",
+  "created_at": "2026-12-07T01:02:50.000Z",
+  "updated_at": "2026-12-07T01:02:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "qwen2",
+    "text-generation",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Five Things to Consider When Buying a Humidifier",
+      "url": "https://www.achooallergy.com/blog/learning/five-things-to-consider-when-buying-a-humidifier/",
+      "snippet": "Buying Humidifier Guide covering key features, room size, maintenance, and humidity control to help you choose the right humidifier."
+    },
+    {
+      "title": "How to Choose the Best Humidifier for Your Space",
+      "url": "https://www.thehealthy.com/cold-flu/best-humidifier/",
+      "snippet": "Oct 9, 2019 · When choosing the best humidifier for your space, consider the size of your space. Your goal is to achieve a just-right …Read more"
+    },
+    {
+      "title": "Humidifier Buying Guide (2026) - Sylvane",
+      "url": "https://www.sylvane.com/blogs/knowledge-center/humidifier-buying-tips",
+      "snippet": "Jan 2, 2025 · Beat dry air with an indoor humidifier. Discover information on selecting a humidifier, sizing, type, health benefits, …Read more"
+    },
+    {
+      "title": "How to Choose the Right Humidifier for Your Home – Factors to …",
+      "url": "https://smartpicked.com/choosing-the-right-home-humidifier-factors-and-tips/",
+      "snippet": "How to Choose the Right Humidifier for Your Home – Factors to Consider and Tips for Selection Humidifier selection can …Read more"
+    },
+    {
+      "title": "ftp.pink-ribbon.be",
+      "url": "https://ftp.pink-ribbon.be/how-to-choose-the-best-humidifier/",
+      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
+    }
+  ]
+}

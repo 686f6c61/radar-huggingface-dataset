@@ -2,88 +2,90 @@
 
 ## Resumen
 
-`audio-flamingo-3-hf-vllm-mic` es un artefacto de prueba (fixture) publicado por la organización `huggingface-mic-temp`, no un modelo entrenado ni utilizable en producción. Se trata de una versión reducida artificialmente del modelo `nvidia/audio-flamingo-3-hf` de NVIDIA, un modelo de lenguaje y audio multimodal de la familia AudioFlamingo. El fixture conserva la arquitectura `AudioFlamingo3ForConditionalGeneration` y los ficheros de procesador del checkpoint original, pero con solo 19,7 millones de parámetros y pesos aleatorios, lo que lo hace inútil para cualquier tarea real de inferencia.
+`audio-flamingo-3-hf-vllm-mic` es un artefacto de prueba (test artifact) publicado por la cuenta `huggingface-mic-temp`, no un modelo utilizable. Se trata de una version reducida (slim fixture) del modelo multimodal de audio `nvidia/audio-flamingo-3-hf`, generada para validar contratos de integracion con vLLM bajo el framework de pruebas MIC. El repositorio empaqueta pesos reducidos, ejemplos de uso ejecutables y las expectativas del framework en un unico lugar.
 
-El propósito del repositorio es servir como contrato de integración para el framework Transformers y para vLLM: incluye un manifiesto de contrato (`integration.json`), ejemplos de uso con Transformers y un directorio de expectativas del framework. Esto permite a los desarrolladores de la infraestructura verificar que las canalizaciones de carga, tokenización, procesamiento de audio y generación se comportan correctamente con la arquitectura de AudioFlamingo 3 sin necesidad de descargar el checkpoint completo, que es mucho más pesado.
+El modelo conserva la arquitectura `AudioFlamingo3ForConditionalGeneration` pero con una configuracion drasticamente reducida: 2 capas ocultas en el encoder de audio y 2 capas ocultas en el decoder de texto. El resultado son 19.696.576 parametros (unos 19,7 millones) frente a los miles de millones del checkpoint original de NVIDIA. Los pesos son aleatorios (semilla 17) y no han sido entrenados; solo pasaron una puerta de sensibilidad a las entradas que exige que cualquier perturbacion de las entradas del contrato mueva los logits al menos 0,001.
 
-Es relevante ahora porque facilita el desarrollo y las pruebas de integración de modelos de audio-lenguaje en vLLM y Transformers con un coste de almacenamiento y cómputo mínimo (0,1 GB), y porque documenta de forma explícita cómo se ha reducido el modelo original (capas de audio y texto reducidas a 2 cada una) y qué garantías de sensibilidad a la entrada cumple. No debe confundirse con un modelo funcional: el propio autor lo etiqueta como `test-artifact`.
+Su relevancia es exclusivamente de ingenieria: sirve para verificar que las integraciones de vLLM (tanto con backend Transformers como con el codigo propio de vLLM) cargan, ejecutan y producen salidas coherentes con la arquitectura real, sin necesidad de descargar ni ejecutar el modelo completo. No debe usarse para inferencia real, evaluacion de calidad ni produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | AudioFlamingo3ForConditionalGeneration (transformer multimodal audio-lenguaje) |
-| Parámetros totales | 19.696.576 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | AudioFlamingo3ForConditionalGeneration (multimodal audio-texto) |
+| Parametros totales | 19.696.576 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos guardados en float32; se declara finito en float32, bfloat16 y float16) |
+| Tipos de cuantizacion | no disponible (pesos guardados en float32) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-El fixture reproduce la arquitectura del modelo base `nvidia/audio-flamingo-3-hf`, un modelo condicional de generación audio-lenguaje. Para reducir el tamaño, se aplicó la regla genérica de `sweep.py` del repositorio `transformers-mic`: se recortaron las capas ocultas del codificador de audio a 2 y las del decodificador de texto a 2. Los ficheros del procesador (`tokenizer.json`, `vocab.json`, `merges.txt`, `chat_template.jinja`, `processor_config.json`, entre otros) se copiaron byte a byte desde el checkpoint original de NVIDIA, de modo que la tokenización y el preprocesado de audio son idénticos a los del modelo real.
+El modelo replica la arquitectura `AudioFlamingo3ForConditionalGeneration` del checkpoint `nvidia/audio-flamingo-3-hf`, un modelo multimodal que combina un encoder de audio con un decoder de texto. La fixture reduce la profundidad a 2 capas ocultas en el componente de audio y 2 capas ocultas en el componente de texto, aplicando la regla generica de reduccion definida en `sweep.py` del repositorio `transformers-mic`. Los nombres de tensores son identicos a los del checkpoint real, de modo que cualquier codigo que espere el modelo completo encuentra las mismas claves.
 
-No hubo entrenamiento. Los pesos son aleatorios con semilla 17, y se validaron con una puerta de sensibilidad a la entrada: cada perturbación de las entradas del contrato desplazó los logits al menos 0,001 (el caso más débil, `input_features:reverse`, produjo 0,13). Los nombres de tensores coinciden con los del checkpoint real y el modelo se guardó en float32, el dtype con el que carga por defecto `nvidia/audio-flamingo-3-hf`. Se verificó que el forward, la pérdida y los gradientes son finitos en float32, bfloat16 y float16.
+No hubo entrenamiento. Los pesos se inicializaron aleatoriamente con semilla 17 y se validaron mediante una puerta de sensibilidad a entradas: cada perturbacion de las entradas del contrato (por ejemplo, `input_features:reverse`) desplazo los logits al menos 0,001, con un minimo observado de 0,13. Los ficheros de procesador (`added_tokens.json`, `chat_template.jinja`, `generation_config.json`, `merges.txt`, `processor_config.json`, `special_tokens_map.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab.json`) se copiaron byte a byte desde `nvidia/audio-flamingo-3-hf`. Los pesos son finitos en float32, bfloat16 y float16 tanto en forward como en loss y gradientes.
 
 ## Capacidades
 
-- El fixture no tiene capacidades funcionales reales: sus pesos son aleatorios y no ha sido entrenado.
-- Conserva la interfaz de procesamiento multimodal audio-texto del modelo base (tokenizador y procesador de audio copiados del original).
-- Soporta carga con Transformers mediante `AudioFlamingo3ForConditionalGeneration`.
-- Diseñado para pruebas de integración con vLLM (compatibilidad declarada en el nombre y el contrato).
-- Permite validar plantillas de chat (`chat_template.jinja`) y configuración de generación (`generation_config.json`) del modelo original.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües verificables.
-- No dispone de modo thinking, visión ni audio funcional más allá de la estructura de entrada.
+- Carga y ejecucion bajo vLLM con backend Transformers y con el codigo de modelo propio de vLLM, segun los contratos incluidos en `integrations/vllm/`.
+- Verificacion de contratos de integracion: comprueba que las entradas del contrato (audio y texto) producen cambios en los logits.
+- Compatibilidad de nombres de tensores con el checkpoint real `nvidia/audio-flamingo-3-hf`.
+- Ejecucion en float32, bfloat16 y float16 sin valores no finitos.
+- No dispone de capacidades reales de generacion, razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilingues, al carecer de entrenamiento.
 
 ## Casos de uso
 
-- Pruebas de integración en Transformers: cargar el fixture con `AutoModelForCausalLM` o la clase específica `AudioFlamingo3ForConditionalGeneration` para verificar que la arquitectura se instancia y ejecuta sin errores antes de probar con el checkpoint real.
-- Validación de canalizaciones en vLLM: usar el fixture para comprobar que el motor de inferencia reconoce la arquitectura, el procesador y la plantilla de chat de AudioFlamingo 3 sin consumir los recursos del modelo completo.
-- Desarrollo de tests de regresión en CI: incluir el fixture en la suite de pruebas del repositorio `transformers-mic` para detectar roturas en la carga de safetensors, el mapeo de nombres de tensores o el procesado de audio.
-- Verificación de tokenización y plantilla de chat: al copiarse los ficheros del procesador byte a byte, sirve para probar que las secuencias de tokens y los mensajes formateados coinciden con los del modelo de NVIDIA.
-- Pruebas de precisión numérica: el fixture declara finitud en float32, bfloat16 y float16, por lo que puede usarse para validar rutas de conversión de dtype y estabilidad numérica en el framework.
-- Auditoría de contratos de integración: el manifiesto `integration.json` y el directorio de expectativas permiten comprobar que una implementación cumple las expectativas declaradas por el autor del fixture.
-- Reproducción del proceso de reducción: el script `build_fixtures.py` y el fichero `build.json` documentan cómo se generó el fixture, lo que permite reconstruirlo o adaptarlo a otros checkpoints.
+- Pruebas de integracion continua de vLLM: usar la fixture para verificar que una nueva version de vLLM carga correctamente la arquitectura `AudioFlamingo3ForConditionalGeneration` sin descargar el checkpoint completo de NVIDIA.
+- Validacion de contratos de framework: ejecutar `integrations/vllm/transformers/usage.md` y `integrations/vllm/vllm/usage.md` para comprobar que las expectativas documentadas se cumplen en cada release.
+- Desarrollo de codigo de carga de modelos: probar rutas de carga, mapeo de tensores y gestion de procesador con un repositorio de 0,1 GB en lugar de varios gigabytes.
+- Test de regresion de tokenizer y processor: al copiarse byte a byte los ficheros de procesador del modelo real, sirve para validar cambios en el pipeline de preprocesado de audio y texto.
+- Verificacion de precision numerica: comprobar que forward, loss y gradientes son finitos en float32, bfloat16 y float16 en distintas configuraciones de hardware.
+- Reproducibilidad de fixtures: reconstruir el artefacto con `python example/build_fixtures.py --fixture audio-flamingo-3-hf-vllm-mic` y comparar hashes registrados en `build.json`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El modelo es un artefacto de prueba con pesos aleatorios, por lo que cualquier métrica de calidad sería meaningless.
+No se han publicado resultados de benchmarks en la informacion disponible. El modelo es un artefacto de prueba con pesos aleatorios, por lo que cualquier metrica de calidad carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 (19,7 M de parámetros, ~79 MB de pesos) y aún menor en bfloat16 o float16.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; no requiere A100 ni H100.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: Transformers (carga nativa), vLLM (compatibilidad declarada en el contrato), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque no se documenta esa ruta.
-- Latencia y throughput: no disponibles; al ser un modelo de 2 capas de audio y 2 de texto, la latencia sería mínima, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en float32 (19,7 M de parametros, unos 79 MB de pesos) mas el overhead del runtime de vLLM y del procesador de audio.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; no requiere A100 ni H100.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: vLLM con backend Transformers y vLLM con su propio codigo de modelo, segun los contratos incluidos. No se documentan otras opciones (llama.cpp, Ollama, TGI).
+- Latencia y throughput: no disponibles; al ser una fixture de 2 capas, los tiempos seran muy inferiores a los del modelo real, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Propósito |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `audio-flamingo-3-hf-vllm-mic` (este) | 19,7 M | no disponible | no disponible | Hugging Face | Fixture de prueba |
-| `nvidia/audio-flamingo-3-hf` | no disponible | no disponible | no disponible | Hugging Face | Modelo audio-lenguaje real |
-| Otros fixtures de `huggingface-mic-temp` | variable | no disponible | no disponible | Hugging Face | Artefactos de prueba |
+| audio-flamingo-3-hf-vllm-mic | 19,7 M | no disponible | Fixture de test para contratos vLLM | no disponible | Hugging Face |
+| nvidia/audio-flamingo-3-hf | no disponible en la informacion proporcionada | no disponible | Modelo multimodal audio-texto real | no disponible | Hugging Face |
+| Otras fixtures MIC | no disponible | no disponible | Artefactos de test por modelo | no disponible | Hugging Face (cuenta huggingface-mic-temp) |
 
-No se dispone de datos suficientes para comparar rendimiento, contexto o licencia con alternativas de la misma categoría. El modelo base `nvidia/audio-flamingo-3-hf` es la referencia directa, pero la información proporcionada no incluye sus especificaciones completas.
+La comparativa relevante es con el checkpoint original de NVIDIA, del que esta fixture es una version reducida con la misma arquitectura y los mismos ficheros de procesador, pero sin pesos entrenados. No se dispone de datos de parametros, contexto ni licencia del modelo base en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: los pesos son aleatorios y el autor lo etiqueta explícitamente como `test-artifact`.
-- No debe usarse en producción ni para generar respuestas reales a partir de audio o texto.
-- Licencia no disponible: no se puede asumir ningún permiso de uso comercial.
-- Idiomas no disponibles: no se puede garantizar soporte multilingüe.
-- Sesgos conocidos: no aplica, al no haber entrenamiento; cualquier sesgo observado sería artefacto del azar.
-- Riesgo de alucinación: total, al no tener conocimiento aprendido.
-- Limitaciones de contexto: no disponibles; la configuración reducida a 2 capas de texto altera cualquier comportamiento del modelo original.
-- Caveat para producción: cualquier pipeline que cargue este repositorio por error obtendrá salidas sin sentido; conviene filtrar por la etiqueta `test-artifact` en los sistemas de búsqueda de modelos.
+- No es un modelo utilizable: los pesos son aleatorios y las salidas no tienen significado. Etiquetado explicitamente como `test-artifact` para excluirlo de busquedas de modelos candidatos.
+- No apto para produccion, evaluacion de calidad, generacion de contenido ni ninguna tarea de inferencia real.
+- La licencia no esta declarada en la informacion disponible; no se puede asumir uso comercial.
+- Los sesgos, el riesgo de alucinacion y las limitaciones de contexto o idioma no son aplicables en sentido estricto, pero tampoco estan documentados.
+- El repositorio solo incluye pesos reducidos, uso y expectativas del framework; otros ficheros deben regenerarse con `build_fixtures.py`.
+- La fecha de creacion (2026-11-26) y actualizacion (2026-11-27) figuran en la informacion proporcionada; verificar su coherencia antes de citarlas.
+- Depende de la version de vLLM y de Transformers contra la que se generaron los contratos; cambios de version pueden invalidar las expectativas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/huggingface-mic-temp/audio-flamingo-3-hf-vllm-mic
 - Modelo base: https://huggingface.co/nvidia/audio-flamingo-3-hf
-- Documentación del proceso de reducción: https://huggingface-mic-mic-coverage.static.hf.space/shrink/audio-flamingo-3-hf-vllm-mic.html
-- Script de construcción: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
-- Regla de reducción (`sweep.py`): https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Manifiesto del contrato: `integration.json` (en el repositorio)
+- Uso de vLLM con backend Transformers: `integrations/vllm/transformers/usage.md`
+- Expectativas de vLLM con backend Transformers: `integrations/vllm/transformers/expectations`
+- Uso de vLLM con codigo propio: `integrations/vllm/vllm/usage.md`
+- Expectativas de vLLM con codigo propio: `integrations/vllm/vllm/expectations`
+- Procedencia de la fixture: `build.json`
+- Explicacion del proceso de reduccion: https://huggingface-mic-mic-coverage.static.hf.space/shrink/audio-flamingo-3-hf-vllm-mic.html
+- Script de reduccion: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Script de construccion: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py

@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "koan-ai/koan-reasoner-0.5b-mlx",
+  "slug": "koan-ai-koan-reasoner-0-5b-mlx",
+  "author": "koan-ai",
+  "url": "https://huggingface.co/koan-ai/koan-reasoner-0.5b-mlx",
+  "created_at": "2026-12-07T02:05:53.000Z",
+  "updated_at": "2026-12-07T02:05:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "research",
+    "koan-ai",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Bienvenu.e sur 1700 kōan",
+      "url": "https://www.1700koan.fr/",
+      "snippet": "Kōan, biographies de maîtres, textes et autres."
+    },
+    {
+      "title": "Qu’est-ce qu’un koan : outil mystérieux et clé du bouddhisme zen",
+      "url": "https://bouddhisme-universite.org/quest-ce-quun-koan-outil-mysterieux-et-cle-du-bouddhisme-zen/",
+      "snippet": "Jun 17, 2025 · Un koan a pour objectif de perturber les habitudes mentales, de suspendre la compréhension rationnelle et de créer …"
+    },
+    {
+      "title": "Koann - Plateforme de matching de talents",
+      "url": "https://koann.app/",
+      "snippet": "Koann, matching de talents partout en France : recrutez sur les compétences et l'état d'esprit. Pour recruteurs, candidats, écoles et …"
+    },
+    {
+      "title": "Koan - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Koan",
+      "snippet": "Over time, Sōtō sect adopted various koan meditation methods from other schools like Rinzai, including the method of observing a …"
+    }
+  ]
+}

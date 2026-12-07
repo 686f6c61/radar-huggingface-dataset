@@ -51,54 +51,16 @@
   "benchmarks": [
     {
       "task": "Layout-conditioned storyboard rasterization",
-      "dataset": "MadStickArt synthetic sci-fi title holdout (279 scenes)",
+      "dataset": "MadStickArt synthetic 1-genre title-held-out test split",
       "metric": "Foreground IoU (ink threshold 0.35)",
-      "value": 0.8362021497579114
+      "value": 0.6360911
     },
     {
       "task": "Layout-conditioned storyboard rasterization",
-      "dataset": "MadStickArt synthetic sci-fi title holdout (279 scenes)",
-      "metric": "Foreground precision",
-      "value": 0.8638793815049267
-    },
-    {
-      "task": "Layout-conditioned storyboard rasterization",
-      "dataset": "MadStickArt synthetic sci-fi title holdout (279 scenes)",
-      "metric": "Foreground recall",
-      "value": 0.9630997317194909
-    },
-    {
-      "task": "Layout-conditioned storyboard rasterization",
-      "dataset": "MadStickArt synthetic sci-fi title holdout (279 scenes)",
+      "dataset": "MadStickArt synthetic 1-genre title-held-out test split",
       "metric": "Pixel mean absolute error",
-      "value": 0.006017538168990933
+      "value": 0.03350849
     }
   ],
-  "sources": [
-    {
-      "title": "Définitions : danger - Dictionnaire de français Larousse",
-      "url": "https://www.larousse.fr/dictionnaires/francais/danger/21607",
-      "snippet": "Mise en danger d'autrui, exposition d'une personne à un risque de mort, de mutilation ou d'infirmité permanente par la violation …"
-    },
-    {
-      "title": "Danger — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Danger",
-      "snippet": "Un danger est une cause possible de dommage (à une personne, un peuple, un bien, à l'environnement, etc.). La probabilité de …"
-    },
-    {
-      "title": "DANGER : Définition, Signification et Synonymes | Le Dictionnaire",
-      "url": "https://www.le-dictionnaire.com/definition/danger",
-      "snippet": "Cette page rassemble une définition claire du mot danger, ses principaux sens en français moderne et, lorsque c’est pertinent, des …"
-    },
-    {
-      "title": "danger - Définitions, synonymes, prononciation, exemples | Dico en ...",
-      "url": "https://dictionnaire.lerobert.com/definition/danger",
-      "snippet": "Définition, exemples et prononciation de danger : Ce qui menace la sûreté, l'existence de qqn ou de …"
-    },
-    {
-      "title": "Définition de danger | Dictionnaire français - La langue française",
-      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/danger",
-      "snippet": "Feb 17, 2024 · Définitions de « danger » Danger - Nom commun Situation, chose ou action susceptibles d'entraîner un préjudice, un …"
-    }
-  ]
+  "sources": []
 }

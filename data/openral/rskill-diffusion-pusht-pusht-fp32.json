@@ -5,7 +5,7 @@
   "author": "OpenRAL",
   "url": "https://huggingface.co/OpenRAL/rskill-diffusion-pusht-pusht-fp32",
   "created_at": "2026-06-04T18:36:46.000Z",
-  "updated_at": "2026-11-07T12:03:25.000Z",
+  "updated_at": "2026-12-01T12:26:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -32,7 +32,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenRAL/rskill-diffusion-pusht-pusht",
+  "renamed_at": "2026-12-07T04:39:15.418Z",
   "benchmarks": [],
   "sources": [
     {

@@ -2,74 +2,89 @@
 
 ## Resumen
 
-RepliTali es un reloj epigenético basado en metilación de ADN que estima la historia replicativa relativa acumulada en células humanas primarias cultivadas. Fue desarrollado por el grupo de investigación liderado por Endicott, Nolte, Shen y Laird, y publicado en Nature Communications en 2022. El modelo utiliza regresión elastic net sobre datos de metilación en regiones parcialmente metiladas (PMD) para predecir el número normalizado de duplicaciones de población (PD) en cultivos celulares seriados.
+replitali es un modelo de regresion elastic net publicado en el ecosistema pyaging que estima la historia replicativa acumulada relativa de celulas humanas primarias cultivadas a partir de datos de metilacion del ADN. No es un modelo de lenguaje ni una red neuronal: es un reloj biologico (aging clock) que predice el numero de duplicaciones poblacionales normalizadas a partir del estado de metilacion en dominios parcialmente metilados (PMD) comunes.
 
-A diferencia de los modelos de lenguaje, RepliTali es un modelo estadístico clásico, no una red neuronal, y se distribuye como parte de la librería `pyaging`, un ecosistema de relojes de envejecimiento para datos ómicos. Su relevancia radica en que permite cuantificar el desgaste replicativo de células primarias, un parámetro clave en estudios de envejecimiento, oncología y biología del desarrollo. El modelo está disponible bajo licencia BSD-3-Clause y se puede integrar fácilmente en pipelines de análisis de metilación con Python.
+El modelo fue desarrollado originalmente por Endicott, Nolte, Shen y Laird en el trabajo publicado en Nature Communications en 2022, y pyaging lo distribuye como un artefacto reproducible dentro de su catalogo de relojes epigeneticos. Su relevancia actual radica en que permite cuantificar el desgaste replicativo celular en experimentos de cultivo, un parametro clave en estudios de senescencia, reprogramacion celular e ingenieria de tejidos.
 
-## Especificaciones técnicas
+El repositorio es extremadamente ligero (0.0 GB), lo que refleja la naturaleza compacta de un modelo lineal con coeficientes sobre un subconjunto de sondas de metilacion. La prediccion se realiza en una sola llamada a `pya.pred.predict_age(adata, ["replitali"])` sobre un objeto AnnData con datos de metilacion.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Elastic net regression |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo tabular) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no aplica (modelo biologico) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (probablemente coeficientes del modelo, no se especifica) |
+| Arquitectura | Regresion elastic net (modelo lineal regularizado) |
+| Parametros totales | no disponible (coeficientes sobre sondas de metilacion; numero exacto no publicado en la informacion disponible) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de metilacion, no secuencia) |
+| Tipos de cuantizacion | no aplica (coeficientes en precision nativa; sin versiones GGUF/AWQ) |
+| Idiomas soportados | no aplica (modelo biologico, no linguistico) |
+| Licencia | MIT para el software pyaging; los pesos retienen los terminos de los autores originales |
+| Formato de pesos | no disponible (artefacto cargado por la libreria pyaging; tamano de repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-RepliTali es un modelo de regresión elastic net, una técnica de regularización lineal que combina penalizaciones L1 y L2. Se entrenó sobre datos de metilación de ADN (probablemente arrays de Illumina) procedentes de células humanas primarias cultivadas de forma seriada, con el objetivo de predecir la historia replicativa relativa, normalizada a duplicaciones de población. La metodología se detalla en el artículo de Endicott et al. (2022), donde se demuestra que la pérdida de metilación en dominios parcialmente metilados de replicación tardía está asociada con la división celular.
+replitali es un modelo de regresion elastic net, es decir, una regresion lineal con penalizacion combinada L1/L2. La entrada son valores de metilacion (probablemente beta values) en un conjunto de sondas ubicadas en dominios parcialmente metilados comunes, y la salida es una estimacion continua de la historia replicativa acumulada relativa, expresada en duplicaciones poblacionales normalizadas.
 
-El entrenamiento se realizó sobre un conjunto de muestras de cultivos primarios, con etiquetas de PD acumuladas. No se dispone de información pública sobre el número exacto de muestras, la composición del dataset ni si se aplicaron técnicas de validación cruzada específicas. El modelo está integrado en la librería `pyaging`, que facilita su uso mediante una API simple.
+El entrenamiento se realizo sobre celulas humanas primarias cultivadas serialmente, segun el trabajo de Endicott et al. (2022), que demuestra que la division celular impulsa la perdida de metilacion en dominios de replicacion tardia. La informacion disponible no detalla el numero exacto de muestras, la composicion del dataset ni el esquema de validacion; estos datos deben consultarse en la publicacion original. No hay RLHF, DPO ni fases de ajuste por preferencias, al tratarse de un modelo supervisado clasico de regresion.
+
+La innovacion tecnica reside en el uso de PMD como biomarcador de historia replicativa: la perdida de metilacion en estas regiones actua como un contador acumulativo de divisiones celulares, lo que permite inferir el envejecimiento replicativo in vitro sin necesidad de marcadores geneticos.
 
 ## Capacidades
 
-- Predicción de historia replicativa relativa acumulada a partir de perfiles de metilación de ADN en células humanas primarias cultivadas.
-- Estimación del número normalizado de duplicaciones de población (PD) como medida de envejecimiento replicativo.
-- Compatible con datos de metilación de arrays de Illumina (formato estándar en epigenética).
-- Integración sencilla en flujos de trabajo de `pyaging` mediante la función `predict_age`.
-- No es un modelo generativo: no produce texto, código ni razonamiento; su salida es un valor numérico continuo.
-- No soporta tool calling, agentes ni procesamiento de lenguaje natural.
+- Prediccion de historia replicativa acumulada relativa a partir de datos de metilacion del ADN (Illumina arrays o secuenciacion con cobertura en PMD).
+- Especifico para Homo sapiens y para celulas primarias humanas en cultivo.
+- Integracion nativa con pyaging mediante `pya.pred.predict_age`.
+- Incluido en el catalogo de relojes de pyaging, lo que facilita su uso combinado con otros relojes epigeneticos.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues, vision, audio ni modo thinking.
+- No genera texto; su unica salida es un valor numerico de historia replicativa.
 
 ## Casos de uso
 
-- Investigación en envejecimiento celular: permite cuantificar la historia replicativa de células primarias en cultivo, útil para estudiar la senescencia y la capacidad proliferativa.
-- Control de calidad en cultivos celulares: evaluar la "edad" replicativa de lotes de células antes de usarlos en experimentos, asegurando consistencia entre pasajes.
-- Estudios de oncología: analizar la relación entre división celular y alteraciones epigenéticas en células tumorales primarias, ayudando a entender la progresión tumoral.
-- Biología del desarrollo: monitorizar la expansión de células madre o progenitoras en cultivo y su agotamiento replicativo.
-- Validación de protocolos de expansión celular: comparar diferentes condiciones de cultivo (medios, factores de crecimiento) en términos de desgaste replicativo.
-- Docencia y formación: como ejemplo de reloj epigenético en cursos de bioinformática o biología computacional, demostrando el uso de regresión regularizada en datos ómicos.
+- Estudios de senescencia replicativa in vitro: estimar cuantas divisiones ha acumulado una linea celular primaria a partir de su perfil de metilacion, permitiendo correlacionar el desgaste replicativo con fenotipos de senescencia.
+- Control de calidad en cultivos celulares: monitorizar la historia replicativa de celulas primarias antes de experimentos para asegurar que no han alcanzado el limite de Hayflick.
+- Reprogramacion celular: cuantificar la reduccion de la historia replicativa tras reprogramacion a iPSCs, evaluando si el proceso revierte el envejecimiento replicativo.
+- Ingenieria de tejidos: caracterizar el estado replicativo de celulas expandidas para trasplante, donde un exceso de divisiones puede comprometer la funcionalidad.
+- Investigacion en envejecimiento: comparar la historia replicativa entre donantes, tejidos o condiciones de cultivo en estudios de biologia del envejecimiento.
+- Validacion de modelos epigeneticos: usar replitali como referencia en pipelines de pyaging junto a otros relojes de edad para separar edad cronologica de historia replicativa.
+- Analisis retrospectivo de cohortes con datos de metilacion: aplicar el modelo a datasets publicos de celulas cultivadas para inferir el numero de pases sin necesidad de registros experimentales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artículo original (Endicott et al., 2022) reporta métricas de rendimiento, pero no se incluyen en la model card de Hugging Face. Se recomienda consultar la publicación para obtener datos de exactitud, correlación y error absoluto medio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de error (MAE, RMSE, correlacion) ni comparaciones cuantitativas con otros relojes; dichos datos deben consultarse en Endicott et al. (2022).
 
 ## Requisitos de hardware
 
-- Modelo extremadamente ligero: al ser una regresión elastic net, solo requiere almacenar un vector de coeficientes y un intercepto.
-- Ejecución en CPU: no necesita GPU. Cualquier ordenador con Python y las dependencias de `pyaging` puede ejecutarlo.
-- Memoria RAM: menos de 100 MB para cargar el modelo y los datos de entrada (típicamente una matriz de metilación).
-- Despliegue: se integra en pipelines de Python con `pyaging`; no requiere servidores de inferencia especializados como vLLM u Ollama.
-- Latencia: milisegundos por muestra, incluso con miles de CpGs de entrada.
+- VRAM estimada para inferencia: practicamente nula; el modelo es una regresion lineal con coeficientes de tamano muy reducido (repo de 0.0 GB).
+- GPU recomendadas: no requiere GPU; se ejecuta en CPU sin problema.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
+- Opciones de despliegue: libreria pyaging sobre Python, con AnnData como contenedor de datos; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: dominados por el preprocesado de metilacion y la carga de datos, no por el modelo; no se dispone de cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa directa con otros relojes epigenéticos (por ejemplo, el reloj de Horvath o PhenoAge) en términos de parámetros, contexto o rendimiento, ya que esos modelos tienen objetivos y metodologías diferentes. RepliTali se especializa en historia replicativa, mientras que otros relojes suelen predecir edad cronológica o riesgo de mortalidad. La comparativa queda, por tanto, no disponible.
+| Modelo | Tipo | Predictor | Especie/tejido | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| replitali | Elastic net | Historia replicativa | Homo sapiens, celulas primarias cultivadas | MIT (software); pesos con terminos de los autores | Hugging Face (pyaging) |
+| Otros relojes de metilacion en pyaging | Regresion / modelos epigeneticos | Edad cronologica u otros fenotipos | Variable | Variable | Hugging Face (pyaging) |
+| Relojes epigeneticos clasicos (p. ej. Horvath, Hannum) | Regresion penalizada | Edad cronologica | Multiples tejidos humanos | Variable | Distribuciones academicas |
+
+La comparacion directa con relojes epigeneticos de edad no es estrictamente equivalente, ya que replitali predice historia replicativa y no edad cronologica. No se dispone de comparaciones cuantitativas publicadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Específico para células humanas primarias cultivadas: no es válido para tejidos in vivo sin validación adicional.
-- Requiere datos de metilación de ADN en formato compatible con `pyaging`; no funciona con otros tipos de datos ómicos.
-- La predicción es relativa y normalizada a duplicaciones de población, no una medida absoluta de edad cronológica.
-- Posibles sesgos derivados del conjunto de entrenamiento: si las células de origen son de un tipo tisular concreto, la generalización a otros tipos celulares puede ser limitada.
-- Licencia BSD-3-Clause: permite uso comercial y modificación, pero el autor no ofrece garantías sobre la precisión en aplicaciones clínicas o de diagnóstico.
-- No se han publicado métricas de rendimiento en la model card, por lo que se desconoce la exactitud en diferentes condiciones experimentales.
+- Entrenado exclusivamente en celulas primarias humanas cultivadas; no validado para tejidos in vivo, otras especies ni lineas celulares inmortalizadas.
+- Requiere datos de metilacion en dominios parcialmente metadados (PMD) comunes; plataformas con cobertura insuficiente en esas regiones pueden degradar la prediccion.
+- La salida es una historia replicativa relativa, no un conteo absoluto de divisiones; la interpretacion depende de la normalizacion usada en el entrenamiento.
+- Riesgo de extrapolacion fuera del rango de duplicaciones poblacionales del dataset de entrenamiento.
+- Los pesos retienen los terminos de los autores originales; la licencia MIT de pyaging no relicencia los pesos, por lo que el uso comercial debe verificarse con los terminos originales.
+- Modelo de regresion lineal: no captura relaciones no lineales ni interacciones complejas entre sondas.
+- No hay informacion publicada en el repositorio sobre sesgos, tasas de error o validacion externa; se recomienda consultar la publicacion antes de uso en produccion.
+- No es un modelo de lenguaje: no admite prompts, texto libre ni tareas generativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pyaging/replitali
-- Artículo original: Endicott, J.L., Nolte, P.A., Shen, H. & Laird, P.W. Cell division drives DNA methylation loss in late-replicating domains in primary human cells. Nature Communications 13, 6659 (2022). DOI: https://doi.org/10.1038/s41467-022-34268-8
-- Documentación de pyaging: https://pyaging.readthedocs.io
+- Catalogo de relojes pyaging: https://pyaging.readthedocs.io
+- Publicacion original: https://doi.org/10.1038/s41467-022-34268-8
+- Endicott, J.L., Nolte, P.A., Shen, H. & Laird, P.W. Cell division drives DNA methylation loss in late-replicating domains in primary human cells. Nature Communications 13, 6659 (2022).

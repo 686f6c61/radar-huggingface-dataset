@@ -5,7 +5,7 @@
   "author": "Openwist",
   "url": "https://huggingface.co/Openwist/Logistes-1.0-GGUF",
   "created_at": "2026-11-22T18:33:48.000Z",
-  "updated_at": "2026-11-24T16:26:33.000Z",
+  "updated_at": "2026-12-06T13:32:14.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -14,6 +14,8 @@
   "tags": [
     "gguf",
     "openwist",
+    "llama.cpp",
+    "ollama",
     "text-generation",
     "en",
     "base_model:Openwist/Logistes-1.0",
@@ -28,8 +30,8 @@
   "trending_score": 0,
   "parameters": 1170340608,
   "parameters_human": "1.17B",
-  "storage_bytes": 1246254080,
-  "storage_human": "1.2 GB",
+  "storage_bytes": 2492672513,
+  "storage_human": "2.5 GB",
   "context_length": 128000,
   "base_model": "Openwist/Logistes-1.0",
   "formats": [

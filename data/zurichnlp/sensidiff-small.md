@@ -2,50 +2,50 @@
 
 ## Resumen
 
-SensiDiff-small es un modelo encoder de tipo token classification desarrollado por el grupo ZurichNLP (Universidad de Zúrich). Su función es asignar una puntuación de "diferencia semántica" a cada token del segundo texto de un par, indicando en qué medida ese token aporta información que no está presente en el primer texto. No es un modelo generativo: no produce texto, sino una secuencia de logits (una puntuación por token) que se interpretan como probabilidades tras aplicar una sigmoide.
+SensiDiff-small es un modelo encoder derivado de jhu-clsp/mmBERT-small (140,6 millones de parametros) desarrollado por el grupo ZurichNLP (Jannis Vamvas, Michelle Wastl y Rico Sennrich). Su tarea no es generar texto, sino asignar una puntuacion de diferencia a cada token de un par de textos, lo que permite localizar de forma granular que fragmentos de una traduccion o de una reescritura se desvian semanticamente del original.
 
-El modelo parte de `jhu-clsp/mmBERT-small`, un encoder multilingüe de la familia ModernBERT, y se ha afinado sobre el dataset `jvamvas/sensidiff-wikimatrix`, compuesto por pares de Wikimatrix anotados con GPT 5.6 Terra. Con aproximadamente 140,6 millones de parámetros y un tamaño de repositorio de 0,6 GB, es un modelo ligero pensado para tareas de análisis de diferencias entre textos, como la evaluación de traducciones o la detección de contenido añadido.
+El modelo se entrena sobre pares de Wikimatrix anotados con GPT 5.6 Terra, destilando la capacidad de comparacion estructurada de un modelo grande en un encoder pequeno y eficiente. Esto lo hace util para evaluacion de traduccion automatica, control de calidad de parafrasis y deteccion de errores de fidelidad a nivel de token, tareas donde un LLM generativo resulta caro o lento.
 
-Su relevancia radica en que ofrece una alternativa ligera y de licencia MIT para tareas de comparación semántica a nivel de token, un nicho habitualmente cubierto por métricas basadas en n-gramas o por modelos generativos mucho más costosos. La disponibilidad de pesos en safetensors y su integración con la librería Transformers facilitan su despliegue en entornos con recursos limitados.
+Es relevante ahora porque ofrece una alternativa ligera (0,6 GB de repo) y de licencia MIT para tareas de comparacion de textos que normalmente se resuelven con modelos generativos de gran tamano. Forma parte de una familia con variantes sensidiff-base y sensidiff-xlm-r-base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (ModernBERT) para token classification |
+| Arquitectura | Encoder transformer (ModernBERT, base jhu-clsp/mmBERT-small) |
 | Parametros totales | 140.641.921 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base es multilingüe, pero no se detalla) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | no disponible (el ejemplo de la model card compara ingles y aleman; el modelo base mmBERT es multilingue) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en `jhu-clsp/mmBERT-small`, un encoder de la familia ModernBERT con aproximadamente 140 millones de parámetros. La cabeza de clasificación es de tipo token classification, con una única etiqueta por token (la puntuación de diferencia), que se obtiene aplicando una sigmoide sobre el logit correspondiente. El modelo solo etiqueta el segundo texto del par; para obtener puntuaciones del primero es necesario realizar una segunda pasada con los textos intercambiados.
+El modelo es un encoder tipo ModernBERT de 140,6 millones de parametros, inicializado desde jhu-clsp/mmBERT-small (un encoder multilingue de la familia ModernBERT). Se utiliza como modelo de clasificacion de tokens (AutoModelForTokenClassification) con una cabeza que produce una puntuacion por token mediante sigmoide, de modo que cada token del segundo texto del par recibe un valor de diferencia entre 0 y 1.
 
-El entrenamiento se realizó sobre el dataset `jvamvas/sensidiff-wikimatrix`, que contiene pares de Wikimatrix anotados con GPT 5.6 Terra. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones técnicas adicionales más allá del uso del encoder ModernBERT como base.
+El entrenamiento se realiza sobre el dataset ZurichNLP/sensidiff-wikimatrix, compuesto por pares de Wikimatrix anotados con GPT 5.6 Terra. La tecnica central es la destilacion de una comparacion estructurada de textos desde un modelo generativo grande hacia un encoder pequeno, siguiendo el paper "SensiDiff: Distilling Structured Text Comparison into Encoder Models" (arXiv 2612.05725). El modelo solo etiqueta el segundo texto del par; para obtener puntuaciones del primero hay que hacer una segunda pasada intercambiando los textos.
 
 ## Capacidades
 
-- Predicción de puntuaciones de diferencia semántica a nivel de token para el segundo texto de un par.
-- Análisis de diferencias entre pares de textos, útil para detectar contenido añadido o modificado.
-- Funciona como modelo de token classification, no como generador de texto.
-- Soporte multilingüe heredado del modelo base `jhu-clsp/mmBERT-small` (no se especifican los idiomas concretos).
-- No soporta tool calling ni function calling.
-- No está diseñado para agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
+- Puntuacion de diferencia a nivel de token entre dos textos (par de secuencias).
+- Deteccion de divergencias semanticas en traducciones (por ejemplo, "London" frente a "Berlin" con puntuaciones 0,803 y 0,950).
+- Comparacion de parafrasis y reescrituras para medir fidelidad.
+- Uso como modelo de clasificacion de tokens con salida sigmoide por token.
+- Capacidad multilingue heredada de mmBERT (idiomas exactos no disponibles).
+- No es un modelo generativo: no produce texto, tool calling ni razonamiento multi-paso.
+- No soporta agentes, vision ni audio.
 
 ## Casos de uso
 
-- Evaluación de traducciones automáticas: comparar el texto original con la traducción para identificar qué tokens de la traducción aportan información nueva o divergente, gracias a la puntuación por token.
-- Detección de contenido añadido en resúmenes: comparar un documento fuente con su resumen para localizar tokens del resumen que no tienen correspondencia en el original.
-- Control de calidad en post-edición: comparar una traducción automática con la versión post-editada para identificar los cambios semánticos introducidos por el editor.
-- Análisis de paráfrasis: comparar dos versiones de un mismo texto para medir qué fragmentos divergen semánticamente a nivel de token.
-- Verificación de citas y atribuciones: comparar una cita con el texto fuente para detectar tokens que no aparecen en el original.
-- Investigación en lingüística computacional: estudiar alineaciones semánticas a nivel de token entre pares de textos en distintos idiomas, aprovechando la base multilingüe del modelo.
-- Filtrado de datos en pipelines de NLP: detectar pares de textos con diferencias semánticas significativas para tareas de curación de datasets.
+- Evaluacion de traduccion automatica a nivel de token: dado un par original-traduccion, el modelo marca que tokens de la traduccion se desvian del contenido del original, util para QA de sistemas de MT.
+- Control de calidad de parafrasis: comparar un texto reescrito con su fuente para detectar inserciones, omisiones o sustituciones semanticas.
+- Deteccion de errores de fidelidad en resumenes: alinear resumen y documento y localizar tokens del resumen no respaldados por la fuente.
+- Post-edicion asistida: resaltar en la traduccion los fragmentos con alta puntuacion de diferencia para que el revisor centre la atencion.
+- Filtrado de datos paralelos: descartar pares de Wikimatrix u otras fuentes donde la divergencia token a token supere un umbral.
+- Investigacion en evaluacion de MT: como metrica ligera y explicable a nivel de token, alternativa a metricas agregadas como BLEU o COMET.
+- Deteccion de cambios en reescrituras legales o tecnicas: comparar versiones de un documento y localizar modificaciones semanticas.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~140 millones de parámetros, en FP32 requiere aproximadamente 0,56 GB solo para los pesos; en FP16, unos 0,28 GB. Con overhead de activaciones y tokenizador, cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionarán sin problemas, aunque el modelo no aprovechará la capacidad de GPUs de gama alta.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090, etc.).
-- Opciones de despliegue: Transformers (con `AutoModelForTokenClassification`), y potencialmente ONNX Runtime o TorchScript para optimización. No se ha confirmado soporte para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos generativos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: inferior a 1 GB en fp32 (140,6 M de parametros); en fp16 aproximadamente 0,3 GB de pesos.
+- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia por lotes pequenos.
+- GPU recomendadas: no requiere GPU de datacenter; A100/H100 solo si se procesan grandes volumenes en paralelo.
+- Opciones de despliegue: transformers (AutoModelForTokenClassification), ONNX Runtime, TorchScript; vLLM/TGI no aplican al ser un encoder de clasificacion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZurichNLP/sensidiff-small | 140,6 M | no disponible | Token classification (diferencia semántica) | MIT | Hugging Face |
-| jhu-clsp/mmBERT-small (base) | ~140 M | no disponible | Encoder multilingüe | no disponible | Hugging Face |
-| Modelos de evaluación de traducción basados en encoder (p. ej. COMET) | variable | no disponible | Evaluación de calidad de traducción | variable | Hugging Face |
+| sensidiff-small | 140,6 M | no disponible | Diferencia por token | MIT | Hugging Face |
+| sensidiff-base | no disponible | no disponible | Diferencia por token | MIT (segun familia) | Hugging Face |
+| sensidiff-xlm-r-base | no disponible | no disponible | Diferencia por token | MIT (segun familia) | Hugging Face |
+| mmBERT-small (base) | 140,6 M | no disponible | Encoder multilingue general | no disponible | Hugging Face |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas de la misma categoría.
+Las variantes sensidiff-base y sensidiff-xlm-r-base se citan en la model card como modelos relacionados; sus especificaciones detalladas no estan en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo solo etiqueta el segundo texto del par; para obtener puntuaciones del primero es necesario realizar una segunda pasada con los textos intercambiados.
-- No es un modelo generativo: no produce texto, solo puntuaciones por token.
-- No se especifican los idiomas soportados, aunque hereda el carácter multilingüe del modelo base.
-- No se dispone de información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento más allá de que proviene de Wikimatrix anotado con GPT 5.6 Terra.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero las puntuaciones pueden ser poco fiables en dominios alejados de los datos de entrenamiento.
-- La licencia MIT permite uso comercial, pero se recomienda verificar las condiciones del modelo base `jhu-clsp/mmBERT-small` y del dataset de entrenamiento.
-- No se han publicado benchmarks que permitan validar su rendimiento frente a alternativas.
-- El modelo fue creado y actualizado en noviembre de 2026 según los metadatos, lo que puede indicar una disponibilidad muy reciente y escasa validación comunitaria (0 descargas, 0 likes).
+- Solo etiqueta el segundo texto del par; para el primero se requiere una segunda pasada con los textos intercambiados.
+- Es un encoder de clasificacion, no un generador: no sirve para tareas de generacion, razonamiento o agentes.
+- Entrenado con anotaciones de GPT 5.6 Terra, por lo que puede heredar sesgos y errores del anotador.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de calibracion erronea de las puntuaciones en dominios distintos de Wikimatrix.
+- Idiomas soportados no documentados; el comportamiento fuera de los idiomas de entrenamiento es incierto.
+- Longitud de contexto no disponible; pares muy largos pueden requerir truncamiento.
+- Licencia MIT permite uso comercial, pero conviene verificar las condiciones del dataset de entrenamiento.
+- Solo 68 descargas y 0 likes en el momento de la consulta: ecosistema de validacion limitado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ZurichNLP/sensidiff-small
-- Dataset de entrenamiento: https://huggingface.co/datasets/jvamvas/sensidiff-wikimatrix
+- Modelo en Hugging Face: https://huggingface.co/ZurichNLP/sensidiff-small
+- Dataset: https://huggingface.co/datasets/ZurichNLP/sensidiff-wikimatrix
+- Modelo relacionado sensidiff-base: https://huggingface.co/ZurichNLP/sensidiff-base
+- Modelo relacionado sensidiff-xlm-r-base: https://huggingface.co/ZurichNLP/sensidiff-xlm-r-base
+- Paper: https://arxiv.org/abs/2612.05725
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small

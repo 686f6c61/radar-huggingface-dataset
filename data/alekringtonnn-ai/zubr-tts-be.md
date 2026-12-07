@@ -2,85 +2,90 @@
 
 ## Resumen
 
-Zubr TTS (be) es un modelo de sintetizacion de voz (text-to-speech) ajustado a partir de OmniVoice, la familia de modelos TTS desarrollada por el equipo de k2-fsa (Next-gen Kaldi). El autor del ajuste es el usuario de Hugging Face alekringtonnn-ai, y el modelo esta orientado especificamente al idioma bielorruso (codigo ISO 639-1: be), una lengua de bajos recursos para la que existen pocas alternativas de sintesis de voz modernas y de calidad.
+Zubr TTS BE es un modelo de síntesis de voz (text-to-speech) especializado en bielorruso, desarrollado por alekringtonnn-ai y publicado bajo licencia Apache 2.0. Su función es convertir texto escrito en audio con una voz masculina natural, y forma parte de la familia Zubr de modelos centrados en esta lengua. El modelo parte de k2-fsa/OmniVoice, una arquitectura de generación de habla construida sobre el backbone lingüístico Qwen3-0.6B, y ha sido afinado específicamente para bielorruso.
 
-El modelo resuelve el problema de la escasez de voces sinteticas en bielorruso: partiendo de la arquitectura base OmniVoice, se ha realizado un finetune para producir habla natural en ese idioma. Con unos 612,6 millones de parametros y distribucion en formato safetensors, es un modelo de tamano moderado que puede desplegarse en hardware relativamente accesible.
+La relevancia del modelo radica en su compacidad: con unos 612 millones de parámetros y un único archivo de pesos de aproximadamente 2,45 GB en fp32, puede ejecutarse en hardware de consumo, incluidos portátiles, lo que facilita el despliegue local de TTS para una lengua con pocos recursos tecnológicos como el bielorruso. La distribución en un solo `model.safetensors` simplifica la integración.
 
-Su relevancia actual radica en la creciente demanda de modelos de voz multilingues que cubran idiomas infrarrepresentados, asi como en la utilidad de OmniVoice como base para finetunes regionales. Al publicarse bajo licencia Apache 2.0, puede utilizarse libremente en proyectos comerciales. Cabe senalar que la model card es minima: no se documentan datos de entrenamiento, benchmarks ni ejemplos de audio, por lo que parte de esta ficha se apoya unicamente en los metadatos del repositorio.
+Se trata de un modelo de síntesis, no de reconocimiento de voz ni de chat: el autor lo desaconseja explícitamente para ASR o generación de texto conversacional. Su interés principal es servir como base para aplicaciones de accesibilidad, doblaje o lectura automática en bielorruso sin depender de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OmniVoice (base k2-fsa), detalles no disponibles |
-| Parametros totales | 612.577.288 (dato real de safetensors) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo pesos originales) |
-| Idiomas soportados | bielorruso (be) |
+| Arquitectura | Modelo de lenguaje de habla basado en Qwen3-0.6B (OmniVoice) |
+| Parametros totales | 612.577.288 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp32) |
+| Idiomas soportados | Bielorruso (be) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (un único archivo, ~2,45 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune de k2-fsa/OmniVoice, la familia de modelos de texto a voz del ecosistema Next-gen Kaldi (k2-fsa), conocida por herramientas como icefall y sherpa. OmniVoice es un modelo de sintesis de voz de proposito general; los detalles concretos de su arquitectura interna (tipo de backbone, vocoder, mecanismo de duracion o flujo) no estan documentados en la model card de este repositorio, por lo que no pueden detallarse aqui.
+El modelo sigue la arquitectura OmniVoice de k2-fsa, que adapta el backbone de lenguaje Qwen3-0.6B a la generación de habla. Se carga como un modelo de Hugging Face (`AutoModelForCausalLM` + `AutoTokenizer`) y se invoca mediante una plantilla de chat (`chat_template.jinja`) que formatea el texto de entrada para producir audio. El repositorio incluye un archivo de configuración de entrenamiento (`train_config.json`) y artefactos de entrenamiento (estado del optimizador de ~4,9 GB, scheduler y estados aleatorios), lo que indica un proceso de fine-tuning supervisado sobre el modelo base OmniVoice.
 
-Respecto al entrenamiento del ajuste, la informacion disponible es escasa: se trata de un finetune orientado al bielorruso, pero no se publican datos sobre el numero de horas de audio, el tamano del corpus, la identidad de las voces ni el procedimiento de entrenamiento. Tampoco consta el uso de tecnicas como RLHF o DPO, que en cualquier caso no son habituales en modelos TTS. El repositorio pesa 7,4 GB en total, coherente con los 612,6 millones de parametros en precision de 16 bits mas posibles archivos auxiliares.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones técnicas adicionales más allá de la propia adaptación de OmniVoice al bielorruso. La model card menciona una voz masculina como configuración principal, aunque incluye un ejemplo de audio con voz femenina.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en idioma bielorruso.
-- Generacion de audio a partir de texto mediante el pipeline `text-to-speech` de Hugging Face.
-- Hereda las capacidades generales del modelo base OmniVoice, aunque no estan documentadas en este repositorio (por ejemplo, clonacion de voz o soporte multilingue: no disponible).
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
-- Capacidades especiales (vision, audio de entrada, thinking mode): no disponibles.
+- Síntesis de voz (text-to-speech) a partir de texto en bielorruso.
+- Voz masculina natural como configuración principal.
+- Ejecución sobre el backbone Qwen3-0.6B mediante plantilla de chat.
+- Distribución en un único archivo de pesos para inferencia.
+- No soporta tool calling ni function calling (no es un modelo conversacional).
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, visión ni audio de entrada.
+- Capacidad multilingüe limitada al bielorruso.
 
 ## Casos de uso
 
-- Locucion de contenido en bielorruso: narracion automatica de articulos de prensa, blogs o boletines digitales dirigidos a hablantes de bielorruso, aprovechando que es uno de los pocos modelos TTS disponibles para ese idioma.
-- Accesibilidad: lectura de paginas web y documentos para usuarios con discapacidad visual en Bielorrusia, donde las soluciones comerciales suelen carecer de soporte para el idioma.
-- Asistentes de voz y IVR: integracion en sistemas de respuesta de voz interactiva o chatbots con salida hablada en bielorruso, dado su tamano contenido que facilita el despliegue en servidor.
-- Produccion audiovisual local: generacion de pistas de voz provisionales (scratch tracks) para video, podcast o audiolibros en bielorruso antes de grabaciones profesionales.
-- Educacion y aprendizaje de idiomas: aplicaciones de enseñanza del bielorruso que necesiten pronunciacion sintetica consistente de vocabulario y frases.
-- Videojuegos y aplicaciones moviles: inclusion de dialogos hablados en bielorruso sin coste de licencias, gracias a la licencia Apache 2.0.
-- Investigacion en TTS de bajos recursos: punto de partida para experimentos de finetune adicional con datos propios del idioma, al estar publicados los pesos completos.
+- Accesibilidad para personas con discapacidad visual: convertir artículos o documentos en bielorruso a audio con una voz masculina, ejecutando el modelo localmente en un portátil sin depender de servicios externos.
+- Lectura automática de noticias o blogs: integrar el modelo en un pipeline que genere versiones en audio de contenidos web en bielorruso, aprovechando su compacidad para desplegarlo en servidores modestos.
+- Doblaje y locución de bajo coste: generar pistas de voz para vídeos divulgativos o material educativo en bielorruso donde no se dispone de presupuesto para locutores profesionales.
+- Audiolibros y contenido educativo: sintetizar capítulos de texto a audio para plataformas de aprendizaje de la lengua bielorrusa, con la ventaja de que el modelo cabe en hardware de consumo.
+- Sistemas de megafonía y avisos automatizados: producir anuncios hablados en bielorruso para estaciones, aeropuertos o edificios públicos, con inferencia local y sin latencia de red.
+- Prototipado de asistentes de voz en bielorruso: usar el modelo como componente TTS en un asistente de voz junto a un ASR (por ejemplo, zubr-whisper) para construir un pipeline completo de voz a voz en esa lengua.
+- Investigación en lenguas de bajos recursos: servir como punto de partida para experimentos de fine-tuning y evaluación de TTS en bielorruso, dado su tamaño reducido y su licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo TTS, las metricas habituales (WER de resintesis, MOS, SIM-O) tampoco estan documentadas en la model card.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 612,6 millones de parametros en fp16, el modelo ocupa aproximadamente 1,2-1,5 GB de VRAM solo para los pesos; una reserva de 2-4 GB de VRAM deberia bastar para inferencia (estimacion, no dato oficial).
-- GPU recomendadas: cualquier GPU moderna de gama media; no se requiere hardware de datacenter. Una RTX 3060 de 12 GB, RTX 4090 o equivalentes son mas que suficientes.
-- Consumer GPU: cabe con holgura en practicamente cualquier GPU con 4 GB de VRAM o mas; tambien es plausible su ejecucion en CPU dada la ausencia de mecanismos de atencion de contexto largo tipicos de los LLM (no confirmado por el autor).
-- Opciones de despliegue: al basarse en k2-fsa/OmniVoice, lo mas probable es que la inferencia se realice mediante las herramientas del ecosistema Next-gen Kaldi (sherpa) o con la libreria `transformers` mediante el pipeline `text-to-speech`; compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible (no son herramientas orientadas a TTS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB en fp32 para los pesos; con cuantización (no documentada) podría reducirse, pero no hay datos oficiales.
+- GPU recomendadas: cualquier GPU con al menos 3-4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. También funciona en CPU, aunque más lento.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM, e incluso en portátiles.
+- Opciones de despliegue: carga mediante `transformers` (AutoModelForCausalLM + AutoTokenizer); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Idioma | Parametros | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zubr-tts-be (este) | Text-to-speech | bielorruso | 612,6 M | Apache 2.0 | Pesos publicos en Hugging Face |
-| k2-fsa/OmniVoice (base) | Text-to-speech multilingue | multiple | no disponible | no disponible | Pesos publicos en Hugging Face |
-| MMS-TTS (Meta) | Text-to-speech | mas de 1.100 idiomas, incluido bielorruso | no disponible | CC-BY-NC 4.0 | Pesos publicos en Hugging Face |
-| Coqui XTTS-v2 | Text-to-speech multilingue | 17 idiomas, sin bielorruso nativo | ~750 M | Coqui Public Model License (no comercial sin acuerdo) | Pesos publicos en Hugging Face |
+| zubr-tts-be | 612,6 M | No disponible | Bielorruso | Apache 2.0 | Hugging Face |
+| k2-fsa/OmniVoice (base) | ~0,6 B (Qwen3-0.6B) | No disponible | Multilingüe (según base) | No disponible | Hugging Face |
+| zubr-whisper (mismo autor) | No disponible | No disponible | Bielorruso (ASR) | No disponible | Hugging Face |
 
-La ventaja diferencial de este modelo frente a alternativas multilingues es su ajuste especifico al bielorruso y su licencia permisiva Apache 2.0, que permite uso comercial sin restricciones, a diferencia de MMS-TTS (uso no comercial) o XTTS-v2 (licencia restrictiva).
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es practicamente vacia: no hay documentacion de uso, ejemplos de audio, ni detalles de entrenamiento, lo que dificulta evaluar la calidad real del modelo antes de probarlo.
-- Riesgo de errores de pronunciacion: al tratarse de un finetune de autor independiente con solo 40 descargas en el momento de la ficha, no existe validacion comunitaria amplia; se recomienda verificacion humana de las muestras generadas.
-- Cobertura de idioma limitada al bielorruso; no hay constancia de soporte para russo, polaco ni otros idiomas cercanos.
-- Sesgos conocidos: no disponibles; como todo modelo TTS entrenado con datos de voz, puede reproducir sesgos de acento, genero y registro presentes en su corpus de entrenamiento.
-- Restricciones de licencia: ninguna relevante; Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion.
-- Calidad de audio y robustez ante texto con numeros, siglas o extranjerismos: no disponibles; conviene probar estos casos antes de uso en produccion.
-- El modelo base OmniVoice podria tener restricciones propias que se hereden; conviene revisar su licencia y model card originales.
+- El modelo solo sintetiza voz; no realiza reconocimiento de voz ni generación de texto conversacional.
+- Está limitado al bielorruso; no se documenta soporte para otras lenguas.
+- Voz principal masculina; el ejemplo de voz femenina incluido no implica que el modelo genere múltiples voces de forma controlada.
+- Riesgo de alucinación o artefactos en la pronunciación de palabras poco frecuentes o nombres propios, aunque no se documenta explícitamente.
+- No se especifican sesgos conocidos ni limitaciones de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la calidad o idoneidad en producción.
+- El repositorio incluye artefactos de entrenamiento (optimizer.bin de ~4,9 GB) que no deben descargarse para inferencia.
+- No hay información sobre latencia, throughput ni cuantizaciones soportadas, lo que dificulta planificar despliegues a escala.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/alekringtonnn-ai/zubr-tts-be
-- Modelo base: https://huggingface.co/k2-fsa/OmniVoice
-- Organizacion k2-fsa en Hugging Face: https://huggingface.co/k2-fsa
-- Paper, demo y repositorio de codigo: no disponibles en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/alekringtonnn-ai/zubr-tts-be
+- Modelo base OmniVoice: https://huggingface.co/k2-fsa/OmniVoice
+- Modelo ASR relacionado (zubr-whisper): https://huggingface.co/alekringtonnn-ai/zubr-whisper
+- Modelo conversacional de la familia (zubr-mini-1.9-3b): https://huggingface.co/alekringtonnn-ai/zubr-mini-1.9-3b
+- Ejemplo de voz masculina: https://huggingface.co/alekringtonnn-ai/zubr-tts-be/blob/main/primer1.mp3
+- Ejemplo de voz femenina: https://huggingface.co/alekringtonnn-ai/zubr-tts-be/blob/main/primer2.mp3

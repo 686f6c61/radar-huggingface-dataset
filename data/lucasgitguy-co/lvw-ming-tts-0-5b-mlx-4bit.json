@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-MLX-4bit",
   "created_at": "2026-11-23T16:39:24.000Z",
-  "updated_at": "2026-11-23T16:40:27.000Z",
+  "updated_at": "2026-12-06T06:25:56.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 85,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": 1479454868,
   "parameters_human": "1.48B",

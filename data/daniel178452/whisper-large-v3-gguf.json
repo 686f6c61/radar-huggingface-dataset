@@ -5,7 +5,7 @@
   "author": "Daniel178452",
   "url": "https://huggingface.co/Daniel178452/whisper-large-v3-gguf",
   "created_at": "2026-12-02T20:12:55.000Z",
-  "updated_at": "2026-12-02T20:41:55.000Z",
+  "updated_at": "2026-12-06T21:41:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -229,7 +229,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1045,
+  "downloads_30d": 1048,
   "trending_score": 0,
   "parameters": 1543516688,
   "parameters_human": "1.54B",

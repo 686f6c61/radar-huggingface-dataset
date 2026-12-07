@@ -2,104 +2,106 @@
 
 ## Resumen
 
-beto-sarcasmo-bs32 es un modelo de clasificación de texto obtenido mediante fine-tuning supervisado de dccuchile/bert-base-spanish-wwm-cased, el checkpoint BERT en castellano entrenado con enmascarado de palabras completas por el grupo DCC de la Universidad de Chile. El autor del ajuste es el usuario de Hugging Face juanmorc, y el identificador del modelo sugiere una tarea de detección de sarcasmo ("sarcasmo") con un tamano de lote de entrenamiento de 32 ("bs32").
+beto-sarcasmo-bs32 es un modelo de clasificación de texto en español obtenido mediante fine-tuning del checkpoint BETO (dccuchile/bert-base-spanish-wwm-cased), un BERT base entrenado específicamente para español con enmascaramiento de palabras completas (whole word masking). El modelo lo publica el usuario juanmorc en Hugging Face y su nombre sugiere que está orientado a la detección de sarcasmo, aunque la model card no documenta explícitamente el dataset ni la tarea exacta.
 
-Se trata de un modelo encoder-only de tipo BERT con 109.852.418 parámetros (aproximadamente 110 millones), pesos en formato safetensors y un repositorio de 0,4 GB. La model card fue generada automáticamente por la librería Trainer de Transformers y no documenta el conjunto de datos de entrenamiento, los idiomas ni la licencia, por lo que la mayor parte de la información contextual sobre el modelo no está disponible.
+Técnicamente se trata de un transformer encoder de tipo BERT con 109.852.418 parámetros totales, arquitectura estándar de 12 capas y clasificación sobre la representación del token [CLS]. El entrenamiento se realizó con la librería Transformers (versión 5.23.0) durante 8 épocas, con batch size 32, learning rate 2e-05, optimizador AdamW fused y precisión mixta nativa, alcanzando una accuracy de 0,9243 y un F1 macro de 0,9205 en el conjunto de evaluación.
 
-Su relevancia es acotada: es un ajuste de un modelo base conocido para una tarea concreta de clasificación binaria o multiclase sobre texto en castellano, con métricas de evaluación declaradas por el autor (accuracy 0,9251 y F1 macro 0,9214 en el conjunto de evaluación). No es un modelo generativo ni compite con los LLM actuales; su interés radica en el bajo coste de despliegue y en su posible uso como clasificador auxiliar dentro de pipelines de moderación o análisis de opinión.
+Su relevancia es acotada pero concreta: cubre una tarea de clasificación binaria/multiclase en español (sarcasmo) con métricas razonables, un tamaño manejable para inferencia en CPU o GPU consumer, y compatibilidad con el ecosistema Transformers y text-embeddings-inference. No obstante, la documentación es muy escasa y no se especifican ni el dataset, ni las etiquetas, ni la licencia, lo que limita su uso en producción sin verificación previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder-only, transformer) |
+| Arquitectura | Transformer encoder tipo BERT base (BERT-base spanish WWM cased) |
 | Parametros totales | 109.852.418 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base BERT acepta hasta 512 tokens, dato no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base está entrenado en castellano) |
+| Longitud de contexto | no disponible (arquitectura BERT base: 512 tokens máximo, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización dinámica estándar de PyTorch/Transformers) |
+| Idiomas soportados | no disponible en la model card; el modelo base es específico para español |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de dccuchile/bert-base-spanish-wwm-cased, un BERT base con vocabulario en castellano y enmascarado de palabras completas (whole word masking). La arquitectura es un transformer encoder-only con cabeza de clasificación de secuencias, adecuada para tareas de clasificación de texto y no para generación. No se documenta ninguna innovación arquitectónica propia: el ajuste conserva la topología del modelo base.
+El modelo parte de dccuchile/bert-base-spanish-wwm-cased, un BERT base (12 capas, 768 dimensiones ocultas, 12 cabezas de atención, ~110M parámetros) entrenado por el equipo de dccuchile con whole word masking sobre un corpus en español. Sobre esa base se añade una cabeza de clasificación de secuencias (sequence classification) y se realiza fine-tuning supervisado con etiquetas de la tarea objetivo (presumiblemente sarcasmo/no sarcasmo, aunque no se documenta).
 
-El entrenamiento se realizó con la librería Transformers (versión 5.22.2), PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3, usando el optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-8, learning rate 2e-5, scheduler lineal con warmup del 10 % de los pasos, 8 épocas, batch de entrenamiento de 32, batch de evaluación de 64, semilla 42 y precisión mixta nativa (AMP). El conjunto de datos de entrenamiento no está especificado en la model card ("unknown dataset"), por lo que no se puede determinar el volumen de tokens, la composición del corpus ni si hubo etapas de RLHF o DPO (en un encoder de clasificación esto último no aplicaría). El número de pasos registrados (3824 al final del entrenamiento) sugiere un conjunto de entrenamiento de unas 15.000 muestras aproximadamente, aunque este cálculo es una inferencia a partir de los pasos y el batch, no un dato declarado.
+Los hiperparámetros de entrenamiento declarados son: learning rate 2e-05, train batch size 32, eval batch size 64, semilla 42, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-08, scheduler linear con warmup del 10%, 8 épocas y precisión mixta nativa (AMP). El entrenamiento se ejecutó con Transformers 5.23.0, PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3. No se documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo técnicas de regularización adicionales más allá del fine-tuning estándar. La curva de validación muestra sobreajuste a partir de la época 3: la training loss cae de 0,0903 a 0,0034 mientras la validation loss sube de 0,3185 a 0,5942, aunque la accuracy se mantiene estable en torno a 0,92.
 
 ## Capacidades
 
-- Clasificación de texto: el modelo emite una etiqueta por secuencia de entrada; por el nombre, está orientado a la detección de sarcasmo en castellano.
-- Comprensión de texto en castellano: hereda del modelo base BETO el vocabulario y el preentrenamiento en español, aunque la model card no declara idiomas soportados.
-- No soporta generación de texto, razonamiento libre, código, matemáticas ni visión: es un encoder de clasificación.
-- No soporta tool calling ni function calling.
-- No está diseñado para agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no declaradas; el modelo base es monolingüe en castellano.
-- No dispone de modo de pensamiento (thinking mode), audio ni otras capacidades especiales.
+- Clasificación de texto en español: salida de etiquetas de clase sobre una secuencia de entrada (presumiblemente detección de sarcasmo).
+- Fine-tuning supervisado sobre BETO: hereda la tokenización y el vocabulario cased del modelo base en español.
+- Inferencia ligera: 110M parámetros, adecuado para CPU y GPU de gama baja.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles según los tags del repositorio.
+- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso: es un clasificador discriminativo, no un modelo generativo.
+- Capacidades multilingües: no documentadas; el modelo base es monolingüe en español.
 
 ## Casos de uso
 
-- Moderación de comentarios en foros y redes: el modelo puede etiquetar comentarios susceptibles de contener sarcasmo o ironía, lo que permite priorizar revisiones humanas o activar respuestas específicas en comunidades en castellano.
-- Análisis de opinión en redes sociales: clasificar publicaciones de usuarios para separar críticas irónicas de críticas literales, mejorando la calidad de los estudios de sentimiento.
-- Enrutado en atención al cliente: detectar mensajes irónicos o sarcásticos en tickets de soporte para derivarlos a agentes humanos con contexto adicional, reduciendo respuestas automáticas mal calibradas.
-- Investigación en procesamiento del lenguaje natural: servir como línea base reproducible para experimentos de detección de sarcasmo en español, dado su bajo coste computacional y su formato estándar de Transformers.
-- Filtrado previo en pipelines de anotación: preetiquetar grandes volúmenes de texto para que los anotadores humanos solo revisen los casos dudosos, acelerando la creación de corpus.
-- Clasificación por lotes en entornos con recursos limitados: al tener unos 110 millones de parámetros, puede ejecutarse en CPU o en GPUs de gama baja para procesar lotes de textos sin infraestructura dedicada.
-- Integración como servicio de embeddings o clasificación: el tag text-embeddings-inference y endpoints_compatible indica compatibilidad con infraestructura de despliegue de Hugging Face, lo que facilita su exposición como endpoint HTTP.
+- Moderación de comentarios en foros y redes sociales: clasificar mensajes potencialmente sarcásticos o irónicos para enrutarlos a revisión humana o a un modelo generativo con instrucciones específicas.
+- Análisis de sentimiento con matiz irónico: complementar un pipeline de sentimiento estándar detectando sarcasmo que invertiría la polaridad aparente del texto.
+- Investigación en PLN en español: punto de partida para experimentos de detección de ironía o como baseline en trabajos académicos sobre sarcasmo.
+- Etiquetado asistido de datasets: preanotar grandes volúmenes de texto en español para acelerar el etiquetado humano en proyectos de anotación.
+- Monitorización de reputación de marca: detectar menciones sarcásticas o burlonas hacia una marca en reseñas y tuits que un análisis literal clasificaría como positivas.
+- Filtrado en pipelines de datos: descartar o marcar ejemplos sarcásticos antes de entrenar otros modelos de sentimiento o de generación, evitando sesgos en el corpus.
+- Clasificación por lotes en CPU: al tener 110M parámetros, puede desplegarse en servidores sin GPU para procesar volúmenes moderados con latencia aceptable.
 
 ## Benchmarks y rendimiento
 
-La model card declara los siguientes resultados en el conjunto de evaluación (datos del autor, sin comparación con otros modelos):
+Resultados declarados por el autor en la model card (conjunto de evaluación no especificado):
 
 | Metrica | Valor |
 |---|---|
-| Loss (evaluacion) | 0,6084 |
-| Accuracy | 0,9251 |
-| F1 macro | 0,9214 |
-| F1 weighted | 0,9251 |
+| Loss (evaluacion) | 0,5942 |
+| Accuracy | 0,9243 |
+| F1 Macro | 0,9205 |
+| F1 Weighted | 0,9243 |
 
-Evolución durante el entrenamiento (extracto):
+Evolución por épocas (extracto):
 
-| Epoca | Validation loss | Accuracy | F1 macro | F1 weighted |
+| Epoca | Validation loss | Accuracy | F1 Macro | F1 Weighted |
 |---|---|---|---|---|
-| 1 | 0,2593 | 0,8984 | 0,8921 | 0,8977 |
-| 2 | 0,2267 | 0,9173 | 0,9133 | 0,9173 |
-| 4 | 0,4588 | 0,9170 | 0,9132 | 0,9171 |
-| 8 | 0,6084 | 0,9251 | 0,9214 | 0,9251 |
+| 1 | 0,2585 | 0,8997 | 0,8939 | 0,8993 |
+| 2 | 0,2260 | 0,9165 | 0,9124 | 0,9165 |
+| 3 | 0,3185 | 0,9225 | 0,9185 | 0,9224 |
+| 4 | 0,4733 | 0,9215 | 0,9173 | 0,9213 |
+| 5 | 0,5355 | 0,9225 | 0,9186 | 0,9224 |
+| 6 | 0,5893 | 0,9233 | 0,9189 | 0,9230 |
+| 7 | 0,5906 | 0,9228 | 0,9189 | 0,9227 |
+| 8 | 0,5942 | 0,9243 | 0,9205 | 0,9243 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El model-index del modelo contiene una entrada sin resultados.
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni se especifica el dataset de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, unos 0,44 GB de pesos; en fp16, unos 0,22 GB. Con overhead de activaciones y batch pequeno, cabe holgadamente en menos de 1 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es más que suficiente; también funciona en CPU para lotes moderados.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: Transformers con pipeline de text-classification, Text Embeddings Inference (tag text-embeddings-inference), endpoints compatibles de Hugging Face; no se documenta soporte específico para vLLM, llama.cpp u Ollama (estos últimos orientados a modelos generativos).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en fp32, aproximadamente 440 MB de pesos (110M parámetros × 4 bytes) más activaciones; en fp16, unos 220 MB. Con batch pequeño cabe holgadamente en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU moderna; una RTX 3060, RTX 4090, T4, A10 o A100 son más que suficientes. El modelo no aprovecha GPUs de gama alta por su reducido tamaño.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 2060, RTX 3050, etc.).
+- Opciones de despliegue: Transformers (PyTorch), text-embeddings-inference (según tags), ONNX Runtime, TorchScript, y cuantización dinámica con PyTorch. No se han publicado conversiones a GGUF ni a Ollama en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño, se espera latencia de milisegundos por secuencia en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| juanmorc/beto-sarcasmo-bs32 | 109,85 M | no disponible | Clasificacion (sarcasmo) | no disponible | Hugging Face |
-| dccuchile/bert-base-spanish-wwm-cased | ~110 M | 512 tokens (BERT base) | Modelo base (MLM) | no disponible en esta ficha | Hugging Face |
-| BETO ajustado para análisis de sentimiento (variantes de la comunidad) | ~110 M | 512 tokens | Clasificacion | variable segun autor | Hugging Face |
+| juanmorc/beto-sarcasmo-bs32 | 109.852.418 | no disponible (BERT base: 512) | Clasificación de texto (sarcasmo) | no disponible | Hugging Face |
+| dccuchile/bert-base-spanish-wwm-cased | ~110M | 512 | Modelo base (masked LM) | no disponible en la informacion | Hugging Face |
+| PlanTL-GOB-ES/roberta-base-bne | ~125M | 512 | Modelo base en español | no disponible en la informacion | Hugging Face |
 
-La comparación con alternativas concretas no está disponible en la información proporcionada; los datos del modelo base se incluyen como referencia arquitectónica, no como comparación de rendimiento.
+No se dispone de información sobre benchmarks comparativos con otros clasificadores de sarcasmo en español, por lo que la comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el conjunto de datos de entrenamiento, por lo que se desconoce la distribución, el dominio y el posible sesgo del corpus.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas en dominios alejados de los datos de entrenamiento.
-- El modelo base es monolingüe en castellano; no se declaran idiomas soportados y el rendimiento en otras lenguas es previsiblemente pobre.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución; es imprescindible contactar con el autor o consultar el repositorio antes de un despliegue en producción.
-- La loss de validación aumenta a partir de la época 2 (de 0,2267 a 0,6084 en la época 8) mientras la accuracy mejora ligeramente, lo que sugiere sobreajuste; conviene validar con datos propios antes de confiar en las métricas declaradas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de la comunidad.
-- No se documentan limitaciones de contexto específicas más allá de las del modelo base BERT (típicamente 512 tokens), dato no confirmado en la model card.
-- El nombre del modelo sugiere la tarea de sarcasmo, pero la model card no especifica las etiquetas de salida ni el número de clases; es necesario inspeccionar la configuración del repositorio.
+- Documentación insuficiente: no se especifican el dataset de entrenamiento, las etiquetas, el número de clases, la composición del corpus ni el proceso de anotación, lo que impide evaluar la validez de las métricas.
+- Sobreajuste probable: la validation loss aumenta de 0,2260 (época 2) a 0,5942 (época 8) mientras la training loss cae a 0,0034, indicando que el modelo ha memorizado el conjunto de entrenamiento. Las métricas de evaluación podrían no generalizar a datos nuevos.
+- Sesgos conocidos: no documentados. Al derivar de BETO, puede heredar sesgos de género, origen o registro presentes en el corpus del modelo base.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí puede producir clasificaciones erróneas con alta confianza en textos ambiguos, irónicos de forma sutil o con jerga no vista en entrenamiento.
+- Limitaciones de contexto e idioma: la model card no confirma la longitud máxima de entrada; por arquitectura BERT base se asume 512 tokens, pero no está verificado. El modelo es monolingüe en español (heredado del base), aunque esto no se declara explícitamente.
+- Restricciones de licencia: la licencia no está disponible, lo que impide confirmar si se permite uso comercial. No debe utilizarse en producción sin aclarar este punto con el autor.
+- Fecha de creación inusual (2026-11-11) en los metadatos: conviene verificar la integridad del repositorio antes de confiar en él.
+- Sin garantías de mantenimiento: 65 descargas y 0 likes indican un modelo de nicho con poca validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/juanmorc/beto-sarcasmo-bs32
-- Modelo base: https://huggingface.co/dccuchile/bert-base-spanish-wwm-cased
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Modelo base BETO: https://huggingface.co/dccuchile/bert-base-spanish-wwm-cased

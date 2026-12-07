@@ -2,59 +2,61 @@
 
 ## Resumen
 
-VIWAN 1 - 9B es un modelo de lenguaje multimodal de 9.000 millones de parametros desarrollado por el usuario Andikaasaputraa (publicado bajo el identificador Andikaasaputraa/viwan-9b-q4-k-m en Hugging Face). Se distribuye principalmente como un archivo GGUF cuantizado en Q4_K_M de 5,6 GB, pensado para ejecucion local eficiente mediante Ollama. El modelo acepta texto e imagenes, soporta llamadas a herramientas y dispone de un modo de razonamiento paso a paso (thinking mode).
+VIWAN 1 - 9B es un modelo de lenguaje denso de 9.000 millones de parámetros (8.953.803.264 exactos según los pesos en safetensors) publicado por el usuario Andikaasaputraa en Hugging Face. Se distribuye principalmente como un archivo GGUF cuantizado en Q4_K_M de 5,6 GB, orientado a inferencia local eficiente, y también está disponible a través de Ollama bajo la etiqueta `NJIR/viwan:1.0-9b`. El modelo se presenta como un asistente conversacional y de programación que responde en indonesio e inglés, con soporte de tool calling y un modo de razonamiento paso a paso.
 
-La arquitectura declarada es un transformer denso de 32 capas con atencion hibrida: 8 capas de atencion completa y 24 capas de atencion lineal, con un tamano oculto de 4.096 y un vocabulario de 248.320 tokens. La longitud de contexto anunciada es de 256K tokens (262.144), lo que lo situa en la liga de modelos de contexto largo, aunque con un coste de cache KV contenido gracias a que solo las 8 capas de atencion completa almacenan KV.
+La arquitectura declarada por el autor es un transformer denso con atención híbrida: 32 capas, de las cuales solo 8 son de atención completa y 24 son de atención lineal, lo que reduce drásticamente el coste del KV cache en contextos largos. El modelo declara una ventana de contexto de 262.144 tokens (256K) y un vocabulario de 248.320 tokens. La atención completa usa GQA con 16 cabezas de consulta y 4 de clave/valor, con dimensión de cabeza 256.
 
-El modelo se presenta como versatil para programacion, resolucion de problemas tecnicos, analisis, redaccion y conversacion en indonesio e ingles. Su relevancia actual radica en la combinacion de contexto muy largo, capacidad multimodal y un formato GGUF ligero que permite desplegarlo en GPU de consumo, si bien la informacion publicada es escasa y parte de las especificaciones figuran como "planned" en la propia model card.
+Es relevante ahora porque combina una ventana de contexto muy grande con un diseño de atención híbrida que mantiene el KV cache en 8 GiB para los 256K tokens completos, lo que lo hace desplegable en GPUs de 24 GB. La licencia Apache 2.0 facilita su uso comercial. No obstante, la información pública es escasa: el autor no detalla el dataset de entrenamiento ni el proceso de alineación, y los benchmarks publicados proceden de conjuntos internos sin verificación externa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atencion hibrida (8 capas full-attention + 24 capas linear-attention) |
-| Parametros totales | 8.953.803.264 (9B, denso; todos activos por token) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso con atención híbrida (8 capas de atención completa + 24 de atención lineal); identificador de arquitectura "viwan" |
+| Parametros totales | 8.953.803.264 (9B) |
+| Parametros activos | No aplica (modelo denso, todos los parámetros activos por token) |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | Q4_K_M (por defecto), Q8_0, BF16; tag por defecto 6,6-8,7 GB |
-| Idiomas soportados | Indonesio e ingles (segun model card) |
+| Tipos de cuantizacion | Q4_K_M (por defecto, 5,6 GB), Q8_0 (10 GB), BF16 (19 GB); tag por defecto en Ollama de 6,6 a 8,7 GB |
+| Idiomas soportados | Indonesio e inglés (según la model card); no se detalla la cobertura del resto |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (ViWan-1.0-9B-Q4_K_M.gguf, 5.629.109.376 bytes); safetensors disponibles en el repo (8.953.803.264 parametros) |
+| Formato de pesos | GGUF (archivo `ViWan-1.0-9B-Q4_K_M.gguf`); pesos originales en safetensors según metadatos del repo |
+
+Otros datos técnicos declarados: 32 capas de texto, hidden size 4.096, intermediate size del MLP 12.288, 16 cabezas de consulta y 4 de clave/valor en atención completa (GQA, head_dim 256), 16 cabezas de clave y 32 de valor en atención lineal (head_dim 128, kernel de convolución 4), vocabulario de 248.320 tokens, sin visión (solo texto). Fecha de publicación declarada: 21 de septiembre de 2026. Requiere Ollama v0.40.15 o superior.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 32 capas con un esquema de atencion hibrido: 8 capas de atencion completa con 16 cabezas de consulta y 4 de clave/valor (GQA, head_dim 256) y 24 capas de atencion lineal con 16 cabezas de clave y 32 de valor (head_dim 128, kernel de convolucion 4). El tamano oculto es de 4.096 y la capa MLP intermedia de 12.288. Incorpora una torre de vision de 27 capas con hidden 1.152 y un proyector de 456M en BF16, lo que habilita la entrada de imagenes. El vocabulario es de 248.320 tokens.
+La arquitectura es un transformer denso de 32 capas que combina dos tipos de atención: 8 capas de atención completa con GQA (16 cabezas de consulta, 4 de clave/valor, dimensión 256) y 24 capas de atención lineal con estado recurrente (16 cabezas de clave, 32 de valor, dimensión 128 y kernel de convolución 4). Esta hibridación reduce el KV cache a 32 KiB por token, ya que solo las 8 capas de atención completa almacenan clave/valor; el estado recurrente de las capas lineales no se contabiliza en esa cifra. Para los 262.144 tokens completos, el KV cache asciende a 8 GiB, y para 4.096 tokens a 128 MiB.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que los pesos liberados corresponden a un checkpoint SFT. Tampoco se especifican innovaciones adicionales como decodificacion especulativa; la principal caracteristica tecnica destacable es la atencion hibrida, que reduce el coste de cache KV a 32 KiB por token al almacenar KV solo en las 8 capas de atencion completa.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras formas de alineación. La model card indica que los benchmarks publicados corresponden al checkpoint SFT (supervised fine-tuning), lo que sugiere que existió al menos una fase de ajuste supervisado, pero no se detalla el proceso. Tampoco se documentan innovaciones como decodificación especulativa. La única innovación técnica destacable y verificable es el esquema de atención híbrida descrito.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en indonesio e ingles.
-- Razonamiento paso a paso mediante modo thinking para preguntas que requieren descomposicion.
-- Programacion y resolucion de problemas tecnicos.
-- Analisis, redaccion y respuesta estructurada y directa.
-- Entrada de imagenes (modelo multimodal texto + imagen).
-- Llamada a herramientas (tool calling / function calling).
-- Comportamiento critico y honesto: indica cuando una suposicion es erronea o la informacion es incompleta, y admite desconocimiento.
-- Capacidades multilingues limitadas a indonesio e ingles segun la model card.
+- Generación de texto conversacional y estructurado, con respuestas directas y sin divagación según el autor.
+- Programación: escritura y explicación de código (el ejemplo de la model card muestra una función Python para invertir cadenas).
+- Razonamiento paso a paso mediante un modo de pensamiento (thinking mode) para preguntas que requieren razonamiento secuencial.
+- Tool calling / function calling: el modelo acepta y emite llamadas a herramientas.
+- Resolución de problemas técnicos y análisis.
+- Redacción y escritura.
+- Multilingüe limitado: indonesio e inglés declarados explícitamente.
+- Honestidad declarada: el modelo indica cuándo no sabe algo o cuándo una suposición es incorrecta.
+- Sin capacidades de visión ni audio (solo texto).
 
 ## Casos de uso
 
-- Asistencia de programacion en local: el modelo puede generar y explicar funciones en Python y otros lenguajes, integrarse en editores o pipelines de CI/CD mediante tool calling y ejecutarse en una GPU de 16 GB con la cuantizacion Q4_K_M.
-- Analisis de documentos largos: con 256K tokens de contexto y un coste de cache KV de solo 8 GiB a plena ventana, es adecuado para resumir o consultar repositorios, informes o transcripciones extensas en una sola pasada.
-- Atencion al cliente automatizada en indonesio e ingles: gestiona conversaciones multi-turno con contexto largo y respuestas estructuradas, desplegable via Ollama en infraestructura propia.
-- Procesamiento de imagenes con texto: al aceptar entradas visuales, sirve para describir capturas, extraer informacion de diagramas o responder preguntas sobre imagenes dentro de un flujo conversacional.
-- Agentes con herramientas: el soporte de tool calling y modo thinking permite construir agentes que consulten APIs, ejecuten comandos o encadenen pasos de razonamiento en tareas de automatizacion.
-- Despliegue en hardware de consumo: al caber en 16 GB de VRAM con Q4_K_M y en CPU con aproximadamente 11 GB de RAM, es viable para prototipos, demos y entornos sin GPU de datacenter.
-- Razonamiento tecnico asistido: util para depuracion, revision de supuestos y explicaciones criticas cuando la informacion de partida es incompleta.
+- Asistencia de programación en local: con 9B parámetros y cuantización Q4_K_M de 5,6 GB, el modelo cabe en GPUs de consumo de 16 GB y puede usarse como copiloto de código offline mediante Ollama, sin enviar código a servicios externos.
+- Atención al cliente en indonesio e inglés: la ventana de 256K tokens permite mantener conversaciones multi-turno muy largas o incorporar documentación extensa en el contexto sin truncar, con un KV cache de solo 8 GiB en el peor caso.
+- Análisis de documentos largos: informes técnicos, contratos o bases de código de hasta 262.144 tokens pueden procesarse en una sola pasada gracias a la atención híbrida, que mantiene el coste de memoria controlado.
+- Agentes automatizados con tool calling: el soporte de function calling permite integrarlo en pipelines que consulten APIs, bases de datos o ejecuten comandos, con el modo de pensamiento para descomponer tareas en varios pasos.
+- Despliegue en entornos con recursos limitados: la versión Q4_K_M requiere unos 11 GB de RAM en modo CPU-only para contextos cortos, lo que permite ejecutarlo en portátiles o servidores sin GPU.
+- Prototipado rápido de aplicaciones de IA: la licencia Apache 2.0 y la disponibilidad en Ollama facilitan integrarlo en pruebas de concepto y productos comerciales sin restricciones de licencia.
+- Evaluación de modelos de contexto largo: investigadores pueden usar el modelo como referencia para estudiar el comportamiento de arquitecturas híbridas de atención en tareas de recuperación de información en contextos de 256K.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a los pesos completos (no a la variante cuantizada de Ollama) y al checkpoint SFT liberado. Las filas marcadas "(mini)" son conjuntos de evaluacion internos. SWE Verified, SWE Pro, Code (mini) y Cyber (mini) son medias de 3 ejecuciones (avg@3); el resto, de 1 ejecucion (avg@1).
+Resultados publicados por el autor. Según la model card, se midieron sobre los pesos completos (no sobre la cuantización de Ollama) y corresponden al checkpoint SFT. Las filas marcadas "(mini)" son conjuntos de evaluación internos. SWE-bench Verified, SWE-bench Pro, Code (mini) y Cyber (mini) son medias de 3 ejecuciones (avg@3); el resto, de 1 ejecución (avg@1).
 
-| Benchmark | Puntuacion |
+| Benchmark | Puntuación |
 |---|---|
-| Visual Coding (mini) | 64,0 |
 | General (mini) | 62,2 |
 | SWE-bench Verified | 61,1 |
 | Code (mini) | 51,6 |
@@ -66,42 +68,44 @@ Los resultados publicados corresponden a los pesos completos (no a la variante c
 | OfficeQA | 19,5 |
 | JobBench | 18,3 |
 
-Las mediciones propias del modelo (Identity, Custom, Multilingual, GSM8K, MATH, AIME y Speed) figuran como "coming soon" en la model card y no estan disponibles.
+No se han publicado resultados de MMLU, HumanEval, GSM8K, MATH ni AIME; la propia model card indica que sus mediciones propias (identidad, multilingüe, GSM8K, MATH, AIME, velocidad) están "coming soon". No se proporcionan comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM minima para contexto corto (~4K): aproximadamente 8,7 GB, lo que en la practica requiere una GPU de 16 GB.
-- RAM para ejecucion solo en CPU con contexto corto: aproximadamente 11 GB.
-- VRAM para contexto completo de 256K: aproximadamente 17 GB, lo que en la practica requiere una GPU de 24 GB.
-- Cache KV: 32 KiB por token (solo las 8 capas de atencion completa); 128 MiB a 4.096 tokens y 8 GiB a 262.144 tokens.
-- GPU recomendadas: no se especifican modelos concretos; por las cifras, encajan GPU de consumo de 16-24 GB (por ejemplo, RTX 4080/4090) y GPU de datacenter como A100 o H100 para mayor throughput.
-- Cabe en GPU de consumo: si, con Q4_K_M en GPU de 16 GB o superior.
-- Opciones de despliegue: Ollama (requiere v0.40.15 o superior, tag `NJIR/viwan:1.0-9b`), llama.cpp por el formato GGUF; vLLM o TGI no se mencionan en la informacion disponible.
+Las cifras de esta sección son estimaciones del autor derivadas del tamaño de archivo y la configuración del modelo, no mediciones directas.
+
+- VRAM mínima para contexto corto (~4K): aproximadamente 8,7 GB, lo que en la práctica exige una GPU de 16 GB.
+- RAM en modo CPU-only para contexto corto (~4K): aproximadamente 11 GB.
+- VRAM para contexto completo de 256K: aproximadamente 17 GB, lo que en la práctica exige una GPU de 24 GB.
+- KV cache: 32 KiB por token (solo las 8 capas de atención completa); 128 MiB para 4.096 tokens y 8 GiB para 262.144 tokens.
+- GPUs recomendadas: RTX 4090 (24 GB) o RTX 4080/A6000 para contexto completo; RTX 4060 Ti 16 GB o RTX 3090 para contexto corto. Para servidores, A100 o H100 con margen amplio.
+- Cabe en GPU de consumo: sí, en modelos de 16 GB o más con cuantización Q4_K_M y contexto moderado.
+- Opciones de despliegue: Ollama (requiere v0.40.15+), llama.cpp (formato GGUF), y presumiblemente cualquier runtime compatible con GGUF; no se confirma soporte de vLLM ni TGI para esta arquitectura.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento medidos de forma independiente ni de modelos comparables identificados en la informacion proporcionada, por lo que la comparativa cuantitativa figura como no disponible. A modo orientativo por categoria (modelo denso de ~9B con contexto largo y multimodal), podrian considerarse alternativas del ecosistema abierto, pero sin datos verificados de este modelo no es posible establecer una comparacion rigurosa de parametros, contexto, rendimiento y licencia.
+No se dispone de datos de benchmarks verificables ni de comparaciones publicadas por el autor que permitan una comparativa rigurosa con modelos de la misma categoría. La model card no menciona alternativas. Como referencia estructural, podría compararse con otros modelos densos de ~9B con contexto largo, pero no se han proporcionado sus cifras en la información disponible, por lo que no se incluye tabla comparativa para no inventar datos.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| VIWAN 1 - 9B | 9B denso | 256K | Apache 2.0 | GGUF en Hugging Face y Ollama |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| VIWAN 1 - 9B | 9B denso | 256K | Apache 2.0 | Hugging Face (GGUF), Ollama |
+| Alternativas de ~9B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: la model card no detalla datos de entrenamiento, composicion del dataset ni proceso de alineacion (RLHF/DPO), lo que dificulta evaluar sesgos y robustez.
-- La arquitectura figura como "planned" en la propia model card ("set by the arch rewrite when the GGUF lands"), lo que sugiere que parte de las especificaciones podrian cambiar.
-- Idiomas limitados a indonesio e ingles segun el autor; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks de veracidad ni de calibracion publicados.
-- Los benchmarks publicados son del checkpoint SFT completo, no de la variante Q4_K_M que se distribuye, por lo que el rendimiento real de la cuantizacion puede diferir.
-- Varias filas de evaluacion son conjuntos internos "(mini)", no estandares de la comunidad, lo que limita la comparabilidad.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero al no haber evaluacion de sesgos ni de seguridad, su uso en produccion requiere auditoria propia.
-- El contexto de 256K exige aproximadamente 8 GiB adicionales de cache KV, lo que puede superar la VRAM de GPU de consumo en ventanas completas.
+- Información de entrenamiento ausente: no se documentan tokens de entrenamiento, composición del dataset ni proceso de alineación (RLHF/DPO), lo que impide evaluar sesgos de origen.
+- Benchmarks no verificables: todos los resultados publicados proceden del autor, varios sobre conjuntos internos ("mini") y con una sola ejecución en la mayoría de casos; no hay evaluación independiente.
+- Riesgo de alucinación: inherente a los modelos de 9B; el autor afirma que el modelo admite no saber algo, pero no hay evidencia externa que lo respalde.
+- Cobertura idiomática limitada: solo se declaran indonesio e inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- Contexto largo no validado: la ventana de 256K se declara en la arquitectura, pero no se publican resultados de benchmarks de recuperación en contextos largos (por ejemplo, RULER o Needle in a Haystack).
+- Cuantización por defecto Q4_K_M: los benchmarks se midieron sobre pesos completos, no sobre la cuantización distribuida, por lo que el rendimiento real del archivo GGUF puede ser inferior.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
+- Autor único sin historial verificable: el repositorio tiene 254 descargas y 0 likes en el momento de la consulta, sin documentación adicional sobre el proceso de desarrollo.
+- Sin soporte multimodal: no procesa imágenes ni audio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Andikaasaputraa/viwan-9b-q4-k-m
-- Ollama: `NJIR/viwan:1.0-9b` (tag del modelo en el registro de Ollama)
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Andikaasaputraa/viwan-9b-q4-k-m
+- Ollama: `NJIR/viwan:1.0-9b` (https://ollama.com/NJIR/viwan)
+- Paper, blog o repositorio adicional: no disponible

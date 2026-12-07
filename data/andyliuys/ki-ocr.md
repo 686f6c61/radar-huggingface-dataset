@@ -2,87 +2,125 @@
 
 ## Resumen
 
-Ki-OCR es un modelo especializado en reconocimiento óptico de caracteres (OCR) de fórmulas matemáticas en su forma visual (displayed-formula), desarrollado por AndyLiuys. Se trata de un derivado destilado de SoMarkAI/OXR-1.0, cuyo código y configuración han sido adaptados para el nuevo modelo, incluyendo cambios de registro y compatibilidad de carga. El modelo cuenta con aproximadamente 1.380 millones de parámetros (1.378.795.752 exactos según los pesos en safetensors) y un tamaño de repositorio de 2,8 GB.
+Ki-OCR es un modelo especializado en análisis y conversión de documentos (document parsing) con un enfoque particular en el reconocimiento de fórmulas matemáticas. Lo desarrolla el grupo NJUNLP y se distribuye a través de la cuenta de Hugging Face AndyLiuys. El modelo es un destilado de OXR-1.0, un parser de documentos de 1.300 millones de parámetros, y su objetivo es mejorar la capacidad de reconocimiento de fórmulas manteniendo la calidad general del parsing de documentos.
 
-El problema que aborda es la transcripción automática de fórmulas matemáticas presentadas en imágenes a su representación textual (presumiblemente LaTeX o similar), una tarea crítica en digitalización de documentación científica, procesamiento de apuntes y accesibilidad. La relevancia actual radica en que la conversión fiable de fórmulas visuales a texto estructurado sigue siendo un cuello de botella en pipelines de extracción de conocimiento científico.
+La relevancia de Ki-OCR radica en su enfoque de destilación on-policy (On-Policy Distillation, OPD) aplicada a un dominio especializado. En lugar de entrenar desde cero, el modelo parte de OXR-1.0 como estudiante y utiliza MiniCPM-OCR 1.0 como profesor, alineando los vocabularios de ambos modelos y minimizando la divergencia KL inversa sobre los 64 candidatos principales. Este enfoque permite mejorar una capacidad concreta (fórmulas) sin degradar el resto del pipeline.
 
-La innovación principal del modelo es su proceso de entrenamiento mediante destilación on-policy (On-Policy Distillation, OPD), donde OXR-1.0 actúa como estudiante y MiniCPM-OCR 1.0 como profesor, sobre un conjunto de datos reducido y específico (IBEM500). La licencia es la OXR License, con términos de atribución a SoMark que permanecen aplicables.
+Con 1.378.795.752 parámetros y un tamaño de repositorio de 2,8 GB, Ki-OCR se posiciona como una alternativa compacta para tareas de parsing de documentos en producción. Su licencia es la oxr-license, una licencia personalizada derivada del modelo base, lo que condiciona su uso comercial. El modelo está disponible en formato safetensors con código personalizado (custom_code) y requiere infraestructura específica para su despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivada de SoMarkAI/OXR-1.0; tag `ki_ocr` con `custom_code`) |
-| Parametros totales | 1.378.795.752 (aprox. 1,38 mil millones) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | No disponible (modelo de visión-lenguaje especializado en parsing de documentos, derivado de OXR-1.0) |
+| Parametros totales | 1.378.795.752 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | OXR License (`oxr-license`, etiquetada como `other`); incluye Apache License 2.0 en archivo separado |
+| Licencia | oxr-license (licencia personalizada, derivada de OXR-1.0) |
 | Formato de pesos | safetensors |
+| Modelo base | SoMarkAI/OXR-1.0 |
+| Tamano del repositorio | 2,8 GB |
+| Tags | ki_ocr, custom_code, region:us |
+| Pipeline | No disponible |
 
 ## Arquitectura y entrenamiento
 
-Ki-OCR es un derivado destilado de SoMarkAI/OXR-1.0. La model card indica que el código y la configuración del modelo se han adaptado para Ki-OCR, incluyendo cambios en el registro del modelo y en la compatibilidad de carga, lo que sugiere que la arquitectura subyacente es la de OXR-1.0 con modificaciones de integración. No se especifica en la información disponible si la arquitectura es un transformer puro, un modelo híbrido o si incorpora mecanismos de atención lineal; el tag `custom_code` indica que requiere código personalizado para su carga.
+Ki-OCR conserva la arquitectura y el pipeline de parsing de documentos de OXR-1.0, con adaptaciones en el código y la configuración para el registro y la carga del modelo. Se trata de un modelo de visión-lenguaje especializado en la conversión de imágenes de documentos a Markdown estructurado, incluyendo texto, fórmulas, tablas y orden de lectura. No se dispone de detalles sobre el número de capas, dimensión oculta o mecanismo de atención en la información proporcionada.
 
-El entrenamiento se realizó sobre IBEM500, un conjunto de 500 imágenes de fórmulas en forma visual (displayed-formula) seleccionadas de IBEM-v1-cropped, que a su vez deriva del dataset original IBEM. La técnica de entrenamiento es On-Policy Distillation (OPD), con OXR-1.0 como modelo estudiante y MiniCPM-OCR 1.0 como modelo profesor. No se proporcionan datos sobre el número total de tokens de entrenamiento, la composición completa del dataset ni si hubo fases de RLHF o DPO.
+El entrenamiento se basa en el dataset público IBEM-v1-cropped, una versión recortada de IBEM que contiene imágenes de fórmulas matemáticas de documentos científicos con sus anotaciones en LaTeX. Se utilizan únicamente imágenes de fórmulas en modo display (aisladas). La innovación técnica principal es la destilación on-policy (OPD): el modelo estudiante (OXR-1.0) genera sus propias secuencias de tokens a partir de las imágenes de fórmulas, y el profesor (MiniCPM-OCR 1.0) proporciona supervisión a nivel de token sobre los prefijos generados por el estudiante. Para manejar vocabularios distintos, se alinean los tokens candidatos y se minimiza la divergencia KL inversa sobre los 64 candidatos alineados. El ajuste se realiza con LoRA y los pesos adaptados se fusionan para la inferencia. No se especifica el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento óptico de fórmulas matemáticas en imágenes (displayed-formula) y transcripción a texto estructurado.
-- Especialización en un dominio acotado: fórmulas presentadas en forma visual, no OCR general de texto.
-- Capacidad de destilación de un modelo profesor de OCR (MiniCPM-OCR 1.0) hacia un estudiante de menor tamaño.
-- No se documentan capacidades de tool calling, function calling ni soporte de agentes.
-- No se documentan capacidades multilingües explícitas.
-- No se documentan modos de razonamiento (thinking mode), visión general, audio ni otras modalidades.
+- Parsing de documentos completo: conversión de imágenes de documentos a Markdown estructurado, incluyendo texto, fórmulas, tablas y orden de lectura.
+- Reconocimiento de fórmulas matemáticas: capacidad mejorada para transcribir fórmulas en display a LaTeX, con un CDM de 97,6332 en OmniDocBench.
+- Reconocimiento de tablas: generación de tablas en formato estructurado con TEDS de 96,6306 y TEDS-S de 98,4685 en OmniDocBench.
+- Orden de lectura: reconstrucción del orden de lectura con un Edit de 0,1224 en OmniDocBench.
+- Procesamiento de documentos científicos: entrenado específicamente con fórmulas de documentos científicos, adecuado para artículos académicos y publicaciones técnicas.
+- Inferencia sobre PDFs nativos: los benchmarks de olmOCR-bench se ejecutaron con entradas PDF nativas, lo que indica soporte para este formato.
+- No se dispone de información sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües, modo thinking, visión general, audio u otras capacidades especiales.
 
 ## Casos de uso
 
-- Digitalización de documentación científica: el modelo transcribe fórmulas matemáticas extraídas de artículos y papers a texto estructurado, facilitando la indexación y búsqueda de contenido matemático en repositorios.
-- Procesamiento de apuntes manuscritos o escaneados: conversión de fórmulas presentes en imágenes de cuadernos o pizarras a formato editable para su inclusión en documentos digitales.
-- Accesibilidad: generación de descripciones textuales de fórmulas para lectores de pantalla y herramientas de asistencia a personas con discapacidad visual.
-- Extracción de conocimiento en pipelines de investigación: integración en flujos automáticos que convierten PDFs escaneados en bases de datos de fórmulas consultables.
-- Enriquecimiento de datasets de entrenamiento: uso del modelo para generar pares imagen-fórmula que alimenten otros sistemas de OCR o de razonamiento matemático.
-- Verificación y control de calidad en editoriales científicas: transcripción automática de fórmulas para comparar con el texto original y detectar erratas en la composición.
+- Digitalización de artículos científicos: Ki-OCR convierte PDFs de publicaciones académicas a Markdown estructurado, preservando fórmulas en LaTeX y tablas, lo que facilita la indexación y búsqueda en repositorios científicos. Su entrenamiento específico con IBEM-v1-cropped lo hace adecuado para este dominio.
+- Extracción de fórmulas para bases de datos matemáticas: el modelo puede procesar imágenes de fórmulas aisladas y generar su representación en LaTeX, útil para construir corpus de fórmulas o alimentar motores de búsqueda matemática.
+- Conversión de documentación técnica a Markdown: empresas con manuales técnicos, informes o patentes pueden usar Ki-OCR para transformar documentos escaneados o en PDF a Markdown, manteniendo la estructura de tablas y el orden de lectura.
+- Pipeline de ingestión de documentos para RAG: el Markdown generado por Ki-OCR puede alimentar sistemas de recuperación aumentada por generación (RAG), ya que preserva la estructura semántica del documento original, incluyendo fórmulas y tablas.
+- Procesamiento de literatura científica en lote: con un rendimiento evaluado en OmniDocBench v1.6 full (1.651 páginas), Ki-OCR puede integrarse en flujos automatizados de procesamiento por lotes de documentos científicos, siempre que se disponga de GPU con soporte BF16.
+- Archivado y preservación digital: bibliotecas y archivos pueden utilizar Ki-OCR para convertir colecciones de documentos a un formato estructurado y legible por máquina, facilitando la preservación a largo plazo y el acceso público.
+- Evaluación de calidad de OCR en publicaciones: investigadores pueden usar Ki-OCR como referencia para comparar la calidad de extracción de fórmulas y tablas en distintos motores de OCR, gracias a su rendimiento documentado en OmniDocBench, DocParsingBench y olmOCR-bench.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados en OmniDocBench (v1.6 full, según la model card):
+
+| Modelo | Tipo | Tamano | Overall ↑ | Text Edit ↓ | Formula CDM ↑ | Table TEDS ↑ | Table TEDS-S ↑ | Read Order Edit ↓ |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Ki-OCR | VLM especializado | 1,3B | 97,2812 | 0,0242 | 97,6332 | 96,6306 | 98,4685 | 0,1224 |
+| Sangfor-OCR | VLM especializado | 1,2B | 97,12 | 0,0288 | 98,5932 | 95,6527 | 97,5051 | 0,1174 |
+| Youtu-Parsing-Omni | Parser omni-modal | 5B | 97,11 | 0,026 | 96,84 | 97,13 | 98,55 | 0,11 |
+| OXR-1.0 | VLM especializado | 1,3B | 97,03 | 0,0244 | 96,93 | 96,61 | 98,44 | 0,1216 |
+| TeleOCR | VLM especializado | 1,2B | 96,91 | 0,0267 | 96,5895 | 96,8183 | 98,1806 | 0,1184 |
+| OvisOCR3 | VLM especializado | 0,8B | 96,6861 | 0,025846 | 97,6571 | 94,9858 | 97,3552 | 0,113291 |
+
+Resultados en DocParsingBench:
+
+| Modelo | Overall ↑ | Text ↑ | Formula ↑ | Table ↑ |
+|---|---:|---:|---:|---:|
+| Ki-OCR | 88,41 | 90,98 | 87,12 | 80,21 |
+| OXR-1.0 | 87,76 | 90,60 | 85,76 | 80,04 |
+
+Resultados en olmOCR-bench (entradas PDF nativas):
+
+| Modelo | Overall ↑ | ArXiv Math ↑ | Baseline ↑ | Headers/Footers ↑ | Long Tiny Text ↑ | Multi Column ↑ | Old Scans ↑ | Old Scans Math ↑ | Tables ↑ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ki-OCR | 87,18 | 91,49 | 97,49 | 93,55 | 90,95 | 84,95 | 58,75 | 88,86 | 91,39 |
+| OXR-1.0 | 87,11 | 91,49 | 97,27 | 93,68 | 90,95 | 85,29 | 58,37 | 88,43 | 91,39 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 1,38 mil millones de parámetros, en FP16 requeriría aproximadamente 2,8 GB solo para los pesos, y en cuantización de 8 bits alrededor de 1,4 GB, más el overhead de activaciones y del código personalizado.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en A100 o H100 para despliegues de mayor throughput.
-- Compatibilidad con GPU de consumo: probable por el tamaño del modelo, aunque no confirmada oficialmente.
-- Opciones de despliegue: no se documentan; el tag `custom_code` sugiere que requiere cargar el código del repositorio y puede no ser compatible directamente con vLLM, llama.cpp, Ollama o TGI sin adaptaciones.
+- VRAM estimada para inferencia: no se proporciona una cifra exacta. Con 1.378.795.752 parámetros en BF16, los pesos ocupan aproximadamente 2,76 GB, por lo que se necesita al menos esa cantidad más el espacio para activaciones y buffers. El repo completo pesa 2,8 GB.
+- GPU recomendadas: el autor indica que se ha probado en una NVIDIA A100 80GB. Se requiere una GPU NVIDIA con soporte para BF16 y un driver compatible con CUDA 13.
+- Cabe en GPU de consumo: no se especifica. Dado el tamaño de los pesos (aproximadamente 2,76 GB en BF16), es plausible que quepa en GPUs de consumo con suficiente VRAM, pero no se confirma en la información disponible.
+- Opciones de despliegue: el autor proporciona un Dockerfile (docker/Dockerfile.allinone) y un servicio de inferencia que se ejecuta con Docker y NVIDIA Container Toolkit. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Ki-OCR | ~1,38 mil millones | No disponible | OXR License | Derivado destilado de OXR-1.0, especializado en fórmulas |
-| SoMarkAI/OXR-1.0 | No disponible | No disponible | No disponible | Modelo base del que deriva Ki-OCR |
-| MiniCPM-OCR 1.0 | No disponible | No disponible | No disponible | Modelo profesor usado en la destilación |
+| Modelo | Parametros | Contexto | Overall OmniDocBench | Formula CDM | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| Ki-OCR | 1,3B | No disponible | 97,2812 | 97,6332 | oxr-license | Hugging Face (AndyLiuys/Ki-OCR) |
+| OXR-1.0 | 1,3B | No disponible | 97,03 | 96,93 | No disponible | Hugging Face (SoMarkAI/OXR-1.0) |
+| Sangfor-OCR | 1,2B | No disponible | 97,12 | 98,5932 | No disponible | No disponible |
+| TeleOCR | 1,2B | No disponible | 96,91 | 96,5895 | No disponible | No disponible |
+| OvisOCR3 | 0,8B | No disponible | 96,6861 | 97,6571 | No disponible | No disponible |
+| Youtu-Parsing-Omni | 5B | No disponible | 97,11 | 96,84 | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+Ki-OCR obtiene el mayor Overall en OmniDocBench entre los modelos comparados, con una mejora de 0,25 puntos sobre OXR-1.0 y de 0,16 sobre Sangfor-OCR. En Formula CDM, Sangfor-OCR y OvisOCR3 superan a Ki-OCR, mientras que en Table TEDS-S, Youtu-Parsing-Omni es ligeramente superior. La comparativa se limita a los datos publicados en la model card; no se dispone de información sobre contexto, licencia o disponibilidad de los modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en fórmulas matemáticas en forma visual; no es un OCR general y no se documenta su comportamiento con texto corrido, tablas u otras estructuras.
-- El entrenamiento se realizó sobre un conjunto muy reducido (500 imágenes), lo que puede limitar la generalización a dominios, estilos tipográficos o calidades de imagen distintos de los del dataset IBEM.
-- No se documentan sesgos conocidos, pero al ser un modelo de OCR especializado, los errores se manifestarán como transcripciones incorrectas de símbolos, subíndices o superíndices.
-- Riesgo de alucinación: no se documenta, aunque en modelos de OCR la generación de contenido no presente en la imagen es un riesgo relevante que conviene validar.
-- La licencia OXR License es de tipo `other` y no equivale a una licencia permisiva estándar; los términos de atribución a SoMark permanecen aplicables, y el uso comercial debe verificarse contra el archivo `LICENSE` del repositorio.
-- El modelo requiere código personalizado (`custom_code`) para su carga, lo que puede complicar su integración en frameworks de despliegue estándar.
-- No se documentan idiomas soportados ni longitud de contexto, lo que impide garantizar su comportamiento en escenarios multilingües o con documentos extensos.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada.
+- Riesgo de alucinación: no se cuantifica. Como modelo generativo de parsing, puede producir texto o fórmulas plausibles pero incorrectas, especialmente en documentos con baja calidad de imagen o fórmulas ambiguas.
+- Limitaciones de contexto o idioma: no se especifica la longitud de contexto ni los idiomas soportados. El entrenamiento se centra en fórmulas matemáticas de documentos científicos, lo que puede limitar su rendimiento en otros dominios o tipos de fórmula.
+- Restricciones de licencia: la licencia oxr-license es una licencia personalizada derivada de OXR-1.0. Es necesario revisar el archivo LICENSE del repositorio para conocer las condiciones exactas de uso comercial y atribución.
+- Dependencia de infraestructura: el despliegue requiere Linux, Docker, NVIDIA Container Toolkit, una GPU NVIDIA con soporte BF16 y un driver compatible con CUDA 13. Esto limita su uso en entornos sin estas dependencias.
+- Evaluación local: los resultados de Ki-OCR en OmniDocBench, DocParsingBench y olmOCR-bench son de evaluación local del autor, no de una evaluación independiente. En olmOCR-bench, el autor indica que no pudo reproducir el Overall de 87,84 del informe oficial de OXR-1.0, por lo que reporta resultados locales para ambos modelos.
+- Madurez: el modelo tiene 71 descargas y 1 like en Hugging Face, lo que indica una adopción muy limitada y poca validación por parte de la comunidad.
+- Código personalizado: el repositorio incluye custom_code, lo que puede requerir confiar en el código del autor para cargar el modelo y puede complicar la integración con frameworks estándar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AndyLiuys/Ki-OCR
-- Modelo base SoMarkAI/OXR-1.0: https://huggingface.co/SoMarkAI/OXR-1.0
+- Modelo en Hugging Face: https://huggingface.co/AndyLiuys/Ki-OCR
+- Repositorio GitHub: https://github.com/NJUNLP/Ki-OCR
+- README en chino: https://github.com/NJUNLP/Ki-OCR/blob/main/README_CN.md
+- Modelo base OXR-1.0: https://huggingface.co/SoMarkAI/OXR-1.0
+- Repositorio GitHub de OXR: https://github.com/SoMarkAI/OXR
+- Informe de benchmarks de OXR: https://github.com/SoMarkAI/OXR/blob/main/docs/benchmark.md
 - Modelo profesor MiniCPM-OCR 1.0: https://huggingface.co/openbmb/MiniCPM-OCR-1.0
-- Repositorio GitHub Ki-OCR: https://github.com/AndyLiuYS-AI/Ki-OCR
-- Repositorio GitHub SoMark OXR: https://github.com/SoMarkAI/OXR
 - Dataset IBEM-v1-cropped: https://huggingface.co/datasets/deepcopy/IBEM-v1-cropped
-- Dataset original IBEM (DOI): https://doi.org/10.5281/zenodo.7963703
+- Dataset IBEM (DOI): https://doi.org/10.5281/zenodo.7963703
+- OmniDocBench (repositorio oficial): https://github.com/opendatalab/OmniDocBench
+- OmniDocBench (dataset): https://huggingface.co/datasets/opendatalab/OmniDocBench
+- Evaluador oficial de OmniDocBench: https://github.com/opendatalab/OmniDocBench

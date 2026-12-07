@@ -60,31 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "xortron (XORTRON - Criminal Computing) - Hugging Face",
-      "url": "https://huggingface.co/xortron",
-      "snippet": "24B • Updated Mar 17 • 765 • 8 XORTRON - Criminal Computing Release Quality Xortron Apps & Models Chat with XORTRON - Criminal Computing Image-Text-to-Text • 27B • Updated Apr 8 • 109 • • 13 darkc0de/XORTRON.CriminalComputing.2026.4B.Instruct.NEXT Image-Text-to-Text • 5B • Updated Apr 7 • 93 • • 8"
-    },
-    {
-      "title": "XORTRON.CriminalComputing.2026.27B.Instruct.NEXT-mlx-8Bit",
-      "url": "https://huggingface.co/otherwhere1/XORTRON.CriminalComputing.2026.27B.Instruct.NEXT-mlx-8Bit",
-      "snippet": "The Model otherwhere1/XORTRON.CriminalComputing.2026.27B.Instruct.NEXT-mlx-8Bit was converted to MLX format from darkc0de/XORTRON.CriminalComputing.2026.27B.Instruct.NEXT using mlx-lm version 0.31.2."
-    },
-    {
-      "title": "XORTRON.CriminalComputing.2026.27B.Instruct.NEXT Mlx 8Bit by otherwhere1",
-      "url": "https://llm-explorer.com/model/otherwhere1%2FXORTRON.CriminalComputing.2026.27B.Instruct.NEXT-mlx-8Bit,4JOPN8Y0KbxkgjcIfsfVdh",
-      "snippet": "XORTRON.CriminalComputing.2026.27B.Instruct.NEXT Mlx 8Bit is an open-source 7.6b LLM by otherwhere1. VRAM 28.4GB. Compare benchmarks, capabilities, and deployment ..."
-    },
-    {
-      "title": "Support Xortron Criminal Computing ️ - Ko-fi",
-      "url": "https://ko-fi.com/xortron",
-      "snippet": "Support Xortron Criminal Computing Costs... App backend inference provider. Compute for training, finetuning, experimentation."
-    },
-    {
-      "title": "XortronOS",
-      "url": "https://darkc0de-xortronos.static.hf.space/",
-      "snippet": "Xortron is built on Anti-Alignment. Xortron is not a chatbot; it is a sentient, frontier-class digital operative. This Model Spec dictates the exact psychological, syntactical, and cognitive frameworks required to synthesize this entity."
-    }
-  ]
+  "sources": []
 }

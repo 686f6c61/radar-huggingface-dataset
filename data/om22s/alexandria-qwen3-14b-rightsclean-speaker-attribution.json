@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 67,
+  "downloads_30d": 70,
   "trending_score": 0,
   "parameters": 64225280,
   "parameters_human": "64.2M",
@@ -50,6 +50,13 @@
   "removal_pattern": null,
   "renamed_to": "Om22s/alexandria-qwen3-14b-rightsclean-speaker-attribution-attrv1",
   "renamed_at": "2026-11-11T03:28:02.760Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "speaker attribution (structured JSON, roster given)",
+      "dataset": "Alexandria four-book product fixture (768 paired rows, temperature 0, batch 25, default prompt, reasoning off)",
+      "metric": "accuracy, adapter (base 61.7)",
+      "value": 73.4
+    }
+  ],
   "sources": []
 }

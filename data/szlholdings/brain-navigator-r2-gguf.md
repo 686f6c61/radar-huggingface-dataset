@@ -2,48 +2,47 @@
 
 ## Resumen
 
-brain-navigator-r2-GGUF es la versión cuantizada en formato GGUF (concretamente Q4_K_M) del modelo base SZLHOLDINGS/brain-navigator-r2, publicada por el mismo autor, SZLHOLDINGS. Se trata de un modelo conversacional de aproximadamente 752 millones de parámetros (dato confirmado a partir de los pesos en safetensors del modelo original), lo que lo sitúa en la gama de modelos pequeños, aptos para inferencia en hardware de consumo. El repositorio ocupa unos 0,5 GB, coherente con una cuantización de 4 bits sobre un modelo de ese tamaño.
+brain-navigator-r2-GGUF es la version cuantizada en formato GGUF del modelo SZLHOLDINGS/brain-navigator-r2, publicado por el mismo autor (SZLHOLDINGS). Se trata de una conversion a Q4_K_M realizada el 2 de diciembre de 2026 en un entorno multi-GPU A6000, presumiblemente dentro de una campana interna de aceleracion de inferencia. El repositorio ocupa aproximadamente 0,5 GB y acumula 396 descargas en el momento de redactar esta ficha.
 
-La relevancia de esta ficha es limitada por la escasez de documentación: la model card del autor es deliberadamente minimalista y solo indica el origen de la cuantización, la campaña de aceleración ("estate acceleration campaign 1") y el hardware empleado (A6000), sin aportar detalles sobre arquitectura, datos de entrenamiento, idiomas o capacidades. La licencia figura como "other", sin que se especifiquen sus términos.
+El modelo base cuenta con 752.393.024 parametros (unos 752 millones), lo que lo situa en la gama de modelos pequenos, adecuados para despliegue en hardware de consumo o en entornos con recursos limitados. La model card del autor es deliberadamente minimalista: se limita a declarar la licencia Apache 2.0 y el origen de la cuantizacion, sin aportar informacion sobre arquitectura, datos de entrenamiento ni capacidades.
 
-Por tanto, esta ficha describe lo que puede verificarse objetivamente (tamaño, formato, cuantización, fecha) y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluación de capacidades o rendimiento requeriría pruebas directas sobre el modelo.
+La relevancia de esta ficha es limitada pero practica: permite evaluar rapidamente si el modelo encaja en un pipeline local antes de invertir tiempo en pruebas. La ausencia de documentacion tecnica obliga a tratar cualquier afirmacion sobre rendimiento o calidad con cautela, y a validar el modelo empiricamente en el caso de uso concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo conversacional; arquitectura no documentada) |
-| Parametros totales | 752.393.024 (~752 M) |
+| Arquitectura | no disponible |
+| Parametros totales | 752.393.024 |
 | Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada en este repo) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
-| Licencia | other (terminos no especificados) |
-| Formato de pesos | GGUF (repo); safetensors en el modelo base |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizacion Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo (si es un transformer denso, una variante con atención lineal, un modelo híbrido, etc.), ni sobre el número de tokens de entrenamiento, la composición del dataset o si se aplicaron fases de RLHF, DPO o ajuste supervisado. La model card solo confirma que se trata de una cuantización Q4_K_M del modelo base SZLHOLDINGS/brain-navigator-r2, generada en una campaña de aceleración sobre GPUs A6000 el 2 de diciembre de 2026.
+No se dispone de informacion sobre la arquitectura del modelo base. El autor no publica en la model card ningun detalle sobre el tipo de transformer, el mecanismo de atencion, la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El unico dato tecnico verificable es el recuento de parametros (752.393.024) y el proceso de cuantizacion: conversion a GGUF con el metodo Q4_K_M, ejecutada el 2 de diciembre de 2026 en un cluster de GPUs A6000.
 
-El único dato técnico verificable es el recuento de parámetros del modelo original (752.393.024) y el tamaño del repositorio GGUF (0,5 GB), que es consistente con una cuantización de 4 bits de un modelo de ~750 M de parámetros. No hay información sobre innovaciones técnicas (decodificación especulativa, atención lineal, modos de razonamiento) ni sobre el proceso de cuantización más allá de la etiqueta Q4_K_M.
+La cuantizacion Q4_K_M es un esquema de cuantizacion de 4 bits con mezcla de precision (algunas capas o tensores se mantienen en mayor precision), habitual en el ecosistema llama.cpp por su buen equilibrio entre reduccion de tamano y degradacion de calidad. El resultado es un artefacto de aproximadamente 0,5 GB, coherente con los 752 millones de parametros a 4 bits.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" del repositorio sugiere uso en diálogo, aunque no se detallan capacidades concretas.
-- Razonamiento, código, matemáticas o visión: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional: el tag `conversational` del repositorio sugiere un uso orientado a dialogo, aunque no se detallan las capacidades concretas.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el artefacto puede servirse mediante infraestructura de endpoints compatible con el formato GGUF.
+- No se documentan capacidades de razonamiento avanzado, generacion de codigo, matematicas, vision, audio ni tool calling.
+- No se documenta soporte multilingue ni modo de pensamiento (thinking mode).
+- No se documenta soporte de agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Prototipado rápido de asistentes conversacionales en local: al ser un GGUF de ~0,5 GB, puede cargarse en portátiles con GPU modesta o incluso en CPU mediante llama.cpp u Ollama, lo que permite validar flujos de diálogo sin infraestructura dedicada.
-- Pruebas de integración en pipelines de CI: su reducido tamaño permite incluirlo en tests automatizados de extremo a extremo de aplicaciones de chat sin coste de GPU significativo.
-- Experimentación educativa: útil para estudiar el efecto de la cuantización Q4_K_M frente al modelo base en tareas de generación, dado que ambos están publicados por el mismo autor.
-- Despliegue en dispositivos con memoria limitada: candidato para entornos embebidos o contenedores con restricciones de RAM/VRAM donde un modelo de 7B no cabría.
-- Evaluación comparativa de cuantizaciones: sirve como punto de referencia para medir degradación de calidad a 4 bits en modelos de ~750 M.
-- Filtrado o clasificación de texto ligera: si el modelo base rinde aceptablemente en tareas cortas, la versión GGUF permite ejecutarlo a bajo coste; requiere validación empírica previa, ya que el autor no declara capacidades.
+- Prototipado local de asistentes conversacionales: con 752 millones de parametros y un artefacto de 0,5 GB, el modelo puede cargarse en un portatil con GPU modesta para validar flujos de chat antes de migrar a un modelo mayor.
+- Pruebas de integracion en pipelines GGUF: sirve como modelo de sustitucion para verificar que la infraestructura de serving (llama.cpp, Ollama, etc.) funciona correctamente antes de desplegar modelos mas grandes.
+- Experimentacion educativa: su tamano reducido permite estudiar el comportamiento de un modelo cuantizado a 4 bits en entornos docentes o de investigacion con hardware limitado.
+- Generacion de texto de baja latencia en dispositivos edge: la huella de memoria reducida facilita su ejecucion en dispositivos con poca VRAM o incluso en CPU.
+- Evaluacion comparativa de cuantizaciones: util para medir la degradacion de calidad entre el modelo base y su version Q4_K_M en tareas concretas.
+- Filtrado o clasificacion de texto simple: si el modelo responde bien a instrucciones basicas, puede emplearse en tareas de etiquetado o resumen de baja complejidad, siempre con validacion previa.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +50,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-1 GB con Q4_K_M (el archivo pesa ~0,5 GB; el overhead de contexto y KV cache añade algo más según la longitud de contexto, que no se conoce).
-- GPU recomendadas: cualquier GPU consumer con ≥2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); también funciona en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en iGPU con memoria unificada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python). El tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia tipo Hugging Face.
-- Latencia y throughput estimados: no disponibles; por el tamaño, se espera decodificación muy rápida (decenas de tokens/s en GPU consumer y varios tokens/s en CPU), pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,6-1 GB para el modelo en Q4_K_M, mas el overhead del runtime (KV cache y contexto). Con contextos largos, la VRAM puede crecer de forma notable.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.). Tambien puede ejecutarse en CPU con llama.cpp.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en iGPU con memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF. El tag `endpoints_compatible` sugiere soporte en plataformas de endpoints gestionados.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| brain-navigator-r2-GGUF (este) | ~752 M | no disponible | other | GGUF Q4_K_M | Documentacion minima |
-| Qwen2.5-0.5B-Instruct (GGUF) | ~494 M | 32 K (segun model card oficial) | Apache 2.0 | GGUF | Alternativa pequena con licencia permisiva |
-| Llama-3.2-1B-Instruct (GGUF) | ~1,2 B | 128 K (segun model card oficial) | Llama 3.2 Community License | GGUF | Algo mayor, contexto amplio |
-| SmolLM2-1.7B-Instruct (GGUF) | ~1,7 B | 8 K (segun model card oficial) | Apache 2.0 | GGUF | Mayor capacidad, licencia permisiva |
+| brain-navigator-r2-GGUF | 752 M | no disponible | Apache 2.0 | GGUF Q4_K_M | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 494 M | 32 768 | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Llama 3.2 1B Instruct | 1,24 B | 131 072 | Llama 3.2 Community | safetensors, GGUF | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1,71 B | 8 192 | Apache 2.0 | safetensors, GGUF | Hugging Face |
 
-La comparación es aproximada: para este modelo no hay datos de contexto, idiomas ni rendimiento, por lo que la elección frente a alternativas solo puede basarse en tamaño, licencia y documentación disponible.
+La comparativa se basa en el tamano y la licencia, ya que no hay datos de rendimiento del modelo evaluado. Los tres modelos alternativos cuentan con documentacion tecnica detallada y benchmarks publicados, ventaja significativa frente a brain-navigator-r2-GGUF.
 
 ## Limitaciones y advertencias
 
-- Documentación prácticamente inexistente: no se declaran arquitectura, contexto, idiomas ni datos de entrenamiento, lo que impide evaluar su idoneidad sin pruebas propias.
-- Licencia "other" sin términos publicados: no se puede confirmar el uso comercial; es imprescindible contactar con el autor antes de un despliegue en producción.
-- Riesgo de alucinación: inherente a los modelos generativos; con ~750 M de parámetros y sin datos de alineación, el riesgo puede ser elevado.
-- Sesgos: desconocidos, al no publicarse la composición del dataset.
-- Limitaciones de contexto e idioma: no disponibles; no asumir soporte multilingüe ni ventanas largas.
-- Cuantización Q4_K_M: introduce pérdida de calidad respecto al modelo base; conviene comparar ambos si la precisión es crítica.
-- Fecha de creación futura en los metadatos (2026): conviene verificar la procedencia y el estado del repositorio antes de confiar en él.
-- Sin likes ni tracción comunitaria (0 likes, ~208 descargas): no hay evidencia de validación por terceros.
+- Ausencia total de documentacion tecnica: no se conocen arquitectura, datos de entrenamiento, contexto maximo ni idiomas soportados, lo que impide evaluar su idoneidad con rigor.
+- Riesgo elevado de alucinacion: sin informacion sobre alineacion ni evaluaciones, no puede descartarse un comportamiento generativo poco fiable.
+- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible anticipar sesgos de genero, raza, idioma o dominio.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo en produccion.
+- Sin garantias del autor: la model card declara explicitamente "facts only; no capability claims", lo que traslada al usuario la carga de validar cualquier uso.
+- Contexto limitado o desconocido: no se puede planificar su uso en tareas que requieran ventanas largas sin pruebas previas.
+- Numero de descargas bajo (396) y ausencia de likes: escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/SZLHOLDINGS/brain-navigator-r2-GGUF
 - Modelo base: https://huggingface.co/SZLHOLDINGS/brain-navigator-r2
-- Perfil del autor: https://huggingface.co/SZLHOLDINGS

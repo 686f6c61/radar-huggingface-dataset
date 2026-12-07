@@ -2,89 +2,105 @@
 
 ## Resumen
 
-`Phonepadith/stt_laos_fastconformer_transducer_large` es un modelo de reconocimiento automatico del habla (ASR) publicado en Hugging Face por el usuario Phonepadith. Por su denominacion, el modelo sigue la arquitectura FastConformer con una cabeza de decodificacion de tipo transducer (RNN-T), en su variante de tamano "large", y esta orientado al reconocimiento de laosiano, segun indica el sufijo `laos` del identificador. Se trata, por tanto, de un modelo especializado en una lengua de bajos recursos, un ambito donde las soluciones comerciales genericas suelen ofrecer coberturas limitadas.
+`stt_laos_fastconformer_transducer_large` es un modelo de reconocimiento automático del habla (ASR) especializado en lao (ພາສາລາວ), desarrollado por Phonepadith. Se trata de un ajuste fino del checkpoint `typhoon-ai/typhoon-asr-realtime`, una arquitectura NeMo FastConformer con cabecera Transducer (RNNT). El modelo resuelve el problema de la transcripción de voz en lao, un idioma de bajos recursos para el que existen pocos sistemas ASR de calidad y donde los modelos multilingües genéricos rinden de forma deficiente.
 
-La relevancia del modelo radica en su enfoque: los sistemas ASR basados en FastConformer con decodificacion transducer han demostrado ser eficientes para streaming y para lenguas con pocos datos, al combinar un encoder convolucional-autoattention rapido con un decoder que modela dependencias acusticas y linguisticas de forma conjunta. No obstante, la informacion publicada en la model card es practicamente inexistente: no se detallan datos de entrenamiento, metricas, composicion del corpus ni caracteristicas tecnicas mas alla de la licencia.
+Con 114M de parámetros, el modelo alcanza un CER del 8,44 % sobre un conjunto de test retenido de 1.583 clips, quedándose a menos de medio punto del mejor modelo comparado (325M de parámetros) siendo un tercio de su tamaño y el más rápido de los cinco medidos (0,091 s por clip). Su relevancia radica en demostrar que el preentrenamiento acústico en tailandés puede transferirse eficazmente al lao pese a que los sistemas de escritura no se solapan, sustituyendo el vocabulario completo y reentrenando el decodificador.
 
-El repositorio presenta cero descargas y cero "likes" en el momento de la consulta, y la model card solo contiene metadatos de licencia. Cualquier evaluacion rigurosa del modelo requerira inspeccionar los pesos y la configuracion directamente, ya que la documentacion disponible no permite verificar el rendimiento ni las condiciones de uso de forma independiente.
+El modelo está pensado para inferencia offline por lotes, no para streaming, y su licencia es propietaria (`aidctech`), lo que condiciona su uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificador transducer (RNN-T), segun el nombre del modelo; no confirmado en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | laosiano (inferido del identificador); no confirmado en la model card |
-| Licencia | `other`, con nombre `aidctech` y enlace a fichero `LICENSE` |
-| Formato de pesos | no disponible |
+| Arquitectura | FastConformer + Transducer (RNNT) |
+| Parámetros totales | 114M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | atención de contexto completo (`att_context_size = [-1, -1]`, estilo `regular`); clips de hasta 30 s |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | lao (lo); emite segmentos en inglés en script latino |
+| Licencia | `aidctech` (other, propietaria) |
+| Formato de pesos | `.nemo` (checkpoint NeMo) |
+| Vocabulario | BPE de 1.024 piezas en lao, 2,27 caracteres por pieza |
+| Frecuencia de muestreo | 16 kHz mono |
+| Modelo base | `typhoon-ai/typhoon-asr-realtime` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura indicada por el nombre del modelo es FastConformer, una variante del encoder Conformer que reduce el coste computacional mediante subsampling de las secuencias de entrada y atencion con pooling por strides, manteniendo la combinacion de capas convolucionales y de auto-atencion caracteristica de Conformer. La cabeza de decodificacion es un transducer (RNN-T), que predice tokens de forma condicional a la historia linguistica y al estado acustico, lo que habilita decodificacion en streaming y alineamiento implicito sin necesidad de un modelo de lenguaje externo.
+El modelo sigue la arquitectura FastConformer-Transducer de NVIDIA NeMo: un encoder convolucional-aumentado con atención completa que alimenta una red conjunta y un decodificador RNNT. El checkpoint base es tailandés y su vocabulario SentencePiece de 2.048 piezas no contiene ninguna pieza en lao (1.985 son tailandesas), por lo que un round-trip en lao falla en 200 de 200 frases. El autor sustituyó el vocabulario por completo mediante `change_vocabulary`, descartando la red conjunta y el decodificador y reentrenándolos desde cero, mientras el encoder conserva el preentrenamiento acústico tailandés. Esa transferencia acústica entre tailandés y lao es lo que permite que un modelo de 114M sea competitivo.
 
-Sin embargo, la model card no proporciona ningun dato sobre el corpus de entrenamiento: no se especifica el numero de horas de audio, la procedencia de los datos, el vocabulario, el tokenizador, ni si se aplicaron tecnicas de aumento de datos, especulacion, destilacion o ajuste fino con RLHF/DPO (poco habitual en ASR). Tampoco se documenta la configuracion exacta de capas, dimensiones ocultas o numero de parametros. Toda la informacion arquitectonica disponible es la que se deduce del nombre del repositorio.
+El tokenizador lao se entrenó con `normalization_rule_name="identity"`, ajuste imprescindible porque la normalización NFKC por defecto descompone ligaduras lao (ໜ → ຫນ, ຳ → ໍ + າ) de forma irreversible; el round-trip pasa de 87/200 con el valor por defecto a 199/200 con `identity`. El ajuste fino se realizó durante 6 épocas, con batch efectivo de 32 (8 × 4 de acumulación de gradiente), learning rate 1e-3 con 500 pasos de warmup, precisión bf16-mixed, sobre una única NVIDIA GB10 (aarch64, sm_121), con un tiempo de aproximadamente 19 minutos por época y un pico de 15,53 GB de VRAM. La selección de checkpoint se hizo por mejor WER en validación; el error de validación cayó de forma monótona en las seis épocas sin aplanarse, por lo que un entrenamiento más largo probablemente mejoraría el resultado.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en laosiano, segun el identificador del modelo.
-- Decodificacion transducer (RNN-T), que permite transcripcion en linea y potencialmente streaming si la implementacion lo soporta.
-- Salida de transcripciones de audio a texto; no se documenta puntuacion, capitalizacion ni normalizacion.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documenta razonamiento multi-paso, vision, audio generativo ni modo "thinking".
-- Capacidades multilingues: no disponibles; el modelo parece monoidioma (laosiano).
-- No se documenta diarizacion, deteccion de idioma ni traduccion.
+- Transcripción de voz en lao a texto, con CER del 8,44 % en test y 8,52 % en validación.
+- Reconocimiento de segmentos code-switched en inglés, emitidos en script latino real en lugar de transliterarse al lao.
+- Emisión de números como dígitos (`6.0`) en lugar de deletreados.
+- Inferencia rápida: 0,091 s por clip, la más rápida de los seis modelos lao medidos con el mismo scorer.
+- Procesamiento por lotes (`batch_size` configurable en `transcribe`).
+- No soporta streaming nativo: el checkpoint usa atención de contexto completo, no `chunked_limited`.
+- No incluye restauración de puntuación ni capitalización más allá de lo que infiere el modelo acústico.
+- Solo transcripción de un único hablante; la diarización requiere un modelo aparte.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas en laosiano: el modelo podria convertir audio de reuniones en texto plano para su archivado y busqueda, siempre que la ventana de contexto y el rendimiento real se validen empiricamente.
-- Subtitulado de contenido audiovisual: integrado en un pipeline de extraccion de audio y segmentacion, el modelo podria generar subtitulos para videos en laosiano, aunque la ausencia de datos sobre latencia y calidad hace necesaria una evaluacion previa.
-- Atencion al cliente en centros de llamadas: transcripcion de conversaciones telefonicas en laosiano para analitica, control de calidad y generacion de resumenes posteriores mediante un LLM.
-- Accesibilidad para personas con discapacidad auditiva: conversion de discurso a texto en tiempo real en aplicaciones de asistencia, condicionada a que la implementacion transducer permita streaming de baja latencia.
-- Digitalizacion de archivos orales: transcripcion masiva de grabaciones historicas o etnograficas en laosiano para su catalogacion y consulta textual.
-- Investigacion linguistica: generacion de corpus anotados de laosiano a partir de audio para estudios foneticos, lexicos o de variacion dialectal.
-- Integracion en asistentes de voz locales: reconocimiento de comandos o dictado en laosiano dentro de aplicaciones de escritorio o moviles, sujeto a la verificacion del tamano del modelo y de los requisitos de memoria.
+- Transcripción de archivos de audio y vídeo en lao: el modelo procesa clips de hasta 30 segundos con un coste de 0,091 s por clip, adecuado para digitalizar archivos de entrevistas, programas de radio o material formativo.
+- Subtitulado automático de contenido audiovisual lao: dado su bajo coste computacional (114M de parámetros) y su velocidad, puede ejecutarse en pipelines de generación de subtítulos por lotes sin GPU de gama alta.
+- Investigación lingüística y corpus orales: permite transcribir grabaciones de campo en lao para construir corpus anotados, con la ventaja de que el modelo emite inglés code-switched en latín, útil para preservar la forma original de los préstamos.
+- Archivado y búsqueda de audio institucional: transcripción de reuniones o registros administrativos en lao para indexación y búsqueda textual, segmentando previamente el audio en fragmentos de 30 s.
+- Evaluación comparativa de ASR de bajos recursos: sirve como referencia ligera (114M) frente a modelos CTC de 300M+ en experimentos de investigación sobre idiomas de bajos recursos.
+- Integración en aplicaciones de accesibilidad: transcripción de voz a texto para usuarios laoparlantes en entornos donde no hay conectividad o se requiere procesamiento local, dado el reducido tamaño del modelo.
+- Prototipado de asistentes de voz en lao: aunque no es streaming, la relectura completa de un búfer rodante con un factor de tiempo real en torno a 0,01 resulta viable para transcripción casi en vivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor sobre el mismo conjunto de 1.583 clips retenidos y el mismo scorer:
+
+| Modelo | Parámetros | CER |
+|---|---|---|
+| omniASR CTC v2 | 325M | 7,94 % |
+| **este modelo** | **114M** | **8,44 %** |
+| XLSR-53 | 317M | 8,82 % |
+| Qwen3-ASR | 0,78B | 11,47 % |
+| Whistle | 29MB | 12,31 % |
+
+En validación (1.619 clips) el CER es del 8,52 %. La latencia de inferencia es de 0,091 s por clip, la más rápida de los seis modelos lao medidos. Por transcripciones completamente correctas, el modelo obtiene 98 coincidencias exactas frente a 69 y 60 de dos modelos CTC más grandes, pese a quedar por detrás en CER. El autor advierte que debe leerse CER y no WER, ya que el lao se escribe sin espacios entre palabras y el WER mide principalmente dónde decide segmentar el modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de una variante "large" de FastConformer, es previsible que requiera varios GB de memoria, pero no se puede concretar sin conocer el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; depende del tamano real del modelo y del backend de inferencia utilizado.
-- Opciones de despliegue: no documentadas. Al ser un modelo de tipo transducer, los backends habituales serian NeMo (NVIDIA), que es el framework de referencia para FastConformer, o implementaciones compatibles con ONNX. No se confirma ninguno en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento usó un pico de 15,53 GB, por lo que la inferencia en bf16 requiere bastante menos.
+- GPU recomendadas: cualquier GPU con soporte bf16; el entrenamiento se validó en una NVIDIA GB10 (aarch64, sm_121). Para inferencia basta una GPU de gama media.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo (114M de parámetros, repo de 0,5 GB); se requiere soporte de NeMo y bf16.
+- Opciones de despliegue: NeMo (`nemo.collections.asr.models.ASRModel.restore_from`); no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,091 s por clip; factor de tiempo real en torno a 0,01 según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Phonepadith/stt_laos_fastconformer_transducer_large` | no disponible | no disponible | no disponible | `aidctech` (other) | Hugging Face, 0 descargas |
-| Whisper large-v3 (OpenAI) | 1.550 M | 30 s de audio | WER publicados en la model card original | MIT | Amplia, multilingue |
-| Wav2Vec2 / XLS-R (Meta) | 300 M - 2.000 M | variable | WER publicados | MIT / CC-BY-NC | Amplia, con fine-tuning |
-| Modelos NeMo FastConformer multilingues (NVIDIA) | variable | variable | WER publicados en NGC | CC-BY-4.0 | NGC / Hugging Face |
+| Modelo | Parámetros | CER | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| **este modelo** | 114M | 8,44 % | `aidctech` (propietaria) | Hugging Face (NeMo) |
+| omniASR CTC v2 | 325M | 7,94 % | no disponible | no disponible |
+| XLSR-53 | 317M | 8,82 % | no disponible | no disponible |
+| Qwen3-ASR | 0,78B | 11,47 % | no disponible | no disponible |
+| Whistle | 29MB | 12,31 % | no disponible | no disponible |
 
-La comparativa es orientativa: no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa con Whisper, XLS-R o los FastConformer de NVIDIA. La principal diferencia observable es la licencia, que no es estandar y requiere revision del fichero `LICENSE`.
+Este modelo ofrece el mejor equilibrio tamaño/precisión/velocidad de la comparativa: queda a 0,5 puntos del mejor CER con un tercio de sus parámetros y es el más rápido. Los datos de licencia y disponibilidad de los modelos comparados no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, datos de entrenamiento ni evaluacion, por lo que no es posible conocer el comportamiento del modelo en acentos, dialectos o registros del laosiano distintos de los del corpus original.
-- Riesgo de alucinacion y de transcripciones incorrectas en audio con ruido, solapamiento de hablantes o vocabulario especializado, sin que existan metricas publicadas para cuantificarlo.
-- No se especifica la longitud maxima de audio soportada ni si el modelo admite streaming real.
-- La licencia `aidctech` es una licencia personalizada de tipo `other`; es imprescindible revisar el fichero `LICENSE` antes de cualquier uso comercial, ya que las condiciones no son las de una licencia estandar (MIT, Apache 2.0, CC-BY).
-- El repositorio no tiene descargas ni validacion de la comunidad, lo que reduce la confianza en la reproducibilidad y en el soporte.
-- No se documenta el formato de pesos, lo que puede complicar la carga en frameworks distintos de aquel con el que fue entrenado.
-- La ausencia de metadatos de idioma oficiales en Hugging Face impide confirmar que el modelo sea exclusivamente laosiano.
+- Entrenado con clips de hasta 30 segundos; el audio más largo debe segmentarse antes de la inferencia.
+- El inglés code-switched se emite en script latino, no transliterado al lao; esto discrepa de referencias transliteradas y penaliza el CER aunque la salida sea correcta.
+- Los números se emiten como dígitos, no deletreados.
+- Sin restauración de puntuación ni capitalización más allá de la inferida por el modelo acústico.
+- Solo un hablante por transcripción; la diarización requiere un modelo separado.
+- No es un checkpoint de streaming: usa atención de contexto completo y forzar atención limitada degradaría la precisión; para transcripción en vivo hay que releer el búfer completo.
+- Licencia propietaria `aidctech`: revisar el archivo LICENSE antes de cualquier uso comercial.
+- Riesgo de alucinación y sesgos no documentados en la información disponible.
+- El CER del 8,44 % está medido contra referencias que transliteran el inglés al lao, lo que infravalora la calidad real de la salida en esos casos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phonepadith/stt_laos_fastconformer_transducer_large
-- Fichero de licencia referenciado: https://huggingface.co/Phonepadith/stt_laos_fastconformer_transducer_large/blob/main/LICENSE
-- Perfil del autor: https://huggingface.co/Phonepadith
-- Paper de FastConformer (NVIDIA NeMo): https://arxiv.org/abs/2305.05084
-- Paper de Conformer: https://arxiv.org/abs/2005.08100
-- Documentacion de NVIDIA NeMo para ASR: https://docs.nvidia.com/nemo-framework/user-guide/latest/nemotoolkit/asr/intro.html
+- Modelo base: https://huggingface.co/typhoon-ai/typhoon-asr-realtime
+- Licencia: LICENSE (incluida en el repositorio del modelo)
+- Repositorio de reproducción (pipeline, tokenizador lao, fine-tune, evaluación y scorer): no disponible como enlace directo en la información proporcionada
+- Paper o blog del autor: no disponible

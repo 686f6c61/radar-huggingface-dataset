@@ -2,120 +2,110 @@
 
 ## Resumen
 
-Inkling-2-Mini-QNN es una compilación cuantizada a 2 bits del modelo Inkling-2-Mini (26B parámetros en arquitectura MoE) desarrollado por Thinking Machines Lab, adaptada por Omko para ejecutarse sobre la NPU Hexagon del SoC Qualcomm Snapdragon 8 Elite Gen 5 (SM8850) presente en teléfonos Android de gama alta. El objetivo es claro: llevar un modelo de razonamiento de 26B parámetros a un dispositivo móvil con un peso de 9,2 GB y un pico de memoria de 10,5 GB, manteniendo un 82,4% de precisión media sobre seis benchmarks frente al 86,9% del modelo original sin cuantizar.
+Inkling-2-Mini-QNN es una compilación cuantizada a 2 bits del modelo Inkling-2-Mini (26B de parámetros en arquitectura MoE) desarrollado por Thinking Machines Lab, publicada por omko-ai para ejecutarse sobre la NPU Hexagon del SoC Qualcomm Snapdragon 8 Elite Gen 5 (SM8850). El objetivo es llevar un modelo de razonamiento de escala media a teléfonos Android de gama alta, con un peso de 9,2 GB y un pico de memoria de 10,5 GB, algo viable en dispositivos con 12 o 16 GB de RAM.
 
-La relevancia de esta ficha no está en el modelo base, sino en el pipeline de despliegue: Omko publica un runtime propio (`omko`, versión 0.2.0) empaquetado como wheel de Python, junto con los pesos compilados para QAIRT 2.50.40 (Qualcomm AI Runtime). Esto permite lanzar un chat interactivo contra la NPU del teléfono desde un ordenador Linux, macOS o Windows mediante `adb`, con una velocidad de generación de 22,0 tokens/s en un Xiaomi 17 Ultra.
+La relevancia de esta ficha es doble: por un lado demuestra que la inferencia local de un MoE de 26B en un móvil es hoy una realidad medible (21,8 tokens/s en NPU, 1,68 s hasta el primer token con un prompt de 512 tokens); por otro, el formato es propietario de facto, ya que depende del runtime QAIRT 2.50.40 de Qualcomm y del ejecutable `omko`, lo que condiciona su portabilidad.
 
-Frente a las alternativas GGUF del mismo modelo cuantizadas a 2 bits (AtomicChat, Unsloth, bartowski), esta build logra entre 3 y 4 veces más velocidad de generación (22,0 tok/s frente a 5,3-6,8 tok/s) y mejor precisión (82,4% frente a 72,7-81,4%), a costa de atarse a hardware Snapdragon y a un runtime propietario de Qualcomm que no es redistribuible.
+Esta build es solo texto (el modelo original acepta también imágenes) y conserva 32.768 tokens de contexto. La licencia del artefacto es la Omko Open Model License (OOML) v1.0, mientras que el modelo base se distribuye bajo Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Inkling-2-Mini); build compilada para NPU Hexagon |
-| Parametros totales | 26B (modelo base, segun model card) |
+| Arquitectura | Transformer MoE (modelo base); compilado para NPU Hexagon via QAIRT |
+| Parametros totales | 26B (modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | 2 bits (build omko-2bit); repo de 18,8 GB con pesos y runtime |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | OOML v1.0 (Omko Open Model License); modelo base Apache 2.0 |
-| Formato de pesos | Compilado para QAIRT 2.50.40 (no safetensors ni GGUF); wheel `omko-0.2.0-py3-none-any.whl` incluido |
-| Tamano del modelo | 9,2 GB en dispositivo |
-| Memoria pico | 10,5 GB |
-| Runtime | QAIRT 2.50.40.260831 (Qualcomm, no redistribuible) |
-| Hardware objetivo | Snapdragon 8 Elite Gen 5 (SM8850), NPU Hexagon |
-| Sistema | Android con depuracion USB + ordenador con `adb` |
+| Tipos de cuantizacion | 2 bits (omko-2bit); existen otras builds IQ2_XXS y Q2_K en GGUF |
+| Idiomas soportados | ingles (en) |
+| Licencia | OOML v1.0 (artefacto); Apache 2.0 (modelo base) |
+| Formato de pesos | binario compilado para QNN/QAIRT (no safetensors ni GGUF en este repo) |
+
+Otros datos de la model card: tamano del repo 18,8 GB, tamano del modelo desplegado 9,2 GB, pico de memoria 10,5 GB, runtime QAIRT 2.50.40.260831, sistema Android con ordenador Linux/macOS/Windows y `adb`.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer con mezcla de expertos (MoE) de 26B parametros, desarrollado por Thinking Machines Lab y publicado bajo licencia Apache 2.0. La model card de esta build no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos, ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo original y no se reproducen aqui.
+El modelo base Inkling-2-Mini es un transformer con mezcla de expertos (MoE) de 26B parametros, desarrollado por Thinking Machines Lab; la model card de esta build no detalla el numero de parametros activos por token, la composicion del dataset ni si hubo RLHF/DPO. Tampoco se documenta en esta ficha el proceso de entrenamiento del modelo original.
 
-La innovacion tecnica de esta publicacion es el pipeline de cuantizacion y compilacion: Omko convierte los pesos a 2 bits y los compila para el backend QAIRT de Qualcomm, de modo que la inferencia se ejecuta en la NPU Hexagon en lugar de la CPU. La build incluye ademas el runtime `omko` (commit `5fd3295c7`) como paquete pip, que gestiona la instalacion en `/data/local/tmp/omko` del telefono, la carga del modelo (unos 5 segundos tras la primera copia) y el bucle de chat. La primera instalacion tarda unos 5 minutos por la transferencia de 9,2 GB via `adb`. El tiempo al primer token es de 0,57 s para un prompt de 128 tokens y 1,65 s para uno de 512 tokens.
+La aportacion tecnica de esta publicacion es la compilacion: el artefacto omko-2bit se ha compilado para el backend QNN de Qualcomm y se ejecuta mediante el runtime QAIRT 2.50.40 sobre la NPU Hexagon del SM8850. El paquete `omko` (wheel de Python 0.2.0) incluye el runtime para el telefono y gestiona la instalacion en `/data/local/tmp/omko` mediante `adb`. La model card reporta que la cuantizacion a 2 bits conserva el 82,4% de la precision media del modelo original (86,9%) segun su conjunto de seis benchmarks, un resultado superior al de otras builds de 2 bits comparadas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte multi-turno.
-- Razonamiento de nivel avanzado: la build se evalua sobre GPQA Diamond, MMLU-Pro, AIME 2025, HMMT February 2025, HMMT February 2026 y LiveCodeBench v6.
-- Razonamiento matematico competitivo (AIME, HMMT).
-- Generacion y comprension de codigo (LiveCodeBench v6).
-- Ejecucion local en dispositivo sin conexion a red una vez instalado el modelo.
-- Contexto de 32.768 tokens, suficiente para conversaciones largas o documentos tecnicos.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
-- Solo ingles; no se declaran capacidades multilingues.
+- Generacion de texto conversacional en ingles.
+- Razonamiento de multiples pasos (la model card evalua GPQA Diamond, MMLU-Pro, AIME 2025 y HMMT).
+- Generacion de codigo (evaluada con LiveCodeBench v6).
+- Razonamiento matematico competitivo (AIME y HMMT).
+- Inferencia local en dispositivo sin conexion a red.
+- No soporta vision en esta build: el modelo original acepta imagenes, pero esta compilacion es solo texto.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos del repo.
 
 ## Casos de uso
 
-- Asistente de razonamiento offline en movil: un telefono Snapdragon 8 Elite Gen 5 puede ejecutar el modelo sin red, util para entornos sin conectividad o con requisitos de privacidad estrictos, ya que los datos no salen del dispositivo.
-- Evaluacion de modelos en hardware movil: investigadores que necesitan medir latencia, throughput y calidad de un MoE de 26B directamente en NPU para comparar con alternativas GGUF en CPU.
-- Prototipado de aplicaciones Android con IA local: el paquete `omko` y el comando `omko chat` permiten validar rapidamente la viabilidad de un caso de uso antes de invertir en integracion nativa.
-- Demostraciones de razonamiento matematico en dispositivo: con 22 tok/s y contexto de 32K, es viable plantear problemas de AIME o HMMT y obtener la cadena de razonamiento completa en el telefono.
-- Asistencia a la programacion en movilidad: LiveCodeBench v6 esta entre los benchmarks evaluados, por lo que el modelo puede generar y revisar fragmentos de codigo desde el terminal del telefono.
-- Analisis de documentos tecnicos largos: los 32.768 tokens de contexto permiten cargar articulos, especificaciones o logs extensos y hacer preguntas sobre ellos sin salir del dispositivo.
-- Banco de pruebas para desarrollo de runtimes: el codigo de `omko` y la integracion con QAIRT sirven como referencia para equipos que quieran portar otros modelos a la NPU Hexagon.
+- Asistente conversacional offline en movil: el modelo se instala en `/data/local/tmp/omko` y responde sin conexion, adecuado para aplicaciones de privacidad estricta donde los datos no pueden salir del dispositivo.
+- Razonamiento matematico y cientifico en campo: con 32.768 tokens de contexto y buen rendimiento en AIME/HMMT, sirve para resolver problemas tecnicos en entornos sin red (obra, laboratorio, expediciones).
+- Ayuda a la programacion en dispositivo: LiveCodeBench v6 forma parte de su evaluacion, por lo que puede asistir en tareas de codigo desde el propio telefono, sin enviar el codigo a un servidor.
+- Prototipado de agentes locales: con 21,8 tokens/s en NPU y 1,68 s de latencia al primer token, es viable para iteraciones interactivas de razonamiento multi-paso en demos de investigacion.
+- Evaluacion de cuantizacion extrema: util como referencia para investigadores que comparan tecnicas de compresion a 2 bits frente a IQ2_XXS, Q2_K_XL o AD-IQ2_M.
+- Despliegue en hardware Qualcomm para pruebas de campo: permite medir el comportamiento real de un MoE de 26B en NPU movil antes de decidir una arquitectura de producto.
+- Educacion y demostraciones: ejecutar un modelo de 26B en un telefono es un caso didactico para explicar MoE, cuantizacion y aceleracion por NPU.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una precision media agregada sobre seis benchmarks (GPQA Diamond, MMLU-Pro, AIME 2025, HMMT February 2025, HMMT February 2026 y LiveCodeBench v6), no resultados individuales por benchmark. La comparativa es entre builds de cuantizacion del mismo modelo base, no frente a otros modelos.
+Datos de la model card. La precision es la media de seis benchmarks (GPQA Diamond, MMLU-Pro, AIME 2025, HMMT febrero 2025, HMMT febrero 2026 y LiveCodeBench v6). La velocidad se midio en un Xiaomi 17 Ultra: la build propia en NPU y las GGUF en llama.cpp sobre CPU.
 
-| Build | Tamano (GB) | Velocidad (tok/s) | Precision media |
+| Build | Tamano (GB) | Velocidad (tok/s) | Precision |
 |---|---|---|---|
 | AtomicChat AD-IQ2_M | 8,7 | 6,8 | 72,7% |
 | Unsloth UD-Q2_K_XL | 9,1 | 6,5 | 75,7% |
+| omko-2bit (esta build) | 9,2 | 21,8 | 82,4% |
 | bartowski IQ2_XXS | 10,3 | 5,3 | 81,4% |
-| omko-2bit (esta build) | 9,0 | 22,0 | 82,4% |
-| Modelo original (sin cuantizar) | 20,2 | no disponible | 86,9% |
+| Modelo original | 20,2 | no disponible | 86,9% |
 
-Las builds GGUF se ejecutaron en llama.cpp estandar sobre la CPU del Xiaomi 17 Ultra; la build omko-2bit se ejecuto en la NPU Hexagon del mismo telefono. No se han publicado resultados desagregados por benchmark ni comparaciones con modelos de otros autores en la informacion disponible.
+Otros datos de rendimiento: primer token en 1,68 s para un prompt de 512 tokens; carga del modelo en unos 5 s tras la primera instalacion; copia inicial al dispositivo de unos 5 minutos.
 
 ## Requisitos de hardware
 
-- Dispositivo objetivo: telefono Android con SoC Snapdragon 8 Elite Gen 5 (SM8850) y NPU Hexagon. No funciona en otros SoC.
-- Memoria en dispositivo: pico de 10,5 GB; el modelo ocupa 9,2 GB en `/data/local/tmp/omko`.
-- Ordenador anfitrion: Linux, macOS o Windows con `adb` y `pipx`; se usa solo para instalar y lanzar el chat, no para inferencia.
-- Runtime obligatorio: Qualcomm QAIRT 2.50.40.260831, descargable desde el Software Center de Qualcomm. No se puede redistribuir, por lo que no viene incluido en el repo.
-- Almacenamiento: 18,8 GB de repo en Hugging Face mas 9,2 GB en el telefono; la primera copia tarda unos 5 minutos.
-- No cabe en GPU de consumo ni en CPU convencional mediante este repo; para esos entornos existe la build GGUF (`omko-ai/Inkling-2-Mini-llama_cpp-GGUF`) y la build para Intel Panther Lake (`omko-ai/Inkling-2-Mini-PTL-OV`).
-- Throughput medido: 22,0 tok/s de generacion en Xiaomi 17 Ultra.
-- Latencia al primer token: 0,57 s con prompt de 128 tokens; 1,65 s con prompt de 512 tokens.
-- Carga del modelo tras la primera instalacion: unos 5 segundos.
-- Herramienta de diagnostico: `omko doctor omko-ai/Inkling-2-Mini-QNN` verifica el ordenador y el telefono e imprime la correccion de cada problema.
+- Dispositivo: telefono Android con Snapdragon 8 Elite Gen 5 (SM8850) y NPU Hexagon; el ejemplo medido es un Xiaomi 17 Ultra.
+- Memoria: pico de 10,5 GB, por lo que se recomienda un dispositivo con 12 GB de RAM o mas.
+- Almacenamiento: 9,2 GB para el modelo mas el espacio del runtime.
+- Runtime: Qualcomm QAIRT 2.50.40.260831, que no se redistribuye en el repo por restricciones de licencia de Qualcomm.
+- Entorno de instalacion: ordenador con Linux, macOS o Windows, `adb`, `pipx` y la CLI de Hugging Face.
+- GPU de escritorio: no aplica a esta build; para GPUs, CPUs y Macs existe la build GGUF del mismo autor.
+- Otras builds del mismo modelo: PTL-OV para la GPU Arc B390 de Intel Panther Lake en Linux.
+- Opciones de despliegue: `omko` (wheel de Python) sobre QAIRT; no compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: 21,8 tokens/s en NPU; latencia al primer token de 1,68 s con prompt de 512 tokens.
 
 ## Comparativa con modelos similares
 
-La comparacion natural es entre builds del mismo Inkling-2-Mini, ya que no hay en la informacion disponible modelos de otros autores con caracteristicas equivalentes (26B MoE en NPU movil).
-
-| Aspecto | omko-2bit (QNN) | GGUF llama.cpp (Omko) | PTL-OV (Intel) | Modelo original |
-|---|---|---|---|---|
-| Parametros | 26B (MoE) | 26B (MoE) | 26B (MoE) | 26B (MoE) |
-| Contexto | 32.768 | no disponible | no disponible | no disponible |
-| Tamano | 9,0-9,2 GB | 9,1-10,1 GB | no disponible | 20,2 GB |
-| Hardware | NPU Hexagon (SM8850) | GPU/CPU/Mac | GPU Arc B390 (Panther Lake) | no disponible |
-| Velocidad | 22,0 tok/s | 5,3-6,8 tok/s (CPU del telefono) | no disponible | no disponible |
-| Precision media | 82,4% | 72,7-81,4% | no disponible | 86,9% |
-| Licencia | OOML v1.0 | OOML v1.0 | OOML v1.0 | Apache 2.0 |
-
-No se dispone de datos de benchmarks frente a modelos de otros autores (por ejemplo, otros MoE de tamano similar en movil), por lo que esa comparacion se indica como no disponible.
+| Modelo | Parametros | Contexto | Precision (media 6 bench) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-QNN (esta build) | 26B MoE, 2 bits | 32.768 | 82,4% | OOML v1.0 | NPU Snapdragon 8 Elite Gen 5 |
+| Inkling-2-Mini original | 26B MoE | no disponible | 86,9% | Apache 2.0 | HF, texto e imagen |
+| Inkling-2-Mini-llama_cpp-GGUF (Omko IQ2_XXS) | 26B MoE, 2 bits | no disponible | no disponible | OOML v1.0 | llama.cpp en GPU, CPU y Mac |
+| AtomicChat AD-IQ2_M | 26B MoE, 2 bits | no disponible | 72,7% | no disponible | llama.cpp |
+| Unsloth UD-Q2_K_XL | 26B MoE, 2 bits | no disponible | 75,7% | no disponible | llama.cpp |
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: solo funciona en telefonos con Snapdragon 8 Elite Gen 5 (SM8850). No hay soporte para otros SoC ni para GPU de escritorio en este repo.
-- Dependencia de software propietario: requiere QAIRT 2.50.40.260831 de Qualcomm, que no se puede redistribuir y debe descargarse aparte; el runtime `omko` esta atado a esa version concreta y aborta si no coincide.
-- Licencia OOML v1.0: es una licencia propia de Omko, no Apache 2.0 (esa es la del modelo base). Antes de uso comercial hay que revisar `LICENSE` y `NOTICE`; las condiciones exactas de explotacion comercial no se detallan en la informacion disponible.
-- Solo ingles: el modelo declara `language: en`; no hay soporte multilingue documentado.
-- Perdida de precision por cuantizacion: 82,4% frente a 86,9% del original, una caida de 4,5 puntos en la media de seis benchmarks. En tareas de razonamiento matematico y codigo la degradacion puede ser mayor que la media.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan mitigaciones especificas en esta build.
-- Sesgos: no se documenta analisis de sesgos en la model card; al ser un modelo entrenado principalmente en ingles, es probable que presente sesgos culturales y linguisticos propios de ese corpus.
-- Contexto limitado a 32.768 tokens: insuficiente para documentos muy extensos o conversaciones de muchas horas.
-- Proceso de instalacion con friccion: requiere depuracion USB, `adb`, `pipx`, QAIRT y una primera copia de 9,2 GB que tarda unos 5 minutos.
-- Repo de 18,8 GB: incluye pesos y wheel del runtime; conviene planificar el espacio en disco del anfitrion.
-- Sin soporte documentado de tool calling, agentes o vision: no apto para pipelines que dependan de function calling sin verificacion previa.
+- Solo texto: pierde la capacidad de entrada de imagenes del modelo original.
+- Solo ingles: los metadatos del repo declaran unicamente `en`.
+- Dependencia fuerte de Qualcomm: requiere QAIRT 2.50.40.260831, cuya licencia impide redistribuirlo; sin el runtime, el modelo no funciona.
+- Hardware muy especifico: limitado a Snapdragon 8 Elite Gen 5; no hay soporte para otras NPU ni para GPU de escritorio en este repo.
+- Cuantizacion a 2 bits: perdida de 4,5 puntos porcentuales de precision media frente al modelo original (82,4% frente a 86,9%); mayor riesgo de errores en tareas de razonamiento fino.
+- Riesgo de alucinacion: no se documenta en la model card; es esperable en un modelo de 2 bits, por lo que conviene validacion externa en produccion.
+- Sesgos: no disponibles en la informacion proporcionada.
+- Licencia OOML v1.0 para el artefacto: hay que revisar LICENSE y NOTICE antes de uso comercial; el modelo base es Apache 2.0, pero la compilacion anade condiciones propias.
+- Proceso de instalacion no trivial: requiere `adb`, USB debugging, `pipx` y unos 5 minutos de copia inicial; no es un despliegue de un solo comando en produccion.
+- Sin soporte documentado de tool calling ni de modo agente: no se debe asumir su disponibilidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/omko-ai/Inkling-2-Mini-QNN
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Build GGUF para llama.cpp: https://huggingface.co/omko-ai/Inkling-2-Mini-llama_cpp-GGUF
-- Build para Intel Panther Lake (Arc B390): https://huggingface.co/omko-ai/Inkling-2-Mini-PTL-OV
-- Perfil del autor en Hugging Face: https://huggingface.co/omko-ai
-- Thinking Machines Lab en Hugging Face: https://huggingface.co/thinkingmachines
+- Build para Intel Panther Lake: https://huggingface.co/omko-ai/Inkling-2-Mini-PTL-OV
+- Organizacion Omko: https://huggingface.co/omko-ai
+- Organizacion Thinking Machines Lab: https://huggingface.co/thinkingmachines
 - Qualcomm Software Center (QAIRT): https://softwarecenter.qualcomm.com/

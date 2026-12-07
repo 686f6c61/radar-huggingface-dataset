@@ -5,7 +5,7 @@
   "author": "JRamirez-UAB",
   "url": "https://huggingface.co/JRamirez-UAB/Qwen4-35B-A3B-EXL3-3.0bpw-YAQA-MTP-24GB",
   "created_at": "2026-12-05T22:45:52.000Z",
-  "updated_at": "2026-12-05T22:48:15.000Z",
+  "updated_at": "2026-12-06T09:48:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": 28726353568,
   "parameters_human": "28.73B",

@@ -35,11 +35,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": 630800504,
   "parameters_human": "630.8M",
-  "storage_bytes": 2539935008,
+  "storage_bytes": 2532110361,
   "storage_human": "2.5 GB",
   "context_length": null,
   "base_model": "nvidia/Nemotron-3.5-Parse",

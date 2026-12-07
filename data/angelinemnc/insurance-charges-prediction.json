@@ -5,7 +5,7 @@
   "author": "AngelineMNC",
   "url": "https://huggingface.co/AngelineMNC/insurance-charges-prediction",
   "created_at": "2026-12-03T16:40:14.000Z",
-  "updated_at": "2026-12-04T15:19:01.000Z",
+  "updated_at": "2026-12-06T14:26:51.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "tabular-regression",

@@ -54,16 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mlboydaisuke/Confucius4-R2T2-LiteRT · Hugging Face",
-      "url": "https://huggingface.co/mlboydaisuke/Confucius4-R2T2-LiteRT",
-      "snippet": "Confucius4-R2T2 is NetEase Youdao's streaming speech recognition model, built on Qwen3-ASR-1.7B (2.04 B parameters). A 24-layer audio encoder feeds a 28-layer Qwen3 language model, which writes language <name><asr_text><transcript>. The model is optimized for Chinese and English and lists 30 languages. Its streaming mode re-reads the audio received so far at every chunk and continues from the ..."
-    },
-    {
-      "title": "netease-youdao/Confucius4-R2T2 · Hugging Face",
-      "url": "https://huggingface.co/netease-youdao/Confucius4-R2T2",
-      "snippet": "Confucius4-R2T2 is a low-latency and high-accuracy true streaming Automatic Speech Recognition (ASR) model that features fine-grained and configurable decoding chunks from 80 ms to 2 s. The model operates in append-only output mode: committing transcript text permanently without revising previous ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,89 +2,102 @@
 
 ## Resumen
 
-ALFRED Signal Reader 0.8B es un modelo de clasificación de correo electrónico de clientes bancarios, presentado como un fine-tuning del modelo base Qwen/Qwen3.5-0.8B con 852.985.920 parámetros. Lo desarrolla el autor independiente 223Harsh en el contexto del hackathon GDG "Agentic AI in companies" (Turín, 21 de noviembre de 2026) para el banco ficticio Lumen Bank. Su función concreta es leer un correo de un cliente moroso y devolver una de siete señales: `hardship`, `dispute`, `deceased_notice`, `complaint`, `payment_promise`, `change_of_details` o `no_signal`.
+ALFRED Signal Reader 0.8B es un modelo de lenguaje especializado en clasificación de correos electrónicos de clientes bancarios. Desarrollado por 223Harsh en el contexto del hackathon GDG *Agentic AI in companies* (Turín, noviembre de 2026), el modelo lee un correo dirigido a un banco y devuelve una única etiqueta de señal: `hardship`, `dispute`, `deceased_notice`, `complaint`, `payment_promise`, `change_of_details` o `no_signal`. Su propósito es actuar como filtro de seguridad en sistemas automatizados de recordatorio de deudas: si detecta una señal sensible, detiene el piloto automático y deriva el caso a un humano.
 
-El problema que resuelve es operativo: evitar que un piloto automático de recordatorios de deuda envíe avisos a personas en situación de dificultad financiera, que están disputando la deuda o que han notificado un fallecimiento. El modelo actúa como puerta de seguridad y enruta esos casos a revisión humana. Se ha destilado del asistente ALFRED de 9B del mismo autor, conservando únicamente las salidas que coincidían con las etiquetas de referencia, con un tiempo de entrenamiento declarado de 3,1 minutos.
+Se trata de un ajuste fino por destilación sobre el modelo base Qwen/Qwen3.5-0.8B, con 852.985.920 parámetros totales (0,85B) y arquitectura Qwen3.5. El entrenamiento se realizó en apenas 3,1 minutos y solo se conservaron las salidas del asistente ALFRED de 9B que coincidían con las etiquetas gold, lo que convierte al modelo en un destilado compacto de un sistema mayor.
 
-La relevancia del modelo es doble: por un lado, demuestra que un modelo de menos de mil millones de parámetros puede alcanzar el 85,7% de acierto en frases no vistas, frente al 35,0% del Qwen3.5-0.8B sin ajustar; por otro, su enfoque de despliegue on-premise con datos sintéticos encaja con los requisitos de gobernanza de entidades reguladas. El repositorio ocupa 1,7 GB y se publica con licencia Apache 2.0.
+El modelo es relevante porque demuestra que una tarea de clasificación regulada de alto riesgo puede resolverse con un modelo de menos de 1B de parámetros desplegable on-premise, con licencia Apache 2.0 y un coste de inferencia mínimo, superando ampliamente a su modelo base (85,7% frente a 35,0% en frases retenidas) aunque sin alcanzar al asistente de 9B del que destila (95,4%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-0.8B); detalles internos no disponibles |
-| Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Qwen3.5 (transformer decoder-only, base Qwen/Qwen3.5-0.8B) |
+| Parametros totales | 852.985.920 (0,85B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en safetensors) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el repo no documenta GGUF ni otras cuantizaciones) |
 | Idiomas soportados | en, it |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repo | 1,7 GB |
+| Tarea | Clasificacion de senal en correos de clientes bancarios |
+| Etiquetas de salida | hardship, dispute, deceased_notice, complaint, payment_promise, change_of_details, no_signal |
+| Modelo base | Qwen/Qwen3.5-0.8B |
+| Metodo de ajuste | Destilacion desde asistente ALFRED de 9B (solo salidas coincidentes con etiquetas gold) |
+| Tiempo de entrenamiento | 3,1 minutos |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de aproximadamente 853 millones de parámetros, y se especializa mediante destilación desde el asistente ALFRED de 9B del mismo autor. El proceso de destilación descrito en la model card es selectivo: se generan salidas con el modelo profesor y solo se conservan aquellas que coinciden con las etiquetas de referencia (gold labels), de modo que el estudiante aprende sobre ejemplos ya validados. El entrenamiento declarado duró 3,1 minutos.
+El modelo hereda la arquitectura Qwen3.5 del modelo base Qwen/Qwen3.5-0.8B, un transformer decoder-only de 0,85B de parámetros. No se documenta en la información disponible ninguna modificación estructural sobre el base; el ajuste consiste en un fine-tuning por destilación orientado a una tarea de clasificación con siete etiquetas discretas.
 
-Los datos de entrenamiento son íntegramente sintéticos: clientes ficticios generados con Faker, complementados con los conjuntos de datos públicos mencionados en la model card (sin detallar su composición exacta). No se emplean datos reales de clientes ni información personal. No se especifica en la información disponible si hubo RLHF, DPO u otras fases de alineación, ni el número de tokens de entrenamiento, la composición exacta del dataset o innovaciones de atención o decodificación.
+El proceso de destilación partió del asistente ALFRED de 9B: se generaron salidas con dicho asistente y se conservaron únicamente aquellas que coincidían con las etiquetas gold, usando ese subconjunto filtrado como datos de entrenamiento para el modelo pequeño. El entrenamiento completo duró 3,1 minutos. Todos los datos de entrenamiento son sintéticos (clientes ficticios generados con Faker) más conjuntos de datos públicos, sin datos reales de clientes ni información personal. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación adicionales.
 
 ## Capacidades
 
-- Clasificación de correo de cliente bancario en siete categorías de señal: `hardship`, `dispute`, `deceased_notice`, `complaint`, `payment_promise`, `change_of_details` y `no_signal`.
-- Generación de texto conversacional como tarea de pipeline (`text-generation`), orientada a producir la etiqueta de señal a partir del correo.
-- Enrutamiento de casos inciertos o con señal negativa hacia revisión humana, según la recomendación explícita de la model card.
-- Soporte de dos idiomas: inglés e italiano.
-- Capacidad de destilación desde un modelo mayor (9B) manteniendo parte de su comportamiento en la tarea específica.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido en la información disponible.
+- Clasificación de correos de clientes bancarios en siete categorías de señal: `hardship`, `dispute`, `deceased_notice`, `complaint`, `payment_promise`, `change_of_details` y `no_signal`.
+- Generación de texto conversacional (pipeline text-generation), aunque su uso previsto es la clasificación.
+- Detección de señales de riesgo que deben interrumpir automatizaciones de cobro (dificultad económica, disputa de deuda, fallecimiento, queja).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo está diseñado para una clasificación de un solo paso.
+- Capacidades multilingües limitadas a inglés e italiano.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutamiento de seguridad en cobros automatizados: el modelo lee el correo entrante de un cliente con deuda vencida y, si detecta `hardship`, `dispute` o `deceased_notice`, detiene el envío automático del recordatorio y lo deriva a un gestor humano. Es el caso de uso principal para el que fue entrenado.
-- Triaje de bandeja de entrada de atención al cliente: clasificar los correos de una cartera de morosos en las siete señales permite priorizar la cola de trabajo de los agentes y asignar los casos de mayor sensibilidad primero.
-- Detección de promesas de pago: la etiqueta `payment_promise` permite registrar compromisos de pago declarados por el cliente y programar el seguimiento correspondiente sin intervención manual inicial.
-- Actualización de datos de contacto: la señal `change_of_details` identifica correos en los que el cliente comunica cambios de dirección o teléfono, que pueden canalizarse a un flujo de actualización de registro.
-- Gestión de reclamaciones: la etiqueta `complaint` separa las quejas formales del resto del correo, lo que facilita su derivación al departamento de calidad o cumplimiento normativo.
-- Despliegue on-premise en entornos regulados: con 853 millones de parámetros y pesos safetensors, el modelo puede ejecutarse en infraestructura propia del banco sin enviar correos de clientes a servicios externos, lo que encaja con los requisitos de confidencialidad del sector financiero.
-- Filtro previo en pipelines de agentes: como clasificador ligero y rápido, puede situarse delante de un asistente mayor (por ejemplo, el ALFRED de 9B) para decidir qué correos requieren razonamiento completo y cuáles pueden resolverse con una etiqueta.
+- Filtro de seguridad en pilotos automáticos de recordatorio de deudas: el modelo lee el correo entrante y, si devuelve `hardship`, `dispute` o `deceased_notice`, el sistema detiene el envío automático y deriva el caso a un agente humano, evitando comunicaciones insensibles o legalmente arriesgadas.
+- Triaje de bandeja de entrada en atención al cliente bancaria: clasificación previa de correos por señal para enrutarlos al equipo adecuado (cobros, quejas, cambios de datos) antes de la lectura humana.
+- Detección de promesas de pago: identificación de correos en los que el cliente se compromete a pagar, para registrarlos y ajustar el calendario de recordatorios sin intervención manual.
+- Gestión de notificaciones de fallecimiento: detección de `deceased_notice` para congelar comunicaciones de cobro y activar el protocolo correspondiente, un caso de alto impacto donde un falso negativo es especialmente costoso.
+- Clasificación de quejas formales: separar `complaint` del resto para cumplir plazos regulatorios de respuesta y activar el flujo de reclamaciones.
+- Actualización de datos de contacto: detección de `change_of_details` para dirigir el correo al equipo de mantenimiento de datos sin pasar por cobros.
+- Despliegue on-premise en entornos regulados: al ser un modelo de 0,85B con licencia Apache 2.0 y pesos safetensors, puede ejecutarse en infraestructura propia del banco sin enviar correos de clientes a servicios externos, requisito habitual en el sector financiero.
+- Evaluación de calidad de un asistente mayor: servir de referencia barata para comparar el comportamiento de clasificación frente al asistente de 9B en pipelines de validación.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen3.5-0.8B base | ALFRED Signal 0.8B | Asistente 9B (zero-shot) |
-|---|---|---|---|
-| Frases no vistas (280), accuracy | 35,0% | 85,7% | 95,4% |
+Resultados publicados en la model card sobre 280 frases retenidas (held-out phrasings):
 
-Los datos proceden de la model card del autor y corresponden a un conjunto de 280 formulaciones no vistas durante el entrenamiento. El asistente de 9B, aproximadamente 11 veces mayor, se evalúa en modo zero-shot. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Modelo | Precision |
+|---|---|
+| Qwen3.5-0.8B base | 35,0% |
+| ALFRED Signal Reader 0.8B (este modelo) | 85,7% |
+| Asistente ALFRED 9B (zero-shot, ~11x mayor) | 95,4% |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 852.985.920 parámetros, en fp16 serían aproximadamente 1,7 GB de pesos, y en cuantizaciones de 8 o 4 bits cabría en menos de 1 GB, aunque el autor no publica cifras ni variantes cuantizadas.
-- GPU recomendadas: no especificadas en la información disponible. Por tamaño, el modelo es apto para GPU de consumo, si bien no se detalla ningún modelo concreto (RTX 4090, A100, H100 u otras).
-- Cabe en GPU de consumo: previsiblemente sí por el número de parámetros, aunque no hay confirmación ni requisitos publicados por el autor.
-- Opciones de despliegue: no se documentan en la información proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,7 GB en precisión completa (tamaño del repo en safetensors); en cuantización de 8 bits o 4 bits cabría en menos de 1 GB, aunque el autor no publica versiones cuantizadas.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers, vLLM, TGI y llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas por el autor). El repositorio de GitHub incluye los scripts de evaluación y el prompt de la tarea `signal` en `llm/prompts.py`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el tamaño del modelo sugiere latencias de milisegundos por correo en GPU consumer.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy en frases no vistas (280) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision (frases retenidas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ALFRED Signal Reader 0.8B | 852.985.920 | no disponible | 85,7% | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8B | no disponible | 35,0% | no disponible en la informacion | Hugging Face |
-| Asistente ALFRED 9B | ~9B (aprox. 11x mayor) | no disponible | 95,4% (zero-shot) | no disponible en la informacion | Referenciado en la model card |
+| ALFRED Signal Reader 0.8B | 0,85B | no disponible | 85,7% | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B base | 0,85B | no disponible | 35,0% | no disponible en la informacion | Hugging Face |
+| Asistente ALFRED 9B | ~9B | no disponible | 95,4% (zero-shot) | no disponible en la informacion | Uso interno del proyecto ALFRED |
 
-La comparación se limita a los tres modelos citados por el autor en la model card. No se dispone de datos de otros clasificadores de correo bancario comparables en la información proporcionada.
+No se dispone de información sobre otros modelos especializados en clasificación de señales en correos bancarios para una comparativa más amplia.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en una única tarea (clasificación de correo bancario en siete señales) y no debe emplearse como asistente general.
-- El 85,7% de acierto implica que aproximadamente 1 de cada 7 correos no vistos puede clasificarse de forma incorrecta; la model card recomienda enrutar a una persona los casos inciertos o con señal negativa.
-- Los datos de entrenamiento son sintéticos (Faker) y de conjuntos públicos; el rendimiento sobre correos reales de clientes puede diferir del medido en frases de evaluación.
-- Solo se declaran los idiomas inglés e italiano; no hay soporte documentado de español ni de otras lenguas.
-- No se documentan sesgos conocidos, riesgos específicos de alucinación ni limitaciones de contexto en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se presenta en el contexto de un hackathon sobre un banco ficticio; no se documenta validación en producción ni auditoría regulatoria.
-- No se publican requisitos de hardware, opciones de cuantización ni guías de despliegue, lo que dificulta estimar costes operativos.
+- Rendimiento inferior al asistente de 9B del que destila: 85,7% frente a 95,4%, una diferencia de casi 10 puntos que en un dominio regulado puede ser significativa.
+- El modelo está diseñado para clasificación de una sola etiqueta; no debe usarse como generador conversacional general ni como sustituto de un asistente completo.
+- Idiomas limitados a inglés e italiano; no se ha validado su comportamiento en castellano ni en otros idiomas.
+- Entrenado exclusivamente con datos sintéticos y conjuntos públicos; puede no generalizar a la distribución real de correos de clientes de un banco concreto.
+- Riesgo de alucinación y de clasificación errónea en correos ambiguos o con múltiples señales simultáneas; la model card recomienda enrutar a una persona los correos inciertos o con señal negativa.
+- No se documentan sesgos específicos ni evaluaciones de robustez frente a adversarial examples en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el despliegue en un entorno regulado exige validación propia y cumplimiento normativo (protección de datos, explicabilidad).
+- El modelo forma parte de un proyecto de hackathon sobre un banco ficticio (Lumen Bank); no hay evidencia de validación en producción real.
+- No se publican cuantizaciones GGUF ni versiones optimizadas para llama.cpp/Ollama.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/223Harsh/alfred-signal-0.8b
-- Repositorio de código, scripts de evaluación y arena de red-team: https://github.com/Harsh223/alfred
-- Demo en vivo y arena: https://alfred.harsh.one
+- Modelo en Hugging Face: https://huggingface.co/223Harsh/alfred-signal-0.8B
+- Repositorio GitHub del proyecto ALFRED (código, scripts de evaluación y arena de red-team): https://github.com/Harsh223/alfred
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

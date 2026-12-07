@@ -2,54 +2,62 @@
 
 ## Resumen
 
-Qwen3-1.7B triage medical (francés) es un ajuste fino del modelo base Qwen/Qwen3-1.7B-Base orientado a una única tarea: proponer un nivel de prioridad de triaje en un servicio de urgencias hospitalarias a partir de un caso clínico en formato de elección múltiple cerrada. Lo desarrolla el usuario 0biyohan como prueba de concepto (POC) de formación, no como producto clínico, y combina un ajuste supervisado con LoRA (SFT) seguido de una alineación por preferencias con DPO, ambos adaptadores fusionados en los pesos finales en bf16.
+Qwen3-1.7B triage medical (frances) es un ajuste fino del modelo base Qwen/Qwen3-1.7B-Base, desarrollado por el usuario 0biyohan como prueba de concepto (POC) de un agente de IA para el triaje en el servicio de urgencias de un hospital publico, en el marco de un proyecto de formacion. El modelo adapta el transformer de 1.720.574.976 parametros al dominio medico mediante SFT con LoRA y posterior alineamiento por preferencias con DPO, fusionando ambos adaptadores en los pesos publicados en bf16.
 
-El modelo tiene 1.720.574.976 parámetros (1,7 mil millones), es un transformer denso de la familia Qwen3 sin mezcla de expertos, y trabaja sobre una ventana de contexto corta en la práctica: la configuración de referencia de vLLM limita `max-model-len` a 2048 tokens. Su interés no está en el rendimiento bruto, sino en el ejercicio metodológico: un pipeline SFT + DPO reproducible sobre datos clínicos bilingües (francés e inglés), con evaluación honesta de resultados y de limitaciones, incluido el sesgo de sobretriaje.
+El objetivo concreto es proponer un nivel de prioridad de triaje sobre un conjunto cerrado de tres opciones (urgencia maxima, moderada o diferida), leido a partir de las probabilidades de la respuesta del modelo, ademas de responder cuestionarios medicos de opcion multiple en frances e ingles. El modelo no ha sido entrenado con etiquetas de nivel de triaje: se apoya en casos clinicos y preguntas de dominios medicos, y en el POC las decisiones se enmarcan con reglas deterministas sobre constantes vitales y motivos benignos.
 
-Es relevante ahora porque ejemplifica el patrón de adaptación de modelos pequeños a dominios regulados con presupuesto mínimo, y porque documenta de forma explícita por qué un modelo de 1,7B sin datos etiquetados de triaje no debe desplegarse en producción sanitaria. La licencia es Apache 2.0, heredada del modelo base.
+Es relevante como ejemplo reproducible de pipeline SFT+DPO sobre un modelo pequeno (1,7B) con adaptadores publicados por separado, y como caso de estudio de las limitaciones de los modelos pequenos en tareas clinicas: sobre 60 casos publicos de triaje solo acierta 23, con una fuerte tendencia a la sobretriaje. La licencia Apache 2.0 y el soporte de vLLM facilitan su experimentacion, aunque el autor advierte explicitamente que es una demostracion tecnica no validada clinicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3), ajuste fino con LoRA fusionado |
-| Parametros totales | 1.720.574.976 (1,7B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la model card; la receta de despliegue con vLLM usa `--max-model-len 2048` |
-| Tipos de cuantizacion | Pesos publicados en bf16 (3,4 GB); no se documentan otras cuantizaciones oficiales |
-| Idiomas soportados | Francés (fr) e inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino con LoRA SFT + DPO fusionados |
+| Parametros totales | 1.720.574.976 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; el ejemplo de despliegue usa `--max-model-len 2048` |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | frances (fr), ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers); adaptadores LoRA en subcarpetas `adapters/sft` y `adapters/dpo` |
+| Tamano del repositorio | 7,0 GB |
+| Tamano de los pesos fusionados | 3,4 GB (bf16) |
+| Parametros de los adaptadores | 17,4 M por adaptador (1 % del modelo), 70 MB cada uno |
+| Plantilla de chat | ChatML (`chat_template.jinja`); fin de respuesta con `<|endoftext|>` |
+| Modelo base | Qwen/Qwen3-1.7B-Base |
+| Libreria | transformers; compatible con text-generation-inference y vLLM |
+| Fecha de creacion | 2026-11-13 |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen3-1.7B-Base, un transformer denso de 1,7B parámetros. Sobre él se aplicó un SFT con LoRA de rango 16, alpha 32, dropout 0,05 y adaptadores en todas las capas lineales, con pérdida calculada sobre todas las respuestas, una época, learning rate 2e-4 con decaimiento coseno, batch efectivo de 16 y secuencias de 1536 tokens (semilla 42). El conjunto de SFT consta de 3500 preguntas: casos clínicos de MediQAl (preguntas abiertas y de elección múltiple con una o varias respuestas correctas) y 1400 preguntas en inglés de UltraMedical.
+El modelo parte de Qwen3-1.7B-Base, un transformer decoder-only de 1,7B parametros. Sobre el se aplica SFT con LoRA de rango 16 y alpha 32, dropout 0,05, sobre todas las capas lineales, con perdida calculada sobre todas las respuestas, 1 epoca, learning rate 2e-4 con decaimiento coseno, batch efectivo de 16 y longitud de 1.536 tokens (semilla 42). El conjunto de SFT contiene 3.500 preguntas: casos clinicos de MediQAl (preguntas abiertas y de opcion multiple con una o varias respuestas correctas, un caso por linea con todas sus preguntas) y 1.400 preguntas en ingles de UltraMedical. Los datos se anonimizaron con Presidio y spaCy y se dividieron por caso clinico, sin solapamiento entre SFT, DPO y evaluacion.
 
-Después se aplicó DPO con LoRA sobre 2234 pares de preferencia: 1507 pares de elección múltiple de MediQAl, donde la respuesta rechazada se construye con una sustitución, una omisión o una adición sobre la correcta, y 727 pares de UltraMedical-Preference verificados contra la respuesta correcta. La pérdida combina DPO (beta 0,1) con un término de verosimilitud de la respuesta elegida, learning rate 5e-5, una época y batch efectivo 16, tomando como referencia el modelo tras SFT. Ese término de verosimilitud es una decisión técnica relevante: sin él, aproximadamente una de cada diez respuestas añadía una explicación y rompía el formato cerrado. Los datos se anonimizaron con Presidio y spaCy y se dividieron por caso clínico, de modo que ningún caso aparece a la vez en SFT, DPO y evaluación. Herramientas: PyTorch, Transformers, PEFT, TRL y MLflow.
+Posteriormente se aplica DPO con LoRA sobre el modelo SFT fusionado, con beta 0,1, learning rate 5e-5, 1 epoca y batch efectivo de 16, sobre 2.234 pares: 1.507 preguntas de MediQAl con la respuesta rechazada generada mediante sustitucion, omision o adicion, y 727 pares de UltraMedical-Preference verificados contra la respuesta correcta. La perdida combina DPO con un termino de verosimilitud de la respuesta elegida, que segun el autor mantiene el formato de respuesta (sin el, una de cada diez respuestas anadia explicacion). El entrenamiento uso PyTorch, Transformers, PEFT, TRL y MLflow. Los adaptadores publicados permiten reproducir exactamente los pesos fusionados (diferencia maxima nula en los 310 tensores).
 
 ## Capacidades
 
-- Generación de texto en francés e inglés con plantilla de conversación ChatML incluida (`chat_template.jinja`).
-- Clasificación de triaje en formato cerrado de tres niveles: urgencia máxima (A), urgencia moderada (B) y urgencia diferida (C), con lectura de la letra generada y de las probabilidades vía `logprobs` con `max_tokens: 1`.
-- Respuesta a preguntas de elección múltiple médicas con una única respuesta correcta (proposiciones A a E) y con varias respuestas correctas (2 a 5).
-- Formato de respuesta controlado: `C. texto de la proposición` o lista con viñetas `- A. …`, con una tasa de cumplimiento del 99 % según el autor.
-- Soporte de conversación multi-turno mediante plantilla de chat, aunque el entrenamiento se centró en turnos únicos de caso clínico más pregunta.
-- Compatibilidad con vLLM y con text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el repositorio).
-- No soporta tool calling ni function calling de forma documentada; no se mencionan capacidades de visión, audio ni modo de razonamiento extendido.
+- Generacion de texto en frances e ingles con registro clinico, tras un mensaje de sistema de asistente medico experto.
+- Clasificacion de triaje en un conjunto cerrado de tres niveles (urgencia maxima, moderada, diferida) mediante la letra generada y las probabilidades de A, B y C con `max_tokens: 1` y `logprobs`.
+- Respuesta a cuestionarios medicos de opcion multiple con proposiciones A a E, tanto de respuesta unica como de respuesta multiple (2 a 5 correctas), devolviendo la letra y el texto o una lista de letras.
+- Razonamiento clinico basico sobre casos con edad, motivo, sintomas, antecedentes y constantes vitales.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad entrenada; el POC lo enmarca con reglas deterministas externas.
+- Capacidades multilingues limitadas a frances e ingles.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Prueba de concepto de triaje en urgencias: el modelo recibe un caso clínico estructurado (edad, motivo, síntomas, antecedentes, constantes) y devuelve un nivel de prioridad A/B/C con probabilidades asociadas, útil para demostrar un flujo de decisión asistida antes de invertir en datos etiquetados reales.
-- Investigación sobre alineación con DPO en dominios especializados: sirve como caso reproducible de pipeline SFT + DPO con LoRA sobre 1,7B parámetros, con curvas de preferencia y evaluación McNemar documentadas.
-- Evaluación comparativa de modelos pequeños en QCM médicos: su rendimiento publicado (0,445 en MediQAl `mcqu` y 0,121 en `mcqm`) permite situar la línea base de un modelo de 1,7B frente a alternativas mayores en tareas de conocimiento médico en francés.
-- Generación de exámenes de práctica médica en francés: el formato de elección múltiple con una o varias respuestas correctas encaja con la creación de bancos de preguntas para formación de personal sanitario, siempre con revisión humana.
-- Filtrado previo en pipelines de clasificación de motivos benignos: combinado con reglas deterministas (constantes fuera de umbral fuerzan urgencia máxima; lista cerrada de motivos benignos fuerza urgencia diferida), puede emplearse como capa de sugerencia en un sistema mayor, nunca como decisión final.
-- Despliegue de bajo coste en infraestructura modesta: con 3,4 GB en bf16 y latencias de 82 ms en local y 0,55 s en GPU T4 en la nube (mediana, red incluida), es viable para demos interactivas y entornos de evaluación con presupuesto limitado.
-- Estudio de sesgos de sobretriaje: su a priori de 0,74 hacia la urgencia máxima sobre un caso vacío lo convierte en un objeto de estudio útil para medir cómo un ajuste fino con datos no etiquetados por nivel desplaza la distribución de salidas.
+- Triaje asistido en urgencias como POC: el modelo recibe un caso clinico estructurado y devuelve un nivel de prioridad con probabilidades asociadas, que se combinan con reglas deterministas sobre constantes vitales fuera de umbral y motivos benignos para encuadrar la decision. Adecuado por su formato de salida cerrado y su bajo coste de inferencia, siempre como apoyo y no como decision clinica.
+- Formacion de personal sanitario: generacion y resolucion de cuestionarios de opcion multiple sobre casos clinicos en frances, con correccion automatica del formato (99 % de respeto al formato segun el autor) para construir bancos de preguntas y simulaciones.
+- Evaluacion comparativa de tecnicas de ajuste: el repositorio publica los adaptadores SFT y DPO por separado con `run_config.json`, lo que permite reproducir el pipeline y medir el efecto del DPO sobre el SFT en un dominio acotado.
+- Investigacion sobre calibracion en modelos pequenos: el sesgo de sobretriaje documentado (probabilidad a priori de 0,74 para urgencia maxima en un caso vacio) lo convierte en un caso de estudio util para probar tecnicas de calibracion y analizar el compromiso entre sensibilidad y falsos positivos.
+- Prototipado de asistentes clinicos bilingues: con 1,7B parametros y pesos en bf16 de 3,4 GB, sirve para validar rapidamente interfaces de chat medico en frances e ingles antes de escalar a modelos mayores.
+- Despliegue de bajo coste con vLLM: el autor documenta el servicio con `--max-model-len 2048` y `temperature: 0`, lo que permite montar un endpoint compatible con la API de OpenAI para demos y pruebas de integracion en entornos con recursos limitados.
+- Clasificacion de texto clinico con logprobs: el patron de lectura de probabilidades sobre letras puede reutilizarse para otras tareas de clasificacion cerrada en dominio medico, como derivacion a especialidades o cribado de motivos de consulta.
 
 ## Benchmarks y rendimiento
 
-Triaje sobre 60 casos públicos del conjunto clinical-triage-bilingual (20 por nivel, etiquetas fijadas por el autor del conjunto sin validación médica), modelo solo:
+Resultados de triaje sobre 60 casos publicos del conjunto clinical-triage-bilingual (20 por nivel, niveles fijados por el autor del conjunto sin validacion medica), modelo solo:
 
 | Metrica | Resultado |
 |---|---|
@@ -57,46 +65,45 @@ Triaje sobre 60 casos públicos del conjunto clinical-triage-bilingual (20 por n
 | Urgencias vitales subtriadas | 1 / 20 |
 | Casos sobretriados | 36 / 60 |
 
-QCM médicos en francés, 828 preguntas de test nunca vistas, respuesta exactamente igual a la correcta:
+Resultados en cuestionarios medicos franceses (828 preguntas del test, casos no vistos), respuesta exactamente igual a la correcta:
 
-| Juego | Preguntas | SFT solo | SFT + DPO | Respuesta mas frecuente |
+| Conjunto | Preguntas | SFT solo | SFT + DPO | Respuesta mas frecuente |
 |---|---|---|---|---|
 | MediQAl `mcqu` (una respuesta) | 389 | 0,432 | 0,445 | 0,211 |
 | MediQAl `mcqm` (2 a 5 respuestas) | 439 | 0,109 | 0,121 | 0,059 |
 
-Otros datos reportados por el autor: sin regresión atribuible al DPO (McNemar, p = 0,36), formato respetado en el 99 % de los casos, proposiciones marcadas de más reducidas de 0,62 a 0,02 por pregunta, y preferencia DPO sobre los pares de test de 0,68 en francés y 0,74 en inglés (test revisado por expertos). Latencia con vLLM para una petición de triaje: 82 ms de mediana en local y 0,55 s en GPU T4 en la nube, red incluida.
+Segun el autor, no hay regresion atribuible al DPO (McNemar, p = 0,36), el formato se respeta en el 99 % de los casos y las proposiciones marcadas de mas son 0. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,4 GB en bf16 para los pesos, más overhead de activaciones y caché KV; en la práctica, entre 5 y 6 GB con contexto de 2048 tokens.
-- GPU recomendadas: T4 (validada por el autor, 0,55 s de latencia mediana con red), L4, A10G, A100 y H100 para mayor throughput; cualquier GPU con al menos 8 GB de VRAM en bf16.
-- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070, RTX 4080 y RTX 4090; en tarjetas de 8 GB conviene usar cuantización a 8 bits o inferior, no publicada oficialmente.
-- Opciones de despliegue: vLLM (receta oficial con `--served-model-name qwen3-medical --max-model-len 2048` y endpoint `/v1/chat/completions` con `temperature: 0`), text-generation-inference y transformers con PEFT; llama.cpp u Ollama requerirían convertir los pesos a GGUF, conversión no documentada por el autor.
-- Latencia y throughput: 82 ms por petición de triaje en local y 0,55 s en T4 en la nube (medianas); no se publican cifras de throughput agregado.
+- VRAM estimada para inferencia: aproximadamente 3,5 GB en bf16 para los pesos fusionados (3,4 GB) mas el espacio de cache KV; en cuantizacion de 8 bits o 4 bits el requisito baja a rangos de 2 GB o 1,2 GB, aunque el autor no publica pesos cuantizados.
+- GPU recomendadas: A100, H100 o L40S para servicio concurrente con vLLM; RTX 4090, RTX 3090, RTX 4080 o superiores para inferencia en consumer GPU.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en bf16, y en tarjetas de 4-6 GB con cuantizacion.
+- Opciones de despliegue: vLLM (documentado por el autor con `--max-model-len 2048`), transformers, text-generation-inference (etiqueta `text-generation-inference`), y llama.cpp/Ollama solo si se generan pesos GGUF, que no se publican en el repositorio.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 0biyohan/qwen3-1.7b-medical-triage-fr | 1,7B | 2048 en la receta de despliegue | 23/60 en triaje; 0,445 en MediQAl `mcqu` | Apache 2.0 | Hugging Face, 14 descargas |
-| Qwen/Qwen3-1.7B-Base | 1,7B | No disponible | No evaluado en estos conjuntos por el autor | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-1.7B (instruct) | 1,7B | No disponible | No disponible en la información proporcionada | Apache 2.0 | Hugging Face |
-| Modelos médicos mayores (p. ej. familia Meditron o BioMistral) | 7B o más | No disponible | No disponible en la información proporcionada | Variables | Hugging Face |
+| Qwen3-1.7B triage medical (este) | 1,72B | no disponible (ejemplo a 2048) | SFT LoRA + DPO para triaje y QCM medicos en fr/en | apache-2.0 | Hugging Face, adaptadores publicados |
+| Qwen/Qwen3-1.7B-Base | 1,72B | no disponible | Modelo base generalista sin ajuste medico | apache-2.0 | Hugging Face |
+| MediQAl (referencia de datos) | no aplica | no aplica | Conjunto de evaluacion de QCM medicos en frances | no disponible | Hugging Face (ANR-MALADES/MediQAl) |
+| UltraMedical-Preference (referencia de datos) | no aplica | no aplica | Preferencias medicas en ingles usadas para DPO | no disponible | Hugging Face (TsinghuaC3I) |
 
-La comparación directa con alternativas médicas de mayor tamaño no puede cuantificarse porque la información disponible no incluye sus resultados en MediQAl ni en clinical-triage-bilingual. El dato más informativo es la comparación interna SFT frente a SFT + DPO, que muestra una mejora de 0,432 a 0,445 en `mcqu` y de 0,109 a 0,121 en `mcqm`.
+No se dispone en la informacion proporcionada de resultados de benchmarks de otros modelos medicos comparables para establecer una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El triaje no se aprendió de forma directa: no hay ejemplos etiquetados por nivel de prioridad, y el modelo sobretriaja de forma sistemática (36 de 60 casos), lo que en un servicio real saturaría la atención.
-- El a priori hacia la urgencia máxima es de 0,74 sobre un caso vacío; una calibración de ese a priori gana 5 niveles pero subtria más de la mitad de las urgencias vitales, por lo que el autor no la emplea.
-- Conocimiento médico limitado por el tamaño: menos de una respuesta correcta de cada dos en QCM de respuesta única y alrededor del 12 % en QCM de respuesta múltiple.
-- Solo funciona de forma fiable en formato cerrado; en pregunta libre, las respuestas en francés no son fiables según el propio autor.
-- Un único entrenamiento con semilla 42: diferencias de pocos puntos entre versiones no son estadísticamente significativas.
-- No está validado clínicamente, no emite diagnósticos y no sustituye el juicio médico; la model card lo declara explícitamente como demostración técnica.
-- Los niveles de referencia del conjunto de evaluación de triaje fueron fijados por el autor del conjunto sin validación médica, lo que limita la interpretación de la métrica de 23/60.
-- La plantilla de chat termina las respuestas con `<|endoftext|>` y no con `<|im_end|>`, porque el modelo base nunca vio ese token y el LoRA no modifica los embeddings; usar la plantilla por defecto de Qwen3 puede degradar el formato.
-- Riesgo de alucinación en contenido clínico fuera del formato de elección múltiple; sin datos publicados sobre sesgos demográficos más allá de la anonimización con Presidio y spaCy.
-- Licencia Apache 2.0 en los pesos, pero los datos de entrenamiento tienen sus propias licencias (MediQAl CC-BY-4.0, UltraMedical-Preference MIT), lo que conviene revisar antes de un uso comercial derivado.
+- Modelo de demostracion tecnica: no emite diagnosticos, no sustituye el criterio medico y no esta validado clinicamente. No ha visto ningun ejemplo etiquetado con nivel de triaje.
+- Sesgo de sobretriaje: probabilidad a priori de 0,74 para urgencia maxima en un caso vacio y 36 de 60 casos sobretriados en la evaluacion publica. Una calibracion del prior mejora 5 niveles pero subtria mas de la mitad de las urgencias vitales, por lo que el autor no la usa.
+- Dificultad para distinguir urgencia vital de urgencia moderada, con 1 de 20 urgencias vitales subtriadas en el conjunto de prueba.
+- Riesgo de alucinacion inherente a un modelo de 1,7B en dominio clinico; el formato cerrado de respuesta reduce pero no elimina este riesgo.
+- Cobertura limitada a frances e ingles; no se documenta soporte de castellano ni de otros idiomas.
+- El conjunto de evaluacion de triaje tiene niveles fijados por su autor sin validacion medica, lo que limita la interpretabilidad de las metricas.
+- La respuesta termina en `<|endoftext|>` y no en `<|im_end|>`, porque el modelo base no fue entrenado con ese token; debe respetarse la plantilla ChatML para evitar degradacion.
+- El adaptador DPO debe aplicarse despues de fusionar el SFT; su `adapter_config.json` cita el modelo base, lo que puede inducir a error si se carga de forma aislada.
+- Licencia Apache 2.0 permite uso comercial, pero el propio autor desaconseja explicitamente cualquier uso clinico real sin validacion adicional.
 
 ## Enlaces
 
@@ -105,6 +112,4 @@ La comparación directa con alternativas médicas de mayor tamaño no puede cuan
 - Dataset de entrenamiento: https://huggingface.co/datasets/0biyohan/triage-medical-bilingual
 - Dataset MediQAl: https://huggingface.co/datasets/ANR-MALADES/MediQAl
 - Dataset UltraMedical-Preference: https://huggingface.co/datasets/TsinghuaC3I/UltraMedical-Preference
-- Dataset de evaluación de triaje: https://huggingface.co/datasets/BenoitJT-GIRARD/clinical-triage-bilingual
-- Revisión anterior del modelo (datos v3): revisión `476fed3104b92d446e5c915a6adea7338825c255` del mismo repositorio
-- Revisión de referencia para vLLM: `4af91a7aa052c092cfb64568d441b84f8f4a88e8`
+- Dataset de evaluacion de triaje: https://huggingface.co/datasets/BenoitJT-GIRARD/clinical-triage-bilingual

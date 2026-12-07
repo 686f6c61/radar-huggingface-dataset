@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Inkling-2-Mini-codex-adapted-LayerFit-MLX-2.5bit es una cuantizacion mixta de precision publicada por el usuario netprojects sobre el modelo base harness-hub/Inkling-2-Mini-codex-adapted, una variante adaptada para tareas de tipo Codex (generacion de codigo y uso de herramientas). El resultado es un checkpoint multimodal de tipo image-text-to-text empaquetado en formato MLX, pensado para ejecutarse en Apple Silicon mediante la libreria mlx-vlm. El modelo cuenta con 26.388.641.280 parametros totales (unos 26,4 mil millones) y un repositorio de 10,9 GB, lo que refleja una compresion agresiva respecto al checkpoint original en mayor precision.
+Inkling-2-Mini-codex-adapted-LayerFit-MLX-2.5bit es una cuantizacion de precision mixta publicada por el usuario netprojects sobre el modelo base harness-hub/Inkling-2-Mini-codex-adapted, a su vez una adaptacion tipo Codex del modelo Inkling-2-Mini. El resultado es un checkpoint multimodal de tipo image-text-to-text empaquetado en formato MLX (safetensors) y pensado para ejecutarse en Apple Silicon mediante la libreria mlx-vlm. El repositorio ocupa 10,9 GB y declara 26.388.641.280 parametros totales segun los tensores safetensors.
 
-La particularidad tecnica de esta build es el esquema LayerFit de precision mixta: los pesos del lenguaje se mantienen en 2,5 bits, mientras que la torre de vision se sustituye por el layout LayerFit de 4 bits de NetProjects, reemplazando la cuantizacion original de 2 bits de la vision. Segun la model card, esta sustitucion corrige un fallo de percepcion concreto (el build anterior confundia un circulo con un ovalo en un fixture sintetico) y mantiene las capacidades de tool calling verificadas en una prueba local de API.
+La particularidad tecnica del build es la mezcla de precisiones: los pesos del lenguaje se toman del build LayerFit de 2,5 bits adaptado a Codex, mientras que la torre de vision se sustituye por el layout LayerFit de 4 bits de NetProjects, reemplazando la cuantizacion de vision original de 2 bits. No se incluye adaptador separado ni drafter especulativo. La model card documenta pruebas puntuales con mlx-vlm 0.8.2 sobre un fixture sintetico y sobre un test local de tool calling, sin que ello constituya un benchmark amplio.
 
-El modelo es relevante para desarrolladores que necesitan desplegar un modelo multimodal de ~26B en hardware de consumo Apple con un consumo de memoria muy reducido, a costa de una perdida de precision notable. La licencia Apache-2.0 facilita su uso comercial, aunque la informacion publica disponible es muy limitada: no hay datos de benchmarks amplios, ni de composicion del dataset, ni de idiomas soportados.
+El interes del modelo es acotado pero concreto: ofrece un checkpoint multimodal de ~26 mil millones de parametros ejecutable en hardware Apple con un consumo de disco contenido (10,9 GB), lo que lo hace atractivo para prototipado local de asistentes con vision y uso de herramientas. La licencia Apache-2.0 facilita su uso comercial, aunque la ausencia de evaluaciones publicadas obliga a validar su calidad por cuenta propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); variante inkling2_loop segun tags; detalles no disponibles |
-| Parametros totales | 26.388.641.280 (~26,4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (torre de vision + modelo de lenguaje); variante inkling2_loop segun tags |
+| Parametros totales | 26.388.641.280 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | LayerFit mixta: pesos de lenguaje a 2,5 bits, torre de vision a 4 bits; tag de repositorio "4-bit" |
+| Tipos de cuantizacion | MLX 2,5 bits en pesos de lenguaje; 4 bits en torre de vision (precision mixta) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria mlx) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del repositorio (inkling2_loop, image-text-to-text) y del pipeline declarado. Se trata de un modelo multimodal con una torre de vision y un cuerpo de lenguaje, cuyo checkpoint base es harness-hub/Inkling-2-Mini-codex-adapted, a su vez una adaptacion orientada a tareas de tipo Codex (generacion de codigo asistida y uso de herramientas). El autor no publica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base Inkling-2-Mini ni de la adaptacion Codex. Los tags indican la variante inkling2_loop y la presencia de una torre de vision junto al modelo de lenguaje, coherente con el pipeline image-text-to-text. El checkpoint es el resultado de un proceso de cuantizacion LayerFit en dos fases: pesos de lenguaje a 2,5 bits desde el build adaptado a Codex y torre de vision a 4 bits desde el layout LayerFit estandar de NetProjects.
 
-La innovacion tecnica documentada es el esquema LayerFit de precision mixta aplicado a la cuantizacion: los pesos del lenguaje se comprimen a 2,5 bits y la torre de vision se reconstruye a partir del layout LayerFit de 4 bits de NetProjects, sustituyendo la cuantizacion de 2 bits original. No se incluye adaptador separado ni drafter especulativo. La model card indica que la build se probo con mlx-vlm 0.8.2 sobre Apple Silicon y que la revision del adaptador Codex de Harness Hub utilizada es a82c463b5c7715d35baed9a9d58b155756c84ef5.
+No se especifican en la informacion proporcionada el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. La model card menciona que la adaptacion Codex proviene de Harness Hub en la revision a82c463b5c7715d35baed9a9d58b155756c84ef5 y que los pesos se han fusionado (tag lora-merged), pero no se documenta el procedimiento de entrenamiento del adaptador. Tampoco se incluye drafter especulativo ni adaptador adicional en este repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multimodal (entrada de imagen y texto, salida de texto).
-- Generacion y asistencia de codigo, heredada de la adaptacion Codex del modelo base.
-- Tool calling / function calling: la model card reporta que supera una prueba local de nombre de herramienta, argumentos y continuacion tras resultado de herramienta.
-- Razonamiento multi-paso orientado a agentes, segun la orientacion Codex del checkpoint base (sin datos cuantitativos publicos).
-- Percepcion visual basica: identificacion de formas y colores en fixtures sinteticos (cuadrado rojo, circulo azul) con la torre de vision a 4 bits.
-- Capacidades multilingues: no disponible.
-- Modo thinking explicito, audio u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional multi-turno (tag conversational).
+- Comprension de imagenes y respuesta en texto (image-text-to-text) mediante torre de vision a 4 bits.
+- Tool calling / function calling: la model card reporta un test local superado de nombre de herramienta, argumentos y continuacion tras resultado de herramienta.
+- Razonamiento orientado a codigo por herencia de la adaptacion Codex del modelo base.
+- Integracion con servidor local mediante mlx_vlm.server.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking, audio u otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Asistente de codigo en local sobre Mac: el modelo puede ejecutarse con mlx-vlm en Apple Silicon y servir como backend de autocompletado o explicacion de codigo en un IDE, aprovechando su origen Codex y su bajo consumo de memoria derivado de los 2,5 bits.
-- Agente con tool calling en prototipos: la build supera pruebas de nombre de herramienta, argumentos y continuacion de resultados, por lo que es adecuada para orquestar llamadas a APIs en flujos de agente de laboratorio o demos internas.
-- Analisis de capturas de pantalla y diagramas: con la torre de vision a 4 bits puede describir elementos visuales simples (formas, colores, disposicion) en tareas de documentacion tecnica o QA de interfaces.
-- Servidor multimodal local: el comando mlx_vlm.server permite exponer el modelo como API HTTP en 127.0.0.1, util para integrarlo en pipelines de procesamiento de documentos con imagen y texto en una maquina de desarrollo.
-- Educacion y experimentacion en cuantizacion: sirve como caso de estudio de precision mixta LayerFit para investigadores que comparan calidad frente a builds de 4 bits o de mayor precision.
-- Chat conversacional con contexto visual en entornos con recursos limitados: adecuado cuando se prioriza que el modelo quepa en memoria unificada de un Mac frente a la maxima fidelidad de respuesta.
+- Prototipado local de asistentes multimodales en Mac: el checkpoint se ejecuta con mlx-vlm 0.8.2 en Apple Silicon y permite levantar un servidor OpenAI-compatible en localhost para probar flujos de imagen y texto sin depender de la nube.
+- Agentes con uso de herramientas en desarrollo: el soporte verificado de tool calling (nombre, argumentos y continuacion) permite construir agentes que consulten APIs o ejecuten funciones en un entorno controlado.
+- Asistencia de codigo en local: la adaptacion Codex del modelo base lo orienta a tareas de generacion y edicion de codigo, util para autocompletado o revision en un portatil Apple sin GPU dedicada.
+- Analisis de capturas e imagenes tecnicas: la torre de vision a 4 bits permite describir o extraer informacion de diagramas, capturas de pantalla o fixtures sinteticos en pipelines de documentacion.
+- Evaluacion comparativa de cuantizaciones: util como referencia para medir el impacto de la precision mixta 2,5/4 bits frente a builds de 4 bits sobre el mismo modelo base.
+- Entornos con restricciones de almacenamiento: con 10,9 GB de repo, encaja en equipos con disco limitado donde un checkpoint de 26B en BF16 no cabria.
+- Investigacion sobre cuantizacion LayerFit: sirve como caso de estudio de como afecta reducir pesos de lenguaje a 2,5 bits manteniendo vision a 4 bits.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica evidencia de rendimiento es cualitativa: la model card afirma que la build identifica correctamente un cuadrado rojo y un circulo azul en un fixture sintetico donde la build anterior fallaba, y que supera una prueba local de tool calling. El propio autor advierte que no se trata de un benchmark amplio de vision ni de una certificacion de cliente Codex.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pruebas cualitativas: identificacion correcta de un cuadrado rojo y un circulo azul en un fixture sintetico donde un build previo confundio el circulo con un ovalo, y superacion de un test local de tool calling. El autor indica explicitamente que no se trata de un benchmark amplio de vision ni de una certificacion de cliente Codex.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio pesa 10,9 GB, por lo que la inferencia requiere del orden de 11-13 GB de memoria considerando pesos y overhead de ejecucion.
-- Hardware objetivo: Apple Silicon (M-series) con memoria unificada suficiente; el autor lo probo con mlx-vlm 0.8.2. No hay datos de despliegue en GPU NVIDIA.
-- GPU de consumo: cabe en Mac con 16 GB o mas de memoria unificada; en el ecosistema CUDA no se documenta soporte para esta build MLX.
-- Opciones de despliegue: mlx-vlm (servidor HTTP integrado con mlx_vlm.server); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este checkpoint.
+- VRAM/unified memory estimada: el repo pesa 10,9 GB, por lo que se necesita al menos ese espacio libre en memoria unificada mas overhead de ejecucion; en la practica, prever 14-16 GB para margen.
+- Hardware objetivo: Apple Silicon con mlx-vlm 0.8.2 (probado por el autor). No se documenta soporte CUDA.
+- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada suficiente (por ejemplo, Mac con 16 GB o mas); no aplica a GPUs NVIDIA por el formato MLX.
+- Opciones de despliegue: mlx_vlm.server (documentado en la model card); otras opciones como llama.cpp, vLLM, Ollama o TGI no estan indicadas y no son compatibles directamente con pesos MLX.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-codex-adapted-LayerFit-MLX-2.5bit (este) | ~26,4B | no disponible | 2,5 bits lenguaje + 4 bits vision | Apache-2.0 | Solo MLX / Apple Silicon |
-| harness-hub/Inkling-2-Mini-codex-adapted (base) | no disponible | no disponible | original (mayor precision) | Apache-2.0 (segun herencia) | Checkpoint de referencia sin cuantizar |
-| Otras builds LayerFit de NetProjects | no disponible | no disponible | 4 bits | Apache-2.0 | Vision a 4 bits; referencia de calidad para la torre visual |
+| netprojects/Inkling-2-Mini-codex-adapted-LayerFit-MLX-2.5bit | 26,4B | no disponible | MLX safetensors, 2,5/4 bits | Apache-2.0 | Build cuantizado para Apple Silicon |
+| harness-hub/Inkling-2-Mini-codex-adapted | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva este checkpoint |
+| Build LayerFit MLX 4-bit de NetProjects (referencia en la model card) | no disponible | no disponible | MLX safetensors, 4 bits | no disponible | Precision mayor en vision; usado como fuente de la torre visual |
 
-No se dispone de datos publicos de benchmarks ni de modelos comparables de terceros con los que contrastar rendimiento en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,5 bits en el cuerpo de lenguaje implica una perdida de fidelidad significativa; los resultados pueden degradarse en tareas de razonamiento complejo o generacion de codigo largo.
-- La evidencia de calidad es anecdotal: un unico fixture sintetico de vision y una prueba local de tool calling; no hay benchmarks reproducibles.
-- Sesgos conocidos: no documentados; al no publicarse composicion del dataset ni idiomas, no es posible evaluar sesgos linguisticos o culturales.
-- Riesgo de alucinacion: inherente a los modelos generativos y probablemente agravado por la cuantizacion agresiva; requiere validacion en produccion.
-- Idiomas soportados no declarados; el rendimiento fuera del ingles es incierto.
-- Longitud de contexto no disponible; no se debe asumir una ventana amplia en disenos de agentes con historial largo.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero deben conservarse los ficheros LICENSE y NOTICE y verificarse las obligaciones heredadas del modelo base y del adaptador Codex.
-- El despliegue esta limitado al ecosistema MLX/Apple Silicon; no hay soporte documentado para CUDA, vLLM o llama.cpp.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad ni reportes independientes de calidad.
+- No hay benchmarks publicados: la validacion del autor se limita a un fixture sintetico y un test de tool calling, insuficientes para certificar calidad general.
+- La cuantizacion de pesos de lenguaje a 2,5 bits puede degradar el razonamiento, la fidelidad factual y la coherencia en comparacion con el modelo base sin cuantizar; no se documenta la magnitud de esa perdida.
+- Riesgo de alucinacion inherente a modelos de lenguaje, agravado potencialmente por la baja precision de pesos.
+- Idiomas soportados no declarados: no hay garantia de rendimiento en castellano ni en otros idiomas distintos del ingles.
+- Longitud de contexto no disponible, lo que impide planificar flujos con ventanas largas.
+- Dependencia de mlx-vlm y Apple Silicon: no es portable a CUDA ni a otros runtimes sin conversion adicional.
+- El autor advierte que el test de tool calling no constituye una certificacion de cliente Codex; integrarlo en produccion exige validacion propia.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar LICENSE y NOTICE del repositorio y las condiciones del modelo base harness-hub/Inkling-2-Mini-codex-adapted, cuyo regimen de licencia no se detalla en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/netprojects/Inkling-2-Mini-codex-adapted-LayerFit-MLX-2.5bit
 - Modelo base: https://huggingface.co/harness-hub/Inkling-2-Mini-codex-adapted
-- Libreria mlx-vlm (referencia de ejecucion): https://github.com/Blaizzy/mlx-vlm
+- Libreria mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Revision del adaptador Codex en Harness Hub: a82c463b5c7715d35baed9a9d58b155756c84ef5 (referenciada en la model card; no se proporciona URL directa)

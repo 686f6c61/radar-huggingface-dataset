@@ -2,111 +2,115 @@
 
 ## Resumen
 
-SdLIP (Side-Decoupled Language-Image Pre-Training) es un codificador visual desarrollado por el grupo de investigación de Hengshuang Zhao en la Universidad de Hong Kong. Su propuesta consiste en desacoplar la representación visual en dos conjuntos de tokens que conviven en un mismo transformer: los *composer tokens*, alineados con lenguaje mediante supervisión de captioning (la información semántica, el "qué"), y los *patch tokens*, preservados mediante alineación espacial con un backbone SSL preentrenado DINOv3 (la estructura espacial, el "dónde").
+SdLIP (Side-Decoupled Language-Image Pre-Training) es un codificador visual (vision encoder) desarrollado por investigadores de la Universidad de Hong Kong, con Jinghua Hou y Zhe Liu como autores principales y Hengshuang Zhao como autor de correspondencia. El modelo resuelve un problema concreto en modelos multimodales: los encoders tipo CLIP estan optimizados para alineacion semantica ("que" hay en la imagen), pero pierden informacion espacial ("donde" esta), algo critico para inteligencia fisica, robótica y razonamiento espacial.
 
-El modelo resuelve un problema concreto de los MLLM actuales: los codificadores tipo CLIP priorizan semántica global y pierden información espacial, lo que limita tareas de inteligencia física, robótica y razonamiento 3D. SdLIP demuestra que ambos ejes pueden reforzarse mutuamente mediante self-attention compartida en lugar de entrar en compromiso. El checkpoint publicado aquí es la variante de 300M de parámetros a 256 píxeles en fase de preentrenamiento.
+La innovacion de SdLIP consiste en desacoplar ambas capacidades en un unico encoder mediante dos conjuntos de tokens que interactuan: un conjunto completo de patch tokens, preservado mediante alineacion espacial con un backbone SSL preentrenado (DINOv3), y un pequeno conjunto de composer tokens, alineado al lenguaje mediante supervision de captioning. Ambos conjuntos intercambian informacion a traves de self-attention compartida, evitando el tipico compromiso entre semantica y estructura espacial.
 
-La relevancia actual reside en que se distribuye como codificador congelado (*frozen*) que transfiere a 32 benchmarks de comprensión multimodal, inteligencia espacial, manipulación robótica, estimación de profundidad y segmentación semántica, compitiendo con SigLIP2 y DINOv3 sin reentrenamiento del encoder.
+Esta ficha corresponde al checkpoint de 256 px de resolucion y 303 millones de parametros (aproximadamente 300M) en fase de preentrenamiento, con licencia Apache 2.0. La familia SdLIP incluye variantes mayores (hasta 8B con backbone Qwen3-8B) orientadas a tareas de inteligencia espacial y manipulacion robotica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer visual con tokens desacoplados (patch tokens + composer tokens) y self-attention compartida |
-| Parámetros totales | 303.162.368 (aproximadamente 300M) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (resolución de entrada 256 px) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (el encoder se alinea con lenguaje, pero no se especifican idiomas) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Vision transformer con doble flujo de tokens (patch tokens + composer tokens) y self-attention compartida |
+| Parametros totales | 303.162.368 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (encoder de imagenes; resolucion de entrada 256 px) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el encoder se alinea con un caption head linguistico, pero no se documentan idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-SdLIP sigue un diseño inspirado en las vías ventral ("qué") y dorsal ("dónde") del cerebro. Sobre un transformer visual se concatenan un conjunto reducido de composer tokens, inicializados por clase, con la secuencia completa de patch tokens. La self-attention es compartida, de modo que ambos conjuntos intercambian información bidireccionalmente, pero cada uno recibe una supervisión distinta. Los composer tokens se proyectan mediante una cabeza de captioning congelada y se alinean con lenguaje a través de supervisión generativa de descripciones. Los patch tokens se anclan a un profesor SSL congelado (DINOv3) mediante un proyector superficial, lo que preserva la estructura espacial sin arrastrar los patches hacia semántica global.
+SdLIP parte de un transformer visual con dos vias de tokens. Los patch tokens cubren la totalidad de la imagen y se mantienen alineados espacialmente con un profesor SSL congelado (DINOv3) mediante un proyector superficial. Los composer tokens, inicializados por clase, se concatenan al final de la secuencia de patches y se proyectan hacia una cabeza de captioning congelada, recibiendo supervision linguistica densa y composicional. La self-attention compartida permite que ambos conjuntos intercambien informacion en cada capa, de modo que la semantica y la estructura espacial se refuerzan mutuamente en lugar de competir.
 
-El resultado es un encoder congelado que, según la model card, iguala a SigLIP2 en comprensión multimodal (59,0 frente a 59,3 de media) y supera a SigLIP2, DINOv3 y WebSSL en los ejes espacial (53,6 de media) y robótico (85,3 de media), manteniendo el nivel de DINOv3 en predicción densa. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset; la model card menciona comparaciones controladas sobre 32 benchmarks y, para la variante 8B, un ajuste fino con 800K datos espaciales.
+El resultado es un encoder que se puede mantener congelado (frozen) y transferir a multiples tareas sin reentrenamiento: prediccion densa, comprension multimodal, inteligencia espacial y manipulacion robotica. La model card menciona comparaciones controladas sobre 32 benchmarks con el mismo recetario de evaluacion, lo que sugiere un protocolo de entrenamiento reproducible. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (poco probables en un encoder visual).
 
 ## Capacidades
 
-- Extracción de características visuales con doble representación: semántica (composer tokens) y espacial (patch tokens).
-- Transferencia como encoder congelado a tareas de comprensión multimodal en MLLM.
-- Razonamiento espacial: estimación de relaciones 3D, orientación y estructura de escenas.
-- Predicción densa: estimación de profundidad y segmentación semántica a nivel de DINOv3.
-- Soporte para inteligencia robótica y manipulación (evaluado en el eje robótico).
-- Alineación visión-lenguaje mediante supervisión de captioning.
-- No se documentan en la información disponible capacidades de tool calling, agentes, audio ni modo de razonamiento explícito, al tratarse de un encoder visual y no de un modelo generativo de texto.
+- Extraccion de caracteristicas visuales (image-feature-extraction) para uso como encoder en pipelines multimodales.
+- Representacion semantica ("what") mediante composer tokens alineados con lenguaje a traves de captioning.
+- Representacion espacial ("where") mediante patch tokens preservados con alineacion SSL (DINOv3).
+- Transferencia a prediccion densa (segmentacion semantica, estimacion de profundidad) manteniendo el encoder congelado.
+- Soporte para comprension multimodal cuando se integra con un LLM (la familia incluye variantes tipo SdLIP-8B con Qwen3-8B).
+- Capacidades de inteligencia espacial en variantes mayores: VSI-Bench, MindCube, ViewSpatial, 3DSRBench.
+- Uso en manipulacion robotica (la model card reporta resultados en el eje robotic con media de 85.3 en variantes mayores).
+- No se documenta soporte de tool calling, function calling ni modo thinking: es un encoder visual, no un modelo generativo de texto.
 
 ## Casos de uso
 
-- Comprensión multimodal en MLLM: se integra como encoder congelado en un modelo de lenguaje visual para tareas de VQA y captioning, aprovechando que los composer tokens ya están alineados con lenguaje.
-- Robótica de manipulación: el eje espacial preservado por los patch tokens permite al modelo razonar sobre posiciones y geometría de objetos para planificación de agarre y navegación.
-- Razonamiento espacial 3D: útil en aplicaciones de realidad aumentada o mapas interiores donde se necesita estimar relaciones entre objetos (VSI-Bench, MindCube, ViewSpatial).
-- Segmentación semántica en producción: al retener el nivel de predicción densa de DINOv3, sirve como backbone para pipelines de segmentación con encoder congelado.
-- Estimación de profundidad monocular: para conducción asistida, drones o reconstrucción de escenas.
-- Sistemas de inspección visual industrial: la doble representación permite detectar tanto qué objeto es como dónde está dentro de una línea de producción.
-- Indexación y búsqueda visual: los composer tokens alineados con lenguaje facilitan el retrieval imagen-texto sin ajuste adicional.
+- Vision encoder en un VLM propio: usar SdLIP-300M como extractor de caracteristicas congelado delante de un LLM para tareas de captioning, VQA o grounding, aprovechando que mantiene tanto semantica como estructura espacial.
+- Segmentacion semantica y estimacion de profundidad: al conservar patch tokens alineados con DINOv3, el encoder transfiere bien a cabezas densas sin fine-tuning del backbone.
+- Robótica de manipulacion: las representaciones espaciales robustas permiten alimentar politicas de agarre y navegacion que requieren localizacion precisa de objetos, no solo reconocimiento.
+- Razonamiento espacial en agentes: integrado en un VLM, sirve para tareas como estimar distancias, orientaciones relativas o relaciones 3D entre objetos en escenas.
+- Busqueda y recuperacion multimodal: los composer tokens alineados con lenguaje permiten indexar imagenes por descripcion textual en sistemas de retrieval.
+- Preprocesado en pipelines de datos visuales: extraccion de embeddings para deduplicacion, clustering o filtrado de datasets de imagenes a gran escala.
+- Base para fine-tuning ligero: al ser un encoder de 300M con licencia Apache 2.0, es viable ajustarlo en una sola GPU para dominios especificos (medico, industrial, satelital).
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a la comparación controlada de encoders congelados y a la variante 8B tras SFT espacial. No se aportan resultados específicos del checkpoint de 300M.
+La model card proporciona resultados de la familia SdLIP en variantes mayores (SdLIP-8B) y comparaciones controladas de encoders congelados. Los datos disponibles en la informacion proporcionada son parciales.
 
-Comparación controlada de encoders congelados (inteligencia espacial):
-
-| Benchmark | SigLIP2 | DINOv3 | WebSSL | SdLIP |
-|---|---:|---:|---:|---:|
-| VSI-Bench | 51,2 | 54,9 | 53,7 | 61,1 |
-| 3DSRBench | 47,0 | 49,0 | 48,4 | 52,4 |
-| EmbSpatial | 67,2 | 65,9 | 67,4 | 73,6 |
-
-SdLIP-8B tras SFT espacial (800K datos) frente a modelos comparables:
+Inteligencia espacial tras SFT espacial (SdLIP-8B con Qwen3-8B):
 
 | Benchmark | SdLIP-8B | SenseNova-SI-Qwen3-VL-8B | Cambrian-S-7B |
 |---|---:|---:|---:|
-| VSI-Bench | 71,4 | 64,8 | 62,9 |
-| 3DSRBench | 54,9 | 53,2 | 45,0 |
-| EmbSpatial | 71,6 | 72,5 | 72,8 |
-| MMSI | 38,2 | 38,1 | 27,1 |
-| MindCube | 92,9 | 73,8 | 37,9 |
-| ViewSpatial | 59,6 | 51,2 | 41,3 |
-| BLINK | 54,1 | 61,9 | 37,9 |
-| SITE | 33,0 | 49,6 | 36,1 |
+| VSI-Bench | 71.4 | 64.8 | 62.9 |
+| 3DSRBench | 54.9 | 53.2 | 45.0 |
+| EmbSpatial | 71.6 | 72.5 | 72.8 |
+| MMSI | 38.2 | 38.1 | 27.1 |
+| MindCube | 92.9 | 73.8 | 37.9 |
+| ViewSpatial | 59.6 | 51.2 | 41.3 |
+| BLINK | 54.1 | 61.9 | 37.9 |
+| SITE | 33.0 | 49.6 | 36.1 |
 
-Según la model card, SdLIP iguala a SigLIP2 en comprensión multimodal (59,0 frente a 59,3 de media) y alcanza 53,6 de media en el eje espacial y 85,3 en el robótico. No se han publicado resultados de benchmarks específicos del checkpoint de 300M en la información disponible.
+Comparacion controlada de encoders congelados (extracto disponible):
+
+| Benchmark | SigLIP2 | DINOv3 | WebSSL | SdLIP |
+|---|---:|---:|---:|---:|
+| VSI-Bench | 51.2 | 54.9 | 53.7 | 61.1 |
+
+La model card indica ademas que SdLIP iguala a SigLIP2 en comprension multimodal (59.0 vs. 59.3 de media), supera a SigLIP2, DINOv3 y WebSSL en el eje espacial (media 53.6) y en el eje robotico (media 85.3), y mantiene el nivel de DINOv3 en prediccion densa. No se han publicado en la informacion disponible resultados especificos del checkpoint de 300M ni cifras detalladas de MMLU, HumanEval o GSM8K (no aplicables a un encoder visual).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0,6 GB de pesos, más activaciones; cómodo por debajo de 2 GB en la mayoría de configuraciones.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, así como en Apple Silicon y CPU.
-- GPU recomendadas para producción: A100 o H100 si se procesan lotes grandes o se integra como encoder en un MLLM mayor; RTX 4090 suficiente para inferencia interactiva.
-- Despliegue: al ser un encoder visual con pesos safetensors, se puede cargar con PyTorch y Transformers; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (orientados a modelos generativos de texto).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en FP32 para los 303M de parametros; en FP16 alrededor de 0,6 GB incluyendo overhead, y en FP32 con activaciones de imagen 256 px por debajo de 2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) es sobrada para inferencia; para fine-tuning completo se recomienda A100 40 GB o H100 para lotes grandes, aunque un ajuste ligero cabe en RTX 4090.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM.
+- Opciones de despliegue: transformers (libreria nativa), exportacion a ONNX/TensorRT para produccion, integracion en pipelines de vLLM/TGI como encoder de un VLM (no como LLM independiente), y llama.cpp no aplica por ser un encoder visual.
+- Latencia y throughput: no disponibles en la informacion proporcionada; para un encoder de 300M a 256 px se espera un throughput alto (cientos de imagenes por segundo en A100), pero no se confirma con datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / resolución | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SdLIP-300M | 303M | 256 px | Doble token (semántica + espacial) | no disponible | Hugging Face |
-| SigLIP2 | no disponible | no disponible | Semántica tipo CLIP | no disponible | Disponible |
-| DINOv3 | no disponible | no disponible | SSL espacial | no disponible | Disponible |
-| WebSSL | no disponible | no disponible | SSL web | no disponible | Disponible |
+| SdLIP-300M | 303M | 256 px | Semantica + espacial desacopladas | Apache 2.0 | Hugging Face |
+| SigLIP2 | no disponible en esta ficha | no disponible | Alineacion imagen-texto CLIP-style | no disponible | Hugging Face |
+| DINOv3 | no disponible en esta ficha | no disponible | SSL puro, representacion espacial | no disponible | Hugging Face |
+| WebSSL | no disponible en esta ficha | no disponible | SSL a escala web | no disponible | Hugging Face |
 
-En la comparación controlada, SdLIP supera a los tres en los benchmarks espaciales citados y mantiene el nivel de DINOv3 en predicción densa, con paridad aproximada frente a SigLIP2 en comprensión multimodal.
+Segun la model card, SdLIP iguala a SigLIP2 en comprension multimodal y supera a SigLIP2, DINOv3 y WebSSL en tareas espaciales y roboticas, manteniendo el rendimiento de DINOv3 en prediccion densa. Los detalles de parametros y contexto de los competidores no figuran en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La información disponible no especifica la licencia, lo que impide confirmar si el uso comercial está permitido; debe consultarse la model card original antes de producción.
-- Es un encoder visual, no un modelo generativo: no produce texto ni responde instrucciones por sí mismo; requiere un cabezal o un MLLM que lo acompañe.
-- El checkpoint publicado es de preentrenamiento a 256 px; los resultados destacados de la model card (VSI-Bench 71,4, MindCube 92,9) corresponden a la variante 8B con SFT espacial, no a este checkpoint.
-- Riesgo de sesgos heredados de los datos de captioning y del profesor DINOv3, no cuantificado en la información disponible.
-- No se documentan idiomas soportados ni cobertura multilingüe del alineamiento semántico.
-- Solo 39 descargas y ningún "like" en el momento de la consulta: ecosistema pequeño, poca validación comunitaria independiente.
-- No se detallan los datos de entrenamiento ni el número de tokens, lo que dificulta evaluar la reproducibilidad.
+- Es un encoder visual, no un modelo generativo: no produce texto, codigo ni respuestas; requiere un LLM o cabezas especificas para tareas downstream.
+- El checkpoint publicado es de 256 px y 300M de parametros; los resultados destacados de la model card corresponden a variantes mayores (8B), por lo que el rendimiento real de este checkpoint puede ser inferior.
+- No se documentan sesgos especificos, pero al entrenarse con datos web y captioning hereda los sesgos de esos datasets.
+- Riesgo de alucinacion no aplica directamente al encoder; si se integra en un VLM, el riesgo recae en el LLM.
+- Idiomas soportados no documentados: la alineacion linguistica depende del caption head usado en el entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los datos de entrenamiento y del profesor DINOv3 subyacente.
+- No hay informacion sobre cuantizaciones oficiales ni sobre estabilidad en produccion a gran escala.
+- El modelo se publico en diciembre de 2026 y tiene pocas descargas (90) y likes (4), por lo que la validacion por la comunidad es todavia limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/almoonysl/SdLIP-300M-256px-pretrain
 - Paper (arXiv): https://arxiv.org/abs/2612.02243
-- Página del proyecto: https://almoonysl.github.io/projects/sdlip
-- Perfil del autor: https://almoonysl.github.io
-- Colección de modelos SdLIP: https://huggingface.co/almoonysl/collections
+- Pagina del proyecto: https://almoonysl.github.io/projects/sdlip
+- Perfil del autor principal: https://almoonysl.github.io
+- Perfil de Zhe Liu: https://happinesslz.github.io/
+- Perfil de Yuxiang Lu: https://innovator-zero.github.io/
+- Perfil de Zhenya Yang: https://huster-yzy.github.io/
+- Perfil de Hengshuang Zhao: https://i.cs.hku.hk/~hszhao/
+- Coleccion de modelos SdLIP en Hugging Face: https://huggingface.co/almoonysl/collections

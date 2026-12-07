@@ -5,7 +5,7 @@
   "author": "FastFlowLM",
   "url": "https://huggingface.co/FastFlowLM/LFM2-1.2B-Tool-NPU2",
   "created_at": "2026-01-11T19:32:43.000Z",
-  "updated_at": "2026-11-26T00:08:57.000Z",
+  "updated_at": "2026-12-01T17:50:11.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 42,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

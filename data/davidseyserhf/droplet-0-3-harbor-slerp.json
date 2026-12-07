@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 209,
+  "downloads_30d": 217,
   "trending_score": 0,
   "parameters": 1434652673,
   "parameters_human": "1.43B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DavidSeyserHF/droplet-1",
+  "renamed_at": "2026-12-07T02:57:29.530Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/samantha-33b-GGUF",
+  "slug": "mradermacher-samantha-33b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/samantha-33b-GGUF",
+  "created_at": "2025-03-13T09:10:32.000Z",
+  "updated_at": "2026-12-06T21:13:26.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:ehartford/samantha-data",
+    "base_model:QuixiAI/samantha-33b",
+    "base_model:quantized:QuixiAI/samantha-33b",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 188,
+  "trending_score": 0,
+  "parameters": 32528943616,
+  "parameters_human": "32.53B",
+  "storage_bytes": 201823096192,
+  "storage_human": "201.8 GB",
+  "context_length": 2048,
+  "base_model": "QuixiAI/samantha-33b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

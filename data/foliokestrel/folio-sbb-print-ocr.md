@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Folio SBB Print OCR es un modelo de reconocimiento óptico de caracteres (OCR) especializado en la transcripción de líneas de texto impreso histórico, en particular de obras en letra fraktur y tipos antiguos de la colección de la Biblioteca Estatal de Berlín (Staatsbibliothek zu Berlin, SBB). Lo desarrolla el autor independiente foliokestrel y deriva de su modelo base foliokestrel/folio-fraktur-line, del que se distribuye una versión cuantizada. Con 1.332.847 parámetros (aproximadamente 1,3 millones), es un modelo muy compacto orientado a inferencia en CPU.
+Folio SBB Print OCR es un modelo de reconocimiento óptico de caracteres (OCR) especializado en la transcripción de líneas de texto impreso histórico procedente de la Biblioteca Estatal de Berlín (Staatsbibliothek zu Berlin, SBB). Lo desarrolla el usuario foliokestrel y se distribuye con licencia CC-BY-SA-4.0. Resuelve un problema muy concreto: la transcripción diplomática de textos impresos antiguos que contienen grafías históricas, ligaduras y caracteres de uso privado del conjunto de referencia OCR-D, preservando la forma original del texto en lugar de normalizarla.
 
-El modelo resuelve un problema concreto: la transcripción diplomática de documentos históricos preservando glifos originales, incluidas las ligaduras codificadas en el rango de uso privado de Unicode que emplea el estándar OCR-D de la SBB. Además de la lectura diplomática, genera una copia de búsqueda que expande ligaduras comunes como "ch" y "ct" a letras ordinarias, lo que facilita la recuperación de texto en catálogos y herramientas de búsqueda.
+Técnicamente es un modelo pequeño: 1.332.847 parámetros, empaquetado como un lector ONNX de 5,34 MB que funciona en CPU. Deriva del modelo base foliokestrel/folio-fraktur-line mediante cuantización, y emplea una arquitectura de reconocimiento de líneas con decodificación CTC. Su relevancia actual radica en que ofrece una alternativa ligera y desplegable localmente para digitalización de fondos históricos, con métricas publicadas sobre conjuntos de evaluación reales de la SBB.
 
-Es relevante porque demuestra que un modelo de apenas 5,34 MB en formato ONNX puede superar a motores OCR consolidados como Tesseract con el modelo Mannheim frak2021 en su conjunto de evaluación: 3,69% de CER estricto frente a 15,72% del mejor ajuste probado de Mannheim sobre 1.393 líneas enmascaradas de doce obras del catálogo berlinés. El modelo se publica bajo licencia CC BY-SA 4.0 y admite entrada tanto de imágenes de línea como de ficheros PAGE XML con polígonos de línea.
+El modelo se acompaña de herramientas de inferencia (lectura de líneas sueltas, páginas en PAGE XML y páginas en ALTO XML) y de un kit de revisión offline. En sus propios benchmarks sobre doce obras del catálogo berlinés logra una tasa de edición del 3,69% sobre caracteres de referencia, frente al 15,72% de Mannheim frak2021 en su mejor configuración probada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo image-to-text con decodificación CTC; arquitectura de red concreta no especificada en la información) |
+| Arquitectura | Reconocimiento de líneas de texto con decodificación CTC (image-to-text), exportado a ONNX |
 | Parametros totales | 1.332.847 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa líneas de texto individuales; sin ventana de contexto de tokens declarada) |
-| Tipos de cuantizacion | Versión cuantizada distribuida en ONNX (5,34 MB); tipos concretos no disponibles |
-| Idiomas soportados | No disponibles (entrenado sobre texto impreso histórico en alemán y latín según los ejemplos; no se declara lista de idiomas) |
-| Licencia | CC BY-SA 4.0 |
+| Longitud de contexto | No disponible (modelo de línea, no de secuencia larga) |
+| Tipos de cuantizacion | Modelo ya cuantizado en ONNX (5,34 MB); no se detallan otros formatos |
+| Idiomas soportados | No disponible (orientado a impresos históricos alemanes y latinos de la SBB) |
+| Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo emplea decodificación CTC (Connectionist Temporal Classification) para la tarea image-to-text, lo que es coherente con un reconocedor de líneas de texto que alinea secuencias de caracteres con la imagen sin segmentación explícita a nivel de carácter. El modelo base es foliokestrel/folio-fraktur-line, del que esta versión es una cuantización afinada. No se detalla en la información proporcionada la arquitectura interna exacta (número de capas, tipo de extractor visual, dimensiones ocultas) ni el número de tokens de entrenamiento.
+El modelo es un reconocedor de líneas de imagen a texto con decodificación CTC, pensado para procesar recortes de línea individuales y no secuencias largas. Se distribuye como un lector ONNX de 5,34 MB derivado por cuantización del modelo base foliokestrel/folio-fraktur-line, lo que permite ejecución en CPU sin GPU. La inferencia se organiza en torno a líneas: el runtime acepta una imagen de línea o bien una página segmentada en PAGE XML o ALTO XML, de la que extrae los polígonos horizontales de `TextLine` dentro de `TextRegion` y reconoce cada línea por separado.
 
-El entrenamiento se apoya en el conjunto de datos SBB/OCR-D-GT-VD-SBB, el ground truth de OCR-D de la Biblioteca Estatal de Berlín, y se afinó sobre obras del catálogo berlinés. La evaluación se realizó sobre 1.393 líneas enmascaradas procedentes de doce obras mantenidas fuera del ajuste fino, lo que indica una separación entre datos de entrenamiento y de evaluación. No se especifica en la información si hubo RLHF, DPO u otras fases de alineación, algo poco habitual en un modelo OCR de este tamaño.
-
-La innovación técnica destacable es la doble salida: una transcripción diplomática que conserva glifos históricos y caracteres de uso privado (por ejemplo, U+F502 para la ligadura "ch"), y una copia de búsqueda que aplica un conjunto documentado y pequeño de sustituciones (expansión de ligaduras, plegado de ſ larga a s, conversión de vocal con "e" volada a diéresis) para mejorar la recuperación. El modelo se distribuye como ONNX de 5,34 MB para ejecución en CPU.
+El ajuste fino se realizó sobre el conjunto de referencia SBB/OCR-D-GT-VD-SBB, y la evaluación publicada se hizo sobre 1.393 líneas enmascaradas de doce obras del catálogo berlinés mantenidas fuera del ajuste. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (poco probables en un modelo OCR de este tamaño). La innovación destacable es la doble salida: una transcripción diplomática que conserva glifos históricos y caracteres de uso privado (por ejemplo, U+F502 para la ligadura *ch*), y una copia de búsqueda que expande ligaduras conocidas, pliega la ſ larga a *s* y convierte vocales con *e* volada en diéresis, mediante un conjunto documentado y acotado de sustituciones.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso histórico en líneas individuales a partir de imágenes raster.
-- Transcripción diplomática que preserva glifos históricos y ligaduras del rango de uso privado de Unicode del estándar OCR-D.
-- Generación de copia de búsqueda con expansión de ligaduras y plegado de formas históricas para recuperación de texto.
-- Procesamiento de páginas segmentadas mediante PAGE XML: lee polígonos horizontales de TextLine dentro de elementos TextRegion y produce un TSV con ruta XML, ID de región, ID de línea, lectura diplomática y copia de búsqueda.
-- Verificación de dimensiones del raster antes del reconocimiento y comprobación de coherencia entre XML e imagen.
-- Reutilización de una única sesión de modelo para procesar lotes de imágenes de línea recortadas.
-- Soporte de entrada de imagen separada mediante el parámetro --image cuando el raster no está referenciado en el XML.
-- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento.
+- Transcripción diplomática de líneas de impreso histórico, preservando grafías y ligaduras originales, incluidos caracteres de uso privado del conjunto OCR-D.
+- Generación de una copia de búsqueda normalizada que expande ligaduras frecuentes (*ch*, *ct*), pliega la ſ larga y representa diéresis.
+- Lectura de líneas sueltas a partir de una imagen recortada.
+- Lectura de páginas segmentadas en PAGE XML, respetando el orden de regiones y líneas y conservando los identificadores para unirlos a catálogos o herramientas de anotación.
+- Lectura de páginas en ALTO XML con cajas de línea horizontales, comparando la lectura del archivo con la del modelo.
+- Integración en flujos OCR-D: transcripción a un nuevo grupo METS y puntuación contra líneas PAGE corregidas.
+- Ejecución en navegador para la demostración ALTO y kit de revisión offline en HTML para corrección sin instalar Python.
+- No dispone de tool calling, razonamiento multi-paso, agentes, visión general ni audio: es un OCR de líneas especializado.
 
 ## Casos de uso
 
-- Digitalización de fondos históricos en bibliotecas: el modelo transcribe líneas de impresos antiguos en fraktur preservando glifos originales, lo que permite generar transcripciones diplomáticas fieles para proyectos de humanidades digitales con recursos de cómputo limitados, al ejecutarse en CPU.
-- Construcción de índices de búsqueda sobre colecciones digitalizadas: la copia de búsqueda expande ligaduras y pliega formas históricas, de modo que un usuario que busque "codicis" encuentra líneas que en la transcripción diplomática aparecen con glifos especiales; en la prueba del autor la búsqueda exacta pasó de 59,0% a 91,2% de pares palabra-línea recuperados.
-- Integración en pipelines OCR-D existentes: al aceptar PAGE XML con polígonos de TextLine, el modelo puede insertarse como lector de líneas dentro de flujos de trabajo ya segmentados, sustituyendo o complementando motores como Tesseract en la fase de reconocimiento.
-- Enriquecimiento de catálogos bibliográficos: el TSV de salida conserva los ID de región y línea, lo que permite unir las lecturas con anotaciones, registros catalográficos o herramientas de anotación sin perder la trazabilidad.
-- Corrección y comparación de transcripciones: las herramientas incluidas permiten exportar muestras desde PAGE XML transcrito, enmascarar las referencias y comparar CER estricto, CER de búsqueda y coincidencias exactas de línea frente a otros lectores como Mannheim frak2021.
-- Despliegue en entornos sin GPU: con 5,34 MB en ONNX y ejecución en CPU, es adecuado para estaciones de trabajo de digitalización, servidores modestos o procesamiento por lotes nocturno de grandes volúmenes de páginas.
-- Investigación en OCR histórico: sirve como línea base reproducible y de código abierto (CC BY-SA 4.0) para experimentos sobre transcripción diplomática y evaluación de recuperación de texto en corpus históricos.
+- Digitalización de fondos históricos impresos: el modelo transcribe líneas de escaneos de la SBB preservando la forma diplomática, lo que permite generar transcripciones fieles para investigadores que necesitan la grafía original.
+- Búsqueda de texto completo en catálogos digitalizados: la copia de búsqueda expande ligaduras y pliega la ſ, lo que eleva la recuperación de pares palabra-línea relevantes del 59,0% (búsqueda diplomática) al 91,2% en la prueba exacta de tokens sobre doce obras.
+- Integración en pipelines OCR-D: se puede transcribir a un nuevo grupo METS y puntuar dos grupos contra las mismas líneas PAGE corregidas, encajando en flujos de digitalización institucional existentes.
+- Revisión y corrección de OCR heredado en archivos con ALTO XML: el lector ALTO coloca la lectura del modelo junto al texto OCR existente con los identificadores y coordenadas originales, facilitando la comparación línea a línea.
+- Corrección sin instalación: el kit de revisión offline (`review.html`) permite comparar archivo, modelo e impreso, introducir correcciones y exportar un TSV reabrible, útil para equipos de humanidades sin perfil técnico.
+- Procesamiento en CPU a bajo coste: al ser un ONNX de 5,34 MB, puede desplegarse en servidores sin GPU o en estaciones de trabajo modestas para lotes de digitalización.
+- Evaluación ciega de colecciones propias: la hoja de trabajo offline permite transcribir líneas antes de ver las salidas del modelo, útil para medir su calidad en un fondo concreto antes de adoptarlo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 1.393 líneas enmascaradas de doce obras del catálogo berlinés mantenidas fuera del ajuste fino. CER estricto = sustituciones, inserciones y borrados divididos entre caracteres de referencia, tras normalización NFC y de espacios. CER de búsqueda aplica expansiones de glifos adicionales a predicciones y referencias. Menor CER es mejor.
+Resultados publicados en la model card sobre 1.393 líneas enmascaradas de doce obras del catálogo berlinés, mantenidas fuera del ajuste fino:
 
-| Lector y ajuste | CER estricto | CER de búsqueda | Líneas diplomáticas exactas / 1.393 | Lecturas vacías |
-|---|---:|---:|---:|---:|
-| Folio SBB Print OCR | 3,69% | 3,50% | 590 | 0 |
-| Mannheim frak2021, raw line | 15,72% | 6,19% | 123 | 2 |
-| Mannheim, raw line redimensionado a 48 px con márgenes blancos | 25,77% | 19,75% | 88 | 2 |
-| Mannheim, single line redimensionado a 48 px con márgenes blancos | 27,00% | 19,00% | 115 | 153 |
-| Mannheim, single line a tamaño original | 32,25% | 24,68% | 117 | 201 |
-| Folio Early | 39,58% | 32,01% | 31 | 4 |
+| Metrica | Folio SBB Print OCR | Mannheim frak2021 (mejor configuracion) |
+|---|---|---|
+| Tasa de edicion sobre caracteres de referencia (65.800 caracteres) | 3,69% (2.429 ediciones) | 15,72% |
+| Tasa de edicion con glifos comunes expandidos en ambos lados | 3,50% | 6,19% |
+| Recuperacion en busqueda exacta de tokens (diplomatica) | 59,0% (1.533 de 2.600 pares) | No disponible |
+| Recuperacion en busqueda exacta de tokens (copia expandida) | 91,2% (2.372 de 2.600 pares) | No disponible |
 
-El modelo realizó 2.429 ediciones sobre 65.800 caracteres de referencia (3,69%). Con glifos comunes expandidos en ambos lados de la comparación, las tasas fueron 3,50% y 6,19% para Folio SBB y Mannheim respectivamente. En los benchmarks separados de libros RIDGES y DTA19, Mannheim y el lector padre Folio Early obtuvieron mejores resultados que este modelo. En la prueba de búsqueda exacta de tokens sobre las doce obras, con 494 palabras de referencia de al menos cuatro caracteres presentes en al menos dos obras, la búsqueda sobre predicciones diplomáticas recuperó 1.533 de 2.600 pares palabra-línea relevantes (59,0%), mientras que la copia expandida recuperó 2.372 (91,2%), con siete pares adicionales ausentes de las referencias transcritas.
+En los benchmarks de libros separados RIDGES y DTA19, tanto Mannheim como el modelo padre Folio Early reader obtuvieron mejores resultados que este modelo. En la muestra del periódico de Wiburg, las dos lecturas difirieron en 36 de 39 líneas, y el archivo presentó menos errores de carácter en las 16 líneas transcritas de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el modo documentado; el modelo está pensado para ejecución en CPU. El fichero ONNX ocupa 5,34 MB, por lo que la huella de memoria es mínima (del orden de decenas de MB incluyendo el runtime de ONNX).
-- GPU recomendadas: no se especifican; al ser un modelo de 1,3 millones de parámetros, cualquier GPU moderna podría ejecutarlo, pero la documentación se centra en CPU.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU; no requiere tarjeta gráfica dedicada.
-- Opciones de despliegue: runtime de Python propio incluido en el repositorio (folio_fraktur.py, read_page.py) sobre ONNX Runtime; el modelo se descarga con huggingface_hub. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a esta tarea image-to-text.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El autor indica que la inferencia se realiza en CPU y que el runtime de Python puede reutilizar una única sesión de modelo para lotes de líneas recortadas, lo que reduce la sobrecarga de inicialización.
+- VRAM estimada: no requiere GPU; el lector ONNX de 5,34 MB está pensado para ejecutarse en CPU.
+- GPU recomendadas: no aplica para el caso de uso previsto; cualquier GPU sería sobredimensionada para este modelo.
+- Cabe en cualquier equipo consumer: el tamaño del artefacto (5,34 MB) y el número de parámetros (1,33 M) lo permiten en CPU de portátil.
+- Opciones de despliegue: runtime Python incluido (`folio_fraktur.py`, `read_page.py`, `read_alto.py`), ONNX Runtime, y ejecución en navegador para la demostración ALTO.
+- Latencia y throughput: no disponibles en la información proporcionada; la ejecución por línea en CPU sugiere un coste por línea bajo, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tipo | CER estricto (conjunto SBB) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (tasa de edicion) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Folio SBB Print OCR | 1.332.847 | OCR CTC, ONNX, CPU | 3,69% | CC BY-SA 4.0 | Hugging Face |
-| Mannheim frak2021 (Tesseract) | No disponible | OCR Tesseract, traineddata | 15,72% (mejor ajuste) | No disponible en la información | Distribución externa vía Tesseract |
-| Folio Early (modelo padre) | No disponible | OCR | 39,58% | No disponible en la información | Hugging Face (folio-fraktur-line) |
+| Folio SBB Print OCR | 1,33 M | No aplica (linea) | 3,69% en doce obras SBB | CC-BY-SA-4.0 | Hugging Face, ONNX |
+| Mannheim frak2021 | No disponible | No aplica (linea) | 15,72% en el mismo conjunto; mejor en RIDGES y DTA19 | No disponible | No disponible |
+| Folio Early reader (modelo padre) | No disponible | No aplica (linea) | Mejor que este modelo en RIDGES y DTA19 | No disponible | Hugging Face (folio-fraktur-line) |
 
-En los benchmarks de libros RIDGES y DTA19, tanto Mannheim como Folio Early superaron a Folio SBB Print OCR, lo que indica que la ventaja del modelo está acotada al dominio del catálogo berlinés sobre el que se afinó.
+La comparación se limita a los modelos citados en la model card; no se dispone de datos de otros lectores OCR históricos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El rendimiento superior se limita al conjunto de evaluación de la SBB; en los benchmarks de libros RIDGES y DTA19, Mannheim y el modelo padre Folio Early obtuvieron mejores resultados, por lo que la generalización a otros corpus históricos no está garantizada.
-- El modelo puede omitir marcas diacríticas: en el ejemplo documentado no detectó la diéresis de "locïs" presente en la referencia.
-- La transcripción diplomática conserva caracteres de uso privado de Unicode, lo que puede romper herramientas de búsqueda o visualización que no los gestionen; para esos casos debe usarse la copia de búsqueda.
-- La copia de búsqueda aplica un conjunto pequeño y documentado de sustituciones y preserva caracteres de uso privado no listados y grafías históricas, por lo que no equivale a una normalización lingüística completa.
-- En la prueba de búsqueda, la copia expandida devolvió siete pares palabra-línea adicionales ausentes de las referencias transcritas, lo que sugiere posibles falsos positivos en recuperación.
-- Requiere páginas segmentadas con polígonos horizontales de TextLine dentro de elementos TextRegion; no realiza segmentación de página por sí mismo.
-- No se declaran sesgos conocidos ni lista de idiomas soportados; el entrenamiento se centra en impresos históricos alemanes y latinos del catálogo berlinés.
-- La licencia CC BY-SA 4.0 impone compartir bajo la misma licencia las obras derivadas y exige atribución, lo que condiciona el uso comercial y la redistribución de adaptaciones.
-- No se documentan resultados de benchmarks fuera de los conjuntos indicados ni latencia o throughput medidos.
+- El modelo está especializado en impresos históricos de la SBB y en el conjunto OCR-D; su rendimiento en otros fondos (RIDGES, DTA19) es inferior al de Mannheim y al del modelo padre.
+- Puede omitir marcas diacríticas: en la línea de ejemplo no detectó la diéresis de *locïs*.
+- La copia de búsqueda introduce sustituciones documentadas pero puede generar pares adicionales ausentes de las referencias (siete en la prueba de búsqueda), por lo que no debe tratarse como transcripción.
+- La decodificación es por línea; no modela contexto entre líneas ni entre páginas.
+- No se detallan sesgos conocidos ni composición del dataset de entrenamiento, lo que limita la evaluación de riesgos.
+- La licencia CC-BY-SA-4.0 exige atribución y compartir bajo la misma licencia las obras derivadas, lo que condiciona el uso comercial.
+- Requiere páginas segmentadas con polígonos horizontales de `TextLine` en `TextRegion`; las cajas de línea inválidas se marcan individualmente en el TSV.
+- No se publican cifras de latencia ni de throughput, lo que dificulta planificar despliegues a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/foliokestrel/folio-sbb-print-ocr
 - Modelo base: https://huggingface.co/foliokestrel/folio-fraktur-line
-- Dataset de entrenamiento: https://huggingface.co/datasets/SBB/OCR-D-GT-VD-SBB
+- Demostración ALTO en navegador: https://foliokestrel-folio-fraktur-reader.static.hf.space/alto.html
+- Kit de revisión offline: https://huggingface.co/foliokestrel/folio-sbb-print-ocr/resolve/main/examples/junod/german-alto-review.zip?download=true
+- Puntuaciones nativas por obra: evaluation/native-scores.json
+- Resultados en otros libros: evaluation/transfer-scores.json
+- Definiciones y puntuaciones de búsqueda: evaluation/search-scores.json
+- Código de evaluación de búsqueda: evaluation/search_eval.py
+- Transformaciones de búsqueda: search_text.py
+- Ejemplo OCR-D: ocrd/README.md
+- Ejemplo Junod (ALTO): examples/junod/README.md
+- Muestra del periódico de Wiburg: https://huggingface.co/foliokestrel/folio-sbb-print-ocr/blob/main/evaluation/wiburg/README.md
+- Hoja de transcripción ciega: reader-trial/USAGE.md
 - Tabla de codificación OCR-D: https://ocr-d.de/en/gt-guidelines/trans/ocr_d_koordinationsgremium_codierung.html
-- Puntuaciones por obra y modos probados (evaluation/native-scores.json): https://huggingface.co/foliokestrel/folio-sbb-print-ocr/blob/main/evaluation/native-scores.json
-- Resultados en otros libros (evaluation/transfer-scores.json): https://huggingface.co/foliokestrel/folio-sbb-print-ocr/blob/main/evaluation/transfer-scores.json
-- Puntuaciones de búsqueda (evaluation/search-scores.json): https://huggingface.co/foliokestrel/folio-sbb-print-ocr/blob/main/evaluation/search-scores.json
-- Código de evaluación de búsqueda (evaluation/search_eval.py): https://huggingface.co/foliokestrel/folio-sbb-print-ocr/blob/main/evaluation/search_eval.py
-- Transformaciones de búsqueda (search_text.py): https://huggingface.co/foliokestrel/folio-sbb-print-ocr/blob/main/search_text.py
-- Guía de entrenamiento y descarga de Mannheim (training/README.md): https://huggingface.co/foliokestrel/folio-sbb-print-ocr/blob/main/training/README.md

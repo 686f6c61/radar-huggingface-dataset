@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Twitch.tv - Official Site",
-      "url": "https://www.twitch.tv/",
-      "snippet": "Twitch is the world`s leading video platform and community for gamers.Read more"
-    },
-    {
-      "title": "Witchcraft - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Witchcraft",
-      "snippet": "Witch hunts took place among Christian European settlers in colonial America and the United States, most infamously the Salem …"
-    },
-    {
-      "title": "Witch (word) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Witch_(word)",
-      "snippet": "In literature, a 'witch' can now simply refer to an alluring woman capable of 'bewitching' others. In neopagan religions such as Wicca …"
-    },
-    {
-      "title": "W.I.T.C.H. — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/W.I.T.C.H.",
-      "snippet": "Leur nom de groupe vient de leurs initiales qui est un jeu de mots avec witch, qui signifie sorcière en anglais."
-    },
-    {
-      "title": "W.I.T.C.H. FR - YouTube",
-      "url": "https://www.youtube.com/@witchfr",
-      "snippet": "Pour les nostalgiques de l'adaptation de la bande dessinée W.I.T.C.H. en série TV ! Retrouvez les aventures des Gardiennes Will, …"
-    }
-  ]
+  "sources": []
 }

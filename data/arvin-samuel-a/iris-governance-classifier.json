@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "arvin-samuel-a/iris-governance-classifier",
+  "slug": "arvin-samuel-a-iris-governance-classifier",
+  "author": "arvin-samuel-a",
+  "url": "https://huggingface.co/arvin-samuel-a/iris-governance-classifier",
+  "created_at": "2026-12-06T20:59:36.000Z",
+  "updated_at": "2026-12-06T20:59:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "sklearn",
+  "languages": [],
+  "tags": [
+    "sklearn",
+    "skops",
+    "tabular-classification",
+    "decision-tree",
+    "iris",
+    "fairness",
+    "explainability",
+    "model-card",
+    "dataset:scikit-learn/iris",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tabular Classification",
+      "dataset": "IRIS (Fisher, 150 flowers)",
+      "metric": "Accuracy (test split, 60 flowers)",
+      "value": 0.95
+    },
+    {
+      "task": "Tabular Classification",
+      "dataset": "IRIS (Fisher, 150 flowers)",
+      "metric": "Macro precision",
+      "value": 0.951
+    },
+    {
+      "task": "Tabular Classification",
+      "dataset": "IRIS (Fisher, 150 flowers)",
+      "metric": "Macro recall",
+      "value": 0.95
+    },
+    {
+      "task": "Tabular Classification",
+      "dataset": "IRIS (Fisher, 150 flowers)",
+      "metric": "Accuracy, location 0 (24 flowers)",
+      "value": 0.958
+    },
+    {
+      "task": "Tabular Classification",
+      "dataset": "IRIS (Fisher, 150 flowers)",
+      "metric": "Accuracy, location 1 (36 flowers)",
+      "value": 0.944
+    }
+  ],
+  "sources": [
+    {
+      "title": "AI System Governance Classifier · ART-173 · OpenChainGraph · ...",
+      "url": "http://go/v1/AX6TX14ec-M6axXNDAHfW8RDV8ScHoj9FdngAf73gWhe29tIR6l8AU_FOMv9aMO2KepWPzTt_ghAyyO5COFoaFPiltGDiC3TbpwJquCyZhRIWvtZTUe0u7sRzv-gu0-zK3291beM4fENsvBt8I9ZFfpuDmcwdy8xG8RW9q21LfXgxfsTHaIupKpgLr2WogPTYm5Cvu_EBELq9UZGtPvulTMkFnNBDaB_Ec8FyhNqxtp88zOpRHwlJFZqUIBzww0",
+      "snippet": "Classifies an AI system to its risk tier across EU AI Act (prohibited/high-risk/limited-risk/minimal-risk), NIST AI RMF profile (T1–T3), and ISO 42001 control set (light/standard/enhanced)."
+    }
+  ]
+}

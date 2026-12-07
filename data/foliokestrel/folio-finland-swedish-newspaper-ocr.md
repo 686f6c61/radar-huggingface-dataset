@@ -2,132 +2,96 @@
 
 ## Resumen
 
-Folio Finland Swedish newspaper OCR es un modelo especializado en reconocimiento óptico de caracteres (OCR) de líneas de texto impreso en sueco histórico publicado en Finlandia. Lo desarrolla el usuario foliokestrel y se distribuye como un modelo derivado (fine-tuning) del modelo base foliokestrel/folio-swedish-newspaper-ocr, adaptado específicamente al sueco de Finlandia frente al sueco de Suecia. El modelo resuelve un problema muy concreto: la transcripción automática de líneas de periódicos históricos digitalizados, un dominio en el que los OCR genéricos como Tesseract rinden de forma notablemente peor por la tipografía fractura, la ortografía histórica y la calidad variable de los escaneos.
+Folio Finland Swedish newspaper OCR es un modelo especializado en reconocimiento óptico de caracteres (OCR) para líneas de texto impreso en sueco histórico publicado en Finlandia. Lo desarrolla el usuario foliokestrel y se distribuye como un modelo derivado (fine-tune cuantizado) de foliokestrel/folio-swedish-newspaper-ocr. Su propósito es transcribir líneas recortadas de periódicos antiguos o páginas completas acompañadas de polígonos de línea en formato PAGE XML o ALTO XML, un caso de uso poco cubierto por los OCR genéricos debido a la tipografía antiqua, el deterioro del papel y las particularidades ortográficas del sueco de Finlandia.
 
-La relevancia del modelo está en su extrema ligereza: con 1.317.439 parámetros y un fichero ONNX de 1,33 MB, se ejecuta íntegramente en CPU sin necesidad de GPU. A pesar de ese tamaño, en la evaluación held-out sobre 898 líneas de nueve cabeceras distintas alcanza un CER del 1,06% (frente al 5,47% del modelo padre sueco de altura variable y al 9,10-14,24% de las variantes de Tesseract), lo que lo convierte en una herramienta práctica para proyectos de digitalización de patrimonio documental con recursos limitados.
+El modelo es extremadamente compacto: 1.317.439 parámetros y un fichero ONNX de aproximadamente 1,33 MB que se ejecuta íntegramente en CPU. A pesar de su tamaño, el autor reporta un 1,06% de CER (tasa de error por carácter) sobre 898 líneas de nueve cabeceras de periódico no vistas durante el entrenamiento, frente al 5,47% del modelo padre sueco de altura variable sobre los mismos recortes. Es relevante ahora porque demuestra que un modelo de OCR de dominio muy específico puede superar a alternativas genéricas mucho mayores en su nicho, con un coste de despliegue mínimo.
 
-El modelo trabaja sobre recortes de línea ya segmentados: no incluye detección de líneas ni reconstrucción del orden de lectura. Se integra con ficheros PAGE XML (versiones 2013 o 2019) para procesar páginas completas a partir de los polígonos de línea declarados en el XML.
+La ficha se basa únicamente en la información disponible en la model card y en los metadatos de Hugging Face; los detalles de arquitectura interna, composición del dataset de entrenamiento y datos de benchmarks más allá del CER reportado no están publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de reconocimiento de línea, image-to-text) |
+| Arquitectura | no disponible (modelo de imagen a texto; pesos en ONNX y safetensors) |
 | Parametros totales | 1.317.439 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de imagen de línea, no texto) |
-| Tipos de cuantizacion | ONNX compacto (1,33 MB) y ONNX FP32; no se detallan otras |
+| Longitud de contexto | no disponible (procesa una línea de imagen por inferencia) |
+| Tipos de cuantizacion | modelo ONNX ya compactado (1,33 MB); no se detallan otros formatos |
 | Idiomas soportados | sueco (sv), específicamente sueco histórico de Finlandia |
 | Licencia | CC BY-SA 4.0 |
 | Formato de pesos | ONNX (model.onnx) y safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo (tipo de red, capas, mecanismo de atención). Se sabe que es un modelo de imagen a texto que recibe recortes de línea y decodifica caracteres de forma greedy, incluyendo ortografía histórica y puntuación. Deriva del modelo foliokestrel/folio-swedish-newspaper-ocr mediante fine-tuning sobre material de periódicos finlandeses en sueco.
+No se detalla la arquitectura interna en la información disponible. Por el pipeline declarado (image-to-text) y el tamaño (1,3 millones de parámetros), se trata de un modelo de reconocimiento de líneas de texto que mapea un recorte de imagen a una secuencia de caracteres, sin que la model card especifique si emplea un codificador convolucional con decodificador CTC, un transformer ligero u otra variante. El modelo es un derivado cuantizado del modelo base foliokestrel/folio-swedish-newspaper-ocr, orientado específicamente al sueco histórico impreso en Finlandia.
 
-El entrenamiento se realizó sobre datos del corpus NewsEye (ZIP de entrenamiento) y el modelo se congeló en la época 7 (epoch 7) sobre datos de desarrollo antes de la inferencia de test. La evaluación held-out emplea 15 páginas de nueve cabeceras distintas. No se especifica el número total de tokens ni la composición exacta del dataset, ni si hubo RLHF o DPO; dado el tamaño y la tarea, es improbable que se aplicaran técnicas de alineación por preferencias. La innovación técnica principal es la compactación extrema del modelo: la variante ONNX compacta iguala prácticamente al modelo FP32 (CER 1,06% frente a 1,07% en held-out) con un fichero de 1,33 MB ejecutable en CPU.
+El autor reporta que la evaluación se realizó sobre 898 líneas procedentes de nueve cabeceras de periódico no vistas, con 411 ediciones de carácter frente a 38.644 caracteres de referencia (1,06% CER), comparado con el 5,47% del modelo padre sueco de altura variable sobre los mismos recortes. No se publican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en líneas de periódicos históricos en sueco de Finlandia, incluyendo tipografía fractura y ortografía histórica.
-- Decodificación greedy de caracteres con preservación de puntuación histórica.
-- Procesamiento de páginas completas mediante ficheros PAGE XML (2013 o 2019) con polígonos de línea, a través del script read_page_lines.py.
-- Opción de coordenadas nativas (--native-coordinates) para escaneos cuyas dimensiones declaradas en el PAGE no coinciden con las del TIFF.
-- Salida estructurada en JSONL con IDs de región y línea, polígono, hashes de origen, alternativas de texto original y la lectura nueva.
-- Ejecución en CPU sin GPU.
-- No incluye detección de líneas, reconstrucción del orden de lectura, reconocimiento de escritura manuscrita ni normalización a sueco moderno.
+- Reconocimiento de líneas de texto impreso histórico en sueco de Finlandia (tipografía antiqua, prensa del siglo XIX y principios del XX).
+- Procesamiento de páginas completas de periódico cuando se le suministran polígonos de línea en PAGE XML (versiones 2013 o 2019) o en ALTO XML.
+- Lectura de escaneos en escala de grises de 8 bits y de 16 bits sin signo.
+- Selección automática del lector cuando el idioma es desconocido, muestreando hasta cinco líneas.
+- Salida en JSONL por línea, con coordenadas de la línea en el escaneo original.
+- Herramientas de búsqueda de frases sobre transcripciones existentes (Folio o Tesseract TSV) y de localización de resultados en el escaneo.
+- Exportación de recortes de línea etiquetados para Hugging Face Datasets y Tesseract tras la corrección.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión general, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Digitalización de hemerotecas históricas: procesar lotes de escaneos TIFF junto con sus ficheros PAGE XML para obtener transcripciones en JSONL de miles de líneas, aprovechando que el modelo corre en CPU y puede paralelizarse en servidores sin GPU.
-- Investigación en humanidades digitales: generar corpus textuales de prensa finlandesa en sueco del siglo XIX y principios del XX para análisis lingüístico, estudios de vocabulario histórico o minería de temas, con un CER cercano al 1% en cabeceras bien representadas.
-- Búsqueda full-text sobre archivos escaneados: indexar las transcripciones generadas para habilitar búsqueda por palabras en colecciones que hasta ahora solo eran imágenes, aceptando la necesidad de revisión en páginas con puntuación problemática.
-- Preservación patrimonial con presupuesto reducido: instituciones sin infraestructura GPU pueden desplegar el modelo de 1,33 MB en un portátil o en un contenedor ligero, frente a alternativas que exigen aceleradores.
-- Verificación y control de calidad de OCR existente: comparar las lecturas del modelo con transcripciones previas de Tesseract para detectar líneas problemáticas y priorizar la revisión humana.
-- Extracción de datos para proyectos de investigación con financiación limitada: el coste computacional casi nulo permite reprocesar colecciones completas varias veces con distintos parámetros de recorte.
-- Docencia y formación en OCR histórico: el tamaño y la licencia CC BY-SA 4.0 facilitan su uso en cursos y talleres donde los estudiantes pueden inspeccionar y modificar el pipeline.
+- Digitalización de herencia periodística finlandesa: el modelo transcribe líneas de periódicos históricos en sueco de Finlandia con un 1,06% de CER, lo que permite generar corpus de texto buscables a partir de colecciones escaneadas sin revisión manual exhaustiva.
+- Corrección de OCR existente en bibliotecas: la herramienta de puntuación compara un grupo de reconocimiento OCR-D contra las imágenes de línea revisadas, lo que sirve para evaluar y mejorar transcripciones ALTO o PAGE ya producidas por otros motores.
+- Búsqueda de citas en colecciones ALTO: el flujo de búsqueda devuelve cada línea coincidente con su rectángulo de píxeles, útil para investigadores que necesitan localizar una cita y verla sobre el escaneo original.
+- Edición y revisión colaborativa: el lector de navegador permite abrir una columna de 1889, transcribir líneas y exportar correcciones a PAGE XML, lo que encaja en proyectos de crowdsourcing de transcripción.
+- Creación de datasets de entrenamiento: tras la revisión, el exportador genera recortes PNG originales con texto revisado listos para Hugging Face Datasets y Tesseract, lo que alimenta el reentrenamiento de modelos OCR.
+- Despliegue en entornos sin GPU: al ejecutarse en CPU con un modelo de 1,33 MB, se puede integrar en servidores modestos, portátiles o pipelines de digitalización masiva sin infraestructura acelerada.
+- Procesamiento por lotes de páginas con PAGE XML: el comando `folio-svfi-pagexml` lee los polígonos suministrados y escribe lecturas en JSONL, adecuado para automatizar la transcripción de lotes completos de escaneos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. CER y WER se calculan dividiendo la distancia de edición total entre la longitud de referencia total; Macro CER da el mismo peso a cada publicación; Exact es el número de líneas idénticas.
+| Benchmark | Resultado | Referencia |
+|---|---|---|
+| CER sobre 898 líneas de 9 cabeceras no vistas | 1,06% (411 ediciones / 38.644 caracteres) | Modelo padre sueco de altura variable: 5,47% sobre los mismos recortes |
 
-| Lector | CER held-out | Macro CER | WER | Exact / 898 | CER oficial | Macro CER | WER | Exact / 1.410 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Finland Swedish compact | 1,06% | 0,85% | 5,09% | 725 | 8,61% | 7,47% | 24,55% | 655 |
-| Finland Swedish FP32 | 1,07% | 0,86% | 5,13% | 721 | 8,61% | 7,46% | 24,69% | 651 |
-| Swedish variable-height | 5,47% | 5,29% | 27,88% | 138 | 9,41% | 8,49% | 32,58% | 364 |
-| Swedish page crops | 5,42% | 5,25% | 27,68% | 139 | 9,69% | 8,58% | 33,04% | 360 |
-| Folio Finnish | 3,32% | 3,01% | 16,73% | 364 | 11,75% | 9,17% | 36,21% | 386 |
-| Tesseract Swedish, single line | 14,24% | 13,53% | 49,52% | 35 | 12,75% | 17,81% | 40,80% | 338 |
-| Tesseract Swedish, raw line | 13,78% | 13,31% | 49,87% | 37 | 15,72% | 22,68% | 46,03% | 294 |
-| Tesseract frak2021, single line | 10,01% | 9,55% | 37,50% | 85 | 11,06% | 13,02% | 37,56% | 274 |
-| Tesseract frak2021, raw line | 9,10% | 8,88% | 37,01% | 85 | 15,83% | 15,22% | 47,00% | 185 |
-
-Desglose por cabecera en el panel held-out:
-
-| Cabecera held-out | Líneas | CER Finland Swedish | CER padre sueco | CER finlandés |
-|---|---:|---:|---:|---:|
-| 1238-5743 | 192 | 0,67% | 5,20% | 1,85% |
-| 1457-4276 | 96 | 0,90% | 5,08% | 2,25% |
-| 1457-4799 | 90 | 4,05% | 8,10% | 9,50% |
-| fk00207 | 69 | 0,48% | 5,66% | 2,28% |
-| fk00989 | 70 | 0,19% | 4,50% | 2,29% |
-| fk00996 | 25 | 0,24% | 5,02% | 2,27% |
-| fk01147 | 120 | 0,17% | 4,61% | 1,89% |
-| fk09600 | 96 | 0,30% | 4,07% | 2,02% |
-| fk14864 | 140 | 0,68% | 5,40% | 2,75% |
-
-Desglose del panel oficial de validación:
-
-| Escaneo oficial | Líneas | CER Finland Swedish | CER padre sueco | CER finlandés |
-|---|---:|---:|---:|---:|
-| 0356-0694_1899-03-16_6_11-gt2 | 73 | 0,04% | 5,24% | 1,10% |
-| 0356-0724_1876_11_22_pr-00003 | 435 | 4,59% | 6,15% | 6,61% |
-| 0356-0724_1909_01_22_pr-00001 | 654 | 14,48% | 13,57% | 19,95% |
-| 0785-398X_1842-10-19_82_1-gt2 | 77 | 1,13% | 5,81% | 2,82% |
-| 1458-0683_1886-12-24_299_7-gt2 | 126 | 0,57% | 5,50% | 1,66% |
-| fk01706_1847-01-02_1_8-gt2 | 45 | 25,53% | 15,63% | 26,24% |
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU. El modelo compacto ONNX ocupa 1,33 MB y se ejecuta en CPU.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. No se han publicado cifras de throughput ni latencia.
-- Cabe en cualquier equipo: portátil, contenedor ligero o servidor sin acelerador.
-- Despliegue: el autor proporciona el runtime folio_fraktur.py para líneas sueltas y read_page_lines.py para páginas con PAGE XML, más requirements.txt para instalar dependencias con Python 3.10 o 3.11. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo ONNX de este tipo.
+- Inferencia en CPU: el modelo ONNX de 1,33 MB está diseñado para ejecutarse en CPU sin GPU.
+- VRAM estimada: no aplica; el modelo se ejecuta en memoria del sistema.
+- GPU recomendadas: no necesarias; no se documenta soporte GPU específico.
+- Cabe en cualquier equipo consumer: el requisito principal es Python 3.10 o 3.11 y las dependencias del fichero requirements.txt.
+- Opciones de despliegue: paquete Python `folio_finland_swedish_ocr` (wheel), scripts `folio_fraktur.py` y `read_page_lines.py`, comandos `folio-svfi-line`, `folio-svfi-pagexml` y `folio-svfi-page`, y lector en navegador.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER held-out | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Folio Finland Swedish compact | 1,32 M | no aplica | 1,06% | CC BY-SA 4.0 | Hugging Face, ONNX |
-| Folio Swedish variable-height (padre) | no disponible | no aplica | 5,47% | no disponible | Hugging Face |
-| Folio Finnish | no disponible | no aplica | 3,32% | no disponible | Hugging Face |
-| Tesseract Swedish (single line) | no disponible | no aplica | 14,24% | Apache 2.0 (Tesseract) | Software libre |
+| Modelo | Parámetros | Contexto | CER reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| folio-finland-swedish-newspaper-ocr | 1.317.439 | no disponible (línea a línea) | 1,06% | CC BY-SA 4.0 | Hugging Face, ONNX |
+| folio-swedish-newspaper-ocr (modelo padre) | no disponible | no disponible | 5,47% sobre los mismos recortes | no disponible | Hugging Face |
+| OCR genéricos (Tesseract, etc.) | no aplica | no aplica | no disponible en la información | variable | amplia |
 
-La comparación se limita al panel held-out de 898 líneas y a las alternativas evaluadas por el propio autor. El modelo compacto supera al padre sueco en las nueve cabeceras del panel held-out y a las variantes de Tesseract por un margen amplio, aunque en el panel oficial de validación las diferencias se reducen y en dos escaneos (1909 y 1847) el modelo empeora respecto a su padre.
+No se dispone de datos comparativos con otros modelos especializados en OCR histórico de sueco de Finlandia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No realiza detección de líneas ni reconstrucción del orden de lectura: requiere recortes de línea o polígonos PAGE XML ya verificados.
-- No reconoce escritura manuscrita ni normaliza a sueco moderno; la salida conserva ortografía y puntuación históricas.
-- Decodificación greedy: puede fallar en estructuras repetitivas. En la página de 1847 retuvo cero series de tres o más puntos (puntos de relleno en índices) frente a 34 del modelo padre, lo que disparó el CER al 25,53%; conviene revisar manualmente los índices y tablas de contenidos.
-- El CER empeora en escaneos concretos: 14,48% en el de 1909 y 25,53% en el de 1847, frente a valores por debajo del 1% en la mayoría de cabeceras held-out.
-- El panel oficial de validación está dominado por una sola cabecera (1.089 de 1.410 líneas), por lo que su CER agrupado sobrepondera ese título.
-- Cada puntuación es condicional a los polígonos de línea suministrados; polígonos imprecisos degradan el resultado.
-- Riesgo de alucinación en el sentido de lecturas plausibles pero incorrectas: el autor recomienda revisar antes de citar.
-- Licencia CC BY-SA 4.0: permite uso comercial pero exige atribución y compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
-- No se documentan sesgos específicos más allá de los derivados de la composición del corpus NewsEye.
-- El modelo solo cubre sueco de Finlandia; su uso con sueco de Suecia u otros idiomas no está evaluado.
+- El modelo está entrenado exclusivamente para sueco histórico impreso en Finlandia; no se garantiza su rendimiento en sueco contemporáneo ni en otras lenguas.
+- Requiere imágenes de línea recortadas o polígonos de línea en PAGE XML o ALTO XML; no localiza líneas por sí solo en un escaneo sin esa información de layout.
+- El autor advierte que en el ejemplo de 1899 el TIFF y su fichero PAGE difieren en las dimensiones declaradas; los polígonos publicados se verificaron en coordenadas nativas del escaneo, por lo que es necesario usar `--native-coordinates` cuando corresponda.
+- Riesgo de alucinación y errores en tipografía deteriorada, manchas o líneas de baja resolución; se recomienda revisión humana en producción.
+- La licencia CC BY-SA 4.0 exige atribución y compartir las obras derivadas bajo la misma licencia, lo que puede condicionar el uso comercial.
+- No se documentan sesgos específicos ni evaluaciones de robustez más allá del CER reportado.
+- El modelo es un derivado cuantizado del modelo base; cambios en el modelo padre no se reflejan automáticamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/foliokestrel/folio-finland-swedish-newspaper-ocr
 - Modelo base: https://huggingface.co/foliokestrel/folio-swedish-newspaper-ocr
-- Puntuaciones held-out: evaluation/held-out/scores.json (en el repositorio)
-- Puntuaciones de validación oficial: evaluation/official/scores.json (en el repositorio)
-- Script de reevaluación: evaluation/score.py (en el repositorio)
-- Runtime de línea: folio_fraktur.py (en el repositorio)
-- Lector de páginas PAGE: read_page_lines.py (en el repositorio)
-- Metadatos del ejemplo: examples/source.json (en el repositorio)
-- Corpus NewsEye: no se proporciona enlace directo en la información disponible.
+- Guía de API Python e instalación: python/README.md (dentro del repositorio)
+- Lector de periódicos descargable (ZIP de 215 MB): https://huggingface.co/foliokestrel/folio-finland-swedish-newspaper-ocr/resolve/6e838197198cf92204728425e190cc237ff039b6/bilingual/alto/phrase-search/downloads/finland-newspaper-reader.zip
+- Lector en navegador: https://foliokestrel-swedish-newspaper-lines.static.hf.space/antiqua/page.html
+- Ejemplo de corrección de 22 líneas de 1889: https://foliokestrel-swedish-newspaper-lines.static.hf.space/antiqua/1889-proofreading.html
+- Lector ALTO: https://foliokestrel-swedish-newspaper-lines.static.hf.space/alto/index.html
+- Página completa de Wasa-Posten 1909: https://foliokestrel-swedish-newspaper-lines.static.hf.space/alto/wasa-posten-1909.html

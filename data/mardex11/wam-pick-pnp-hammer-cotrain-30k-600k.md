@@ -2,89 +2,83 @@
 
 ## Resumen
 
-wam-pick-pnp-hammer-cotrain-30k-600k es un modelo de mundo-acción (world-action model, WAM) de aproximadamente 0,8 mil millones de parámetros orientado a robótica manipulativa. Lo publica el usuario mardex11 en Hugging Face como checkpoint de un entrenamiento de co-training sobre tres tareas del simulador SimToolReal: recogida (pick), pick-and-place (pnp) y martilleo (hammer). Forma parte del código del proyecto purdue-mars/SimToolReal-mars, en concreto del paquete `wam/`, sobre la rama `data-vla-pick-isaac-render`.
+wam-pick-pnp-hammer-cotrain-30k-600k es un modelo de mundo-accion (world-action model, WAM) de 0,8 mil millones de parametros publicado por el usuario mardex11 en Hugging Face. No es un modelo de lenguaje: es un policy de robotica entrenado para controlar un brazo UR5 equipado con una mano diestra Tesollo DG5F, ejecutando tareas de pick, pick-and-place y manejo de martillo en el simulador SimToolReal. El modelo forma parte del codigo `wam/` del repositorio purdue-mars/SimToolReal-mars y se distribuye como checkpoint de entrenamiento, no como modelo conversacional.
 
-El modelo está entrenado sobre 30 000 episodios (10 000 por tarea) generados con un robot UR5 equipado con una mano derecha Tesollo DG5F. El espacio de estado y acción es de 26 dimensiones articulares, con dos cámaras (head_front y wrist_right), frecuencia de 20 Hz y chunks de 16 pasos. Cada episodio incluye su propia instrucción en lenguaje natural, lo que sitúa al modelo en la categoría de políticas visión-lenguaje-acción (VLA) con componente de modelo de mundo.
+El modelo se entrena sobre tres conjuntos de datos co-train de 10.000 episodios cada uno (pick, pick-and-place y hammer), sumando 30.000 episodios en total, con estado y accion de 26 dimensiones, dos camaras (head_front y wrist_right), frecuencia de 20 Hz y chunks de 16 pasos. Cada episodio lleva su propia instruccion en lenguaje natural, lo que lo convierte en un VLA (vision-language-action) de facto, aunque el autor lo etiqueta como WAM.
 
-Es relevante ahora porque se publica como una familia de checkpoints intermedios (pasos 410 000 a 510 000) de un entrenamiento en curso, pensados para comparar contra baselines VLA sobre exactamente los mismos episodios (los conjuntos de validación del 5 % por chunk se excluyen también del entrenamiento de los baselines). El repositorio ocupa 35,2 GB y contiene solo pesos, sin estado del optimizador.
+La relevancia actual es doble: por un lado, es un ejemplo reproducible de co-entrenamiento multi-tarea en robotica simulada con datos publicados; por otro, el checkpoint se publica mientras el entrenamiento sigue en marcha (se incluyen pasos de 410.000 a 600.000), lo que permite estudiar la evolucion del policy y reutilizar los pesos para inicializar otros experimentos. El repo pesa 64,1 GB e incluye solo pesos, sin estado del optimizador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | World-action model (WAM) sobre el paquete `wam/` de SimToolReal-mars; transformer no especificado en detalle |
-| Parametros totales | ~0,8B |
+| Arquitectura | World-action model (WAM) sobre transformer; implementacion en `wam/` de purdue-mars/SimToolReal-mars |
+| Parametros totales | 0,8B (segun model card) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (chunks de acción de 16 pasos a 20 Hz) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (las instrucciones por episodio están en lenguaje natural, idioma no especificado) |
+| Longitud de contexto | no disponible (chunks de 16 pasos de accion, 20 Hz) |
+| Tipos de cuantizacion | no disponible (se publican pesos en precision de entrenamiento) |
+| Idiomas soportados | no disponible (instrucciones por episodio; idioma no especificado) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (solo se indica "weights only", sin estado del optimizador) |
+| Formato de pesos | checkpoints por paso (`checkpoints/step_XXXXXX/`); formato de fichero no especificado en la model card |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un WAM (world-action model) de 0,8B integrado en el paquete `wam/` del repositorio SimToolReal-mars. No se detalla la arquitectura interna (tipo de transformer, mecanismo de atención, si incorpora un módulo de predicción de mundo explícito o cómo se fusionan visión, lenguaje y estado). La entrada incluye observaciones de dos cámaras (head_front y wrist_right) y un estado articular de 26 dimensiones; la salida es una secuencia de 16 pasos de acción a 20 Hz (chunks).
+La model card describe un world-action model de 0,8B integrado en el paquete `wam/` del proyecto SimToolReal-mars. La entrada combina observaciones visuales de dos camaras (head_front y wrist_right) con un estado articular de 26 dimensiones, y la salida es una secuencia de 16 acciones a 20 Hz sobre el mismo espacio de 26 dimensiones. Cada episodio incluye su propia instruccion en lenguaje natural, lo que implica un componente de condicionamiento por lenguaje dentro del policy. La model card no detalla el backbone exacto (capsulas de atencion, numero de capas, dimension oculta) ni el tokenizador de instrucciones.
 
-El entrenamiento se realizó sobre 30 000 episodios de co-training distribuidos en tres datasets: `simtoolreal-pick-lmh-10k`, `simtoolreal-pnp-lmh-10k` y `simtoolreal-hammer-lmh-10k`, cada uno con 10 000 episodios y su propia instrucción por episodio. Los episodios de validación del WAM (5 % por chunk) se excluyeron también de los datos de los baselines VLA, de modo que todos los modelos se entrenan sobre los mismos episodios. No se especifican el número de tokens, la composición exacta del dataset, ni si hubo RLHF/DPO (poco probable en robótica de manipulación; lo habitual sería aprendizaje por imitación). El checkpoint publicado corresponde a pasos entre 410 000 y 510 000, subidos durante el entrenamiento mediante `vast_vla/hf_push.py`, sin estado del optimizador.
+El entrenamiento usa los tres datasets de co-train de 10.000 episodios cada uno publicados por el mismo autor: simtoolreal-pick-lmh-10k, simtoolreal-pnp-lmh-10k y simtoolreal-hammer-lmh-10k. El autor indica que los episodios de validacion del WAM (5 % por chunk) se excluyen tambien de los datos de las lineas base VLA, de modo que todos los modelos se entrenan con los mismos episodios. El checkpoint se sube periodicamente durante el entrenamiento mediante `vast_vla/hf_push.py`; el repo contiene unicamente pesos, sin estado del optimizador. No se documentan numero total de tokens, composicion exacta del dataset, ni si hubo RLHF, DPO o aprendizaje por imitacion puro (aunque por la naturaleza del pipeline de robotica se trata de imitation learning sobre demostraciones).
 
 ## Capacidades
 
-- Control robótico manipulativo: genera acciones articulares de 26 dimensiones para un UR5 con mano Tesollo DG5F a partir de observaciones visuales y estado.
-- Ejecución de tres tareas concretas: pick (recogida), pick-and-place (pnp) y hammer (martilleo), aprendidas mediante co-training.
-- Condicionamiento por instrucción en lenguaje natural: cada episodio tiene su propia instrucción, por lo que el modelo acepta comandos textuales para seleccionar la tarea.
-- Predicción de chunks de acción de 16 pasos a 20 Hz, lo que permite control a frecuencia de política sin replanificación paso a paso.
-- Entrada multimodal: dos cámaras (head_front y wrist_right) más estado articular.
-- Modelo de mundo: la denominación WAM sugiere un componente de predicción del entorno, aunque la model card no detalla su funcionamiento.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Control de robot manipulador UR5 con mano Tesollo DG5F en simulacion (SimToolReal).
+- Ejecucion de tareas pick, pick-and-place y manejo de martillo a partir de instrucciones por episodio.
+- Percepcion multimodal: dos camaras (head_front y wrist_right) mas estado articular de 26 dimensiones.
+- Generacion de acciones en chunks de 16 pasos a 20 Hz sobre un espacio de accion de 26 dimensiones.
+- Condicionamiento por lenguaje natural (una instruccion por episodio).
+- Capacidad de world model: al ser un WAM, se infiere que modela la dinamica del entorno ademas de la politica, aunque la model card no detalla la interfaz exacta de prediccion del mundo.
+- No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni thinking mode.
 
 ## Casos de uso
 
-- Investigación en políticas VLA: servir como baseline o punto de comparación frente a otros modelos VLA entrenados sobre los mismos episodios de SimToolReal, gracias a que los conjuntos de validación están alineados.
-- Manipulación pick-and-place en simulación: el modelo puede ejecutar la tarea de recogida y colocación con el UR5 y la mano DG5F en el simulador, útil para estudiar transferencia sim-a-real antes de desplegar en hardware.
-- Martilleo con herramienta: caso de uso específico de manipulación con herramienta que exige control fino de la mano; adecuado para evaluar el control de fuerza y precisión en tareas de contacto.
-- Co-training multitarea: permite estudiar cómo el entrenamiento conjunto en tres tareas afecta al rendimiento frente a políticas entrenadas por separado, comparando checkpoints intermedios (410k a 510k).
-- Evaluación de checkpoints intermedios: la familia de pasos publicada facilita analizar curvas de aprendizaje y estabilidad del entrenamiento sin reentrenar.
-- Generación de datos sintéticos y aumentación: al ser un modelo de mundo, puede emplearse para predecir transiciones y generar experiencias adicionales en el simulador.
-- Reproducción de experimentos: con los datasets públicos y el código en la rama indicada, un equipo puede reproducir el pipeline de entrenamiento y evaluación.
+- Investigacion en imitation learning: reutilizar los checkpoints (410k-600k) para estudiar la evolucion del policy y comparar curvas de aprendizaje en tareas de pick.
+- Baseline para VLA en robotica simulada: el autor ha alineado los splits de validacion con las lineas base VLA, por lo que el modelo sirve como referencia reproducible en experimentos comparativos.
+- Co-entrenamiento multi-tarea: inicializar un policy con estos pesos y afinarlo para una tarea nueva (por ejemplo, ensamblaje) aprovechando las representaciones compartidas de pick, pnp y hammer.
+- Manipulacion con mano antropomorfa: usar el modelo como punto de partida para tareas que requieran destreza con dedos, dado que el espacio de accion cubre 26 articulaciones incluyendo la mano DG5F.
+- Simulacion a gran escala: integrar el policy en pipelines de evaluacion en Isaac Sim o SimToolReal para generar rollouts y medir tasas de exito antes de transferir a hardware.
+- Estudio de world models en robotica: analizar la componente de prediccion del entorno del WAM frente a policies puramente reactivos en las mismas tareas.
+- Docencia y reproduccion: el repo incluye pesos y referencias a los datasets, lo que facilita reproducir el setup en cursos o talleres de robotica con simulacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito, MMLU, HumanEval ni metricas de robotica comparables; solo lista los checkpoints disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa para un modelo de ~0,8B, en FP16 rondaría 1,6 GB de pesos más activaciones y buffers de visión; en cuantización de 8 bits o 4 bits bajaría sustancialmente, pero no se confirman formatos soportados.
-- GPU recomendadas: no especificadas. Por tamaño, cabría en GPUs consumer tipo RTX 3060/4060/4090, aunque el requisito real depende del stack de simulación (Isaac Sim/Isaac Lab) y de los renderizados, que suelen dominar el consumo.
-- Cabe en GPU consumer: probablemente sí por el tamaño del modelo, pero no confirmado por el autor.
-- Opciones de despliegue: el código de referencia está en el repositorio SimToolReal-mars (rama `data-vla-pick-isaac-render`, carpeta `vast_vla/`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no aplican a un modelo de política robótica.
-- Latencia y throughput: no disponibles. La política opera a 20 Hz con chunks de 16 pasos, lo que fija un requisito temporal de al menos 20 inferencias por segundo para control en tiempo real, pero no se aportan medidas.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 0,8B parametros, en fp16 serian aproximadamente 1,6 GB de pesos mas overhead de activaciones y buffers de vision, pero el consumo real depende del backbone de vision y del entorno de simulacion.
+- GPU recomendadas: no especificadas por el autor. Por tamano, una GPU consumer de 8-16 GB (RTX 3060/4060/4070) deberia ser suficiente para inferencia en fp16; para entrenamiento se necesitarian GPUs de mayor memoria (A100/H100) segun el tamano de batch y el simulador.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano de 0,8B, aunque no hay confirmacion oficial.
+- Opciones de despliegue: no se documentan (no hay mencion a vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un policy de robotica). El despliegue esperado es mediante el codigo `wam/` del repo SimToolReal-mars.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| wam-pick-pnp-hammer-cotrain-30k-600k | ~0,8B | no disponible | Manipulación (pick, pnp, hammer) en SimToolReal | no disponible | Hugging Face (repo 35,2 GB) |
-| Baselines VLA de SimToolReal-mars | no disponible | no disponible | Mismas tareas y episodios | no disponible | Código en el repositorio del proyecto |
-| Alternativas VLA genéricas (p. ej. OpenVLA, RT-2) | no disponible en esta ficha | no disponible | Manipulación general | no disponible | no disponible |
-
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los baselines en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (WAM/VLA de robotica simulada) ni sus especificaciones, por lo que no es posible construir una tabla comparativa fiable sin inventar datos.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: entrenado únicamente en tres tareas de SimToolReal con un robot y una mano concretos (UR5 + Tesollo DG5F); no se espera generalización a otros robots, manos u objetos fuera de distribución.
-- Dependencia del simulador: el modelo se entrena y evalúa en simulación; el rendimiento en el mundo real (sim-a-real) no está documentado.
-- Checkpoints intermedios: los pesos publicados corresponden a pasos 410k-510k de un entrenamiento en curso, no necesariamente al modelo final ni al mejor checkpoint.
-- Sin estado del optimizador: el repositorio contiene solo pesos, lo que impide reanudar el entrenamiento desde estos checkpoints.
-- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas no especificados: se desconoce en qué idioma están las instrucciones de entrenamiento y si el modelo responde a instrucciones en castellano.
-- Riesgo de alucinación y fallos de política: como toda política aprendida por imitación, puede producir acciones fuera de distribución o acumular error en chunks largos; no hay métricas publicadas de tasa de éxito.
-- Sin benchmarks: la ausencia de resultados impide validar el rendimiento frente a alternativas.
-- Repositorio grande (35,2 GB) con múltiples checkpoints: requiere espacio de almacenamiento considerable y seleccionar cuidadosamente el paso a descargar.
+- Licencia no especificada: no se puede asumir uso comercial; hay que contactar con el autor antes de cualquier despliegue productivo.
+- Modelo de robotica, no de lenguaje: no es adecuado para generacion de texto, codigo ni tareas conversacionales.
+- Entrenado exclusivamente en simulacion (SimToolReal) con un robot concreto (UR5 + Tesollo DG5F); la transferencia a hardware real o a otras morfologias no esta validada.
+- Checkpoints intermedios de entrenamiento (410k-600k): no se indica cual es el mejor ni si el entrenamiento ha finalizado, por lo que el rendimiento puede variar entre pasos.
+- Sin estado del optimizador: no se puede reanudar el entrenamiento de forma exacta desde estos pesos.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de tasa de exito ni de robustez.
+- Sin informacion sobre sesgos, alucinacion o limitaciones de contexto; al ser un policy, el riesgo principal es el fallo silencioso en tareas fuera de distribucion.
+- El repo ocupa 64,1 GB, lo que implica requisitos de almacenamiento considerables para descargar todos los checkpoints.
+- Idiomas soportados no documentados: no se sabe si las instrucciones por episodio estan solo en ingles ni como generaliza a otras lenguas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mardex11/wam-pick-pnp-hammer-cotrain-30k-600k
 - Dataset pick: https://huggingface.co/datasets/mardex11/simtoolreal-pick-lmh-10k
-- Dataset pnp: https://huggingface.co/datasets/mardex11/simtoolreal-pnp-lmh-10k
+- Dataset pick-and-place: https://huggingface.co/datasets/mardex11/simtoolreal-pnp-lmh-10k
 - Dataset hammer: https://huggingface.co/datasets/mardex11/simtoolreal-hammer-lmh-10k
-- Repositorio de código (referenciado en la model card): purdue-mars/SimToolReal-mars, rama `data-vla-pick-isaac-render`, carpetas `wam/` y `vast_vla/` (sin URL directa en la información disponible)
+- Repositorio de codigo referenciado: purdue-mars/SimToolReal-mars (rama `data-vla-pick-isaac-render`, directorio `vast_vla/`); URL exacta no disponible en la informacion proporcionada.

@@ -2,98 +2,109 @@
 
 ## Resumen
 
-Pollock 1.2 (revisión r004) es un modelo de lenguaje causal de tipo decoder-only, desarrollado por SlayerLab como un experimento educativo y de investigación. Está entrenado desde cero sobre un corpus en inglés de 2.500 millones de tokens, con una arquitectura inspirada en GPT-2 y una implementación basada en nanoGPT. El modelo está diseñado para la generación y completado de texto, no como asistente conversacional, y su nombre hace referencia al gesto pictórico de Jackson Pollock: el lienzo (nanoGPT) sobre el que los datos y las decisiones de entrenamiento producen distintos patrones de comportamiento.
+Pollock 1.6 (revisión r008) es un modelo de lenguaje base de tipo decoder-only, entrenado desde cero por SlayerLab como experimento educativo y reproducible. Con 127,8 millones de parámetros nativos y una arquitectura GPT-2 modificada que sustituye el bloque MLP con activación GELU por un bloque SwiGLU, el modelo se posiciona en la franja de los modelos pequeños orientados a investigación y aprendizaje, no a producción.
 
-Con 127,5 millones de parámetros y una ventana de contexto de 1024 tokens, Pollock 1.2 se posiciona como un modelo compacto orientado a fines didácticos y de experimentación. Su relevancia actual radica en que documenta de forma transparente todo el proceso de entrenamiento, incluyendo el dataset, la configuración, el hardware utilizado y los resultados de evaluación, lo que lo convierte en un recurso valioso para quienes quieren comprender el ciclo completo de desarrollo de un LLM pequeño sin depender de cajas negras.
+El modelo se entrena sobre un corpus propio en inglés, `SlayerLab/minimal-en-corpus-5b`, una mezcla de 15 fuentes filtradas por idioma, deduplicadas y descontaminadas frente a benchmarks. La exposición total planificada es de 15.700 millones de tokens sobre un corpus de 5.400 millones, con una longitud de contexto máxima de 2.048 tokens y un vocabulario byte-level BPE de 12.288 entradas.
+
+Su relevancia es fundamentalmente metodológica: documenta con detalle el proceso de entrenamiento (historial de revisiones, checksums, partición de parámetros entre optimizadores Muon y AdamW) y sirve como referencia práctica para quien quiera entrenar o estudiar modelos pequeños. No es un asistente conversacional ni un modelo apto para uso comercial de alto riesgo; el propio autor lo declara explícitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only Transformer estilo GPT-2 (14 capas, 13 cabezas de atencion, embedding de 832) |
-| Parametros totales | 127.522.304 (artefacto Transformers, incluye 128.960 parametros de bias a cero); 127.393.344 parametros entrenables unicos |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | No disponible (se distribuye en BF16; compatible con cuantizacion posterior mediante herramientas estandar) |
-| Idiomas soportados | Ingles |
-| Licencia | mixed-upstream-dataset-terms (license: other) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only estilo GPT-2 con bloque SwiGLU |
+| Parametros totales | 127.820.544 nativos; 127.975.936 en el artefacto Transformers (incluye tensores bias a cero) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | no disponible (no se documentan en la informacion proporcionada) |
+| Idiomas soportados | inglés (en) |
+| Licencia | other, `mixed-upstream-dataset-terms` |
+| Formato de pesos | safetensors (con `custom_code` de Transformers) |
+
+Datos adicionales de arquitectura: 16 capas, 12 cabezas de atención, dimensión de embedding 768, anchura SwiGLU de 2.144, vocabulario de 12.288 tokens. Tokenizer byte-level BPE con pre-tokenización estilo GPT-2. Tokens especiales: `|endoftext|`, `|im_start|`, `|im_end|`.
 
 ## Arquitectura y entrenamiento
 
-Pollock 1.2 es un transformer decoder-only de estilo GPT-2 con 14 capas, 13 cabezas de atencion y dimension de embedding de 832. El modelo fue entrenado con `bias=False` en su forma nativa, aunque el artefacto Transformers incluye parametros de bias adicionales (puestos a cero) para mantener compatibilidad con `GPT2LMHeadModel`. El tokenizer es un byte-level BPE con pretokenizacion estilo GPT-2 y un vocabulario de 12.288 tokens, incluyendo los tokens especiales `<|endoftext|>`, `<|im_start|>` y `<|im_end|>`.
+El modelo es un Transformer decoder-only con atención causal estándar y una única innovación estructural respecto a nanoGPT: la sustitución del MLP GELU por un MLP SwiGLU con anchura intermedia de 2.144, ajustada para mantenerse dentro del presupuesto de menos de 128 millones de parámetros. Requiere una clase propia, `PollockForCausalLM`, porque `GPT2LMHeadModel` no implementa esta variante. La conversión a Transformers 5.15.1 muestra una diferencia absoluta máxima de logits de 0.0 sobre una muestra determinista de forma `[2, 64]`, lo que indica equivalencia numérica entre la implementación nativa y la empaquetada.
 
-El entrenamiento se realizo sobre el dataset `SlayerLab/minimal-en-corpus-2.5b`, una mezcla subjetiva de 15 fuentes en ingles, con deduplicacion exacta y aproximada, filtrado de idioma y decontaminacion de benchmarks. Se procesaron 10.815.406.080 tokens en aproximadamente 4 epocas, con un effective batch de 491.520 tokens, optimizador fused AdamW (betas 0.9/0.95), learning rate con decaimiento coseno de 4e-4 a 4e-5, warmup de 440 pasos, weight decay de 0.1 y grad clip de 1.0. La precision de entrenamiento fue BF16 sobre una unica NVIDIA GeForce RTX 5090, usando PyTorch 2.8.0+cu128 y nanoGPT en el commit `3adf61e`. El checkpoint final corresponde a la actualizacion 22.004.
+El entrenamiento usa una partición híbrida de optimizadores: Muon para las matrices ocultas de atención y MLP, y AdamW fusionado (betas 0.9/0.95) para embeddings, la cabeza de salida atada, parámetros de normalización y biases. El reparto se verifica antes del entrenamiento para evitar solapamientos y garantizar cobertura completa. La configuración de datos emplea una permutación global con semilla fija sobre ventanas de tokens invariantes, asignación disjunta de posiciones entre rangos DDP, enmascarado del último batch incompleto y registro del cursor global, la topología y los ajustes de barajado en cada checkpoint. Secuencia de 2.048 tokens, micro-batch de 6 por GPU, acumulación de 40 pasos globales (10 por GPU) y batch efectivo de 491.520 tokens. La tasa de aprendizaje va de 1e-2 a 1e-3 en Muon y de 3e-4 a 3e-5 en AdamW durante los dos primeros epochs. El checkpoint elegido corresponde a la actualización 32.000, con loss de validación 2,4507743919.
 
 ## Capacidades
 
-- Generacion de texto y completado de secuencias en ingles, con un estilo de modelado de lenguaje causal puro (sin instrucciones ni dialogo).
-- Razonamiento basico de sentido comun y conocimiento factual limitado, derivado del corpus de entrenamiento.
-- Capacidad de continuar texto con coherencia local a corto plazo, gracias a su ventana de contexto de 1024 tokens.
-- Soporte de tokens especiales de chat (`<|im_start|>`, `<|im_end|>`) aunque no ha sido entrenado como asistente conversacional.
-- Sin soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Multilingue: no, solo ingles.
+- Generación de texto y completado de secuencias en inglés, en modo base (no instruido ni conversacional).
+- Modelado de lenguaje causal: predicción del siguiente token, útil para perplexity y evaluación lingüística.
+- Razonamiento de sentido común físico y científico a nivel básico, según los resultados declarados en PIQA, SciQ y ARC.
+- Juicios de gramaticalidad en pares mínimos lingüísticos (BLiMP), con 78,0 % de accuracy declarada.
+- Soporte de tokens de plantilla de chat (`|im_start|`, `|im_end|`) en el tokenizer, aunque el modelo no ha sido ajustado para diálogo.
+- Capacidades multilingües: no disponibles; solo inglés.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponibles.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Educacion y formacion en IA: el modelo es ideal para ensenar el ciclo completo de entrenamiento de un LLM, desde la preparacion del corpus hasta la evaluacion, gracias a su documentacion detallada y su tamano reducido.
-- Experimentacion con fine-tuning: al ser un modelo base compacto, permite probar tecnicas de ajuste fino (LoRA, PEFT, etc.) con requisitos de hardware modestos, por ejemplo en una GPU de gama media.
-- Investigacion en interpretabilidad: su arquitectura GPT-2 simplificada facilita el analisis de mecanismos internos de atencion y representaciones, util para estudios academicos.
-- Prototipado rapido de aplicaciones de generacion de texto: se puede integrar en demos o pruebas de concepto donde no se requiera alta calidad ni cumplimiento de instrucciones.
-- Generacion de datos sinteticos para entrenar modelos mas pequenos o para aumentacion de datos en tareas de NLP en ingles.
-- Comparacion de arquitecturas y configuraciones: al estar disponible el historial de entrenamiento y el changelog, permite reproducir y comparar variaciones de hiperparametros.
+- Investigación educativa sobre entrenamiento de LLM: el modelo sirve como caso de estudio completo y reproducible, con historial de revisiones, checksums y decisiones de diseño documentadas, para cursos y tutoriales de entrenamiento desde cero.
+- Experimentos de arquitectura comparada: permite medir el efecto de sustituir MLP GELU por SwiGLU manteniendo constante el resto de la configuración (tokenizer, corpus, contexto, capas, anchura y batch efectivo), lo que aísla la contribución de ese cambio.
+- Evaluación lingüística controlada: su rendimiento en BLiMP y LAMBADA lo hace útil como línea base pequeña en estudios de adquisición de gramática y coherencia a larga distancia en modelos de menos de 128 M de parámetros.
+- Pruebas de pipelines de tokenización y preprocesado: al usar un tokenizer byte-level BPE propio con vocabulario de 12.288 tokens, sirve para validar herramientas de tokenización, conversión de formatos y verificación de equivalencia numérica entre implementaciones.
+- Desarrollo y depuración de infraestructura de inferencia: su tamaño reducido permite probar servidores, cuantizaciones y rutas de despliegue en hardware modesto antes de escalar a modelos mayores.
+- Generación de texto de relleno y prototipado rápido: para demos, tests de interfaz o generación de texto sintético en inglés donde no se requiera calidad alta ni coherencia prolongada.
+- Reproducción de recetas de optimizadores híbridos: el reparto Muon/AdamW documentado sirve para experimentar con esquemas de optimización en modelos pequeños sin coste elevado.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor, obtenidos con `lm-evaluation-harness` 0.4.12 en modo zero-shot, batch size 8 y precision BF16:
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Benchmark | Metrica | Resultado | Muestras |
-|---|---|---|---|
-| BLiMP | accuracy | 0.772015 | 67.000 |
-| LAMBADA OpenAI | accuracy | 0.292839 | 5.153 |
-| LAMBADA OpenAI | perplexity | 47.563341 | 5.153 |
-| HellaSwag | normalized accuracy | 0.300637 | 10.042 |
-| PIQA | normalized accuracy | 0.607726 | 1.838 |
-| SciQ | normalized accuracy | 0.670000 | 1.000 |
-| ARC-Easy | normalized accuracy | 0.422559 | 2.376 |
-| ARC-Challenge | normalized accuracy | 0.234642 | 1.172 |
+| Benchmark | Métrica | Valor |
+|---|---|---|
+| Minimal EN validation (split completo) | Loss | 2,4507743919 |
+| BLiMP | Accuracy | 0,780358209 |
+| LAMBADA OpenAI | Accuracy | 0,3132156026 |
+| LAMBADA OpenAI | Perplexity | 42,073792848 |
+| HellaSwag | Accuracy normalizada | 0,3043218482 |
+| PIQA | Accuracy normalizada | 0,6169749728 |
+| SciQ | Accuracy normalizada | 0,643 |
+| ARC-Easy | Accuracy normalizada | 0,4255050505 |
+| ARC-Challenge | Accuracy normalizada | 0,2474402730 |
 
-Ademas, el validation loss final sobre el subconjunto de validacion del corpus propio es de 2.535206 (mejor valor: 2.535055 en el paso 22.000). No se han publicado comparaciones con otros modelos en los mismos benchmarks.
+No se han publicado comparaciones directas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en BF16 (127M parametros), menos de 0,3 GB en cuantizacion int8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, incluyendo NVIDIA GTX 1650, RTX 3060, RTX 4090, o incluso CPU (inferencia lenta pero viable).
-- Cabe en GPUs de consumo: si, en practicamente todas las GPUs modernas, incluidas las integradas de gama alta.
-- Opciones de despliegue: compatible con transformers, vLLM, llama.cpp, Ollama, TGI y text-generation-inference (segun los tags del repositorio).
-- Latencia y throughput: no se han publicado mediciones oficiales; en una GPU moderna se espera una latencia de pocos milisegundos por token y un throughput de cientos de tokens por segundo.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB de pesos (127,8 M de parámetros) más overhead de activaciones y caché KV; en la práctica, menos de 2 GB para contextos de 2.048 tokens.
+- En fp16/bf16: alrededor de 0,26 GB de pesos; cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también funciona en CPU para inferencia por lotes pequeños.
+- Cabe en GPU consumer: sí, sin restricciones prácticas; incluso en iGPU y en CPU con rendimiento aceptable.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` (requerido por la clase `PollockForCausalLM`); otras rutas como vLLM, llama.cpp, Ollama o TGI no están documentadas en la información disponible y probablemente requieran conversión manual de pesos y definición de arquitectura.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Pollock 1.2 (SlayerLab) | 127M | 1024 | GPT-2 style | mixed-upstream-dataset-terms | Hugging Face |
-| GPT-2 small (OpenAI) | 124M | 1024 | GPT-2 | MIT | Hugging Face |
-| nanoGPT (Karpathy) | variable | variable | GPT-2 style | MIT | GitHub |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Pollock 1.6 (r008) | 127,8 M | 2.048 | other (términos del dataset) | Base, solo inglés, SwiGLU, Muon + AdamW |
+| GPT-2 small | 124 M | 1.024 | MIT | Referencia histórica; MLP GELU, tokenizer BPE de 50.257 tokens |
+| nanoGPT (config. por defecto) | ~124 M | variable | MIT | Implementación educativa de referencia; sin SwiGLU por defecto |
+| Pythia-160M | 160 M | 2.048 | Apache 2.0 | Suite de investigación con checkpoints intermedios y datos públicos |
 
-No se dispone de benchmarks comparativos directos entre Pollock 1.2 y GPT-2 small en los mismos datasets. GPT-2 small es un modelo mas maduro y ampliamente evaluado, mientras que Pollock 1.2 destaca por su transparencia documental y su proposito educativo. La licencia de Pollock 1.2 es mas restrictiva que la MIT de GPT-2.
+La comparación de rendimiento frente a estas alternativas no está disponible en la información proporcionada; los benchmarks publicados por el autor no incluyen resultados de modelos de referencia.
 
 ## Limitaciones y advertencias
 
-- Modelo base no alineado: no ha sido entrenado con RLHF ni instrucciones, por lo que no sigue ordenes ni mantiene dialogos coherentes como un asistente.
-- Riesgo de alucinacion y generacion de contenido incoherente o factualmente incorrecto, especialmente en contextos largos.
-- Ventana de contexto limitada a 1024 tokens, insuficiente para tareas que requieran memoria a largo plazo.
-- Solo soporta ingles; no es util para otros idiomas.
-- Licencia `mixed-upstream-dataset-terms`: restricciones derivadas de los datasets utilizados; se debe revisar el fichero LICENSE.md antes de cualquier uso comercial.
-- No recomendado para produccion ni aplicaciones de alto riesgo, segun el propio autor.
-- Los benchmarks fueron declarados por el autor y no verificados de forma independiente.
-- El modelo fue entrenado sobre un corpus subjetivamente seleccionado, lo que puede introducir sesgos no documentados.
+- Modelo base no instruido: no sigue instrucciones ni mantiene diálogos coherentes; no debe usarse como asistente conversacional.
+- Solo inglés: no hay soporte multilingüe documentado; el corpus es exclusivamente anglófono.
+- Contexto limitado a 2.048 tokens, insuficiente para tareas de documento largo o recuperación extensa.
+- Riesgo alto de alucinación y de generación incoherente en secuencias largas, propio de un modelo de 128 M de parámetros con 15.700 millones de tokens de exposición.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
+- Licencia `other` con nombre `mixed-upstream-dataset-terms`: las condiciones de uso comercial dependen de los términos agregados de las 15 fuentes del corpus; es necesario revisar `LICENSE.md` antes de cualquier uso comercial.
+- El autor declara explícitamente que el modelo no está destinado a producción ni a usos de alto riesgo.
+- Requiere `trust_remote_code=True` y una clase personalizada, lo que añade riesgo de seguridad y complejidad de despliegue frente a arquitecturas estándar.
+- No se documentan sesgos específicos ni evaluaciones de seguridad; al entrenarse sobre un corpus subjetivamente seleccionado, pueden persistir sesgos de las fuentes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SlayerLab/pollock-mini-lm-125m
-- Dataset de entrenamiento: https://huggingface.co/datasets/SlayerLab/minimal-en-corpus-2.5b
-- Fichero de licencia: https://huggingface.co/SlayerLab/pollock-mini-lm-125m/blob/main/LICENSE.md
-- Historial de entrenamiento (r004): https://huggingface.co/SlayerLab/pollock-mini-lm-125m/blob/main/training-history/r004.md
+- Modelo en Hugging Face: https://huggingface.co/SlayerLab/pollock-mini-lm-125m
+- Dataset de entrenamiento: https://huggingface.co/datasets/SlayerLab/minimal-en-corpus-5b
+- Licencia: https://huggingface.co/SlayerLab/pollock-mini-lm-125m/blob/main/LICENSE.md
+- Historial técnico r008: https://huggingface.co/SlayerLab/pollock-mini-lm-125m/blob/main/training-history/r008.md
 - Changelog: https://huggingface.co/SlayerLab/pollock-mini-lm-125m/blob/main/CHANGELOG.md
-- Repositorio nanoGPT: https://github.com/karpathy/nanoGPT
+- nanoGPT (implementación de referencia): https://github.com/karpathy/nanoGPT

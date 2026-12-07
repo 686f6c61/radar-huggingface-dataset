@@ -1,91 +1,109 @@
 # OneDayMaster2910/cafebert-vianli
 
 ## Resumen
-cafebert-vianli es un modelo de inferencia de lenguaje natural (NLI) en vietnamita, desarrollado por el usuario OneDayMaster2910 a partir del modelo base uitnlp/CafeBERT. Resuelve la tarea de clasificación de pares de frases en tres categorías (entailment, neutral y contradiction), un problema fundamental para sistemas de verificación de hechos, recuperación de información y razonamiento textual en vietnamita. El modelo se publica bajo licencia Apache 2.0 y está pensado para su integración en pipelines de transformers estándar.
 
-La arquitectura subyacente es un transformer encoder de tipo XLM-RoBERTa, con 559.893.507 parámetros totales y un tamaño de repositorio de 2,3 GB en formato safetensors. Se ha realizado un ajuste fino completo (full fine-tuning) de todos los pesos, sin LoRA ni capas congeladas, sobre el split de entrenamiento del dataset uitnlp/ViANLI. La longitud máxima de secuencia utilizada durante el entrenamiento es de 256 tokens.
+cafebert-vianli es un modelo de inferencia de lenguaje natural (NLI) en vietnamita, obtenido mediante ajuste fino completo (full fine-tuning) del modelo base uitnlp/CafeBERT sobre el conjunto de datos uitnlp/ViANLI. Lo publica el usuario OneDayMaster2910 en Hugging Face bajo licencia Apache 2.0. La tarea que resuelve es la clasificación de pares premisa-hipótesis en tres clases: entailment (implicación), neutral y contradiction (contradicción).
 
-El modelo es relevante por su especialización en vietnamita, un idioma con menor cobertura en modelos NLI de propósito general, y por su enfoque de ajuste completo sobre un backbone multilingüe adaptado al vietnamita. No obstante, los resultados publicados (44,90 % de accuracy y 44,66 % de Macro F1 en el test de ViANLI) indican un rendimiento moderado que conviene contextualizar antes de usarlo en producción.
+El modelo parte de CafeBERT, un encoder de la familia XLM-RoBERTa adaptado al vietnamita, y actualiza todos los pesos del backbone y de la cabeza de clasificación durante el entrenamiento, sin recurrir a LoRA ni a congelación de capas. Cuenta con 559.893.507 parámetros totales y una longitud máxima de secuencia de 256 tokens durante el entrenamiento.
+
+Es relevante como referencia práctica para tareas NLI en vietnamita dentro de pipelines de procesamiento de lenguaje, aunque sus métricas publicadas en el conjunto de test (accuracy del 45,70 % y Macro F1 del 45,67 %) sitúan su rendimiento muy cerca del azar en una tarea de tres clases, lo que conviene tener en cuenta antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa, base uitnlp/CafeBERT) con cabeza de clasificación de secuencias |
 | Parametros totales | 559.893.507 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (longitud máxima de entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Longitud de contexto | 256 tokens (longitud máxima usada en entrenamiento) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | vietnamita (vi) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo parte de uitnlp/CafeBERT, un backbone basado en la arquitectura XLM-RoBERTa adaptado al vietnamita. Sobre él se añade una cabeza de clasificación de secuencias para tres etiquetas (entailment, neutral, contradiction). El ajuste es completo: todos los pesos del backbone y de la cabeza se actualizan durante el entrenamiento, sin PEFT, LoRA ni congelación de capas.
 
-El entrenamiento se realizó sobre el split `train` del dataset uitnlp/ViANLI, con 8 épocas, learning rate 2e-05, optimizador adamw_torch, semilla 42 y longitud máxima de secuencia de 256 tokens. La model card menciona también facebook/xnli como dataset de referencia, aunque no se detalla su uso en el entrenamiento. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un modelo encoder de clasificación). No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+La arquitectura es un encoder transformer de tipo XLM-RoBERTa heredado de uitnlp/CafeBERT, con una cabeza de clasificación de tres etiquetas (entailment, neutral, contradiction) añadida para la tarea NLI. El ajuste fino es completo: se actualizan todos los parámetros del backbone y de la cabeza, sin PEFT ni capas congeladas.
+
+El entrenamiento se realizó sobre el split de train de uitnlp/ViANLI (8.012 muestras: 2.615 de entailment, 2.924 de neutral y 2.473 de contradiction) durante 8 épocas, con learning rate 2e-05, optimizador adamw_torch, longitud máxima de 256 tokens y semilla 42. La selección de checkpoint se hizo por Macro F1 sobre un split de validación de 1.000 muestras. La curva de entrenamiento muestra sobreajuste claro: la pérdida de entrenamiento baja de 4,2364 a 0,5626 mientras la de validación sube de 2,1059 a 4,4405 entre la época 1 y la 8.
 
 ## Capacidades
-- Clasificación de pares de frases (premise, hypothesis) en tres etiquetas: entailment, neutral y contradiction.
-- Inferencia de lenguaje natural en vietnamita, incluyendo relaciones semánticas entre oraciones.
-- Integración con la API `pipeline("text-classification")` de Transformers y con `AutoModelForSequenceClassification`.
-- Soporte de tokenización por pares con truncación a 256 tokens.
-- No soporta tool calling ni function calling (es un modelo de clasificación, no generativo).
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe limitada al vietnamita según la model card.
+
+- Clasificación de pares premisa-hipótesis en vietnamita con tres etiquetas: entailment, neutral y contradiction.
+- Inferencia de lenguaje natural (NLI) sobre textos cortos, con truncamiento a 256 tokens.
+- Procesamiento de texto en vietnamita exclusivamente; no se declara soporte multilingüe.
+- Integración con la API de Transformers mediante pipeline de text-classification o AutoModelForSequenceClassification.
+- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
-- Verificación de hechos en vietnamita: dado un texto fuente como premisa y una afirmación como hipótesis, el modelo clasifica si la afirmación se deduce, es neutral o contradice la fuente; útil en pipelines de fact-checking automatizado.
-- Filtrado de respuestas en sistemas de preguntas y respuestas: comprobar si una respuesta candidata está respaldada por el contexto recuperado antes de mostrarla al usuario.
-- Detección de contradicciones en bases de conocimiento: comparar pares de afirmaciones extraídas de documentos para señalar inconsistencias.
-- Enriquecimiento de datasets NLI en vietnamita: usar el modelo como etiquetador débil para preanotar pares de frases y reducir el esfuerzo de anotación manual.
-- Evaluación de sistemas de resumen: verificar si las frases del resumen se derivan del documento original mediante clasificación entailment/neutral/contradiction.
-- Moderación de contenido basada en consistencia: comprobar si un mensaje contradice políticas o afirmaciones previas registradas en vietnamita.
-- Búsqueda semántica con reordenación: reordenar pares consulta-documento según la probabilidad de entailment para mejorar la relevancia.
+
+- Detección de contradicciones en bases de conocimiento: comparar pares de frases extraídas de un corpus vietnamita para marcar afirmaciones incompatibles antes de consolidar datos.
+- Verificación de respuestas en sistemas de preguntas y respuestas: dado un pasaje como premisa y una respuesta candidata como hipótesis, clasificar si la respuesta se deduce del pasaje.
+- Moderación de contenido basada en hechos: contrastar afirmaciones de usuarios con textos de referencia y señalar contradicciones directas.
+- Enriquecimiento de datasets NLI: usar el modelo como etiquetador auxiliar para preanotar pares premisa-hipótesis en vietnamita y revisar manualmente después.
+- Filtrado en pipelines de resumen: comprobar si cada frase del resumen está implicada por el documento original y descartar las que lo contradigan.
+- Evaluación de consistencia en traducción o parafraseo: comparar la frase original con su paráfrasis o traducción de vuelta para detectar cambios de significado.
+- Componente de investigación en NLP vietnamita: servir como línea base reproducible para comparar con otros encoders ajustados sobre ViANLI.
 
 ## Benchmarks y rendimiento
 
-| Tarea / split | Metrica | Valor |
-|---|---|---|
-| vianli (test) | Accuracy | 44,90 % |
-| vianli (test) | Macro F1 | 44,66 % |
-| vianli (validación) | Best Macro F1 | 48,33 % |
+Resultados publicados por el autor en el split de test de ViANLI (1.000 muestras):
 
-No se han publicado resultados comparativos con otros modelos NLI en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Accuracy | 45,70 % |
+| Macro F1 | 45,67 % |
+| Macro Precision | 45,71 % |
+| Macro Recall | 45,70 % |
+| Mejor Macro F1 en validación | 47,04 % |
+
+Evolución por época (validación):
+
+| Epoca | Train loss | Validation loss | Validation accuracy | Validation Macro F1 |
+|---|---|---|---|---|
+| 1 | 4,2364 | 2,1059 | 44,20 % | 35,59 % |
+| 2 | 3,3236 | 2,1802 | 43,70 % | 43,58 % |
+| 3 | 2,7276 | 2,3214 | 45,80 % | 45,88 % |
+| 4 | 1,7054 | 2,5876 | 46,50 % | 46,42 % |
+| 5 | 1,4051 | 3,1446 | 47,00 % | 47,04 % |
+| 6 | 0,7923 | 3,7728 | 46,50 % | 46,41 % |
+| 7 | 0,7614 | 4,2714 | 46,50 % | 46,29 % |
+| 8 | 0,5626 | 4,4405 | 46,30 % | 46,08 % |
+
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp32: aproximadamente 2,2 GB solo para pesos (559,9 M de parámetros × 4 bytes), más activaciones y overhead del runtime.
-- VRAM estimada en fp16/bf16: aproximadamente 1,1 GB para pesos, más overhead.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 en lotes pequeños; A100, H100, RTX 4090, RTX 3090 o RTX 3060 son suficientes.
-- Cabe en GPU de consumo: sí, en modelos como RTX 3060 (12 GB), RTX 4060 Ti (8/16 GB), RTX 4070, RTX 4080 y RTX 4090.
-- Opciones de despliegue: Transformers con PyTorch, pipeline de text-classification, TorchServe, FastAPI con Transformers, ONNX Runtime si se exporta manualmente; no se han publicado variantes GGUF para llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia en fp32: aproximadamente 2,2 GB solo para pesos, más overhead de activaciones y tokenizador; en fp16 alrededor de 1,1 GB.
+- El tamaño reducido permite ejecución en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y similares con al menos 4 GB de VRAM.
+- También es viable en CPU para volúmenes moderados, dado el tamaño del modelo y la longitud máxima de 256 tokens.
+- Opciones de despliegue: Transformers con pipeline de text-classification, AutoModelForSequenceClassification, y servidores de inferencia compatibles con modelos de la familia XLM-RoBERTa (por ejemplo, Text Generation Inference no aplica por ser clasificación; vLLM y llama.cpp no están orientados a este tipo de encoder, aunque existen alternativas como ONNX Runtime o TorchServe).
+- No se publican datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Rendimiento NLI |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OneDayMaster2910/cafebert-vianli | 559,9 M | 256 | vi | Apache 2.0 | 44,90 % accuracy / 44,66 % Macro F1 (ViANLI test) |
-| uitnlp/CafeBERT (base) | no disponible | no disponible | vi | no disponible | no disponible (modelo base, sin cabeza NLI) |
-| XLM-RoBERTa base | 278 M | 512 | multilingüe (100 idiomas) | MIT | no disponible en esta ficha |
-| XLM-RoBERTa large | 559,9 M | 512 | multilingüe (100 idiomas) | MIT | no disponible en esta ficha |
+| cafebert-vianli | 559.893.507 | 256 tokens | NLI vietnamita (3 clases) | Apache 2.0 | Hugging Face |
+| uitnlp/CafeBERT (base) | no disponible | no disponible | Modelo base vietnamita | no disponible | Hugging Face |
+| XLM-RoBERTa base | no disponible en la informacion | no disponible | Modelo multilingüe base | no disponible | Hugging Face |
 
-La comparación con XLM-RoBERTa se incluye por la coincidencia de arquitectura y tamaño, pero no se dispone de resultados NLI en vietnamita para esos modelos en la información proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
-- Rendimiento moderado: 44,90 % de accuracy y 44,66 % de Macro F1 en el test de ViANLI, con una mejor validación de 48,33 % de Macro F1; insuficiente para aplicaciones de alta precisión sin validación adicional.
-- Especializado exclusivamente en vietnamita; no se garantiza un comportamiento correcto en otros idiomas.
-- Longitud máxima de 256 tokens, lo que limita el análisis de documentos largos sin truncación previa.
-- Modelo de clasificación, no generativo: no puede producir texto, razonar de forma abierta ni ejecutar herramientas.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de clasificaciones erróneas o sobreconfiadas en pares ambiguos.
-- No se documentan sesgos específicos ni la composición demográfica del dataset ViANLI en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero los datasets de origen (uitnlp/ViANLI y facebook/xnli) tienen sus propias condiciones que deben revisarse.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta; no hay evidencia de validación por parte de la comunidad.
-- No se han publicado variantes cuantizadas ni formatos alternativos de despliegue.
+
+- Rendimiento próximo al azar: con tres clases equilibradas, un clasificador aleatorio obtendría en torno al 33 % de accuracy; el 45,70 % publicado indica una capacidad discriminativa muy limitada.
+- Sobreajuste evidente: la pérdida de validación crece de forma monotónica a partir de la época 2, y el mejor checkpoint se alcanza en la época 5 con Macro F1 del 47,04 %.
+- Solo vietnamita: no se declara soporte para otros idiomas, incluido el castellano.
+- Contexto corto: las entradas se truncan a 256 tokens, lo que limita el uso con premisas largas.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas sistemáticas en pares ambiguos o de dominio distinto al de ViANLI.
+- Sesgos: no se documentan análisis de sesgo; el modelo hereda los del corpus ViANLI y del modelo base CafeBERT.
+- Licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento (ViANLI y XNLI) tienen sus propias condiciones, que deben consultarse en los repositorios originales.
+- No recomendado para producción sin una evaluación previa sobre el dominio objetivo y, preferiblemente, un reentrenamiento con más datos o un ajuste más controlado.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/OneDayMaster2910/cafebert-vianli
-- Modelo base uitnlp/CafeBERT: https://huggingface.co/uitnlp/CafeBERT
-- Dataset uitnlp/ViANLI: https://huggingface.co/datasets/uitnlp/ViANLI
-- Dataset facebook/xnli: https://huggingface.co/datasets/facebook/xnli
+- Modelo base CafeBERT: https://huggingface.co/uitnlp/CafeBERT
+- Dataset ViANLI: https://huggingface.co/datasets/uitnlp/ViANLI
+- Dataset XNLI: https://huggingface.co/datasets/facebook/xnli

@@ -2,104 +2,102 @@
 
 ## Resumen
 
-Spot Snake d1-2B v0.1 es un modelo de decisión derivado de LiquidAI/d1-2B, ajustado por Lucasgitguy-co para elegir movimientos en el videojuego Spot's Biscuit Snake. El modelo no genera texto libre ni código: recibe el estado de la partida y una lista de movimientos seguros, y devuelve una clasificación sobre cuál de ellos elegir. Se entrenó sobre el dataset Spot Snake Decisions v0.1 para imitar a un profesor heurístico que maximiza el espacio libre disponible en el tablero.
+Spot Snake d1-2B v0.1 es un ajuste fino de LiquidAI/d1-2B, un modelo de la familia LFM de Liquid AI, realizado por el desarrollador independiente Lucasgitguy-co. El modelo se ha post-entrenado para una tarea muy concreta: elegir movimientos en el juego Spot's Biscuit Snake, un clon de la serpiente en el que el juego presenta los movimientos seguros disponibles y el modelo debe ordenarlos para seleccionar el mejor. No es un modelo de propósito general, sino un modelo de decisión especializado en un dominio cerrado.
 
-El modelo base es un d1-2B de Liquid AI, con 1.918.181.888 parámetros totales (aproximadamente 1,92 mil millones), arquitectura de tipo `lfm3_vl` (con componentes de visión y lenguaje) y pesos distribuidos en safetensors bf16, GGUF y ONNX. El ajuste se realizó mediante un adaptador de rango 8 en formato propio (no PEFT), posteriormente fusionado en los pesos completos. El repositorio ocupa 11,8 GB e incluye el código de inferencia upstream de Liquid AI sin modificar.
+La relevancia del modelo es fundamentalmente metodológica: demuestra cómo un modelo base de 2B parámetros puede pasar de un 25,32 % de acuerdo con un profesor heurístico a un 99,41 % en un conjunto de test retenido mediante un ajuste fino ligero (adaptador de rango 8). Además, el autor publica artefactos de despliegue poco habituales en este tipo de experimentos: pesos en safetensors, GGUF para llama.cpp, un paquete ONNX q4f16 que corre en el navegador con WebGPU y un bundle de un solo archivo.
 
-Su relevancia es acotada: es un ejemplo de post-entrenamiento de un modelo pequeño para una tarea de decisión cerrada dentro de un juego concreto, con métricas de acuerdo con el profesor (99,41 % en test retenido) en lugar de métricas de rendimiento de juego. No se han medido puntuaciones, tasa de victorias ni latencia. La licencia es personalizada (LvW-license-Snake-1.0), lo que limita el uso comercial por herencia de la LFM Open License v1.0 del modelo base.
+El modelo tiene 1.918.181.888 parámetros reales (aproximadamente 1,92B), hereda la arquitectura y el runtime de d1-2B y conserva su proyector de visión, aunque este no se ha probado. El repositorio ocupa 11,8 GB e incluye pesos completos en bf16, adaptador, cuantizaciones y código de inferencia upstream.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `lfm3_vl` (modelo base LiquidAI/d1-2B; transformer con componentes de visión y lenguaje) |
-| Parámetros totales | 1.918.181.888 (~1,92 mil millones) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Derivada de LiquidAI/d1-2B (familia LFM, runtime upstream d1); no se detalla en la model card |
+| Parametros totales | 1.918.181.888 (aprox. 1,92B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | bf16 (pesos completos), GGUF F16, GGUF Q4_K_M, ONNX q4f16 (decoder con gate/up int4 y down int8, bloques de 32) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | bf16 (pesos completos), GGUF F16, GGUF Q4_K_M, ONNX q4f16 (gate y up int4, down int8, bloques de 32) |
+| Idiomas soportados | no disponible |
 | Licencia | LvW-license-Snake-1.0 (LFM Open License v1.0 para el modelo base + Apache-2.0 para las contribuciones nuevas) |
-| Formato de pesos | safetensors (bf16), GGUF (F16, Q4_K_M, bundle), ONNX (q4f16 con fichero de datos externo), adaptador de rango 8 en formato propio |
+| Formato de pesos | safetensors (bf16), GGUF (F16 y Q4_K_M), ONNX (decoder_q4f16), adaptador en formato propio (no PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/d1-2B, etiquetado como `lfm3_vl`, que combina un decodificador de lenguaje con un proyector de visión (`mmproj-f16.gguf`, no testeado). El ajuste se realizó mediante un adaptador de rango 8 en un formato personalizado, no compatible con PEFT, que después se fusionó en los pesos completos en bf16. El código de ejecución y el tokenizador son los upstream de Liquid AI, incluidos sin cambios en el repositorio; la carga requiere `trust_remote_code=True`.
+El modelo parte de LiquidAI/d1-2B en la revisión `10e7671d44` y conserva el código de runtime upstream, el tokenizador y el proyector de visión sin modificar. El ajuste fino se realizó mediante un adaptador de rango 8 en un formato propio, que posteriormente se fusionó con los pesos base para generar los safetensors completos en bf16. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset más allá de su origen (Lucasgitguy-co/spot-snake-decisions-v0.1) ni si se aplicaron técnicas de RLHF o DPO.
 
-El entrenamiento se hizo sobre el dataset Spot Snake Decisions v0.1, en el que el juego proporciona los movimientos seguros y el modelo debe ordenarlos imitando a un profesor heurístico que conserva el mayor espacio libre. No se documentan el número de tokens, la composición detallada del dataset ni el uso de RLHF o DPO. La innovación técnica destacable es la integración del modelo en el juego mediante una ruta ONNX WebGPU: el fichero `onnx/decoder_q4f16.onnx` es el `decoder_q4f16` de LiquidAI/d1-2B-ONNX (revisión `2fd6148`) con solo el último bloque sustituido por los pesos ajustados, re-cuantizados en el mismo layout (gate y up en int4, down en int8, bloques de 32). El grafo ONNX es el de Liquid AI, sin modificar.
+El entrenamiento es de destilación desde un profesor heurístico: el juego ofrece los movimientos seguros y el profesor etiqueta cuál mantiene más espacio abierto. El objetivo declarado es copiar a ese profesor, no superarlo. La innovación técnica destacable no está en la arquitectura sino en el pipeline de despliegue: el autor reemplaza únicamente la parte entrenada del decoder ONNX de LiquidAI/d1-2B-ONNX (los tres pesos feed-forward del último bloque, re-cuantizados en el mismo layout) manteniendo el grafo original intacto, lo que permite ejecutar el modelo en el navegador vía ONNX Runtime Web con WebGPU.
 
 ## Capacidades
 
-- Clasificación de movimientos en Spot's Biscuit Snake: recibe el estado y la lista de movimientos seguros y elige uno.
-- Razonamiento de decisión restringido al conjunto de acciones que el juego ya marca como seguras; no genera movimientos nuevos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: modo de visión heredado del modelo base (proyector `mmproj-f16.gguf` incluido pero no testeado); no se documenta thinking mode, audio ni otras modalidades.
-- Inferencia en navegador vía ONNX Runtime Web sobre WebGPU (ruta usada por el juego al seleccionar «Model: d1-2B»).
+- Selección de movimientos en Spot's Biscuit Snake: ordena los movimientos seguros que presenta el juego y elige uno.
+- Razonamiento restringido al estado del juego: recibe un estado y una pregunta de elección, y emite una decisión.
+- Inferencia multimodal heredada: conserva el proyector de visión de d1-2B, aunque el autor indica que no se ha probado.
+- Ejecución en navegador: variante ONNX q4f16 compatible con ONNX Runtime Web y WebGPU.
+- Ejecución local con llama.cpp: variantes GGUF F16 y Q4_K_M con endpoint `/v1/systemone`.
+- No se documentan capacidades de tool calling, agentes, multi-step reasoning ni multilingüismo específicas para este ajuste.
 
 ## Casos de uso
 
-- Integración en Spot's Biscuit Snake como jugador automático: el juego ya ofrece la opción «Model: d1-2B» y ejecuta el ONNX q4f16 en el navegador mediante WebGPU, por lo que el modelo puede desplegarse sin backend.
-- Servidor local de decisión para partidas: `scripts/serve.py` levanta el juego en `http://127.0.0.1:8000` con los pesos safetensors, útil para probar variantes del juego sin depender de la web.
-- Evaluación de heurísticas de juego: al imitar a un profesor concreto, sirve como referencia para comparar políticas alternativas midiendo acuerdo con el profesor sobre el mismo conjunto de estados.
-- Despliegue ligero con llama.cpp: `llama-server -m gguf/model-Q4_K_M.gguf --port 8099` expone el endpoint `/v1/systemone` para consultar decisiones desde otras herramientas o scripts de análisis.
-- Distribución de un único fichero: el bundle GGUF de 1.479 GB agrupa modelo Q4_K_M y proyector de visión, útil para descargas reproducibles con verificación sha256 al desempaquetar.
-- Investigación sobre post-entrenamiento de modelos pequeños: el repositorio incluye `metrics.json`, `training.json` y `reload-check.json`, lo que permite reproducir el ajuste y auditar las comprobaciones de recarga y cuantización.
+- Integración en el juego Spot's Biscuit Snake: el modelo se usa como oponente o asistente controlado por la opción "Model: d1-2B" del juego, ejecutándose en el navegador mediante el decoder ONNX q4f16 y WebGPU, sin necesidad de servidor.
+- Investigación sobre destilación de heurísticas: sirve como caso de estudio reproducible de cómo un adaptador de rango 8 sobre un modelo de 2B eleva el acuerdo con un profesor del 25,32 % al 99,41 %, con métricas y scripts publicados.
+- Pruebas de despliegue GGUF: permite validar pipelines de llama.cpp (revisión `1b6935b` o posterior) con un modelo pequeño y un endpoint propio, útil para comparar latencia y fidelidad entre F16 y Q4_K_M.
+- Benchmark de cuantización: el autor publica comparaciones de acuerdo con el profesor entre safetensors, F16 GGUF, Q4_K_M GGUF y ONNX q4f16, lo que permite medir el impacto de cada cuantización en una tarea de decisión concreta.
+- Educación y demos de IA en el navegador: el paquete ONNX y el bundle de un solo archivo facilitan demostraciones de inferencia local en WebGPU sin infraestructura de servidor.
+- Evaluación de licencias híbridas: el modelo combina LFM Open License v1.0 y Apache-2.0, lo que lo convierte en un ejemplo práctico para estudiar obligaciones de cumplimiento en modelos derivados.
 
 ## Benchmarks y rendimiento
 
-Las métricas publicadas miden acuerdo con el profesor (no puntuación de juego, tasa de victorias ni velocidad):
+Los únicos datos publicados miden el acuerdo con el profesor heurístico, no la puntuación de juego, la tasa de victoria ni la velocidad, que el autor indica explícitamente que no se han medido.
 
-| Comprobación | Acuerdo con el profesor |
+| Comprobacion | Acuerdo con el profesor |
 |---|---|
-| Modelo base, validación | 25,32 % (1.785 filas) |
-| Mejor de 2 épocas, validación | 99,10 % (1.785 filas) |
+| Modelo base, validacion | 25,32 % (1.785 filas) |
+| Mejor de 2 epocas, validacion | 99,10 % (1.785 filas) |
 | Checkpoint seleccionado, test retenido | 99,41 % (1.708 filas) |
 | Ficheros guardados recargados, subconjunto de test | 100,00 % (32 filas) |
-| `model-f16.gguf`, mismo movimiento que safetensors | 100,00 % (32 filas) |
-| `model-Q4_K_M.gguf`, mismo movimiento que safetensors | 100,00 % (32 filas) |
-| ONNX q4f16 (ONNX Runtime CPU, código del repo), test | 98,95 % (1.708 filas) |
+| model-f16.gguf, mismo movimiento que safetensors | 100,00 % (32 filas) |
+| model-Q4_K_M.gguf, mismo movimiento que safetensors | 100,00 % (32 filas) |
+| ONNX q4f16, test retenido | 98,95 % (1.708 filas) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Como referencia por tamaño de pesos: bf16 completo requiere en torno a 3,8 GB solo para pesos; GGUF Q4_K_M y ONNX q4f16 reducen el peso a aproximadamente 1,5 GB.
-- GPU recomendadas: no disponibles. El modelo base d1-2B es de tamaño reducido y el despliegue documentado prioriza CPU (ONNX Runtime CPU) y llama.cpp.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; por tamaño, el formato Q4_K_M y el ONNX q4f16 son compatibles con GPUs de consumo típicas, pero el autor no lo verifica.
-- Opciones de despliegue: `scripts/serve.py` con safetensors (requiere `transformers>=5.22,<6`, torch y safetensors), `llama-server` de llama.cpp (revisión `1b6935b` o posterior), ONNX Runtime Web sobre WebGPU en navegador.
-- Latencia y throughput: no disponibles; el autor indica explícitamente que la velocidad no se ha medido.
+- VRAM estimada: no disponible de forma explícita; con 1,92B parámetros, los pesos bf16 ocupan aproximadamente 3,8 GB y la variante Q4_K_M alrededor de 1,1-1,5 GB (el bundle completo pesa 1,479 GB).
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU consumer con 6-8 GB de VRAM debería alojar la variante Q4_K_M; la bf16 requiere del orden de 8 GB.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares; el autor no publica una lista oficial.
+- Opciones de despliegue: llama.cpp (`llama-server` con GGUF), ONNX Runtime Web con WebGPU en navegador, `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)` y el script `scripts/serve.py` incluido en el repositorio del dataset.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spot Snake d1-2B v0.1 | ~1,92 mil millones | no disponible | Decisión en Spot's Biscuit Snake | LvW-license-Snake-1.0 | Hugging Face (safetensors, GGUF, ONNX) |
-| LiquidAI/d1-2B (base) | ~1,92 mil millones | no disponible | Modelo multimodal de propósito general | LFM Open License v1.0 | Hugging Face |
-| LiquidAI/d1-2B-ONNX | ~1,92 mil millones | no disponible | Decodificador ONNX del base | LFM Open License v1.0 | Hugging Face |
+| Spot Snake d1-2B v0.1 | 1,92B | no disponible | 99,41 % de acuerdo con el profesor en test | LvW-license-Snake-1.0 | Hugging Face, GGUF, ONNX |
+| LiquidAI/d1-2B (base) | aprox. 2B | no disponible | 25,32 % de acuerdo con el profesor en validación | LFM Open License v1.0 | Hugging Face |
+| LiquidAI/d1-2B-ONNX | aprox. 2B | no disponible | no disponible | LFM Open License v1.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada; las métricas de Spot Snake d1-2B miden acuerdo con un profesor heurístico y no son trasladables a los modelos base.
+No se dispone de datos de otros modelos especializados en Spot's Biscuit Snake para una comparación directa.
 
 ## Limitaciones y advertencias
 
-- Solo ordena los movimientos que el juego ya marca como seguros; es imprescindible mantener las comprobaciones de colisión del juego.
-- El profesor es una heurística, no un jugador óptimo; igualarlo es el objetivo declarado, no superar el rendimiento humano.
+- Solo ordena movimientos que el juego ya marca como seguros; es obligatorio mantener las comprobaciones de colisión del propio juego.
+- El profesor es una heurística, no un jugador óptimo; igualarlo es el objetivo declarado, no superarlo.
 - Las puntuaciones de confianza no están calibradas tras el entrenamiento.
-- No se han medido puntuación de juego, tasa de victorias ni velocidad; el acuerdo con el profesor no equivale a rendimiento en partida.
-- El proyector de visión (`mmproj-f16.gguf`) se incluye sin testear; las capacidades de visión no están verificadas en este ajuste.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no evaluado; el modelo está restringido a clasificar entre movimientos seguros, lo que reduce el espacio de salida.
-- Licencia: LvW-license-Snake-1.0 aplica la LFM Open License v1.0 al modelo en su conjunto, por lo que persiste el límite de uso comercial del modelo base; las contribuciones nuevas van bajo Apache-2.0. No es posible relicenciar como MIT o Apache-2.0 puro.
-- El bundle GGUF no puede ejecutarse directamente en llama.cpp; requiere desempaquetado previo con `gguf_bundle.py`.
-- El adaptador de rango 8 está en formato propio, no PEFT, lo que complica su reutilización con herramientas estándar.
+- No se han medido puntuación de juego, tasa de victoria ni velocidad; el acuerdo con el profesor no es una métrica de rendimiento en el juego.
+- El proyector de visión se incluye sin modificar y no ha sido probado.
+- La licencia LFM Open License v1.0 impone su límite de uso comercial al modelo en su conjunto; no es posible relicenciarlo como MIT o Apache-2.0 puro.
+- El adaptador se distribuye en un formato propio, no PEFT, lo que complica su reutilización con herramientas estándar.
+- No se documentan sesgos, comportamiento multilingüe ni riesgos de alucinación específicos; al ser un modelo de decisión cerrado, el riesgo de alucinación se limita a la elección de movimientos fuera de la distribución entrenada.
+- El bundle GGUF de un solo archivo no puede ejecutarse directamente con llama.cpp; requiere descomprimirlo con `gguf_bundle.py`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/spot-snake-d1-2B-v0.1
-- Dataset: https://huggingface.co/datasets/Lucasgitguy-co/spot-snake-decisions-v0.1
+- Dataset de decisiones: https://huggingface.co/datasets/Lucasgitguy-co/spot-snake-decisions-v0.1
+- Colección Spot Snake models: https://huggingface.co/collections/Lucasgitguy-co/spot-snake-models-6aec255c05f37ecf15f1fe33
 - Modelo base: https://huggingface.co/LiquidAI/d1-2B
 - Modelo base ONNX: https://huggingface.co/LiquidAI/d1-2B-ONNX
 - Juego Spot's Biscuit Snake: https://github.com/Gitguy268/spot-snake
-- Colección Spot Snake models: https://huggingface.co/collections/Lucasgitguy-co/spot-snake-models-6aec255c05f37ecf15f1fe33
-- Informe técnico (paper): docs/paper.md y docs/paper.pdf dentro del repositorio del modelo
-- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
+- Documentación de ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
+- Informe técnico, PDF y BibTeX: rutas `docs/paper.md`, `docs/paper.pdf` y `docs/citation.bib` dentro del repositorio del modelo

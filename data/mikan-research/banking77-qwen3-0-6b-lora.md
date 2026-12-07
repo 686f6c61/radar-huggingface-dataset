@@ -2,98 +2,106 @@
 
 ## Resumen
 
-El modelo `mikan-research/banking77-qwen3-0.6b-lora` es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base `Qwen/Qwen3-0.6B` para una tarea muy concreta: la clasificación de intenciones en mensajes de clientes de banca online segun el conjunto de datos Banking77. Lo desarrolla mikan-research como parte de Mikan, un pipeline de destilacion que transfiere el comportamiento de un modelo grande (profesor) a un modelo pequeno (estudiante) en una tarea estrecha, y que verifica la no inferioridad estadistica del estudiante mediante un margen pre-registrado.
+banking77-qwen3-0.6b-lora es un adaptador LoRA para el modelo base Qwen/Qwen3-0.6B, desarrollado por mikan-research dentro del proyecto Mikan. Su funcion es clasificar mensajes de clientes de banca online en una de las 77 categorias de intencion del dataset Banking77 (por ejemplo, tarjeta no recibida, tipo de cambio incorrecto o retirada de efectivo pendiente). El modelo no genera texto libre: recibe un mensaje corto y devuelve la etiqueta de intencion correspondiente.
 
-El adaptador se entrena sobre las 8.222 muestras de entrenamiento de Banking77, usando como etiquetas las predicciones de un profesor de gran tamano (`Qwen3-30B-A3B-Instruct-2507-FP8`) en regimen de 10-shot. El resultado es un adaptador de apenas 0,1 GB que alcanza un 85,6 % de exactitud en el conjunto de test (3.080 ejemplos), igualando al profesor con un intervalo de confianza del 95 % que descarta una degradacion superior a 0,8 puntos.
+El adaptador se entrena mediante destilacion de un modelo profesor mucho mayor, Qwen3-30B-A3B-Instruct-2507-FP8 en configuracion de 10 ejemplos (10-shot), que etiqueta 8.222 mensajes de entrenamiento. El alumno aprende a replicar esas respuestas. El resultado es un adaptador de unos 40 MB que se ejecuta sobre un modelo base de 0,6 mil millones de parametros, aproximadamente 50 veces mas pequeno que el profesor, y que alcanza una precision del 85,6 % en el conjunto de test de Banking77, identica a la del profesor segun el autor.
 
-La relevancia practica esta en el desacoplamiento entre capacidad y coste: se sustituye un modelo MoE de 30.000 millones de parametros totales por un adaptador LoRA de rango 16 sobre un modelo denso de 0,6 mil millones, manteniendo la precision en la tarea. El modelo esta pensado exclusivamente para clasificacion de intenciones en dominio bancario, no como modelo generativo de proposito general.
+La relevancia practica esta en el coste y la privacidad: el modelo cabe en hardware modesto, puede ejecutarse en local sin enviar texto de usuarios a servidores de terceros y ofrece una alternativa economica para enrutar tickets de soporte. El proyecto aplica una prueba de no inferioridad con margen pre-registrado (2 puntos porcentuales con un 95 % de confianza) antes de entrenar, lo que refuerza la validez de la comparacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r=16, alpha=32) sobre transformer decoder-only denso (Qwen3-0.6B) |
-| Parametros totales | No disponible (adaptador LoRA sobre modelo base de 0,6 mil millones de parametros) |
-| Parametros activos | No aplica (el modelo base no es MoE) |
-| Longitud de contexto | No disponible en la model card (heredada del modelo base Qwen3-0.6B) |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base admite las cuantizaciones habituales de Qwen3) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base `Qwen/Qwen3-0.6B` |
+| Arquitectura | LoRA (Low-Rank Adaptation) sobre transformer decoder-only Qwen3-0.6B |
+| Parametros totales | 0,6 mil millones (modelo base); adaptador LoRA de ~40 MB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | adaptador en safetensors (fp); variantes del autor en 4 bits (GGUF y w4a16) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `Qwen/Qwen3-0.6B`, un transformer decoder-only denso de la familia Qwen3. El LoRA usa rango 16 y alpha 32, aplicado a todas las proyecciones lineales del modelo base. El entrenamiento emplea perdida unicamente sobre la completion (la etiqueta de intencion generada), con learning rate 0,0002, schedule coseno, 3 epocas, tamano de batch 32, precision fp16 y AdamW de 8 bits. Se ejecuto con Unsloth 2026.11.12 y TRL 1.19.0 sobre una unica GPU Tesla T4 en 14 minutos.
+El modelo base Qwen3-0.6B es un transformer decoder-only de 0,6 mil millones de parametros. Sobre el se aplica un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se suman a determinadas capas del modelo base y que son las unicas que se entrenan. Esto reduce drasticamente el coste de entrenamiento y el tamano del artefacto resultante (unos 40 MB). La inferencia se realiza cargando primero Qwen/Qwen3-0.6B y despues el adaptador con la libreria PEFT.
 
-El dato de entrenamiento son las 8.222 muestras del split de entrenamiento de Banking77, con etiquetas generadas por el profesor `Qwen3-30B-A3B-Instruct-2507-FP8` en regimen de 10-shot. El checkpoint final (epoca 3 de 3) se selecciono sobre un split de validacion reservado y el test se predijo una sola vez. El prompt de inferencia es un mensaje de sistema corto sin lista de etiquetas y con el modo thinking desactivado (`enable_thinking=False`).
-
-La innovacion metodologica no esta en la arquitectura sino en el protocolo de evaluacion: se pre-registra un margen de no inferioridad δ = 2 puntos y se comprueba con bootstrap pareado. El resultado (diferencia profesor − estudiante de 0,1 puntos, IC 95 % [−0,8, 0,9]) permite declarar que el estudiante no es inferior al profesor dentro del margen.
+El entrenamiento sigue un esquema de destilacion: el profesor Qwen3-30B-A3B-Instruct-2507-FP8, con 10 ejemplos en contexto, etiqueta los 8.222 mensajes de entrenamiento del dataset Banking77, y el alumno se ajusta para reproducir esas etiquetas. El prompt de inferencia es un mensaje de sistema corto sin lista de etiquetas, y el modo de razonamiento (thinking) del modelo base se desactiva. La evaluacion se define de antemano con una regla de no inferioridad: el alumno aprueba si, con un 95 % de confianza, no es mas de 2 puntos porcentuales peor que el profesor. Ambos se evaluan una sola vez sobre 3.080 mensajes de test con anotaciones humanas.
 
 ## Capacidades
 
-- Clasificacion de intenciones en mensajes de clientes de banca online sobre las 77 clases de Banking77.
-- Generacion de texto restringida a la etiqueta de intencion (respuesta corta, `max_new_tokens=24` en el ejemplo de uso).
-- Inferencia determinista en el uso recomendado (`do_sample=False`).
-- Modo thinking desactivado por diseno para esta tarea.
-- No soporta tool calling, function calling ni razonamiento multi-paso como capacidad entrenada.
-- No se documentan capacidades multilingues especificas; el dataset Banking77 es en ingles.
-- No se documentan capacidades de vision ni audio.
+- Clasificacion de intenciones en 77 categorias fijas del dominio de banca online (Banking77).
+- Generacion de texto restringida a la etiqueta de intencion; no esta pensada para respuestas conversacionales abiertas.
+- Integracion con `transformers` y `peft` para carga del adaptador en Python.
+- Desactivacion del modo thinking del modelo base para inferencia directa y determinista (decodificacion greedy).
+- Compatibilidad con despliegue en vLLM (variante w4a16) y llama.cpp (variante GGUF) mediante las versiones publicadas por el autor.
+- Entrenamiento adicional posible: al ser un adaptador LoRA, puede reajustarse o fusionarse con el modelo base.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte bancario: el adaptador clasifica cada mensaje entrante en una de las 77 intenciones (por ejemplo, "card_arrival", "transfer_not_received") y permite dirigirlo al equipo o flujo automatizado correspondiente con un coste de inferencia minimo.
-- Triaje en chatbots de atencion al cliente: integrado como primer paso de un pipeline, identifica la intencion antes de invocar el modelo generativo o el sistema de resolucion, reduciendo llamadas a modelos grandes.
-- Etiquetado automatico a escala de conversaciones historicas: al ejecutarse sobre un modelo de 0,6 mil millones con un adaptador de 0,1 GB, permite procesar grandes volumenes de mensajes en hardware modesto (una T4 es suficiente para el entrenamiento, y la inferencia cabe en GPUs de consumo).
-- Clasificacion en entornos con requisitos de coste y latencia estrictos: sustituye a un modelo MoE de 30.000 millones por una alternativa densa de 0,6 mil millones sin perdida de precision estadisticamente demostrable en esta tarea.
-- Investigacion sobre destilacion y no inferioridad: sirve como caso reproducible de pipeline Mikan para estudiar transferencia de comportamiento de profesor a estudiante con garantias estadisticas.
-- Filtrado y analitica de feedback de clientes: clasificar quejas y solicitudes por intencion para agregar metricas de producto o detectar picos en categorias concretas.
-- Base para fine-tuning adicional en dominios bancarios propios: al ser un adaptador LoRA con licencia Apache 2.0, puede reentrenarse o combinarse con otros adaptadores sobre el mismo modelo base.
+- Enrutamiento de tickets de soporte: clasificar cada mensaje entrante en una de las 77 intenciones para dirigirlo al equipo o al articulo de ayuda adecuado, con un coste de inferencia minimo al ejecutarse sobre un modelo de 0,6B.
+- Triaje en tiempo real en chat de banca online: el modelo devuelve una etiqueta en pocos tokens (max_new_tokens=24), lo que permite responder con baja latencia en flujos conversacionales.
+- Despliegue on-premise con requisitos de privacidad: al ejecutarse en hardware propio, el texto de los clientes no sale de la infraestructura del banco, lo que facilita el cumplimiento normativo.
+- Clasificacion por lotes de historicos de mensajes: procesar grandes volumenes de conversaciones archivadas para analitica o para etiquetar datos de entrenamiento de otros sistemas.
+- Prototipado rapido en Python: cargar el adaptador con `transformers` y `peft` para validar una taxonomia de intenciones antes de invertir en un modelo mayor.
+- Ejecucion en portatiles o equipos sin GPU: la variante GGUF de 397 MB permite probar el clasificador en local con llama.cpp.
+- Base para ajuste fino adicional: el adaptador puede servir como punto de partida para adaptar la taxonomia a un catalogo de intenciones propio del negocio.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el split de test de Banking77 (3.080 ejemplos, etiquetas de referencia):
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Modelo | Exactitud |
-|---|---|
-| Este adaptador (Qwen3-0.6B + LoRA) | 85,6 % |
-| Profesor (Qwen3-30B-A3B-Instruct-2507-FP8, 10-shot) | 85,6 % |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Clasificacion de intenciones | Banking77 (test) | Accuracy | 85,6 % |
 
-Diferencia profesor − estudiante: 0,1 puntos, IC 95 % por bootstrap pareado [−0,8, 0,9]. Margen de no inferioridad pre-registrado δ = 2 puntos: superado. Tasa de etiquetas validas: 99,8 %. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Comparativa interna publicada por el autor sobre el mismo test de 3.080 elementos:
+
+| Version | Formato | Precision |
+|---|---|---|
+| banking77-qwen3-0.6b-lora (este modelo) | Adaptador LoRA | 85,6 % |
+| banking77-qwen3-0.6b-w4a16 | Modelo 4 bits para vLLM | 85,0 % |
+| banking77-qwen3-0.6b-gguf | GGUF 4 bits para llama.cpp | 84,9 % |
+| Qwen3-30B-A3B (profesor) | Modelo completo | 85,6 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base tiene 0,6 mil millones de parametros, por lo que en fp16 ocupa aproximadamente 1,2 GB de pesos mas el adaptador (0,1 GB de repo) y el overhead de activaciones y cache KV.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM. El entrenamiento se realizo en una Tesla T4; la inferencia es viable en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: si, dado el tamano del modelo base y del adaptador.
-- Opciones de despliegue: el ejemplo oficial usa `transformers` + `peft`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el adaptador LoRA requeriria fusion con el modelo base o soporte de adaptadores en el servidor de inferencia.
-- Latencia y throughput: no disponibles. El entrenamiento completo (3 epocas) tardo 14 minutos en una T4.
+- VRAM estimada: el adaptador LoRA ocupa unos 40 MB; sumado al modelo base Qwen3-0.6B en fp16, el total ronda 1,2-1,5 GB. La variante w4a16 requiere unos 850 MB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para el adaptador con el base en fp16; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna e incluso iGPU con memoria suficiente.
+- Despliegue: `transformers` + `peft` para el adaptador; vLLM con la variante w4a16; llama.cpp con la variante GGUF (397 MB) para CPU.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El limite de 24 tokens de salida y la decodificacion greedy sugieren una latencia muy baja, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Exactitud Banking77 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision Banking77 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (Qwen3-0.6B + LoRA) | 0,6 mil millones (base) + LoRA r=16 | No disponible | 85,6 % | Apache 2.0 | Hugging Face |
-| Profesor Qwen3-30B-A3B-Instruct-2507-FP8 | 30 mil millones totales (MoE) | No disponible | 85,6 % | No disponible en la informacion | No disponible en la informacion |
-| Otros adaptadores o clasificadores para Banking77 | No disponible | No disponible | No disponible | No disponible | No disponible |
+| banking77-qwen3-0.6b-lora | 0,6B (base) + LoRA | no disponible | 85,6 % | apache-2.0 | Hugging Face |
+| Qwen3-30B-A3B (profesor) | 30B totales (MoE) | no disponible | 85,6 % | no disponible | Hugging Face |
+| banking77-qwen3-0.6b-gguf | 0,6B (base) + LoRA | no disponible | 84,9 % | apache-2.0 | Hugging Face |
+| banking77-qwen3-0.6b-w4a16 | 0,6B (base) + LoRA | no disponible | 85,0 % | apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de alternativas comparables en la informacion proporcionada.
+No se dispone de datos de otros clasificadores de Banking77 en la informacion proporcionada para una comparacion externa.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado exclusivamente en clasificacion de intenciones bancarias sobre las 77 clases de Banking77; fuera de ese dominio su comportamiento no esta caracterizado.
-- El dataset Banking77 es en ingles, por lo que el rendimiento en otros idiomas no esta evaluado ni documentado.
-- La exactitud del 85,6 % implica que aproximadamente 1 de cada 7 mensajes se clasifica incorrectamente; en produccion conviene prever umbrales de confianza o revision humana.
-- La tasa de etiquetas validas es del 99,8 %, lo que deja un 0,2 % de respuestas que no corresponden a una etiqueta valida y requieren gestion explicita.
-- El checkpoint se selecciono sobre validacion y el test se predijo una sola vez, pero el margen de no inferioridad se define sobre este conjunto concreto; no garantiza el mismo comportamiento en distribuciones de mensajes distintas.
-- Riesgo de alucinacion: al ser un modelo generativo, puede producir texto que no sea una etiqueta valida; el uso recomendado es decodificacion greedy y respuesta corta.
-- Licencia Apache 2.0: permite uso comercial, pero debe respetarse tambien la licencia del modelo base Qwen3-0.6B y la del dataset Banking77 (CC-BY-4.0, con atribucion a Casanueva et al., 2020).
-- No se documentan sesgos especificos; al entrenarse sobre un dataset de banca online en ingles, puede heredar sesgos de ese corpus.
+- Dominio cerrado: solo clasifica en las 77 intenciones de Banking77; mensajes fuera de ese catalogo o de otros sectores no tienen una etiqueta valida.
+- Dependencia del profesor: la calidad del alumno esta acotada por las etiquetas generadas por Qwen3-30B-A3B, que pueden contener errores sistematicos no detectados.
+- Riesgo de alucinacion: aunque la tarea es de clasificacion, el modelo podria generar una etiqueta fuera del catalogo o texto adicional si el prompt no se controla estrictamente.
+- Precision del 85,6 %: implica que aproximadamente 1 de cada 7 mensajes se clasifica de forma incorrecta; en produccion conviene un umbral de confianza o revision humana.
+- Idiomas: no se especifica que idiomas soporta; Banking77 esta mayoritariamente en ingles, por lo que el rendimiento en castellano no esta garantizado.
+- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-0.6B por separado.
+- Resultados no verificados: las metricas proceden del model-index del autor y no han sido replicadas de forma independiente.
+- El adaptador requiere cargar el modelo base completo; no es un modelo autonomo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mikan-research/banking77-qwen3-0.6b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio del pipeline Mikan: https://github.com/mikan-research/mikan
-- Dataset Banking77: https://huggingface.co/datasets/PolyAI/banking77
+- Variante GGUF: https://huggingface.co/mikan-research/banking77-qwen3-0.6b-gguf
+- Variante w4a16: https://huggingface.co/mikan-research/banking77-qwen3-0.6b-w4a16
 - Dataset de destilacion: https://huggingface.co/datasets/mikan-research/banking77-distill
-- Paper de referencia de Banking77: Casanueva et al., 2020, "Efficient Intent Detection with Dual Sentence Encoders"
+- Dataset original: https://huggingface.co/datasets/PolyAI/banking77
+- Demo Space: https://huggingface.co/spaces/mikan-research/demo
+- Repositorio del proyecto Mikan: https://github.com/mikan-research/mikan
+- Guia de contribucion y reproduccion: https://github.com/mikan-research/mikan/blob/master/CONTRIBUTING.md

@@ -2,88 +2,84 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Uncensored-TensorFold-MTP es una derivación no oficial del modelo Qwen3.8-Flash-Next, publicada por el usuario bu7umaid en Hugging Face. Se trata de una versión "abliterated" (sin censura) del checkpoint intermedio orcarouter/Qwen3.8-Flash-Next-Uncensored, posteriormente convertida al formato TensorFold y cuantizada a 4 bits para su ejecución con la librería MLX de Apple. El modelo conserva la pipeline image-text-to-text, por lo que acepta entradas multimodales de imagen y texto, y añade soporte MTP (multi-token prediction) según indica su nombre.
+Qwen3.8-Flash-Next-Uncensored-TensorFold-MTP es una cuantización de 4 bits en formato MLX del modelo orcarouter/Qwen3.8-Flash-Next-Uncensored, publicada por el usuario bu7umaid. Se trata de una variante "abliterated" o "uncensored" de la familia Qwen, es decir, un modelo cuyos mecanismos de rechazo han sido suprimidos para permitir generación sin filtros de seguridad. El sufijo TensorFold-MTP sugiere una técnica propietaria de compresión tensorial combinada con multi-token prediction, aunque el autor no documenta el procedimiento en la información disponible.
 
-Con aproximadamente 180.000 millones de parámetros totales y un repositorio de 116,7 GB, se posiciona en la gama alta de modelos abiertos. Su relevancia radica en tres factores: la eliminación de los mecanismos de rechazo del modelo original (uncensored/abliterated), la disponibilidad de pesos en 4 bits para hardware con memoria limitada, y la integración con el motor Zig de TensorFold, que permite servir el modelo en una única GPU profesional. No obstante, el acceso está restringido (gated) y la licencia qwen-community-1.0 impone condiciones específicas para uso comercial.
+El modelo es multimodal (pipeline image-text-to-text), con 179.999.981.459 parámetros totales según los pesos en safetensors, y está empaquetado en un repositorio de 116,7 GB. La arquitectura se etiqueta como qwen4_exp, lo que apunta a una variante experimental de la cuarta generación de Qwen, pero no se dispone de documentación técnica que confirme la arquitectura interna (transformer denso, MoE o híbrido).
 
-El modelo solo declara soporte para inglés y chino, y no cuenta con descargas ni valoraciones en el momento de redactar esta ficha, lo que refleja su carácter muy reciente y de nicho. No se han publicado resultados de benchmarks ni detalles sobre el proceso de entrenamiento o ablación en la información disponible.
+Su relevancia es limitada y muy específica: se distribuye como pesos MLX de 4 bits para ejecución en Apple Silicon, con acceso restringido (gated) y licencia qwen-community-1.0. Con solo 68 descargas y 2 likes en el momento de la consulta, es un artefacto de nicho orientado a usuarios de Mac que quieran ejecutar localmente una variante sin censura de un modelo Qwen de gran tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), variante Qwen4 con soporte MTP; no se detalla si es MoE o densa |
-| Parametros totales | 179.999.981.459 (~180 B) |
+| Arquitectura | qwen4_exp (detalle interno no disponible) |
+| Parametros totales | 179.999.981.459 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX); otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | 4 bits (MLX) |
 | Idiomas soportados | en, zh |
-| Licencia | qwen-community-1.0 (acceso restringido, gated) |
-| Formato de pesos | safetensors (MLX, TensorFold) |
+| Licencia | qwen-community-1.0 (acceso restringido/gated) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de las etiquetas del repositorio: se trata de un transformer multimodal de la familia Qwen4, con pipeline image-text-to-text y una variante denominada "TensorFold" que hace referencia al motor de inferencia en Zig utilizado para su despliegue. El sufijo "MTP" indica soporte de multi-token prediction, una técnica que permite predecir varios tokens por paso de decodificación para aumentar el throughput. El modelo es una versión "abliterated" del checkpoint orcarouter/Qwen3.8-Flash-Next-Uncensored, lo que implica que se han eliminado o atenuado las direcciones de activación asociadas al rechazo de contenido, aunque no se especifica la metodología exacta de ablación empleada.
+No se dispone de informacion publicada sobre la arquitectura interna del modelo en la informacion proporcionada. La etiqueta qwen4_exp sugiere una variante experimental de la familia Qwen 4, y el sufijo MTP indica multi-token prediction, una tecnica de decodificacion especulativa que predice varios tokens por paso para acelerar la inferencia. El sufijo TensorFold apunta a un esquema de compresion tensorial propio del autor de la cuantizacion, sin documentacion tecnica accesible.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO en el modelo original. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal más allá del mencionado MTP. El repositorio incluye únicamente pesos en 4 bits para MLX, sin versiones en precisión completa ni GGUF.
+El modelo base es orcarouter/Qwen3.8-Flash-Next-Uncensored, una variante abliterated (sin mecanismos de rechazo) de un modelo Qwen. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se documenta el proceso de cuantizacion a 4 bits ni las perdidas de calidad asociadas. Cualquier afirmacion sobre el entrenamiento seria especulativa y no se incluye.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text), incluyendo según la documentación del motor TensorFold entrada de vídeo en el despliegue asociado.
-- Razonamiento multi-turno en formato conversacional.
-- Multi-token prediction (MTP) para acelerar la decodificación.
-- Modo "uncensored": ausencia de mecanismos de rechazo ante contenido sensible, orientado a usos de investigación y generación sin restricciones.
-- No se documenta soporte explícito de tool calling, function calling ni capacidades de agente en la información disponible.
-- Capacidades multilingües limitadas a inglés y chino según los metadatos.
+- Generacion de texto conversacional multi-turno, segun la etiqueta conversational.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), lo que implica capacidad de vision.
+- Generacion sin filtros de rechazo (abliterated/uncensored), orientada a contenido que los modelos alineados rechazarian.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a ingles y chino segun los tags del repositorio.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, comparando sus respuestas con las del Qwen3.8-Flash-Next original para analizar el efecto de la ablación en sesgos y tasas de cumplimiento.
-- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa que requiera temáticas adultas o controvertidas, donde los modelos alineados suelen rechazar la petición.
-- Análisis de imágenes en flujos de trabajo locales: al ser multimodal y ejecutable con MLX en hardware Apple, puede emplearse para describir imágenes, extraer texto de capturas o responder preguntas visuales sin enviar datos a la nube.
-- Despliegue en una única GPU profesional: el motor TensorFold permite servir el modelo en una RTX PRO 6000 Blackwell (96 GB) mediante API compatible con OpenAI, adecuado para prototipos internos con requisitos de privacidad.
-- Experimentación con cuantización 4-bit en Apple Silicon: sirve como banco de pruebas para evaluar la pérdida de calidad de la cuantización MLX en un modelo de 180 B parámetros.
-- Evaluación comparativa de motores de inferencia: permite medir throughput y latencia de TensorFold frente a otras soluciones (vLLM, llama.cpp) en el mismo checkpoint.
-- Generación de contenido en chino e inglés: útil para tareas de traducción o redacción bilingüe en entornos de investigación.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un modelo sin mecanismos de rechazo frente a uno alineado, comparando respuestas ante las mismas entradas en entornos controlados.
+- Ejecucion local en Apple Silicon: al estar en formato MLX de 4 bits, se puede cargar en Macs con memoria unificada suficiente para prototipado offline sin depender de la nube.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que requiera contenido adulto o temas sensibles, donde los filtros de los modelos alineados resultan limitativos.
+- Analisis de imagenes con descripcion textual: gracias al pipeline image-text-to-text, se puede usar para captioning o interrogacion visual en ingles y chino.
+- Experimentacion con decodificacion especulativa: el sufijo MTP permite evaluar el impacto del multi-token prediction en latencia y throughput dentro del ecosistema MLX.
+- Prototipado de asistentes conversacionales bilingues (en/zh) en local, para validar flujos antes de migrar a infraestructura de produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al estar cuantizado a 4 bits, los ~180 B parámetros ocupan aproximadamente 90 GB de pesos, más overhead de contexto y activaciones; se recomienda un mínimo de 96 GB de memoria unificada o VRAM.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB), según el repositorio de TensorFold; A100 80 GB y H100 80 GB quedan por debajo del umbral estimado para los pesos en 4 bits.
-- Apple Silicon: al usar MLX, requiere un Mac con memoria unificada de al menos 96 GB (por ejemplo, Mac Studio M2 Ultra o M3 Ultra con 96-192 GB).
-- No cabe en GPUs de consumo convencionales (RTX 4090 24 GB, RTX 5090 32 GB) sin técnicas de offloading agresivas.
-- Opciones de despliegue: motor TensorFold (Zig) con API compatible con OpenAI; MLX para ejecución local en Apple Silicon. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: con 180.000 millones de parametros en 4 bits, el peso ronda los 90 GB, y el repositorio ocupa 116,7 GB; se necesita memoria unificada de al menos 128 GB para cargarlo con margen.
+- GPU recomendadas: no aplica directamente, ya que el formato es MLX (Apple Silicon). Para una version equivalente en CUDA harian falta multiples A100 80 GB o H100 80 GB.
+- Consumer GPU: no cabe en ninguna GPU de consumo convencional (RTX 4090 con 24 GB queda muy lejos). En Apple Silicon, requiere un Mac Studio o Mac Pro con 128 GB o 192 GB de memoria unificada.
+- Opciones de despliegue: MLX (libreria nativa), mlx-lm para inferencia; no es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversion de formato.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Uncensored-TensorFold-MTP (este) | ~180 B | no disponible | Sí (imagen-texto) | qwen-community-1.0 (gated) | Hugging Face, MLX 4-bit |
-| Qwen/Qwen3.8-Flash-Next (original) | no disponible en la búsqueda | no disponible | Sí (image-text-to-text) | no disponible | Hugging Face |
-| orcarouter/Qwen3.8-Flash-Next-Uncensored (base directo) | no disponible | no disponible | Sí | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next-Uncensored-TensorFold-MTP | 180.000 M | no disponible | qwen-community-1.0 (gated) | MLX 4 bits |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Modelos Qwen oficiales de la familia Flash | no disponible | no disponible | qwen-community-1.0 | Multiples formatos |
 
-No se dispone de datos suficientes sobre parámetros, contexto o rendimiento de las alternativas para establecer una comparación cuantitativa rigurosa.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": no aplica filtros de seguridad, por lo que puede generar contenido dañino, ilegal o explícitamente sensible; no apto para aplicaciones de cara al público sin moderación adicional.
-- Riesgo elevado de alucinación, agravado por la cuantización a 4 bits y por la ausencia de benchmarks publicados que validen su calidad.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- Licencia qwen-community-1.0 con acceso restringido: es necesario aceptar condiciones en Hugging Face y revisar las cláusulas de uso comercial antes de desplegarlo en producción.
-- Longitud de contexto no documentada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria, sin garantías de mantenimiento y con riesgo de que los pesos presenten defectos de conversión.
-- Requiere hardware de gama muy alta (96 GB o más), lo que limita su uso a entornos con infraestructura especializada.
-- El soporte de tool calling y agentes no está confirmado, por lo que no debe asumirse en pipelines automatizados.
+- Modelo abliterated: la supresion de mecanismos de rechazo elimina barreras de seguridad, lo que aumenta el riesgo de generar contenido danino, ilegal o sesgado; no es apto para aplicaciones de cara al publico sin moderacion externa.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser una cuantizacion de 4 bits de un modelo ya modificado, la degradacion acumulada puede ser significativa.
+- Idiomas limitados a ingles y chino; no hay soporte declarado de castellano.
+- Licencia qwen-community-1.0 con acceso restringido: es necesario aceptar condiciones en Hugging Face, y las restricciones para uso comercial deben verificarse en el texto completo de la licencia, no disponible aqui.
+- Arquitectura y contexto no documentados: la ausencia de model card detallada impide garantizar el comportamiento en contextos largos o en tareas de razonamiento complejo.
+- Procedencia del autor de la cuantizacion no verificada: TensorFold y MTP son etiquetas sin documentacion tecnica publica, por lo que la integridad y calidad de la conversion no estan auditadas.
+- Ecosistema limitado: al ser MLX, no se integra con los stacks de despliegue habituales (vLLM, TGI), lo que restringe su uso en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bu7umaid/Qwen3.8-Flash-Next-Uncensored-TensorFold-MTP
 - Modelo base: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio TensorFold para RTX PRO 6000: https://github.com/MiaAI-Lab/Qwen3.8-Flash-Next-RTX-PRO-6000-TernsorFold
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

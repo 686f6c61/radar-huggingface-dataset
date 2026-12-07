@@ -48,5 +48,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Nakastream / Films",
+      "url": "https://www.nakastream.fr/films",
+      "snippet": "Explore les films sur Nakastream et trouve un long-métrage à lancer selon ton humeur, entre mission nerveuse, grand frisson ou …Read more"
+    },
+    {
+      "title": "Nakas Music Store | Philippos Nakas",
+      "url": "https://www.nakas.gr/en/",
+      "snippet": "The Music House PHILIPPOS NAKAS SA is currently the largest company in Greece and Cyprus with a network of sales and …Read more"
+    },
+    {
+      "title": "Philippos Nakas Conservatory - The best conservatory in Greece",
+      "url": "https://www.nakas.edu.gr/en/",
+      "snippet": "Two pianos, an exceptional musical collaboration and a fascinating journey through 20th-century music on Wednesday, 20 January …Read more"
+    },
+    {
+      "title": "Home - Nakas Music Cyprus",
+      "url": "https://www.nakas.com.cy/en/",
+      "snippet": "Nakas Music Cyprus Ltd. is a subsidiary of the group Philippos Nakas SA, founded in 1994 aiming to expand the activities of …Read more"
+    },
+    {
+      "title": "Nakastream - Streaming Films & Séries HD Gratuit VF & VOSTFR",
+      "url": "https://nakastream.org/",
+      "snippet": "Regardez les derniers films, séries et animes en streaming HD gratuit sur Nakastream. Disponible en VF et VOSTFR avec une …Read more"
+    }
+  ]
 }

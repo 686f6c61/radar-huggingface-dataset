@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Sakura-MiniCPM5-15B-A2.5B-Uncensored-GGUF es una cuantizacion GGUF de tipo Q2_K del modelo webmp3/MiniCPM5-15B-A2.5B-Uncensored, un fine-tune sin censura del MiniCPM5-15B-A2.5B de OpenBMB. El modelo original emplea una arquitectura Mixture of Experts (MoE) denominada `minicpm5_moe`, con 15.000 millones de parametros totales y 2.500 millones de parametros activos por token, segun se deduce de la nomenclatura A2.5B. Esta publicacion concreta la firma el usuario webmp3 como cuantizacion comunitaria independiente, no como lanzamiento oficial del autor original.
+Sakura-MiniCPM5-15B-A2.5B-Uncensored-GGUF es una cuantizacion GGUF de tipo comunitario del modelo MiniCPM5-15B-A2.5B-Uncensored, un ajuste fino sin censura (uncensored) del modelo openbmb/MiniCPM5-15B-A2.5B. La publica el usuario webmp3 en Hugging Face bajo licencia Apache 2.0 y esta pensada para ejecucion local en hardware de consumo mediante llama.cpp, Ollama o LM Studio, ya que reduce los pesos originales en bfloat16 (unos 30 GB) a ficheros de entre 5,6 GB y 10,7 GB segun la cuantizacion.
 
-El interes practico de esta ficha reside en que reduce un modelo MoE de 15B desde 30 GB en BF16 hasta 5,6 GB en Q2_K, lo que permite ejecutarlo en hardware de consumo con VRAM limitada. La cuantizacion se genero por requerimiento de un GGUF BF16 intermedio usando el `convert_hf_to_gguf.py` oficial de llama.cpp y posteriormente el pipeline de cuantizacion estandar, sin calibracion por matriz de importancia.
+El modelo subyacente emplea una arquitectura de mezcla de expertos (MoE) identificada como `minicpm5_moe`, con 15.002.556.640 parametros totales y una activacion de aproximadamente 2.500 millones de parametros por token (de ahi el sufijo A2.5B). Esta relacion entre parametros totales y activos permite un coste de inferencia por token cercano al de un modelo denso de 2,5B, pero con la capacidad representacional de un modelo mucho mayor. Los idiomas declarados son ingles y chino.
 
-El modelo solo declara soporte para ingles y chino, tiene licencia Apache 2.0 y esta pensado para despliegues locales mediante llama.cpp, LM Studio u Ollama. No se han publicado resultados de benchmarks, perplexity ni puntuaciones de calidad en la informacion disponible, por lo que cualquier evaluacion de rendimiento queda pendiente de validacion por parte del usuario.
+La relevancia de esta publicacion es practica: ofrece cuatro niveles de cuantizacion K-quants con hashes SHA-256 verificables y una tabla de asignacion tarjeta/fichero, lo que facilita el despliegue en GPUs de 8, 12 y 16 GB. No obstante, el autor no aporta benchmarks de calidad, perplejidad ni pruebas en GPU real, por lo que la ficha debe leerse con esa cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | minicpm5_moe (Mixture of Experts, transformer) |
+| Arquitectura | `minicpm5_moe` (transformer con mezcla de expertos) |
 | Parametros totales | 15.002.556.640 (15,0 B) |
-| Parametros activos | 2,5 B (segun nomenclatura A2.5B) |
-| Longitud de contexto | no disponible (el ejemplo de servidor usa `-c 8192`, pero no se declara contexto nativo) |
-| Tipos de cuantizacion | Q2_K (unico archivo publicado en este repo) |
-| Idiomas soportados | en, zh |
+| Parametros activos | aproximadamente 2,5 B por token (sufijo A2.5B) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de servidor usa `-c 8192`) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M (GGUF); origen en bfloat16 |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q2_K); origen safetensors bfloat16 |
+| Formato de pesos | GGUF (los originales del modelo base estan en safetensors, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es `minicpm5_moe`, una variante Mixture of Experts del transformer MiniCPM5 de OpenBMB. Con 15,0 B de parametros totales y 2,5 B activos por token, el modelo sigue el patron de eficiencia computacional tipico de los MoE: alta capacidad de almacenamiento con coste de inferencia reducido. El modelo base declarado es openbmb/MiniCPM5-15B-A2.5B, sobre el que webmp3 aplico un fine-tune orientado a eliminar restricciones de contenido (uncensored). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
+La arquitectura declarada es `minicpm5_moe`: un transformer con capas de mezcla de expertos que reparte los 15.000 millones de parametros totales entre varios expertos, de los cuales solo se activa una fraccion por token, resultando en unos 2.500 millones de parametros activos. El modelo base es openbmb/MiniCPM5-15B-A2.5B, sobre el que webmp3 aplica un ajuste fino orientado a eliminar la censura (uncensored). No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el ajuste fino.
 
-La publicacion aqui descrita es exclusivamente una cuantizacion. El proceso consistio en convertir los pesos safetensors originales a un GGUF BF16 mediante el script oficial de llama.cpp (revision `9a811bab3c4242226acfcdff4b75e64d590a1e0f`) y despues requerir ese BF16 a Q2_K. No se ejecuto calibracion por matriz de importancia. El archivo Q2_K contiene 195 tensores en Q2_K, 83 en Q3_K, 28 en Q4_K, 1 en Q6_K y 111 en F32, reflejando que llama.cpp mantiene ciertos tensores (normalizacion, embeddings) en mayor precision. La verificacion incluyo carga real en llama.cpp (build `b12969-74e7f4465`) y una generacion de texto, pero no pruebas de calidad.
+El proceso de cuantizacion esta documentado con detalle: los safetensors originales se convirtieron a un GGUF intermedio en bfloat16 (no publicado, SHA-256 `498c81a7fd5de674a2705bb0612898120798eaa60f2a584213558890a9dbc8bf`) usando el script oficial `convert_hf_to_gguf.py` de llama.cpp en la revision `9a811bab3c4242226acfcdff4b75e64d590a1e0f`, y a partir de ese fichero se generaron las cuatro cuantizaciones por recuantizacion de GGUF existente. No se ejecuto calibracion con matriz de importancia, y el autor advierte que llama.cpp mantiene algunos tensores (por ejemplo, los pesos de normalizacion) en mayor precision de la nominal. El modelo base declara un interruptor de razonamiento (`enable_thinking`) y ajustes de muestreo propios que deben consultarse en su model card.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino, con el estilo y sesgos propios de un fine-tune sin censura.
-- Razonamiento multi-paso y conversacion multi-turno, herencia del modelo base MiniCPM5.
-- Capacidad de codigo y matematicas presumible del modelo base, aunque no validada en esta cuantizacion.
-- Soporte de tool calling y function calling: no declarado en la informacion disponible para este fine-tune.
-- Capacidades de agente: no declaradas explicitamente; dependen del modelo base.
-- Multilingue limitado a en y zh; no se declara soporte para castellano ni otras lenguas.
-- Sin modo thinking declarado, sin vision ni audio en la informacion disponible.
+- Generacion de texto en ingles y chino; el modelo base MiniCPM5 esta orientado a tareas generales de lenguaje.
+- Razonamiento con modo de pensamiento conmutable mediante el parametro `enable_thinking` heredado del modelo base.
+- Ajuste fino sin censura: menor rechazo a contenido sensible, lo que amplia el rango de respuestas pero incrementa el riesgo de contenido inapropiado.
+- Inferencia local eficiente gracias a la activacion de solo unos 2,5 B de parametros por token.
+- Compatibilidad con la API OpenAI de `llama-server`, lo que permite integrarlo en aplicaciones que hablan el protocolo de OpenAI.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de vision, audio o multimodalidad: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no documentadas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en equipos con GPU de consumo: el archivo Q2_K de 5,6 GB cabe en GPUs de 8 GB de VRAM, permitiendo ejecutar un MoE de 15B en portatiles o estaciones modestas mediante llama.cpp u Ollama.
-- Prototipado de chatbots en ingles o chino: el modelo puede gestionar conversaciones multi-turno en local sin depender de APIs externas, util para demos y pruebas de concepto.
-- Generacion de contenido creativo sin restricciones de filtrado: el fine-tune uncensored esta orientado a escritura de ficcion, roleplay y textos donde los modelos alineados rechazan peticiones.
-- Investigacion sobre alineacion y censura: comparar las respuestas de este fine-tune frente al MiniCPM5 original permite estudiar el efecto del fine-tuning sin censura en el comportamiento del modelo.
-- Servidor compatible con OpenAI en local: mediante `llama-server` se expone un endpoint `/v1` que permite integrar el modelo en herramientas que hablan el protocolo de OpenAI sin coste de API.
-- Experimentacion con cuantizacion extrema: Q2_K es una de las cuantizaciones mas agresivas; este repo sirve para medir la degradacion de calidad de un MoE de 15B a 2,5 bits efectivos por peso en tareas reales.
-- Evaluacion de arquitecturas MoE en hardware limitado: util para investigadores que quieran medir throughput y latencia de un MoE con 2,5B activos en GPUs pequenas antes de invertir en hardware mayor.
+- Despliegue local en GPU de consumo: con el fichero Q4_K_M (9,1 GB, 8,5 GiB en tarjeta) cabe en una GPU de 12 GB dejando unos 3,5 GiB para contexto y buffers, lo que permite ejecutar el modelo en un equipo de sobremesa sin servidores dedicados.
+- Prototipado de asistentes conversacionales en ingles o chino: `llama-server` expone una API compatible con OpenAI en `http://127.0.0.1:8080/v1`, de modo que se puede conectar Open WebUI, Jan o SillyTavern sin adaptar el codigo de la aplicacion.
+- Experimentacion con contenido sin filtros: el ajuste uncensored es adecuado para investigacion sobre comportamiento de modelos, red teaming controlado o generacion de ficcion adulta, siempre que se respeten las normativas aplicables.
+- Evaluacion comparativa de cuantizaciones: los cuatro ficheros con hashes verificables permiten medir el impacto de Q2_K frente a Q5_K_M en una misma tarea y decidir el equilibrio precision/memoria para un caso concreto.
+- Generacion de texto por lotes en equipos modestos: con Q2_K (5,6 GB, 5,2 GiB en tarjeta) el modelo cabe en una GPU de 8 GB, util para tareas de clasificacion, resumen o reescritura en entornos con hardware limitado.
+- Base para ajuste fino posterior o destilacion: al estar bajo Apache 2.0 y en formato GGUF, sirve como punto de partida para experimentos de cuantizacion adicional o para comparar el comportamiento del modelo sin censura frente al original openbmb.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se reclama ninguna puntuacion de codigo, perplexity ni calidad salvo que se liste un valor medido, y no se lista ninguno. La unica verificacion realizada es que el archivo carga en llama.cpp y genera texto correctamente.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que no reclama ninguna puntuacion de codigo, perplejidad o calidad salvo la prueba de carga y generacion de texto de cada fichero en llama.cpp. Tampoco se aportan datos de latencia ni throughput, y el autor indica que no se han realizado pruebas en GPU real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,6 GB para los pesos Q2_K, mas overhead de contexto KV cache; con `-c 8192` se recomienda al menos 8 GB de VRAM.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090; en el segmento profesional, A100 o H100 si se busca throughput alto, aunque para Q2_K son sobredimensionadas.
-- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas de VRAM; en GPUs de 6 GB puede requerir offload parcial a CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), LM Studio, Ollama (`ollama run hf.co/webmp3/...:Q2_K`). Requiere una version de llama.cpp que soporte la arquitectura `minicpm5_moe` (probado con build `b12969-74e7f4465`).
-- Latencia y throughput: no disponibles. Al ser un MoE con 2,5B activos, se espera un throughput superior al de un modelo denso de 15B, pero no hay cifras medidas publicadas.
+- VRAM estimada (pesos en tarjeta, sin contar contexto ni buffers): Q2_K 5,2 GiB; Q3_K_M 6,7 GiB; Q4_K_M 8,5 GiB; Q5_K_M 9,9 GiB.
+- GPU de 8 GB: usar Q2_K, que deja unos 2,8 GiB para contexto y buffers.
+- GPU de 12 GB: Q4_K_M es la opcion recomendada (unos 3,5 GiB libres); Q5_K_M tambien cabe con unos 2,1 GiB libres; Q3_K_M deja unos 5,3 GiB.
+- GPU de 16 GB o mas: Q5_K_M, con el mayor margen para contexto largo.
+- GPU profesionales (A100, H100): no evaluadas en la informacion proporcionada; el modelo cabe holgadamente y permitiria contextos muy largos, pero no hay datos de rendimiento.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`ollama run hf.co/webmp3/...:Q4_K_M`), LM Studio, KoboldCpp y cualquier frontend compatible con la API OpenAI (Open WebUI, Jan, SillyTavern, Continue).
+- Requisito critico: la build de llama.cpp debe soportar la arquitectura `minicpm5_moe`; las versiones antiguas fallaran al cargar el fichero.
+- Latencia y throughput: no disponibles; el autor no realizo mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Sakura-MiniCPM5-15B-A2.5B-Uncensored (Q2_K) | 15,0 B | 2,5 B | no disponible | Apache 2.0 | GGUF Q2_K |
-| MiniCPM5-15B-A2.5B (openbmb, base) | 15,0 B | 2,5 B | no disponible | no disponible en esta ficha | safetensors |
-| MiniCPM5-15B-A2.5B-Uncensored (webmp3, original) | 15,0 B | 2,5 B | no disponible | Apache 2.0 | safetensors, BF16 GGUF |
-| Alternativas MoE de tamano similar (p. ej. Qwen MoE) | variable | variable | variable | variable | no comparable directamente sin datos |
+| Sakura-MiniCPM5-15B-A2.5B-Uncensored-GGUF | 15,0 B totales, ~2,5 B activos | no disponible | Apache 2.0 | GGUF (Q2_K a Q5_K_M) | Cuantizacion comunitaria sin benchmarks de calidad |
+| webmp3/MiniCPM5-15B-A2.5B-Uncensored | 15,0 B totales, ~2,5 B activos | no disponible | Apache 2.0 | safetensors (bfloat16) | Modelo original sin cuantizar, ~30 GB |
+| openbmb/MiniCPM5-15B-A2.5B | 15,0 B totales, ~2,5 B activos | no disponible | Apache 2.0 | safetensors | Modelo base oficial con censura y model card completa |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros, licencia y formatos.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q2_K es extremadamente agresiva (aproximadamente 2,5 bits efectivos por peso en la mayoria de tensores); se espera una degradacion notable de calidad frente al BF16, aunque no se ha medido.
-- No hay benchmarks, perplexity ni evaluaciones de calidad publicadas; no se puede afirmar que el modelo mantenga las capacidades del base tras la cuantizacion.
-- El fine-tune es "uncensored": puede generar contenido que modelos alineados rechazan, con implicaciones legales y de seguridad en produccion.
-- Solo soporta ingles y chino; no se declara castellano ni otros idiomas.
-- No se declara longitud de contexto nativa; el ejemplo de servidor usa 8192 tokens, pero no es un dato oficial del modelo.
-- La cuantizacion la realiza un tercero (webmp3) y no es una publicacion oficial de OpenBMB; la calidad del proceso no esta auditada mas alla de la verificacion de carga.
-- Licencia Apache 2.0 permite uso comercial con atribucion, pero el caracter uncensored puede incumplir politicas de plataformas o normativas locales.
-- No se han publicado resultados de benchmarks en la informacion disponible sobre tool calling, agentes o capacidades de codigo en esta cuantizacion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente sin validacion comunitaria.
+- Ausencia total de benchmarks: no hay MMLU, HumanEval, GSM8K ni perplejidad, por lo que no se puede afirmar que la cuantizacion preserve la calidad del original.
+- Sin pruebas en GPU real: el autor indica que las asignaciones tarjeta/fichero son estimaciones teoricas basadas en el tamano del fichero.
+- El ajuste uncensored reduce los rechazos del modelo, lo que puede producir contenido ofensivo, inexacto o inapropiado; requiere moderacion externa en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en las cuantizaciones mas agresivas (Q2_K) por la perdida de precision.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- La cuantizacion Q2_K, aunque permite ejecutar en 8 GB, degrada la calidad de forma notable frente a Q4_K_M o Q5_K_M; el autor no cuantifica esa perdida.
+- La longitud de contexto no se especifica; el ejemplo de servidor usa 8192 tokens, pero no confirma el maximo soportado.
+- Compatibilidad dependiente de la version de llama.cpp: Ollama y LM Studio solo funcionaran con builds que incluyan `minicpm5_moe`, y el autor no las ha probado.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado por un modelo sin censura puede infringir normativas locales o los terminos de la plataforma donde se despliegue.
+- El fichero GGUF intermedio en bfloat16 no se publica, lo que impide reproducir exactamente la cuantizacion a partir de el, aunque se proporciona su SHA-256.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-MiniCPM5-15B-A2.5B-Uncensored-GGUF
-- Modelo original (uncensored): https://huggingface.co/webmp3/MiniCPM5-15B-A2.5B-Uncensored
-- GGUF BF16 intermedio: https://huggingface.co/webmp3/Sakura-MiniCPM5-15B-A2.5B-Uncensored-BF16-GGUF
-- Modelo base declarado: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Model card original en el commit cuantizado: https://huggingface.co/webmp3/MiniCPM5-15B-A2.5B-Uncensored/blob/8e1b031a5cbe22fd98c1014b38b976b2a74ddab7/README.md
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/webmp3/Sakura-MiniCPM5-15B-A2.5B-Uncensored-GGUF
+- Modelo original sin cuantizar: https://huggingface.co/webmp3/MiniCPM5-15B-A2.5B-Uncensored
+- Modelo base oficial: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
+- Model card del modelo base en la revision exacta usada: https://huggingface.co/webmp3/MiniCPM5-15B-A2.5B-Uncensored/blob/8e1b031a5cbe22fd98c1014b38b976b2a74ddab7/README.md
+- Repositorio de llama.cpp (requerido para la arquitectura `minicpm5_moe`): https://github.com/ggml-org/llama.cpp

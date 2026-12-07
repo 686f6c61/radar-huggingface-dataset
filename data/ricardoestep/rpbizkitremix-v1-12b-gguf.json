@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "RicardoEstep (Ricardo_estep) - Hugging Face",
-      "url": "https://huggingface.co/RicardoEstep",
-      "snippet": "Mess all up. Text Generation • 12B • 18 days ago • 76 • 6"
-    },
-    {
-      "title": "RicardoEstep (Ricardo_estep) - Hugging Face",
-      "url": "https://huggingface.co/RicardoEstep/models",
-      "snippet": "Mess all up. In a Training Loop 🔄 Ricardo_estep"
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google&#x27;s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    },
-    {
-      "title": "Google Colab",
-      "url": "https://colab.research.google.com/drive/1g41PDb9Bck-3VI6yRZ_1M727yL05gZY8?usp=sharing",
-      "snippet": "Google Colab ... Google Colab"
-    },
-    {
-      "title": "GGUF Model Discovery - Browse & Download AI Models",
-      "url": "https://local-ai-zone.github.io/",
-      "snippet": "Discover and download GGUF format AI models. Browse and direct download thousands of quantized AI models with detailed information, download counts, and direct links."
-    }
-  ]
+  "sources": []
 }

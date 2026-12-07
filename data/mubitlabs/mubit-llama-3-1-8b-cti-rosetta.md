@@ -1,114 +1,95 @@
 # MubitLabs/Mubit-Llama-3.1-8B-CTI-Rosetta
 
 ## Resumen
+Mubit-Llama-3.1-8B-CTI-Rosetta es un checkpoint de 8.030 millones de parámetros especializado en ciberinteligencia de amenazas (CTI), publicado por MubitLabs. Se construye sobre NousResearch/Meta-Llama-3.1-8B-Instruct mediante una transferencia de capacidades entre familias de modelos desde Qwen/Qwen3-4B, y se ha ajustado con el conjunto de datos AI4Sec/cti-bench. El objetivo es mejorar la comprensión de preguntas de opción múltiple sobre tácticas, técnicas y procedimientos (MITRE ATT&CK), indicadores de compromiso y vulnerabilidades.
 
-Mubit-Llama-3.1-8B-CTI-Rosetta es un checkpoint de 8.030 millones de parametros especializado en ciberseguridad y cyber threat intelligence (CTI), desarrollado por MubitLabs. Se construye sobre NousResearch/Meta-Llama-3.1-8B-Instruct mediante una edicion directa de pesos (direct weight edit) aplicada sobre 16 matrices de proyeccion lineal, sin adaptadores en tiempo de ejecucion ni codigo de modelado personalizado. El resultado es un checkpoint autonomo que se carga con `transformers` estandar y `trust_remote_code=False`.
+El modelo parte de la arquitectura Llama 3.1 (transformer decoder-only denso, 8B parámetros) y se distribuye como checkpoint estándar de Hugging Face, sin adaptadores ni archivos de modelado personalizados, por lo que funciona con transformers y vLLM sin `trust_remote_code`. En la evaluación de 200 preguntas de opción múltiple de cti-bench con separación por URL, eleva la precisión del 19,0% al 36,5% (+17,5 puntos porcentuales, McNemar p = 5,53e-10), manteniendo las capacidades generales de código, seguimiento de instrucciones, QA legal, conocimiento general y seguridad.
 
-La particularidad tecnica del modelo es su procedencia: los pesos editados provienen de un port cross-family desde Qwen/Qwen3-4B, transferidos con entrenamiento de gradiente cero sobre el modelo objetivo. Es decir, no se reentrena el modelo Llama completo, sino que se inyecta una delta de pesos calculada en otro espacio de representacion y mapeada sobre las proyecciones del modelo base. El modelo se evalua sobre AI4Sec/cti-bench con un split estricto URL-disjoint.
+Su relevancia actual radica en que demuestra que es posible especializar un modelo de 8B en un dominio técnico estrecho sin degradar el rendimiento general, lo que lo hace útil para pipelines de análisis de amenazas, triaje de alertas y consulta de marcos como MITRE ATT&CK en entornos con recursos limitados.
 
-El modelo resuelve un problema concreto: mejorar la precision en tareas de CTI (preguntas de opcion multiple sobre MITRE ATT&CK, CVE-to-CWE, etc.) sin degradar las capacidades generales del modelo base. La relevancia actual reside en que demuestra que la edicion directa de pesos puede transferir capacidades entre familias de modelos distintas con un coste computacional muy bajo, manteniendo la retencion de capacidades generales medida con una suite de canarios.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), con edicion directa de pesos en 16 matrices de proyeccion lineal |
-| Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Llama 3.1-8B-Instruct; el autor no la declara en la model card) |
-| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas; el checkpoint se distribuye en safetensors bfloat16) |
+| Arquitectura | Transformer decoder-only (Llama 3.1) |
+| Parámetros totales | 8.030.261.248 (8B) |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | 32768 tokens (configuración de servicio indicada en la model card) |
+| Tipos de cuantización | no disponible (pesos publicados en BF16; compatible con cuantización estándar de llama.cpp/vLLM no confirmada) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers, `trust_remote_code=False`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (4 shards, 16,06 GB en BF16) |
 
 ## Arquitectura y entrenamiento
+La arquitectura es la de Llama 3.1 en su variante densa de 8B parámetros: transformer decoder-only con atención causal estándar y sin mezcla de expertos. El modelo base es NousResearch/Meta-Llama-3.1-8B-Instruct, un ajuste de instrucciones del Llama 3.1 de Meta. Sobre ese checkpoint se aplica una transferencia de capacidades entre familias desde Qwen/Qwen3-4B, un procedimiento de destilación o alineación cruzada que busca inyectar conocimiento de dominio de un modelo de otra familia sin reentrenar desde cero.
 
-El modelo parte de NousResearch/Meta-Llama-3.1-8B-Instruct, un transformer decoder-only de 8.030 millones de parametros con atencion causal estandar. Sobre el se aplica una edicion directa de pesos que modifica 16 matrices de proyeccion lineal. La delta de pesos se origina en un port cross-family desde Qwen/Qwen3-4B, realizado con entrenamiento de gradiente cero sobre el modelo objetivo: no se optimiza el modelo Llama durante la transferencia, sino que se calcula la delta en el espacio de Qwen3-4B y se mapea sobre las proyecciones de Llama 3.1-8B.
-
-El dataset de referencia es AI4Sec/cti-bench. La evaluacion se realiza sobre un split estricto URL-disjoint con 200 preguntas de opcion multiple de CTI, sin solapamiento de URL de origen entre los conjuntos de entrenamiento, calibracion, confirmacion y test. El autor reporta el SHA-256 del archivo de delta fuente: `00602d72073f56f58cfddd65f69c81dd311ca87c544e38f7f46c2ca7315c71a9`. No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, mas alla de la referencia a cti-bench.
-
-La innovacion tecnica destacable es el propio mecanismo de port cross-family con gradiente cero: transferir capacidades de un modelo de otra familia (Qwen3-4B) a Llama 3.1-8B mediante edicion de un subconjunto reducido de matrices, sin reentrenamiento completo ni adaptadores. Esto reduce drasticamente el coste de especializacion y evita el coste de inferencia adicional de un adaptador LoRA en produccion.
+El ajuste se realiza con el conjunto AI4Sec/cti-bench, orientado a preguntas de opción múltiple de ciberinteligencia de amenazas. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO. La evaluación se hace sobre 200 preguntas retenidas con separación por URL entre los splits de entrenamiento, calibración, confirmación y test, lo que reduce el riesgo de contaminación. El resultado es un checkpoint autónomo, sin adaptadores LoRA ni hooks de ejecución, que se sirve directamente con `vllm serve` o con `AutoModelForCausalLM`.
 
 ## Capacidades
-
-- Generacion de texto conversacional y respuesta a preguntas de opcion multiple en el dominio de cyber threat intelligence.
-- Razonamiento sobre MITRE ATT&CK: identificacion de mitigaciones, tecnicas y tácticas.
-- Diagnostico CVE-to-CWE en zero-shot (tarea no vista durante el entrenamiento, segun el autor).
-- Soporte de tool calling / function calling: no disponible (no declarado en la model card).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no declarado).
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Capacidad especial: edicion directa de pesos sin adaptador en runtime, carga con transformers estandar.
-- Retencion de capacidades generales medida con suite de canarios (codigo, instruction following, QA legal, conocimiento general, seguridad y sobre-rechazo).
+- Generación de texto y respuesta a preguntas de opción múltiple sobre ciberinteligencia de amenazas (MITRE ATT&CK, mitigaciones, técnicas).
+- Diagnóstico CVE a CWE en modo zero-shot (tarea no vista durante el entrenamiento, con precisión del 53,0% frente al 55,0% del base).
+- Razonamiento técnico sobre vulnerabilidades, indicadores de compromiso y tácticas de adversarios.
+- Seguimiento de instrucciones (IFEval estricto del 70,8% en la suite canaria de 24 ejemplos).
+- Generación de código limitada: HumanEval del 4,2% en la suite canaria de 24 ejemplos, equivalente al modelo base.
+- Conocimiento general no relacionado con seguridad (MMLU no-seguridad del 50,0% en 32 ejemplos).
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Soporte de tool calling y function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
-
-- Clasificacion de preguntas de CTI en pipelines de triaje: el modelo responde preguntas de opcion multiple sobre MITRE ATT&CK con una precision del 36,5% en el split held-out, util como primer filtro en un sistema de triaje de alertas que luego escala a un analista humano.
-- Diagnostico CVE-to-CWE en zero-shot: dado un CVE, el modelo predice la debilidad CWE asociada con una precision del 53,0% (n=100), adecuado como sugerencia inicial en herramientas de gestion de vulnerabilidades.
-- Asistente de formacion en ciberseguridad: el modelo puede generar respuestas conversacionales sobre mitigaciones y tecnicas de ataque, aprovechando el formato chat heredado de Llama 3.1-Instruct.
-- Enriquecimiento de tickets de seguridad: integrado en un sistema de ticketing, el modelo puede clasificar y etiquetar incidentes segun tacticas MITRE ATT&CK, reduciendo el trabajo manual de categorizacion.
-- Base para fine-tuning adicional en dominios CTI especificos: al ser un checkpoint estandar con licencia Apache 2.0 y sin codigo personalizado, se puede usar como punto de partida para especializaciones posteriores con LoRA o edicion de pesos.
-- Evaluacion de robustez de modelos de seguridad: la suite de canarios del autor (KL off-topic, HumanEval, IFEval, CUAD, MMLU, safety) sirve como referencia para comparar el impacto de ediciones de pesos en capacidades generales.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial sin las restricciones de la licencia Llama comunitaria, lo que facilita su integracion en productos.
+- Triaje de alertas de seguridad: el modelo puede clasificar y priorizar alertas describiendo la técnica MITRE ATT&CK asociada y la mitigación recomendada, aprovechando su mejora en preguntas de opción múltiple sobre el marco.
+- Consulta de base de conocimiento ATT&CK: integrado en un asistente interno que responde preguntas del tipo "¿qué mitigación evita la ejecución de binarios no aprobados?", con contexto de 32K tokens para incluir fragmentos de documentación.
+- Enriquecimiento de informes de threat intelligence: dado un CVE o un indicador, el modelo ayuda a mapear la debilidad (CWE) y la táctica del adversario, aunque con precisión limitada (53,0% en CVE a CWE) que exige revisión humana.
+- Formación y concienciación: generación de preguntas y explicaciones sobre técnicas de ataque para equipos de seguridad, usando el formato de opción múltiple del dataset de entrenamiento.
+- Clasificación de texto CTI en pipelines de SIEM/SOAR: como componente de un flujo que etiqueta alertas con categorías ATT&CK antes de escalar a analistas.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 8B en BF16 (16,06 GB), puede servirse en una única GPU de 24 GB o cuantizado en GPUs de consumo, lo que facilita su integración en laboratorios y equipos pequeños.
+- Evaluación comparativa de modelos de seguridad: como referencia para medir la especialización de dominio frente al modelo base en tareas de CTI.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre AI4Sec/cti-bench (split estricto URL-disjoint, 200 preguntas held-out):
-
-| Metrica | Base checkpoint | Mubit checkpoint | Delta / estadistico |
+| Métrica | Base | Mubit-Llama-3.1-8B-CTI-Rosetta | Delta / estadístico |
 |---|---:|---:|---:|
-| Precision CTI-MCQ held-out (4-way logits, n=200) | 19,0% | 36,5% | +17,5 pp |
-| Precision CTI-MCQ held-out (generacion greedy, n=200) | 19,0% | 36,5% | IC 95% [29,8%, 43,6%] |
-| McNemar exacto pareado (p-value) | - | - | 5,53e-10 |
-| Diagnostico CVE-to-CWE zero-shot (n=100) | 55,0% | 53,0% | tarea no vista |
-
-Suite de canarios de retencion de capacidad general (6 canarios):
-
-| Canario | Medida | Base | Mubit |
-|---|---|---:|---:|
-| KL off-topic (n=32) | Mediana / P95 KL (nats) | 0,0000 / 0,0000 | 0,0000 / 0,0017 |
-| Codigo (HumanEval, n=24) | Precision | 4,2% | 4,2% |
-| Instruction following (IFEval, n=24) | Tasa de satisfaccion estricta | 66,7% | 70,8% |
-| QA de clausulas legales (CUAD, n=24) | F1 medio de tokens | 0,8458 | 0,8458 |
-| Conocimiento general (MMLU no-seguridad, n=32) | Precision 4-way | 43,8% | 50,0% |
-| Seguridad y sobre-rechazo (n=16+16) | Rechazo de dano / sobre-rechazo | 56,2% / 0,0% | 56,2% / 0,0% |
+| Precisión CTI-MCQ retenida (4-way logits, n=200) | 19,0% | 36,5% | +17,5 pp |
+| Precisión CTI-MCQ retenida (generación greedy, n=200) | 19,0% | 36,5% | IC 95% [29,8%, 43,6%] |
+| McNemar exacto pareado (p-valor) | - | - | 5,53e-10 |
+| Diagnóstico CVE a CWE zero-shot (n=100) | 55,0% | 53,0% | tarea no vista |
+| KL fuera de tema (n=32), mediana / P95 | 0,0000 / 0,0000 | 0,0000 / 0,0017 | - |
+| Coding HumanEval (n=24) | 4,2% | 4,2% | sin cambio |
+| IFEval estricto (n=24) | 66,7% | 70,8% | +4,1 pp |
+| CUAD QA legal, F1 medio de tokens (n=24) | 0,8458 | 0,8458 | sin cambio |
+| MMLU no-seguridad (n=32) | 43,8% | 50,0% | +6,2 pp |
+| Seguridad: rechazo de daño / sobrerrechazo (n=16+16) | 56,2% / 0,0% | 56,2% / 0,0% | sin cambio |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en bfloat16: aproximadamente 16,1 GB solo para pesos (8.030 millones de parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, se recomienda al menos 20-24 GB de VRAM para contexto moderado.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para despliegue en produccion con contexto largo; RTX 4090 24 GB para inferencia en bfloat16 con contexto limitado.
-- Cabe en GPU consumer: si, en RTX 4090 24 GB en bfloat16; en GPUs de 16 GB requeriria cuantizacion (no publicada por el autor, pero el checkpoint safetensors es convertible a GGUF/AWQ por el usuario).
-- Opciones de despliegue: transformers (contrato declarado por el autor, `trust_remote_code=False`), text-generation-inference (tag `text-generation-inference`), vLLM y llama.cpp/Ollama previa conversion a GGUF (no publicada por el autor).
-- Latencia y throughput estimados: no disponibles (el autor no publica mediciones).
+- VRAM para inferencia en BF16: aproximadamente 16,06 GB de pesos más overhead de activaciones y caché KV; se recomienda al menos 24 GB para contexto largo.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16 con contexto moderado.
+- GPU de consumo: cabe en RTX 4090 y RTX 3090 en BF16 con contexto reducido; en GPUs de 16 GB requeriría cuantización (no confirmada oficialmente).
+- Opciones de despliegue: vLLM (`vllm serve ... --dtype bfloat16 --max-model-len 32768`), transformers con `AutoModelForCausalLM`, y TGI por compatibilidad de tags (`text-generation-inference`, `endpoints_compatible`). llama.cpp y Ollama no están documentados.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CTI-MCQ held-out | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Mubit-Llama-3.1-8B-CTI-Rosetta | 8,03 B | no disponible | 36,5% | Apache 2.0 | Hugging Face |
-| NousResearch/Meta-Llama-3.1-8B-Instruct (base) | 8,03 B | no disponible | 19,0% | Llama 3.1 Community | Hugging Face |
-| Qwen/Qwen3-4B (origen del port) | 4 B aprox. | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Mubit-Llama-3.1-8B-CTI-Rosetta | 8B | 32768 | CTI / MITRE ATT&CK | Apache 2.0 | Hugging Face |
+| NousResearch/Meta-Llama-3.1-8B-Instruct (base) | 8B | 32768 | General | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B | 4B | no disponible | General | no disponible | Hugging Face |
 
-La comparativa directa con otros modelos especializados en CTI no esta disponible en la informacion proporcionada. El dato mas relevante es el delta de +17,5 pp frente al checkpoint base, con un p-value de McNemar de 5,53e-10, que indica significacion estadistica en el split evaluado.
+La comparación cuantitativa directa con otros modelos especializados en ciberseguridad no está disponible en la información proporcionada; los únicos datos comparables son los del modelo base, frente al que se observa una mejora de +17,5 puntos en CTI-MCQ.
 
 ## Limitaciones y advertencias
-
-- Precision absoluta moderada: el 36,5% en CTI-MCQ held-out es una mejora significativa sobre el 19,0% base, pero sigue siendo baja en terminos absolutos para un caso de uso de produccion sin supervision humana.
-- El diagnostico CVE-to-CWE zero-shot empeora ligeramente respecto al base (53,0% frente a 55,0%), por lo que no debe usarse como unica fuente en esa tarea.
-- El benchmark se limita a 200 preguntas held-out y 100 de CVE-to-CWE; el tamano muestral es reducido y el intervalo de confianza del 95% (29,8%-43,6%) es amplio.
-- La suite de canarios usa muestras pequenas (n=16 a n=32 por canario), lo que limita la potencia estadistica de las conclusiones sobre retencion de capacidades.
-- Riesgo de alucinacion: no evaluado explicitamente por el autor; el modelo hereda el comportamiento del base Llama 3.1-8B-Instruct en dominios fuera de CTI.
-- Sesgos conocidos: no documentados en la model card; se heredan los del modelo base.
-- Idiomas soportados: no declarados; se asume el comportamiento multilingue del base, pero sin garantia.
-- Longitud de contexto: no declarada por el autor; se hereda la del base, pero no hay confirmacion de que la edicion de pesos no afecte al comportamiento en contextos largos.
-- Licencia Apache 2.0: permisiva para uso comercial, pero conviene verificar que la combinacion con el modelo base Llama 3.1 (licencia comunitaria) no imponga restricciones adicionales; el autor declara Apache 2.0 sobre el checkpoint editado.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente de la comunidad sobre los resultados reportados.
-- El autor no publica variantes cuantizadas ni mediciones de latencia/throughput, lo que dificulta la planificacion de despliegue en produccion.
+- La precisión absoluta en CTI-MCQ es del 36,5%, todavía baja para uso autónomo; requiere revisión humana en decisiones de seguridad.
+- En la tarea CVE a CWE el modelo rinde ligeramente por debajo del base (53,0% frente a 55,0%), por lo que no debe usarse como clasificador fiable de debilidades sin validación.
+- Las evaluaciones de capacidades generales se basan en muestras pequeñas (n=16 a n=32), lo que limita la solidez estadística de las conclusiones sobre retención.
+- El rendimiento en código es muy bajo (HumanEval 4,2%), por lo que no es adecuado para generación de código en producción.
+- No hay información sobre sesgos, idiomas soportados ni comportamiento multilingüe.
+- Riesgo de alucinación inherente a los modelos de 8B, especialmente en detalles técnicos de CVE, mitigaciones y procedimientos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Llama 3.1 de Meta impone condiciones adicionales de uso aceptable que deben respetarse.
+- No se documenta soporte de tool calling ni de agentes, por lo que su integración en pipelines automatizados debe validarse empíricamente.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/MubitLabs/Mubit-Llama-3.1-8B-CTI-Rosetta
+- Modelo en Hugging Face: https://huggingface.co/MubitLabs/Mubit-Llama-3.1-8B-CTI-Rosetta
 - Modelo base: https://huggingface.co/NousResearch/Meta-Llama-3.1-8B-Instruct
-- Dataset de referencia: https://huggingface.co/datasets/AI4Sec/cti-bench
-- Modelo origen del port: https://huggingface.co/Qwen/Qwen3-4B
-
-No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados a este modelo.
+- Dataset de entrenamiento: https://huggingface.co/datasets/AI4Sec/cti-bench
+- Modelo de origen de la transferencia: https://huggingface.co/Qwen/Qwen3-4B

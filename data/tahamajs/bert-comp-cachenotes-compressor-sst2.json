@@ -58,16 +58,5 @@
       "value": 71.56
     }
   ],
-  "sources": [
-    {
-      "title": "Best Decentralized Exchange (DEX) Aggregators in 2026",
-      "url": "https://www.datawallet.com/crypto/best-dex-aggregator",
-      "snippet": "Sep 22, 2026 · A DEX aggregator compares prices across dozens of trading venues and routes each swap through the path that …"
-    },
-    {
-      "title": "Best Crypto Aggregators for DeFi Traders in 2025",
-      "url": "https://fxcryptonews.com/best-crypto-aggregators-for-defi-traders-in-2025/",
-      "snippet": "Oct 23, 2025 · Discover the best crypto aggregators for DeFi traders in 2025. Compare real-time data tools that streamline yield …"
-    }
-  ]
+  "sources": []
 }

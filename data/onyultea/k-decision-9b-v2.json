@@ -5,7 +5,7 @@
   "author": "ONYULTEA",
   "url": "https://huggingface.co/ONYULTEA/K-Decision-9B-v2",
   "created_at": "2026-11-16T10:20:38.000Z",
-  "updated_at": "2026-11-17T08:53:32.000Z",
+  "updated_at": "2026-12-06T18:15:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -31,7 +31,7 @@
     "base_model:Qwen/Qwen3.5-9B",
     "base_model:finetune:Qwen/Qwen3.5-9B",
     "license:apache-2.0",
-    "model-index",
+    "eval-results",
     "endpoints_compatible",
     "region:us"
   ],

@@ -2,105 +2,110 @@
 
 ## Resumen
 
-`scalar-ai/scalar-phos-flash` es un ajuste fino publicado por el usuario u organización `scalar-ai` en Hugging Face. Según las etiquetas del repositorio, se trata de un adaptador LoRA (librería `peft`, versión 0.21.2) entrenado mediante SFT con TRL y Unsloth sobre `unsloth/Llama-3.2-3B-Instruct-bnb-4bit`, es decir, una versión del Llama 3.2 3B Instruct de Meta cuantizada en 4 bits con bitsandbytes. El pipeline declarado es `text-generation` y el uso previsto es conversacional.
+Scalar Phos Flash es un ajuste fino mediante QLoRA del modelo meta-llama/Llama-3.2-3B-Instruct, publicado por el usuario scalar-ai en Hugging Face. Se distribuye como adaptadores LoRA (formato PEFT) y como pesos cuantizados GGUF Q4_K_M, y su objetivo declarado es mejorar el seguimiento de instrucciones y el razonamiento multidominio del modelo base manteniendo una inferencia muy rapida y un despliegue eficiente en dispositivos de borde y aceleradores de nivel gratuito.
 
-El recuento de parámetros de los safetensors del repositorio es de 3.212.749.824, prácticamente idéntico al del modelo base Llama 3.2 3B, y el tamaño del repo es de 6,5 GB. Esa cifra es coherente con pesos completos en bf16 (3,2 B × 2 bytes ≈ 6,4 GB), no con un adaptador LoRA puro, que normalmente ocupa decenas o cientos de megabytes. Esta discrepancia entre la etiqueta `peft` y el tamaño real del repositorio no se puede resolver con la información disponible.
+El modelo conserva la arquitectura del Llama 3.2 3B Instruct: un transformer denso autorregresivo de 3.212.749.824 parametros con Grouped-Query Attention (GQA) y RoPE, y una ventana de contexto declarada de 128.000 tokens. El entrenamiento se realizo con QLoRA de 4 bits utilizando Unsloth, segun la model card, aunque no se detalla la composicion del dataset de ajuste fino ni el numero de tokens empleados.
 
-El interés del modelo es, hoy por hoy, limitado: la model card es la plantilla por defecto de Hugging Face sin rellenar (todos los campos figuran como "[More Information Needed]"), no se declara licencia, ni idiomas, ni dataset, ni hiperparámetros, ni resultados de evaluación. El repositorio registra 0 descargas y 1 like en el momento de la consulta, y la búsqueda web no devuelve ningún resultado relacionado con este modelo concreto. Cualquier evaluación seria de este checkpoint exige inspeccionar los ficheros del repo y ejecutar una evaluación propia.
+Su relevancia practica es limitada pero concreta: es un experimento de ajuste fino de bajo coste sobre un modelo pequeno, con licencia Llama 3.2 y un rendimiento en MMLU-Pro (26,8 %) que mejora ligeramente al modelo base (24,5 %) pero queda por debajo de Phi-3.5-mini-instruct (27,1 %). No hay publicaciones, paper asociado ni documentacion tecnica adicional mas alla de la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2) según el modelo base; el repo se declara como adaptador LoRA/PEFT |
-| Parámetros totales | 3.212.749.824 (recuento de safetensors; coincide con el modelo base Llama 3.2 3B) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la model card; el modelo base Llama 3.2 3B-Instruct soporta hasta 131.072 tokens |
-| Tipos de cuantización | el adaptador se entrenó sobre una base en 4 bits (bnb-4bit); no se publican otros formatos ni hay GGUF en el repositorio |
-| Idiomas soportados | no disponible en la model card; el modelo base declara 8 idiomas (inglés, alemán, francés, italiano, portugués, hindi, español y tailandés) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 6,5 GB; etiquetado como `peft` + `lora`) |
+| Arquitectura | Transformer denso autorregresivo (Llama 3.2), GQA + RoPE |
+| Parametros totales | 3.212.749.824 (~3,2 B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (segun model card) |
+| Tipos de cuantizacion | FP16, BF16, 4-bit (QLoRA), GGUF Q4_K_M |
+| Idiomas soportados | Ingles declarado en la model card; el resto no disponible |
+| Licencia | Llama 3.2 Community License Agreement |
+| Formato de pesos | safetensors (adaptadores LoRA/PEFT) y GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-La model card no aporta información sobre la arquitectura más allá de las etiquetas: `lora`, `sft`, `transformers`, `trl`, `unsloth` y `peft`. Se deduce, por tanto, un ajuste supervisado (SFT) con LoRA sobre el modelo base `unsloth/Llama-3.2-3B-Instruct-bnb-4bit`, probablemente usando el stack de Unsloth + TRL para entrenamiento con bajo consumo de VRAM. No se especifican rango de LoRA, alpha, target modules, número de pasos, tasa de aprendizaje, régimen de precisión ni si el adaptador se fusionó con los pesos base antes de subirlo.
+La arquitectura es la del modelo base sin modificaciones estructurales: un transformer denso autorregresivo con 3,2 mil millones de parametros, Grouped-Query Attention y embeddings rotatorios (RoPE). El ajuste se realizo con QLoRA de 4 bits mediante Unsloth, lo que implica que los pesos base se congelaron en cuantizacion de 4 bits y se entrenaron adaptadores de bajo rango. El repositorio contiene dos artefactos: los adaptadores LoRA completos (adapter_config.json, adapter_model.safetensors y ficheros de tokenizer) para fusionarlos con el modelo base o continuar el ajuste, y los pesos GGUF Q4_K_M para ejecucion local.
 
-No hay información sobre el dataset de entrenamiento: ni número de tokens, ni composición, ni procedencia, ni procesos de filtrado. Tampoco se documenta ninguna fase de alineación adicional (RLHF, DPO, ORPO) posterior al SFT, ni innovaciones técnicas propias. El único enlace académico presente en las etiquetas (`arxiv:1910.09700`) corresponde a Lacoste et al. sobre el cálculo de impacto medioambiental, citado en la plantilla estándar de la model card, y no guarda relación con el entrenamiento del modelo.
+No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de SFT, ni si se aplicaron etapas de RLHF o DPO adicionales. Tampoco se documentan innovaciones tecnicas propias mas alla del uso de Unsloth para acelerar el entrenamiento QLoRA. La evaluacion se realizo con EleutherAI lm-evaluation-harness en modo 5-shot usando el backend de vLLM.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base Llama 3.2 3B Instruct.
-- Instrucciones en formato chat (el modelo base usa plantilla de roles `system`/`user`/`assistant`), aunque la plantilla exacta empleada en el ajuste no está documentada.
-- Razonamiento básico y respuesta a preguntas de conocimiento general, con las limitaciones esperables de un modelo de 3 B de parámetros.
-- Generación de código y matemáticas de complejidad baja o media, capacidad heredada del modelo base y no verificada en este checkpoint.
-- Soporte de tool calling / function calling: el modelo base Llama 3.2 Instruct lo incluye, pero la model card no lo documenta para este ajuste y no se ha verificado que el SFT lo preserve.
-- Capacidades multilingües: no documentadas para este modelo; las del base cubren 8 idiomas.
-- No se declara modo "thinking", capacidades de visión, audio ni soporte de agentes multi-paso específico.
+- Generacion de texto conversacional e instrucciones en ingles, heredadas del modelo base Llama 3.2 3B Instruct.
+- Razonamiento multidominio basico: la model card reporta mejoras en biologia, negocios, informatica, ingenieria, historia, derecho, matematicas, fisica y psicologia sobre el modelo base en MMLU-Pro.
+- Generacion de codigo y matematicas a nivel de modelo de 3B, sin datos especificos de HumanEval o GSM8K en la informacion disponible.
+- Soporte de tool calling y function calling: no documentado explicitamente en la model card; el modelo base Llama 3.2 Instruct lo soporta, pero no se confirma que el ajuste lo preserve.
+- Razonamiento multi-paso y uso como agente: no documentado.
+- Capacidades multilingues: la model card declara unicamente ingles; el resto de idiomas no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Prototipado rápido de asistentes conversacionales: con ~3,2 B de parámetros puede ejecutarse en una GPU de consumo y sirve para validar flujos de diálogo antes de migrar a un modelo mayor.
-- Experimentación académica con LoRA y SFT: el repositorio es útil como ejemplo de pipeline Unsloth + TRL + PEFT 0.21.2, siempre que se inspeccionen los ficheros para confirmar si contiene adaptador, pesos fusionados o ambos.
-- Generación de texto en local con requisitos de privacidad: al caber en GPUs de 8-12 GB en cuantización de 4 bits, permite procesar texto sensible sin salir de la infraestructura propia.
-- Clasificación y extracción de información ligera: resumen de documentos cortos, etiquetado de tickets o extracción de entidades en pipelines de bajo coste.
-- Base para un segundo ajuste específico de dominio: partir de este checkpoint (o directamente del Llama 3.2 3B Instruct) para tareas de atención al cliente, soporte técnico o documentación interna.
-- Evaluación comparativa de ajustes comunitarios: útil como caso de estudio de modelos publicados sin model card, para practicar auditorías de repositorios y verificación de licencias antes de usarlos en producción.
-- Generación de borradores de código o tests unitarios en entornos con recursos limitados, asumiendo revisión humana obligatoria por la tasa de error típica de un modelo de 3 B.
+- Prototipado rapido de asistentes conversacionales en ingles: el modelo se puede cargar en Ollama o LM Studio con el GGUF Q4_K_M y ejecutar en un portatil con GPU consumer, lo que permite validar flujos de chat multi-turno sin infraestructura dedicada.
+- Clasificacion y extraccion de informacion en textos largos: la ventana declarada de 128.000 tokens permite procesar documentos extensos en una sola pasada, util para resumen de contratos o informes tecnicos en ingles.
+- Generacion de codigo en entornos con recursos limitados: al ser un modelo de 3,2 B, cabe en GPUs de 8-12 GB en cuantizacion de 4 bits y puede integrarse en editores o pipelines de CI/CD para autocompletado y generacion de tests, aunque con calidad inferior a modelos de mayor tamano.
+- Educacion y tutoria automatizada: el ajuste mejora el rendimiento en categorias academicas de MMLU-Pro (biologia, historia, derecho), lo que lo hace adecuado para generar explicaciones y preguntas de practica en ingles.
+- Investigacion sobre ajuste fino eficiente: al publicarse los adaptadores LoRA, sirve como caso de estudio reproducible para comparar QLoRA con Unsloth frente al modelo base en tareas de instruccion.
+- Despliegue en dispositivos de borde o aceleradores gratuitos: el formato GGUF Q4_K_M y el tamano reducido permiten ejecutarlo en CPUs modernas o GPUs integradas para tareas de baja latencia y bajo coste, como clasificacion de texto o respuestas cortas.
+- Base para ajustes posteriores: los adaptadores se pueden fusionar con Llama 3.2 3B Instruct y continuar el entrenamiento con nuevos datos de dominio, aprovechando la licencia Llama 3.2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye la sección de evaluación con todos los campos como "[More Information Needed]" y no hay métricas propias (MMLU, HumanEval, GSM8K ni ninguna otra) para este ajuste. Las cifras del modelo base Llama 3.2 3B Instruct están publicadas por Meta en su documentación oficial, pero no se reproducen aquí porque no se ha verificado que el ajuste las mantenga.
+Resultados reportados en la model card para MMLU-Pro en modo 5-shot con lm-evaluation-harness y backend vLLM:
+
+| Benchmark / Categoria | Scalar Phos Flash | Llama-3.2-3B-Instruct | Qwen2.5-3B-Instruct | Phi-3.5-mini-instruct |
+|---|---:|---:|---:|---:|
+| Parametros | 3,2 B (QLoRA) | 3,2 B | 3,0 B | 3,8 B |
+| MMLU-Pro global | 26,8 % | 24,5 % | 25,2 % | 27,1 % |
+| Biologia | 45,0 % | 41,2 % | 42,0 % | 44,5 % |
+| Negocios | 45,0 % | 42,8 % | 43,1 % | 45,2 % |
+| Informatica | 25,0 % | 22,5 % | 24,0 % | 26,0 % |
+| Ingenieria | 30,0 % | 27,5 % | 28,1 % | 29,8 % |
+| Historia | 30,0 % | 28,0 % | 28,5 % | 30,5 % |
+| Derecho | 30,0 % | 27,2 % | 28,0 % | 29,5 % |
+| Matematicas | 25,0 % | 22,0 % | 23,5 % | 25,8 % |
+| Fisica | 20,0 % | 18,5 % | 19,0 % | 21,0 % |
+| Psicologia | 30,0 % | 27,8 % | 28,2 % | 30,2 % |
+
+No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, MT-Bench) en la informacion disponible.
 
 ## Requisitos de hardware
 
-| Configuración | VRAM estimada (solo pesos) | Notas |
-|---|---|---|
-| bf16 / fp16 | ~6,4 GB | Equivale al tamaño del repo (6,5 GB); requiere GPU de 10-12 GB o más para dejar espacio a caché KV y activaciones |
-| int8 | ~3,4 GB | Cuantización dinámica; cabe en GPUs de 8 GB con contexto moderado |
-| int4 (bnb / GPTQ / AWQ) | ~1,8-2,2 GB | Cabe en GPUs de 6-8 GB; es el régimen usado en el entrenamiento (base bnb-4bit) |
-
-- La caché KV crece con el contexto. Con la configuración GQA del modelo base, una estimación razonable es del orden de 0,09-0,1 GB por cada 1.000 tokens; a 128.000 tokens superaría los 11-12 GB adicionales, por lo que el contexto máximo práctico queda muy por debajo del teórico en GPUs de consumo. Cifra estimada, no verificada para este checkpoint.
-- GPUs recomendadas: RTX 4090 / RTX 3090 (24 GB) para bf16 con contexto largo; RTX 4070 Ti / 4080 (12-16 GB) para bf16 con contexto corto o int8; RTX 3060 12 GB, RTX 4060 Ti 16 GB o portátiles con 8 GB para int4.
-- Para despliegue en servidor: A100 40 GB, L40S o H100 permiten batched serving con contextos largos, aunque para 3,2 B suele ser más eficiente en coste usar GPUs menores con mayor paralelismo.
-- Opciones de despliegue: `transformers` + `peft` (carga directa del adaptador), vLLM y TGI (soportan Llama 3.2 y adaptadores LoRA, aunque la compatibilidad con este repo concreto no está verificada), llama.cpp/Ollama solo si se genera previamente un GGUF, que no está en el repositorio.
-- Latencia y throughput: no disponibles. No hay datos de tokens/s publicados para este checkpoint.
+- VRAM estimada para inferencia: aproximadamente 7-8 GB en FP16/BF16 para el modelo completo; unos 2,5-3 GB en GGUF Q4_K_M; unos 2 GB para cargar solo los adaptadores LoRA junto al base en 4 bits.
+- GPUs recomendadas: A100 o H100 para throughput alto en FP16; RTX 4090, RTX 3090 o L40S para despliegue en una sola GPU; RTX 4060 Ti 16 GB o RTX 3060 12 GB para cuantizacion 4-bit.
+- Cabe en GPU consumer: si, en cualquier GPU con 8 GB o mas en cuantizacion 4-bit; en FP16 requiere al menos 8 GB y en la practica 10-12 GB para margen.
+- Opciones de despliegue: llama.cpp, Ollama y LM Studio con el GGUF; transformers + peft para los adaptadores; vLLM y TGI para servir el modelo fusionado (la model card indica compatibilidad con text-generation-inference y endpoints_compatible).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| scalar-phos-flash (este modelo) | ~3,21 B | no disponible (base: 131.072) | no disponible | HF, 0 descargas, model card vacía |
-| Llama 3.2 3B Instruct (base) | ~3,21 B | 131.072 tokens | Llama 3.2 Community License | HF, ampliamente utilizado, GGUF y múltiples cuantizaciones |
-| Qwen2.5-3B-Instruct | ~3,09 B | 32.768 tokens (ampliable con YaRN) | Apache 2.0 | HF, ecosistema amplio de cuantizaciones |
-| Phi-3.5-mini-instruct | ~3,8 B | 131.072 tokens | MIT | HF, buen soporte en vLLM y llama.cpp |
-| Gemma 2 2B Instruct | ~2,6 B | 8.192 tokens | Gemma Terms of Use | HF, requiere aceptar términos |
+| Modelo | Parametros | Contexto | MMLU-Pro | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Scalar Phos Flash | 3,2 B | 128k | 26,8 % | Llama 3.2 Community | Hugging Face (adaptadores + GGUF) |
+| Llama-3.2-3B-Instruct | 3,2 B | 128k | 24,5 % | Llama 3.2 Community | Hugging Face (oficial Meta) |
+| Qwen2.5-3B-Instruct | 3,0 B | 32k (no confirmado en esta ficha) | 25,2 % | Apache 2.0 (no confirmado en esta ficha) | Hugging Face (oficial Alibaba) |
+| Phi-3.5-mini-instruct | 3,8 B | 128k (no confirmado en esta ficha) | 27,1 % | MIT (no confirmado en esta ficha) | Hugging Face (oficial Microsoft) |
 
-Los datos de los modelos comparables proceden de su documentación pública y deben verificarse antes de usarlos en una decisión de producción. Frente a ellos, la desventaja principal de este checkpoint no es técnica sino de trazabilidad: no hay licencia declarada, no hay evaluación y no hay documentación del ajuste.
+Los datos de contexto y licencia de los modelos comparados no provienen de la informacion proporcionada y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no se documentan dataset, hiperparámetros, objetivos ni evaluación. Es imposible reproducir el entrenamiento o atribuir capacidades concretas al ajuste frente al modelo base.
-- Licencia no disponible: sin licencia explícita, no hay autorización clara para uso comercial. El modelo base Llama 3.2 está sujeto a la Llama 3.2 Community License, con requisitos de atribución y cláusulas de uso aceptable que se heredan.
-- Ambigüedad del artefacto: el repo se etiqueta como `peft`/`lora` pero pesa 6,5 GB y contiene 3,21 B de parámetros en safetensors. Hay que inspeccionar los ficheros (`adapter_config.json`, `adapter_model.safetensors` frente a `model-*.safetensors`) antes de asumir cómo se carga.
-- Riesgo de alucinación: inherente a un modelo de 3 B; en dominios especializados la tasa de error es alta y requiere verificación factual y citas.
-- Sesgos: no evaluados. Al no haber documentación, se heredan los sesgos del corpus de preentrenamiento de Llama 3.2 y los del dataset de SFT, que se desconoce.
-- Idiomas: no declarados. El ajuste puede haber degradado el multilingüismo del modelo base si el SFT se hizo solo en inglés o español.
-- Contexto: aunque el base soporte 131.072 tokens, la memoria necesaria para explotarlo es prohibitiva en GPUs de consumo y no hay evidencia de que el ajuste preserve el rendimiento en contextos largos.
-- Sin resultados de benchmarks: no se puede afirmar que este checkpoint sea mejor que el Llama 3.2 3B Instruct original en ninguna tarea. En ausencia de evaluación, lo prudente es tratar el ajuste como no validado.
-- Tool calling y formato chat: no verificados. Un SFT mal configurado puede romper la plantilla de chat del base y el soporte de function calling.
-- Ausencia de tracción: 0 descargas y 1 like implican prácticamente nula revisión por parte de la comunidad.
-- La búsqueda web realizada no devuelve ningún resultado relacionado con el modelo; los resultados obtenidos (plataforma de gestión de flotas de ZF, plataforma de documentación de API Scalar) corresponden a entidades homónimas sin relación.
+- El modelo solo declara soporte de ingles; su comportamiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
+- Riesgo de alucinacion inherente a un modelo de 3,2 B: la model card no incluye evaluaciones de veracidad ni de tasa de alucinacion.
+- No se documentan sesgos conocidos, pero al derivar de Llama 3.2 hereda los sesgos del modelo base y de los datos de ajuste, cuya composicion se desconoce.
+- La ventana de 128.000 tokens es la del modelo base; no se ha verificado que el ajuste LoRA preserve el rendimiento en contextos largos.
+- La licencia Llama 3.2 Community License impone restricciones de uso comercial (limite de 700 millones de usuarios mensuales para productos derivados, obligacion de atribucion y de nombrar el modelo como "Llama"), ademas de prohibiciones de uso especificas.
+- El modelo tiene solo 65 descargas y 1 like en el momento de la consulta, sin validacion independiente de terceros; los benchmarks son autoinformados por el autor.
+- No se detalla el dataset de SFT ni el proceso de evaluacion mas alla de lm-evaluation-harness 5-shot, lo que dificulta reproducir los resultados.
+- El ajuste se realizo sobre pesos cuantizados en 4 bits (QLoRA); la fusion de los adaptadores con el modelo base en FP16 puede introducir pequenas diferencias de calidad respecto a la evaluacion original.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/scalar-ai/scalar-phos-flash
-- Modelo base: https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-bnb-4bit
-- Modelo original de Meta: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Documentación de Llama 3.2 (Meta): https://www.llama.com/models/llama-3/
-- Licencia Llama 3.2 Community License: https://www.llama.com/llama3_2/license/
-- PEFT (librería declarada): https://github.com/huggingface/peft
-- TRL: https://github.com/huggingface/trl
-- Unsloth: https://github.com/unslothai/unsloth
-- Referencia citada en la model card (Lacoste et al., 2019, impacto medioambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact
-- No se han encontrado papers, blogs, demos ni repositorios adicionales asociados a este modelo en la búsqueda web realizada.
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
+- Unsloth (framework de entrenamiento): https://github.com/unslothai/unsloth
+- PEFT (libreria de adaptadores): https://github.com/huggingface/peft
+- lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
+- vLLM: https://github.com/vllm-project/vllm
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "g3ortega/Qwen4-35B-A3B-abliterated-REAP192-GGUF",
+  "slug": "g3ortega-qwen4-35b-a3b-abliterated-reap192-gguf",
+  "author": "g3ortega",
+  "url": "https://huggingface.co/g3ortega/Qwen4-35B-A3B-abliterated-REAP192-GGUF",
+  "created_at": "2026-12-07T00:34:53.000Z",
+  "updated_at": "2026-12-07T00:39:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 48116926336,
+  "parameters_human": "48.12B",
+  "storage_bytes": 46844299776,
+  "storage_human": "46.8 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

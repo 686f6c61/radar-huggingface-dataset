@@ -2,102 +2,98 @@
 
 ## Resumen
 
-Parakeet TDT 0.6B v3 en formato GGUF es una conversión del modelo de reconocimiento automático de voz (ASR) `nvidia/parakeet-tdt-0.6b-v3` de NVIDIA, empaquetado para el motor de inferencia [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp). El modelo original emplea una arquitectura FastConformer con decodificador TDT (Token-and-Duration Transducer) y 627 millones de parámetros, y está diseñado para transcripción multilingüe en 25 idiomas europeos con detección automática de idioma, puntuación y mayúsculas.
+Parakeet TDT 0.6B v3 en GGUF es una conversión del modelo de reconocimiento automático del habla (ASR) Parakeet TDT 0.6B v3 de NVIDIA, empaquetado en formato GGUF para su ejecución con el motor transcribe.cpp. El modelo original emplea una arquitectura FastConformer con decodificación TDT (Token-and-Duration Transducer) y cuenta con 627 millones de parámetros, lo que lo sitúa en la gama ligera de modelos ASR capaces de ejecutarse en CPU sin GPU dedicada.
 
-Esta publicación concreta, alojada por Daniel178452, es una copia fiel del repositorio `handy-computer/parakeet-tdt-0.6b-v3-gguf` (revisión `85ac09e`, mismo SHA-256) cuyo propósito es servir como espejo de descarga para la aplicación de dictado por voz `surr` en KDE Plasma. No introduce ninguna modificación sobre los pesos ni sobre la tokenización: solo redistribuye el archivo GGUF Q8_0 ya convertido.
+Este repositorio concreto es una copia fiel, sin modificaciones, de la conversión realizada por handy-computer, publicada por Daniel178452 para garantizar la disponibilidad de la descarga en la aplicación de dictado por voz surr para KDE Plasma. El modelo cubre 25 idiomas europeos con detección automática de idioma, puntuación y capitalización, y está pensado para transcripción local, privada y sin conexión.
 
-Su relevancia práctica radica en que permite ejecutar ASR de calidad sobre CPU sin conexión a internet, con un único archivo de 740 MB y un rendimiento medido de 7,5 veces el tiempo real en un Ryzen 7 4750U. Para desarrolladores que necesitan transcripción local, privada y ligera en escritorio o en servidores sin GPU, es una opción directa.
+Su relevancia actual radica en que ofrece transcripción multilingüe de calidad razonable en hardware de consumo, con un único fichero Q8_0 de 740 MB y un rendimiento medido de 7,5 veces tiempo real en la CPU de un Ryzen 7 4750U, lo que lo hace adecuado para aplicaciones de escritorio y dictado en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer) |
-| Parametros totales | 627.052.166 (0,6 B) |
+| Parametros totales | 627.052.166 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (único archivo publicado en este repo) |
-| Idiomas soportados | 25 idiomas europeos: bg, hr, cs, da, nl, en, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, ru, sk, sl, es, sv, uk |
+| Tipos de cuantizacion | Q8_0 (unico fichero publicado) |
+| Idiomas soportados | bg, hr, cs, da, nl, en, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, ru, sk, sl, es, sv, uk (25 idiomas europeos) |
 | Licencia | CC-BY 4.0 |
-| Formato de pesos | GGUF (para transcribe.cpp; el original de NVIDIA usa formato NeMo) |
+| Formato de pesos | GGUF (fichero parakeet-tdt-0.6b-v3-Q8_0.gguf, 740 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `nvidia/parakeet-tdt-0.6b-v3`, un sistema ASR end-to-end basado en FastConformer (una variante de Conformer con atención por chunks que reduce el coste computacional en secuencias largas) combinado con un decodificador TDT. El decodificador TDT predice conjuntamente tokens y duraciones, lo que permite emitir varios tokens por paso y saltar fotogramas redundantes, acelerando la inferencia frente a transductores clásicos.
+El modelo base es Parakeet TDT 0.6B v3 de NVIDIA, construido sobre una arquitectura FastConformer, una variante eficiente del transformer convolucional diseñada para audio, combinada con un decodificador TDT (Token-and-Duration Transducer). El decodificador TDT predice conjuntamente tokens y duraciones, lo que permite una alineación más eficiente que los transductores clásicos y reduce el coste computacional en la decodificación. El modelo tiene 627 millones de parámetros y está entrenado para transcripción multilingüe en 25 idiomas europeos con detección automática de idioma, puntuación y capitalización.
 
-Los detalles concretos del entrenamiento del modelo original (número de horas de audio, composición del corpus, uso de aumentación de datos o ajuste fino supervisado) no están recogidos en la información disponible. Esta publicación es exclusivamente una conversión de formato y una redistribución: no se ha realizado ningún entrenamiento, destilación ni cuantización adicional más allá del Q8_0 ya existente en el repositorio de origen `handy-computer`.
+No se dispone en la información proporcionada de detalles sobre el número de horas de audio de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste fino como RLHF o DPO. La conversión a GGUF fue realizada por handy-computer para el motor transcribe.cpp, que difiere del formato NeMo original de NVIDIA; el repositorio de Daniel178452 es una copia idéntica con el mismo SHA-256, creada para asegurar la disponibilidad de la descarga en surr.
 
 ## Capacidades
 
-- Transcripción de voz a texto (speech-to-text) end-to-end.
-- Detección automática del idioma entre los 25 idiomas europeos soportados.
-- Generación de puntuación y mayúsculas en la salida.
-- Funcionamiento completamente offline, sin envío de audio a servidores externos.
-- Inferencia en CPU sin necesidad de GPU (aunque admite aceleración Vulkan).
-- Procesamiento de archivos de audio y vídeo (vía extracción de audio a WAV 16 kHz mono).
-- Salida en formatos de subtítulos (por ejemplo, SRT) a través de la CLI de `surr`.
-- Integración como motor de dictado en tiempo real en el escritorio (KDE Plasma mediante `surr`).
+- Transcripción de voz a texto (ASR) en 25 idiomas europeos: búlgaro, croata, checo, danés, neerlandés, inglés, estonio, finés, francés, alemán, griego, húngaro, italiano, letón, lituano, maltés, polaco, portugués, rumano, ruso, eslovaco, esloveno, español, sueco y ucraniano.
+- Detección automática de idioma durante la transcripción.
+- Puntuación y capitalización automáticas en la salida.
+- Funcionamiento totalmente local y sin conexión a internet.
+- Ejecución en CPU sin necesidad de GPU dedicada.
+- Soporte de entrada de audio en WAV mono a 16 kHz (el motor transcribe.cpp lee este formato; para otros formatos se requiere conversión previa con ffmpeg).
+- Generación de subtítulos en formato SRT mediante la interfaz de línea de comandos de surr.
+- No dispone de tool calling, function calling, capacidades de agente, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Dictado por voz en el escritorio: la aplicación `surr` captura el audio del micrófono, lo transcribe con este modelo y pega el texto en la posición del cursor, todo localmente. Adecuado por su baja latencia y porque el audio nunca abandona el equipo.
-- Generación de subtítulos para vídeo: la CLI permite convertir un archivo de audio o vídeo en un `.srt` con `surr --transcribe entrada.mp4 --provider local --model parakeet-tdt-0.6b-v3-q8_0 --output salida.srt`, útil para creadores de contenido que trabajan con material en varios idiomas europeos.
-- Transcripción de reuniones y notas de voz: con 25 idiomas y detección automática, un mismo pipeline puede procesar grabaciones de equipos distribuidos sin configurar el idioma manualmente.
-- Subtitulado y accesibilidad en aplicaciones de escritorio: al ejecutarse en CPU sin GPU, puede integrarse en entornos de escritorio modestos o en estaciones de trabajo sin acelerador dedicado.
-- Procesamiento por lotes en servidores sin GPU: un único binario de transcribe.cpp más el archivo GGUF de 740 MB permite montar un servicio de transcripción en un contenedor ligero, sin dependencias de CUDA.
-- Investigación en ASR multilingüe: sirve como línea base reproducible y ligera para comparar WER en los 25 idiomas europeos sin necesidad de infraestructura de GPU.
-- Privacidad y cumplimiento: sectores con requisitos de residencia de datos (sanidad, legal, administración pública) pueden transcribir audio sensible sin transferirlo a la nube.
+- Dictado por voz en el escritorio: la aplicación surr integra este modelo en su modo Local; el usuario mantiene pulsada la tecla Pausa, habla y el texto se pega en la posición del cursor, sin que el audio salga del ordenador. Es adecuado por su bajo consumo de recursos y su funcionamiento en CPU.
+- Transcripción de reuniones y notas de voz: desde la terminal, `surr --transcribe meeting.mp3 --provider local --model parakeet-tdt-0.6b-v3-q8_0 --language pt --output meeting.srt` genera subtítulos SRT de un fichero de audio o vídeo, útil para documentar reuniones sin subir datos a servicios en la nube.
+- Subtitulado de vídeo multilingüe: al soportar 25 idiomas europeos con detección automática, permite generar subtítulos para contenido en distintos idiomas sin cambiar de modelo, lo que simplifica pipelines de accesibilidad.
+- Transcripción privada en entornos sanitarios o legales: al ejecutarse completamente en local, cumple requisitos de confidencialidad donde no está permitido enviar audio a APIs externas; el modelo cabe en un fichero de 740 MB y corre en CPU.
+- Integración en aplicaciones de escritorio KDE Plasma: surr lo utiliza como modelo de catálogo descargable con verificación SHA-256 y reanudación de descargas, lo que facilita su distribución como dependencia opcional en paquetes `.deb`.
+- Procesamiento por lotes de archivos de audio: el motor transcribe.cpp permite invocar `transcribe-cli` sobre múltiples WAV de 16 kHz mono, adecuado para transcribir archivos de entrevistas o podcasts en una máquina sin GPU.
+- Prototipado de ASR en investigación: con 627 millones de parámetros y licencia CC-BY 4.0, sirve como línea base ligera para experimentos de reconocimiento de habla multilingüe en hardware modesto.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son los medidos por el proyecto `surr`:
+| Metrica | Valor |
+|---|---|
+| WER en portugués brasileño (media de tres conjuntos medidos por surr) | 13,64 % |
+| Velocidad en CPU (Ryzen 7 4750U), medido por handy-computer | 7,5 veces tiempo real |
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| WER en portugués de Brasil | 13,64 % | Media de tres conjuntos (FLEURS con 919 frases leídas, MuPe y CO…), RTX 3060, 30/11/2026 |
-| Velocidad en CPU | 7,5× tiempo real | Ryzen 7 4750U, medición de handy-computer |
-| Tamano del archivo Q8_0 | 740 MB (705 MiB) | — |
-
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) para este modelo, ya que se trata de un modelo ASR y no de un modelo de lenguaje. Tampoco se detallan los WER por idioma más allá del portugués de Brasil.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR. Tampoco se aportan cifras de WER para el resto de idiomas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; en caso de usar aceleración Vulkan, el archivo Q8_0 de 740 MB cabe holgadamente en cualquier GPU con 2 GB o más.
-- GPU recomendadas: cualquier GPU compatible con Vulkan (por ejemplo, GTX 1060, RTX 3060, RTX 4090); la medición de referencia se hizo en una RTX 3060.
-- CPU: funciona en procesadores de consumo; el rendimiento medido es de 7,5× tiempo real en un Ryzen 7 4750U (8 núcleos, 15 W).
-- Cabe en cualquier GPU de consumo y en equipos sin GPU dedicada.
-- Opciones de despliegue: transcribe.cpp (CLI `transcribe-cli`), aplicación `surr` (paquete `.deb` para Kubuntu). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato GGUF de este repositorio es específico de transcribe.cpp y no es intercambiable con llama.cpp.
-- Latencia y throughput: 7,5× tiempo real en CPU (Ryzen 7 4750U); no se publican cifras de throughput en GPU más allá del WER medido en RTX 3060.
+- VRAM estimada para inferencia: no aplica en modo CPU; el fichero Q8_0 ocupa 740 MB (705 MiB) y puede ejecutarse íntegramente en memoria RAM.
+- GPU recomendadas: no se especifican; transcribe.cpp admite compilación con soporte Vulkan (`-DTRANSCRIBE_VULKAN=ON`) para aceleración por GPU, sin modelos concretos recomendados en la información disponible.
+- Cabe en cualquier GPU de consumo con al menos 1 GB de memoria libre, aunque el caso de uso principal es CPU.
+- Opciones de despliegue: transcribe.cpp (compilación con CMake, binario `transcribe-cli`), la aplicación surr (paquete `.deb` para Kubuntu) y descarga mediante Hugging Face CLI o curl. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato GGUF está adaptado específicamente a transcribe.cpp y no al formato NeMo de NVIDIA.
+- Latencia y throughput: 7,5 veces tiempo real en la CPU de un Ryzen 7 4750U según la medición de handy-computer; no se aportan cifras para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|---|
-| Parakeet TDT 0.6B v3 (este repo, GGUF) | 0,6 B | 25 europeos | GGUF (transcribe.cpp) | CC-BY 4.0 | Copia del repo de handy-computer; Q8_0 de 740 MB |
-| nvidia/parakeet-tdt-0.6b-v3 (original) | 0,6 B | 25 europeos | NeMo | CC-BY 4.0 | Modelo base de NVIDIA; requiere NeMo para inferencia |
-| Parakeet Ultra (Moondream) | 0,6 B | no disponible | GGUF | no disponible | Según la model card, es este mismo modelo posentrenado con menor error; enlace en el repositorio de Daniel178452 |
-| Whisper large-v3 (OpenAI) | 1,55 B | ~99 | múltiples (incl. GGUF vía whisper.cpp) | MIT | Alternativa multilingüe más amplia; no se dispone de comparación de WER en la información proporcionada |
+| Parakeet TDT 0.6B v3 (GGUF, este repo) | 627 M | no disponible | 25 europeos | CC-BY 4.0 | GGUF para transcribe.cpp |
+| NVIDIA Parakeet TDT 0.6B v3 (original) | 627 M | no disponible | 25 europeos | CC-BY 4.0 | NeMo |
+| Parakeet Ultra (GGUF, Moondream) | mismo tamano | no disponible | no disponible | no disponible | GGUF; version post-entrenada del mismo modelo con menor error segun la model card |
 
-No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información disponible.
+La información proporcionada solo permite comparar con el modelo original de NVIDIA y con Parakeet Ultra, citado en la propia model card como versión post-entrenada del mismo modelo con igual tamaño y menor error. No se dispone de datos de benchmarks comparativos con otros modelos ASR como Whisper.
 
 ## Limitaciones y advertencias
 
-- Es una copia sin modificaciones: los méritos del entrenamiento corresponden a NVIDIA y los de la conversión a GGUF a handy-computer; esta publicación solo actúa como espejo.
-- El formato GGUF es específico de transcribe.cpp; no es compatible con llama.cpp, Ollama ni otras herramientas que consumen GGUF convencional.
-- Solo se publica la cuantización Q8_0; no hay variantes Q4, Q5 ni FP16 en este repositorio.
-- El rendimiento medido en portugués de Brasil (13,64 % WER) puede no extrapolarse al resto de los 25 idiomas; no se publican WER por idioma.
-- El motor espera WAV de 16 kHz mono; es necesario remuestrear el audio de entrada (por ejemplo, con ffmpeg) antes de la transcripción.
-- La licencia CC-BY 4.0 permite uso comercial, pero exige atribución a NVIDIA (y, razonablemente, a handy-computer por la conversión).
-- No se dispone de información sobre sesgos acústicos, dialectos o variedades regionales más allá del portugués de Brasil.
-- Riesgo de alucinación en pasajes de audio con ruido, silencios largos o solapamiento de hablantes: no se documentan mecanismos de mitigación en la información disponible.
-- No se especifica la longitud máxima de audio procesable ni el tamaño de contexto efectivo del modelo.
+- Solo se publica una cuantización Q8_0; no hay variantes Q4, Q5 ni FP16 en este repositorio.
+- El formato GGUF está pensado para transcribe.cpp y no es compatible con el formato NeMo de NVIDIA ni con motores como llama.cpp, vLLM u Ollama.
+- La entrada debe ser WAV mono a 16 kHz; otros formatos requieren conversión previa con ffmpeg.
+- El WER en portugués brasileño es del 13,64 %, lo que implica un nivel de error no despreciable en producción; no se aportan cifras para el resto de idiomas.
+- No se dispone de información sobre sesgos, riesgo de alucinación específico ni limitaciones de contexto del modelo.
+- La licencia CC-BY 4.0 permite uso comercial con atribución; es necesario citar a NVIDIA como autor del modelo y a handy-computer como autor de la conversión a GGUF.
+- Este repositorio es una copia sin modificaciones del de handy-computer en la revisión `85ac09e`; cualquier actualización del modelo original no se reflejará automáticamente aquí.
+- No se dispone de datos sobre rendimiento en GPU ni sobre latencia en otros procesadores distintos del Ryzen 7 4750U.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Daniel178452/parakeet-tdt-0.6b-v3-gguf
 - Modelo original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Repositorio de origen de la conversión GGUF: https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf
+- Conversión original a GGUF de handy-computer: https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf
 - Motor transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
-- Aplicación surr (dictado para KDE Plasma): https://github.com/DanielFreitasDev/surr
-- Parakeet Ultra (posentrenamiento de Moondream): https://huggingface.co/Daniel178452/parakeet-ultra-gguf
-- Papers referenciados en los tags: arxiv:2509.14128, arxiv:2505.13404, arxiv:2304.06795, arxiv:2305.05084
+- Aplicación surr: https://github.com/DanielFreitasDev/surr
+- Parakeet Ultra (GGUF): https://huggingface.co/Daniel178452/parakeet-ultra-gguf
+- Model card en portugués de Brasil: https://huggingface.co/Daniel178452/parakeet-tdt-0.6b-v3-gguf/blob/main/README.pt-BR.md
+- Licencia CC-BY 4.0: https://huggingface.co/Daniel178452/parakeet-tdt-0.6b-v3-gguf/blob/main/LICENSE
+- Papers citados en los tags: arxiv:2509.14128, arxiv:2505.13404, arxiv:2304.06795, arxiv:2305.05084

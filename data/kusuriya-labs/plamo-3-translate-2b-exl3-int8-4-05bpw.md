@@ -2,88 +2,104 @@
 
 ## Resumen
 
-PLaMo-3-Translate-2B-EXL3-INT8-4.05bpw es una versión cuantizada del modelo de traducción `pfnet/plamo-3-translate-2b` de Preferred Networks, publicada por el usuario kusuriya-labs. La cuantización se ha realizado con el cuantizador EXL3 en su variante para ROCm (`rocm_exl3_forme`, derivada de exllamav3), aplicando un esquema EXL3-INT8 con rejilla INT8 fija y formato mul24 que deja el decoder en 4,05 bits por peso (4,047 medidos) mientras mantiene `lm_head` en 8 bits y deja embeddings y RMSNorm en BF16 sin cuantizar.
+PLaMo-3-Translate-2B-EXL3-INT8-4.05bpw es una versión cuantizada del modelo de traducción `pfnet/plamo-3-translate-2b` de Preferred Networks, publicada por el usuario kusuriya-labs. No se trata de un modelo nuevo entrenado desde cero, sino de una derivación que aplica la cuantización EXL3 (formato trellis con rejilla INT8 fija, variante mul24) sobre los pesos originales en BF16, reduciendo el decoder a una media de 4,047 bits por peso. El objetivo es doble: reducir el espacio en disco y la memoria necesaria para inferencia, y habilitar la ejecución sobre GPUs AMD mediante el runtime `shelf`, desarrollado por el mismo autor y compatible con ROCm.
 
-El modelo base es un transformer de 2B parámetros (el checkpoint cuantizado conserva 1.003.421.696 parámetros reales en safetensors) especializado en traducción, con un tokenizer y una plantilla de traducción propios que deben gestionarse con la implementación original de Transformers (`tokenization_plamo.py`, `modeling_plamo.py`). La relevancia de esta ficha es doble: por un lado documenta una cuantización de bajo peso orientada a hardware AMD RDNA mediante el motor `shelf`; por otro, advierte de que no es un modelo cargable directamente en Transformers ni en llama.cpp, y de que el autor no ha publicado evaluación de calidad de traducción frente al modelo original.
+El modelo base es un transformer especializado en traducción japonés-inglés e inglés-japonés, con aproximadamente 1.012 millones de parámetros totales (unos 1,01 B) y un límite de contexto de 2.048 tokens impuesto por la implementación de inferencia incluida. La cuantización mantiene `lm_head` a 8 bits, deja las embeddings y las capas RMSNorm en BF16 y usa 128 filas × 1.024 columnas de texto paralelo inglés-japonés del corpus Tatoeba como calibración. La relevancia actual radica en que demuestra un flujo de cuantización EXL3 funcional sobre hardware AMD RDNA, un nicho poco cubierto por las herramientas habituales centradas en CUDA.
 
-La licencia es la PLaMo Community License Agreement, que impone condiciones (por ejemplo, umbrales de facturación anual superiores a 1.000 millones de yenes) y debe revisarse antes de cualquier uso comercial. El repositorio ocupa 2,0 GB y no registra descargas ni valoraciones en el momento de la consulta.
+El checkpoint no es cargable con Transformers de forma directa: el formato mul24 requiere un motor que lo soporte, como `shelf`. El tokenizador y la plantilla de traducción deben tomarse del modelo original. La licencia es la PLaMo Community License Agreement, no una licencia de código abierto estándar, con condiciones específicas para uso comercial a partir de cierto volumen de facturación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base `pfnet/plamo-3-translate-2b`); pesos cuantizados con EXL3-INT8 en formato mul24 |
-| Parametros totales | 1.003.421.696 (safetensors del checkpoint cuantizado); el nombre comercial indica 2B |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 2048 tokens (límite impuesto por esta implementación de inferencia) |
-| Tipos de cuantizacion | EXL3-INT8, 4,05 bits por peso en el decoder (4,047 medidos); `lm_head` a 8 bits; embeddings y RMSNorm en BF16 |
-| Idiomas soportados | no disponible (modelo orientado a traducción; la calibración usó pares en-ja) |
-| Licencia | PLaMo Community License Agreement (`plamo-community-license`) |
-| Formato de pesos | safetensors con configuración EXL3 (`recipe-4.05bpw.json`, `quantization_config.json`); requiere motor compatible con mul24 |
+| Arquitectura | Transformer (modelo base plamo-3-translate-2b), cuantizado en formato EXL3 |
+| Parametros totales | 1.012.023.296 (dato real de safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens (límite del runtime de inferencia) |
+| Tipos de cuantizacion | EXL3-INT8 mul24, 4,047 bpw en decoder; `lm_head` a 8 bits; embeddings y RMSNorm en BF16; `embed_tokens` pre-cuantizado `int8_w32_fp16_g32` |
+| Idiomas soportados | japones e ingles (modelo de traduccion bilingue; no se detalla lista completa) |
+| Licencia | PLaMo Community License Agreement (license: other) |
+| Formato de pesos | safetensors (con `quantization_config.json` y `recipe-4.05bpw.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de la familia PLaMo 3 orientado a traducción, con tokenizer propio (`tokenization_plamo.py`) y una plantilla de traducción específica definida en `modeling_plamo.py`. Esta publicación no entrena el modelo: parte de la revisión `cf66d22fbe6202c56b8e5d283691aa1da53d05af` de `pfnet/plamo-3-translate-2b` y aplica cuantización post-entrenamiento con el cuantizador EXL3 1.5.0 en su variante ROCm.
+El modelo base `pfnet/plamo-3-translate-2b` es un transformer de aproximadamente 1,01 B de parámetros orientado a traducción bidireccional japonés-inglés. La model card del derivado no detalla la composición del dataset de entrenamiento original ni si hubo fases de RLHF o DPO; esa información correspondería a la model card del modelo fuente, incluida en el repositorio como `SOURCE_MODEL_CARD.md` y `SOURCE_MODEL_CARD_ja.md`, pero no se reproduce aquí.
 
-La innovación técnica está en el esquema de cuantización: EXL3-INT8 con codificación trellis y rejilla INT8 fija en formato mul24, que se expande con multiplicadores distintos al formato mul1 habitual y, por tanto, exige un orden de tiles y un motor de inferencia específicos (por ejemplo, `shelf` para AMD RDNA). El decoder queda en 4,05 bpw, `lm_head` en 8 bits y las capas sensibles (embeddings, RMSNorm) se mantienen en BF16. La calibración se hizo con `sentence-transformers/parallel-sentences-tatoeba` (en-ja), 128 filas por 1024 columnas. No se documentan en esta ficha los datos de entrenamiento originales del modelo base (número de tokens, composición del corpus, RLHF/DPO), por lo que se consideran no disponibles.
+La innovación del checkpoint es la cuantización EXL3 en su variante mul24, que emplea codificación trellis con una rejilla INT8 fija y multiplicadores de 24 bits. La asignación de bits por tensor está en `recipe-4.05bpw.json` y el formato por tensor en `quantization_config.json`. La calibración usó 128 filas × 1.024 columnas de `sentence-transformers/parallel-sentences-tatoeba` (en-ja). La conversión se hizo con la serie EXL3 1.5.0 en su versión ROCm (`rocm_exl3_forme`) sobre la revisión `cf66d22fbe6202c56b8e5d283691aa1da53d05af` del modelo original. Además, `embed_tokens` viene pre-cuantizado en formato `int8_w32_fp16_g32` (grupo 32, escalas FP16), lo que reduce ese tensor de 525,0 MiB a 278,9 MiB y el total de safetensors de 2.006.936.944 a 1.748.884.484 bytes.
 
 ## Capacidades
 
-- Traducción automática de texto, tarea declarada en el pipeline (`translation`) del modelo base.
-- Generación de texto condicionada por la plantilla de traducción propia del modelo.
-- Gestión de pares de idiomas mediante el tokenizer original; la calibración documentada se centró en inglés-japonés.
-- Inferencia con pesos de 4,05 bpw sobre hardware AMD RDNA mediante motores compatibles con EXL3 mul24.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking en la información disponible.
-- Capacidades multilingües: no disponibles más allá de la orientación a traducción del modelo base.
+- Traducción bidireccional japonés-inglés e inglés-japonés, con plantilla de traducción propia del modelo base.
+- Generación de texto condicionada a la plantilla de traducción (pipeline `translation`).
+- Inferencia por lotes concurrentes: el runtime soporta peticiones simultáneas con throughput agregado medido.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües limitadas a los dos idiomas del modelo base según la información disponible.
+- Ejecución sobre GPUs AMD RDNA mediante `shelf`; no ejecutable con Transformers de forma aislada.
 
 ## Casos de uso
 
-- Traducción por lotes en entornos con GPU AMD RDNA: el formato EXL3 mul24 y el motor `shelf` permiten ejecutar el modelo con un consumo de pesos de 4,05 bpw, adecuado para pipelines de traducción de documentos donde el hardware disponible es ROCm.
-- Traducción en-ja de documentación técnica: la calibración con Tatoeba en-ja sugiere un uso razonable en este par, siempre que se valide la calidad con un conjunto propio antes de producción.
-- Preprocesado multilingüe de corpus: integración en pipelines de ingesta que normalizan textos a un idioma común antes de indexarlos o analizarlos.
-- Servicio de traducción de baja latencia en local: con un checkpoint de unos 2 GB y contexto de 2048 tokens, encaja en despliegues de una sola GPU sin depender de APIs externas.
-- Prototipado de sistemas de traducción especializados: al ser un derivado cuantizado, permite comparar el comportamiento frente al modelo original en el mismo hardware antes de decidir qué versión desplegar.
-- Traducción de interfaces y contenido de producto: el límite de 2048 tokens obliga a segmentar entradas, lo que resulta manejable para cadenas cortas, descripciones y mensajes de UI.
-- Evaluación interna de cuantizaciones EXL3: sirve como caso de estudio para medir la degradación de un modelo de traducción al pasar a 4,05 bpw, dado que el autor no publica esa comparación.
+- Traducción automática JA-EN y EN-JA en producción: el modelo está entrenado específicamente para este par y el checkpoint permite servir traducciones con un consumo de memoria reducido (decoder a ~4 bpw) en GPUs AMD.
+- Servicio de traducción de alta concurrencia: con 64 peticiones simultáneas el runtime alcanza 3.279,04 tok/s agregados, adecuado para APIs de traducción con picos de carga.
+- Traducción de documentación técnica y fichas de producto: el contexto de 2.048 tokens cubre párrafos y secciones cortas, suficiente para descripciones y manuales fragmentados.
+- Localización de interfaces y textos de aplicación: el bajo coste por token y la latencia en GPUs consumer RDNA permiten integrarlo en pipelines de CI/CD de localización.
+- Despliegue en infraestructura AMD existente: al requerir `shelf` sobre ROCm, encaja en clústeres con GPUs RDNA donde no se quiere depender de CUDA.
+- Evaluación e investigación de cuantización EXL3: sirve como referencia reproducible de cuantización a 4,05 bpw con métricas de KLD y acuerdo top-1 frente a BF16.
+- Traducción por lotes offline: el throughput agregado a 64 peticiones concurrentes lo hace viable para procesar corpus grandes en ventanas de tiempo acotadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que la calidad de traducción no se ha evaluado en el momento de publicación de la model card y que la diferencia respecto al modelo original está sin medir.
+Los datos disponibles son de fidelidad frente a BF16 y de throughput, no de calidad de traducción humana. Medición con `shelf` `main` (`1fb31fd9`), una R9700, KV en BF16 y sin decodificación especulativa; comparación de distribuciones del siguiente token sobre 18 frases y 875 posiciones por dirección.
+
+| Metrica | JA → EN | EN → JA |
+|---|---:|---:|
+| KLD media | 0,018016 | 0,015160 |
+| Acuerdo top-1 | 92,91 % | 93,71 % |
+
+| Carga (32 entradas, bucle cerrado) | Throughput agregado |
+|---|---:|
+| 1 petición concurrente | 155,78 tok/s |
+| 4 peticiones concurrentes | 554,09 tok/s |
+| 64 peticiones concurrentes | 3.279,04 tok/s |
+
+Cada valor es la media de dos ventanas de 90 segundos tras el calentamiento. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, BLEU, COMET) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 2,0 GB; con overhead de runtime y caché KV para 2048 tokens, se puede operar en GPUs con 4-6 GB de VRAM, aunque no se dispone de cifras oficiales.
-- GPU recomendadas: hardware AMD RDNA compatible con el motor `shelf` y con EXL3 mul24; no se documentan GPU NVIDIA validadas para este formato concreto.
-- GPU de consumo: por tamaño, cabría en tarjetas de gama media con 6-8 GB, pero la compatibilidad depende del soporte de EXL3 mul24 en el motor de inferencia, no solo de la VRAM.
-- Opciones de despliegue: motor `shelf` (AMD RDNA) para EXL3 mul24; Transformers no puede cargar los pesos directamente, aunque el tokenizer y la plantilla de traducción del modelo original se usan para preparar los IDs de entrada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repo ocupa 3,8 GB y los safetensors 1.748.884.484 bytes (~1,63 GiB); con overhead de runtime y KV en BF16 a 2.048 tokens, el consumo debe situarse en el rango de pocos GB, aunque no se publica una cifra exacta de VRAM en uso.
+- GPU recomendadas: AMD RDNA (la medición se hizo en una R9700). No se documenta soporte para NVIDIA ni CUDA.
+- GPU consumer: por el tamaño del checkpoint (~1,6 GiB de pesos) es plausible en GPUs consumer con suficiente VRAM, pero solo si son AMD RDNA y el runtime `shelf` las soporta; no se detalla lista de modelos compatibles.
+- Opciones de despliegue: `shelf` (`main`, revisión `255e8dfc` o posterior para el `embed_tokens` pre-cuantizado; `1fb31fd9` para el soporte de 4,05 bpw y LM head de 8 bits). No es compatible con vLLM, llama.cpp, Ollama ni TGI según la información disponible; Transformers solo se usa para el tokenizador y la plantilla.
+- Latencia y throughput: 155,78 tok/s con 1 petición, 554,09 con 4 y 3.279,04 con 64 en la configuración medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
 |---|---|---|---|---|---|
-| PLaMo-3-Translate-2B-EXL3-INT8-4.05bpw | 1.003.421.696 (checkpoint cuantizado) | 2048 tokens (límite de esta implementación) | EXL3-INT8, 4,05 bpw | PLaMo Community License | Hugging Face, requiere motor EXL3 mul24 |
-| pfnet/plamo-3-translate-2b (original) | 2B (según denominación) | no disponible | BF16 (presumiblemente) | PLaMo Community License | Hugging Face, cargable en Transformers |
-| Otros modelos de traducción de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| PLaMo-3-Translate-2B-EXL3-INT8-4.05bpw | ~1,01 B | 2.048 | EXL3 4,05 bpw | PLaMo Community License | shelf (ROCm) |
+| pfnet/plamo-3-translate-2b (base) | ~1,01 B | no disponible en esta ficha | BF16 | PLaMo Community License | Transformers |
+| Alternativas de traduccion JA-EN de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con alternativas de la misma categoría no está disponible en la información proporcionada; solo se puede contrastar con el modelo base, del que se conocen la licencia y el formato, pero no sus métricas de calidad ni su contexto.
+No se dispone de datos de benchmarks comparativos con otros modelos de traducción en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es cargable en Transformers de forma directa: requiere un motor que soporte EXL3 mul24 (por ejemplo, `shelf` en AMD RDNA); el orden de tiles y los multiplicadores difieren del formato mul1.
-- Calidad de traducción sin evaluar: el autor no publica comparación con el modelo original, por lo que la degradación por cuantización es desconocida.
-- Contexto limitado a 2048 tokens en esta implementación, lo que obliga a segmentar documentos largos.
-- Idiomas soportados no documentados; la calibración se hizo solo con pares inglés-japonés, lo que no garantiza un comportamiento equivalente en otros pares.
-- Licencia restrictiva: la PLaMo Community License Agreement incluye condiciones como umbrales de facturación anual (más de 1.000 millones de yenes) y debe revisarse en `LICENSE/en` y `LICENSE/ja` antes de uso comercial.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un derivado cuantizado, hereda los del modelo base sin que se hayan medido.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
-- Dependencia de un ecosistema concreto (ROCm, EXL3, `shelf`): reduce la portabilidad frente a formatos como GGUF o safetensors estándar.
+- No es cargable con Transformers de forma directa: el formato mul24 exige un motor compatible como `shelf`; usar Transformers solo para tokenizar.
+- Contexto limitado a 2.048 tokens por el runtime, insuficiente para documentos largos sin fragmentación.
+- Solo cubre japonés e inglés; no se documentan otros idiomas.
+- La licencia PLaMo Community License Agreement no es de código abierto estándar e incluye condiciones para uso comercial (por ejemplo, facturación anual superior a 1.000 millones de yenes); hay que revisar `LICENSE/en` y `LICENSE/ja`.
+- Las métricas publicadas miden fidelidad frente a BF16 (KLD, acuerdo top-1), no calidad de traducción humana; no hay evaluación BLEU/COMET.
+- Riesgo de alucinación y sesgos del modelo base no evaluado en esta ficha; dependen del entrenamiento original.
+- Dependencia de un runtime joven (`shelf`) y de hardware AMD RDNA; menor ecosistema y soporte que las alternativas CUDA.
+- El `embed_tokens` pre-cuantizado requiere `shelf` `main` (`255e8dfc`) o posterior; versiones anteriores no lo cargan.
+- Sin garantías de soporte a largo plazo por parte de un autor individual (kusuriya-labs), a diferencia del modelo base de Preferred Networks.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kusuriya-labs/PLaMo-3-Translate-2B-EXL3-INT8-4.05bpw
 - Modelo base: https://huggingface.co/pfnet/plamo-3-translate-2b
-- Cuantizador ROCm EXL3: https://github.com/jyohukuchan/rocm_exl3_forme
-- Motor de inferencia `shelf`: https://github.com/kusuriya-labs/shelf
-- Licencia PLaMo Community (inglés): https://plamo.preferredai.jp/info/plamo-community-license-en
-- Dataset de calibración: https://huggingface.co/sentence-transformers/parallel-sentences-tatoeba
+- Runtime shelf: https://github.com/kusuriya-labs/shelf
+- Documentación de soporte PLaMo 3 en shelf: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/developer/plamo3.md
+- Registro de benchmarks: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/research/20261112/plamo3_exl3_linear2.md
+- Herramienta de conversión ROCm EXL3: https://github.com/jyohukuchan/rocm_exl3_forme
+- Licencia PLaMo Community (EN): https://plamo.preferredai.jp/info/plamo-community-license-en
+- Dataset de calibración: https://huggingface.co/datasets/sentence-transformers/parallel-sentences-tatoeba

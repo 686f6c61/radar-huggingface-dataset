@@ -5,7 +5,7 @@
   "author": "Grawnch",
   "url": "https://huggingface.co/Grawnch/Qwen4-35B-A3B-WV-v6.4-3.84bpw-SM120",
   "created_at": "2026-12-04T15:15:32.000Z",
-  "updated_at": "2026-12-05T16:26:49.000Z",
+  "updated_at": "2026-12-07T01:05:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "qwen4_moe",
+    "weave",
     "qwen4",
     "moe",
     "quantization",
@@ -42,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Grawnch/Qwen4-35B-A3B-3.96bpw-Weave",
+  "renamed_at": "2026-12-07T03:23:21.524Z",
   "benchmarks": [],
   "sources": []
 }

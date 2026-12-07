@@ -2,117 +2,98 @@
 
 ## Resumen
 
-KaoOCR-Ledger-1.0a es un modelo vision-a-texto de 630,8 millones de parámetros desarrollado por kaopanboonyuen, especializado en la extracción de contenido estructurado en Markdown a partir de imágenes de documentos, con especial énfasis en escritura manuscrita tailandesa. Se construye sobre NVIDIA Nemotron 3.5 Parse, del que hereda el codificador visual y el runtime de inferencia, y aplica un ajuste fino únicamente sobre el decodificador para mejorar el reconocimiento de líneas manuscritas en tailandés sin degradar el parseo de documentos impresos.
+KaoOCR-Ledger-1.0a es un modelo de OCR y parsing de documentos desarrollado por GSB AI Lab, el laboratorio de inteligencia artificial del Government Savings Bank (banco estatal de ahorros de Tailandia). Se trata de un modelo de 0,63 mil millones de parametros construido como un ajuste fino del modelo NVIDIA Nemotron-3.5-Parse, que recibe como entrada la imagen de una pagina de documento (o el recorte de una linea de texto) y devuelve Markdown estructurado con titulos, parrafos y tablas. Su enfoque principal es el reconocimiento de texto manuscrito en tailandes sin sacrificar la capacidad de parsing de documentos impresos.
 
-La relevancia del modelo radica en su enfoque de ajuste contenido: congela el codificador visual, entrena solo el decodificador sobre dos corpus públicos de líneas manuscritas tailandesas, introduce un 20 % de muestras de replay con texto impreso para mitigar el olvido catastrófico y aplica una mezcla en el espacio de pesos (WiSE-FT) para preservar las capacidades originales de parseo. El resultado es un modelo de 0,63B parámetros que cabe en una GPU de 12 GB para entrenamiento y que devuelve Markdown limpio (encabezados, párrafos, tablas) o texto plano según el modo de prompt.
+La version 1.0a es la primera publicacion (alfa) de la familia Ledger. En este ajuste se mantiene congelado el codificador de vision y solo se entrena el decodificador autorregresivo sobre corpus de escritura manuscrita tailandesa, lo que permite entrenar en una GPU de 12 GB. El modelo esta pensado para ejecucion local, con soporte de vLLM para servir en produccion y una ruta de inferencia por CPU aunque lenta.
 
-La versión 1.0a es una release alpha: solo se modifican los pesos del decodificador en `model.safetensors`, manteniendo claves y dtypes originales. El modelo soporta tailandés e inglés, se distribuye con licencia OpenMDW-1.1 y está etiquetado como compatible con endpoints de Hugging Face.
+Es relevante ahora porque aborda un nicho poco cubierto: el OCR de documentos financieros tailandeses con tablas y caligrafia, en un contexto de banca que exige procesamiento local de documentos sensibles. Su licencia OpenMDW-1.1 y su tamano contenido lo hacen desplegable en infraestructura modesta, aunque sus resultados en el benchmark propio ThaiOCRBench quedan por detras de alternativas de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron Parse: codificador visual (~0,44B) + decodificador autorregresivo |
-| Parametros totales | 630.800.504 |
+| Arquitectura | Transformer vision-encoder + decodificador autorregresivo (image-text-to-text, familia nemotron_parse) |
+| Parametros totales | 630.800.504 (0,63B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | tailandés (th), inglés (en) |
-| Licencia | OpenMDW-1.1 (`license: other`) |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | image-text-to-text |
-| Modelo base | nvidia/Nemotron-3.5-Parse |
-| Tamano del repo | 2,7 GB |
-| Requiere codigo remoto | si (`custom_code`, `trust_remote_code`) |
+| Idiomas soportados | Tailandes (th), ingles (en) |
+| Licencia | OpenMDW-1.1 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (repo de 2,7 GB; requiere custom_code y el post-procesador nemotron_parse incluido) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Nemotron Parse: un codificador visual de aproximadamente 0,44B parámetros que procesa la imagen del documento, seguido de un decodificador autorregresivo que genera la salida en Markdown (modo página) o texto plano (modo línea). En la versión 1.0a el codificador visual permanece congelado y solo se ajustan los parámetros del decodificador, excluyendo las cabeceras auxiliares. Este diseño reduce el coste de entrenamiento hasta caber en una GPU de 12 GB y limita el olvido de las capacidades originales.
+El modelo sigue un esquema de dos etapas: un codificador de vision que procesa la imagen de la pagina o de la linea, y un decodificador autorregresivo que genera la secuencia de Markdown o texto plano. En el ajuste 1.0a el codificador de vision permanece congelado y solo se actualizan los pesos del decodificador (unicamente cambia `model.safetensors`), lo que reduce los requisitos de entrenamiento a una GPU de 12 GB.
 
-El ajuste fino se realizó sobre dos corpus públicos de recortes de líneas manuscritas en tailandés, agrupados y divididos mediante un hash MD5 de la frase normalizada para evitar fugas entre train y validación (2 % validación, 3 % test). La tarea es entropía cruzada con teacher forcing sobre el prompt de texto plano propio del modelo (`<no_bbox><no_classes><output_plain><predict_text_in_pic>`), con líneas preprocesadas a ~96 px de alto, margen blanco de 16 px y ancho máximo de 1600 px. Se añadió un 20 % de muestras de replay con líneas tailandesas impresas renderizadas a partir de las frases de entrenamiento para combatir el olvido. Finalmente se aplicó una mezcla en el espacio de pesos WiSE-FT, `w = (1 − α)·w_original + α·w_finetuned`, con α seleccionado en validación entre {0,3, 0,5, 0,7, 1,0} bajo la restricción de que la pérdida en texto impreso no superase `1,05 × baseline + 0,005`. Los tensores mezclados se escribieron de vuelta en el layout original de `model.safetensors`, clave por clave.
-
-Hiperparámetros de entrenamiento: optimizador AdamW (β = 0,9/0,95, weight decay 0,01), LR pico 8e-6 con 20 pasos de warm-up y decaimiento coseno hasta un suelo del 5 %, micro-batch 8 × acumulación de gradiente 4 (batch efectivo 32), 1 época, grad clip 1,0, pesos en fp32 con autocast bf16, longitud máxima de target 192 tokens, selección de checkpoint por menor pérdida de validación evaluada cada 50 pasos y semilla 42.
+El entrenamiento se realizo sobre dos corpus publicos de lineas manuscritas tailandesas, divididos mediante un hash MD5 de la frase normalizada para evitar fuga de datos entre train y validacion (2 % validacion, 3 % test). La tarea es entropia cruzada con teacher forcing sobre el prompt `<no_bbox><no_classes><output_plain><predict_text_in_pic>`, con lineas escaladas a unos 96 px de alto, margen de 16 px y maximo de 1600 px de ancho. Para mitigar el olvido catastrofico se reinyectaron aproximadamente un 20 % de muestras de lineas impresas renderizadas, y se aplico un blend WiSE-FT de pesos (`w = (1 − α)·w_original + α·w_finetuned`) con α elegido en validacion entre {0,3; 0,5; 0,7; 1,0}, buscando la mejor perdida en manuscrito mientras la perdida en impreso se mantiene dentro de `1,05 × baseline + 0,005`. El optimizador fue AdamW con β = (0,9; 0,95) y weight decay 0,01.
 
 ## Capacidades
 
-- Extracción de texto a Markdown estructurado desde imágenes de documentos: encabezados, párrafos y tablas.
-- OCR de página completa en tailandés e inglés.
-- Reconocimiento de escritura manuscrita tailandesa a nivel de línea (modo `--line` con prompt de texto plano).
-- Parseo de tablas con salida en formato Markdown.
-- Parseo de gráficos (rendimiento limitado según los datos del autor).
-- Modo página con prompt nativo de parseo de documentos y post-procesador incluido.
-- Modo línea con preprocesado específico (escalado a ~96 px de alto, margen blanco).
-- Inferencia compatible con vLLM mediante plugin `nemotron_parse` registrado en el repositorio.
-- Soporte bilingüe tailandés-inglés.
-- Salida conversacional (etiqueta `conversational`) y compatible con endpoints.
+- Conversion de imagen de pagina de documento a Markdown estructurado (titulos, parrafos, tablas).
+- Reconocimiento de texto manuscrito en tailandes, con modo de linea que devuelve texto plano.
+- Parsing de tablas en documentos, evaluado con la metrica TEDS.
+- OCR bilingue tailandes-ingles.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales: prompt de control con etiquetas de tarea (`<no_bbox>`, `<no_classes>`, `<output_plain>`, `<predict_text_in_pic>`); no se documenta modo thinking, vision general ni audio.
+- Despliegue local en GPU o CPU, y servicio mediante vLLM con `--trust-remote-code`.
 
 ## Casos de uso
 
-- Digitalización de archivos manuscritos tailandeses: el modo línea permite procesar recortes de escritura a mano y convertirlos a texto plano, adecuado para fondos documentales y archivos históricos donde el OCR convencional falla.
-- Extracción de tablas de informes financieros: el modelo devuelve tablas en Markdown directamente, lo que facilita su integración en pipelines de datos que alimentan hojas de cálculo o bases de datos.
-- Automatización de entrada de datos en formularios: a partir de una imagen de documento se obtiene Markdown estructurado que puede parsearse con expresiones regulares o un LLM posterior para extraer campos concretos.
-- Procesamiento por lotes con vLLM: el despliegue mediante `vllm serve . --trust-remote-code` permite servir el modelo con throughput agregado para digitalizar grandes volúmenes de páginas.
-- Construcción de corpus bilingües th-en: la salida en Markdown preserva la estructura del documento, lo que simplifica la alineación y el posterior entrenamiento de modelos de lenguaje.
-- Preprocesado para RAG documental: convertir páginas escaneadas a Markdown antes de la indexación vectorial, manteniendo encabezados y tablas que mejoran la recuperación.
-- Transcripción de notas manuscritas en entornos educativos o de investigación en Tailandia, usando el modo línea sobre recortes individuales.
+- Digitalizacion de extractos y libros contables bancarios: el modelo convierte imagenes de paginas de documentos financieros tailandeses en Markdown con tablas, lo que facilita su ingestion en sistemas de contabilidad y auditoria sin enviar documentos sensibles a servicios en la nube.
+- Procesamiento de formularios manuscritos: en modo linea, el modelo transcribe campos rellenados a mano en tailandes, util para digitalizar solicitudes y registros con caligrafia.
+- Extraccion de tablas de informes: gracias al parsing con TEDS, puede transformar tablas de estados financieros en Markdown estructurado para su carga en bases de datos o hojas de calculo.
+- Pipeline de archivo documental: integrado con vLLM como servicio, permite procesar lotes de imagenes de documentos y generar ficheros Markdown para repositorios de conocimiento internos.
+- Verificacion de documentos en sucursal: al ejecutarse localmente en una GPU de 12 GB, puede desplegarse en equipos de oficina para leer documentos de clientes sin conexion externa.
+- Preprocesado para RAG sobre documentos tailandeses: la salida Markdown limpia sirve como entrada para sistemas de recuperacion aumentada, preservando la estructura de tablas y titulos.
+- Procesamiento de documentacion bilingue: combinacion de texto impreso en ingles y anotaciones manuscritas en tailandes en un mismo flujo de digitalizacion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en ThaiOCRBench (métricas 0–100, mayor es mejor; NLS = 1 − distancia de edición normalizada; TEDS cuando el ground truth contiene tabla, en caso contrario NLS sobre texto sin marcado). El autor advierte que los scorers son propios, la muestra es pequeña (12 páginas por tarea) y no hay columna de baseline porque la ejecución de referencia no completó limpiamente en su harness.
+Resultados en ThaiOCRBench (escala 0-100, mayor es mejor; NLS = 1 − distancia de edicion normalizada; TEDS para paginas con tabla). Datos de la model card, ejecucion propia del autor y no leaderboard oficial:
 
-| Grupo | Media |
-|---|---:|
-| Tareas OCR | 45,0 |
-| Tareas de parseo | 60,3 |
+| Modelo | OCR (NLS) | Parsing (TEDS/NLS) |
+|---|---:|---:|
+| KaoOCR-Ledger-1.0a | 45,2 | 61,6 |
+| KaoOCR-Ledger-1.0b | 54,0 | 67,6 |
+| KaoOCR-Ledger-1.0c | 54,0 | 66,7 |
+| OpenThai2.1-OCR-Markdown (referencia) | 50,4 | 68,1 |
+| typhoon-ocr2-2b (referencia) | 55,8 | 63,6 |
 
-| Tipo de tarea | Grupo | Puntuación | n |
-|---|---|---:|---:|
-| Parseo de documentos | parse | 83,3 | 12 |
-| OCR de página completa | ocr | 74,0 | 12 |
-| Parseo de tablas | parse | 68,6 | 12 |
-| Reconocimiento de texto | ocr | 61,1 | 12 |
-| Extracción de contenido manuscrito | ocr | 36,4 | 12 |
-| Parseo de gráficos | parse | 29,1 | 12 |
-| Reconocimiento de texto fino | ocr | 8,5 | 12 |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las tareas de VQA y de información clave se omitieron por requerir un LLM de question answering en el bucle.
+Frente a las referencias, 1.0a queda por detras en ambas metricas: −5,2 en OCR respecto a OpenThai2.1-OCR-Markdown y −10,6 respecto a typhoon-ocr2-2b; en parsing, −6,5 y −2,0 respectivamente. El benchmark no incluye tareas de VQA ni de informacion clave.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 630,8M parámetros; en fp16/bf16 requiere aproximadamente 1,3 GB solo para pesos, más overhead de activaciones y caché KV. El autor indica que el entrenamiento (solo decodificador) cabe en una GPU de 12 GB.
-- GPU recomendadas: cualquier GPU con al menos 12 GB para entrenamiento según el autor; para inferencia, GPUs consumer de gama media-alta son suficientes por el reducido tamaño del modelo.
-- Cabe en GPU consumer: sí, dado el tamaño de 0,63B parámetros; una RTX 3060 de 12 GB o superior es suficiente para inferencia en precisión completa.
-- Opciones de despliegue: `transformers` con `trust_remote_code`, `vLLM` mediante `pip install -e ".[vllm,client]"` y `vllm serve . --served-model-name nemotron-parse --trust-remote-code`. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. El autor señala que `generate` en plano es lento y que por eso limitó la evaluación a 12 páginas por tarea, recomendando vLLM para throughput.
+- VRAM estimada para inferencia: el entrenamiento cabe en 12 GB; el modelo completo ocupa 2,7 GB en safetensors, por lo que la inferencia en precision nativa requiere del orden de 3-4 GB de VRAM (estimacion a partir del tamano de pesos, no publicada por el autor).
+- GPU recomendadas: se recomienda GPU; el autor no especifica modelos concretos. Una RTX 4090 o A100/H100 son adecuadas por capacidad, aunque el modelo es pequeno.
+- Cabe en GPU de consumo: si, con 0,63B de parametros y pesos de 2,7 GB cabe en cualquier GPU consumer con 6 GB o mas; tambien funciona en CPU con `--device cpu`, aunque lento.
+- Opciones de despliegue: transformers con el `inference.py` incluido, vLLM (`vllm serve . --served-model-name nemotron-parse --trust-remote-code`), y requiere el post-procesador `nemotron_parse/` incluido en el repo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| KaoOCR-Ledger-1.0a | 0,63B | no disponible | th, en | OpenMDW-1.1 | OCR y parseo a Markdown con foco en manuscrito tailandés |
-| nvidia/Nemotron-3.5-Parse (base) | ~0,63B | no disponible | no disponible | no disponible | Parseo de documentos a Markdown; sin ajuste específico en manuscrito tailandés |
-| Alternativas OCR especializadas en tailandés | no disponible | no disponible | th | no disponible | no disponible |
-
-No se dispone de datos de benchmarks comparativos frente a alternativas en la información proporcionada. La comparación con el modelo base es estructural (mismo codificador visual congelado y mismo decodificador ajustado), pero el autor no aporta una columna de baseline en ThaiOCRBench, por lo que no puede afirmarse una mejora cuantitativa frente a Nemotron 3.5 Parse original.
+| Modelo | Parametros | Idiomas | OCR (NLS) | Parsing (TEDS/NLS) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| KaoOCR-Ledger-1.0a | 0,63B | th, en | 45,2 | 61,6 | OpenMDW-1.1 | Hugging Face |
+| KaoOCR-Ledger-1.0b | no disponible | th, en | 54,0 | 67,6 | OpenMDW-1.1 | Hugging Face (misma familia) |
+| OpenThai2.1-OCR-Markdown | no disponible | th, en | 50,4 | 68,1 | no disponible | no disponible |
+| typhoon-ocr2-2b | 2B (segun nombre) | th, en | 55,8 | 63,6 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El ajuste fino de manuscrito se realizó sobre líneas individuales, no sobre páginas manuscritas completas; el prompt de parseo de página nunca se entrenó directamente y su comportamiento solo puede cambiar a través de los pesos compartidos del decodificador.
-- El autor califica la release como alpha (1.0a) y los resultados de ThaiOCRBench como señal de smoke test, no como entrada de leaderboard: scorers propios, 12 páginas por tarea y sin baseline.
-- Rendimiento bajo en reconocimiento de texto fino (8,5/100) y en parseo de gráficos (29,1/100), lo que desaconseja su uso para esos casos sin validación previa.
-- La extracción de contenido manuscrito obtiene 36,4/100, lo que indica margen de mejora sustancial en el objetivo principal del ajuste.
-- Riesgo de alucinación inherente a los modelos generativos: la salida es texto libre en Markdown y puede inventar contenido no presente en la imagen, especialmente en documentos degradados.
-- Sesgos lingüísticos: el ajuste se centró en tailandés; el rendimiento en inglés u otros idiomas no se ha evaluado en la información disponible.
-- Licencia OpenMDW-1.1 (`license: other`): es necesario revisar los términos completos antes de uso comercial, ya que no es una licencia OSI estándar ampliamente conocida.
-- Requiere `trust_remote_code` y código personalizado (`nemotron_parse`), lo que implica ejecutar código del repositorio y auditar su procedencia en entornos de producción.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validación comunitaria independiente.
-- No se especifican la longitud de contexto ni los tipos de cuantización soportados, lo que limita la planificación de despliegues con requisitos estrictos de memoria.
+- Version alfa: el propio autor la califica de experimental de laboratorio; sus resultados son inferiores a las versiones 1.0b y 1.0c de la misma familia.
+- Rendimiento por debajo de las referencias en OCR y parsing segun el benchmark propio del autor, que no es un leaderboard oficial.
+- Benchmark limitado: no cubre VQA ni tareas de informacion clave; conviene validar sobre documentos propios.
+- Idiomas restringidos a tailandes e ingles; no se documenta soporte de otras lenguas.
+- Riesgo de alucinacion en la generacion autorregresiva de Markdown, especialmente en tablas complejas o caligrafia dificil.
+- Entrenamiento centrado en lineas manuscritas y reinyeccion de lineas impresas; puede degradarse en paginas con layouts atipicos.
+- Licencia OpenMDW-1.1 etiquetada como "other": es necesario revisar los terminos antes de uso comercial.
+- Requiere `--trust-remote-code` y el post-procesador incluido, lo que anade dependencia de codigo personalizado en produccion.
+- Longitud de contexto y opciones de cuantizacion no documentadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kaopanboonyuen/KaoOCR-Ledger-1.0a
-- Modelo base NVIDIA Nemotron 3.5 Parse: https://huggingface.co/nvidia/Nemotron-3.5-Parse
-- README de referencia incluido en el repo: `NVIDIA_NEMOTRON_PARSE_README.md` (dentro del repositorio del modelo)
-- Script de inferencia incluido: `inference.py` (modo página y modo línea con `--line`)
-- Requisitos: `requirements.txt` (dentro del repositorio del modelo)
+- Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Parse
+- Repositorio del autor (kaopanboonyuen): https://huggingface.co/kaopanboonyuen
+- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios de codigo o demos adicionales.

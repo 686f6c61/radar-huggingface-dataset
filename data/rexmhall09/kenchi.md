@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Kenchi 1 es un modelo de lenguaje de aproximadamente 500 millones de parámetros desarrollado por Rex Hall (rexmhall09) con la asistencia de herramientas denominadas Lor, Fable 5.2, Astra 6.2 y Fern 0.1. Su objetivo declarado es ser el modelo más pequeño capaz de usar herramientas (tool calling) y de reconocer explícitamente cuándo no sabe la respuesta, derivando la consulta a una búsqueda web en lugar de inventar contenido. Está publicado con licencia MIT tanto en código como en pesos.
+Kenchi 1 es un modelo de lenguaje de aproximadamente 496 millones de parámetros desarrollado por Rex Hall (rexmhall09) con asistencia de herramientas de generación de datos sintéticos. Su objetivo declarado es ser el modelo más pequeño capaz de utilizar herramientas y de indicar explícitamente cuándo no sabe responder, lo que lo sitúa en la categoría de modelos pequeños orientados a uso agéntico con búsqueda web.
 
-El modelo emplea una arquitectura híbrida basada en Mamba2 combinada con componentes transformer, según las etiquetas y la model card del repositorio. Con 496.486.362 parámetros reales (verificados en los safetensors) y un contexto de solo 2.048 tokens, está claramente orientado a un caso de uso acotado: conversación breve con invocación de herramientas de búsqueda, no a razonamiento general ni a generación de código.
+El modelo emplea una arquitectura híbrida que combina capas Mamba2 con componentes tipo transformer, según indican las etiquetas de la model card, y se distribuye con pesos en formato safetensors bajo licencia MIT. Está entrenado exclusivamente en inglés y cuenta con una ventana de contexto de 2.048 tokens, una cifra muy reducida que condiciona su uso práctico.
 
-Es relevante ahora como ejemplo de modelo pequeño especializado en agentes ligeros y uso de herramientas, un nicho donde la mayoría de alternativas superan los 7.000 millones de parámetros. Su valor está en la eficiencia y en el comportamiento de "abstención informada" (decir que no sabe y buscar), más que en capacidad bruta.
+Su relevancia radica en la propuesta de diseño: un modelo de medio billón de parámetros que integra llamadas a funciones con esquemas OpenAI y un flujo de búsqueda en Wikipedia, algo poco habitual en modelos de este tamaño. No obstante, el propio autor advierte de que no es un buen chatbot de propósito general y de que las preguntas de seguimiento fallan con frecuencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba2 + transformer (según tags del repo) |
+| Arquitectura | Híbrida Mamba2 + transformer (etiqueta "hybrid" en la model card) |
 | Parametros totales | 496.486.362 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (solo safetensors publicados) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es híbrida, con componentes Mamba2 (modelo de espacio de estados) combinados con capas tipo transformer, según las etiquetas `mamba2` y `hybrid` del repositorio. El modelo requiere `trust_remote_code=True` y código personalizado (`custom_code`), lo que implica que la implementación de la arquitectura no está integrada de forma nativa en transformers y depende del código del autor.
+La model card etiqueta el modelo como "mamba2" e "hybrid", lo que indica una combinación de capas de espacio de estados (SSM) del tipo Mamba2 con capas de atención propias de un transformer. No se detallan en la información disponible ni el número exacto de capas, ni la dimensión oculta, ni la proporción entre capas SSM y de atención. El modelo requiere `trust_remote_code=True` y `transformers>=4.44.2`, lo que implica que incorpora código de modelado personalizado para implementar la arquitectura híbrida.
 
-Los datos de entrenamiento incluyen texto generado por modelos Qwen (el autor indica que "parte de los datos de entrenamiento fueron escritos por modelos Qwen") y resultados de búsqueda de Wikipedia bajo licencia CC BY-SA 3.0. El repositorio remite a un archivo DATA.md con las fuentes y citas completas. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se detalla ninguna innovación técnica adicional más allá del uso de herramientas y la abstención.
+Respecto a los datos, el autor indica que parte del corpus de entrenamiento fue generado por modelos Qwen y que los resultados de búsqueda empleados en el entrenamiento provienen de texto de Wikipedia bajo licencia CC BY-SA 3.0. El repositorio incluye un archivo DATA.md con las fuentes y citas completas. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. El modelo fue desarrollado con ayuda de herramientas denominadas Fable 5.2, Astra 6.2 y Fern 0.1, mencionadas sin más detalle.
 
 ## Capacidades
 
-- Generación de texto conversacional breve en inglés.
-- Tool calling / function calling con esquemas estilo OpenAI: el método `chat()` acepta un parámetro `tools` y devuelve mensajes con `tool_calls`.
-- Búsqueda web integrada mediante herramientas externas (el ejemplo oficial usa Wikipedia).
-- Comportamiento de abstención: el modelo está entrenado para indicar cuándo no sabe y derivar a una fuente.
-- Multi-turno limitado: el autor advierte que las preguntas de seguimiento ("¿dónde nació?") fallan en la mayoría de casos.
-- No se documentan capacidades de visión, audio, código, matemáticas avanzadas ni modo de razonamiento explícito (thinking).
+- Generación de texto conversacional en inglés, con una interfaz `chat()` que devuelve mensajes con formato de asistente al estilo OpenAI.
+- Llamada a herramientas (tool calling / function calling) mediante esquemas de funciones al estilo OpenAI, pasados al método `chat()` a través del parámetro `tools`.
+- Flujo agéntico de varios pasos: cuando la respuesta contiene `tool_calls`, el desarrollador ejecuta la herramienta, añade el resultado como mensaje de tipo `tool` y vuelve a invocar `chat()`.
+- Búsqueda web integrada en el código de ejemplo del repositorio de GitHub, que incluye una interfaz de chat de terminal que consulta Wikipedia.
+- Expresión de incertidumbre: el modelo está diseñado para indicar cuándo no sabe algo, aunque el autor advierte de que las respuestas incorrectas también pueden venir acompañadas de una fuente.
+- No se documentan capacidades de visión, audio, matemáticas avanzadas ni razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de búsqueda con citas: el modelo invoca una herramienta de búsqueda (por ejemplo, Wikipedia) y devuelve una respuesta acompañada de la fuente. Es adecuado porque su entrenamiento está centrado en ese flujo y el autor integra un chat de terminal con búsqueda en Wikipedia en el repositorio de GitHub.
-- Verificación de hechos ligeros en pipelines: para consultas factuales cortas donde se prefiere una abstención con enlace a una respuesta inventada, el modelo puede actuar como primer filtro antes de escalar a un modelo mayor.
-- Agentes de bajo coste en dispositivos con recursos limitados: con ~500M parámetros, cabe en CPU y en GPUs de gama baja, lo que permite desplegar un agente con tool calling sin infraestructura dedicada.
-- Prototipado de flujos de tool calling: sirve para validar esquemas de funciones estilo OpenAI y la lógica de ida y vuelta (llamada a herramienta, resultado, nueva llamada) antes de migrar a modelos mayores.
-- Educación y demos de IA transparente: su comportamiento de "no sé, consulta esta fuente" es útil para mostrar buenas prácticas de atribución y reducción de alucinaciones en entornos docentes.
-- Chat de terminal para consultas rápidas: el repositorio oficial incluye un chat de terminal con búsqueda en Wikipedia, pensado para uso local interactivo.
+- Asistente de consulta con búsqueda en Wikipedia: el modelo puede recibir una pregunta, emitir una llamada a una herramienta de búsqueda, procesar el resultado devuelto como mensaje `tool` y redactar una respuesta con la fuente. Es el escenario para el que se diseñó y el que implementa el repositorio de GitHub.
+- Demostración educativa de tool calling en modelos pequeños: sirve para ilustrar en talleres o cursos cómo se estructura un bucle agéntico con esquemas de funciones OpenAI sin necesidad de hardware especializado.
+- Prototipado de pipelines agénticos en local: al ocupar aproximadamente 2 GB en safetensors, permite iterar sobre lógicas de orquestación de herramientas en una máquina de desarrollo antes de migrar a un modelo mayor.
+- Respuestas con trazabilidad de fuente: en contextos donde se exige citar el origen de la información, el flujo de búsqueda más respuesta permite adjuntar el enlace consultado, aunque el autor advierte de que la fuente puede no respaldar la afirmación.
+- Filtro de abstención en asistentes de dominio acotado: su orientación a declarar desconocimiento puede aprovecharse como primera capa en un sistema donde las preguntas fuera de alcance se derivan a un modelo mayor.
+- Experimentación con arquitecturas híbridas SSM-transformer: para investigadores interesados en evaluar el comportamiento de Mamba2 combinado con atención en un modelo de escala reducida y con código abierto.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2 GB para los pesos (496M parámetros × 4 bytes), más overhead de activaciones y del código personalizado.
-- En fp16/bf16: alrededor de 1 GB de pesos.
-- Cabe en GPU consumer de gama baja (GTX 1650, RTX 3050, RTX 4060) y en CPU, dado el tamaño reducido.
-- Opciones de despliegue: la vía documentada es `transformers>=4.44.2` con `trust_remote_code=True`. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, y la arquitectura híbrida Mamba2 con código personalizado probablemente requiera adaptaciones para esos motores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en precisión completa (fp32) los 496 millones de parámetros ocupan aproximadamente 2 GB de pesos; en fp16 o bf16, alrededor de 1 GB; en cuantizaciones de 8 bits o 4 bits, por debajo de 1 GB. No se han publicado cuantizaciones oficiales en la información disponible.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM resulta suficiente en fp16, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores. Para despliegues en servidor, A100 o H100 no aportan ventaja significativa dado el tamaño del modelo.
+- Cabe holgadamente en GPU de consumo: sí, en la práctica totalidad de tarjetas gráficas dedicadas actuales y en muchas integradas con memoria compartida suficiente.
+- Opciones de despliegue: la vía documentada es `transformers>=4.44.2` con `trust_remote_code=True`, junto con `torch`, `sentencepiece` y `safetensors`. No se confirma soporte para vLLM, llama.cpp, Ollama o TGI, y la arquitectura híbrida con código personalizado hace probable que estos motores no lo admitan sin adaptaciones.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tool calling | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Tool calling | Licencia |
 |---|---|---|---|---|---|
-| Kenchi 1 | ~496M | 2.048 | Sí (estilo OpenAI) | MIT | Hugging Face |
-| Qwen2.5-0.5B-Instruct | ~494M | 32.768 | Sí | Apache 2.0 | Hugging Face, amplio ecosistema |
-| SmolLM2-360M-Instruct | ~362M | 8.192 | Parcial | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B-Chat | ~1.1B | 2.048 | No nativo | Apache 2.0 | Hugging Face |
+| Kenchi 1 | 496 M | 2.048 | inglés | sí (esquemas OpenAI) | MIT |
+| Qwen2.5-0.5B | 494 M | 32.768 | multilingüe | limitado | Apache 2.0 |
+| SmolLM2-360M | 362 M | 8.192 | inglés y otros | no nativo | Apache 2.0 |
+| Llama 3.2 1B | 1.240 M | 131.072 | multilingüe | sí | Llama 3.2 Community |
 
-La comparativa se limita a datos públicos de parámetros, contexto y licencia; no se dispone de resultados de benchmarks de Kenchi 1 para comparar rendimiento. Frente a Qwen2.5-0.5B-Instruct, Kenchi 1 ofrece un contexto mucho menor (2.048 frente a 32.768) pero un enfoque explícito en abstención y búsqueda. Frente a SmolLM2-360M y TinyLlama, su ventaja declarada es el soporte nativo de tool calling en un tamaño inferior a 1B.
+La comparación se basa en datos públicos de cada modelo y no en evaluaciones conjuntas. Kenchi 1 destaca por integrar tool calling de forma nativa en un tamaño de medio billón de parámetros y por su licencia MIT permisiva, pero queda muy por detrás en longitud de contexto (2.048 frente a decenas de miles de tokens) y en cobertura de idiomas (solo inglés). No se dispone de benchmarks que permitan comparar su calidad de respuesta con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Puede dar respuestas incorrectas y aun así adjuntar una fuente; el autor recomienda abrir el enlace para verificar.
-- Las preguntas de seguimiento fallan en la mayoría de los casos; hay que reformular la pregunta completa.
-- No es un buen chatbot de propósito general, según el propio autor.
-- Solo inglés.
-- Contexto muy limitado: 2.048 tokens.
-- Solo se publican pesos en safetensors; no hay versiones cuantizadas GGUF ni integración documentada con motores de inferencia habituales.
-- Requiere `trust_remote_code=True` y código personalizado, lo que implica revisar el código antes de ejecutarlo en producción.
-- Parte de los datos de entrenamiento fueron generados por modelos Qwen, lo que puede introducir sesgos y estilos heredados de esos modelos.
-- Los resultados de búsqueda de entrenamiento provienen de Wikipedia (CC BY-SA 3.0), con las obligaciones de atribución que ello conlleva al redistribuir contenido derivado.
-- La licencia MIT permite uso comercial, pero no hay garantías ni evaluación independiente de calidad en producción.
+- El propio autor advierte de que el modelo puede equivocarse y de que las respuestas incorrectas también incluyen una fuente, por lo que el enlace debe abrirse y verificarse.
+- Las preguntas de seguimiento del tipo "¿dónde nació?" fallan en la mayoría de los casos; hay que reformular la pregunta completa.
+- No es un buen chatbot de propósito general, según la model card.
+- Solo admite inglés.
+- Ventana de contexto de 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Riesgo elevado de alucinación inherente a su escala de 496 millones de parámetros.
+- El corpus de entrenamiento incluye datos sintéticos generados por modelos Qwen y texto de Wikipedia (CC BY-SA 3.0), lo que puede introducir sesgos y errores de esos orígenes; conviene revisar DATA.md antes de un uso en producción.
+- La licencia MIT permite uso comercial, pero no se ofrece ninguna garantía sobre exactitud o idoneidad.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; debe auditarse antes de desplegarlo en entornos sensibles.
+- No se han publicado cuantizaciones oficiales ni guías de despliegue en motores de inferencia de alto rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rexmhall09/kenchi
-- Repositorio GitHub: https://github.com/rexmhall09/kenchi
-- Fuentes de datos (DATA.md): https://github.com/rexmhall09/kenchi/blob/main/DATA.md
+- Modelo en Hugging Face: https://huggingface.co/rexmhall09/kenchi
+- Código en GitHub: https://github.com/rexmhall09/kenchi
+- Documentación de datos y fuentes: https://github.com/rexmhall09/kenchi/blob/main/DATA.md

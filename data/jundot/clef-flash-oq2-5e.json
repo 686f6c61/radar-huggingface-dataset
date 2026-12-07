@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 67,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Geopold - YouTube",
-      "url": "https://www.youtube.com/c/Geopoldd",
-      "snippet": "Geopolitical Brainrot"
-    },
-    {
-      "title": "Geopold | Wikitubia | Fandom",
-      "url": "https://youtube.fandom.com/wiki/Geopold",
-      "snippet": "Leopold, [3] [1] better known online as Geopold, is a Swedish-English [4] meme YouTuber known for making meme videos about …"
-    },
-    {
-      "title": "Leo (@leowpold) • Instagram photos and videos",
-      "url": "https://www.instagram.com/leowpold/",
-      "snippet": "19K Followers, 4,281 Following, 26 Posts - Leo (@leowpold) on Instagram: \"Birmingham UK My music: @1svard My YouTube ⬇️⬇️\""
-    },
-    {
-      "title": "Geopold - Bio, Family | Famous Birthdays",
-      "url": "https://www.famousbirthdays.com/people/geopold.html",
-      "snippet": "YouTube star, online content creator, and social media personality who is best known for his self-titled channel."
-    },
-    {
-      "title": "Leopold Aschenbrenner - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/Leopold_Aschenbrenner",
-      "snippet": "Leopold Aschenbrenner (born 2001/2002) [1] is a German artificial intelligence researcher and investor. He was part of OpenAI 's …"
-    }
-  ]
+  "sources": []
 }

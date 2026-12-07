@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "naiss-se/ting-cascade-v1",
+  "slug": "naiss-se-ting-cascade-v1",
+  "author": "naiss-se",
+  "url": "https://huggingface.co/naiss-se/ting-cascade-v1",
+  "created_at": "2026-12-06T22:21:44.000Z",
+  "updated_at": "2026-12-06T22:34:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "sv"
+  ],
+  "tags": [
+    "transformers",
+    "swedish",
+    "ting",
+    "decision-cascade",
+    "conformal-prediction",
+    "calibration",
+    "rlvr",
+    "naiss",
+    "text-classification",
+    "sv",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1256967,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to get help in Windows | Microsoft Support",
+      "url": "https://support.microsoft.com/en-us/windows/experience/how-to-get-help-in-windows",
+      "snippet": "Search for help on the taskbar, use the Tips app, select the Get help link in the Settings app, or go to support.microsoft.com/windows."
+    },
+    {
+      "title": "How to Get Help in Windows 11 (11 Ways): Complete Guide",
+      "url": "https://kartikmehtablog.com/how-to-get-help-in-windows-11/",
+      "snippet": "Nov 30, 2024 · Discover all the ways to get help in Windows 11, from built-in support tools to troubleshooting options with step-by …"
+    }
+  ]
+}

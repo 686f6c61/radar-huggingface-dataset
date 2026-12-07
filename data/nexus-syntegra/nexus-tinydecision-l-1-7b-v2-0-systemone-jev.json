@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "nexus-syntegra/Nexus-TinyDecision-L-1.7B-v2.0-SystemOne-Jev",
+  "slug": "nexus-syntegra-nexus-tinydecision-l-1-7b-v2-0-systemone-jev",
+  "author": "nexus-syntegra",
+  "url": "https://huggingface.co/nexus-syntegra/Nexus-TinyDecision-L-1.7B-v2.0-SystemOne-Jev",
+  "created_at": "2026-12-05T04:37:15.000Z",
+  "updated_at": "2026-12-06T00:17:39.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "decision-making",
+    "calibrated",
+    "system-one",
+    "classification",
+    "intent-classification",
+    "sentiment-analysis",
+    "lora",
+    "text-generation",
+    "en",
+    "base_model:LiquidAI/LFM3-1.7B",
+    "base_model:finetune:LiquidAI/LFM3-1.7B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "LiquidAI/LFM3-1.7B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Nexus Mods - Mods and Community",
+      "url": "https://www.nexusmods.com/",
+      "snippet": "Nexus Mods News Statistics Careers About us Premium features Discover All games All mods New mods Popular mods Trending …"
+    },
+    {
+      "title": "Nexus – Magazine d’information indépendant",
+      "url": "https://www.nexus.fr/",
+      "snippet": "Nexus publie une information libre et documentée qui revisite les concepts établis en science, santé, énergie, conscience, exologie, …"
+    },
+    {
+      "title": "Mods - Nexus Mods",
+      "url": "https://www.nexusmods.com/mods",
+      "snippet": "An in-game menu for The Witcher 3: Wild Hunt: invincible, no fall damage, invisibility, every recipe and skill, win at Gwent in one key, …"
+    },
+    {
+      "title": "Nexus — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Nexus",
+      "snippet": "Nexus, une revue publiée par l'Institut Nexus aux Pays-Bas, paraissant trois fois par an sous forme de livre (200 pages). Articles …"
+    },
+    {
+      "title": "Magazine Nexus - YouTube",
+      "url": "https://www.youtube.com/channel/UCJRVmR4NWAKIx-e-c40qKxQ",
+      "snippet": "Nexus publie des sujets inédits en science, santé, spiritualité, société, environnement... 112 pages sans censure, sans pub, sans …"
+    }
+  ]
+}

@@ -2,112 +2,106 @@
 
 ## Resumen
 
-Alpa-Sense v0.3 (अल्पार्थ) es un modelo especializado en el analisis morfologico y la traduccion al ingles de sanscrito literario y clasico, desarrollado por el autor independiente 77ethers. No es un modelo de proposito general: es una herramienta de nicho que combina un encoder "looped" de inspiracion paniniana con un decoder derivado de google/flan-t5-small para resolver tareas concretas de segmentacion de sandhi, descomposicion de compuestos, etiquetado morfologico y glosa en ingles. Su interes reside en que cabe en un movil: 41,50 millones de parametros en un bundle ONNX INT8 de 40,22 MiB que corre en un solo hilo de CPU.
+Alpa-Sense (अल्पार्थ) v0.5 es un modelo encoder-decoder especializado en sánscrito, desarrollado por el usuario 77ethers, que aborda la traducción, el análisis morfológico y la resolución de *sandhi* de textos sánscritos clásicos (śloka, śāstra, kāvya) hacia inglés. Su diseño se aleja de los LLM generalistas: combina un encoder fonológico "loopeado" de inspiración pāṇiniana con un decoder Flan-T5-base podado de vocabulario, unidos por un puente lineal aprendido. El resultado es un modelo compacto de 134,18 M de parámetros que corre en CPU en torno a 1,14 s por śloka y se distribuye como ONNX INT8 de 128,80 MiB para inferencia en navegador.
 
-La version v0.3 introduce un enfoque "sense-first" en el que el modelo emite primero la traduccion al ingles de la frase y despues el desglose palabra por palabra, lo que elimina la truncacion a mitad de verso en estrofas largas. El modelo esta entrenado sobre el Digital Corpus of Sanskrit y sobre referencias humanas de traduccion de epica (Ramayana, Mahabharata), con verificacion morfologica contra Vidyut.
+La relevancia del modelo reside en su enfoque "Sense-First": genera primero la etiqueta de sandhi, luego el sentido de la frase y después la palabra, replicando el orden analítico de la tradición gramatical sánscrita. Se entrenó sobre un dataset curado de 254.949 filas sin fugas de datos, con refuerzo en pasajes de śāstra y kāvya verificados, y sustituye glosas antiguas por anotaciones de un profesor de mayor calidad (DeepSeek-V4-Pro).
 
-Es relevante ahora para investigadores en humanidades digitales, proyectos de digitalizacion de textos sanscritos y desarrolladores que necesiten procesamiento linguistico de sanscrito en el navegador o en dispositivos sin GPU. La licencia Apache-2.0 facilita su integracion comercial, aunque el alcance de la tarea es muy especifico y no cubre generacion de texto libre.
+La versión v0.5 triplica la capacidad del decoder respecto a v0.4 (de 41,5 M a 134,18 M) manteniendo el encoder de 512 dimensiones, y mejora en 12 de 12 puertas de evaluación cuantitativas y de juicio ciego sin regresiones. Está pensada para despliegue local ligero, aplicaciones educativas y herramientas de análisis filológico, no para generación abierta de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder looped de inspiracion paniniana (3x4) + decoder transformer Flan-T5-small con KV cache |
-| Parametros totales | 41,50 M (encoder 7,89 M + decoder 33,61 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (ONNX); pesos originales en precision completa no publicados en el repo |
-| Idiomas soportados | Sanscrito (sa) e ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`encoder_int8.onnx`, `decoder_step_int8.onnx`), tokenizer.json, meta.json |
-| Tamano del bundle | 40,22 MiB (INT8, un hilo de CPU) |
-| Vocabulario | 8.192 tokens SentencePiece (podado) |
+| Arquitectura | Encoder-decoder asimétrica: encoder fonológico pāṇiniano 3×4 loopeado (d_enc=512, ventana RoPE de 384 fonemas) + decoder Flan-T5-base (12 capas, d_model=768, 12 cabezas, GEGLU) con puente lineal `enc_to_dec` |
+| Parametros totales | 134,18 M (decoder Flan-T5-base) + encoder pāṇiniano de 512 dim (total no desglosado en la información disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | max_src_len=384 fonemas de entrada; max_tgt_len=576 tokens de salida |
+| Tipos de cuantizacion | INT8 (ONNX); no se documentan otras cuantizaciones |
+| Idiomas soportados | sánscrito (sa) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`encoder_int8.onnx`, `decoder_step_int8.onnx`); paridad verificada con PyTorch (diferencia máxima de logits 2,98e-06) |
 
 ## Arquitectura y entrenamiento
 
-El modelo separa encoder y decoder. El encoder es un "Paninian Looped Encoder" de 7,89 M de parametros con estructura 3x4 (tres bloques repetidos cuatro veces), inicializado por warm-start desde v0.2 y con normalizacion RMS reparametrizada. El decoder es un Flan-T5-small de 33,61 M de parametros con atencion cruzada precalculada (las proyecciones K/V del decoder sobre el encoder se computan por adelantado), lo que reduce el coste de inferencia en el navegador. La decodificacion es por pasos con KV cache (`decoder_step_int8.onnx`).
+El modelo emplea una arquitectura encoder-decoder asimétrica. El encoder es un transformer loopeado de 3×4 pasadas sobre fonemas pāṇinianos con `d_enc=512` y una ventana RoPE de 384 fonemas, inspirado en la organización de los *śiva-sūtra* y el sistema morfofonológico de Pāṇini. Este encoder se conecta mediante un puente lineal aprendido (`enc_to_dec`) a un decoder Flan-T5-base podado de vocabulario (8.192 tokens SentencePiece más tokens atómicos de cadena de pensamiento pāṇiniana). El decoder es de 12 capas, `d_model=768`, 12 cabezas y activación GEGLU, con caché KV en el paso de decodificación.
 
-El entrenamiento de v0.3 uso 184.169 filas de entrenamiento (110.273 con la etiqueta de sentido de frase), sin fuga de datos, y 34.000 pasos con `batch_tokens=16.384`. La composicion incluye 60.237 filas literarias nuevas (19.858 lineas de Ramayana y Mahabharata con parses gold del DCS y referencias humanas de traduccion, 19.678 lineas de Purana, Stotra, Kavya, Upanishad y Darsana, 15.236 cadenas de sandhi sin espacios y compuestos multi-miembro, y 5.465 ejercicios contrastivos de pronombres y negacion). El modelo final es un promedio de pesos (0,35 x paso 27k + 0,65 x paso 34k) con cosine tail y SWA. La auditoria lexica de 5.798 entradas se hizo con Qwen3-235B-A22B-Instruct-2507 como modelo auxiliar offline.
-
-La innovacion principal es el formato "Sense-First Atomic CoT": el modelo genera primero la segmentacion de sandhi, luego la traduccion de la frase completa y solo despues el analisis palabra por palabra, usando etiquetas especiales internas (no las etiquetas think habituales). Esto evita que el volcado de glosas diccionariales contamine la fluidez del ingles generado.
+El entrenamiento sigue un orden "Sense-First": el modelo emite primero la etiqueta de sandhi, después el sentido de la frase y finalmente la palabra. Se entrenó sobre `dataset-v5-r2` (254.949 filas, 0 fugas), que preserva íntegramente las 235.776 filas de v4-r2 (incluidas 39.909 filas `dcs_sandhi` sin espacios) y añade 7.740 ejercicios de *kāraka* y enclíticos pāṇinianos. Un total de 11.453 filas únicas de śāstra, kāvya y śloka completos (14.823 emparejadas por ID y sandhi exacto, 26.256 filas con énfasis 2×) fueron reanotadas con DeepSeek-V4-Pro como profesor, seleccionado tras un *shootout* de 14 modelos abiertos en sánscrito. Se aplicó un guard anti-repetición de 5-gramas globales, 3-gramas locales de 8 tokens y duplicados inmediatos, y se promediaron tres checkpoints de cola coseno (pasos 15k, 17,5k y 20k) en `soup.pt`.
 
 ## Capacidades
 
-- Segmentacion de sandhi, incluido sandhi sin espacios en el texto de entrada.
-- Descomposicion de compuestos multi-miembro en sus componentes.
-- Etiquetado morfologico (lema, caso, numero, genero, tiempo verbal) con precision reportada del 87,49% en obras no vistas.
-- Glosa lexica en ingles basada en Monier-Williams, con auditoria para eliminar homonimos secundarios erroneos.
-- Traduccion de frases y versos al ingles literario, emitida antes del desglose anatomico.
-- Analisis "paniniano" palabra por palabra con etiquetas de categoria gramatical.
-- Procesamiento de versos largos (stotra, epica) sin truncacion: 100% de finalizacion en 370 semi-versos ciegos.
-- Ejecucion en navegador via onnxruntime-web, sin GPU ni backend.
-- Idiomas de salida: ingles; entrada: sanscrito (transliteracion IAST o similar segun el frontend de 62 simbolos).
-- No soporta tool calling, function calling, agentes, vision ni audio.
+- Traducción de śloka y versos sánscritos al inglés con resolución explícita de sandhi.
+- Análisis morfológico: identificación de lemas, casos, declinaciones y categorías gramaticales pāṇinianas.
+- Segmentación de sandhi en texto sin espacios (`dcs_sandhi`), con F1 del 83,00 % y exactitud del 74,94 % en el split de evaluación.
+- Descomposición *kāraka* (roles semánticos) y tratamiento de enclíticos (`naḥ`, `te`), causativos, pasivos, gerundivos, absolutos locativos y privativos `nañ`.
+- Cadena de pensamiento pāṇiniana atómica: emite etiquetas de sandhi, sentido de frase y palabra en secuencia.
+- Round-trip con la librería Vidyut (95,09 % en `test`, 88,96 % en `test_yaugika`).
+- Capacidad de ejecución en navegador mediante ONNX Runtime Web (INT8, ~1,14 s en 2 hilos de CPU).
+- Idiomas: sánscrito e inglés; no se documenta soporte multilingüe adicional.
 
 ## Casos de uso
 
-- Digitalizacion de corpus sanscritos: procesar lotes de versos del DCS o de ediciones digitales para obtener segmentacion de sandhi y analisis morfologico estructurado, aprovechando el 93,63% de F1 en sandhi sobre obras no vistas.
-- Herramienta de lectura asistida en el navegador: un lector de textos clasicos puede integrar el bundle ONNX de 40 MiB y ofrecer traduccion y analisis por verso en tiempo real (unos 0,25 s por segmento en movil), sin servidor.
-- Investigacion en linguistica computacional del sanscrito: usar las salidas de lema y etiquetas morfologicas como capa de preprocesamiento para estudios de sintaxis o metrica, con la ventaja de que el modelo es pequeno y reproducible.
-- Ensenanza de sanscrito: mostrar a estudiantes la separacion de sandhi y la anatomia paniniana de cada palabra junto a una traduccion de la frase, con glosas depuradas y consistentes.
-- Verificacion de ediciones criticas: comparar los parses generados con los de Vidyut u otras fuentes para detectar discrepancias en compuestos raros o sandhi ambiguo.
-- Aplicaciones offline de campo: investigadores que trabajan con manuscritos en entornos sin conectividad pueden desplegar el modelo en un portatil o telefono mediante ONNX Runtime.
-- Preprocesamiento para pipelines de traduccion: generar analisis morfologico y glosas que alimenten un modelo mayor de traduccion sanscrito-ingles, reduciendo el coste de anotacion manual.
+- Herramienta educativa de sánscrito: un estudiante introduce un śloka y el modelo devuelve la segmentación de sandhi, el análisis morfológico y la traducción al inglés, aprovechando el orden Sense-First para mostrar el razonamiento gramatical paso a paso.
+- Análisis filológico de corpus: investigadores pueden procesar lotes de versos de śāstra o kāvya para obtener lemas y categorías morfológicas de forma automática, con la ventaja de que el modelo corre en CPU sin GPU dedicada.
+- Aplicación web de lectura de textos clásicos: al distribuirse como ONNX INT8 de 128,80 MiB y ejecutarse en ONNX Runtime Web, puede integrarse en un lector de textos sánscritos que funcione íntegramente en el navegador del usuario, sin servidor.
+- Preprocesamiento para pipelines de NLP sánscrito: la segmentación de sandhi sin espacios (F1 83 %) sirve como paso previo para tokenizadores, lematizadores o motores de búsqueda sobre corpus como DCS.
+- Enseñanza de gramática pāṇiniana: los ejercicios de *kāraka* y enclíticos del dataset permiten usar el modelo como corrector o generador de ejemplos en plataformas de aprendizaje de gramática sánscrita.
+- Verificación de round-trip con Vidyut: en flujos de edición o digitalización de manuscritos, el modelo puede comprobar que una segmentación de sandhi es reversible (95,09 % en test), marcando discrepancias para revisión humana.
+- Asistente de traducción asistida: un traductor humano puede usar las salidas del modelo como borrador de glosa y análisis morfológico, corrigiendo después las limitaciones conocidas en aforismos técnicos densos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card, sobre particiones retenidas de la fase 4 y el conjunto ciego Alpa-173:
+Resultados publicados en la model card sobre splits retenidos de la fase 4 y conjuntos ciegos:
 
-| Benchmark | v0.1 (19,7M) | v0.2 (41,5M) | v0.3 (41,5M) |
+| Benchmark | v0.4 (41,5 M) | v0.5 (134,2 M, soup.pt) | Delta |
 |---|---:|---:|---:|
-| Alpa-173 chrF / Word F1 (150 versos) | 0,4262 / 0,2855 | 0,4324 / 0,2975 | 0,4611 / 0,3381 |
-| Alpa-173 finalizacion de frase (370 lineas) | 82,2% | 91,62% | 100,00% |
-| Obras no vistas DCS chrF / Word F1 (672, 13 obras) | 0,5242 / 0,4663 | 0,5664 / 0,5156 | 0,5909 / 0,5355 |
-| Sandhi F1 / lema / etiqueta morfologica (obras no vistas) | 92,18% / 82,62% / 84,76% | 92,13% / 83,71% / 84,87% | 93,63% / 87,60% / 87,49% |
-| Sandhi sin espacios F1 / exacto (423) | 74,79% / 64,54% | 74,42% / 64,30% | 80,15% / 70,69% |
-| Round-trip Vidyut test (1.405) | 94,88% | 94,66% | 93,95% |
-| Round-trip Vidyut test_yaugika (2.138) | 87,28% | 88,12% | 86,11% |
-| Yaugika chrF / Word F1 (2.138) | 0,8238 / 0,8132 | 0,8217 / 0,8105 | 0,8207 / 0,8094 |
+| TEST chrF / Word F1 (2.500) | 0,7125 / 0,6790 | 0,7198 / 0,6829 | +0,73 / +0,39 |
+| Blind Alpa-173 LINE chrF / F1 (150 versos) | 0,4745 / 0,3459 | 0,4779 / 0,3472 (100 %) | +0,34 / +0,13 |
+| Blind Alpa-173 JOINT chrF (150 versos) | 0,4485 (99,42 %) | 0,4488 (0,4531 multi-línea) | +0,03 |
+| Unseen-Work DCS(13) chrF / Word F1 (672) | 0,5947 / 0,5389 | 0,5988 / 0,5401 | +0,41 / +0,12 |
+| Unseen Śāstra chrF / Morph Acc (316) | 0,5934 / 91,35 % | 0,5990 / 91,55 % | +0,56 / +0,20 % |
+| Space-Free dcs_sandhi F1 / Exact (423) | 80,93 % / 71,87 % | 83,00 % / 74,94 % | +2,07 % / +3,07 % |
+| Space-Free dcs_sandhi Lemma / Morph Acc | 83,20 % / 80,61 % | 86,16 % / 83,98 % | +2,96 % / +3,37 % |
+| Live Vidyut Round-Trip test (1.405) | 94,23 % | 95,09 % (1.336/1.405) | +0,86 % |
+| Live Vidyut Round-Trip test_yaugika (2.138) | 86,30 % | 88,96 % (1.902/2.138) | +2,66 % |
+| Unseen Yaugika chrF / F1 (2.138) | 0,8235 / 0,8122 | 0,8320 / 0,8226 | +0,85 / +1,04 |
+| Blind Alpa-Unseen-40 L / J chrF (40 versos) | 0,5818 / 0,5733 | 0,6575 / 0,6314 | +7,57 / +5,81 |
+| Blind Judge Nemotron-3-Ultra-550B Primary (/5) | 2,025 | 2,325 (2,400 en línea) | +0,300 |
 
-No se han publicado resultados en benchmarks estandar de NLP (MMLU, HumanEval, GSM8K) porque el modelo no esta disenado para esas tareas.
+No se han publicado resultados de benchmarks estándar de NLP general (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el bundle INT8 de 40,22 MiB funciona en un solo hilo de CPU de telefono, segun el autor.
-- VRAM: no requiere GPU; en caso de ejecutarse en GPU el consumo seria minimo (inferior a 1 GB), pero no es el escenario previsto.
-- GPU recomendadas: no aplica; cualquier GPU consumer (RTX 3060 o superior) ejecutaria el modelo sin problema, pero no aporta ventaja practica.
-- Cabe en cualquier dispositivo con 100 MB de RAM libre, incluidos moviles de gama baja.
-- Opciones de despliegue: onnxruntime-web (navegador), ONNX Runtime en Python/C++/Java, integracion en aplicaciones moviles via ONNX Runtime Mobile.
-- Latencia: aproximadamente 0,25 s por segmento en dispositivo segun el autor; throughput no publicado.
+- Inferencia en CPU: ~1,14 s por śloka en 2 hilos de CPU con el bundle INT8 ONNX.
+- VRAM estimada: no aplica para el modo CPU; el bundle INT8 ocupa 128,80 MiB (encoder 21,93 MiB + decoder 106,87 MiB), por lo que cabe en cualquier GPU consumer con más de 1 GB de VRAM.
+- GPU recomendadas: cualquier GPU moderna es suficiente; no se documentan requisitos específicos de A100, H100 o RTX 4090 porque el modelo está optimizado para CPU y navegador.
+- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en dispositivos de gama baja.
+- Opciones de despliegue: ONNX Runtime (incluido ONNX Runtime Web para navegador); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia: ~1,14 s/śloka en CPU de 2 hilos; throughput no documentado para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Alpa-Sense v0.3 | 41,5 M | no disponible | Morfologia y traduccion de sanscrito | Apache-2.0 | Hugging Face (ONNX) |
-| Vidyut | no disponible | no disponible | Morfologia sanscrita y verificacion | MIT | GitHub (Ambuda) |
-| Modelos de traduccion sanscrito-ingles de proposito general (p. ej. variantes de NLLB) | cientos de millones a miles de millones | cientos a miles de tokens | Traduccion generica | variable | Hugging Face |
+| Alpa-Sense v0.5 | 134,18 M (decoder) + encoder 512 dim | 384 fonemas / 576 tokens | Sánscrito ↔ inglés, morfología pāṇiniana, ONNX navegador | Apache 2.0 | Hugging Face (ONNX) |
+| Flan-T5-base (base del decoder) | 134,18 M | 512 tokens | Texto general multilingüe | Apache 2.0 | Hugging Face |
+| Flan-T5-small (versión previa v0.4) | 41,5 M | 512 tokens | Texto general multilingüe | Apache 2.0 | Hugging Face |
+| DeepSeek-V4-Pro (profesor) | no disponible | no disponible | LLM general usado como anotador | no disponible | no disponible |
 
-Vidyut no es un modelo neuronal sino una libreria de reglas y datos morfologicos, por lo que la comparacion es funcional mas que arquitectonica: Alpa-Sense lo usa como oraculo de verificacion. Los modelos de traduccion genericos cubren mas idiomas pero no ofrecen segmentacion de sandhi ni analisis paniniano estructurado. No se dispone de datos de benchmarks comparativos directos con otras alternativas especializadas.
+No se dispone de datos de benchmarks comparativos directos con otros modelos especializados en sánscrito en la información proporcionada. La comparación con Flan-T5-base es estructural (Alpa-Sense reutiliza su decoder), no de rendimiento en la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: solo sanscrito e ingles, y solo tareas de analisis y traduccion; no es un modelo conversacional ni de proposito general.
-- Riesgo de alucinacion en glosas y traducciones de pasajes idiomaticos o muy poco frecuentes; el propio autor documenta correcciones de homonimos en v0.3, lo que indica que versiones anteriores tenian errores de este tipo.
-- El rendimiento en sandhi sin espacios (80,15% F1) sigue siendo notablemente inferior al de texto con espacios (93,63%), por lo que entradas sin segmentar requieren revision.
-- La verificacion round-trip contra Vidyut baja ligeramente en v0.3 respecto a v0.2 (93,95% frente a 94,66% en test), una regresion pequena que conviene tener en cuenta.
-- El vocabulario esta podado a 8.192 tokens, lo que limita la cobertura de formas raras o hapax.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo depende de datos DCS (CC-BY-4.0) y Monier-Williams (dominio publico); conviene revisar la atribucion de las fuentes de datos.
-- No hay garantias de produccion: el modelo tiene 0 descargas y 0 likes en Hugging Face, sin validacion independiente de terceros.
-- Las etiquetas especiales del formato CoT (sense-first) son internas; integrarlas mal en un pipeline puede degradar la salida.
+- Aforismos técnicos densos de śāstra (Vyākaraṇa, Nyāya, Alaṅkāra, kārikās como *Vaiyākaraṇabhūṣaṇasāra* y *Kāvyaprakāśa*) siguen siendo difíciles: 1,13–1,25 / 5 bajo el juez estricto de 550B.
+- Las cláusulas prohibitivas raras con `mā` en versos multi-línea pueden perder la negación en modo conjunto; se recomienda decodificar línea a línea.
+- El modelo está especializado en sánscrito e inglés; no es un LLM general y no debe usarse para generación abierta de texto en otros idiomas.
+- Ventana de entrada limitada a 384 fonemas y salida a 576 tokens, lo que restringe el análisis a versos o fragmentos, no a textos completos.
+- Riesgo de alucinación en glosas de pasajes poco representados en el dataset de entrenamiento (obras no cubiertas por DCS o śāstra raro).
+- El juicio ciego principal se realizó con un modelo juez (Nemotron-3-Ultra-550B) y una puntuación media de 2,325/5, lo que indica calidad moderada en la evaluación subjetiva.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye solo en ONNX INT8; no hay pesos en safetensors ni GGUF documentados.
+- El bundle INT8 es de 128,80 MiB, un aumento de 88,54 MiB respecto a v0.4, lo que puede afectar a despliegues en navegador con restricciones de ancho de banda.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/77ethers/alpa-sense
-- Repositorio y demo: https://github.com/77ethers/Alpa
-- Demo en navegador: https://alpa.blog/sense/
-- Decoder base Flan-T5-small: https://huggingface.co/google/flan-t5-small
-- Vidyut (oraculo morfologico): https://github.com/ambuda-org/vidyut
-- Digital Corpus of Sanskrit: https://github.com/OliverHellwig/sanskrit
-- Dataset de referencia epica: https://huggingface.co/datasets/pari-kulkarni/itihasa-sanskrit-en-filtered
-- Modelo auxiliar de auditoria: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507
+- Hugging Face: https://huggingface.co/77ethers/alpa-sense
+- Repositorio GitHub: https://github.com/77ethers/Alpa
+- Demo en vivo: https://alpa.blog/sense/

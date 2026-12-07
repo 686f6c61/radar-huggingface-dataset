@@ -2,107 +2,97 @@
 
 ## Resumen
 
-MadStickArt v0.1.0 es un modelo de imagen extremadamente pequeno (12.192 parametros aprendidos) desarrollado por el usuario danger-room. No es un modelo generativo de difusion ni un transformer de vision, sino un decodificador convolucional residual de baja resolucion entrenado desde cero para rasterizar storyboards de ciencia ficcion con figuras de palo (stick figures). Recibe como entrada cuatro canales gruesos de mascaras de tinta (actores, escenario, atrezzo y movimiento) a resolucion [batch, 4, 100, 239] y produce una mascara de cobertura de tinta [batch, 1, 400, 956] que se convierte a pixeles en escala de grises.
+MadStickArt es un decodificador neuronal de rasterizado especializado en la reconstrucción de fotogramas de storyboard con figuras de palo. Lo desarrolla el usuario danger-room y se distribuye bajo licencia Apache 2.0. A diferencia de los modelos generativos de imagen convencionales, no sintetiza escenas desde cero: recibe cuatro máscaras de layout explícitas (actores, escenario, utilería y movimiento) y produce un fotograma en escala de grises de 956 × 400 píxeles con una relación de aspecto de 2,39:1.
 
-El modelo resuelve un problema muy concreto: convertir una especificacion de escena (plano, encuadre, profundidad, tamano de plano, angulo y movimiento de camara, colocaciones exactas de actores y metadatos de produccion) en una imagen limpia de storyboard a 956 x 400 pixeles, con una relacion de aspecto exacta de 2,39:1. La salida limpia no incluye numeracion ni texto de metadatos, que se anaden mediante un overlay de texto determinista. Un planificador opcional y separado, Strands Decider 2B, se encarga de rellenar controles de escena que falten respondiendo a preguntas de eleccion tipadas; no forma parte del rasterizador ni de sus pesos.
+El modelo es extremadamente compacto: 61.296 parámetros totales según los pesos en safetensors, lo que lo sitúa en el rango de un decodificador ligero más que de una red generativa de gran escala. Forma parte de un pipeline mayor (madstickartmodel 0.1.0) en el que un planificador de escena basado en StrandsAgents completa los controles ausentes y un renderizador procedural calcula la geometría; el modelo neuronal se limita a rasterizar ese layout ya decidido.
 
-Su relevancia es fundamentalmente de nicho y tecnica. Frente a los modelos de difusion de miles de millones de parametros, MadStickArt propone una alternativa determinista, ligera y reproducible para previsualizacion de encuadres y bloqueo espacial, ejecutable incluso en el navegador y en Apple Silicon via MPS. El repositorio pesa 0,0 GB y la licencia es Apache 2.0, lo que facilita su uso comercial sin friccion.
+Su relevancia actual reside en el nicho: proporciona una capa de rasterizado determinista y reproducible para la generación de datos sintéticos de storyboard, con versionado semántico (v0.1.0 a v0.9.0), checksums de catálogo y dataset, y métricas declaradas sobre un split de test aislado por título. No genera texto de historia ni elige la composición a partir de píxeles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Decodificador convolucional residual de baja resolucion con PixelShuffle x4 |
-| Parametros totales | 12.192 parametros aprendidos |
-| Parametros activos | No aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | No disponible (modelo de imagen, sin contexto de texto) |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en float32 |
-| Idiomas soportados | Ingles (en) para las cadenas de control y metadatos |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors); checkpoint CLI compatible en best.pt (cargado con weights_only=True) |
-| Entrada | Mascaras de tinta float32 [batch, 4, 100, 239]: actores, escenario, atrezzo, movimiento |
-| Salida | Cobertura de tinta [batch, 1, 400, 956] convertida a pixeles en escala de grises |
-| Resolucion por defecto | 956 x 400 (aspecto exacto 239:100) |
-| Precision de pesos | float32 |
-| Libreria | pytorch |
-| Pipeline declarado | image-to-image |
-| Tamano del repositorio | 0,0 GB |
+| Arquitectura | Decodificador neuronal de rasterizado (neural raster decoder) condicionado por layout; detalles de capas no disponibles |
+| Parámetros totales | 61.296 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería pytorch) |
+| Entrada | 4 máscaras de layout: actores, escenario, utilería y movimiento |
+| Salida | Fotograma en escala de grises de 956 × 400 px, relación 2,39:1 |
+| Tamaño del repo | 0,2 GB |
+| Versión descrita | v0.9.0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decodificador convolucional residual propio, no un transformer ni un modelo de difusion. Las convoluciones aprendidas operan sobre la rejilla de entrada gruesa [batch, 4, 100, 239] y el modelo aprende una correccion sobre la union bilineal de los canales de entrada, es decir, refina una interpolacion inicial en lugar de generar desde ruido. Un bloque de PixelShuffle x4 eleva la resolucion hasta la salida de 956 x 400. La model card indica que soporta rejillas de entrada flexibles, aunque el entrenamiento y la evaluacion de esta version usan 956 x 400. Los pesos se distribuyen en float32.
+La arquitectura es un decodificador neuronal que transforma un layout estructurado en un raster. El pipeline separa responsabilidades: el Strands Decider (modelo StrandsAgents/strands-decider-2B-hobson-v19, revisión bb282d786bc251fd4e3068de3ada9ddbb38127cd) rellena controles de escena ausentes, el renderizador procedural calcula la geometría y el decodificador neuronal produce el fotograma final. Los controles explícitos del usuario y la colocación manual tienen prioridad sobre las decisiones automáticas. El modelo no elige la composición a partir de píxeles ni genera texto de historia.
 
-El entrenamiento es desde cero, con supervision sintetica de tipo layout-to-image: se generan composiciones procedurales con geometria explicita y el decodificador aprende a producir pixeles nitidos a partir de los cuatro canales de tinta. No se documenta en la informacion disponible el numero de tokens o muestras de entrenamiento, la composicion exacta del dataset, ni el uso de RLHF, DPO o tecnicas de alineacion, que en cualquier caso no aplican a un decodificador de imagen. Strands Decider 2B es un planificador opcional e independiente: no es ancestro del rasterizador ni un componente de pesos empaquetado, y se limita a responder preguntas de eleccion tipadas para seleccionar controles de escena. Al usarlo por primera vez en Apple Silicon descarga su adaptador y aproximadamente 4,5 GB de pesos base de Qwen, que no vienen incluidos en este repositorio.
+El entrenamiento de v0.9.0 parte de pesos nuevos durante 16 épocas fijas sobre 54.592 filas únicas. Quince packs nuevos (Loop 16–20) aportan escenas de entrenamiento, validación y held-out, mientras que cuarenta y cinco packs anteriores aportan replay acotado de entrenamiento y validación, con exactamente dos presentaciones de cada fila seleccionada por época. También se reutilizan cinco dominios pre-loop, una fuente canónica v0.3 acotada y la fuente rotada original v0.5. Las escenas de test retenidas nunca entran en la optimización. El catálogo primario de arqueología consta de 640 pares (1 género, 4 títulos fuente) y los objetivos son renders vectoriales procedurales de un profesor sintético, no fotogramas ni guiones reales. El checkpoint se seleccionó por pérdida de validación.
 
 ## Capacidades
 
-- Rasterizacion condicionada por layout: convierte mascaras de tinta de actores, escenario, atrezzo y movimiento en una imagen de storyboard limpia a 956 x 400.
-- Storyboarding de ciencia ficcion con figuras de palo: genera escenas estilizadas coherentes con el vocabulario de control definido (plano, encuadre, profundidad, tamano de plano, angulo y movimiento de camara).
-- Composicion procedural de escenas: acepta story beats, composicion, staging, tamanos de plano, angulos y movimientos, colocaciones exactas de actores, numeracion secuencial y metadatos de produccion.
-- Seleccion de controles de escena: mediante el planificador opcional Strands Decider 2B, que responde preguntas de eleccion tipadas en lugar de escribir descripciones de escena.
-- Generacion de anotaciones: produce un PNG limpio (sin numeracion ni metadatos, y que puede conservar flechas de movimiento de camara), un PNG anotado y un sidecar JSON con metadatos, elecciones, confianza, estado de fallback y tiempos.
-- Salida determinista y reproducible: el overlay de texto para numeracion y metadatos es deterministico, y se puede fijar una semilla (por ejemplo, seed=17) para la variacion de la escena.
-- Ejecucion local en navegador: el decodificador neuronal real de v0.1.0 se ejecuta localmente en el navegador mediante el playground, y permite descargar PNG y JSON de escena.
-- No soporta tool calling, function calling, razonamiento multi-paso ni generacion de texto: no es un modelo de lenguaje.
+- Rasterizado condicionado por layout: reconstruye un fotograma de storyboard a partir de cuatro máscaras explícitas (actores, escenario, utilería, movimiento).
+- Composición procedural: el renderizador incluido soporta 246 ajustes de escena y 373 props.
+- Cumplimiento de contrato de salida: genera siempre imágenes de 956 × 400 px en escala de grises con relación 2,39:1.
+- Reproducibilidad: versionado por tags inmutables (v0.1.0 a v0.9.0), checksums SHA-256 de catálogo y manifiesto de dataset.
+- Integración en pipeline Python: paquete madstickartmodel 0.1.0 con decisiones estructuradas de escena y composición procedural.
+- Relleno de controles ausentes mediante Strands Decider, con prioridad para los controles explícitos del usuario.
+- Generación de datos sintéticos de storyboard con figuras de palo.
+- No soporta tool calling, agentes multi-paso, visión de entrada, audio ni generación de texto.
 
 ## Casos de uso
 
-- Previsualizacion rapida de storyboards en produccion audiovisual: dado un conjunto de story beats en JSONL, el modelo genera fotogramas limpios a 956 x 400 con aspecto 2,39:1, lo que permite evaluar encuadres y composicion antes de invertir en ilustracion manual.
-- Bloqueo espacial y planificacion de planos: gracias a los controles de staging, tamano de plano, angulo y movimiento de camara, se pueden comparar variantes de una misma escena variando un unico parametro y regenerando el fotograma con la misma semilla.
-- Prototipado de escenas de ciencia ficcion: el vocabulario de controles y las siluetas de atrezzo incluidas permiten montar rapidamente escenas de naves, ventanas de nave o interiores espaciales sin entrenamiento adicional.
-- Integracion en pipelines automatizados de guion grafico: cada fotograma genera un PNG limpio, un PNG anotado y un sidecar JSON con toda la trazabilidad, lo que facilita el versionado y la revision en herramientas de gestion de produccion.
-- Herramientas educativas y de ensenanza de lenguaje cinematografico: el playground en navegador permite experimentar con encuadres y movimientos de camara sin instalar nada y comparando fotograma limpio y anotado.
-- Generacion de material de referencia para artistas: los fotogramas sirven como guia de composicion y escala de actores que un ilustrador puede usar como base para un acabado posterior.
-- Demostraciones y pruebas de concepto de decodificadores ligeros: con 12.192 parametros y licencia Apache 2.0, es un caso de estudio practico para investigacion sobre rasterizacion condicionada por layout en lugar de difusion.
-- Ejecucion en entornos con recursos limitados: al ser un modelo de decodificacion convolucional minusculo, puede ejecutarse en CPU o en GPU integrada, lo que habilita pruebas en portatiles o en integracion continua.
+- Generación de datos sintéticos para entrenamiento: el modelo produce pares layout-fotograma de forma determinista, útil para crear datasets de visión por computador con ground truth geométrico exacto y checksums verificables.
+- Previsualización de storyboards en pipelines de animación: dado un layout con actores, escenario, utilería y movimiento, el decodificador rasteriza un fotograma consistente de 956 × 400 px para revisión temprana de composición.
+- Rasterizado reproducible en producción: los tags inmutables y los checksums permiten fijar una versión concreta y garantizar que el mismo layout produce el mismo raster en distintas ejecuciones.
+- Herramienta educativa de composición: el renderizador con 246 ajustes y 373 props permite explorar variaciones de escena manteniendo el contrato de salida fijo.
+- Investigación en decodificadores condicionados por layout: con 61.296 parámetros, sirve como baseline ligero para estudiar la relación entre máscaras estructuradas y rasterizado neuronal frente a baselines bilineales (IoU 0,2405 en test).
+- Prototipado de interfaces de storyboard en navegador: el Space de playground permite probar el flujo layout a imagen sin infraestructura local, aunque su versión desplegada se registra por separado en model-provenance.json.
+- Automatización de pruebas de regresión visual: al ser determinista y compacto, puede integrarse en CI para detectar cambios en el renderizador comparando IoU y MAE contra referencias congeladas.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados son los declarados por el autor en la model card (model-index) y figuran como no verificados. La evaluacion se realizo sobre un conjunto de retencion sintetico de ciencia ficcion con 279 escenas.
+Datos declarados por el autor (no verificados) sobre el split de test sintético con títulos aislados:
 
-| Metrica | Dataset | Valor |
+| Métrica | Valor | Conjunto |
 |---|---|---|
-| IoU de primer plano (umbral de tinta 0,35) | MadStickArt synthetic sci-fi title holdout (279 escenas) | 0,8362 |
-| Precision de primer plano | MadStickArt synthetic sci-fi title holdout (279 escenas) | 0,8639 |
-| Recall de primer plano | MadStickArt synthetic sci-fi title holdout (279 escenas) | 0,9631 |
-| Error absoluto medio por pixel | MadStickArt synthetic sci-fi title holdout (279 escenas) | 0,006018 |
+| Foreground IoU (umbral de tinta 0,35) | 0,6361 | Test, 160 escenas |
+| Pixel MAE | 0,0335 | Test, 160 escenas |
+| Foreground IoU (validación) | 0,6933 | Validación, 13.664 escenas |
+| IoU baseline bilineal (unión) | 0,2405 | Test |
 
-No se han publicado en la informacion disponible otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros), que ademas no aplican a un modelo de rasterizacion de imagen.
+Las métricas miden la concordancia con el profesor procedural sintético, no juicios humanos sobre calidad narrativa, composición o legibilidad.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia del decodificador: practicamente despreciable. Con 12.192 parametros en float32, los pesos ocupan del orden de decenas de kilobytes, por lo que cabe en cualquier GPU y en memoria de CPU.
-- GPU recomendadas para el decodificador: cualquiera; el modelo cabe con enorme margen en RTX 4090, A100, H100 o GPUs integradas. No requiere GPU dedicada.
-- Compatibilidad con GPU de consumo: si, cabe en cualquier GPU de consumo y tambien se ejecuta en CPU. La model card documenta soporte explicito para Apple Silicon mediante MPS.
-- Planificador opcional: Strands Decider ejecuta su adaptador con backend MLX en Apple Silicon, o con backend CPU. En el primer uso descarga aproximadamente 4,5 GB de pesos base de Qwen, que si condicionan los requisitos de disco y memoria. Existe un planificador determinista offline (`--planner rules`) sin pesos adicionales.
-- Opciones de despliegue: el modelo tiene su propia API de carga (`madstick.hub.load_from_pretrained`) y su propio paquete, instalable con `uv` o `pip install .`. No ofrece compatibilidad con `pipeline()` de Transformers ni de Diffusers, ni con vLLM, llama.cpp, Ollama o TGI, que no aplican a esta arquitectura.
-- Latencia y throughput: no disponible. La model card menciona un benchmark del pipeline en Python sobre M5 Max, pero no se incluyen cifras concretas de latencia o throughput en la informacion disponible. La ejecucion en navegador depende del dispositivo del visitante, y la rasterizacion en canvas o la variacion con semilla pueden diferir del pipeline en Python/Pillow.
+- VRAM estimada: muy baja; con 61.296 parámetros y un repo de 0,2 GB, la inferencia cabe holgadamente en cualquier GPU consumer, incluso en tarjetas con 4 GB o menos.
+- GPU recomendadas: no se requieren GPU de datacenter; una RTX 3060, RTX 4090 o cualquier GPU integrada moderna es suficiente. También puede ejecutarse en CPU.
+- Cabe en GPU consumer: sí, en todas las gamas actuales.
+- Opciones de despliegue: PyTorch nativo (librería declarada), pipeline Python madstickartmodel 0.1.0 y el Space de playground en navegador. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (rasterizacion condicionada por layout para storyboards de figuras de palo). Se trata de una arquitectura personalizada con un vocabulario de control propio, por lo que no existe una correspondencia directa con modelos de difusion para generacion de imagen ni con modelos de lenguaje pequenos.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MadStickArt v0.1.0 | 12.192 | No disponible (imagen) | IoU 0,8362 en holdout propio | Apache 2.0 | Hugging Face + playground |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de información sobre modelos comparables de decodificadores de rasterizado condicionados por layout con este tamaño y contrato de salida. El baseline interno reportado es el bilineal por unión (IoU 0,2405 en test frente a 0,6361 del modelo). Para alternativas externas: no disponible.
 
 ## Limitaciones y advertencias
 
-- Ambito muy restringido: el modelo solo rasteriza layouts de storyboard con figuras de palo mediante sus cuatro canales de tinta; no genera imagenes fotorrealistas ni contenido fuera de su vocabulario de control.
-- Dataset de evaluacion sintetico y propio: las metricas declaradas (IoU, precision, recall, MAE) provienen de un holdout sintetico de 279 escenas generado por el autor y estan marcadas como no verificadas. No hay validacion externa ni comparacion con conjuntos publicos.
-- Riesgo de sobreajuste al pipeline de generacion: la supervision es sintetica y procede del mismo sistema de composicion procedural, por lo que el rendimiento puede degradarse ante layouts o controles fuera de la distribucion de entrenamiento.
-- Dependencia externa opcional: el planificador Strands Decider 2B no esta incluido y su primer uso descarga adaptador y aproximadamente 4,5 GB de pesos base de Qwen; sin el, es necesario usar el planificador por reglas o proporcionar todos los controles explicitamente.
-- Diferencias entre entornos: la model card advierte de que la rasterizacion en canvas y la variacion con semilla en el navegador pueden diferir del pipeline en Python/Pillow. En produccion conviene fijar revision (`v0.1.0`) y usar el pipeline de referencia para resultados reproducibles.
-- Idiomas: los controles y metadatos estan en ingles; no se documenta soporte multilingue.
-- Alcance de la publicacion: la model card indica que la publicacion no aprovisiona un servicio de inferencia alojado ni anade compatibilidad con `pipeline()` de Transformers o Diffusers, por lo que la integracion requiere usar la API propia del paquete.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- Anotaciones deterministas: la numeracion y los metadatos se dibujan con un overlay de texto determinista, de modo que su estilo tipografico no es configurable mas alla de lo que exponga el pipeline.
-- Licencia: Apache 2.0 permite uso comercial, pero no se documentan garantias ni soporte por parte del autor.
+- El modelo no genera texto de historia ni elige la composición a partir de píxeles; depende de un layout de entrada y de un planificador externo para los controles ausentes.
+- Las métricas declaradas no están verificadas (verified: false) y miden concordancia con un profesor procedural sintético, no calidad percibida por humanos.
+- El catálogo de entrenamiento es reducido y homogéneo: 640 pares, 1 género y 4 títulos fuente, con procedencia histórica etiquetada como arqueología; la generalización a otros estilos o géneros no está demostrada.
+- Idioma declarado únicamente inglés (en).
+- El Space de playground se despliega por separado y puede tener versión de modelo y renderizador distintas a las de este release; conviene consultar su model-provenance.json.
+- La model card advierte de que la tarjeta preparada no establece la finalización de los pasos de publicación y verificación en ambos repositorios; conviene fijar el tag v0.9.0 para descargas reproducibles.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y no se ofrece garantía.
+- Riesgo de alucinación en el sentido de artefactos de rasterizado: al ser un decodificador, puede producir trazos inconsistentes con el layout cuando la entrada se aleja de la distribución sintética de entrenamiento.
+- No apto para generación de imágenes fotorrealistas ni para tareas de visión, texto o razonamiento general.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/danger-room/MadStickArt
-- Playground (ejecuta el decodificador v0.1.0 en el navegador): https://huggingface.co/spaces/danger-room/MadStickArt-Playground
-- Repositorio de pesos con revision fijada: `hf download danger-room/MadStickArt --revision v0.1.0`
-- Papers, blogs o repositorios adicionales: no disponible en la informacion proporcionada. La busqueda web realizada devolvio unicamente definiciones de diccionario de la palabra "danger" en frances y no resultados relevantes sobre el modelo.
+- Repositorio de la versión v0.9.0: https://huggingface.co/danger-room/MadStickArt/tree/v0.9.0
+- Repositorio original v0.1.0: https://huggingface.co/danger-room/MadStickArt-v0.1.0
+- Space de playground: https://huggingface.co/spaces/danger-room/MadStickArt-Playground
+- Planificador Strands Decider: StrandsAgents/strands-decider-2B-hobson-v19 (revisión bb282d786bc251fd4e3068de3ada9ddbb38127cd)

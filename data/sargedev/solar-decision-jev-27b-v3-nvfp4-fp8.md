@@ -2,61 +2,59 @@
 
 ## Resumen
 
-Solar-Decision-JEV-27B-V3-NVFP4-FP8 es la tercera iteración de la línea Solar-Decision de SargeDev, publicada como cuantización NVFP4/FP8 (formato `compressed-tensors`, 30,1 GB de repositorio) del merge en bf16. El backbone es `huihui-ai/Huihui-Qwen3.8-27B-abliterated`, un Qwen3.8 de 27 320 697 856 parámetros (27,32 B) con la alineación de rechazo eliminada por *abliteration*. Sobre esa base se ha fusionado un LoRA propio (r32/α64) que entrena un *readout* de decisión tipada directamente dentro del modelo.
+Solar-Decision-JEV-27B-V3-NVFP4-FP8 es una cuantizacion NVFP4/FP8 del modelo Solar-Decision-JEV-27B-V3, un ajuste fino de tipo LoRA (r32, alpha 64) sobre el backbone abliterado huihui-ai/Huihui-Qwen3.8-27B-abliterated. Lo desarrolla SargeDev y su proposito no es la generacion de texto libre al uso, sino la emision de decisiones tipadas: el modelo realiza un unico prefill con `max_tokens=1` y la decision se lee como log-probabilidades sobre los tokens de las opciones disponibles. Esto lo convierte en un clasificador generativo autocontenido, sin cabeza separada que ejecutar en produccion.
 
-El problema que ataca es concreto: sustituir una cabeza de clasificación separada por una decisión emitida en un único prefill con `max_tokens=1`, leída como log-probabilidades sobre los tokens de cada opción. El modelo devuelve tres tipos de salida (elección entre opciones, puntuación y abstención del tipo "no lo sé") sobre una cabeza de decisión de 24 slots, con `decision_head.json`, `calibration.json` y `serve_decide.py` incluidos. Es relevante porque demuestra un patrón de despliegue poco habitual: un LLM de 27B que hace de clasificador calibrado sin infraestructura adicional de cabezas.
+La version V3 introduce dos cambios respecto a V2: entrena sobre la union de los corpus jev-distill-corpus-v3 y solar-decisions-corpus-v4 (764.626 filas, 90 dominios) y anade `lm_head` a los modulos objetivo del LoRA, de modo que la geometria del vocabulario de salida de la cabeza de decision se entrena junto con el resto. El merge se realizo en el paso 2184.
 
-La V3 se distingue de la V2 en dos ejes: entrena sobre la unión de dos corpus (764 626 filas, 90 dominios) en lugar de solo el corpus solar, y añade `lm_head` a los módulos objetivo del LoRA, de modo que la geometría del vocabulario de salida se entrena junto con la cabeza. El autor publica los resultados de su *gate* con honestidad explícita: mejora grande en top-1, pero empeora la calibración (ECE de 0,021 a 0,167).
+El modelo cuenta con 27.320.697.856 parametros (27,3 mil millones) y se distribuye bajo licencia Apache 2.0. Es relevante para quienes necesitan decisiones con estructura tipada (choice, score, noul) servidas desde un unico modelo, con la advertencia de que la calibracion de probabilidades se ha degradado en V3 respecto a V2.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`qwen3_5_text`), backbone abliterated |
-| Parámetros totales | 27 320 697 856 (27,32 B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262 144 tokens (256K), según llm-explorer.com; no confirmado en la model card |
-| Tipos de cuantización | NVFP4-FP8 (este repo); escala GGUF de 11 cuantizaciones (f16, Q2_K…Q8_0) en repo aparte |
-| Idiomas soportados | no disponibles (heredados del backbone Qwen3.8, sin lista publicada por el autor) |
-| Licencia | apache-2.0 (según la model card; los metadatos de Hugging Face la marcan como no disponible) |
-| Formato de pesos | safetensors con `compressed-tensors`; GGUF en repositorio separado |
-| Tamaño del repositorio | 30,1 GB |
-| Cuantización de referencia | bf16, 52 GB, 19 shards |
-| Paso de merge del LoRA | step 2184 (r32/α64) |
+| Arquitectura | Transformer decoder-only (familia Qwen3.8), con LoRA r32/alpha 64 fusionado sobre atencion, MLP y `lm_head` |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4-FP8 (esta version); escalera GGUF de 11 cuantizaciones (f16, Q2_K a Q8_0) en el repo hermano; pesos bf16 fusionados en el repo original |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (compressed-tensors, NVFP4/FP8); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un transformer decoder-only Qwen3.8 de 27B al que se ha aplicado *abliteration* (eliminación de la dirección de rechazo en el espacio de activaciones), lo que produce una base sin alineación de seguridad. Sobre ella se entrena un LoRA de rango 32 y alpha 64 cuyos módulos objetivo incluyen atención, MLP y, como novedad de la V3, `lm_head`. Ese último cambio es el relevante: al entrenar la proyección de salida, la geometría del vocabulario de decisión se ajusta de forma conjunta con el resto de la red, en lugar de depender de una cabeza externa. El merge se realizó en el step 2184.
+El modelo parte de un transformer decoder-only de la familia Qwen3.8 con 27,3 mil millones de parametros, sobre el que se aplica un LoRA de rango 32 y alpha 64. A diferencia de V2, que solo ajustaba atencion y MLP, V3 incluye `lm_head` entre los modulos objetivo, lo que permite entrenar la geometria del vocabulario de salida de la cabeza de decision. El adaptador se fusiono en el paso 2184 del entrenamiento.
 
-Los datos de entrenamiento son la unión de `SargeDev/jev-distill-corpus-v3` y `SargeDev/solar-decisions-corpus-v4`: 764 626 filas repartidas en 90 dominios. La V2 entrenaba la mitad solar únicamente sobre el corpus v4; la V3 incorpora también las filas de forma verbalizadora y de decisión del corpus v3, atacando la brecha de *readout* a nivel de datos. No se documenta RLHF ni DPO en la información disponible. Se conservan los tensores del drafter MTP/nextn, lo que habilita decodificación especulativa en llama.cpp. La cuantización NVFP4/FP8 se generó con `compressed-tensors` (la V2 homóloga se construyó con llm-compressor 0.14.0).
+Los datos de entrenamiento son la union de jev-distill-corpus-v3 y solar-decisions-corpus-v4: 764.626 filas repartidas en 90 dominios. La componente solar-decisions-v4 aporta las filas de forma de decision y verbalizador de estilo r32, mientras que jev-distill-corpus-v3 actua como corpus de destilacion. El backbone huihui-ai es una variante abliterada, es decir, con las direcciones de rechazo eliminadas. La model card menciona que se conservan los tensores del drafter MTP/nextn, lo que habilita decodificacion especulativa en llama.cpp. El mecanismo de decision tipada (cabeza de 24 slots, calibracion y `serve_decide.py`) procede de AutoTrust AI.
 
 ## Capacidades
 
-- Generación de texto y conversación general multi-turno sobre el backbone Qwen3.8-27B.
-- Decisión tipada en un solo paso: elección entre opciones (`choice`), puntuación (`score`) y abstención (`noul`), leídas como log-probabilidades sobre los tokens de las opciones.
-- Cabeza de decisión de 24 slots entrenada dentro de los pesos, sin proceso separado que ejecutar.
-- Probabilidades calibradas para `choice` y `score` mediante `calibration.json` (con la salvedad de calibración descrita más abajo).
-- Detección de incertidumbre: AUROC de 0,988 en la tarea `noul`, útil para enrutar a revisión humana.
-- Modo sin censura heredado del backbone abliterated.
-- Decodificación especulativa mediante los tensores MTP/nextn preservados (soportado en llama.cpp).
-- Capacidades multilingües presumibles por herencia del backbone, aunque no documentadas por el autor.
-- No se documentan tool calling, function calling, visión ni audio.
+- Decision tipada: emite decisiones `choice`, `score` y `noul` mediante un unico prefill con `max_tokens=1`, leidas como log-probabilidades sobre los tokens de las opciones.
+- Clasificacion con ranking: la metrica de choice top-1 alcanza 0,833 y score top-1 0,794 en el banco de evaluacion del autor.
+- Deteccion de opcion nula (`noul`): AUROC de 0,988 y top-1 de 0,939.
+- Generacion de texto conversacional: los pesos fusionados en bf16 sirven tambien para chat de uso diario, segun la model card.
+- Decodificacion especulativa: los tensores del drafter MTP/nextn se conservan y funcionan en llama.cpp.
+- Sin censura (abliterated): el backbone ha eliminado los comportamientos de rechazo.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision y audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Enrutado de peticiones en producción: el modelo evalúa una lista de opciones (por ejemplo, intents o colas de soporte) en un único prefill con `max_tokens=1` y devuelve la distribución de log-probabilidades sobre cada opción. Con un top-1 de 0,833 en el gate, sirve para enrutado de alta cardinalidad donde el coste por petición debe ser mínimo.
-- Puntuación y ranking de candidatos: la salida `score` (top-1 0,794) permite puntuar pares consulta-respuesta o candidatos de un reranker generativo, leyendo la probabilidad del token de puntuación en lugar de generar texto libre.
-- Abstención y escalado a humano: con AUROC 0,988 y top-1 0,939 en `noul`, el modelo identifica de forma fiable los casos en que no debería decidir. Se usaría como puerta previa a un clasificador o a un operador humano en flujos de atención al cliente o triaje documental.
-- Selección de herramienta en agentes: la cabeza de 24 slots encaja de forma natural en un *tool router*; el coste es un prefill corto en lugar de una generación completa, lo que reduce la latencia del bucle del agente.
-- Anotación y control de calidad de datasets: los 90 dominios del corpus de entrenamiento permiten usar el modelo para preetiquetar decisiones y detectar anotaciones dudosas por baja probabilidad, con revisión manual solo en la cola de abstención.
-- Chat de uso diario sin restricciones: la ruta GGUF (Q4_K_M, 15,65 GiB) permite ejecutar la variante conversacional en una RTX 4090 con llama.cpp u Ollama, con decodificación especulativa activada.
-- Procesamiento de documentos largos: si se confirma la ventana de 256K, admite clasificación de contratos o expedientes completos en un solo contexto, aunque este dato no está verificado en la model card.
+- Enrutamiento de decisiones en pipelines: dado un conjunto de opciones discretas, el modelo devuelve la opcion mas probable y su log-probabilidad en un solo paso de inferencia, lo que permite clasificar peticiones o intenciones con latencia de un token.
+- Puntuacion de candidatos: la salida `score` permite ordenar alternativas (respuestas, documentos, propuestas) asignando una puntuacion derivada de las log-probabilidades, util en sistemas de ranking ligeros.
+- Filtrado con opcion nula: la salida `noul` con AUROC de 0,988 sirve para descartar entradas que no encajan en ninguna categoria conocida antes de pasarlas a un modelo mayor.
+- Chat autocontenido en produccion: los pesos bf16 fusionados permiten servir conversacion general desde el mismo artefacto, sin depender de un segundo modelo para el dialogo.
+- Despliegue en vLLM para decisiones: la ruta de decision requiere los logprobs por token que vLLM devuelve, por lo que encaja en servicios de clasificacion de alta concurrencia sobre GPU.
+- Inferencia en hardware de consumo con GGUF: la escalera GGUF (Q4_K_M de 15,65 GiB) permite ejecutar el modelo en llama.cpp para chat en equipos con VRAM limitada, aunque no para la ruta de decisiones.
+- Evaluacion de sesgos y robustez en entornos de investigacion: al ser abliterado y Apache 2.0, se puede auditar y modificar libremente para estudiar el efecto de la eliminacion de rechazos en tareas de decision.
 
 ## Benchmarks y rendimiento
 
-Resultados del *gate* propio del autor sobre 27 695 filas, con el mismo arnés, cabeza y calibración en todas las columnas:
+Resultados del banco del autor (27.695 filas, mismo harness, cabeza y calibracion en todas las columnas):
 
-| Métrica | V2 (r32+1894) | V3 (step 2184) | Referencia r32-alone | Umbral AutoTrust |
+| Metrica | V2 (r32+1894) | V3 (paso 2184) | Referencia r32-alone | Umbral AutoTrust |
 |---|---|---|---|---|
 | choice top-1 | 0,571 | 0,833 | 0,869 | 0,904 |
 | score top-1 | 0,567 | 0,794 | no disponible | 0,891 |
@@ -64,58 +62,54 @@ Resultados del *gate* propio del autor sobre 27 695 filas, con el mismo arnés, 
 | noul top-1 | 0,879 | 0,939 | no disponible | no disponible |
 | choice ECE | 0,021 | 0,167 | no disponible | no disponible |
 
-Rendimiento de inferencia con llama-bench en GB10 (build CUDA, `-ngl 99`, pp512 / tg128):
+Rendimiento de inferencia en llama-bench (GB10, build CUDA, `-ngl 99`, pp512 / tg128):
 
-| Cuantización | Tamaño | pp512 (t/s) | tg128 (t/s) |
+| Cuantizacion | Tamano | pp512 | tg128 |
 |---|---|---|---|
 | Q4_K_M | 15,65 GiB | 865,94 | 12,80 |
 | Q8_0 | 27,04 GiB | 818,03 | 8,38 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generalistas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NVFP4-FP8 (esta variante): 29-30,1 GB de pesos; requiere al menos 32 GB de VRAM efectiva. Orientada a hardware clase GB10 (Grace Blackwell) con vLLM.
-- bf16 sin cuantizar: 52 GB en 19 shards; necesita 2×A100 40GB, 2×L40S 48GB o una H100 80GB para caber con margen de KV cache.
-- GGUF Q4_K_M: 15,65 GiB, cabe en RTX 4090, RTX 3090, RTX 4080 Super (16 GB justo) y en cualquier GPU consumer de 24 GB.
-- GGUF Q8_0: 27,04 GiB, no cabe en GPU consumer de 24 GB; requiere A100 40GB, L40S o H100.
-- Despliegue: vLLM es obligatorio para la ruta de decisiones, porque llama.cpp no devuelve los log-probabilidades por token que necesita el *readout*. Para chat, llama.cpp, Ollama o la escala GGUF son válidos.
-- Throughput medido en GB10 con Q4_K_M: 865,94 t/s de prefill y 12,80 t/s de generación; con Q8_0 baja a 818,03 y 8,38 t/s respectivamente.
-- La ruta de decisión es de un solo token, por lo que la latencia dominante es el prefill, no la decodificación.
+- VRAM estimada para esta cuantizacion NVFP4-FP8: aproximadamente 29 GB segun el tamano del repo (30,1 GB), por lo que requiere GPU de 32 GB o mas (A100 40 GB, H100, L40S) para inferencia comoda.
+- Pesos bf16 fusionados: 52 GB en 19 shards, lo que exige 80 GB de VRAM (A100 80 GB, H100 80 GB) o reparto en multiples GPU.
+- Cuantizaciones GGUF: Q4_K_M ocupa 15,65 GiB y Q8_0 27,04 GiB; la primera cabe en GPU de consumo de 16-24 GB (RTX 4090, RTX 4080) y la segunda en RTX 4090 de 24 GB con holgura limitada.
+- Opciones de despliegue: vLLM para la ruta de decisiones (necesita logprobs por token), llama.cpp y Ollama para chat con GGUF. La model card advierte explicitamente que llama.cpp no sirve para decisiones.
+- Throughput medido en llama-bench: 865,94 tokens/s de prefill y 12,80 tokens/s de generacion con Q4_K_M; 818,03 y 8,38 respectivamente con Q8_0.
+- Latencia de decision: al ser un unico prefill con `max_tokens=1`, la latencia depende de la longitud del prompt y del coste del prefill, no de la generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | choice top-1 | noul AUROC | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Solar-Decision-JEV-27B-V3 (este) | 27,32 B | 256K (sin confirmar) | 0,833 | 0,988 | apache-2.0 | NVFP4-FP8 + GGUF |
-| Solar-Decision-JEV-27B-V2 | 27 B | no disponible | 0,571 | 0,962 | apache-2.0 | NVFP4-FP8 |
-| SargeDev/JEV-27B-Uncensored (r32-alone) | 27 B | no disponible | 0,869 | 0,992 | no disponible | bf16 |
-| Jev_Qwen3.8-27B-Judgment (solar, chat) | 27 B | no disponible | no aplica (orientado a chat) | no aplica | no disponible | bf16 |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solar-Decision-JEV-27B-V3 (esta cuantizacion) | 27,3 mil millones | no disponible | choice top-1 0,833; noul AUROC 0,988 | Apache 2.0 | Hugging Face (NVFP4-FP8, bf16, GGUF) |
+| Solar-Decision-JEV-27B (V2) | 27,3 mil millones | no disponible | choice top-1 0,571; noul AUROC 0,962 | Apache 2.0 | Hugging Face |
+| JEV-27B-Uncensored (r32-alone) | 27,3 mil millones | no disponible | choice top-1 0,869; noul AUROC 0,992 | no disponible | Hugging Face |
+| Arete-27B-Uncensored-V2 | 27,3 mil millones | no disponible | sesgo afirmativo 36,7 % a 3,3 % de falsos positivos; recall 100 % | no disponible | Hugging Face |
 
-Lectura: la V3 sacrifica calibración (ECE 0,167 frente a 0,021 de la V2) a cambio de top-1. Si el requisito es precisión de ranking en un modelo autocontenido, la V3 es la mejor opción de la familia; si el requisito es calibración de probabilidades, el autor recomienda explícitamente r32-alone. Ninguna variante alcanza el umbral AutoTrust en choice ni en score.
+La comparativa se limita a la propia familia del autor; no se dispone de datos de modelos externos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calibración degradada: la ECE de `choice` pasa de 0,021 (V2) a 0,167 (V3). El modelo es mucho más confiado en las filas difíciles; no usar sus probabilidades como estimación fiable de confianza sin recalibrar.
-- No alcanza el umbral AutoTrust en ninguna de las métricas de decisión: queda por debajo en choice top-1 (0,833 frente a 0,904) y score top-1 (0,794 frente a 0,891).
-- Ausencia total de benchmarks estándar (MMLU, HumanEval, GSM8K): no hay evidencia publicada sobre razonamiento, código o matemáticas.
-- Backbone abliterated: no hay alineación de seguridad efectiva; el modelo puede producir contenido dañino o inapropiado sin filtro. Requiere moderación externa en cualquier despliegue de cara al público.
-- Dependencia de vLLM: la ruta de decisión no funciona en llama.cpp, que no expone los log-probabilidades por token necesarios. El GGUF sirve solo para chat.
-- Necesita artefactos auxiliares (`decision_head.json`, `calibration.json`, `serve_decide.py`) para producir decisiones; los pesos por sí solos no bastan.
-- Inconsistencia en la model card: describe "bf16 merged weights (19 shards, 52 GB)" dentro del repositorio, pero este repositorio pesa 30,1 GB y contiene la cuantización NVFP4-FP8. El texto parece heredado del repo bf16.
-- La licencia aparece como apache-2.0 en la model card pero como "no disponible" en los metadatos de Hugging Face; conviene verificar antes de un uso comercial.
-- Contexto de 256K tomado de un agregador externo, no confirmado por el autor.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validación independiente de la comunidad, y con marcas temporales de creación/actualización en octubre de 2026.
-- No se documentan idiomas soportados ni evaluación multilingüe.
+- Calibracion degradada: el ECE de choice sube de 0,021 en V2 a 0,167 en V3, lo que indica exceso de confianza en filas dificiles. Para probabilidades calibradas, el autor recomienda r32-alone (SargeDev/JEV-27B-Uncensored).
+- Por debajo del umbral en precision top-1: choice top-1 (0,833) y score top-1 (0,794) no alcanzan el umbral AutoTrust (0,904 y 0,891 respectivamente).
+- Esta cuantizacion no fue reevaluada en el banco de la correccion de juicio de noviembre de 2026; el resultado de esa prueba corresponde a Arete-27B-Uncensored-V2, un artefacto distinto.
+- Restriccion de despliegue: la ruta de decisiones solo funciona en vLLM; llama.cpp no devuelve los logprobs por token necesarios. Los GGUF sirven para chat, no para decisiones.
+- Modelo abliterado: la eliminacion de las direcciones de rechazo incrementa el riesgo de generar contenido inapropiado o danino sin filtros, lo que exige moderacion externa en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad en la informacion disponible.
+- Idiomas soportados y longitud de contexto: no disponibles; no se puede garantizar cobertura multilingue ni ventanas largas.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo en dominios fuera de los 90 del corpus de entrenamiento.
+- Sin datos de benchmarks generalistas (MMLU, HumanEval, GSM8K) que permitan situar el modelo frente a alternativas externas.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/SargeDev/Solar-Decision-JEV-27B-V3-NVFP4-FP8
-- Versión anterior V2: https://huggingface.co/SargeDev/Solar-Decision-JEV-27B-V2-NVFP4-FP8
-- Repo base de la línea (resultado negativo reproducible): https://huggingface.co/SargeDev/Solar-Decision-JEV-27B
-- Repositorio GGUF de la V3: https://huggingface.co/SargeDev/Solar-Decision-JEV-27B-V3-GGUF
-- Modelo recomendado para calibración (r32-alone): https://huggingface.co/SargeDev/JEV-27B-Uncensored
-- Corpus de destilación v3: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
-- Corpus de decisiones v4: https://huggingface.co/datasets/SargeDev/solar-decisions-corpus-v4
-- Página de modelos de Jev AI: https://thejevai.com/models
-- Ficha en llm-explorer: https://llm-explorer.com/model/SargeDev%2FSolar-JEV-27B-NVFP4-FP8,5ZeSkxgkBXYEBXX0UEXk84
+- Modelo en Hugging Face: https://huggingface.co/SargeDev/Solar-Decision-JEV-27B-V3-NVFP4-FP8
+- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
+- Cuantizaciones GGUF: https://huggingface.co/SargeDev/Solar-Decision-JEV-27B-V3-GGUF
+- Referencia r32-alone: https://huggingface.co/SargeDev/JEV-27B-Uncensored
+- Correccion de juicio (Arete-27B-Uncensored-V2): https://huggingface.co/SargeDev/Arete-27B-Uncensored-V2
+- Corpus de destilacion: https://huggingface.co/datasets/SargeDev/jev-distill-corpus-v3
+- Corpus de decisiones: https://huggingface.co/datasets/SargeDev/solar-decisions-corpus-v4
+- Video de referencia "Morgan's Code": https://youtu.be/zOd9I4APpfE

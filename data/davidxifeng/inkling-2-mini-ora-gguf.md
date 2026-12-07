@@ -2,103 +2,98 @@
 
 ## Resumen
 
-Inkling-2-Mini-Ora-GGUF es un paquete de cuantización GGUF del modelo multimodal Inkling-2-Mini, publicado por el usuario davidxifeng. El modelo base lo desarrolla thinkingmachines y combina un backbone de texto con arquitectura MoE (mezcla de expertos) de tipo "looped", una torre de visión ViT de 23 capas y un drafter de decodificación especulativa denominado DFlash2. El paquete está pensado para ejecutarse tanto en `llama.cpp` estándar como en `kajikiri`, un motor propio del autor orientado a Apple Silicon con Metal 4.
+Inkling-2-Mini-Ora-GGUF es un paquete de cuantizacion GGUF del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines y redistribuido aqui por el usuario davidxifeng. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 26.000 millones de parametros totales y 3.000 millones activos, con 128 expertos y enrutamiento Top-8, disenado para un contexto de hasta 1 millon de tokens. Esta version concreta empaqueta el backbone de texto cuantizado a aproximadamente 2,6 bits por peso junto con la torre de vision en BF16 y un drafter de decodificacion especulativa DFlash2 en 4 bits.
 
-La relevancia de esta ficha radica en que empaqueta en un único directorio los tres artefactos necesarios para un despliegue multimodal completo: el backbone de texto cuantizado a ~2,6 bits por peso (7,87 GiB), el proyector de visión en BF16 sin pérdida (612 MiB) y el drafter especulativo DFlash2 en 4 bits (407 MiB). Esta combinación permite inferencia multimodal con aceleración especulativa en hardware de consumo, algo poco habitual en modelos de esta categoría.
+El paquete resuelve el problema de desplegar un modelo multimodal grande en hardware de consumo, en particular en Apple Silicon. Incluye tres ficheros GGUF: el backbone de texto mixto de 7,87 GiB, el proyector visual BF16 de 612 MiB y el drafter especulativo de 407 MiB. Los tres son compatibles con llama.cpp estandar y con el motor kikyo, que los descubre automaticamente.
 
-El modelo declara 26B parámetros totales con 3B activos, 128 expertos con Top-8, 24 capas físicas con un núcleo recurrente de 3 pasadas (48 capas lógicas) y un contexto de diseño de 1M tokens. La licencia es Apache 2.0. No se dispone de información sobre los idiomas soportados ni de resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la documentación proporcionada.
+La relevancia actual radica en la combinacion de tres elementos poco frecuentes en un mismo paquete: arquitectura MoE con nucleo recurrente (loop), vision multimodal integrada y decodificacion especulativa, todo ello con licencia Apache 2.0 y pesos en formato GGUF listos para ejecutar en un portatil con GPU integrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE "looped" (24 capas fisicas, nucleo recurrente 3x = 48 capas logicas) + torre ViT de 23 capas + drafter especulativo DFlash2 |
-| Parametros totales | 26B (segun model card); 164.285.696 en safetensors del repo (dato del campo de parametros de HF, probablemente parcial) |
-| Parametros activos | 3B (MoE, 128 expertos, Top-8) |
-| Longitud de contexto | 1M tokens (diseno declarado) |
-| Tipos de cuantizacion | Backbone: mixta Q8_0 / Q6_K / Q5_K / Q4_K / IQ4_XS / IQ3_XXS / IQ2_XXS / IQ2_S / IQ1_M / Q2_0 / NVFP4 (~2,6 bpw); vision: BF16; drafter: 4-bit MLX affine (group_size=64) |
+| Arquitectura | Transformer MoE con nucleo recurrente (looped MoE), 24 capas fisicas con 3 pasadas recurrentes = 48 capas logicas; torre de vision ViT de 23 capas |
+| Parametros totales | 26.000 millones (segun model card); 164.285.696 en el fichero safetensors reportado (dato parcial, probablemente solo un subconjunto) |
+| Parametros activos | 3.000 millones (128 expertos, Top-8) |
+| Longitud de contexto | Diseno de hasta 1.000.000 de tokens |
+| Tipos de cuantizacion | Mixta: Q8_0, Q6_K, Q5_K, Q4_K, IQ4_XS, IQ3_XXS, IQ2_XXS, IQ2_S, IQ1_M, Q2_0, NVFP4 (media ~2,6 bpw); vision en BF16; drafter en 4-bit MLX affine (group_size=64) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (texto, mmproj de vision y drafter DFlash2 por separado) |
+| Formato de pesos | GGUF (llama.cpp), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El backbone de texto emplea una arquitectura MoE con 128 expertos y enrutamiento Top-8, organizada en 24 capas fisicas con un nucleo recurrente que se ejecuta tres veces, lo que da lugar a 48 capas logicas efectivas. El modelo admite un numero variable de pasadas de bucle (1 a 5), lo que permite ajustar el coste computacional en inferencia. La torre de vision es un ViT de 23 capas con un merger espacial 2x2, exportado en BF16 sin perdida desde los pesos `model.visual.*` del modelo original. El drafter DFlash2 es una red de 5 capas con bloque 8 que propone tokens para decodificacion especulativa sobre el vocabulario completo de 200.058 entradas, sin truncado de shortlist.
+El modelo base emplea una arquitectura MoE con un nucleo recurrente: 24 capas fisicas que se ejecutan en tres pasadas, dando lugar a 48 capas logicas efectivas. El enrutamiento Top-8 sobre 128 expertos mantiene solo 3.000 millones de parametros activos por token, lo que reduce el coste computacional en inferencia pese a los 26.000 millones totales. La torre de vision es un ViT de 23 capas con un merger espacial 2x2 que proyecta las representaciones visuales al espacio del modelo de lenguaje. El vocabulario del `lm_head` alcanza las 200.058 entradas.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona capacidades de razonamiento y tool-use, y el empaquetado incluye soporte para `reasoning_effort` como parametro de plantilla de chat, pero no se detalla el proceso de alineamiento. La innovacion tecnica destacable es el ecosistema de decodificacion especulativa DFlash2 junto con variantes como LoopCD, LoopSpec y 2DSD, ademas de `shared_kv` con ancho 64.
+El paquete incluye un drafter de decodificacion especulativa DFlash2 de 5 capas con bloque 8, exportado en 4 bits. Este drafter propone tokens que el modelo principal verifica, acelerando la decodificacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo de razonamiento configurable mediante `reasoning_effort` (incluye el valor "none").
-- Codigo y matematicas: la model card incluye ejemplos de aritmetica ("What is 17 * 23?") y menciona capacidades de razonamiento.
-- Vision multimodal: respuesta a preguntas sobre imagenes (VQA) mediante la torre ViT y el proyector `mmproj`.
-- Tool calling / function calling: etiquetado como capacidad en los tags del modelo.
-- Razonamiento multi-paso y uso como agente: soportado por el modo de razonamiento y el tool-use.
-- Decodificacion especulativa integrada mediante DFlash2, con propuesta sobre el vocabulario completo.
-- Soporte de LoRA (PEFT / vLLM) con intercambio en caliente via HTTP sin recargar los pesos base.
-- Pasadas de bucle variables (1 a 5) para ajustar calidad frente a coste.
+- Generacion de texto y razonamiento, con modo de razonamiento configurable mediante `reasoning_effort`.
+- Respuesta a preguntas visuales (VQA) y descripcion de imagenes mediante la torre ViT integrada.
+- Soporte de tool calling y uso de herramientas, segun las etiquetas del modelo.
+- Razonamiento multi-paso y uso en agentes.
+- Decodificacion especulativa con DFlash2, que propone tokens sobre el vocabulario completo de 200.058 entradas sin truncamiento de shortlist.
+- Pasadas de bucle variables (1 a 5) para ajustar el equilibrio entre calidad y coste.
+- Carga diferida de la vision: los workloads solo de texto no consumen memoria GPU de vision.
+- Soporte de adaptadores LoRA (PEFT / vLLM) con intercambio en caliente sin recargar los pesos base.
 - Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistencia multimodal en local: un desarrollador puede enviar una imagen y una pregunta de texto al modelo mediante `llama-mtmd-cli` o `kajikiri run --image`, obteniendo descripciones o respuestas VQA sin salir del equipo. La carga perezosa del proyector de vision hace que las cargas solo de texto no consuman VRAM de vision.
-- Generacion de codigo asistida en estaciones de trabajo Apple Silicon: con el backbone a 2,6 bpw (7,87 GiB) y el drafter DFlash2, el modelo cabe en un Mac de 24 GB y alcanza 23,9-25,5 tok/s en decodificacion con `kajikiri`, lo que lo hace viable para autocompletado y refactorizacion interactiva.
-- Servidor compatible con OpenAI/Anthropic para prototipos: `kajikiri serve` expone endpoints `/v1/models/load` y un WebUI offline, permitiendo integrar el modelo en aplicaciones existentes que ya hablan la API de OpenAI, con hot-swap de LoRAs en ~175 ms.
-- Ajuste fino ligero por dominio: mediante adaptadores LoRA PEFT/vLLM se puede especializar el modelo en un dominio concreto (por ejemplo, atencion al cliente o analisis de documentos) sin reentrenar los 26B parametros, y alternar entre adaptadores en caliente.
-- Procesamiento de documentos con contexto largo: el diseno de 1M tokens de contexto permite ingerir manuales, contratos o bases de codigo extensas en una sola pasada, aunque el rendimiento real a esa longitud no esta documentado.
-- Razonamiento con coste controlado: el parametro `reasoning_effort` y las pasadas de bucle variables (1 a 5) permiten degradar la calidad de forma controlada para tareas simples (clasificacion, extraccion) y elevarla en tareas complejas (matematicas, planificacion).
-- Investigacion en decodificacion especulativa: al incluir el drafter DFlash2 como GGUF independiente y soportar LoopCD, LoopSpec y 2DSD, el paquete sirve como banco de pruebas para estudiar aceleracion especulativa en modelos MoE multimodales.
+- Asistente de escritorio en Apple Silicon: el paquete completo ocupa unos 8,9 GiB y cabe en un Mac con 24 GB de memoria unificada, permitiendo un asistente local con vision y razonamiento sin conexion.
+- Descripcion y analisis de imagenes en local: con `llama-mtmd-cli` o kikyo se puede procesar una imagen y generar descripciones o responder preguntas sobre ella, util para catalogacion de fotos o accesibilidad.
+- Generacion de codigo asistida con tool calling: el modelo puede integrarse en un servidor compatible con OpenAI mediante `kikyo serve` y conectarse a herramientas externas para tareas de desarrollo.
+- Agentes multi-paso en el borde: gracias al contexto de hasta 1 millon de tokens de diseno y al soporte de razonamiento multi-paso, puede mantener cadenas largas de acciones en un dispositivo local.
+- Prototipado de investigacion en vision-lenguaje: investigadores pueden experimentar con un modelo MoE multimodal cuantizado sin infraestructura de GPU dedicada.
+- Servicio de inferencia con intercambio de LoRA: en `kikyo serve` se pueden adjuntar y retirar adaptadores LoRA en caliente (~175 ms adjuntar, ~3 ms retirar) para servir multiples tareas especializadas sobre una sola base.
+- Evaluacion de decodificacion especulativa: el drafter DFlash2 incluido permite medir el impacto de la decodificacion especulativa en throughput sobre hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones de throughput en Apple M3 con 24 GB y 100 GB/s de ancho de banda, con `temp=0` y `reasoning_effort="none"`, comparando `llama-cli` y `kajikiri`:
+Resultados medidos en Apple M3 con 24 GB y 100 GB/s de ancho de banda, con `temp=0` y `reasoning_effort="none"`:
 
-| Motor / modo | Prefill | Decodificacion | Notas |
+| Motor / modo | Prefill | Throughput de decodificacion | Notas |
 |---|---:|---:|---|
 | `llama-cli` (b12906) baseline | 9,2 tok/s (25 tok) / 93,7 tok/s (323 tok) | 12,5-14,8 tok/s | Backend Metal de referencia |
-| `kajikiri run` serial (`--drafter off`) | 46,7 tok/s (23 tok) / 155-164 tok/s (323-743 tok) | 23,9-25,5 tok/s | GEMV con LUT constante y MMA MoE 16x32x32; 1,72x-1,91x frente a `llama-cli` |
-| `kajikiri serve` serial (caliente) | 46-55 tok/s (corto) / 168,5 tok/s | no disponible en el extracto | Servidor HTTP |
+| `kikyo run` serial (`--drafter off`) | 46,7 tok/s (23 tok) / 155-164 tok/s (323-743 tok) | 23,9-25,5 tok/s | 1,72x-1,91x frente a llama-cli |
+| `kikyo serve` serial (caliente) | 46-55 tok/s (corto) / 168,5 tok/s (423 tok) | 18,8-22,0 tok/s | Logits completos de 200K |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el backbone de texto ocupa 7,87 GiB, el proyector de vision 612 MiB (cargado de forma perezosa) y el drafter 407 MiB. En total, alrededor de 8,9 GiB en disco; en memoria, el modelo completo ronda los 8-9 GiB mas overhead de contexto KV.
-- GPU recomendadas: el paquete esta optimizado para Apple Silicon con Metal 4 (mediciones en M3 de 24 GB). En el ecosistema `llama.cpp` puede ejecutarse en GPUs NVIDIA (A100, H100, RTX 4090) y AMD, aunque no se aportan mediciones para esas plataformas.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) y en Macs con 16-24 GB de memoria unificada.
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-mtmd-cli`), `kajikiri` (run y serve con API compatible OpenAI/Anthropic y WebUI), y presumiblemente otros frontends que lean GGUF estandar. No se menciona soporte de vLLM para el GGUF, aunque si se mencionan adaptadores vLLM LoRA.
-- Latencia y throughput: en M3 24 GB, 12,5-14,8 tok/s con `llama-cli` y 23,9-25,5 tok/s con `kajikiri` en decodificacion; prefill de 93,7 tok/s (llama-cli) frente a 155-164 tok/s (kajikiri) con prompts de 323-743 tokens.
+- VRAM estimada: unos 7,87 GiB para el backbone de texto, 612 MiB para la vision (cargada de forma diferida) y 407 MiB para el drafter; en total unos 8,9 GiB si se cargan los tres.
+- Cabe en GPU de consumo con 12 GB o mas de VRAM, y en Mac con memoria unificada de 16 GB o superior (los benchmarks se hicieron en un M3 de 24 GB).
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) con Metal; en el lado NVIDIA, tarjetas con al menos 12 GB como RTX 3060 12 GB, RTX 4070, RTX 4090; A100 y H100 para despliegues de mayor escala.
+- Opciones de despliegue: kikyo (Apple Silicon Metal 4, con descubrimiento automatico de companions y servidor compatible con OpenAI/Anthropic), llama.cpp (`llama-cli`, `llama-mtmd-cli`).
+- Latencia y throughput medidos: 23,9-25,5 tok/s en decodificacion serial con kikyo en M3; 12,5-14,8 tok/s con llama-cli; prefill de hasta 168,5 tok/s en kikyo serve.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. A continuacion se indican las alternativas mas directas por categoria (MoE multimodal de ~26B con licencia permisiva), sin datos de rendimiento:
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Ora-GGUF | 26B totales / 3B activos (MoE) | 1M (diseno) | Si | Apache 2.0 | GGUF |
+| Modelos MoE de ~20-30B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Inkling-2-Mini (este paquete) | 26B totales / 3B activos | 1M (diseno) | Apache 2.0 | GGUF |
-| Qwen2.5-VL-32B | 32B | 128K | Apache 2.0 | safetensors, GGUF |
-| Gemma 3 27B | 27B | 128K | Gemma license | safetensors, GGUF |
-| Mixtral 8x7B | 46B totales / 13B activos | 32K | Apache 2.0 | safetensors, GGUF |
-
-Los datos de los modelos alternativos son orientativos y no se han verificado contra la informacion proporcionada; consultese cada model card antes de usarlos en produccion.
+No se dispone de informacion sobre modelos comparables directos en la documentacion proporcionada. El modelo base es de Thinking Machines, y existen variantes derivadas como oracomputing/Inkling-2-Mini-Ora-GGUF e incoai/Inkling-2-Mini-DFlash2, que son las fuentes de este paquete.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion mixta a ~2,6 bpw degrada la calidad frente al modelo en BF16; no se aportan mediciones de la perdida de rendimiento.
-- El contexto de 1M tokens es un diseno declarado; no se documenta el rendimiento real a longitudes largas ni la memoria KV necesaria.
-- No se especifican los idiomas soportados, por lo que el comportamiento multilingue es desconocido.
-- No hay datos publicados de benchmarks estandar, sesgos conocidos ni tasas de alucinacion.
-- El paquete esta optimizado y medido unicamente en Apple Silicon con Metal; el rendimiento en otras plataformas no esta documentado.
-- El campo de parametros del repo de Hugging Face (164.285.696) no coincide con los 26B declarados en la model card; conviene verificar el tamano real antes de planificar el despliegue.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las licencias del modelo base thinkingmachines/Inkling-2-Mini y de los repos intermedios (oracomputing, incoai) por si imponen condiciones adicionales.
-- El ecosistema `kajikiri` es un motor propio del autor, con menor adopcion que `llama.cpp`; su soporte a largo plazo no esta garantizado.
-- El drafter DFlash2 solo se descubre automaticamente en `kajikiri`; en `llama.cpp` la decodificacion especulativa no esta disponible con este paquete.
+- La cuantizacion mixta a ~2,6 bpw puede degradar la calidad respecto al modelo base en BF16; no se han publicado evaluaciones de calidad que cuantifiquen esta perdida.
+- El dato de parametros del fichero safetensors (164 millones) no concuerda con los 26.000 millones indicados en la model card; conviene tratar la cifra con cautela.
+- No hay informacion sobre sesgos, datos de entrenamiento ni idiomas soportados, lo que dificulta evaluar su comportamiento en dominios sensibles.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
+- El contexto de 1 millon de tokens es un diseno del modelo base; el rendimiento real con contextos muy largos en esta cuantizacion no esta verificado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los derivados deben verificarse por separado.
+- El drafter DFlash2 solo se descubre automaticamente en kikyo; en llama.cpp no se aprovecha la decodificacion especulativa.
+- La vision se carga de forma diferida en kikyo, pero en llama.cpp requiere pasar `--mmproj` explicitamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/davidxifeng/Inkling-2-Mini-Ora-GGUF
+- Hugging Face: https://huggingface.co/davidxifeng/Inkling-2-Mini-Ora-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizacion intermedia Ora: https://huggingface.co/oracomputing/Inkling-2-Mini-Ora-GGUF
-- Drafter DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Motor kajikiri (qwen-image-zig): https://github.com/davidxifeng/qwen-image-zig
+- Variante Ora: https://huggingface.co/oracomputing/Inkling-2-Mini-Ora-GGUF
+- Variante DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Repositorio kikyo (qwen-image-zig): https://github.com/davidxifeng/qwen-image-zig
 - Script de exportacion de companions: https://github.com/davidxifeng/qwen-image-zig/blob/main/tools/export_inkling2_gguf_companions.py

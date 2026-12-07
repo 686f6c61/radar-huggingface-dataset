@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 801,
+  "downloads_30d": 803,
   "trending_score": 0,
   "parameters": 6154901056,
   "parameters_human": "6.15B",
@@ -43,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Streamer en musique plus facilement - Facebook",
-      "url": "https://fr-fr.facebook.com/fbgaminghome/blog/making-music-and-streaming-easier/",
-      "snippet": "Si vous utilisez un de ces titres, vous en serez averti (e). Nous vous suggérons d’éviter de les inclure dans vos streamings à venir. Si …Read more"
-    }
-  ]
+  "sources": []
 }

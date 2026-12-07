@@ -2,77 +2,86 @@
 
 ## Resumen
 
-Flint v1.1 es un modelo de lenguaje de pequeno tamano (112.648.042 parametros, aproximadamente 112,6 millones) publicado originalmente por RecursiveSI bajo el identificador `RecursiveSI/flint-v1.1`. La version aqui descrita es una conversion a formato GGUF realizada por el usuario mradermacher mediante cuantizacion con imatrix (matriz de importancia ponderada), orientada a su uso en entornos de inferencia locales con llama.cpp y derivados.
+flint-v1.1-i1-GGUF es la colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base RecursiveSI/flint-v1.1, un transformer denso de aproximadamente 39.785 millones de parámetros (unos 39,8B). Este repositorio no contiene un modelo original, sino versiones comprimidas en formato GGUF con cuantización ponderada mediante fichero imatrix, pensadas para su uso con llama.cpp y derivados (Ollama, LM Studio, KoboldCpp, etc.). La licencia declarada es Apache 2.0, heredada del modelo base.
 
-El modelo resuelve el problema de disponer de un modelo compacto y cuantizable en multiples niveles de precision, desde IQ1_S hasta Q6_K, lo que permite desplegarlo en hardware muy limitado. Su tamano lo situa en la categoria de modelos tiny, adecuados para tareas acotadas de generacion de texto, clasificacion o experimentacion, mas que para razonamiento complejo.
+La relevancia de este repositorio es práctica: permite ejecutar un modelo de ~40B en hardware de consumo mediante cuantizaciones que van desde los 8,3 GB del IQ1_S hasta los 32,8 GB del Q6_K, ofreciendo un abanico de compromisos entre tamaño, velocidad y calidad. El uso de imatrix (matriz de importancia) mejora la fidelidad de las cuantizaciones de baja precisión respecto a las cuantizaciones estáticas equivalentes, especialmente en los rangos IQ2 e IQ3.
 
-La relevancia de esta ficha radica en que se trata de una publicacion reciente (diciembre de 2026) con cero descargas y cero likes, y con informacion muy escasa: no se dispone de model card detallada del modelo base, ni de datos de entrenamiento, licencia o benchmarks. Todo lo que sigue se limita a lo verificable en la informacion disponible.
+La información disponible sobre el modelo base es muy limitada: la model card del repositorio cuantizado no detalla arquitectura interna, datos de entrenamiento, longitud de contexto ni capacidades específicas más allá de la etiqueta "conversational" y el idioma inglés. Los datos que se ofrecen a continuación se limitan a lo verificable en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, inferido por el formato de pesos; no confirmado) |
-| Parametros totales | 112.648.042 |
-| Parametros activos | no aplica (no es MoE segun los datos disponibles) |
+| Arquitectura | no disponible (transformer denso, inferido por el recuento de parámetros; no confirmado en la información) |
+| Parametros totales | 39.785.287.456 (~39,8B) |
+| Parametros activos | no aplica (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL (small) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de 0,5 GB); el modelo base se distribuye en safetensors |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (más fichero imatrix) |
+| Idiomas soportados | inglés (etiqueta "en" en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base se distribuye presumiblemente en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base `RecursiveSI/flint-v1.1`. El identificador y el tamano (112,6 millones de parametros) son compatibles con un transformer pequeno, pero no hay confirmacion en la informacion proporcionada. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones.
+No se dispone de información sobre la arquitectura interna del modelo base RecursiveSI/flint-v1.1 en la documentación proporcionada. El recuento de parámetros (39.785.287.456) corresponde a un modelo denso de aproximadamente 39,8B, pero no se confirma el tipo de transformer, el número de capas, la dimensión oculta ni la estrategia de atención. Tampoco se detallan los datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF o DPO) ni innovaciones técnicas como decodificación especulativa o atención lineal.
 
-La unica innovacion tecnica documentada en esta publicacion es el proceso de cuantizacion: mradermacher ha generado las cuantizaciones GGUF usando una matriz de importancia (imatrix) ponderada, tal como indican las etiquetas internas de la model card (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`). Esto suele mejorar la calidad de las cuantizaciones de baja precision (IQ1, IQ2, IQ3) respecto a la cuantizacion estandar, aunque no se aportan metricas que lo cuantifiquen.
+Lo que sí está documentado es el proceso de cuantización: mradermacher ha generado cuantizaciones ponderadas mediante imatrix (matriz de importancia calculada con un corpus de calibración), lo que según el autor mejora la calidad de las cuantizaciones IQ frente a las estáticas equivalentes. El repositorio incluye además el fichero imatrix (`flint-v1.1.imatrix.gguf`, 0,6 GB) para que otros usuarios puedan generar sus propias cuantizaciones. Existe también un repositorio paralelo con cuantizaciones estáticas (flint-v1.1-GGUF).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en formato GGUF, ejecutable con llama.cpp y herramientas compatibles.
-- Disponibilidad en 24 variantes de cuantizacion, desde IQ1_S (la mas agresiva) hasta Q6_K (la de mayor fidelidad).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue ni lista de idiomas.
-- No se documenta modo thinking, vision, audio ni capacidades multimodales.
-- No se documentan capacidades especificas de codigo o matematicas.
+- Generación de texto conversacional: la etiqueta "conversational" de la model card sugiere un ajuste orientado a diálogo multi-turno, aunque no se detallan capacidades específicas.
+- Idioma: la model card declara únicamente inglés ("en"); no hay evidencia de soporte multilingüe.
+- Razonamiento, código, matemáticas, visión, audio, tool calling, function calling, agentes y modo thinking: no disponible en la información proporcionada.
+- No se documentan capacidades especiales (visión, audio, decodificación especulativa, etc.).
 
 ## Casos de uso
 
-- Experimentacion con cuantizaciones extremas: el modelo permite probar variantes IQ1_S e IQ2_XXS para estudiar la degradacion de calidad en modelos tiny, util en investigacion sobre compresion de modelos.
-- Inferencia en hardware embebido o CPU: con 112,6 millones de parametros y cuantizaciones de baja precision, cabe en dispositivos con poca memoria y sin GPU dedicada.
-- Prototipado rapido de pipelines llama.cpp: sirve como modelo de prueba para validar integraciones de carga GGUF antes de pasar a modelos mayores.
-- Generacion de texto acotada en local: tareas de completado corto o generacion de plantillas donde no se requiere alta calidad linguistica.
-- Educacion y divulgacion: util para demostrar el flujo completo de conversion HF a GGUF y cuantizacion con imatrix en un modelo de tamano manejable.
-- Pruebas de latencia y throughput en entornos de recursos limitados, dado el reducido tamano del repositorio (0,5 GB) y del modelo.
+- Despliegue local de un modelo de ~40B en estaciones de trabajo con GPU de consumo: gracias a las cuantizaciones IQ3/IQ4 (17-24 GB), el modelo puede ejecutarse en una RTX 4090 (24 GB) o en configuraciones multi-GPU con llama.cpp, algo inviable con los pesos en precisión completa.
+- Experimentación e investigación en entornos sin acceso a infraestructura cloud: las cuantizaciones IQ2 (10-13 GB) permiten probar el modelo en GPUs de 12-16 GB, con la consiguiente pérdida de calidad, para tareas de evaluación cualitativa.
+- Asistentes conversacionales autoalojados: la orientación "conversational" del modelo base y el soporte de llama.cpp/Ollama facilitan integrarlo en aplicaciones de chat privadas donde la latencia y la privacidad importan más que la calidad absoluta.
+- Generación de texto por lotes en CPU o GPU modestas: las cuantizaciones Q4_K_S/Q4_K_M (22-24 GB) ofrecen un equilibrio razonable para pipelines de generación de contenido sin requisitos de tiempo real.
+- Prototipado de aplicaciones sobre llama.cpp: el repositorio sirve como banco de pruebas para comparar el impacto de distintas cuantizaciones (IQ vs. Q_K) en la calidad de salida antes de comprometerse con una configuración de producción.
+- Fine-tuning o destilación posteriores: aunque el repositorio es de inferencia, el modelo base en safetensors (RecursiveSI/flint-v1.1) puede servir como punto de partida para ajuste, y las cuantizaciones permiten validar rápidamente el comportamiento del modelo ajustado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; por el tamano (112,6 M de parametros), las cuantizaciones de 4 bits ocuparian del orden de decenas de MB, aunque este calculo no esta confirmado por el autor.
-- GPU recomendadas: no disponibles; el modelo es lo bastante pequeno para ejecutarse en CPU.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano, aunque no hay confirmacion oficial.
-- Opciones de despliegue: llama.cpp y cualquier runtime compatible con GGUF (Ollama, LM Studio, entre otros); no se documenta soporte en vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (según tamaño del fichero GGUF, con overhead adicional de contexto y KV cache):
+  - IQ1_S: ~8,3 GB; IQ2_M: ~13,2 GB; IQ3_M: ~17,6 GB; IQ4_XS: ~21,4 GB; Q4_K_M: ~24,3 GB; Q5_K_M: ~28,4 GB; Q6_K: ~32,8 GB.
+- GPU recomendadas:
+  - RTX 4090 (24 GB): IQ4_XS o Q4_K_S/Q4_K_M con contexto moderado; IQ3 para contexto largo.
+  - RTX 3090 (24 GB): mismas opciones que la 4090.
+  - RTX 4080 / 4070 Ti (16 GB): IQ2_M o IQ3_XXS con contexto reducido.
+  - RTX 4060 Ti 16 GB / RTX 4070 (12 GB): IQ2_XS o IQ2_S, con calidad degradada.
+  - A100 40/80 GB, H100: Q6_K o Q5_K_M con contexto amplio y mayor throughput.
+- Cabe en GPU de consumo: sí, desde 12 GB con cuantizaciones IQ2; 24 GB es el punto dulce para IQ4.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp, text-generation-webui (loader llama.cpp), y servidores compatibles con la API de OpenAI vía llama.cpp server (la etiqueta "endpoints_compatible" lo sugiere).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion fundamentada.
+No disponible. La información proporcionada no incluye datos de rendimiento ni comparaciones con otros modelos, y el modelo base (RecursiveSI/flint-v1.1) no cuenta con benchmarks publicados en esta documentación. Como referencia estructural, un modelo denso de ~40B en GGUF Q4_K_M ocupa ~24 GB, similar a otros modelos de la misma escala, pero no se dispone de datos para establecer comparaciones de calidad.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: no hay model card del modelo base, ni datos de entrenamiento, idiomas o licencia.
-- Licencia no disponible: no puede confirmarse el uso comercial; debe verificarse en el repositorio original `RecursiveSI/flint-v1.1` antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: no cuantificado, pero esperable en un modelo de 112,6 millones de parametros sin documentacion de ajuste.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no documentadas; no se puede asumir soporte multilingue.
-- Las cuantizaciones IQ1 e IQ2 pueden degradar notablemente la coherencia; se recomienda validar la calidad antes de usarlas.
-- Repositorio con cero descargas y cero likes: sin validacion por parte de la comunidad.
+- La model card del repositorio cuantizado no documenta sesgos, riesgos de alucinación ni limitaciones del modelo base; se desconoce su comportamiento en dominios sensibles.
+- El modelo base solo declara inglés; no hay evidencia de soporte para castellano u otros idiomas.
+- Las cuantizaciones IQ1 e IQ2 (8-13 GB) degradan notablemente la calidad; el propio autor las describe como "for the desperate" o "mostly desperate". No son aptas para producción.
+- La licencia Apache 2.0 permite uso comercial, pero al ser una cuantización de un modelo de terceros conviene verificar la licencia y condiciones del modelo base original (RecursiveSI/flint-v1.1) antes de desplegarlo.
+- El repositorio ocupa 421,4 GB en total por incluir todas las cuantizaciones; la descarga debe hacerse selectivamente del fichero GGUF concreto.
+- No se dispone de información sobre la longitud de contexto real del modelo base, lo que impide planificar cargas de contexto largo con garantías.
+- Al ser una cuantización, los pesos no son idénticos a los originales; para fine-tuning o evaluación rigurosa debe usarse el modelo base en safetensors.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/flint-v1.1-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones imatrix): https://huggingface.co/mradermacher/flint-v1.1-i1-GGUF
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/flint-v1.1-GGUF
 - Modelo base: https://huggingface.co/RecursiveSI/flint-v1.1
+- Página de descargas del autor: https://hf.tst.eu/model#flint-v1.1-i1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

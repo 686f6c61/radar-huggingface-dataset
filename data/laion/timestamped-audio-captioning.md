@@ -2,102 +2,105 @@
 
 ## Resumen
 
-`laion/timestamped-audio-captioning` es un modelo de comprensión de audio de pesos abiertos desarrollado por LAION mediante ajuste fino del modelo base `OpenMOSS-Team/MOSS-Audio-8B-Thinking`. Resuelve un problema concreto: la generación de líneas de tiempo densas y polifónicas a partir de audio en bruto, combinando reconocimiento automático del habla (ASR) multihablante con diarización, descripción de la entrega vocal, efectos de sonido y música, todo con precisión de marca temporal de 0,01 segundos. El checkpoint cuenta con 9.052 millones de parámetros y se distribuye bajo licencia Apache 2.0.
+`laion/timestamped-audio-captioning` es un modelo de comprensión de audio de 9.052 millones de parámetros publicado por LAION bajo licencia Apache 2.0. Se construye mediante ajuste fino y "waveform-steering" sobre `OpenMOSS-Team/MOSS-Audio-8B-Thinking`, un modelo multimodal de audio de la familia MOSS. Su funcionamiento por defecto es un pipeline unificado que, dada una señal de audio cruda de cualquier duración, devuelve una única línea temporal cronológica que combina ASR literal con diarización de hablantes (S1, S2...), descripción de la entrega vocal de cada hablante, efectos de sonido y pasajes musicales, todo con precisión de timestamps de 0,01 segundos.
 
-La relevancia del modelo radica en su enfoque unificado: en lugar de encadenar varios sistemas especializados (ASR, diarización, detección de eventos sonoros, etiquetado musical), el pipeline por defecto produce una única cronología alineada con eventos solapados, etiquetados como `speech(S1)`, `sfx`, `music` o `voice(S1)`. Está entrenado sobre anotaciones holísticas de paisajes sonoros a gran escala y, según la model card, alcanza estado del arte zero-shot en tareas de anclaje temporal de audio, superando a modelos multimodales de 30B-35B parámetros.
+El modelo aborda el problema del "audio captioning denso" y polifónico: no se limita a transcribir voz ni a etiquetar eventos aislados, sino que resuelve simultáneamente capas solapadas de música, efectos y diálogo sin separación de stems, directamente desde audio a 12,5 Hz. Incorpora chunking consciente de silencios en ventanas de ~30 segundos y stitching de eventos por IoU temporal, lo que permite procesar desde clips de 2 segundos hasta grabaciones de más de 30 minutos en una sola pasada.
 
-El modelo está orientado a audio en inglés, soporta audio de longitud arbitraria mediante chunking consciente de silencios en torno a los 30 segundos y stitching de eventos por IoU temporal, y ofrece inferencia acelerada con bfloat16 y FlashAttention-2, además de servir con vLLM y SGLang.
+Es relevante ahora porque, según la model card, alcanza estado del arte zero-shot en open weights en tareas de grounding temporal (SpotSound-Bench, TAG), detección de eventos sonoros de vocabulario abierto (DESED, URBAN-SED, AudioSet-Strong) y detección semántica en TACOS-2k, superando a modelos multimodales de 30B–35B como Qwen3-Omni-30B y LongCap-35B, y a encoders de grounding framewise como OpenFLAM. El checkpoint se publicó en diciembre de 2026 y acumula 168 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal audio-texto (derivada de MOSS-Audio-8B-Thinking); detalles internos no disponibles |
-| Parametros totales | 9.052.463.488 (9,05B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (soporta audio de longitud arbitraria mediante chunking de ~30 s) |
-| Tipos de cuantizacion | no disponible (la model card menciona bfloat16 para inferencia) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer multimodal de audio (familia MOSS-Audio); pesos safetensors con código personalizado (`moss_audio`) |
+| Parametros totales | 9.052.463.488 (~9,05B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible de forma explícita; procesa audio de duración arbitraria mediante chunking de ~30 s con detección de silencios |
+| Tipos de cuantizacion | no disponible (la model card solo menciona bfloat16) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 18,1 GB) |
+| Precisión de timestamps | 0,01 s en la salida |
+| Frecuencia de audio de entrada | 12,5 Hz (representación interna) |
+| Modelo base | OpenMOSS-Team/MOSS-Audio-8B-Thinking |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `OpenMOSS-Team/MOSS-Audio-8B-Thinking`, un modelo audio-texto de 8B parámetros, y se ajusta mediante fine-tuning y waveform-steering sobre anotaciones holísticas de paisajes sonoros a gran escala. La model card no detalla la arquitectura interna (número de capas, tipo de atención, codificador de audio), por lo que esa información no está disponible. El resultado es un modelo de 9,05B parámetros que procesa audio en bruto a 12,5 Hz y emite eventos con categoría y marcas temporales.
+El modelo parte de `MOSS-Audio-8B-Thinking`, un modelo multimodal audio-texto de 9,05B parámetros, y se ajusta finamente sobre anotaciones holísticas de paisajes sonoros a gran escala ("holistic soundscape annotations"). Además del ajuste fino supervisado, la model card menciona "waveform-steering", una técnica de modificación del comportamiento del modelo a nivel de forma de onda cuyo detalle no se especifica en la información disponible. No se indican el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
 
-La innovación técnica principal es el pipeline unificado: ASR multihablante con diarización, descripción de la entrega vocal (género, edad, tono, emoción, cadencia), efectos de sonido y música se combinan en una sola línea de tiempo. El sistema trocea audio largo en fragmentos de ~30 s delimitados por silencios y recompone los eventos mediante stitching por IoU temporal. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
+La innovación principal no está en el backbone sino en el pipeline de inferencia: un modo unificado que ejecuta ASR y diarización junto al modelo de eventos, chunking consciente de silencios en ventanas de ~30 segundos, stitching de eventos mediante IoU temporal y soporte de audio de longitud arbitraria. La salida cruda del modelo de eventos sigue el formato `[start]categoría: caption[end]` con categorías `voice(S1)`, `sfx`, `music` o `NONE`. El pipeline admite `bfloat16` y FlashAttention-2 por defecto, y también servir mediante vLLM y SGLang, con hasta 587× tiempo real sobre 4 GPU GH200 según el autor.
 
 ## Capacidades
 
-- Reconocimiento automático del habla multihablante con diarización (identificadores `S1`, `S2`, etc.) y transcripción literal.
-- Descripción de la entrega vocal por hablante: género, edad, tono, emoción y cadencia.
-- Detección de eventos sonoros de vocabulario abierto con marcas temporales (`sfx`).
-- Comprensión musical con descripción de pasajes (`music`).
-- Generación de líneas de tiempo polifónicas con eventos solapados en múltiples capas concurrentes.
-- Anclaje temporal de audio con precisión de 0,01 s en la salida.
-- Procesamiento de audio de longitud arbitraria (desde 2 segundos hasta más de 30 minutos) en una sola pasada.
-- Salida estructurada en JSON/texto con categoría, hablante, transcripción y caption.
-- Modo autónomo sin ASR mediante `include_asr=False`, o condicionamiento con turnos de habla precalculados.
-- Soporte de serving con vLLM y SGLang además de transformers.
-- No se documentan capacidades de tool calling, agentes ni visión en la información disponible.
+- Generación de líneas temporales densas y polifónicas de audio con timestamps a 0,01 s.
+- ASR literal multihablante con diarización (`S1`, `S2`, ...) integrada en el pipeline por defecto.
+- Descripción de la entrega vocal por hablante: género, edad aparente, tono, emoción y cadencia.
+- Detección de efectos de sonido de vocabulario abierto (`sfx`).
+- Comprensión musical: pasajes de música de fondo y primer plano con descripción semántica.
+- Grounding temporal de eventos y detección de eventos solapados en múltiples capas sin separación de stems.
+- Procesamiento de audio de duración arbitraria (de 2 s a más de 30 min) mediante chunking y stitching.
+- Modo autónomo de eventos acústicos (`include_asr=False`) y modo con turnos ASR precalculados aportados por el usuario (`speech_turns`).
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio en otros idiomas distintos del inglés.
 
 ## Casos de uso
 
-- **Subtitulado enriquecido y accesibilidad**: generar pistas con transcripción, identificación de hablante y descripción de sonidos y música para vídeo o podcasts, aprovechando la salida cronológica unificada con marcas de 0,01 s.
-- **Indexación y búsqueda de archivos audiovisuales**: procesar grabaciones largas (chunking automático de ~30 s) para producir metadatos temporales que permitan buscar por evento sonoro, hablante o fragmento musical.
-- **Producción y postproducción de audio**: obtener una descripción densa de escenas polifónicas (música, maquinaria, diálogos, efectos) sin separación de stems, útil para documentar sesiones o auditar mezclas.
-- **Moderación y análisis de contenido**: detectar eventos sonoros y describir la entrega vocal (emoción, tono) en grabaciones para revisión automatizada de contenido.
-- **Investigación en audio y lingüística computacional**: usar el modelo como anotador zero-shot de vocabulario abierto para DESED, URBAN-SED o AudioSet-Strong, reduciendo el etiquetado manual.
-- **Análisis de reuniones y llamadas**: combinar diarización y transcripción con descripciones de entrega vocal para generar actas estructuradas por hablante y momento.
-- **Monitorización acústica urbana o industrial**: detección de eventos sonoros con marcas temporales precisas en grabaciones continuas, aprovechando el throughput de hasta 587× tiempo real en 4× GH200.
+- **Etiquetado y enriquecimiento de archivos audiovisuales**: el modelo genera una línea temporal alineada de voz, música y efectos para cada clip, lo que permite indexar y buscar por contenido sonoro en bibliotecas de vídeo o podcast sin transcripción manual.
+- **Subtitulado enriquecido y accesibilidad**: además del texto por hablante, produce descripciones de entrega vocal y de sonidos relevantes, útil para subtítulos descriptivos y para audiodescripción de escenas.
+- **Monitorización de entornos urbanos o industriales**: con detección de vocabulario abierto de eventos (evaluada en URBAN-SED y AudioSet-Strong), puede detectar y localizar en el tiempo sonidos anómalos como alarmas, maquinaria o impactos en grabaciones continuas.
+- **Análisis de producción musical y postproducción**: identifica pasajes musicales y su relación temporal con diálogo y efectos, lo que facilita la sincronización, el etiquetado de stems lógicos y la revisión de mezclas.
+- **Investigación en percepción auditiva y datasets**: al devolver anotaciones densas y temporales sobre audio crudo, sirve como anotador automático para construir datasets de soundscape con precisión subsegundo.
+- **Moderación y análisis de contenido en plataformas**: la combinación de transcripción, diarización y detección de eventos permite revisar clips por hablante y por tipo de sonido (gritos, explosiones, música) en un solo paso.
+- **Pipelines de ASR con metadatos acústicos**: integrable con turnos ASR propios mediante `speech_turns`, de modo que equipos con su propio motor de reconocimiento pueden añadir la capa de eventos y entrega vocal sin sustituir su ASR.
 
 ## Benchmarks y rendimiento
 
-Según la model card, el modelo alcanza estado del arte zero-shot en las siguientes tareas y métricas:
+La model card cita resultados agregados, pero no presenta una tabla numérica completa de benchmarks en la información disponible. Los datos concretos mencionados son:
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| TACOS-2k | boundary MAE zero-shot | 0,69 s |
-| AudioSet-Strong | onset MAE | 0,52 s |
-| URBAN-SED | onset MAE | 0,52 s |
-| Precisión temporal general | error mediano de onset | 0,15 s |
-| Serving (4× GH200) | throughput | hasta 587× tiempo real |
+| Benchmark / metrica | Resultado citado |
+|---|---|
+| Error mediano de onset | 0,15 s |
+| MAE de frontera zero-shot en TACOS-2k | 0,69 s |
+| MAE de onset en AudioSet-Strong | 0,52 s |
+| MAE de onset en URBAN-SED | 0,52 s |
+| Throughput maximo (4× GH200) | hasta 587× tiempo real |
 
-La model card afirma superar a `Qwen3-Omni-30B`, `LongCap-35B` y `OpenFLAM` en anclaje temporal de audio, detección de eventos sonoros de vocabulario abierto y detección semántica en TACOS-2k. No se proporcionan en la información disponible las puntuaciones numéricas completas de esos benchmarks ni resultados de MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
+El autor afirma superar en estas tareas a Qwen3-Omni-30B, LongCap-35B y OpenFLAM, pero no se proporcionan las cifras comparativas desglosadas. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de benchmarks de texto, que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: con 9,05B parámetros en bfloat16, se requieren aproximadamente 18-20 GB de VRAM solo para los pesos, más memoria para activaciones y audio de entrada; el repositorio ocupa 18,1 GB.
-- **GPU recomendadas**: A100, H100, GH200 (la model card reporta 587× tiempo real en 4× GH200); FlashAttention-2 requiere Ampere, Hopper o Blackwell.
-- **GPU de consumo**: cabe en RTX 4090 (24 GB) en bfloat16, aunque con margen ajustado para audio largo; cuantizaciones menores no están documentadas.
-- **Despliegue**: pipeline de `transformers` (`trust_remote_code=True`), vLLM y SGLang; no se mencionan llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: hasta 587× tiempo real en 4× GH200; no se detallan cifras para configuraciones menores.
+- **VRAM estimada en bfloat16**: en torno a 18 GB solo para pesos (9,05B × 2 bytes), más overhead de activaciones y del pipeline unificado con ASR y diarización; se recomienda al menos 24 GB para el modo completo.
+- **GPU recomendadas**: A100 40/80 GB, H100, GH200 (el autor reporta 587× tiempo real con 4× GH200), y GPUs consumer de gama alta con 24 GB o más.
+- **Consumer GPU**: viable en RTX 4090 (24 GB) y RTX 3090 (24 GB) en bfloat16 para clips cortos; en GPUs de 12–16 GB requeriría cuantización, cuyos formatos no se documentan.
+- **Opciones de despliegue**: `transformers` con `trust_remote_code=True` y `pipeline(task="timestamped-audio-captioning")`, FlashAttention-2, vLLM y SGLang. No se mencionan llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: hasta 587× tiempo real en 4× GH200 según el autor; no se detallan cifras para configuraciones de una sola GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| laion/timestamped-audio-captioning | 9,05B | audio arbitrario (chunking ~30 s) | ASR + diarización + SFX + música con timestamps | apache-2.0 | Hugging Face |
-| Qwen3-Omni-30B | 30B | no disponible | Multimodal audio-texto general | no disponible en la información | no disponible |
-| LongCap-35B | 35B | no disponible | Captioning de audio | no disponible en la información | no disponible |
-| OpenFLAM | no disponible | no disponible | Anclaje framewise de audio | no disponible en la información | no disponible |
+| laion/timestamped-audio-captioning | ~9,05B | audio arbitrario con chunking ~30 s | Captioning denso con timestamps, ASR + diarización + sfx + música | Apache 2.0 | Hugging Face |
+| Qwen3-Omni-30B | ~30B | no disponible | Multimodal audio-texto generalista | no disponible en la información | no disponible en la información |
+| LongCap-35B | ~35B | no disponible | Captioning de audio de formato largo | no disponible en la información | no disponible en la información |
+| OpenFLAM | no disponible | no disponible | Encoder de grounding framewise | no disponible en la información | no disponible en la información |
 
-Según la model card, el modelo supera a las tres alternativas en anclaje temporal y detección de eventos, pese a tener menos parámetros. No se dispone de datos adicionales de contexto, licencia o disponibilidad de los modelos comparados en la información proporcionada.
+Según la model card, el modelo supera a los tres alternativos en grounding temporal y detección de eventos, pese a tener menos parámetros que Qwen3-Omni-30B y LongCap-35B. No se dispone de cifras detalladas de esos competidores para una comparación cuantitativa completa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; el rendimiento en otros idiomas no está documentado.
-- Riesgo de alucinación en la descripción de eventos o en la transcripción, especialmente en audio con ruido o solapamientos densos.
-- La precisión temporal es aproximada: error mediano de onset de 0,15 s y MAE de hasta 0,69 s en límites de eventos.
-- El chunking en torno a silencios de ~30 s puede fragmentar eventos que cruzan los límites de fragmento, aunque se aplica stitching por IoU.
-- No se documentan sesgos específicos de género, edad o acento en la descripción de la entrega vocal; estos campos podrían amplificar estereotipos.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base MOSS-Audio-8B-Thinking.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar antes de producción.
-- No se especifican cuantizaciones oficiales, lo que limita el despliegue en hardware con poca VRAM.
+- **Solo inglés**: el campo `language` declara únicamente `en`; el rendimiento en otros idiomas no está documentado.
+- **Riesgo de alucinación**: al ser un modelo generativo de descripciones, puede producir eventos, hablantes o atributos vocales inexistentes, especialmente en audio ruidoso o con eventos ambiguos.
+- **Precisión temporal no perfecta**: aunque el error mediano de onset es de 0,15 s, el MAE de frontera en TACOS-2k es de 0,69 s, relevante para aplicaciones que exijan alineación exacta.
+- **Dependencia de código remoto**: requiere `trust_remote_code=True` con arquitectura `moss_audio` personalizada, lo que implica revisar el código y fijar versiones de `transformers` (>=4.51) para producción.
+- **Chunking y stitching**: el procesamiento por ventanas de ~30 s con detección de silencios puede fragmentar eventos que cruzan fronteras; el stitching por IoU mitiga pero no elimina este efecto.
+- **Sesgos**: no se documentan análisis de sesgo; las descripciones de género, edad o emoción del hablante son inferencias subjetivas y pueden ser inexactas o estereotipadas.
+- **Licencia**: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `MOSS-Audio-8B-Thinking` y de los datasets de entrenamiento, no detalladas en la información disponible.
+- **Madurez**: el checkpoint es reciente (diciembre de 2026), con 168 descargas y 0 likes, por lo que la validación comunitaria es todavía escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/laion/timestamped-audio-captioning
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-8B-Thinking
-- Demo en vídeo: https://huggingface.co/laion/timestamped-audio-captioning/resolve/main/assets/pipeline_demo.mp4
-- LAION: https://laion.ai
+- LAION: https://laion.ai/
+- Proyectos de LAION: https://laion.ai/projects/
+- LAION en Wikipedia: https://en.wikipedia.org/wiki/LAION
+- LAION en Wikipedia (francés): https://fr.wikipedia.org/wiki/LAION

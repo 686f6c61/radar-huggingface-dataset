@@ -2,60 +2,58 @@
 
 ## Resumen
 
-gemma-3-4b-it-loom es un paquete de despliegue para el checkpoint oficial Gemma 3 4B Instruct de Google, empaquetado en formato Loom (programas `.loom` y una tarjeta `model.json`) por el usuario 1bit-MONSTER. No se trata de un modelo nuevo ni de un fine-tune: el autor indica explícitamente que parte del GGUF sin modificar `ggml-org/gemma-3-4b-it-GGUF`, en concreto la cuantización Q4_K_M, y lo envuelve para servirlo con el runtime Loom sobre GPUs AMD.
+`1bit-MONSTER/gemma-3-4b-it-loom` es un paquete de despliegue para Loom, el runtime de inferencia de la familia HRX orientado a GPUs AMD (ROCm y, en este caso, el iGPU Radeon 8060S de los APU Strix Halo). No se trata de un modelo nuevo: empaqueta el checkpoint GGUF sin modificar `gemma-3-4b-it-Q4_K_M.gguf` de `ggml-org/gemma-3-4b-it-GGUF`, es decir, el modelo Gemma 3 4B instruction-tuned de Google en cuantizacion Q4_K_M, junto con programas `.loom` y una tarjeta `model.json` que describen como servirlo.
 
-El interés del paquete es de infraestructura, no de modelado. Loom es un stack de inferencia orientado a hardware AMD (en este caso un Ryzen AI Max+ 395 "Strix Halo" con gráficos Radeon 8060S) que genera kernels específicos para el dispositivo y expone una API compatible con OpenAI. El autor publica comparativas de rendimiento frente a llama.cpp ROCm sobre el mismo GGUF, la misma máquina y los mismos prompts, lo que lo convierte en una referencia útil para quien evalúe alternativas de serving en AMD.
+El interes del paquete es de infraestructura, no de modelado: demuestra como ejecutar un Gemma 3 4B cuantizado sobre un APU AMD Ryzen AI Max+ 395 mediante `loom-serve`, exponiendo una API compatible con OpenAI en `/v1/chat/completions`. El autor publica mediciones comparativas frente a llama.cpp ROCm en la misma maquina, con ganancias de decodificacion de hasta el +33 % en contexto de 2k tokens y del +38 % en agregado de 4 streams.
 
-El modelo subyacente es un transformer de 4 mil millones de parámetros con ventana de contexto de 128K tokens, capacidades multimodales (imagen de entrada) y licencia MIT en este empaquetado. Conviene señalar que la relevancia actual del paquete es limitada: cuenta con 36 descargas, el repositorio pesa 0,0 GB y varias de las puertas de corrección del autor no se han vuelto a ejecutar sobre esta build.
+Ahora bien, la propia model card incluye un aviso destacado: el paquete **no supera sus propias puertas de correccion** en la version publicada (hrx-loom 0.3.0). Las pruebas `compare` y `sampling` fallan, la salida greedy diverge de la referencia de llama.cpp tras unos pocos tokens y varias sondas de logits se desvian entre 3 y 7 nats. El autor lo marca explicitamente como no apto para produccion hasta que se cierre el issue engine#3755.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), empaquetado para el runtime Loom |
-| Parametros totales | 4 mil millones (modelo base Gemma 3 4B) |
+| Arquitectura | Transformer decoder-only (Gemma 3), empaquetado como programa Loom sobre GGUF |
+| Parametros totales | 4B (heredados de Gemma 3 4B; no se detalla en la card) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens por peticion (segun la model card del paquete) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el paquete no publica otras variantes |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | MIT (empaquetado); el modelo base Gemma 3 se rige por los terminos de Google |
-| Formato de pesos | GGUF (Q4_K_M) envuelto en paquete Loom (`.loom` + `model.json`) |
+| Longitud de contexto | hasta 32k tokens medidos en las pruebas de rendimiento (limite nativo de Gemma 3 4B: no disponible en la card) |
+| Tipos de cuantizacion | Q4_K_M (unico incluido en el paquete) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (la del paquete; el modelo base Gemma 3 se rige por los terminos de Google) |
+| Formato de pesos | GGUF (`gemma-3-4b-it-Q4_K_M.gguf`) envuelto en paquete `.loom` con `model.json` |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena nada: reutiliza el checkpoint `gemma-3-4b-it-Q4_K_M.gguf` de `ggml-org/gemma-3-4b-it-GGUF` sin modificaciones. Por tanto, la arquitectura efectiva es la de Gemma 3 4B Instruct (transformer decoder-only con atención y capas propias de la familia Gemma 3), y los datos de entrenamiento, composición del dataset y fases de alineamiento (RLHF/DPO) son los del modelo original de Google, no los de este repositorio. La model card no aporta detalles sobre tokens de entrenamiento ni sobre el corpus.
+El modelo subyacente es Gemma 3 4B instruction-tuned de Google, un transformer decoder-only con atencion por ventanas deslizantes y capas globales. El paquete no modifica pesos ni entrena nada: toma el GGUF oficial de `ggml-org` y genera artefactos Loom (programas `.loom` y metadatos) para su ejecucion en el runtime HRX sobre AMD.
 
-La innovación técnica relevante está en la capa de serving. Loom genera kernels específicos para el dispositivo (en este caso gfx1151, Strix Halo) y los ejecuta con un pool de memoria de respaldo fijo (`--pool_backing=fixed`) y espera activa de finalizaciones de GPU (`completion_spin_ns=4294967295`). El autor reporta que esa espera activa es la configuración usada en sus mediciones de rendimiento. No hay decodificación especulativa: la model card indica que no existe cabecera MTP en el GGUF ni drafter para este modelo exacto, y que ambas comparativas se hicieron con drafting desactivado.
+El detalle tecnico relevante esta en el runtime, no en el modelo. La card documenta dos defectos conocidos en la implementacion de Loom: primero, el escalado RoPE lineal de Gemma 3 en las capas globales (factor 8.0) se ignoraba, corregido en loom-skills#3; segundo, tras esa correccion persiste un error residual en la pasada forward que se esta aislando por biseccion capa a capa. Como consecuencia, la salida greedy no reproduce la referencia de llama.cpp y las cifras de prefill por encima de 1k tokens estan degradadas por el mismo defecto (-3 % a 8k, -39 % a 32k). No hay informacion sobre datos de entrenamiento, RLHF o DPO en la card, ya que el paquete no entrena.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada de Gemma 3 4B Instruct.
-- Ventana de contexto de 131.072 tokens por petición, según la tabla de features del paquete.
-- Concurrencia de hasta 4 peticiones simultáneas.
-- Límite de salida de 4.096 tokens (preset `max_tokens`).
-- API compatible con OpenAI en `/v1/chat/completions`.
-- Tool calling: no aplicable según la model card.
-- Razonamiento o modo thinking: no aplicable según la model card.
-- Decodificación especulativa: no aplicable.
-- Entrada de imagen: no soportada por Loom, aunque el modelo original sí la admite.
-- Entrada y salida de audio: no determinado.
-- Muestreo: solo decodificación greedy.
+Las capacidades son las del Gemma 3 4B instruction-tuned subyacente, sujetas al aviso de correccion del runtime:
+
+- Generacion de texto conversacional multi-turno con plantilla de chat instruction-tuned.
+- Razonamiento basico y respuesta a instrucciones en formato chat.
+- Generacion de codigo y matematicas a nivel de un modelo de 4B (sin datos especificos en la card).
+- Capacidades multilingues de Gemma 3 (idiomas exactos no disponibles en la card).
+- Servidor HTTP con API compatible OpenAI (`/v1/chat/completions`).
+- Soporte de multiples streams concurrentes (probado con 4 peticiones en paralelo).
+- Capacidad de vision y tool calling de Gemma 3 4B it: no confirmadas en este paquete; la card no las documenta.
+- Decodificacion especulativa: no disponible para este modelo (sin cabeza MTP en el GGUF ni drafter compatible).
 
 ## Casos de uso
 
-- Serving local en hardware AMD Strix Halo: el paquete está pensado para ejecutarse en un Ryzen AI Max+ 395 con Radeon 8060S mediante `loom-serve`, lo que permite levantar un endpoint compatible con OpenAI sin depender de CUDA.
-- Comparativa de motores de inferencia en AMD: sirve como referencia reproducible para medir Loom frente a llama.cpp ROCm con el mismo GGUF y las mismas peticiones, tal como hace el autor en su tabla de rendimiento.
-- Chat conversacional de contexto largo: con 131.072 tokens por petición, encaja en tareas de resumen o pregunta-respuesta sobre documentos extensos, siempre que se acepte la decodificación greedy.
-- Prototipado de aplicaciones con API OpenAI: al exponer `/v1/chat/completions`, se puede apuntar un cliente existente a `http://127.0.0.1:8080` y validar flujos sin cambiar código.
-- Evaluación de cuantización Q4_K_M en producción: útil para medir la pérdida de calidad frente al checkpoint en precisión completa en un entorno controlado.
-- Despliegue por lotes con concurrencia moderada: los 4 streams concurrentes y los 271,3 tok/s agregados reportados permiten atender varias sesiones simultáneas en una sola máquina.
-- Laboratorio de kernels y serving: el paquete incluye pruebas de corrección (`kernel_tests`, `golden`, `compare`, `consistency`) que pueden servir de base para validar builds propias del runtime.
+- Evaluacion de runtimes AMD: comparar Loom frente a llama.cpp ROCm sobre el mismo GGUF y la misma maquina para medir el estado de madurez del runtime en gfx1151. Es el uso principal que documenta el autor.
+- Despliegue local en APU Strix Halo: servir un Gemma 3 4B Q4_K_M en un Ryzen AI Max+ 395 sin GPU dedicada, usando `loom-serve` con `--pool_backing=fixed` para reservar memoria por adelantado.
+- Prototipado de APIs compatibles OpenAI: validar clientes y pipelines que esperan `/v1/chat/completions` contra un backend local antes de migrar a produccion.
+- Pruebas de concurrencia: el paquete mide 4 streams agregados (271,3 tok/s frente a 196,0 de llama.cpp), util para dimensionar servicios multi-usuario en hardware integrado.
+- Benchmarking de prefill con documentos largos: util para estudiar el comportamiento del runtime con prompts de 1k a 32k tokens, aunque hoy las cifras por encima de 1k estan afectadas por el defecto conocido.
+- Referencia de empaquetado Loom: sirve como ejemplo de como convertir un GGUF en un paquete `.loom` reproducible con `loom-fetch` y `loom-skills`.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparativa de rendimiento del runtime (no del modelo) frente a llama.cpp ROCm sobre el mismo GGUF y la misma máquina:
+Mediciones del autor en AMD Ryzen AI Max+ 395 con Radeon 8060S, Puppy 26.04, mismas prompts y misma sesion, medianas de 1 sesion:
 
-| Metrica | llama.cpp | Loom | Margen vs mejor llama.cpp | Roofline | Loom % del roofline |
+| Metrica | llama.cpp | Loom | Margen vs mejor llama.cpp | Roofline | % de roofline |
 |---|---|---|---|---|---|
 | Decode tok/s, prompt corto | 71,7 | 74,7 | +4 % | 91,8 | 81 % |
 | Decode tok/s, contexto 2k | 52,8 | 70,0 | +33 % | 86,2 | 81 % |
@@ -65,48 +63,48 @@ La model card incluye una comparativa de rendimiento del runtime (no del modelo)
 | Prefill tok/s, documento 8k | 1784,1 | 1723,7 | -3 % | 6418,2 | 27 % |
 | Prefill tok/s, documento 16k | 1693,7 | 1418,9 | -16 % | 6267,7 | 23 % |
 | Prefill tok/s, documento 32k | 1632,4 | 1001,2 | -39 % | 5986,9 | 17 % |
-| 4 streams, decode agregado tok/s | 196,0 | 271,3 | +38 % | 349,2 | 78 % |
-| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a | n/a | n/a |
+| 4 streams, decode agregado | 196,0 | 271,3 | +38 % | 349,2 | 78 % |
+| Decodificacion especulativa | n/a | n/a | n/a | n/a | n/a |
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las cifras anteriores miden throughput del motor de inferencia, no capacidad del modelo, y corresponden a una única sesión (mediana de 1 ejecución).
+Advertencia del autor: las filas de prefill por encima de 1k pierden frente a llama.cpp por el defecto de RoPE, por lo que la tabla no mide lo que el paquete puede llegar a hacer. La roofline se calcula a 228 GB/s y 44 TFLOP/s sostenidos a 85 W.
 
 ## Requisitos de hardware
 
-- Hardware de referencia: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), 228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W según el roofline del autor.
-- VRAM estimada: no disponible de forma explícita; el GGUF Q4_K_M de un modelo de 4B suele ocupar del orden de 2,5-3 GB, pero el paquete no publica la cifra.
-- GPU recomendadas: el paquete está orientado a AMD con soporte ROCm/Loom; no se documentan GPU NVIDIA ni consumer equivalentes.
-- Cabe en GPU consumer: no confirmado para este paquete; el autor solo valida sobre Strix Halo.
-- Opciones de despliegue: `loom-serve` mediante `hrx-loom[hf]==0.3.0` (instalación con pipx) y `loom-fetch`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
-- Throughput estimado: 74,7 tok/s en decode con prompt corto, 60,0 tok/s a 32k de contexto y 271,3 tok/s agregados con 4 streams, según las mediciones del autor.
-- Latencia: no disponible.
+- VRAM estimada: no disponible de forma explicita; un Gemma 3 4B en Q4_K_M ronda los 2,5-3 GB de pesos, pero la card no publica la cifra de memoria total del preset.
+- GPU objetivo: AMD Radeon 8060S (gfx1151) integrada en el APU Ryzen AI Max+ 395 "Strix Halo"; es el unico hardware validado en la card.
+- GPU dedicadas (A100, H100, RTX 4090): no probadas en esta card; el paquete esta orientado a ROCm sobre AMD.
+- Cabe en GPU de consumo: si, en el iGPU Strix Halo; tambien deberia caber en GPUs de consumo con 4-6 GB de VRAM, aunque no hay mediciones.
+- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch` para materializar el paquete y `loom-serve --model=... --device=amdgpu://` para servir. Alternativa recomendada por el propio autor mientras no se cierre #3755: usar el GGUF con llama.cpp.
+- Latencia y throughput: ver tabla de benchmarks (74,7 tok/s decode corto, 271,3 tok/s agregados en 4 streams). Mediciones de una sola sesion, sin barrido de tuning.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| gemma-3-4b-it-loom | 4B | 131.072 | 74,7 tok/s decode (Strix Halo, Loom) | MIT (empaquetado) | Hugging Face, 36 descargas |
-| ggml-org/gemma-3-4b-it-GGUF | 4B | 128K (modelo base) | 71,7 tok/s decode (misma máquina, llama.cpp ROCm) | terminos de Gemma | Hugging Face, ampliamente usado |
-| Gemma 3 4B Instruct original (Google) | 4B | 128K | no disponible en esta informacion | terminos de Gemma | Hugging Face y Vertex AI |
+| gemma-3-4b-it-loom (este) | 4B | hasta 32k medidos | Paquete `.loom` sobre GGUF Q4_K_M | MIT (paquete) | Runtime Loom sobre AMD Strix Halo |
+| ggml-org/gemma-3-4b-it-GGUF | 4B | hasta 32k medidos | GGUF | Terminos Gemma 3 | Referencia llama.cpp, mismo checkpoint |
+| Gemma 3 4B it (original) | 4B | no disponible en la card | safetensors | Terminos Gemma 3 | Pesos oficiales de Google |
 
-La comparación relevante es de motor, no de modelo: Loom y llama.cpp ejecutan exactamente el mismo GGUF. Loom gana en decode (+4 % a +33 %) y en concurrencia (+38 %), pero pierde en prefill a partir de 8k de contexto (-3 % a -39 %). No se dispone de datos para comparar con otras familias de modelos del mismo tamaño.
+La comparativa relevante es de runtime, no de modelo: el checkpoint es identico al de `ggml-org` y las diferencias medidas son de implementacion (Loom frente a llama.cpp ROCm). No hay datos de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El paquete no modifica el modelo: cualquier limitación de Gemma 3 4B Instruct (sesgos, alucinación, cobertura idiomática) se hereda sin cambios.
-- Decodificación únicamente greedy: no hay muestreo, lo que reduce la diversidad de respuestas y limita casos que requieran temperatura o top-p.
-- Sin tool calling ni modo de razonamiento: descarta su uso en pipelines de agentes que dependan de function calling.
-- Entrada de imagen no soportada por Loom aunque el modelo base la admita.
-- Prefill degradado a contextos largos: -39 % frente a llama.cpp a 32k, lo que penaliza cargas con documentos extensos.
-- Estado de corrección incompleto: la puerta `compare` falló en una build anterior (sha256 `0c1635c`) y no se ha vuelto a ejecutar sobre este paquete; `kernel_tests` no tiene evidencia y `golden`/`consistency` están sin re-ejecutar.
-- Licencia: el empaquetado se declara MIT, pero el modelo base Gemma 3 se rige por los términos de uso de Google; conviene verificar la compatibilidad para uso comercial antes de desplegar.
-- Madurez baja: 36 descargas, 0 likes, repositorio de 0,0 GB y creado en diciembre de 2026; no hay comunidad ni soporte documentado más allá de la model card.
-- Dependencia de un runtime poco extendido (`hrx-loom` 0.3.0) y de hardware AMD específico, lo que dificulta la portabilidad.
-- Las mediciones provienen de una única sesión (mediana de 1), sin barrido de ajustes en ninguno de los dos motores, y los argumentos del servidor llama.cpp ROCm no se registraron.
+- **No apto para produccion**: la card lo declara explicitamente; `compare` y `sampling` fallan sus puertas de correccion en la version 0.3.0.
+- Divergencia de la pasada forward: la salida greedy se separa de la referencia de llama.cpp tras unos pocos tokens; 8 de 13 sondas de logits se desvian entre 3 y 7 nats.
+- Defecto de RoPE: el escalado lineal (factor 8.0) en capas globales se ignoraba; corregido en loom-skills#3 pero con error residual en biseccion.
+- Prefill degradado en contextos largos: -39 % frente a llama.cpp a 32k tokens por el mismo defecto.
+- Cobertura de pruebas incompleta: `logits` y `kernel_tests` no tienen evidencia en esta build.
+- Mediciones fragiles: medianas de una sola sesion, sin barrido de tuning, argumentos de llama.cpp no registrados y build ROCm sin anotar; los margenes de +-3 % se consideran empate.
+- Licencia: el paquete es MIT, pero el modelo base Gemma 3 se rige por los terminos de uso de Google; verificar restricciones comerciales antes de desplegar.
+- Sesgos y alucinaciones: propios de Gemma 3 4B; no documentados en la card.
+- Idiomas soportados: no disponibles en la card.
+- Recomendacion del autor: usar el GGUF con llama.cpp hasta que se cierre engine#3755.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/gemma-3-4b-it-loom
+- Hugging Face: https://huggingface.co/1bit-MONSTER/gemma-3-4b-it-loom
 - Modelo base GGUF: https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Issue de seguimiento: https://github.com/1bit-MONSTER/engine/issues/3755
+- Repositorio del sistema HRX: https://github.com/ROCm/hrx-system
+- Workflow loom-skills: https://github.com/loom-fun/loom-skills
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/

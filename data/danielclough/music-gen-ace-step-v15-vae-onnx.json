@@ -18,8 +18,8 @@
     "audio",
     "ace-step",
     "music-gen",
-    "base_model:ACE-Step/Ace-Step1.5",
-    "base_model:quantized:ACE-Step/Ace-Step1.5",
+    "base_model:ACE-Music/Ace-Step1.5",
+    "base_model:quantized:ACE-Music/Ace-Step1.5",
     "license:mit",
     "region:us"
   ],

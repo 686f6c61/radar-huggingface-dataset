@@ -2,116 +2,98 @@
 
 ## Resumen
 
-Qwen3-4B-OT3-medical es un modelo de lenguaje de 4.022 millones de parámetros desarrollado por MMOPD como parte del estudio MMOPD (multi-model on-policy distillation). Se trata del "teacher" de dominio médico de esa familia: parte del checkpoint MMOPD/Qwen3-4B-OT3-2ep y se afina de forma supervisada sobre trazas de razonamiento largo verificadas, generadas por un modelo mucho mayor, Qwen3.6-35B-A3B, que alcanza un 94,6 % en MedQA. El objetivo es transferir capacidad de razonamiento clínico a un modelo compacto manteniendo el formato de pensamiento estándar de Qwen3.
+Qwen3-4B-OT3-medical es un ajuste fino supervisado (SFT) del modelo Qwen3-4B-Base, especializado en razonamiento clínico y publicado por MMOPD. Forma parte del trabajo "No Pain, More Gain: Iterative Merging for Effective Multi-Teacher On-Policy Distillation" (arXiv:2609.34745), donde este checkpoint actúa como el profesor de dominio médico dentro de un esquema de destilación multi-profesor. El modelo hereda la arquitectura transformer densa de Qwen3 con 4.022 millones de parámetros y una ventana de contexto nativa de 32.768 tokens.
 
-El problema que resuelve es concreto: elevar el rendimiento en preguntas médicas tipo USMLE en un modelo que quepa en hardware de consumo, sin renunciar al formato de cadena de pensamiento (`<think> ... </think>`) del ecosistema Qwen3. Según la model card, MedQA sube de 69,8 a 80,7 puntos porcentuales respecto al checkpoint de partida, y MedXpertQA de 13,7 a 22,3. El coste es un deterioro apreciable en capacidades generales, especialmente matemáticas y código.
+El problema que aborda es el razonamiento médico verificable: respuestas de tipo MedQA con cadena de razonamiento explícita en modo thinking. Se inicializa desde Qwen3-4B-OT3 (el base tras SFT sobre OpenThoughts3-1.2M) y se entrena sobre 40.853 muestras médicas deduplicadas y filtradas por corrección, generadas por Qwen3.6-35B-A3B a partir de prompts de entrenamiento de MedQA. El resultado reportado es una precisión de 80,3 en MedQA (avg@3).
 
-Es relevante ahora porque forma parte de una familia de "teachers" de dominio publicados bajo Apache-2.0 y porque documenta explícitamente el intercambio entre especialización y capacidades generales, un dato útil para quien planifique destilación on-policy hacia modelos más pequeños. El modelo solo declara soporte de inglés y no tiene descargas ni valoraciones en el momento de redactar esta ficha.
+Su relevancia práctica es doble: por un lado, ofrece un modelo de 4B con razonamiento médico de calidad competitiva y licencia Apache 2.0; por otro, sirve como pieza reutilizable para quienes quieran reproducir o extender el pipeline de destilación iterativa con múltiples profesores.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Qwen3; no se detalla en la model card, se deriva del checkpoint base Qwen3-4B) |
-| Parámetros totales | 4.022.468.096 (dato de safetensors) |
-| Longitud de contexto | No especificada en la model card; el entrenamiento SFT usó una longitud máxima de 8.192 tokens y el ejemplo de despliegue con vLLM usa `--max-model-len 40960` |
-| Tipos de cuantización | No disponible; los pesos se publican en bfloat16 y no se anuncian versiones GGUF, AWQ ni GPTQ |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bfloat16), biblioteca transformers |
+| Arquitectura | Transformer denso (familia Qwen3), decoder-only, con modo thinking |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens (ventana nativa de Qwen3-4B; el ejemplo de uso fija max_new_tokens=32.768) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos safetensors en precision original; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | Ingles (unico idioma declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del checkpoint MMOPD/Qwen3-4B-OT3-2ep, a su vez derivado de Qwen3-4B: un transformer decoder-only denso de 4.022 millones de parámetros, con plantilla de chat y formato de pensamiento de Qwen3. No se publican en la información disponible detalles de número de capas, cabezas de atención, tamaño de vocabulario ni uso de atención lineal o decodificación especulativa.
+La arquitectura es la de Qwen3-4B-Base: un transformer decoder-only denso con atención por causalidad completa y mecanismo de razonamiento en dos fases (thinking y no-thinking) controlado por el chat template. El checkpoint no modifica la arquitectura del base; todo el cambio es paramétrico vía SFT.
 
-El entrenamiento es un SFT de 4 épocas con learning rate 1e-5, 5 % de warmup, longitud máxima de 8.192 tokens, *flatten packing*, precisión bf16 y ZeRO-2, sobre el checkpoint final (paso 3.368). Los datos son 40.853 trazas de profesor verificadas sobre preguntas de entrenamiento de MedQA-USMLE, en formato de 4 opciones (20.360) y 5 opciones (20.493), con 15.427 variantes de *prompt*, decontaminadas con n-gramas de orden 8 contra los conjuntos de evaluación. Las trazas las generó Qwen3.6-35B-A3B con 8 muestras por pregunta a temperatura 1.0, conservando únicamente aquellas cuya respuesta final coincidía con la opción correcta (*rejection sampling*), hasta 3 trazas distintas por pregunta y dando prioridad a las más cortas; la parte de pensamiento se limitó a 16.000 caracteres. Se desconoce si se aplicaron etapas posteriores de RLHF o DPO.
+El entrenamiento se realizó en dos etapas encadenadas. Primero, Qwen3-4B-Base se sometió a SFT sobre OpenThoughts3-1.2M, dando lugar a Qwen3-4B-OT3. Después, ese modelo se ajustó sobre el subconjunto `medical` del dataset MMOPD/domain-sft-data: 40.853 muestras correctas y deduplicadas generadas por Qwen3.6-35B-A3B a partir de prompts de entrenamiento de MedQA. La receta fue de 4 épocas, batch de 16 secuencias empaquetadas de 8.192 tokens, LR pico de 1e-5 con decaimiento coseno y 5% de warm-up, sin weight decay y con gradient clipping de 1.0. No se reporta RLHF ni DPO en esta etapa; el alineamiento procede del modelo base y del formato de datos destilado.
+
+La innovación metodológica relevante no está en el modelo en sí, sino en su papel dentro del paper: se usa como profesor de dominio en un proceso de destilación on-policy con fusión iterativa de profesores, lo que permite transferir capacidades especializadas a un estudiante sin entrenar directamente sobre datos etiquetados del dominio.
 
 ## Capacidades
 
-- Generación de texto y razonamiento extenso en formato de cadena de pensamiento, con la etiqueta `<think> ... </think>` antes de la respuesta, siguiendo la convención de Qwen3.
-- Razonamiento clínico y respuesta a preguntas médicas de estilo USMLE, tanto en formato de 4 como de 5 opciones.
-- Preguntas de comprensión sobre literatura biomédica (PubMedQA) con precisión del 77,2 % y macro-F1 de 57,4.
-- Preguntas de casos clínicos legales-médicos del estilo CaseHOLD (59,8 % de acierto).
-- Razonamiento numérico sobre informes financieros (FinQA, 54,0 %), aunque con degradación respecto al checkpoint inicial.
-- Razonamiento matemático de competición (AIME24 52,9 %, AIME25 45,0 %, AIME26 40,0 %), muy por debajo del modelo de partida.
-- Generación de código de nivel de competición moderado (LiveCodeBench v6, 39,9 %).
-- Seguimiento de instrucciones (IFEval 41,2 %; IFBench 27,0 %).
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Soporte explícito de agentes y razonamiento multi-paso: no documentado; el entrenamiento se centra en trazas de un solo turno.
-- Capacidades multilingües: no disponibles; solo se declara inglés.
-- Capacidad especial: modo *thinking* activable mediante `enable_thinking=True` en la plantilla de chat.
+- Generacion de texto conversacional multi-turno con plantilla de chat de Qwen3.
+- Razonamiento explicito en modo thinking, con formato OpenThoughts3: el turno del asistente abre con la etiqueta think seguida de un espacio, el razonamiento, el cierre de la etiqueta y la respuesta.
+- Razonamiento clinico y respuesta a preguntas medicas de estilo examen (MedQA), incluyendo preguntas de opcion multiple con justificacion.
+- Razonamiento matematico y de sentido comun heredado del entrenamiento base y de OpenThoughts3.
+- Generacion de codigo basica, heredada del modelo base, no reforzada en esta etapa.
+- Capacidades multilingues limitadas: solo ingles declarado; el modelo base Qwen3 tiene cobertura multilingue, pero el ajuste fino se ha realizado en ingles.
+- No se documenta soporte de tool calling ni function calling especifico en la model card.
+- No se documenta soporte de vision ni audio.
+- No se documenta comportamiento agentico multi-paso mas alla del razonamiento en cadena.
 
 ## Casos de uso
 
-- Preparación de exámenes médicos tipo USMLE: el modelo genera una cadena de razonamiento completa antes de elegir opción, y su 80,7 % en MedQA lo hace útil como generador de explicaciones razonadas para preguntas de práctica, no solo como clasificador de opciones.
-- Destilación de conocimiento hacia modelos más pequeños: dado que el modelo se diseñó explícitamente como *teacher*, puede generar trazas largas verificables que se filtren por coincidencia con la respuesta correcta y se usen para entrenar modelos de 1,7B o inferiores de la misma familia.
-- Investigación en razonamiento clínico y evaluación de robustez: sirve como sujeto de estudio para medir cuánto se degradan las capacidades generales al especializar un modelo de 4B mediante SFT sobre trazas de un profesor de 35B.
-- Triaje documental y respuesta a preguntas sobre literatura biomédica: con 77,2 % en PubMedQA, puede emplearse para resumir y responder cuestiones sobre abstracts y textos de investigación, siempre con revisión humana.
-- Extracción y razonamiento sobre datos cuantitativos en documentos financieros o administrativos: el 54,0 % en FinQA permite usarlo en prototipos de análisis de tablas y estados financieros, aunque con precisión limitada.
-- Generación de variantes de preguntas y distractores para bancos de evaluación clínica: a partir de un caso base, el modelo puede producir opciones plausibles y justificar por qué cada una es incorrecta, dado que fue entrenado con formatos de 4 y 5 opciones.
-- Servicio de inferencia con contexto largo en vLLM: el ejemplo oficial (`vllm serve ... --max-model-len 40960`) permite desplegarlo tras una API compatible con OpenAI para aplicaciones de chat con presupuesto de generación de hasta 32.768 tokens nuevos.
+- Preparacion de examenes medicos tipo MedQA/USMLE: el modelo genera una cadena de razonamiento antes de elegir la opcion correcta, lo que permite usar la salida como material de estudio con justificacion paso a paso. Su 80,3 de precision en MedQA lo hace adecuado para este escenario concreto.
+- Triaje de preguntas clinicas en entornos de formacion: con 32.768 tokens de contexto se pueden introducir historiales largos de caso y obtener un razonamiento estructurado, siempre con supervision humana y sin uso diagnostico directo.
+- Generacion de datos sinteticos medicos: al ser un profesor de dominio en el pipeline IMMOPD, puede emplearse para producir razonamientos medicos etiquetados que alimenten el entrenamiento de modelos mas pequenos.
+- Investigacion en destilacion multi-profesor: sirve como componente reproducible del esquema descrito en arXiv:2609.34745, combinado con otros profesores de dominio para fusion iterativa.
+- Asistente de documentacion clinica interna: resumen y reescritura de notas y guias en ingles con razonamiento trazable, integrable via transformers o TGI en un servicio interno.
+- Evaluacion comparativa de modelos medicos pequenos: con 4B parametros y licencia Apache 2.0 es una linea base accesible para medir mejoras de modelos mayores o de variantes cuantizadas.
+- Prototipado de tutores conversacionales: el formato de chat de Qwen3 y el modo thinking permiten construir dialogos multi-turno donde el razonamiento queda separado de la respuesta final.
 
 ## Benchmarks y rendimiento
 
-Benchmarks de dominio, medidos con temperatura 1.0, top-p 1.0 y presupuesto de generación largo (precisión en %):
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| MedQA | Accuracy (avg@3, seeds 42-44, temperatura 1.0, top-p 1.0, limite de 26.624 tokens de completion) | 80,3 |
 
-| Modelo | MedQA | MedXpertQA | PubMedQA | CaseHOLD | FinQA | TAT-QA (EM) |
-|---|---|---|---|---|---|---|
-| Qwen3-4B-OT3-medical (este) | 80,7 | 22,3 | 77,2 | 59,8 | 54,0 | – |
-| Qwen3-4B-OT3-2ep (iniciador) | 69,8 | 13,7 | 75,2 | 63,2 | 58,3 | 24,4 |
-
-PubMedQA se reporta como precisión; la macro-F1 es 57,4 frente a 56,6 del iniciador.
-
-Benchmarks generales, con el preset de pensamiento de Qwen3 (temperatura 0,6, top-p 0,95, top-k 20, máximo 32.768 tokens nuevos; AIME como avg@8, el resto con 1 muestra; puntuaciones en %):
-
-| Modelo | AIME24 | AIME25 | AIME26 | LiveCodeBench v6 | IFEval | IFBench |
-|---|---|---|---|---|---|---|
-| Qwen3-4B-OT3-medical (este) | 52,9 | 45,0 | 40,0 | 39,9 | 41,2 | 27,0 |
-| Qwen3-4B-OT3-2ep (iniciador) | 66,3 | 56,3 | 58,3 | 51,7 | 51,0 | 27,7 |
-
-No se han publicado en la información disponible resultados de benchmarks frente a modelos externos a la familia MMOPD.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos. No se inventan cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en bfloat16 ocupan aproximadamente 8 GB (4.022 millones de parámetros × 2 bytes). Con overhead de runtime y caché KV para contextos moderados, una estimación razonable es de 10 a 12 GB. Para contextos de decenas de miles de tokens la caché KV crece de forma significativa y la cifra depende de la configuración de capas y cabezas, que no se publica. Estas cifras son estimaciones, no mediciones del autor.
-- Cuantización: no se publican pesos cuantizados oficiales. Una conversión propia a 8 bits reduciría los pesos a unos 4-5 GB y a 4 bits a unos 2,5-3 GB, pero esos valores no están verificados por el autor.
-- GPU recomendadas: para bfloat16 sin cuantizar, una RTX 4090 o RTX 3090 de 24 GB es suficiente; también A100 de 40 u 80 GB y H100 para despliegue con concurrencia alta y contexto largo.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB (RTX 3090, 4090) en bfloat16 y presumiblemente en tarjetas de 12 GB si se cuantiza, aunque no se ofrecen cuantizaciones oficiales.
-- Opciones de despliegue: transformers con `AutoModelForCausalLM` (ejemplo oficial en la model card) y vLLM (`vllm serve` con `--max-model-len 40960`). El modelo está etiquetado con `text-generation-inference` y `endpoints_compatible`, por lo que TGI y los endpoints compatibles con OpenAI son opciones declaradas. No hay GGUF publicado, por lo que llama.cpp y Ollama requerirían conversión propia.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en BF16/FP16: aproximadamente 8 GB solo para pesos (4.022 millones de parametros), mas cache KV; con contexto largo (32.768 tokens) el consumo adicional puede superar varios GB, por lo que se recomienda reservar 16-24 GB.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 4-5 GB de pesos; en 4 bits, en torno a 2,5-3 GB, mas cache KV. Estas cuantizaciones no estan publicadas por el autor y requeririan conversion propia.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue con contexto completo y concurrencia; L40S o A10G para servicio con contexto moderado.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con contexto completo, y en RTX 3090/4080 (16-24 GB) con contexto reducido o cuantizacion. En GPUs de 8-12 GB solo es viable con cuantizacion de 4-8 bits y contexto limitado.
+- Opciones de despliegue: transformers (soporte nativo, etiqueta text-generation-inference y endpoints_compatible en el repo), TGI, vLLM. llama.cpp y Ollama requeririan conversion a GGUF no publicada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | MedQA | MedXpertQA | PubMedQA | AIME24 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| MMOPD/Qwen3-4B-OT3-medical | 4,02B | 80,7 | 22,3 | 77,2 | 52,9 | Apache-2.0 | Hugging Face, safetensors |
-| MMOPD/Qwen3-4B-OT3-2ep (iniciador) | 4,02B | 69,8 | 13,7 | 75,2 | 66,3 | no disponible en la información | Hugging Face |
-| MMOPD/Qwen3-4B-OT3-law | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | Miembro de la familia MMOPD citado en la model card |
-| MMOPD/Qwen3-4B-OT3-finance | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | Miembro de la familia MMOPD citado en la model card |
-| MMOPD/Qwen3-4B-OT3-if | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | Miembro de la familia MMOPD citado en la model card |
+| Modelo | Parametros | Contexto | Rendimiento MedQA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-4B-OT3-medical | 4,02B | 32.768 | 80,3 (avg@3) | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Base (sin ajuste medico) | 4,02B | 32.768 | No disponible en la informacion | Apache 2.0 | Hugging Face |
+| Qwen3-4B-OT3 (etapa intermedia) | 4,02B | 32.768 | No disponible en la informacion | Apache 2.0 | No publicado como repo independiente en la informacion disponible |
+| Qwen3.6-35B-A3B (generador de los datos) | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | Referenciado como generador de datos |
 
-La información proporcionada no incluye comparaciones con modelos médicos de terceros (por ejemplo, Meditron, MedGemma o BioMistral), por lo que no se puede establecer una comparativa externa con datos.
+No se dispone de resultados numericos de modelos medicos comparables (por ejemplo, variantes de Meditron o MedGemma) en la informacion proporcionada, por lo que la comparacion cuantitativa queda limitada al propio modelo y a sus etapas de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Deterioro claro de capacidades generales por olvido catastrófico: AIME24 cae de 66,3 a 52,9, LiveCodeBench v6 de 51,7 a 39,9 e IFEval de 51,0 a 41,2 respecto al checkpoint de partida. No es un modelo de propósito general.
-- Rendimiento irregular por subdominio: mejora MedQA y MedXpertQA, pero empeora CaseHOLD (63,2 → 59,8) y FinQA (58,3 → 54,0), y TAT-QA deja de reportarse.
-- Riesgo de alucinación clínica: las respuestas se generan por muestreo y el modelo no incorpora verificación factual en inferencia. Un 22,3 % en MedXpertQA indica un margen de error amplio en preguntas médicas avanzadas.
-- Sesgo y procedencia de los datos: las trazas provienen de un único modelo profesor (Qwen3.6-35B-A3B) y de un único conjunto de preguntas (MedQA-USMLE), con filtrado por coincidencia con la respuesta correcta, lo que puede reforzar los sesgos y el estilo de razonamiento del profesor y sobrerrepresentar el formato de examen estadounidense.
-- Idiomas: solo se declara inglés. No hay evidencia de funcionamiento en castellano ni en otros idiomas.
-- Contexto: el entrenamiento se realizó con 8.192 tokens de longitud máxima, aunque el despliegue de ejemplo permite 40.960. No hay evaluación publicada del comportamiento más allá de la ventana de entrenamiento.
-- Sesgo de selección en la evaluación: las puntuaciones de dominio se midieron con temperatura 1.0 y presupuesto de generación largo, un régimen distinto del preset recomendado para benchmarks generales; las cifras no son directamente comparables con evaluaciones hechas en modo greedy.
-- Uso clínico: a pesar del nombre y del dominio, es un modelo de investigación derivado de un conjunto de examen. No es un producto sanitario, no ha pasado validación regulatoria ni ensayos clínicos y no debe usarse para diagnóstico o decisión terapéutica sin supervisión profesional.
-- Licencia: Apache-2.0 permite uso comercial y modificación, pero se ofrece sin garantías. Conviene verificar las condiciones de la licencia de Qwen3-4B original y de los datos MedQA subyacentes antes de un despliegue en producción.
-- Validación comunitaria nula: 0 descargas y 0 valoraciones en el momento de redactar esta ficha, sin informes independientes de reproducibilidad.
-- Fechas de creación y actualización del repositorio (2026-09-14) posteriores a la fecha habitual de referencia; conviene confirmar la vigencia del repositorio antes de citarlo.
+- Dominio y uso: es un modelo de investigacion para razonamiento medico en ingles; no esta validado para diagnostico, tratamiento ni decision clinica real. Cualquier uso en salud requiere supervision profesional y validacion regulatoria independiente.
+- Idioma: solo se declara ingles; el rendimiento en castellano no esta evaluado y previsiblemente sera inferior al del base multilingue.
+- Alucinacion: el modo thinking puede producir cadenas de razonamiento plausibles pero incorrectas, especialmente en preguntas fuera de la distribucion de MedQA. La precision de 80,3 implica un 19,7% de fallo en ese benchmark.
+- Sesgos: los datos provienen de prompts de MedQA y de generaciones de Qwen3.6-35B-A3B, por lo que hereda los sesgos del generador y la cobertura limitada del examen estadounidense; puede infrarepresentar practicas clinicas de otras regiones.
+- Formato fragil: el modelo espera el formato OpenThoughts3 con la etiqueta think seguida de un espacio y el cierre con salto de linea; desviarse del template puede degradar la calidad del razonamiento.
+- Licencia: Apache 2.0 permite uso comercial, pero no exime del cumplimiento de normativa sanitaria, proteccion de datos ni de las condiciones del modelo base.
+- Madurez: repo con 62 descargas y 0 likes en el momento de la consulta, creado en octubre de 2026; no hay evidencia de uso en produccion ni de auditorias externas.
+- Despliegue: no se publican cuantizaciones oficiales ni resultados de latencia, lo que anade trabajo de validacion antes de llevar el modelo a un entorno de servicio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MMOPD/Qwen3-4B-OT3-medical
-- Modelo base e iniciador del SFT: https://huggingface.co/MMOPD/Qwen3-4B-OT3-2ep
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/GBaker/MedQA-USMLE-4-options
-- Miembros de la familia citados en la model card: https://huggingface.co/MMOPD/Qwen3-4B-OT3-1ep, https://huggingface.co/MMOPD/Qwen3-1.7B-OT3-1ep, https://huggingface.co/MMOPD/Qwen3-1.7B-OT3-2ep
-- Otros teachers de dominio de la familia: https://huggingface.co/MMOPD/Qwen3-4B-OT3-law, https://huggingface.co/MMOPD/Qwen3-4B-OT3-finance, https://huggingface.co/MMOPD/Qwen3-4B-OT3-if
-- Paper, blog o repositorio del estudio MMOPD: no disponible en la información proporcionada.
-- Los resultados de búsqueda web disponibles no contenían enlaces relevantes al modelo; los enlaces devueltos correspondían a contenidos sin relación (relojería histórica en Portugal) y se han descartado.
+- Dataset de entrenamiento: https://huggingface.co/datasets/MMOPD/domain-sft-data
+- Paper: https://arxiv.org/abs/2609.34745
+- Codigo del proyecto IMMOPD: https://github.com/shkim0824/immopd
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base

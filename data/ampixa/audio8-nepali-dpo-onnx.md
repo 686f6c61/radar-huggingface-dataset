@@ -2,106 +2,85 @@
 
 ## Resumen
 
-`ampixa/audio8-nepali-dpo-onnx` es un modelo de síntesis de voz (text-to-speech) en nepalí con clonación de voz zero-shot, empaquetado en formato ONNX INT8 para ejecución en CPU sin dependencia de PyTorch. Lo publica Ampixa Labs como adaptación del modelo base `Audio8/Audio8-TTS-Preview-0.1b` de Audio8, sobre el que se ha realizado un ajuste fino completo con 893,8 horas de audio conversacional en nepalí y dos rondas de optimización por preferencias (DPO) orientadas a reducir el error de reconocimiento (CER) y mejorar la similitud de voz.
+audio8-nepali-dpo-onnx es un modelo de síntesis de voz (text-to-speech) en nepalí, publicado por el usuario ampixa como una conversión a ONNX de un ajuste fino del modelo base Audio8/Audio8-TTS-Preview-0.1b. El modelo está orientado a la generación de audio hablado en nepalí y conserva la capacidad de clonación de voz, según las etiquetas declaradas en el repositorio. Su empaquetado en formato ONNX con cuantización int8 lo hace apto para inferencia en entornos con recursos limitados mediante onnxruntime.
 
-El modelo es el checkpoint que la aplicación de escritorio Astadhwani descarga en su primer arranque, lo que da una idea de su orientación práctica: inferencia local en CPU, sin GPU, con pesos cuantizados a INT8. La arquitectura sigue el diseño del release oficial de Audio8 (0.1B parámetros) con un autoregresivo lento basado en Falcon-H1 híbrido (atención + Mamba) y un autoregresivo rápido para los códecs 1–9, más un decodificador de códec neuronal en FP16.
+El modelo deriva de un checkpoint de aproximadamente 0,1 mil millones de parámetros (según el nombre del modelo base) y ha sido sometido a un proceso de DPO (optimización por preferencias directas) antes de su conversión a ONNX. El repositorio ocupa 0,9 GB, lo que refleja el peso de los artefactos cuantizados y de los ficheros auxiliares necesarios para la inferencia. La licencia es la audio8-community-license-v1.0, una licencia comunitaria propia que conviene revisar antes de cualquier uso comercial.
 
-Su relevancia actual radica en dos factores: es uno de los pocos TTS en nepalí con clonación de voz publicados abiertamente, y demuestra una técnica de cuantización reproducible (sustitución de los 901 inicializadores del grafo oficial, verificada bit a bit) que permite reutilizar grafos ONNX oficiales sin exporter propio. La licencia es restrictiva (Audio8 Community License v1.0), con uso comercial limitado a entidades con ingresos anuales inferiores a 2 millones de dólares.
+La relevancia de esta ficha radica en que cubre un nicho poco atendido: TTS en nepalí con clonación de voz y despliegue ligero. No obstante, la documentación pública es mínima y el autor mantiene la documentación completa de forma privada, por lo que muchos detalles técnicos no están disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoregresiva en dos etapas: slow AR (Falcon-H1 híbrido, atención + Mamba) + fast AR (códecs 1–9) + decodificador de códec neuronal |
-| Parametros totales | 0,1B (100 millones, según el modelo base Audio8-TTS-Preview-0.1b) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (lineales simétricas por canal de salida; embeddings uint8 por tensor), FP16 (decodificador de códec), FP32 (checkpoint fuente no publicado) |
-| Idiomas soportados | Nepalí (ne) |
-| Licencia | Audio8 Community License v1.0 |
-| Formato de pesos | ONNX (`.onnx` + `.data`), tokenizer JSON, manifiesto de runtime |
+| Arquitectura | no disponible (modelo base de TTS Audio8, familia arktts) |
+| Parametros totales | aproximadamente 0,1 mil millones (según nombre del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 |
+| Idiomas soportados | nepalí (ne) |
+| Licencia | audio8-community-license-v1.0 |
+| Formato de pesos | ONNX (onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura TTS autoregresiva de dos niveles. El módulo *slow AR* es un híbrido Falcon-H1 que combina atención con capas Mamba; el módulo *fast AR* genera los códecs 1–9, y un decodificador de códec neuronal en FP16 reconstruye la forma de onda. Los grafos ONNX siguen la interfaz del release oficial INT8 de Audio8 (`Edge0/audio8-TTS-0.1B-ONNX-INT8`), y el codificador de códec es byte-idéntico al del modelo base. La cuantización se realizó sustituyendo los 901 inicializadores del grafo oficial: pesos lineales en int8 simétrico por canal, embeddings en uint8 por tensor, y normas, sesgos de convolución y constantes Mamba plegadas sin cuantizar. El procedimiento se validó reproduciendo bit a bit los 901 inicializadores del release oficial.
+La información pública no detalla la arquitectura interna del modelo base Audio8/Audio8-TTS-Preview-0.1b. Las etiquetas del repositorio indican la familia arktts, propia de sistemas de TTS, y la presencia de capacidades de clonación de voz. El nombre del modelo sugiere un tamaño de aproximadamente 0,1 mil millones de parámetros, coherente con un modelo de síntesis de voz compacto orientado a despliegue en producción.
 
-El entrenamiento se organizó en tres fases. La *wave 1* consistió en un ajuste fino completo sobre 318,8 horas de nepalí conversacional de YouTube con 1.327 hablantes. Las *waves 2–3* continuaron el entrenamiento con 575 horas adicionales, excluyendo frases y voces de benchmark mediante cribados exactos, por subcadena y difusos. Las rondas DPO 1–2 aplicaron optimización offline de preferencias con recompensas basadas en CER de un Conformer nepalí y similitud de voz ECAPA; las voces de prompt provinieron de FLEURS-train, IndicVoices-R y Rasa (todas CC BY 4.0) y del mismo material de YouTube. El checkpoint final es un fp32 con sha256 `a555f6c0...` cuyos pesos no se publican; solo se distribuyen los grafos ONNX INT8.
+El proceso de entrenamiento declarado incluye una fase de DPO (optimización por preferencias directas) sobre el modelo base, lo que indica un ajuste alineado con preferencias de calidad de audio. Posteriormente, el modelo se convirtió a ONNX y se cuantizó a int8 para reducir el tamaño y acelerar la inferencia. No se dispone de datos sobre el número de tokens de audio, la composición del corpus nepalí ni los detalles del proceso de alineación, ya que el autor mantiene la documentación de forma privada.
 
 ## Capacidades
 
-- Síntesis de voz en nepalí a partir de texto, con salida de audio natural.
-- Clonación de voz zero-shot: basta una referencia de audio para imitar el timbre y el estilo del hablante.
-- Inferencia en CPU sin PyTorch, gracias al runtime ONNX INT8.
-- Control de prosodia mediante parámetros de muestreo (temperatura, top-p, top-k) y recorte de silencios en la referencia.
-- Segmentación automática de texto en fragmentos de hasta 110 caracteres por `।?!` para entradas largas.
-- Reintento de tomas degeneradas (sin EOS, longitud implausible o silencio) hasta 3 veces.
-- Integración opcional con el frontend `Swar` (MIT) para normalizar números y palabras en inglés a Devanagari.
-- No soporta tool calling, agentes, visión, audio de entrada (salvo referencia de voz) ni razonamiento multi-paso.
+- Síntesis de voz en nepalí a partir de texto.
+- Clonación de voz, según las etiquetas declaradas en el repositorio.
+- Inferencia mediante onnxruntime con pesos cuantizados a int8.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta capacidad de agentes ni de razonamiento multi-paso.
+- No se documenta soporte multilingüe más allá del nepalí.
+- No se documentan modos especiales como thinking, visión o audio de entrada.
 
 ## Casos de uso
 
-- **Aplicaciones de escritorio de accesibilidad:** integración en lectores de pantalla o asistentes locales para usuarios nepalíes, ejecutando el modelo en CPU sin GPU dedicada, como hace Astadhwani en su primer arranque.
-- **Clonación de voz para doblaje de bajo coste:** a partir de una muestra de referencia de un actor con consentimiento, generar locuciones en nepalí para vídeos o audiolibros, con control de temperatura (1.1) y top-p (0.95) para mantener naturalidad.
-- **Atención al cliente automatizada en nepalí:** síntesis de respuestas en un IVR o chatbot con voz de marca consistente, usando una referencia fija y el frontend Swar para normalizar cifras y términos en inglés.
-- **Generación de material educativo:** conversión de textos curriculares en nepalí a audio para estudiantes con discapacidad visual, dividiendo el texto en fragmentos de 110 caracteres para evitar degradación en secuencias largas.
-- **Prototipado de asistentes por voz sin GPU:** despliegue en servidores CPU o dispositivos edge usando el runtime ONNX oficial, con cuantización INT8 que reduce el tamaño del repo a 0,9 GB.
-- **Investigación en TTS de bajos recursos:** punto de partida para experimentos de ajuste fino o DPO en otras lenguas de bajos recursos, reutilizando la receta de cuantización verificada bit a bit.
-- **Locución publicitaria de bajo volumen:** generación de cuñas en nepalí para pequeñas empresas (si cumplen el umbral de ingresos de la licencia), con la advertencia de divulgación de voz sintética.
+- Lectura de contenidos en nepalí: el modelo puede convertir artículos, noticias o documentación a audio para aplicaciones de accesibilidad y consumo de contenido en nepalí, aprovechando su especialización monolingüe.
+- Asistentes de voz locales: integración en aplicaciones de escritorio o móviles que necesiten respuestas habladas en nepalí sin depender de servicios en la nube, gracias al formato ONNX int8 y a su tamaño reducido.
+- Audiolibros y narración: generación de narraciones en nepalí para catálogos de libros o material educativo, con la posibilidad de clonar voces concretas si se dispone de muestras autorizadas.
+- Atención al cliente automatizada: respuestas de voz pregrabadas o dinámicas en nepalí dentro de sistemas de IVR o chatbots telefónicos, donde el despliegue ligero en onnxruntime simplifica la integración.
+- Aprendizaje de idiomas: generación de ejemplos de pronunciación en nepalí para aplicaciones de estudio, usando la clonación de voz para ofrecer distintas voces de referencia.
+- Localización de productos: doblaje de contenidos de vídeo o audio al nepalí para mercados locales, con revisión humana de la calidad y de los derechos de las voces clonadas.
 
 ## Benchmarks y rendimiento
 
-Paridad teacher-forced frente a PyTorch fp32 (3 frases nepalíes × 50–60 pasos, mismo prompt y códigos de referencia):
-
-| Métrica | Base oficial: PyTorch vs INT8 oficial | Este checkpoint: PyTorch vs estos grafos INT8 |
-|---|---|---|
-| Correlación de logits semánticos | 0,9970 | 0,9975 |
-| Acuerdo top-1 greedy semántico | 85,0 % | 91,1 % |
-| Correlación de logits acústicos | 0,9975 | 0,9998 |
-| Acuerdo top-1 greedy acústico | 75,7 % | 74,7 % |
-
-Evaluación en desarrollo (FLEURS-dev v2, frases largas, 208 ítems × 2 tomas, frente al punto de partida de la wave 3, con checkpoint fp32 y la receta recomendada):
-
-| Métrica | Wave 3 (inicio) | Checkpoint final |
-|---|---|---|
-| CER Conformer | 15,22 | 8,73 |
-| Similitud de voz ECAPA | 0,512 | 0,552 |
-
-No se han publicado resultados en benchmarks públicos (NepTTS-Bench, Nepali Voice Cloning Benchmark) en la información disponible; el autor indica que se añadirán al finalizar una comparativa interna. Son puntuaciones automáticas sin test de escucha.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM:** no requiere GPU; el modelo está diseñado para CPU. El repo ocupa 0,9 GB, por lo que la RAM necesaria para cargar los grafos INT8 ronda ese orden de magnitud (no se especifica cifra exacta).
-- **GPU recomendadas:** no aplica; el runtime es ONNX Runtime en CPU. Cualquier GPU compatible con ONNX Runtime podría usarse, pero no es el objetivo del empaquetado.
-- **Consumer GPU:** irrelevante para el caso de uso previsto; cabe en CPU de portátil y en dispositivos edge.
-- **Despliegue:** ONNX Runtime con el runtime oficial de 0.1B INT8 (`Audio8_TTS/onnx_runtime_0_1b_int8`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- **Latencia y throughput:** no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma oficial; con pesos int8 y un modelo de aproximadamente 0,1 mil millones de parámetros, el consumo debería ser bajo, aunque no se aportan cifras verificadas.
+- GPU recomendadas: no disponible; por el tamaño del repositorio (0,9 GB) es plausible su ejecución en GPU consumer, pero no se confirma.
+- Compatibilidad con GPU consumer: no confirmada oficialmente; el formato ONNX int8 sugiere que podría ejecutarse en hardware modesto.
+- Opciones de despliegue: onnxruntime (librería declarada); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no son habituales para TTS.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Clonación de voz |
-|---|---|---|---|---|---|---|
-| ampixa/audio8-nepali-dpo-onnx | 0,1B | No disponible | Nepalí | Audio8 Community License v1.0 (comercial < 2 M USD) | ONNX INT8/FP16 | Sí (zero-shot) |
-| Edge0/audio8-TTS-0.1B-ONNX-INT8 (base oficial) | 0,1B | No disponible | No disponible | Audio8 Community License v1.0 | ONNX INT8 | No disponible |
-| Audio8/Audio8-TTS-Preview-0.1b (base) | 0,1B | No disponible | No disponible | Audio8 Community License v1.0 | No disponible (fp32 no publicado) | No disponible |
+No se dispone de información suficiente para establecer una comparativa fiable con otros modelos de TTS en nepalí. El modelo base Audio8/Audio8-TTS-Preview-0.1b es la referencia más directa, pero no se han publicado datos comparativos de rendimiento, contexto ni licencia en la información disponible.
 
-No se dispone de datos de benchmarks públicos comparativos con otros TTS en nepalí en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Idiomas |
+|---|---|---|---|---|---|
+| audio8-nepali-dpo-onnx | aprox. 0,1 mil millones | no disponible | audio8-community-license-v1.0 | ONNX int8 | nepalí |
+| Audio8/Audio8-TTS-Preview-0.1b | aprox. 0,1 mil millones | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de TTS en nepalí | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Consentimiento:** los hablantes de los datos de entrenamiento no dieron consentimiento individual para la clonación de voz. No debe usarse para imitar a personas reales sin su consentimiento.
-- **Licencia:** Audio8 Community License v1.0 permite uso no comercial y uso comercial solo para entidades con ingresos anuales inferiores a 2 millones de dólares; la redistribución exige mantener la licencia y acreditar a Audio8.
-- **Idioma:** solo nepalí; no hay soporte multilingüe.
-- **Alucinación y degeneración:** pueden generarse tomas sin EOS, de longitud implausible o casi silenciosas; el autor recomienda remuestrear hasta 3 veces y limitar la longitud a 2,5× la esperada según la velocidad de la referencia.
-- **Longitud de entrada:** el texto debe dividirse en fragmentos de hasta 110 caracteres por `।?!`; no se especifica la ventana de contexto máxima del modelo.
-- **Benchmarks públicos pendientes:** las cifras de NepTTS-Bench y Nepali Voice Cloning Benchmark aún no están publicadas; la evaluación disponible es automática y sin test de escucha.
-- **Sesgos:** no se documentan análisis de sesgo; el corpus de YouTube puede introducir sesgos de hablantes, registro y dialectos.
-- **Producción:** requiere gestión de referencias de voz limpias (recorte de silencios) y control de muestreo; no incluye mecanismos de detección de contenido sintético.
+- Documentación pública mínima: el autor mantiene la documentación de forma privada, lo que dificulta evaluar el modelo en profundidad.
+- Sesgos conocidos: no se documentan, pero un modelo entrenado principalmente con un corpus nepalí puede presentar sesgos de género, dialecto o registro.
+- Riesgo de alucinación: en TTS, el riesgo se traduce en pronunciaciones incorrectas, entonación anómala o artefactos de audio, especialmente con texto fuera del dominio de entrenamiento.
+- Limitación de idioma: solo se declara nepalí; no se garantiza un comportamiento correcto con texto en otros idiomas o con mezcla de lenguas.
+- Clonación de voz: requiere consentimiento explícito de la persona cuya voz se clone y cumplimiento de la normativa aplicable sobre suplantación de identidad y protección de datos.
+- Licencia: la audio8-community-license-v1.0 es una licencia comunitaria propia; es imprescindible revisar sus términos antes de cualquier uso comercial o redistribución.
+- Producción: no se aportan métricas de latencia, throughput ni calidad objetiva (MOS), por lo que la validación corre a cargo del integrador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ampixa/audio8-nepali-dpo-onnx
 - Modelo base: https://huggingface.co/Audio8/Audio8-TTS-Preview-0.1b
-- Release ONNX INT8 oficial: https://huggingface.co/Edge0/audio8-TTS-0.1B-ONNX-INT8
-- Runtime ONNX 0.1B INT8: https://github.com/Audio8-AI/Audio8_TTS/tree/master/onnx_runtime_0_1b_int8
-- Aplicación Astadhwani: https://github.com/Ampixa/astadhwani
-- Frontend Swar (MIT): https://github.com/Naamche-Labs/swar
+- Licencia (referenciada en el repositorio): LICENSE dentro del repositorio del modelo
+- onnxruntime: https://onnxruntime.ai/

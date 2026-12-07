@@ -2,87 +2,86 @@
 
 ## Resumen
 
-`roy1987lam/koboldcpp-mirror` no es un modelo de inteligencia artificial, sino un repositorio espejo de binarios oficiales de KoboldCpp, una herramienta de inferencia local para modelos de lenguaje en formato GGUF. El repositorio lo mantiene el usuario roy1987lam y contiene copias byte a byte de los binarios publicados en las releases oficiales de KoboldCpp, sin modificaciones, recompilaciones ni reempaquetado. En el momento de la consulta aloja un unico artefacto: `v1.121/koboldcpp-linux-x64`, de 639.150.464 bytes (aproximadamente 0,6 GB), con un SHA256 que coincide con el digest que GitHub registra para ese asset.
+El repositorio `roy1987lam/koboldcpp-mirror` no es un modelo de lenguaje, sino un espejo de descarga de binarios oficiales de KoboldCpp, una herramienta de inferencia local para modelos GGUF. El autor, roy1987lam, publica copias byte a byte de las releases oficiales de KoboldCpp (concretamente la version v1.121 para Linux x64) sin modificarlas, reconstruirlas ni reempaquetarlas, con el objetivo de ofrecer un punto de descarga alternativo verificable mediante hash SHA256.
 
-KoboldCpp es un proyecto desarrollado por Concedo (LostRuins) bajo licencia GNU Affero General Public License v3.0. Se trata de un frontend y servidor de inferencia que integra llama.cpp y otros backends para ejecutar modelos GGUF en CPU y GPU, con una interfaz web tipo KoboldAI y una API compatible con OpenAI. Su relevancia practica radica en que permite desplegar modelos abiertos en hardware de consumo sin depender de servicios en la nube, algo habitual en entornos de investigación y en desarrollos que requieren privacidad o funcionamiento offline.
+El repositorio incluye ademas un modelo GGUF diminuto (`stories15M-q4_0.gguf`, 19 MB) que se utiliza unicamente como sonda para comprobar que la GPU de una maquina funciona antes de cargar un modelo real. Este modelo es una copia sin modificar de `tinyllamas/stories15M` de karpathy, con licencia MIT.
 
-La ficha que sigue describe, por tanto, la herramienta de inferencia y el repositorio espejo, no un modelo con pesos propios. Cualquier dato sobre arquitectura de red, parametros o contexto depende del modelo GGUF que el usuario cargue en KoboldCpp, no del binario en si.
+Es relevante para desarrolladores que despliegan inferencia local con KoboldCpp y necesitan una fuente de descarga alternativa o verificar la integridad de los binarios oficiales. No contiene pesos de ningun modelo de lenguaje de gran tamano ni ofrece capacidades de generacion propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene un binario de inferencia, no un modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo GGUF cargado) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (KoboldCpp ejecuta GGUF, pero no se detallan los tipos soportados en el repositorio) |
+| Arquitectura | no disponible (el repositorio contiene binarios de una herramienta de inferencia, no un modelo) |
+| Parametros totales | 24.407.712 (corresponden al modelo sonda stories15M incluido, no a un LLM de proposito general) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | q4_0 (para el modelo sonda incluido); el binario de KoboldCpp soporta multiples cuantizaciones GGUF en tiempo de ejecucion |
 | Idiomas soportados | no disponible |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | binario ejecutable `koboldcpp-linux-x64` (no contiene pesos); el software trabaja con GGUF |
+| Licencia | AGPL-3.0 (binario KoboldCpp); MIT (modelo sonda stories15M) |
+| Formato de pesos | GGUF (modelo sonda); binario ELF x64 (KoboldCpp) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: el repositorio no contiene un modelo entrenado ni pesos. Contiene un unico binario para Linux x86-64, `v1.121/koboldcpp-linux-x64`, de 639.150.464 bytes, cuya integridad se puede verificar con el SHA256 `463a5eb1392f0c40e6b5a9031ff77eeb9ae4fe8db4018c9108eb1f6fab659024`, identico al digest publicado por GitHub para la release v1.121.
+El contenido principal del repositorio es un binario compilado de KoboldCpp v1.121 para Linux x64, de 639.150.464 bytes, cuyo SHA256 (`463a5eb1...fab659024`) coincide con el digest que GitHub registra para el asset oficial de la release. KoboldCpp es una herramienta de inferencia basada en llama.cpp que anade una API compatible con endpoints de OpenAI, interfaz web y soporte para GPU. No hay entrenamiento ni ajuste asociado a este repositorio.
 
-El codigo fuente correspondiente a ese binario es la etiqueta `v1.121` del repositorio oficial de KoboldCpp en GitHub. Al estar bajo AGPL-3.0, cualquier redistribucion o servicio en red basado en el binario queda sujeto a las obligaciones de la licencia, incluida la disponibilidad del codigo fuente correspondiente. La model card indica explicitamente que el espejo no modifica, recompila ni reempaqueta el binario.
+El unico modelo incluido es `stories15M-q4_0.gguf`, una conversion del modelo `stories15M` de karpathy/tinyllamas (MIT), de aproximadamente 15 millones de parametros y cuantizado a q4_0. Su funcion es exclusivamente diagnostica: se carga durante unos segundos para verificar que la GPU responde antes de cargar un modelo real. No se dispone de informacion sobre datos de entrenamiento, tokens vistos ni tecnicas de alineacion (RLHF/DPO) para este modelo sonda.
 
 ## Capacidades
 
-- Ejecucion local de modelos de lenguaje en formato GGUF sobre CPU y GPU.
-- Servidor HTTP con interfaz web integrada para interaccion conversacional.
-- API compatible con OpenAI, lo que permite conectar clientes y herramientas existentes.
-- Soporte de carga de modelos con distintos niveles de cuantizacion GGUF (segun el binario oficial de KoboldCpp; no se detalla en la informacion del repositorio).
-- Verificacion de integridad mediante SHA256 frente a la release oficial.
-- No incluye capacidades de vision, audio ni tool calling propias; dependen del modelo cargado y de las funciones del binario, no documentadas aqui.
+- El repositorio no proporciona un modelo de lenguaje de proposito general; no genera texto, codigo ni razonamiento utilizable en produccion.
+- El binario de KoboldCpp permite ejecutar modelos GGUF de terceros con backend CPU/GPU, API compatible con OpenAI, interfaz web y servidor de endpoints.
+- El modelo sonda stories15M solo produce texto muy limitado y no es apto para tareas reales.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en la informacion disponible.
+- No se documentan capacidades multilingues, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Despliegue de inferencia local en Linux: descargar el binario y ejecutarlo en una maquina x86-64 para servir un modelo GGUF sin conexion a internet, util en entornos con requisitos de privacidad.
-- Verificacion de integridad de artefactos: usar el SHA256 publicado para comprobar que el binario descargado coincide con el asset oficial de GitHub antes de ejecutarlo en produccion.
-- Espejo de descarga en entornos restringidos: cuando el acceso a GitHub esta limitado o es inestable, el repositorio permite obtener el binario desde Hugging Face manteniendo la trazabilidad hacia la fuente oficial.
-- Reproducibilidad de entornos: fijar la version v1.121 y su hash para que los pipelines de evaluacion de modelos GGUF partan siempre del mismo binario.
-- Laboratorios de investigacion: ejecutar modelos abiertos en estaciones de trabajo con GPU de consumo para experimentar con prompts y cuantizaciones sin coste por token.
-- Base para servicios internos: montar una API compatible con OpenAI sobre modelos GGUF para prototipos de asistentes o procesamiento de texto dentro de una red corporativa, asumiendo las obligaciones de la AGPL-3.0.
+- Verificacion de integridad de binarios: descargar `v1.121/koboldcpp-linux-x64` y comprobar el SHA256 contra el digest oficial de GitHub antes de desplegarlo en un servidor.
+- Espejo de descarga en entornos con acceso restringido a GitHub Releases: usar el repositorio como fuente alternativa para obtener el binario oficial sin modificaciones.
+- Diagnostico de GPU: cargar `gpu-probe/stories15M-q4_0.gguf` durante unos segundos para confirmar que el backend GPU de KoboldCpp funciona antes de cargar un modelo grande.
+- Despliegue de inferencia local: usar el binario para servir modelos GGUF propios con API compatible con OpenAI en una maquina Linux x64.
+- Automatizacion de CI/CD: integrar la descarga y verificacion del binario en pipelines que necesiten una version fija de KoboldCpp (v1.121) con hash conocido.
+- Reproducibilidad de entornos: fijar la version del binario y su hash para garantizar que distintos equipos ejecutan exactamente la misma build.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye mediciones de latencia, throughput ni evaluaciones de calidad, ya que no contiene un modelo con pesos evaluables.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de calidad del modelo sonda ni del binario.
 
 ## Requisitos de hardware
 
-- El binario ocupa aproximadamente 0,6 GB en disco; el espacio adicional depende de los modelos GGUF que se carguen.
-- Requiere un sistema Linux x86-64 para el artefacto disponible.
-- VRAM y RAM necesarias: no disponibles en la informacion proporcionada; dependen del modelo y de la cuantizacion elegida.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible en la informacion del repositorio.
-- Opciones de despliegue: ejecucion directa del binario `koboldcpp-linux-x64`; no se documentan integraciones con vLLM, TGI, Ollama u otros servidores.
-- Latencia y throughput: no disponibles.
+- El binario de KoboldCpp v1.121 para Linux x64 requiere una maquina Linux de 64 bits; el tamano del binario es de aproximadamente 639 MB.
+- El modelo sonda stories15M q4_0 ocupa unos 19 MB y puede ejecutarse en CPU o en cualquier GPU con unos pocos cientos de MB de VRAM.
+- Para modelos reales cargados con KoboldCpp, la VRAM depende del modelo y la cuantizacion elegidos; no se dispone de cifras concretas en la informacion proporcionada.
+- Opciones de despliegue: el propio binario de KoboldCpp (servidor con API compatible con OpenAI e interfaz web); tambien es posible usar llama.cpp, Ollama o vLLM para otros flujos, aunque no forman parte de este repositorio.
+- No se dispone de datos de latencia ni throughput en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Licencia | Formato de modelos | Disponibilidad |
+| Herramienta | Tipo | Licencia | Formato | Distribucion |
 |---|---|---|---|---|
-| KoboldCpp (este espejo, v1.121) | Servidor de inferencia local | AGPL-3.0 | GGUF | Binario Linux x86-64 en Hugging Face y GitHub |
-| llama.cpp | Motor de inferencia local | MIT | GGUF | Codigo fuente y binarios en GitHub |
-| Ollama | Gestor y servidor de modelos locales | MIT | GGUF y formatos propios | Instaladores oficiales y biblioteca de modelos |
-| vLLM | Servidor de inferencia de alto rendimiento | Apache-2.0 | safetensors, GPTQ, AWQ | Paquete Python y contenedores |
+| KoboldCpp (este repositorio) | Servidor de inferencia GGUF | AGPL-3.0 | Binario ELF x64 | Espejo de release oficial v1.121 |
+| llama.cpp | Motor de inferencia GGUF | MIT | Codigo fuente y binarios | GitHub oficial |
+| Ollama | Gestor y servidor de modelos | MIT | Binario + repositorio de modelos | Web oficial |
+| vLLM | Servidor de inferencia de alto rendimiento | Apache-2.0 | Paquete Python | PyPI / GitHub |
 
-La comparativa se limita a la categoria de herramienta de inferencia; no procede comparar parametros, contexto o rendimiento de modelos porque el repositorio no contiene ninguno.
+La comparacion se limita a la categoria de herramienta de inferencia, ya que el repositorio no contiene un modelo de lenguaje comparable. No se dispone de datos de rendimiento para comparar numericamente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no debe citarse como modelo de lenguaje ni atribuirsele capacidades de generacion propias.
-- Solo hay un artefacto publicado para Linux x86-64; no se ofrecen binarios para Windows, macOS ni ARM en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado en noviembre de 2026; su mantenimiento y actualizacion a futuras versiones no estan garantizados.
-- La licencia AGPL-3.0 impone obligaciones fuertes: si se ofrece el software como servicio en red, debe ponerse a disposicion el codigo fuente correspondiente.
-- Riesgo de supply chain: conviene verificar siempre el SHA256 contra la release oficial de GitHub antes de ejecutar el binario.
-- No se documentan sesgos, alucinaciones ni limitaciones de idioma del binario, ya que dependen del modelo GGUF cargado.
-- La model card no detalla los tipos de cuantizacion ni los backends GPU soportados por esta version concreta.
+- No es un modelo de lenguaje: no debe evaluarse como tal ni usarse para generacion de texto en produccion.
+- El binario esta compilado solo para Linux x64; no se ofrecen builds para Windows, macOS ni ARM en la informacion disponible.
+- La licencia AGPL-3.0 del binario impone obligaciones de liberacion de codigo fuente si se ofrece como servicio en red; es un caveat relevante para uso comercial.
+- El modelo sonda stories15M tiene licencia MIT, pero su calidad es irrelevante para tareas reales.
+- El repositorio es un espejo no oficial; aunque los hashes coinciden con los oficiales, la confianza ultima debe recaer en la release oficial de GitHub.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque no hay un modelo de proposito general en el repositorio.
+- La fecha de creacion indicada (2026-11-18) es posterior a la fecha actual, lo que sugiere un posible error en los metadatos del repositorio; conviene verificar la procedencia antes de usarlo en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/roy1987lam/koboldcpp-mirror
 - Release oficial de KoboldCpp v1.121: https://github.com/LostRuins/koboldcpp/releases/tag/v1.121
-- Codigo fuente de la version v1.121: https://github.com/LostRuins/koboldcpp/tree/v1.121
-- Licencia AGPL-3.0 del proyecto: https://github.com/LostRuins/koboldcpp/blob/concedo/LICENSE.md
+- Codigo fuente oficial (tag v1.121): https://github.com/LostRuins/koboldcpp/tree/v1.121
+- Licencia AGPL-3.0 de KoboldCpp: https://github.com/LostRuins/koboldcpp/blob/concedo/LICENSE.md
+- Modelo sonda stories15M (origen): https://huggingface.co/ggml-org/models-moved/blob/main/tinyllamas/stories15M-q4_0.gguf
+- Modelo original tinyllamas de karpathy: https://huggingface.co/karpathy/tinyllamas

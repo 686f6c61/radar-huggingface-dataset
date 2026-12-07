@@ -2,91 +2,90 @@
 
 ## Resumen
 
-qwen3-14b-acredita es un ajuste fino del modelo Qwen3-14B-Instruct de Alibaba, desarrollado por el usuario raulgdp. El modelo está especializado en el dominio de la acreditación académica del programa de Ingeniería de Sistemas y Computación (EISC) de la Universidad del Valle, Colombia, y se ha entrenado sobre el corpus de documentos del Consejo Nacional de Acreditación (CNA). Resuelve el problema de responder consultas precisas y exhaustivas sobre normativa, informes de autoevaluación y reglamentos internos de dicho programa, un dominio muy específico donde los modelos generalistas suelen dar respuestas incompletas o desactualizadas.
+ChatAcredita es un ajuste fino de Qwen3-14B-Instruct especializado en acreditación universitaria colombiana bajo el marco del Consejo Nacional de Acreditación (CNA). Lo desarrolla Raul Ernesto Gutierrez de Piñerez Reyes en la Escuela de Ingeniería de Sistemas y Computación (EISC) de la Universidad del Valle (Cali, Colombia). El modelo parte de los 14.768.307.200 parámetros del Qwen3-14B-Instruct original y se entrena mediante QLoRA NF4 sobre un corpus documental institucional de 233 documentos del CNA de la Universidad del Valle.
 
-El ajuste se ha realizado mediante QLoRA en 4 bits (NF4) sobre el modelo base de 14.768 millones de parámetros, con una longitud máxima de secuencia de 4096 tokens y un batch efectivo de 16, empleando una GPU A100 de 40 GB. La estrategia de generación de datos sigue el formato RAFT (Retrieval-Augmented Fine-Tuning), donde cada par pregunta-respuesta incorpora un fragmento de contexto real junto con dos distractores, lo que entrena al modelo para discriminar la información relevante del ruido documental.
+El problema que aborda es la consulta y síntesis de documentación de acreditación (autoevaluación, RAAC, resoluciones del MEN, reglamentos y lineamientos CNA), una tarea con vocabulario técnico muy específico y donde los modelos generalistas suelen responder de forma genérica o sin trazabilidad de fuente. El ajuste se realiza con un pipeline RAFT (Retrieval-Augmented Fine-Tuning) de segunda generación que genera 1.437 pares pregunta-respuesta sintéticos usando DeepSeek-R1-0528 como modelo teacher, con respuestas de 403 a 1.157 caracteres (media de 714) y marcas de trazabilidad del tipo `[Fuente: archivo.pdf]`.
 
-Es relevante ahora porque demuestra un patrón reproducible de especialización vertical: partir de un modelo abierto potente, generar datos sintéticos con un teacher de razonamiento (DeepSeek-R1-0528) y filtrar con técnicas de verificación (RAG-VSD) para obtener un asistente de dominio acotado. Su licencia Apache 2.0 y su compatibilidad con el ecosistema Transformers lo hacen directamente desplegable en entornos universitarios y administrativos.
+Es relevante ahora porque demuestra un patrón reproducible de especialización de un modelo abierto de 14B en un dominio institucional concreto mediante QLoRA sobre una única A100 de 40 GB, y porque se publica con licencia Apache 2.0 y un ecosistema asociado (ChatAcredita PRO, con búsqueda híbrida BM25 + Qdrant y reranking) que lo sitúa como backbone de un sistema RAG multi-agente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste QLoRA |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino QLoRA NF4 sobre Qwen/Qwen3-14B-Instruct |
 | Parametros totales | 14.768.307.200 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens en entrenamiento (contexto nativo del base no especificado en la informacion disponible) |
-| Tipos de cuantizacion | NF4 4-bit durante el entrenamiento; pesos publicados en safetensors (cuantizacion de inferencia no especificada) |
-| Idiomas soportados | es (espanol) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-14B-Instruct) |
+| Tipos de cuantizacion | Entrenamiento en NF4 4-bit con doble cuantizacion (QLoRA); pesos publicados en safetensors (BF16); no se documentan GGUF ni otras variantes |
+| Idiomas soportados | Espanol (es) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tamano del repo: 59,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-14B-Instruct, un transformer decoder-only denso de 14.768 millones de parametros. Sobre el se aplica un ajuste QLoRA con cuantizacion NF4 de 4 bits, entrenado en una A100 de 40 GB con max_seq_length de 4096 y batch efectivo de 16. El corpus de entrenamiento consta de 487 PDFs que incluyen documentos del CNA, informes de autoevaluacion y reglamentos del programa EISC.
+El modelo es un transformer decoder-only denso de 14.768.307.200 parametros, inicializado desde Qwen/Qwen3-14B-Instruct. El ajuste se realiza con QLoRA en cuantizacion NF4 de 4 bits con doble cuantizacion, rango LoRA 16 y alpha 32, aplicado a las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Se entrenan 3 epocas con learning rate 2e-4, batch size 4 y acumulacion de gradiente 4 (batch efectivo 16), optimizador paged_adamw_8bit y precision BF16 sobre una NVIDIA A100 de 40 GB.
 
-La generacion de datos sigue un pipeline RAFT: el teacher deepseek/deepseek-r1-0528, invocado via OpenRouter, produce pares pregunta-respuesta exhaustivos con listas completas; cada par se enriquece con un chunk de contexto real mas dos distractores. Posteriormente se aplica filtrado RAG-VSD y un filtro de longitud minima de salida superior a 100 tokens. Esta combinacion busca que el modelo aprenda a citar y priorizar el contexto correcto frente a distractores, una habilidad clave en tareas de recuperacion aumentada.
+El pipeline RAFT v2 consta de tres fases. Primero, un corpus de 233 documentos del CNA de la Universidad del Valle (autoevaluacion, RAAC, resoluciones del MEN, reglamentos academicos, programaciones academicas y lineamientos CNA) con chunking semantico y deteccion de terminos tecnicos. Segundo, generacion sintetica de 1.437 pares QA con DeepSeek-R1-0528 como teacher via OpenRouter, con respuestas de 403 a 1.157 caracteres y trazabilidad de fuente; la distribucion tematica es 46 % acreditacion y factores CNA, 32 % otros documentos institucionales, 8 % programas academicos de Tecnologia, 8 % RAAC, 4 % resoluciones MEN y 2 % reglamentos. Tercero, filtrado RAG-VSD con tres umbrales (solapamiento lexico, similitud semantica en Qdrant y densidad de terminos CNA). Respecto al pipeline v1, que usaba un teacher propio de 350M preentrenado durante 38 horas en una RTX 4090, la v2 sustituye ese teacher por un modelo frontier y pasa de respuestas de unos 200 caracteres a una media de 714, ademas de incorporar trazabilidad de fuente.
 
 ## Capacidades
 
-- Generacion de texto en espanol con registro tecnico-administrativo.
-- Respuesta a consultas sobre normativa CNA, autoevaluacion y reglamentos del programa EISC.
-- Razonamiento sobre contexto documental con distractores (entrenado en formato RAFT).
-- Produccion de respuestas exhaustivas con listas completas, segun el diseno del dataset.
-- Capacidades heredadas del modelo base Qwen3-14B-Instruct (razonamiento general, codigo y matematicas) potencialmente preservadas, aunque no verificadas en la informacion disponible.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para este ajuste.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas para este ajuste.
-- Capacidades multilingues: limitadas al espanol segun la model card.
+- Generacion de texto conversacional en espanol con formato de chat (apply_chat_template) y rol de sistema configurable.
+- Consulta y sintesis de documentacion de acreditacion universitaria colombiana: factores CNA, autoevaluacion, RAAC, resoluciones del MEN, reglamentos y programaciones academicas.
+- Respuestas con trazabilidad de fuente en el formato `[Fuente: archivo.pdf]`, aprendida durante el ajuste RAFT.
+- Uso como backbone de LLM en sistemas RAG: el modelo esta disenado para operar con contexto recuperado (busqueda hibrida BM25 + embeddings densos y reranking en ChatAcredita PRO).
+- Capacidad multilingue limitada al espanol segun los metadatos del modelo.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito, aunque el modelo base Qwen3-14B-Instruct pueda disponer de algunas de ellas.
 
 ## Casos de uso
 
-- Atencion a estudiantes y aspirantes: responder consultas sobre requisitos, plazos y criterios de acreditacion del programa EISC, usando el corpus normativo como base y el formato RAFT para priorizar la fuente correcta.
-- Asistencia a comites de autoevaluacion: redactar borradores de informes y sintetizar evidencias a partir de los documentos CNA, reduciendo el tiempo de preparacion de expedientes.
-- Busqueda documental aumentada: integrarse como generador en un pipeline RAG sobre los 487 PDFs del corpus, aprovechando su entrenamiento con contexto y distractores para citar fragmentos relevantes.
-- Formacion interna de personal administrativo: servir como tutor que explica reglamentos y procedimientos del programa con lenguaje consistente y exhaustivo.
-- Soporte a la elaboracion de respuestas a observaciones del CNA: generar listas completas de acciones y evidencias requeridas para cada criterio de acreditacion.
-- Prototipado de asistentes verticales en educacion superior: servir de plantilla reproducible para otros programas que quieran especializar un modelo abierto sobre su propia normativa.
-- Generacion de FAQ institucional: producir pares pregunta-respuesta de referencia a partir de la documentacion, reutilizables en portales web o chatbots.
+- Atencion a equipos de autoevaluacion: responder consultas sobre los factores y caracteristicas del modelo de acreditacion del CNA citando los documentos institucionales correspondientes, lo que reduce el tiempo de busqueda manual en el corpus de 233 documentos.
+- Preparacion de informes de renovacion de acreditacion (RAAC): generar borradores de secciones a partir de la documentacion existente, con marcas de fuente que permiten verificar cada afirmacion contra el PDF original.
+- Asistente RAG interno para oficinas de calidad academica: integrar el modelo como agente de sintesis en un pipeline con recuperacion hibrida y reranking, de modo que las respuestas se fundamenten en fragmentos recuperados del corpus CNA.
+- Formacion de personal nuevo: explicar conceptos del marco CNA (factores, caracteristicas, evidencias) en lenguaje claro a partir de los lineamientos oficiales, con un registro linguistico alto heredado del teacher frontier.
+- Consulta de normativa interna: resolver preguntas sobre reglamentos academicos, resoluciones del MEN y programaciones academicas de la Universidad del Valle, un ambito donde un modelo generalista suele responder con informacion generica.
+- Apoyo a la revision documental de programas academicos de Tecnologia: contrastar y resumir la documentacion de programas especificos, dado que el corpus de entrenamiento incluye un 8 % de pares QA de este tipo.
+- Prototipado de asistentes institucionales en otras IES: servir como punto de partida para un reajuste con QLoRA sobre el corpus propio de otra universidad, aprovechando la receta RAFT v2 publicada y la licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones especificas del dominio CNA.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 30 GB para los 14.768 millones de parametros, mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion 8 bits: alrededor de 16 GB.
-- VRAM estimada en cuantizacion 4 bits: alrededor de 9-10 GB.
-- GPU profesionales recomendadas: A100 40 GB (usada en entrenamiento), H100, L40S, A6000.
-- GPU de consumo: posible en RTX 4090 (24 GB) en 8 o 4 bits; en 4 bits podria caber en GPUs de 12-16 GB con contexto reducido.
-- Opciones de despliegue: transformers (segun la model card), vLLM, TGI, llama.cpp/Ollama si se generan pesos GGUF (no incluidos en el repo).
+- VRAM estimada para inferencia en BF16: aproximadamente 29,5 GB solo para pesos (14.768.307.200 parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica requiere del orden de 32-40 GB.
+- VRAM estimada en cuantizacion de 8 bits: unos 15 GB para pesos; en 4 bits (GPTQ/AWQ, no publicados oficialmente para este modelo): unos 8-9 GB.
+- GPU recomendadas: A100 40 GB o H100 para BF16; el entrenamiento se realizo en una unica A100 de 40 GB.
+- GPU de consumo: no cabe en BF16 en tarjetas de 24 GB (RTX 4090, RTX 3090) sin cuantizacion; con cuantizacion de 4 bits podria caber en 24 GB, aunque no se distribuyen pesos GGUF oficiales.
+- Opciones de despliegue: transformers con `device_map="auto"` segun la model card; vLLM, TGI o llama.cpp/Ollama requeririan conversion de pesos no documentada por el autor.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3-14b-acredita | 14.768 M | 4096 en entrenamiento | Acreditacion CNA / EISC Univalle | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-14B (base) | 14.768 M | no disponible en esta ficha | Generalista | Apache 2.0 | Hugging Face |
-| deepseek/deepseek-r1-0528 (teacher) | no disponible | no disponible | Razonamiento general | no disponible | OpenRouter |
+| ChatAcredita (qwen3-14b-acredita) | 14,77 B | No disponible | Acreditacion CNA, Universidad del Valle, espanol | Apache 2.0 | Hugging Face, 342 descargas |
+| Qwen/Qwen3-14B-Instruct (base) | 14,77 B | No disponible en la informacion | Proposito general, multilingue | Apache 2.0 | Hugging Face |
+| GPT-acredita-350M (RAFT v1, mismo autor) | 350 M | No disponible | Acreditacion CNA, registro linguistico muy in-domain | No disponible | No disponible en la informacion |
 
-La comparativa con otros ajustes verticales de dominio no esta disponible en la informacion proporcionada.
+La comparacion con otros ajustes especializados en acreditacion universitaria colombiana no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy acotado: el ajuste esta orientado al corpus CNA y al programa EISC de la Universidad del Valle; su rendimiento fuera de ese ambito puede degradarse respecto al modelo base.
-- Riesgo de alucinacion en consultas normativas: aunque el formato RAFT reduce el riesgo, no lo elimina; conviene verificar citas y cifras contra los documentos originales.
-- Idioma: la model card declara solo espanol; el uso en otros idiomas no esta garantizado.
-- Contexto de entrenamiento de 4096 tokens: documentos o conversaciones mas largas pueden requerir troceado o un pipeline RAG externo.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; el corpus proviene de una unica institucion, lo que puede introducir sesgo institucional.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre la exactitud del contenido normativo.
-- Datos sinteticos: parte del entrenamiento depende de salidas de un teacher externo, con el riesgo de heredar errores o estilo del mismo.
-- Fecha de creacion registrada en 2026 y actualizacion en diciembre de 2026; conviene comprobar la vigencia normativa del corpus.
+- Entrenado exclusivamente sobre documentos de la Universidad del Valle; puede no generalizar a otras instituciones de educacion superior colombianas sin un ajuste adicional.
+- El corpus cubre principalmente el periodo 2019-2026; documentos anteriores del CNA pueden no estar representados.
+- No es un modelo de proposito general: su rendimiento fuera del dominio de acreditacion universitaria colombiana no ha sido evaluado.
+- Las respuestas deben contrastarse con los documentos oficiales del CNA antes de tomar decisiones institucionales.
+- Riesgo de alucinacion: aunque el entrenamiento RAFT fomenta la trazabilidad de fuente, las citas `[Fuente: archivo.pdf]` pueden ser incorrectas o inventadas y deben verificarse.
+- Sesgos: no se documentan evaluaciones de sesgo en la model card; el corpus institucional de una sola universidad puede introducir sesgos de perspectiva institucional.
+- Limitacion idiomatica: los metadatos declaran solo espanol; el rendimiento en otros idiomas no esta evaluado.
+- Licencia Apache 2.0 permite uso comercial, pero la condicion de modelo derivado de Qwen3-14B-Instruct obliga a revisar los terminos del modelo base.
+- El modelo se distribuye en safetensors BF16 sin variantes GGUF, lo que complica el despliegue en hardware de consumo.
+- No se han publicado benchmarks ni evaluaciones cuantitativas de calidad en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/raulgdp/qwen3-14b-acredita
-- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Teacher referenciado: deepseek/deepseek-r1-0528 via OpenRouter (sin URL directa en la informacion disponible)
-- Paper RAFT (referencia metodologica): no disponible en la informacion proporcionada
-- Repositorio o demo del autor: no disponible en la informacion proporcionada
+- Modelo base: https://huggingface.co/Qwen/Qwen3-14B-Instruct
+- Dataset de entrenamiento: https://huggingface.co/datasets/raulgdp/dataset-raft-cna-v2
+- Repositorio ChatAcredita PRO: https://github.com/raulgdp/chatacredita-pro
+- Consejo Nacional de Acreditacion (CNA): https://www.cna.gov.co/

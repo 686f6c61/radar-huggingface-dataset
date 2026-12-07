@@ -56,11 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Docs: login",
-      "url": "https://docs.google.com/document/create?hl=pt-br",
-      "snippet": "Acesse o Google Docs com uma Conta do Google pessoal ou uma conta do Google Workspace, para uso comercial."
-    }
-  ]
+  "sources": []
 }

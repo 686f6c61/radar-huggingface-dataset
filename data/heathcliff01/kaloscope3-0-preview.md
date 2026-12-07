@@ -2,119 +2,124 @@
 
 ## Resumen
 
-Kaloscope 3.0 Preview es un modelo de representación visual y recuperación de imágenes orientado específicamente a ilustración de estilo anime. Lo desarrolla el usuario de Hugging Face heathcliff01 y se apoya en el backbone DINOv3 ViT-B/16 con pesos preentrenados LVD-1689M, sobre el que se añade una cabeza de proyección que genera vectores de 256 dimensiones listos para indexar en un sistema de búsqueda por similitud coseno.
+Kaloscope 3.0 Preview es un modelo de visión por computador orientado a la identificación de artistas de ilustración anime, la extracción de representaciones visuales y la recuperación de estilos. Lo desarrolla el usuario heathcliff01 y se construye sobre DINOv3 ViT-B/16 (pesos preentrenados LVD-1689M), al que se añade un cabezal de proyección que produce vectores de 256 dimensiones para búsqueda por similitud coseno. El modelo aprende representaciones mediante aprendizaje de similitud sobre pares de imágenes del mismo artista con proximidad temporal, en lugar de una clasificación cerrada clásica.
 
-El problema que resuelve es el de la búsqueda de ilustraciones parecidas y la propuesta de ilustradores candidatos a partir de una imagen de referencia, sin necesidad de una cabeza de clasificación cerrada. Frente a Kaloscope 2.0, basado en LSNet y con salida de probabilidades sobre un conjunto fijo de artistas, la versión 3.0 adopta aprendizaje de similitud: permite vectorizar galerías nuevas y ampliar un índice de recuperación sin reentrenar el modelo.
+La versión Preview corresponde al checkpoint óptimo del paso 46.000 de un entrenamiento completo sobre 6.569.159 imágenes de Danbooru2026. Además del modelo de representación original, se publica una variante v1 con un cabezal lineal de clasificación entrenado sobre el backbone congelado que cubre 44.129 clases de artista. El modelo es relevante para quienes construyen sistemas de búsqueda visual, recomendación de ilustradores o indexación de galerías de arte digital, porque permite extraer vectores reutilizables y ampliar índices con nuevas imágenes sin reentrenar el backbone.
 
-El modelo tiene 88.423.938 parámetros (~88,42 M, incluyendo temperatura y sesgo entrenables), recibe imágenes RGB de 512×512 píxeles y devuelve un tensor de 1792 dimensiones en el que las primeras 1536 corresponden al backbone y las 256 últimas al vector de proyección recomendado para recuperación. Se distribuye bajo licencia DINOv3 y su publicación es una versión preliminar ("preview") correspondiente al paso 46.000 del entrenamiento.
+El repositorio ocupa 1,2 GB y la licencia es la de DINOv3 (licencia "other"), lo que condiciona su uso comercial. El modelo declara únicamente el idioma chino en sus metadatos, aunque su naturaleza es puramente visual y no procesa texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer DINOv3 ViT-B/16 con cabeza de proyección MLP (Linear 1536→1536 → GELU → Linear 1536→256) |
-| Parametros totales | 88.423.938 (~88,42 M), incluye temperatura y sesgo entrenables |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada fija de 512×512 px, equivalente a 1025 tokens de parche con patch size 16) |
-| Tipos de cuantizacion | No disponible (no se documentan variantes cuantizadas) |
-| Idiomas soportados | No procesa texto. La model card está redactada en chino (etiqueta de idioma `zh`); el modelo opera sobre imágenes |
-| Licencia | DINOv3 License (`license: other`, `license_name: dinov3`) |
-| Formato de pesos | Checkpoint PyTorch `.pt` (`best.pt`) con claves `model_config` y `model`; no se publican safetensors |
-| Dimension de salida | 1792 (1536 backbone + 256 proyección); el vector recomendado para recuperación es el de 256 dimensiones, normalizado L2 |
-| Representacion del backbone | Concatenación del token CLS y la media de los tokens de parche, 1536 dimensiones |
-| Entrada | RGB, escalado proporcional del lado corto a 512 y recorte central a 512×512; normalización ImageNet interna |
-| Cabeza de clasificacion | Ninguna |
-| Tamano del repositorio | 0,6 GB |
+| Arquitectura | DINOv3 ViT-B/16 con cabezal de proyección lineal (Linear 1536→1536, GELU, Linear 1536→256) |
+| Parametros totales | 88.423.938 (modelo de representación); 156.250.211 con cabezal de clasificación de 44.129 clases |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; entrada de imagen 512×512) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | zh (según metadatos; el modelo es visual y no procesa lenguaje) |
+| Licencia | other (licencia DINOv3, ver LICENSE.md) |
+| Formato de pesos | safetensors (repo); checkpoints de entrenamiento en best.pt |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de un ViT-B/16 de DINOv3 (12 bloques Transformer, dimensión de embedding 768) y añade una cabeza de proyección lineal de 1536 a 1536 con activación GELU y una segunda capa lineal de 1536 a 256. Durante el ajuste fino solo se entrenan los cuatro últimos bloques Transformer (8 a 11) y la capa de normalización final, además de la cabeza de proyección. La pérdida es una sigmoid loss por pares con temperatura y sesgo aprendibles: `sum_valid_pairs softplus(-y_ij * (temperature * cosine(z_i, z_j) + bias)) / global_batch`, calculada sobre el batch global. No se emplearon CE, VICReg, Gram Anchoring ni EMA en esta configuración de ajuste.
+El backbone es un Vision Transformer DINOv3 ViT-B/16 preentrenado con LVD-1689M. La representación de imagen se obtiene concatenando el token CLS con la media de los tokens de parche, dando 1536 dimensiones, que se proyectan a 256 dimensiones mediante un cabezal lineal con GELU. La entrada es RGB con el lado corto escalado a 512 y recorte central a 512×512; la normalización ImageNet se aplica dentro del codificador. Solo se entrenaron los últimos cuatro bloques Transformer (8–11) y la capa de normalización final, junto con el cabezal de proyección.
 
-El entrenamiento utilizó un dataset local Danbooru2026 ya filtrado y deduplicado, con división por familias de obras, sumando 6.569.159 imágenes. La supervisión proviene de etiquetas de artista único ya existentes, fecha de publicación y agrupación por año, sin etiquetas generadas ni imágenes sintéticas. Se definen como pares positivos los del mismo artista con fecha de publicación a menos de 365 días y pertenecientes a familias de obra distintas; como negativos, los de artistas únicos diferentes y familias de obra distintas. Se ignoran la propia imagen, la misma familia de obra y los pares del mismo artista separados por más de 365 días. El muestreo combina recorrido completo del dataset (mitad de los anclas) con muestreo equilibrado por artista y grupo de año (otra mitad), y la relación positivo/negativo se determina por la diferencia temporal entre imágenes.
-
-La infraestructura fue de 8 GPU NVIDIA H100 de 80 GB en precisión mixta BF16, con batch de 256 por tarjeta y un pool global real de 2048 pares, optimizador AdamW, learning rates de 2e-5 (backbone), 2e-4 (cabeza de proyección) y 1e-3 (temperatura y sesgo), weight decay 0,05, recorte de gradiente 1,0, 1000 pasos de warmup y semilla 20261004. La selección de checkpoint se hizo con Hit@10 temporal macro-promediado por artista en el conjunto de desarrollo; el entrenamiento se detuvo por meseta en el paso 52.000 tras unas 32 horas, y el checkpoint publicado es el mejor, del paso 46.000.
+El entrenamiento usó 8 GPU NVIDIA H100 de 80 GB en precisión BF16 mixta, con batch de 256 por tarjeta y un pool global de 2.048 pares, optimizador AdamW, learning rate de 2e-5 para el backbone y 2e-4 para el cabezal, weight decay 0,05, gradient clipping 1,0 y 1.000 pasos de warmup. Se empleó una pérdida sigmoide por pares con temperatura y sesgo aprendibles sobre similitud coseno. Los positivos son pares del mismo artista con diferencia de fecha de publicación no superior a 365 días y distinto grupo de obra; los negativos son de distinto artista y distinto grupo de obra. El entrenamiento completo duró unas 32 horas y se detuvo por meseta en el paso 52.000, seleccionándose el paso 46.000 por Hit@10 temporal macro-promediado por artista en el conjunto de desarrollo.
 
 ## Capacidades
 
-- Extracción de características de imagen: genera un vector de 256 dimensiones (más un vector de backbone de 1536) para cualquier imagen RGB de 512×512.
-- Recuperación de imágenes por similitud: ordenación por similitud coseno sobre vectores normalizados L2, adecuada para índices de galería.
-- Búsqueda de referencias visuales y estilísticas en ilustración de estilo anime, incluyendo coincidencia dentro de una galería anotada.
-- Propuesta de artistas candidatos a partir de una imagen de consulta, siempre que exista una galería con etiquetas de artista y se agreguen los resultados por similitud.
-- Recuperación temporal: el objetivo de entrenamiento incorpora la proximidad temporal (ventana de 365 días), lo que permite buscar obras del mismo artista en periodos cercanos.
-- No dispone de cabeza de clasificación, tool calling, function calling ni capacidades de agente; no genera texto ni imágenes.
-- No procesa lenguaje natural: no hay capacidades multilingües en el sentido textual, solo la etiqueta de idioma `zh` de la model card.
-- No se documentan interfaces para ComfyUI, IP-Adapter ni nodos de versiones anteriores; la integración requiere código propio con el módulo `dinov3.finetune.temporal.model.Encoder`.
+- Extracción de características visuales de ilustraciones anime: genera vectores de 256 dimensiones L2-normalizados aptos para búsqueda por similitud coseno.
+- Recuperación de imágenes similares (image-retrieval) sobre galerías indexadas.
+- Identificación de artista mediante votación kNN sobre la galería de referencia (sin cabezal entrenado).
+- Clasificación cerrada de artista con el cabezal v1 de 44.129 clases (variante separada).
+- Agrupamiento de estilos mediante KMeans esférico sobre los vectores de 256 dimensiones.
+- Extracción de características de imagen de propósito general (image-feature-extraction) heredada de DINOv3.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente visual.
+- Capacidades multilingües no aplicables; los metadatos declaran solo zh.
 
 ## Casos de uso
 
-- Búsqueda de ilustraciones similares en una plataforma de arte: se vectorizan todas las obras de la galería con el vector de 256 dimensiones y se responde a una consulta ordenando por similitud coseno; el índice puede ampliarse con obras nuevas sin reentrenar nada, algo que la versión 2.0 basada en clasificador no permitía.
-- Sugerencia de ilustradores candidatos: dada una imagen de referencia, se recuperan las obras más similares y se agregan sus etiquetas de artista para proponer una lista de candidatos; el autor advierte que la similitud no es una probabilidad calibrada y que el resultado depende de la cobertura de la galería.
-- Curación y deduplicación de datasets de ilustración: los vectores permiten agrupar obras muy próximas en el espacio de representación para detectar duplicados o familias de obras, algo útil para evitar fugas entre particiones de entrenamiento y evaluación en proyectos propios.
-- Seguimiento de la evolución estilística de un artista: la métrica temporal Hit@10, definida sobre pares del mismo artista a menos de 365 días, está alineada con la tarea de localizar obras de una misma etapa creativa, útil en estudios de catálogo o archivo.
-- Sistemas de recomendación tipo "más de este artista" o "parecido a esta obra": integrable en aplicaciones de galería, escritorio o herramientas creativas mediante el servidor de inferencia propio del proyecto, siempre que se gestione el índice de vectores por versión de modelo.
-- Construcción de características para clasificadores posteriores: al no tener cabeza de clasificación, los 1536 o 256 valores pueden alimentar un clasificador de estilos, etiquetas o temáticas entrenado por el usuario sobre su propio conjunto de datos.
-- Investigación sobre representación de estilo visual: el modelo es un caso de ajuste fino con supervisión débil temporal sobre DINOv3, útil para experimentos de probing, comparación de espacios de representación y análisis de sesgo hacia la identidad del artista.
+- Búsqueda inversa de ilustraciones: indexar una galería con los vectores de 256 dimensiones y recuperar las imágenes más similares a una consulta mediante similitud coseno, aprovechando que la representación está optimizada para agrupar por artista.
+- Identificación de artista en una imagen nueva: usar votación kNN ponderada por similitud con k=5 sobre una galería etiquetada, opción que el autor señala como punto de partida para validación en aplicaciones.
+- Enriquecimiento de catálogos: asignar automáticamente un artista candidato a imágenes sin etiquetar usando el cabezal v1 de 44.129 clases, con revisión humana posterior.
+- Agrupación y curación de colecciones: aplicar KMeans esférico sobre los vectores para organizar grandes volúmenes de ilustraciones por similitud visual y detectar estilos afines.
+- Sistemas de recomendación de ilustradores: dado el historial de imágenes que le gustan a un usuario, recuperar artistas con representaciones cercanas en el espacio de 256 dimensiones.
+- Detección de duplicados y near-duplicates: comparar vectores L2-normalizados para localizar imágenes repetidas o variantes de una misma obra en una plataforma.
+- Moderación y trazabilidad de contenido: indexar obras y localizar su origen o artista probable para verificar atribuciones y derechos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor para el paso 46.000, usando el vector de proyección de 256 dimensiones con normalización L2 y ordenación por similitud coseno.
+Resultados del vector de proyección de 256 dimensiones en el paso 46.000, sobre conjunto de desarrollo fijo, con similitud coseno:
 
-| Metrica | Kaloscope 3.0 Preview (paso 46000) | Backbone DINOv3 ViT-B/16 sin ajustar |
+| Métrica | Resultado |
+|---|---:|
+| Recuperación de artista Top-1, galería convencional | 95,23% |
+| Recuperación de artista Top-1, contenido cruzado | 83,29% |
+| Hit@10 temporal, galería convencional | 96,50% |
+| Hit@1 temporal, contenido cruzado | 60,86% |
+| Hit@10 temporal macro-promediado por artista, contenido cruzado (criterio de selección) | 87,78% |
+
+Comparación con el backbone DINOv3 sin ajuste en el mismo panel:
+
+| Métrica | DINOv3 original (1536D) | Kaloscope 3.0 (256D) |
 |---|---:|---:|
-| Recuperación de artista Top-1, galería convencional | 95,23 % | 31,85 % |
-| Recuperación de artista Top-1, galería cross-content | 83,29 % | 10,38 % |
-| Hit@10 temporal, galería convencional | 96,50 % | no disponible |
-| Hit@1 temporal, cross-content | 60,86 % | no disponible |
-| Hit@10 temporal macro-promediado por artista, cross-content (métrica de selección) | 87,78 % | 18,18 % |
+| Top-1 artista, galería convencional | 31,85% | 95,23% |
+| Top-1 artista, contenido cruzado | 10,38% | 83,29% |
+| Hit@10 temporal macro, contenido cruzado | 18,18% | 87,78% |
 
-Contexto de evaluación facilitado en la model card: galería de 16.217 imágenes proveniente del conjunto de entrenamiento; 1.972 consultas válidas en la evaluación convencional, cubriendo 512 artistas vistos en entrenamiento; 1.137 consultas válidas en la evaluación cross-content, cubriendo 365 artistas, con consultas y candidatas sin intersección de etiquetas de personaje ni de obra. La comparación con el backbone original es entre características sin ajustar y características proyectadas tras ajuste, con dimensiones distintas. El 5 % reservado como conjunto de test sellado no se utilizó en estas evaluaciones.
+Votación kNN (256D), precisión de artista:
+
+| k | Convencional uniforme | Convencional ponderada | Contenido cruzado uniforme | Contenido cruzado ponderada |
+|---:|---:|---:|---:|---:|
+| 1 | 95,23% | 95,23% | 83,29% | 83,29% |
+| 5 | 95,99% | 96,45% | 82,15% | 84,08% |
+| 10 | 96,10% | 96,60% | 78,63% | 83,55% |
+| 20 | 95,59% | 96,65% | 70,89% | 81,62% |
+
+KMeans esférico con 512 clústeres (media de tres semillas):
+
+| Representación | ARI artista | AMI artista | Precisión tras mapeo de clúster |
+|---|---:|---:|---:|
+| DINOv3 original, 1536D | 0,1026 | 0,1781 | 13,78% |
+| Backbone principal, 1536D | 0,5997 | 0,6977 | 70,33% |
+| Proyección principal, 256D | 0,7670 | 0,8343 | 82,78% |
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: no hay medición publicada por el autor. Como referencia derivada del tamaño del modelo, los pesos ocupan aproximadamente 354 MB en FP32 y 177 MB en FP16/BF16; el consumo real depende del tamaño de lote y de las activaciones a 512×512, no cuantificado en la model card.
-- GPU recomendadas: cualquier GPU con soporte CUDA capaz de ejecutar ViT-B/16 a 512×512; el entrenamiento se realizó en 8× NVIDIA H100 de 80 GB, pero la inferencia es mucho menos exigente.
-- GPU de consumo: por número de parámetros (88,42 M) y resolución de entrada, es previsible que quepa en GPU de consumo con 8 GB o más, si bien esto no está verificado en la documentación publicada.
-- Entorno verificado: PyTorch 2.11.0+cu128 con el archivo `best.pt` real, entrada `[1,3,512,512]`, salida `[1,1792]`, vector de proyección `[1,256]` con norma 1 tras normalizar.
-- Opciones de despliegue: uso mediante el módulo propio `dinov3.finetune.temporal.model.Encoder` del repositorio kaloscope-dinov3, con dependencias numpy, Pillow, omegaconf y torch/torchvision. No es compatible con pipelines genéricos de clasificación de `transformers`.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje), ni exportación a ONNX o TensorRT.
-- Latencia y throughput: no disponibles; el autor indica expresamente que el retardo de inferencia y la memoria de despliegue no se han medido de forma independiente.
+- VRAM estimada para inferencia: el modelo de representación tiene unos 88 millones de parámetros; en BF16 requiere aproximadamente 0,2 GB de pesos, y en FP32 unos 0,35 GB. Con activaciones y batch pequeño cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en lote pequeño; para extracción masiva se recomiendan A100, H100 o RTX 4090 por throughput.
+- Cabe en GPU consumer: sí, en modelos como RTX 3060, RTX 4060, RTX 4090 y equivalentes.
+- Opciones de despliegue: el repo entrega safetensors, por lo que puede cargarse con PyTorch y Transformers; el código de referencia está en el repositorio kaloscope-dinov3. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Salida | Tarea | Licencia | Metrica publicada |
-|---|---|---|---|---|---|---|
-| Kaloscope 3.0 Preview | DINOv3 ViT-B/16 + cabeza de proyección | 88,42 M | Vector de 256 dim (recuperación) y 1536 dim (backbone) | Recuperación de imágenes y artistas candidatos | DINOv3 License | Top-1 de artista 95,23 % (galería convencional); Hit@10 temporal cross-content macro 87,78 % |
-| DINOv3 ViT-B/16 (LVD-1689M) | ViT-B/16 | no disponible en la información proporcionada | Vector de backbone | Representación visual general | DINOv3 License | Top-1 de artista 31,85 %; cross-content 10,38 %; Hit@10 temporal cross-content macro 18,18 % en el mismo panel |
-| Kaloscope 2.0 | LSNet con cabeza de clasificación | no disponible en la información proporcionada | Probabilidades sobre clases fijas de artista | Clasificación cerrada de artistas | no disponible en la información proporcionada | 90,13 % de Top-1 de clasificación (métrica no comparable con las anteriores) |
+| Modelo | Parámetros | Entrada | Salida | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| Kaloscope 3.0 Preview | 88,4 M (representación); 156,3 M con clasificador | 512×512 | 256D + 44.129 clases | DINOv3 (other) | Recuperación e identificación de artista anime |
+| DINOv3 ViT-B/16 | 86 M aprox. | variable | 1536D | DINOv3 (other) | Características visuales generales |
+| Kaloscope 2.0 | no disponible | no disponible | clasificación de artista | no disponible | Clasificación cerrada con LSNet |
 
-Las cifras de Kaloscope 2.0 y 3.0 no son comparables entre sí: corresponden a datos, rangos de clases y tareas distintos (clasificación frente a recuperación con galería fija), tal como advierte el propio autor. No se dispone de datos verificados de alternativas de recuperación de imágenes de estilo anime para ampliar la comparación.
+La comparación directa con DINOv3 original en el mismo panel muestra la mejora sustancial en tareas de recuperación de artista (Top-1 del 31,85% al 95,23%). Kaloscope 2.0 usaba LSNet y clasificación fija, por lo que no es directamente comparable en métricas ni protocolo de evaluación.
 
 ## Limitaciones y advertencias
 
-- Sesgo hacia la identidad del artista: el objetivo de entrenamiento usa "mismo artista y fecha próxima" como señal débil de estilo, no una etiqueta verificada de estilo similar. Artistas distintos con estilos parecidos pueden no recuperarse bien.
-- Confusión entre estilo y contenido: el modelo puede apoyarse en paleta, temática y composición; la evaluación cross-content solo restringe parcialmente esa mezcla y el autor no afirma haber desacoplado estilo y contenido.
-- Dependencia de la galería: sin una galería anotada no hay propuesta de artistas. La cobertura de la galería determina directamente la calidad del resultado.
-- Similitud no calibrada: los valores de similitud coseno no son probabilidades de artista ni de estilo; los umbrales de rechazo y las reglas de agregación de varias referencias deben validarse sobre datos reales de cada negocio.
-- Riesgo de atribución errónea: el modelo no debe usarse para determinar de forma concluyente la autoría de una obra.
-- Sin conjunto de test independiente: el 5 % sellado no se usó; las métricas publicadas provienen del conjunto de desarrollo y participaron en la selección de checkpoint y en la parada temprana, por lo que no equivalen a resultados en test independiente ni garantizan generalización a artistas no vistos.
-- Dominio limitado: no se validaron fotografías, diseños gráficos, páginas de manga, recortes agresivos, entradas en escala de grises ni estilos poco frecuentes. El recorte central puede eliminar contenido de imágenes con relaciones de aspecto extremas.
-- Idiomas: no procesa texto, por lo que la etiqueta `zh` se refiere únicamente a la documentación; no hay capacidades lingüísticas que evaluar.
-- Compatibilidad de versiones: los vectores generados por versiones distintas del modelo no son intercambiables; hay que reconstruir el índice al cambiar de versión.
-- Ausencia de componentes publicados: no hay cabeza de clasificación de artistas entrenada de forma independiente, modelo generativo, interfaz IP-Adapter ni compatibilidad con nodos de ComfyUI de la versión 2.0.
-- Licencia: el uso y la redistribución se rigen por la DINOv3 License, que hay que revisar antes de un despliegue comercial; los derechos sobre las imágenes de entrenamiento no se transfieren con el modelo.
-- Seguridad al cargar el checkpoint: el ejemplo oficial emplea `torch.load(..., weights_only=False)`, por lo que solo deben cargarse archivos de confianza, ya que un `.pt` puede contener estado de optimizador y RNG además de los pesos.
-- Reproducibilidad: el propio autor advierte que las cifras de la versión anterior no permiten calcular una mejora respecto a esta, dado el cambio de tarea y de datos.
+- Sesgo de identidad de artista: el objetivo de entrenamiento usa pares del mismo artista y proximidad temporal como señal débil de estilo; no es una etiqueta de estilo verificada por humanos, y distintos artistas pueden compartir estilo.
+- La fecha de publicación es un proxy de la época de creación y puede no coincidir con la fecha real de dibujo.
+- El recorte central puede eliminar contenido en imágenes con relaciones de aspecto extremas.
+- Los resultados se limitan a artistas vistos durante el entrenamiento en el panel de desarrollo; no se usó un conjunto de test sellado.
+- La evaluación de agrupamiento no ha sido validada por revisión humana de imágenes; los grupos no equivalen necesariamente a estilos naturales.
+- El número de clústeres óptimo depende del tamaño de la galería y no debe extrapolarse directamente a catálogos con decenas de miles de artistas.
+- La variante de clasificación v1 requiere la tabla de etiquetas correspondiente y un plugin que normalice la entrada de clasificación; no es compatible con la configuración LSNet de versiones anteriores.
+- La licencia DINOv3 (other) puede imponer restricciones al uso comercial; debe revisarse LICENSE.md antes de desplegar en producción.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos en la atribución de artista cuando la galería carece de referencias cercanas.
+- Los metadatos declaran solo chino como idioma, aunque el modelo no procesa texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/heathcliff01/Kaloscope3.0-preview
-- Repositorio de código kaloscope-dinov3: https://github.com/Chenkin-x/kaloscope-dinov3 (versión de referencia de la documentación: `95ade97`)
-- Modelo anterior Kaloscope 2.0: https://huggingface.co/heathcliff01/Kaloscope2.0
-- Métricas de selección de modelo: `evaluation.json` en el repositorio del modelo (https://huggingface.co/heathcliff01/Kaloscope3.0-preview/blob/main/evaluation.json)
-- Verificación de inferencia: `inference_verification.json` en el repositorio del modelo (https://huggingface.co/heathcliff01/Kaloscope3.0-preview/blob/main/inference_verification.json)
-- Licencia del modelo: `LICENSE.md` en el repositorio del modelo (https://huggingface.co/heathcliff01/Kaloscope3.0-preview/blob/main/LICENSE.md)
-- Licencia oficial DINOv3 de Meta: https://ai.meta.com/resources/models-and-libraries/dinov3-license/
-- Repositorio oficial de DINOv3: https://github.com/facebookresearch/dinov3
-- Artículo de DINOv3: https://arxiv.org/abs/2508.10104
-
-Nota: la búsqueda web realizada no ha devuelto resultados relevantes sobre este modelo; los enlaces anteriores proceden de la información de Hugging Face y de la model card.
+- Repositorio de código: https://github.com/Chenkin-x/kaloscope-dinov3
+- Versión anterior Kaloscope 2.0: https://huggingface.co/heathcliff01/Kaloscope2.0
+- Paper DINOv3 referenciado: arxiv:2508.10104
+- Licencia DINOv3: LICENSE.md en el repositorio del modelo

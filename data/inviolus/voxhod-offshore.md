@@ -2,97 +2,95 @@
 
 ## Resumen
 
-VoxHOD-Offshore es un detector de objetos en formato TensorFlow Lite (int8) diseñado para ejecutarse en microcontroladores y dispositivos de borde de muy bajos recursos, concretamente en la familia ESP32 (incluido el ESP32-P4). Lo desarrolla el autor de Hugging Face "inviolus" sobre la arquitectura VoxHOD de Erdem Aslan, y su tarea especifica es la deteccion de nadadores y personas en el agua a partir de imagenes aereas captadas por drones en entornos maritimos y de aguas abiertas, tratando embarcaciones, motos de agua, boyas y reflejos solares como negativos duros.
+VoxHOD-Offshore es un detector de objetos TinyML especializado en la detección de nadadores y personas en el agua a partir de imágenes aéreas capturadas por drones. Lo desarrolla el autor independiente inviolus como variante marítima del proyecto VoxHOD de Erdem Aslan, y está pensado para despliegue en microcontroladores de la familia ESP32, en concreto el ESP32-P4. El modelo resuelve el problema de la búsqueda y rescate en mar abierto (search-and-rescue, SAR) sobre hardware de muy bajo consumo, tratando embarcaciones, motos de agua, boyas y reflejos solares como negativos duros para reducir falsos positivos.
 
-El modelo resuelve un problema de busqueda y rescate (search-and-rescue) en el mar con hardware de coste minimo: en lugar de requerir una GPU, el modelo cabe en 74,7 KB (variante Nano) o 191 KB (variante flagship) y se ejecuta en un ESP32-P4 real a 155,36 ms por tesela. La arquitectura es un detector ancla-libre (anchor-free) que procesa una entrada de 160x160 pixeles y produce un mapa de calor de 40x40x1, es decir, una unica clase de salida basada en heatmap.
+Técnicamente es una red convolucional anchor-free con arquitectura de mapa de calor (heat-only) que transforma una entrada de 160×160 píxeles en una salida de 40×40×1. Se distribuye en formato TFLite con cuantización int8 y en dos tamaños principales: 74.7 KB (Nano) y 191 KB (Flagship). El modelo se entrena desde cero sobre el dataset público SeaDronesSee, de dominio público (CC0 1.0), lo que elimina cualquier restricción de datos no comerciales.
 
-La relevancia actual radica en que demuestra que la deteccion de personas en el agua puede desplegarse en el propio dron o en balizas de bajo consumo sin depender de conectividad ni de servidores, con resultados de recall competitivos (90,7% de recall a 0,3 falsos positivos por tesela en la variante flagship) sobre el conjunto de test SeaDronesSee.
+Su relevancia actual radica en demostrar que la detección de personas en el agua con precisión cercana al 90 % de recall es viable en un microcontrolador de 360 MHz con un presupuesto de memoria de unos 212 KB y latencias de 155 ms por tesela, habilitando drones de rescate autónomos de bajo coste sin conexión a la nube.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Detector anchor-free basado en heatmap, entrada 160x160, salida 40x40x1 (una clase) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | int8 (TensorFlow Lite) |
-| Idiomas soportados | no disponible (modelo sin capacidades linguisticas) |
-| Licencia | Apache 2.0 (pesos); datos de entrenamiento SeaDronesSee CC0 1.0 |
-| Formato de pesos | TFLite (.tflite), int8 |
+| Arquitectura | CNN anchor-free con salida de mapa de calor (heat-only), 160×160 → 40×40×1 |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | int8 (full-integer), SIMD-aligned en la variante Pico |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Licencia | Apache 2.0 (pesos); código y pipeline Apache 2.0; dataset SeaDronesSee CC0 1.0 |
+| Formato de pesos | TFLite (.tflite) |
 
 ## Arquitectura y entrenamiento
 
-VoxHOD-Offshore emplea la misma arquitectura que VoxHOD: un detector ancla-libre que transforma una imagen de 160x160 pixeles en un mapa de calor de 40x40x1, con una unica clase (persona en el agua) y sin cajas delimitadoras explicitas, lo que reduce drasticamente el coste computacional y el tamano del modelo. Se distribuye en dos familias: una variante Nano de 74,7 KB y variantes flagship de 191 KB, ambas cuantizadas a int8 para ejecucion en microcontroladores.
+El modelo emplea una arquitectura convolucional compacta de tipo anchor-free que produce únicamente un mapa de calor de 40×40×1 a partir de teselas de 160×160 píxeles, sin ramas de regresión de cajas delimitadoras. Esta simplicidad reduce el coste computacional y de memoria, lo que permite su ejecución en microcontroladores. Se ofrecen varias variantes: `FN_BASE` (74.7 KB), `FV_SOUP_V2` y `FV_HSD_S3` (191 KB), y `PICO_KD` (55.0 KB, con ancho `w=0.375` alineado a SIMD).
 
-El entrenamiento se realizo desde cero sobre el dataset publico SeaDronesSee (CC0 1.0, sin datos restringidos ni licencias no comerciales). La model card describe el uso de destilacion de conocimiento con tres profesores ("3-teacher self-distilled", variantes FV_HSD) y de un "soup" de pesos (fv_soup_v2) para la variante flagship. Los resultados se reportan con intervalos de confianza sobre tres semillas (S1/S2/S3). No se especifica en la informacion disponible el numero de tokens ni la composicion detallada del dataset mas alla de su procedencia.
+El entrenamiento se realizó desde cero sobre el dataset SeaDronesSee, de dominio público. La variante Flagship `FV_SOUP_V2` emplea destilación de conocimiento con tres profesores y promediado de pesos (soup), mientras que la variante Pico se destila directamente desde `FV_SOUP_V2`. Los resultados se reportan con intervalos de confianza sobre tres semillas (S1/S2/S3). El modelo trata explícitamente barcos, motos de agua, boyas y reflejos solares como negativos duros durante el entrenamiento.
 
 ## Capacidades
 
-- Deteccion de nadadores y personas en el agua en imagenes aereas de dron.
-- Deteccion de objetos pequenos: recall del 98,3% en nadadores de 8 a 16 pixeles (variante flagship).
-- Tratamiento de negativos duros: embarcaciones, motos de agua, boyas y reflejos solares se modelan como falsos positivos a evitar.
-- Inferencia en microcontrolador: ejecucion en ESP32-P4 a 360 MHz en 155,36 ms por tesela (variante Nano, arena de 211,9 KB).
-- Salida basada en heatmap (40x40x1) que permite localizar picos de deteccion sin post-proceso de cajas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision para deteccion.
+- Detección de nadadores y personas en el agua en imágenes aéreas de dron.
+- Discriminación de negativos duros: embarcaciones, motos de agua, boyas y reflejos solares.
+- Detección de nadadores pequeños (8–16 px) con recall superior al 96 %.
+- Inferencia en dispositivo en microcontroladores ESP32-P4 (360 MHz) con 155.36 ms por tesela en la variante Nano.
+- Ejecución en pila triple de firmware junto a otros modelos TinyML (Flâneur y Voice Hat A).
+- No soporta tool calling, agentes ni procesamiento de lenguaje; es exclusivamente un detector visual.
 
 ## Casos de uso
 
-- Busqueda y rescate maritimo con drones: el modelo se embarca en el propio dron o en una estacion de tierra para detectar nadadores en tiempo real sobre teselas de imagen aerea, sin necesidad de enviar video a un servidor.
-- Vigilancia de playas y zonas de bano: procesamiento continuo de imagenes de camaras aereas para alertar de personas en el agua fuera de zonas seguras, con la ventaja de ejecutarse en hardware de bajo consumo.
-- Balizas y boyas inteligentes: integracion en dispositivos ESP32 alimentados por bateria o panel solar que monitorizan una zona de agua y emiten alertas locales.
-- Monitorizacion de instalaciones offshore: deteccion de personas caidas al agua o nadadores no autorizados en plataformas, parques eolicos marinos o acuicultura.
-- Filtrado previo en pipelines de vision: uso como primera etapa de bajo coste que descarta teselas sin personas antes de invocar un modelo mayor en un servidor, reduciendo ancho de banda y computo.
-- Investigacion en TinyML: referencia reproducible (codigo y pipeline Apache 2.0) para experimentar con destilacion de profesores multiples y weight soup en deteccion ancla-libre sobre microcontroladores.
-- Docencia y prototipado: ejemplo de despliegue int8 en ESP32 con firmware de triple pila (junto a Flâneur y Voice Hat A) para demostrar coexistencia de varios modelos en un solo dispositivo.
+- Búsqueda y rescate marítimo con drones: el modelo se embarca en un dron equipado con ESP32-P4 para detectar nadadores en tiempo real sobre teselas de 160×160, permitiendo barridos autónomos de zonas de naufragio sin conexión a la nube.
+- Vigilancia de playas y zonas de baño: integrado en cámaras aéreas fijas o drones de patrulla, alerta sobre personas en apuros tratando bañistas, boyas y embarcaciones como negativos duros para minimizar falsas alarmas.
+- Monitorización de competiciones acuáticas: detección de nadadores en aguas abiertas para seguimiento y seguridad de participantes en pruebas de larga distancia.
+- Sistemas de alerta temprana en puertos y costas: despliegue en boyas o plataformas con microcontrolador para detectar personas caídas al agua en zonas de atraque.
+- Drones de bajo coste para ONG y protección civil: al requerir solo 74.7 KB de modelo y 211.9 KB de arena, cabe en hardware económico y de bajo consumo, ideal para flotas de rescate con presupuesto limitado.
+- Investigación en TinyML marítimo: sirve como referencia reproducible (código Apache 2.0, dataset CC0) para experimentos de destilación y cuantización en detección aérea.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test no visto de SeaDronesSee (4.512 teselas, 755 nadadores, IC de 3 semillas), segun la model card:
+Resultados sobre el conjunto de test no visto de SeaDronesSee (4,512 teselas, 755 nadadores, IC de 3 semillas):
 
-| Modelo | Tamano | FA/tesela @80% Rec | Recall @0,3 FA | Nadadores pequenos (8-16 px) | Notas |
-|---|---:|---:|---:|---:|---|
-| voxhod_offshore_fv_soup_v2_int8.tflite | 191,0 KB | 0,089 | 90,7% | 98,3% | Flagship (60,2% Prec @80% Rec, 81,3% Rec @0,1 FA) |
-| voxhod_offshore_fv_hsd_s3_int8.tflite | 191,0 KB | 0,099 | 89,5% | 98,3% | Mejor semilla unica HSD (<0,10 FA) |
-| FV_HSD media 3 semillas (S1/S2/S3) | 191,0 KB | 0,124 ± 0,022 | 88,1 ± 1,3% | 98,2 ± 0,6% | Destilacion con 3 profesores |
-| voxhod_offshore_fn_base_int8.tflite | 74,7 KB | 0,185 | 86,1% | 97,0% | Nano (155,36 ms en ESP32-P4) |
-| FN_BASE media 3 semillas (S1/S2/S3) | 74,7 KB | 0,208 ± 0,032 | 84,0 ± 1,8% | 96,5 ± 0,6% | Nano base, IC de 3 semillas |
+| Modelo | Tamaño | FA/tesela @80 % Rec | Recall @0.3 FA | Nadadores pequeños (8–16 px) |
+|---|---:|---:|---:|---:|
+| `voxhod_offshore_fv_soup_v2_int8.tflite` | 191.0 KB | 0.089 | 90.7 % | 98.3 % |
+| `voxhod_offshore_fv_hsd_s3_int8.tflite` | 191.0 KB | 0.099 | 89.5 % | 98.3 % |
+| `FV_HSD` media 3 semillas | 191.0 KB | 0.124 ± 0.022 | 88.1 ± 1.3 % | 98.2 ± 0.6 % |
+| `voxhod_offshore_fn_base_int8.tflite` | 74.7 KB | 0.185 | 86.1 % | 97.0 % |
+| `FN_BASE` media 3 semillas | 74.7 KB | 0.208 ± 0.032 | 84.0 ± 1.8 % | 96.5 ± 0.6 % |
+| `voxhod_offshore_v1_pico_kd_int8.tflite` | 55.0 KB | 0.185 | 84.6 % | 96.2 % |
 
-Benchmark en dispositivo (ESP32-P4 rev v1.3, 360 MHz): la variante Nano de 74,7 KB ejecuta una tesela en 155,36 ms con una arena de 211,9 KB, dentro de un firmware de triple pila que incluye Flâneur (60,2 KB, 1,652 ms) y Voice Hat A (177,6 KB, 630,46 ms / 4 s).
+El modelo Flagship alcanza 60.2 % de precisión a 80 % de recall y 81.3 % de recall a 0.1 FA/tesela. El modelo Pico logra 72.3 % de recall a 0.1 FA/tesela, 1.7 puntos por encima del Nano de 74.7 KB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en GPU; el modelo int8 ocupa 74,7 KB (Nano) o 191 KB (flagship) en memoria del dispositivo.
-- Memoria de trabajo: arena de 211,9 KB reportada para la variante Nano en ESP32-P4.
-- GPU recomendadas: no necesarias; el modelo esta pensado para microcontroladores. Para evaluacion en escritorio basta con CPU mediante el interprete TensorFlow Lite.
-- Cabe en cualquier ESP32 con suficiente RAM y en la familia ESP32-P4; tambien puede ejecutarse en Raspberry Pi u otros dispositivos de borde con TFLite.
-- Opciones de despliegue: interprete TensorFlow Lite (TensorFlow Lite Micro para microcontroladores), con integracion en firmware propio; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican).
-- Latencia y throughput: 155,36 ms por tesela en ESP32-P4 a 360 MHz para la variante Nano; no se reporta throughput para la variante flagship en dispositivo.
+- VRAM/RAM: no aplica GPU; requiere 211.9 KB de arena en el ESP32-P4 para la variante Nano.
+- Hardware objetivo: ESP32-P4 rev v1.3 a 360 MHz; también ejecutable en otros microcontroladores con soporte TFLite Micro.
+- No requiere GPU de escritorio para inferencia; para entrenamiento o conversión se recomienda una GPU convencional (no especificada).
+- Despliegue: TFLite / TensorFlow Lite Micro; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia: 155.36 ms por tesela en la variante Nano de 74.7 KB sobre ESP32-P4 a 360 MHz. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Entrada / salida | Recall @0,3 FA | Licencia | Despliegue |
-|---|---|---:|---:|---|---|
-| VoxHOD-Offshore flagship (soup v2) | 191 KB | 160x160 / 40x40x1 | 90,7% | Apache 2.0 | ESP32 / TFLite |
-| VoxHOD-Offshore Nano | 74,7 KB | 160x160 / 40x40x1 | 86,1% | Apache 2.0 | ESP32 / TFLite |
-| VoxHOD (original, autor Erdem Aslan) | no disponible | 160x160 / 40x40x1 | no disponible | Apache 2.0 | ESP32 / TFLite |
-| Detectores genericos de objetos en TFLite (p. ej. SSD MobileNet) | varios MB | variable | no disponible | variable | movil / borde |
+| Modelo | Tamaño | Recall @0.3 FA | Nadadores pequeños | Licencia | Despliegue |
+|---|---:|---:|---:|---|---|
+| VoxHOD-Offshore Flagship (este) | 191.0 KB | 90.7 % | 98.3 % | Apache 2.0 | TFLite / ESP32 |
+| VoxHOD-Offshore Nano (este) | 74.7 KB | 86.1 % | 97.0 % | Apache 2.0 | TFLite / ESP32 |
+| VoxHOD-Offshore Pico (este) | 55.0 KB | 84.6 % | 96.2 % | Apache 2.0 | TFLite / ESP32 |
+| VoxHOD original (Erdem Aslan) | no disponible | no disponible | no disponible | Apache 2.0 | TFLite |
 
-La informacion disponible no incluye resultados comparativos frente a detectores genericos de objetos, por lo que la comparacion cuantitativa con alternativas fuera de la familia VoxHOD no esta disponible.
+No se dispone de datos de benchmarks de modelos competidores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de vision especifico para personas en el agua desde imagen aerea; no es un modelo de lenguaje ni soporta tareas generales.
-- Entrenado unicamente sobre SeaDronesSee; puede degradarse en condiciones de iluminacion, oleaje, camuflaje o aguas turbias no representadas en el dataset.
-- La salida es un heatmap de una sola clase; no distingue entre nadador, persona flotando o parte de una embarcacion mas alla de lo aprendido como negativos duros.
-- Riesgo de falsos positivos ante reflejos solares, espuma u objetos flotantes no vistos en entrenamiento.
-- No se reportan sesgos demograficos ni de otro tipo, pero el dataset puede no ser representativo de todas las poblaciones y condiciones.
-- Licencia Apache 2.0 permite uso comercial; los datos de entrenamiento son CC0 1.0, sin restricciones no comerciales.
-- El rendimiento en dispositivo se ha medido en ESP32-P4 a 360 MHz; en otros microcontroladores la latencia puede ser mayor.
-- No se dispone de informacion sobre calibracion, versionado de datos ni evaluacion en dominios distintos a SeaDronesSee.
+- Entrenado exclusivamente sobre SeaDronesSee; puede degradarse en condiciones de iluminación, oleaje o aguas distintas a las del dataset.
+- Diseñado para imágenes aéreas de dron; no está validado para cámaras terrestres o submarinas.
+- Salida solo de mapa de calor, sin cajas delimitadoras; requiere post-procesado para localizar instancias.
+- Riesgo de falsos positivos ante objetos brillantes o reflectantes no vistos en entrenamiento, pese al uso de negativos duros.
+- No procesa lenguaje ni soporta tool calling; no es un modelo multimodal.
+- La latencia de 155 ms por tesela limita la cadencia en barridos de alta resolución; requiere planificación de teselado.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la procedencia del código base VoxHOD y citar el dataset CC0.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/inviolus/VoxHOD-Offshore
-- Codigo y pipeline de entrenamiento (VoxHOD, Erdem Wilkinson): https://github.com/ErdemWilkinson/VoxHOD
+- Hugging Face: https://huggingface.co/inviolus/VoxHOD-Offshore
+- Repositorio de código y pipeline: https://github.com/ErdemWilkinson/VoxHOD
 - Dataset SeaDronesSee: https://huggingface.co/datasets/dronefreak/SeaDronesSee

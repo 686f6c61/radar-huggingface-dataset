@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Kuyil 1.4M (குயில், "cuco" en tamil) es un modelo de síntesis de voz (text-to-speech) para tamil desarrollado por Zhagaram Labs, un laboratorio sin ánimo de lucro centrado en IA para lenguas tamil. El modelo convierte texto en tamil escrito en tamil, palabras en inglés con alfabeto latino, y números y cantidades en rupias tal como se pronuncian oralmente. Su propuesta principal es el tamaño: 1.401.562 parámetros en total, vocoder incluido, lo que lo sitúa en la categoría de modelos ultraligeros aptos para dispositivos con recursos muy limitados.
+Kuyil 1.4M (குயில், "cuco" en tamil) es un modelo de sintesis de voz (text-to-speech) en tamil desarrollado por Zhagaram Labs, un laboratorio sin animo de lucro centrado en IA para tamil. A diferencia de los TTS neuronales convencionales, que requieren cientos de millones de parametros y GPUs para inferencia en tiempo real, Kuyil comprime el pipeline completo (codificador de texto, predictor de duracion, decodificador acustico y vocoder FARGAN) en 1.401.562 parametros, lo que permite sintesis a 18-22 veces la velocidad de tiempo real en un solo hilo de CPU.
 
-La arquitectura sigue la receta de PiVo-1.4M, reconstruida para el tamil: un codificador de texto y un predictor de duración seguidos de un decodificador causal que predice 20 características FARGAN cada 10 ms, con el vocoder FARGAN de PiVo generando el audio final. El modelo se entrenó sobre el corpus IndicTTS Tamil del IIT Madras (9.437 frases, 24,8 horas tras recorte, dos voces: una femenina y una masculina).
+El modelo lee escritura tamil, palabras inglesas en alfabeto latino y numeros o cantidades en rupias tal como se pronuncian coloquialmente. Esta disenado para entornos con recursos muy limitados: telefonos moviles, lectores de pantalla y agentes de voz embebidos. La receta arquitectonica deriva de PiVo-1.4M, reconstruida para el inventario fonetico del tamil con un frontend de texto especifico que modela alofonia de oclusivas y consonantes geminadas del tamil hablado.
 
-Su relevancia actual radica en dos factores: la velocidad (factor de tiempo real de 0,06-0,07 en un solo hilo de CPU Apple Silicon, vocoder incluido, es decir, unas 15 veces más rápido que el tiempo real) y una inteligibilidad medida a la par de las grabaciones originales (3,0% de error de carácter frente al 2,9% de las grabaciones, según transcripción con IndicConformer-600M). Está pensado para móviles, lectores de pantalla y agentes de voz en tamil.
+Es relevante ahora porque demuestra que un TTS de calidad util (error de caracter del 2,4 % en habla sintetica frente al 2,7 % de las grabaciones originales, medido con reconocimiento automatico) cabe en menos de 1,5 millones de parametros con licencia CC BY 4.0, lo que abre la sintesis de voz tamil a dispositivos sin acelerador. El modelo se distribuye en formato safetensors y ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de texto + predictor de duración + decodificador causal con predicción de características FARGAN; vocoder FARGAN (PiVo) |
-| Parametros totales | 1.401.562 (incluye vocoder); 585.005 en el checkpoint safetensors |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (max_token_frames: 200 en la configuración) |
-| Tipos de cuantizacion | No disponible (se distribuye en safetensors y ONNX) |
-| Idiomas soportados | Tamil (ta), inglés (en, palabras en alfabeto latino); tanglish a nivel de frontend de texto |
-| Licencia | CC BY 4.0 (pesos); vocoder FARGAN en `pivo/` bajo Apache 2.0 |
+| Arquitectura | Encoder de texto + predictor de duracion + decodificador causal FARGAN (estilo PiVo) |
+| Parametros totales | 1.401.562 (incluye vocoder); 585.005 en safetensors del repo |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 200 frames maximos por token (`max_token_frames`: 200); ventana de 64 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y ONNX) |
+| Idiomas soportados | tamil (ta) e ingles (en, palabras en alfabeto latino) |
+| Licencia | CC BY 4.0 |
 | Formato de pesos | safetensors, ONNX |
-
-Configuración declarada por el autor: vocab 128, 2 voces, width 96, ff_width 192, 4 cabezas de atención, 2 cabezas KV, 6 capas de texto, 2 capas de decodificador, kernel 5, duration_width 64, feature_dim 20, window 64, dropout 0.1, max_token_frames 200.
+| Frecuencia de muestreo de salida | 16 kHz |
+| Voces | 2 (femenina y masculina) |
+| Vocabulario | 128 tokens |
+| Anchura del modelo | 96 (`width`), FF 192, 4 cabezas, 2 cabezas KV |
+| Capas | 6 de texto, 2 de decodificador |
+| Features acusticas | 20 dimensiones FARGAN cada 10 ms |
+| Dataset de entrenamiento | SPRINGLab/IndicTTS_Tamil (IIT Madras): 8.876 enunciados, 23,0 h |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema TTS en dos etapas. La primera etapa es un frontend de texto (`frontend.py` en el repositorio de código) que convierte letras tamil en 74 fonemas, aplicando la alofonía de las oclusivas del tamil hablado y la geminación de consonantes; las palabras inglesas en alfabeto latino pasan por CMUdict mapeado a fonemas tamil, y los números se leen como se pronuncian. La segunda etapa es la red neuronal: un codificador de texto y un predictor de duración, seguidos de un decodificador causal que genera 20 características FARGAN cada 10 ms. El vocoder FARGAN de PiVo-1.4M (incluido en `pivo/`) transforma esas características en audio a 16 kHz.
+Kuyil sigue la receta de PiVo-1.4M adaptada al tamil. El pipeline consta de un encoder de texto que convierte la secuencia de fonemas en representaciones, un predictor de duracion que estima cuantos frames ocupa cada unidad, y un decodificador causal de 2 capas que predice 20 caracteristicas FARGAN cada 10 ms. El vocoder FARGAN de PiVo (incluido en el subdirectorio `pivo/`) transforma esas caracteristicas en audio a 16 kHz. La configuracion exacta es: vocabulario de 128, anchura 96, FF 192, 4 cabezas de atencion con 2 cabezas KV, kernel 5, anchura de duracion 64, dropout 0,1.
 
-El entrenamiento usó IndicTTS Tamil del IIT Madras, a través del espejo SPRINGLab/IndicTTS_Tamil: 9.437 frases de una hablante femenina y un hablante masculino, 24,8 horas tras recorte de bordes, con 9.022 enunciados de hasta 30 segundos. Los tiempos de fonemas se obtuvieron con Montreal Forced Aligner 3.4.3 entrenado sobre un conjunto propio de fonemas tamil. La función de pérdida combina smooth-L1 sobre características normalizadas más 0,1 × error cuadrático sobre el logaritmo de las duraciones. Se entrenó con batch 8 y tasa de aprendizaje 3e-4 durante 90 épocas en una H100 (unas 4,1 horas compartiendo GPU con otras 8 ejecuciones); los pesos publicados corresponden a la época 68, la de menor pérdida de validación (0,2021). No se realizó el refinamiento adversarial de PiVo.
+El entrenamiento usa el corpus IndicTTS Tamil de IIT Madras (via el espejo SPRINGLab/IndicTTS_Tamil), con 9.437 frases de un hablante femenino y uno masculino. Tras recorte de bordes y deduplicacion por texto normalizado (0 % de solapamiento entre train, val y test), se empaquetan 8.876 enunciados (23,0 h): 8.559 de entrenamiento, 149 de validacion y 168 de test. La alineacion fonetica se obtiene con Montreal Forced Aligner 3.4.3 entrenado sobre el split de entrenamiento con un inventario fonetico tamil propio. La funcion de perdida combina smooth-L1 sobre caracteristicas normalizadas y 0,1 x error cuadratico sobre log-duraciones. Se entreno con batch 8, learning rate 3e-4 y 90 epocas en una H100 (3 semillas en paralelo por tamano); los pesos publicados corresponden a la epoca 53, la de menor perdida de validacion (0,2089). No se aplico el refinamiento adversarial de PiVo. El frontend de texto mapea letras tamil a 74 fonemas, modela alofonia de oclusivas y consonantes geminadas, y enruta palabras inglesas por CMUdict mapeado a fonemas tamil.
 
 ## Capacidades
 
-- Síntesis de voz en tamil a partir de texto en escritura tamil, con dos voces (femenina y masculina) procedentes de hablantes reales de IndicTTS.
-- Lectura de palabras inglesas en alfabeto latino mediante mapeo CMUdict a fonemas tamil.
-- Normalización de números y cantidades en rupias (₹) según la pronunciación oral habitual.
-- Aplicación de alofonía de oclusivas y consonantes geminadas del tamil hablado en el frontend de texto.
-- Salida de audio a 16 kHz como array NumPy desde Python.
-- Inferencia ultraligera: factor de tiempo real de 0,06-0,07 en un hilo de CPU Apple Silicon, vocoder incluido.
-- No soporta tool calling, function calling, razonamiento multi-paso ni agentes: es exclusivamente un modelo TTS.
-- No dispone de modo thinking, visión ni audio de entrada.
+- Sintesis de voz en tamil a partir de texto en escritura tamil.
+- Lectura de palabras inglesas en alfabeto latino dentro de texto tamil (via CMUdict).
+- Lectura de numeros y cantidades en rupias (₹) segun la pronunciacion coloquial.
+- Dos voces: femenina y masculina, ambas derivadas de hablantes reales de IndicTTS.
+- Inferencia en CPU a 18-22 veces tiempo real (RTF 0,045) en un solo hilo de Apple Silicon, vocoder incluido.
+- Salida de audio a 16 kHz como array NumPy en la API de Python.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS, no un LLM).
+- No soporta vision ni audio de entrada.
 
 ## Casos de uso
 
-- Lectores de pantalla en tamil: el modelo cabe en el presupuesto de cómputo de un móvil o un dispositivo embebido y sintetiza a 0,06-0,07 de tiempo real en un solo hilo de CPU, por lo que puede leer texto de interfaz sin bloquear la aplicación.
-- Agentes de voz y asistentes telefónicos en tamil: la latencia baja permite generar respuestas habladas en tiempo casi interactivo dentro de un bucle de diálogo, aunque el tono será de lectura literaria.
-- Accesibilidad en aplicaciones educativas: conversión de material de lectura tamil (incluidos números y cantidades) a audio para alumnado con dificultades visuales o de lectura.
-- Anuncios y avisos automatizados: generación de mensajes hablados con cifras y precios en rupias, gracias a la normalización de números y ₹ integrada en el frontend.
-- Síntesis en el dispositivo sin conexión: al no requerir GPU ni servicios en la nube, encaja en aplicaciones de campo o entornos con conectividad limitada donde se necesite voz tamil.
-- Prototipado e investigación en TTS de bajos recursos: el código y la receta son reproducibles (entrenamiento en una H100 en unas 4 horas), lo que sirve de base para experimentar con otras lenguas o voces.
-- Integración en pipelines de doblaje o audiolibros de texto literario tamil: es el dominio en el que fue entrenado (lectura de estudio de tamil literario), por lo que es el escenario donde su naturalidad resulta más fiable.
+- Lectores de pantalla en dispositivos moviles: el modelo cabe en un telefono sin GPU y sintetiza a 18-22x tiempo real en un hilo de CPU, lo que permite leer texto de pantalla en tamil con latencia imperceptible y sin conexion.
+- Agentes de voz embebidos: al ser un TTS de 1,4 M de parametros con RTF 0,045, se puede integrar en asistentes por voz locales que necesiten responder en tamil sin depender de la nube.
+- Accesibilidad para personas con discapacidad visual: lectura de documentos, noticias o interfaces en tamil con calidad de inteligibilidad comparable a grabaciones humanas (2,4 % de error de caracter frente a 2,7 % de las originales).
+- Audiolibros y contenido literario: el modelo esta entrenado sobre lectura literaria de IndicTTS, por lo que es adecuado para narrar prosa y poesia en tamil con entonacion de lectura.
+- Anuncios y avisos automatizados: lectura de numeros, cantidades en rupias y texto mixto tamil-ingles para sistemas de megafonia, IVR o notificaciones telefonicas.
+- Prototipado e investigacion en TTS de bajos recursos: al ser un modelo diminuto con licencia CC BY 4.0 y codigo abierto, sirve como base para experimentar con nuevos idiomas o voces en entornos academicos.
+- Sistemas de navegacion o kioscos interactivos: sintesis local de indicaciones en tamil sin necesidad de conectividad ni acelerador hardware.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 125 frases reservadas de IndicTTS, transcritas con IndicConformer-600M y comparadas con las grabaciones originales:
+Evaluacion sobre 168 frases estrictamente no vistas de IndicTTS (0 % de solapamiento de texto normalizado con entrenamiento), transcritas con IndicConformer-600M y comparadas con las grabaciones originales. Son frases literarias con palabras compuestas largas, por lo que el error de palabra es alto incluso en las grabaciones; el error de caracter es la medida mas estable.
 
-| Audio | Error de carácter | Error de palabra |
+| Audio | Error de caracter | Error de palabra |
 |---|---|---|
-| Grabaciones originales | 2,9% | 19,2% |
-| Kuyil 1.4M (ejecución `1.4m-s44`) | 3,0% | 17,6% |
+| Grabaciones originales | 2,7 % | 17,2 % |
+| Kuyil 1.4M (v1.1, run `1.4m-s44`) | 2,4 % | 14,6 % |
 
-El autor indica que los tres tamaños de la familia (1.4M, 5M, 20M) son igual de inteligibles según el reconocedor, por lo que la elección entre ellos corresponde a oyentes nativos. No se han publicado resultados de benchmarks adicionales (MOS, naturalidad subjetiva) en la información disponible.
+Factor de tiempo real (RTF): 0,045 en un hilo de CPU de Apple Silicon, vocoder incluido (18-22x mas rapido que tiempo real). No se han publicado resultados de naturalidad subjetiva (MOS) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el modelo completo (red y vocoder) ocupa 1,4 M de parámetros y el repositorio pesa 0,0 GB.
-- GPU recomendadas: no necesita GPU; el autor reporta ejecución en CPU. Cualquier GPU consumer moderna (por ejemplo, RTX 4090) ejecutaría la inferencia con enorme margen, aunque no se aportan cifras de latencia en GPU.
-- Cabe en cualquier GPU consumer y en CPU de móvil o embebida; el punto de referencia publicado es un hilo de CPU Apple Silicon.
-- Opciones de despliegue: el repositorio oficial (`github.com/zhagaramlabs/kuyil`) con `uv sync` y `synth.py`; los pesos se distribuyen también en ONNX, lo que permite inferencia con ONNX Runtime. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un TTS de este tipo).
-- Latencia y throughput: factor de tiempo real de 0,06-0,07 (unas 15 veces más rápido que el tiempo real) en un hilo de CPU Apple Silicon, vocoder incluido, para todos los tamaños de la familia.
+- VRAM estimada para inferencia: no aplica; el modelo corre en CPU. Con 1,4 M de parametros, el peso en memoria es del orden de unos pocos MB.
+- GPU recomendadas: no necesarias. Cualquier CPU moderna es suficiente; se ha medido en un hilo de Apple Silicon.
+- Cabe en cualquier GPU de consumo e incluso en microcontroladores con suficiente RAM.
+- Opciones de despliegue: el repositorio oficial `github.com/zhagaramlabs/kuyil` (Python, gestionado con `uv`), pesos en safetensors y ONNX. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un TTS de este tamano).
+- Latencia y throughput: RTF 0,045 en un hilo de CPU de Apple Silicon; 18-22x tiempo real.
+- Entrenamiento: una H100 para el modelo publicado (3 semillas en paralelo por tamano).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Contexto / longitud | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kuyil 1.4M | 1,4 M (con vocoder) | ta, en (palabras) | max_token_frames 200 | CC BY 4.0 (vocoder Apache 2.0) | Hugging Face, ONNX, safetensors |
-| Kuyil 5M | No disponible en la información | ta, en | No disponible | No disponible | Hugging Face |
-| Kuyil 20M | No disponible en la información | ta, en | No disponible | No disponible | Hugging Face |
-| PiVo-1.4M | 1,4 M | No disponible | No disponible | Apache 2.0 (vocoder) | Hugging Face (empero-ai) |
+| Kuyil 1.4M | 1,4 M (con vocoder) | tamil, ingles (palabras) | 200 frames max. por token | CC BY 4.0 | Hugging Face, GitHub |
+| Kuyil 5M | no disponible | tamil, ingles | no disponible | CC BY 4.0 | Hugging Face |
+| Kuyil 20M | no disponible | tamil, ingles | no disponible | CC BY 4.0 | Hugging Face |
+| PiVo-1.4M | 1,4 M (aprox.) | no disponible | no disponible | no disponible | Hugging Face (empero-ai) |
 
-No se dispone de datos de rendimiento comparativo entre Kuyil y PiVo más allá de que la arquitectura de Kuyil deriva de la de PiVo; el autor no publica una comparación directa de métricas entre ambos.
+Los tres tamanos de Kuyil (1.4m, 5m, 20m) igualan o superan a las grabaciones originales en inteligibilidad segun la model card. No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo dos voces, ambas de lectura de estudio de tamil literario; el habla conversacional sonará leída.
-- El frontend procesa tanglish, pero el modelo nunca ha oído habla tanglish, por lo que la pronunciación en ese registro no está validada.
-- La naturalidad no ha sido evaluada por oyentes nativos; no hay puntuaciones MOS publicadas.
-- Las métricas de inteligibilidad se basan en un reconocedor automático (IndicConformer-600M) sobre 125 frases, no en evaluación humana.
-- Riesgo de alucinación acústica y errores de pronunciación en palabras fuera del vocabulario cubierto por el frontend (tamil y CMUdict inglés); no se documenta el comportamiento ante texto mixto complejo.
-- Sesgos: las voces pertenecen a dos personas reales del corpus IndicTTS; no se documenta diversidad de acentos, edad o género más allá de las dos voces.
-- Licencia CC BY 4.0 en los pesos: permite uso comercial con atribución a Zhagaram Labs y a IndicTTS del IIT Madras, y obliga a conservar los avisos de `NOTICE`. Los archivos del vocoder en `pivo/` son Apache 2.0 con material derivado de FARGAN.
-- Advertencia ética explícita del autor: no usar las voces para suplantar a personas y declarar que el audio es sintético cuando corresponda.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni informes de terceros.
+- Solo dos voces, ambas de lectura de estudio de tamil literario; el habla conversacional sonara leida.
+- El frontend de texto maneja tanglish, pero el modelo nunca ha escuchado habla tanglish, por lo que la pronunciacion puede ser incorrecta.
+- La naturalidad no ha sido evaluada por oyentes nativos (sin MOS publicado).
+- Riesgo de alucinacion acustica o pronunciacion erronea en palabras fuera del inventario fonetico o en neologismos.
+- Las voces corresponden a dos personas reales grabadas para la base de datos TTS de IIT Madras: no deben usarse para suplantar identidades y debe indicarse que el habla es sintetica cuando sea relevante.
+- Licencia CC BY 4.0: permite uso comercial con atribucion a Zhagaram Labs y a IndicTTS de IIT Madras; deben conservarse los avisos del fichero `NOTICE`.
+- Entrenado unicamente sobre IndicTTS Tamil (23 h, dos hablantes); la cobertura de estilos y acentos es muy limitada.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zhagaramlabs/kuyil-1.4m
-- Código: https://github.com/zhagaramlabs/kuyil
-- Laboratorio: https://zhagaramlabs.com
 - Variante 5M: https://huggingface.co/zhagaramlabs/kuyil-5m
 - Variante 20M: https://huggingface.co/zhagaramlabs/kuyil-20m
-- Modelo base de la receta: https://huggingface.co/empero-ai/PiVo-1.4M
-- Dataset de entrenamiento (espejo): https://huggingface.co/datasets/SPRINGLab/IndicTTS_Tamil
+- Codigo: https://github.com/zhagaramlabs/kuyil
+- Sitio del autor: https://zhagaramlabs.com
+- Dataset: https://huggingface.co/datasets/SPRINGLab/IndicTTS_Tamil
+- Modelo base de la receta (PiVo-1.4M): https://huggingface.co/empero-ai/PiVo-1.4M
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Muestras de audio: https://huggingface.co/zhagaramlabs/kuyil-1.4m/resolve/main/samples/female.wav y https://huggingface.co/zhagaramlabs/kuyil-1.4m/resolve/main/samples/male.wav

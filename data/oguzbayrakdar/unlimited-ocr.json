@@ -5,7 +5,7 @@
   "author": "Oguzbayrakdar",
   "url": "https://huggingface.co/Oguzbayrakdar/Unlimited-OCR",
   "created_at": "2026-10-26T21:15:23.000Z",
-  "updated_at": "2026-10-26T21:16:06.000Z",
+  "updated_at": "2026-12-01T20:58:53.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": 3336106240,
   "parameters_human": "3.34B",

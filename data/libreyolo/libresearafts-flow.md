@@ -2,90 +2,94 @@
 
 ## Resumen
 
-LibreSEARAFTs-flow es un modelo de estimación de flujo óptico denso empaquetado para la librería LibreYOLO. Se trata de una reempaquetación del checkpoint SEA-RAFT S (variante Small) desarrollado por Princeton Vision & Learning Lab y publicado en el paper "SEA-RAFT: Simple, Efficient, Accurate RAFT for Optical Flow" (ECCV 2024). Dado un par de fotogramas, el modelo predice un campo de desplazamiento denso desde el primer fotograma al segundo, junto con un mapa de confianza por píxel derivado de su incertidumbre mixture-of-Laplace.
+LibreSEARAFTs-flow es un modelo de estimación de flujo óptico (optical flow) empaquetado para su uso dentro del ecosistema LibreYOLO. Se trata de una adaptación del modelo SEA-RAFT S, desarrollado por el Princeton Vision & Learning Lab y publicado en el paper "SEA-RAFT: Simple, Efficient, Accurate RAFT for Optical Flow" (ECCV 2024). El modelo recibe dos fotogramas consecutivos y predice un campo de desplazamiento denso desde el primero hacia el segundo, junto con un mapa de confianza por píxel derivado de su incertidumbre de mezcla de Laplace.
 
-El modelo emplea una arquitectura RAFT con codificadores ResNet18 y cuatro iteraciones de refinamiento. No es un modelo de lenguaje: es un modelo de visión por computador especializado en correspondencia de píxeles entre imágenes, lo que lo sitúa en una categoría completamente distinta a los LLM y VLM habituales en este blog. Su relevancia radica en que ofrece una implementación ligera y práctica de un método de flujo óptico de referencia (SEA-RAFT) con una interfaz unificada dentro del ecosistema LibreYOLO.
+La relevancia de este reempaquetado es práctica: permite cargar un checkpoint de flujo óptico de referencia mediante la misma API unificada de LibreYOLO, sin necesidad de gestionar el código original de SEA-RAFT. El modelo opera a resolución nativa de los fotogramas (con padding a múltiplo de 8) y reescala automáticamente cuando el lado largo supera los 960 px. No es un modelo generativo de texto ni un LLM: es un modelo de visión por computador image-to-image, por lo que las secciones de esta ficha se adaptan a esa naturaleza.
 
-El empaquetado añade metadatos de esquema de checkpoint de LibreYOLO y un script de conversión, sin modificar los parámetros aprendidos. La licencia es BSD 3-Clause, permisiva para uso comercial. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB reportado (probablemente por redondeo de un checkpoint pequeño).
+El checkpoint deriva del modelo Tartan-C-T-TSKH-spring540x960-S de MemorySlices, entrenado sobre el dataset TartanAir, y conserva los pesos aprendidos sin modificar; las únicas alteraciones son de esquema de metadatos del formato LibreYOLO.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RAFT (SEA-RAFT S) con codificadores ResNet18 y 4 iteraciones de refinamiento |
+| Arquitectura | SEA-RAFT S (RAFT con encoders ResNet18, 4 iteraciones de refinamiento) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; procesa pares de fotogramas a resolución nativa, con downscale si el lado largo supera 960 px) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de visión, no lingüístico) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en formato .pt) |
+| Idiomas soportados | no aplica (no procesa texto) |
 | Licencia | BSD 3-Clause |
-| Formato de pesos | .pt (checkpoint con esquema LibreYOLO); origen safetensors convertido |
+| Formato de pesos | .pt (checkpoint LibreYOLO, derivado de safetensors original) |
+| Tarea | Estimación de flujo óptico denso (image-to-image) |
+| Resolución de entrada | nativa, padded a múltiplo de 8; downscale si lado largo > 960 px |
+| Salida | Campo de flujo (H, W, 2) float32 + confianza (H, W) en [0, 1] |
+| Iteraciones de refinamiento | 4 |
 
 ## Arquitectura y entrenamiento
 
-SEA-RAFT es una evolución del paradigma RAFT para flujo óptico. La variante S emplea dos codificadores ResNet18 (uno por fotograma) que extraen características, un módulo de correlación para construir un volumen de coste, y un refinador iterativo que aplica cuatro iteraciones de actualización del campo de flujo. La innovación principal de SEA-RAFT frente a RAFT original es el uso de una pérdida mixture-of-Laplace que proporciona estimación de incertidumbre por píxel, lo que se traduce en el mapa de confianza expuesto en la interfaz de LibreYOLO.
+SEA-RAFT es una variante simplificada y más eficiente de la familia RAFT (Recurrent All-Pairs Field Transforms) para estimación de flujo óptico. Emplea dos encoders ResNet18 (uno por fotograma) para extraer características, construye un volumen de correlación y aplica un módulo recurrente de refinamiento que itera cuatro veces para producir el campo de flujo final. La innovación principal de SEA-RAFT frente a RAFT original es la incorporación de una pérdida de mezcla de Laplace (mixture-of-Laplace) que modela la incertidumbre del flujo y de la cual se deriva el mapa de confianza por píxel que expone este reempaquetado.
 
-El checkpoint reempaquetado corresponde a `MemorySlices/Tartan-C-T-TSKH-spring540x960-S` (revisión `31b9b4b711bd2d0d0d38cb99d93ba144beb2dc92`), derivado del repositorio `princeton-vl/SEA-RAFT` en el commit `9137517ba24e628442aec097d3afe71d03503b75`. El nombre del checkpoint sugiere entrenamiento sobre el dataset Tartan-C-T-TSKH con resolución de entrenamiento 540x960. No se dispone de detalles sobre el número de tokens (no aplica) ni sobre la composición exacta del dataset más allá de lo inferible del nombre. La modificación respecto al original es exclusivamente de empaquetado: el safetensors original almacena el BatchNorm compartido por `bn3` y `downsample.1` una sola vez, y el conversor lo escribe bajo ambos nombres sin alterar los parámetros aprendidos.
+El checkpoint concreto corresponde a la variante "S" entrenada sobre TartanAir (Tartan-C-T-TSKH-spring540x960-S), un dataset sintético de entornos diversos con ground truth de flujo denso. No se dispone de información detallada en la model card sobre el número exacto de tokens/pares de fotogramas de entrenamiento, la composición completa del dataset ni si hubo etapas de ajuste fino adicionales. El reempaquetado de LibreYOLO no modifica los parámetros aprendidos: solo añade metadatos de esquema y duplica el BatchNorm compartido entre `bn3` y `downsample.1` bajo ambos nombres.
 
 ## Capacidades
 
-- Estimación de flujo óptico denso entre dos fotogramas: devuelve un campo `(H, W, 2)` float32 con desplazamientos `(dx, dy)` en píxeles sobre el lienzo original.
-- Mapa de confianza por píxel en `[0, 1]` derivado de la incertidumbre mixture-of-Laplace del modelo.
-- Visualización del flujo mediante rueda de color Middlebury (`to_rgb()`).
+- Estimación de flujo óptico denso entre dos fotogramas consecutivos, con vectores (dx, dy) en píxeles sobre el lienzo original.
+- Predicción de confianza por píxel en el rango [0, 1] derivada de la incertidumbre de mezcla de Laplace (1 = mayor certeza).
 - Procesamiento de vídeo en streaming: flujo de t a t+1 para cada fotograma de un clip mediante `model("clip.mp4", stream=True)`.
-- Procesamiento a resolución nativa con padding a múltiplo de 8; downscale automático si el lado largo excede 960 px, con reescalado de vectores al tamaño original.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo lingüístico).
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Manejo automático de resolución: padding a múltiplo de 8 y downscale con reescalado de vectores cuando el lado largo supera 960 px.
+- Visualización del flujo con la rueda de color Middlebury mediante `r.flow.to_rgb()`.
+- Integración con la API unificada de LibreYOLO (`LibreYOLO("LibreSEARAFTs-flow.pt")`), con descarga automática desde el repositorio.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Estabilización de vídeo: el flujo denso entre fotogramas consecutivos permite estimar el movimiento global y compensarlo para producir vídeo estabilizado; el mapa de confianza ayuda a descartar regiones ocluidas o con movimiento no rígido.
-- Interpolación de fotogramas: el campo de flujo entre t y t+1 es la base para generar fotogramas intermedios en pipelines de aumento de tasa de refresco o slow-motion.
-- Seguimiento de objetos y puntos: el flujo permite propagar puntos de interés o cajas de un fotograma al siguiente, útil en pipelines de tracking que necesitan correspondencia densa.
-- Estimación de movimiento para robótica y vehículos autónomos: el flujo entre pares de imágenes de cámara proporciona información de desplazamiento aparente para odometría visual o detección de obstáculos en movimiento.
-- Análisis de movimiento en vídeo científico o deportivo: cuantificación de desplazamientos de fluidos, partículas o sujetos mediante el campo denso y la confianza por píxel.
-- Preprocesado para modelos de vídeo: el flujo óptico se usa como entrada auxiliar en modelos de generación o predicción de vídeo; este modelo ligero con ResNet18 es adecuado para generar esa señal a bajo coste.
-- Control de calidad en pipelines de visión: el mapa de confianza permite detectar regiones donde la correspondencia es poco fiable (oclusiones, texturas repetitivas) y activar fallbacks.
+- Estabilización de vídeo: estimar el flujo entre fotogramas consecutivos para calcular el movimiento global de cámara y aplicar compensación, aprovechando el mapa de confianza para descartar regiones ocluidas o de baja textura.
+- Interpolación de fotogramas (frame interpolation): usar el flujo directo e inverso entre dos fotogramas para sintetizar fotogramas intermedios en postproducción o reproducción a mayor tasa.
+- Seguimiento de objetos y puntos: propagar puntos de interés entre fotogramas usando el campo de flujo denso, útil en pipelines de tracking cuando no se dispone de detectores específicos.
+- Análisis de movimiento en vídeo de vigilancia: cuantificar dirección e intensidad del movimiento por regiones para detección de anomalías o conteo de tráfico, con la confianza como filtro de fiabilidad.
+- Odometría visual y robótica: estimar desplazamiento relativo entre imágenes consecutivas de una cámara como entrada a un sistema de SLAM o navegación, dado el bajo coste del modelo S con ResNet18.
+- Preprocesado para modelos de vídeo: generar mapas de flujo como característica auxiliar para tareas downstream (segmentación de vídeo, predicción de movimiento, compresión).
+- Evaluación y benchmarking de flujo óptico: servir como referencia reproducible de SEA-RAFT S sobre TartanAir dentro de experimentos comparativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de error de flujo (EPE, Fl-all) ni comparativas numéricas con otros métodos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas numéricas (EPE, Fl-all, etc.) ni comparaciones cuantitativas; el paper de SEA-RAFT (arXiv:2405.14793) contiene los resultados originales del método, pero no se reproducen aquí al no estar incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por la arquitectura (dos ResNet18 y refinador ligero) es previsible que quepa en GPUs consumer con pocos GB, pero no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible. Un modelo de este tamaño suele ejecutarse en RTX 3060/4060 o superiores, pero no hay datos oficiales.
-- Cabe en GPU consumer: previsiblemente sí (arquitectura Small con ResNet18), sin confirmación oficial.
-- Opciones de despliegue: librería LibreYOLO (`from libreyolo import LibreYOLO`), con checkpoint `.pt` descargado automáticamente del repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita. Al tratarse de un modelo con dos encoders ResNet18 y resolución de entrada limitada a 960 px en el lado largo, la huella es moderada y cabe holgadamente en GPUs de consumo, aunque no se proporcionan cifras exactas.
+- GPU recomendadas: cualquier GPU con soporte CUDA; una RTX 3060/4060 o superior debería ser suficiente para inferencia en tiempo real o casi real a 960 px. Para lotes grandes o vídeo de alta resolución, se recomiendan A100/H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna con al menos 4-8 GB de VRAM, aunque el dato exacto no está confirmado en la información disponible.
+- Opciones de despliegue: la vía documentada es la librería `libreyolo` (Python). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. El diseño con 4 iteraciones de refinamiento y ResNet18 sugiere un coste bajo por par de fotogramas, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LibreSEARAFTs-flow | SEA-RAFT S, ResNet18, 4 iteraciones | no disponible | resolución nativa, downscale >960 px | BSD 3-Clause | Hugging Face (LibreYOLO) |
-| SEA-RAFT (original) | SEA-RAFT, variantes S/M/L | no disponible | resolución configurable | BSD 3-Clause | GitHub princeton-vl/SEA-RAFT |
-| RAFT (original) | RAFT, ResNet + refinador iterativo | no disponible | resolución configurable | BSD 3-Clause | GitHub princeton-vl/RAFT |
-| FlowFormer | Transformer para flujo óptico | no disponible | resolución configurable | no disponible | repositorio académico |
+| LibreSEARAFTs-flow | SEA-RAFT S, ResNet18, 4 iteraciones | no disponible | hasta 960 px lado largo | BSD 3-Clause | Hugging Face (LibreYOLO) |
+| SEA-RAFT (original) | SEA-RAFT, variantes S/M/L | no disponible | configurable | BSD 3-Clause | GitHub princeton-vl/SEA-RAFT |
+| RAFT (original) | RAFT, ResNet + GRU recurrente | no disponible | configurable | BSD 3-Clause | GitHub princeton-vl/RAFT |
+| FlowFormer | Transformer para flujo óptico | no disponible | configurable | no disponible | GitHub |
 
-La comparativa se limita a métodos de flujo óptico de la misma familia; no se dispone de métricas numéricas comparativas en la información proporcionada.
+La comparativa se limita a alternativas de la misma categoría (flujo óptico denso); no se dispone de datos de rendimiento comparativo en la información proporcionada para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en flujo óptico: no genera texto, no razona, no responde preguntas ni procesa lenguaje; no debe evaluarse con criterios de LLM.
-- No se han publicado métricas de precisión (EPE, Fl-all) en la información disponible, por lo que no es posible cuantificar su exactitud frente a alternativas.
-- El downscale automático para imágenes con lado largo superior a 960 px puede degradar la precisión del flujo en escenas con movimientos pequeños o texturas finas.
-- El padding a múltiplo de 8 puede introducir artefactos en los bordes si no se recorta adecuadamente.
-- Riesgo de fallo en regiones ocluidas, con texturas repetitivas o con grandes desplazamientos; el mapa de confianza debe usarse para filtrar esas zonas.
-- No se documentan sesgos específicos, pero al ser un modelo entrenado con datos de escenas (probablemente Tartan-C-T-TSKH) puede tener sesgo hacia dominios visuales similares a los de entrenamiento.
-- Licencia BSD 3-Clause permite uso comercial con atribución y sin endoso; es necesario conservar los archivos LICENSE y NOTICE.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en producción ni comunidad que valide su robustez.
-- El tamaño reportado del repo (0.0 GB) impide estimar el peso real del checkpoint desde la información disponible.
+- Modelo especializado exclusivamente en flujo óptico: no genera texto, no razona, no responde preguntas ni procesa lenguaje natural.
+- Entrenado sobre TartanAir (dataset sintético): puede presentar degradación en dominios visuales muy distintos (imágenes médicas, satelitales, condiciones de iluminación extremas) sin ajuste fino.
+- El downscale automático a 960 px en el lado largo puede perder movimiento fino en escenas de alta resolución; los vectores se reescalan, pero la precisión en detalles pequeños puede resentirse.
+- El mapa de confianza es una estimación probabilística, no una garantía; regiones ocluidas o sin textura pueden mostrar confianza engañosa.
+- Licencia BSD 3-Clause: permite uso comercial y modificación, pero exige conservar el aviso de copyright y la cláusula de no endorsamiento; revisar los archivos LICENSE y NOTICE del repositorio.
+- Repositorio con 0 likes y 69 descargas en el momento de la consulta: ecosistema pequeño, menor probabilidad de soporte comunitario o corrección de errores.
+- Tamaño del repo reportado como 0.0 GB, lo que puede indicar metadatos incompletos o pesos almacenados de forma externa; verificar la integridad de la descarga antes de usarlo en producción.
+- No se documentan sesgos específicos ni evaluaciones de robustez; en aplicaciones críticas conviene validar con datos propios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LibreYOLO/LibreSEARAFTs-flow
+- Modelo en Hugging Face: https://huggingface.co/LibreYOLO/LibreSEARAFTs-flow
+- Repositorio de LibreYOLO: https://github.com/LibreYOLO/libreyolo
 - Paper SEA-RAFT (ECCV 2024): https://arxiv.org/abs/2405.14793
-- Repositorio SEA-RAFT: https://github.com/princeton-vl/SEA-RAFT
-- Checkpoint origen: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-spring540x960-S
-- Repositorio LibreYOLO: https://github.com/LibreYOLO/libreyolo
+- Repositorio original SEA-RAFT: https://github.com/princeton-vl/SEA-RAFT
+- Checkpoint de origen (MemorySlices/Tartan-C-T-TSKH-spring540x960-S): https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-spring540x960-S
+- Repositorio original RAFT: https://github.com/princeton-vl/RAFT

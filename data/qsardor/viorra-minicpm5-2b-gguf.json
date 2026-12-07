@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "qsardor/Viorra-MiniCPM5-2B-GGUF",
+  "slug": "qsardor-viorra-minicpm5-2b-gguf",
+  "author": "qsardor",
+  "url": "https://huggingface.co/qsardor/Viorra-MiniCPM5-2B-GGUF",
+  "created_at": "2026-11-19T15:12:49.000Z",
+  "updated_at": "2026-12-07T02:43:59.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 786,
+  "trending_score": 0,
+  "parameters": 2516756480,
+  "parameters_human": "2.52B",
+  "storage_bytes": 3122629920,
+  "storage_human": "3.1 GB",
+  "context_length": 131072,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

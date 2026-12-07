@@ -2,96 +2,109 @@
 
 ## Resumen
 
-AynCoding es un modelo generativo de texto especializado en la síntesis de código y el refactoring arquitectónico, desarrollado por enver a partir del modelo Qwen2.5-Coder-1.5B. Su principal innovación es la inclusión de un bloque de razonamiento epistémico denominado `<ayn_mantiq>`, que se genera antes del código y se basa en los principios de la lógica árabe clásica (Manṭiq) y en la morfología de raíces triconsonánticas (Ishtiqāq). Con 1.543.714.304 parámetros, está disponible en formato GGUF y safetensors bajo licencia Apache 2.0.
+AynCoding-Qwen2.5-Coder-1.5B es un ajuste fino del modelo Qwen2.5-Coder-1.5B publicado por el usuario enver bajo la iniciativa AynEngine, en colaboración declarada con la Universidad de Prishtina. El modelo se presenta como un generador de código y refactorizador arquitectónico "soberano" condicionado con lógica clásica árabe (mantiq) y lexicografía morfológica de raíces (ishtiqaq), y está diseñado para actuar como modelo borrador (drafter) ultrarrápido dentro de una arquitectura propietaria denominada H-MoE (MoE simbólico-neural jerárquico). Se distribuye principalmente en formato GGUF y su propósito declarado es la generación de sintaxis de alta velocidad bajo verificación lógica determinista.
 
-El modelo se presenta como una alternativa para entornos donde se necesita código robusto, con verificaciones sobre dependencias circulares, recursión no acotada, estados contradictorios y nombres de variables ambiguos. Está alineado con siete autoridades clásicas de la lógica y la gramática árabes, como al-Ghazali, al-Razi y Sibawayh, lo que le confiere un enfoque único y culturalmente específico.
+El modelo conserva la arquitectura transformer decoder-only del Qwen2.5-Coder-1.5B original, con 1.543.714.304 parámetros totales (aproximadamente 1,5 mil millones), y añade una capa de especialización orientada a razonamiento lógico y morfología árabe. Su relevancia actual es limitada y muy específica: se trata de un experimento académico de nicho, con 145 descargas y ningún "like", que declara un Pass@1 de 78,4 en HumanEval (no verificado de forma independiente) y velocidades de 60-70 tokens por segundo en CPU.
 
-A pesar de su tamaño contenido, el autor afirma que alcanza un 94,2% de media en un benchmark propio llamado «5-Pillar Static Epistemic Auditor», frente al 96,7% de un modelo de frontera en la nube. Sin embargo, no se han publicado evaluaciones estándar ni validación externa, por lo que los resultados deben interpretarse con cautela.
+La información pública disponible es escasa y en gran parte proviene de la propia model card, que mezcla afirmaciones técnicas con material promocional ajeno al modelo (un hub MCP/A2A). La licencia es personalizada y restrictiva, lo que condiciona fuertemente su uso en producción.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (basado en Qwen2.5-Coder-1.5B) |
-| Parámetros totales | 1.543.714.304 |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (formato GGUF, cuantizacion no especificada) |
-| Idiomas soportados | Inglés (en) y árabe (ar) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors y GGUF |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-Coder-1.5B), con especialización declarada en lógica clásica árabe y morfología; se describe como drafter dentro de un esquema H-MoE propietario |
+| Parametros totales | 1.543.714.304 (~1,5 B) |
+| Parametros activos | no disponible (no es un MoE denso verificable; el "H-MoE" es una arquitectura externa declarada, no una propiedad del checkpoint) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones concretas no especificadas en la informacion disponible) |
+| Idiomas soportados | en, ar |
+| Licencia | aynengine-uni-prishtina-academic (licencia personalizada, solo académica/no comercial sin autorización) |
+| Formato de pesos | GGUF (repo de 1,0 GB); safetensors referenciados en los metadatos de parámetros |
+| Modelo base | Qwen/Qwen2.5-Coder-1.5B |
+| Pipeline | text-generation |
+| Fecha de creacion | 2026-09-08 |
+| Ultima actualizacion | 2026-12-07 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-Coder-1.5B, un transformer decoder-only con 1.543.714.304 parámetros, originalmente entrenado para generación de código. El autor ha realizado un ajuste fino con un enfoque epistémico: en lugar de limitarse a datos de repositorios GitHub sin filtrar, el modelo incorpora reglas formales de la lógica aristotélica transmitidas por la tradición árabe. No se ha publicado el tamaño del dataset ni el número de tokens utilizados en el entrenamiento, ni se menciona si se aplicaron técnicas como RLHF o DPO.
+El modelo parte de Qwen2.5-Coder-1.5B, un transformer decoder-only denso de aproximadamente 1,5 mil millones de parámetros. Sobre esa base, el autor declara un proceso de condicionamiento y alineamiento con lógica clásica árabe (mantiq) y lexicografía de raíces morfológicas (ishtiqaq), e introduce componentes propietarios denominados "RootAttention" e "Ishtiqaq-Attention", junto con una tokenización descrita como "BPE-Free Farāhīdian/Sībawayhian". No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF, DPO u otras técnicas de alineamiento.
 
-El elemento técnico más destacado es el bloque de razonamiento `<ayn_mantiq>`, que el modelo debe emitir antes de generar código. Este bloque contiene cinco categorías: raíz y morfología, definición esencial, invariantes de falacias epistémicas, teleología lexicográfica y gobernanza sintáctica. El objetivo es forzar un análisis formal del problema antes de la síntesis de código, reduciendo errores de diseño.
+La model card menciona el uso de decodificación especulativa, con el modelo actuando como drafter ultrarrápido (60-70 tok/s en CPU) dentro de un sistema mayor de verificación lógica determinista. No se aportan detalles sobre el verificador, el esquema de aceptación de tokens ni los datos concretos de entrenamiento. La mayor parte de las afirmaciones técnicas provienen exclusivamente del autor y no cuentan con validación externa.
 
 ## Capacidades
 
-- Generación de código en Python y otros lenguajes, con énfasis en aserciones de seguridad y manejo explícito de estados.
-- Razonamiento en cadena de pensamiento (CoT) mediante el bloque `<ayn_mantiq>`, lo que permite auditar las decisiones de diseño antes de generar código.
-- Aplicación de reglas lógicas: elimina dependencias circulares, recurrencias no acotadas, contradicciones en máquinas de estado y excepciones silenciadas.
-- Modelado de ciclo de vida completo, generando código que cubre todos los estados posibles, desde `INITIALIZING` hasta `FAILED`.
-- Nomenclatura semántica: evita identificadores genéricos (`data`, `temp`, `val`, `mgr`, `helper`) y propone nombres basados en raíces árabes con significado orientado al propósito.
-- Código multilingüe: puede generar comentarios y salidas en inglés o árabe, aunque la generación principal es código.
-- Ejecución eficiente en CPU, según la documentación del autor.
-- No se documenta soporte de tool calling ni integración con agentes externos; el razonamiento es autónomo y estático.
+- Generación de código en inglés: el modelo está especializado en síntesis de código y refactorización arquitectónica.
+- Razonamiento lógico y "epistémico": la model card declara condicionamiento con lógica clásica árabe (mantiq) y una métrica propia de "retención de invariantes epistémicos" del 94,2 %.
+- Morfología árabe: soporte declarado de lexicografía de raíces (ishtiqaq), orientado a texto en árabe.
+- Chain-of-thought: etiquetado explícito en los tags del modelo, orientado a razonamiento multi-paso.
+- Decodificación especulativa: diseñado para operar como modelo borrador de alta velocidad.
+- Multilingüismo limitado: inglés y árabe (en, ar).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente: no disponible; la model card menciona infraestructura MCP/A2A ajena al modelo, no capacidades del propio checkpoint.
+- Visión, audio: no soportado.
 
 ## Casos de uso
 
-- Implementación de estructuras concurrentes: el modelo es adecuado para escribir primitivas de sincronización como ring buffers o token buckets, aplicando invariantes de no circularidad y exclusión mutua. Se puede integrar en sistemas embebidos mediante un despliegue local con Ollama.
-- Refactorización de arquitecturas heredadas: ayuda a detectar y eliminar importaciones circulares en proyectos Python, aplicando el principio dafʿ al-dawr. El desarrollador puede usar el bloque de razonamiento para justificar los cambios.
-- Verificación de máquinas de estado finito: adecuado para sistemas críticos donde los estados deben ser mutuamente excluyentes. El modelo genera FSMs con transiciones completas y ningún estado sin salida.
-- Revisión de nomenclatura y contratos: útil para identificar variables vagas en bases de código grandes y proponer nombres orientados al propósito, siguiendo la morfología de raíces triconsonánticas.
-- Documentación técnica bilingüe: genera documentación de APIs con explicaciones en árabe e inglés, lo que resulta útil para equipos de desarrollo en países de habla árabe.
-- Enseñanza de fundamentos computacionales: sirve como material didáctico en cursos que integran filosofía clásica y programación, mostrando cómo principios lógicos antiguos se traducen a invariantes de código.
-- Asistente de código en CPU sin GPU: por su bajo coste computacional, puede ejecutarse en servidores domésticos o en estaciones de trabajo de doble socket, lo que permite un asistente de IA local sin dependencias de la nube.
-- Generación de pruebas unitarias: el modelo puede producir casos de prueba basados en el análisis de estados y las definiciones esenciales, mejorando la cobertura de situaciones límite.
+- Generación de código asistida en entornos académicos: el modelo puede producir fragmentos de código en inglés para experimentos de investigación, aprovechando su base Qwen2.5-Coder y su licencia académica.
+- Modelo borrador en decodificación especulativa: su velocidad declarada de 60-70 tok/s en CPU lo hace adecuado como drafter en pipelines de inferencia especulativa, donde un modelo mayor verifica las propuestas.
+- Procesamiento de texto árabe con análisis morfológico: útil en proyectos de humanidades digitales que requieran segmentación por raíces o análisis de formas léxicas árabes.
+- Refactorización de código en prototipos: puede emplearse para reescritura y reorganización de módulos en entornos de desarrollo no comerciales.
+- Investigación en razonamiento lógico aplicado a código: permite experimentar con condicionamiento simbólico (mantiq) sobre tareas de generación, comparando con el modelo base.
+- Docencia y benchmarking de modelos pequeños: su tamaño de 1,5 B y su formato GGUF permiten desplegarlo en hardware modesto para prácticas de evaluación de modelos.
+- Exploración de patrimonio cultural y lingüístico: la licencia contempla explícitamente la "exploración de patrimonio cultural" con atribución obligatoria.
 
 ## Benchmarks y rendimiento
 
-| Desafío | Dominio clásico | AynCoding 1.5B (CPU local) | Modelo frontier cloud |
-|---|---|---|---|
-| Monotonic Ring Buffer | Concurrencia y orden (ر-ت-ب / ح-ف-ظ) | 89,6% (B+, 17,5 s) | 98,0% (A+) |
-| Epistemic Circuit Breaker | FSM y seguridad (ح-ك-م / س-ل-م) | 100,0% (A+, 16,9 s) | 98,0% (A+) |
-| Atomic WAL con CRC32 | Persistencia y contratos (ح-ف-ظ / ع-ق-د) | 93,0% (A, 17,5 s) | 94,0% (A) |
-| Media macro epistémica | Puntuación compuesta | 94,2% (A) | 96,7% (A+) |
+Datos declarados por el autor en la model card (no verificados de forma independiente):
 
-Estos resultados proceden de un evaluador interno propio denominado «5-Pillar Static Epistemic Auditor», aplicado a tres desafíos concretos. No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K. La tabla compara el modelo local con un modelo comercial de frontera según las mediciones del autor; no hay datos independientes que confirmen estas cifras.
+| Benchmark | Resultado | Verificado |
+|---|---|---|
+| OpenAI HumanEval (Pass@1) | 78,4 % | No (el model-index lo marca como no verificado; la model card lo marca como verificado, hay discrepancia) |
+| Retención de invariantes epistémicos (métrica propia) | 94,2 % | No |
+| Validez sintáctica AST (métrica propia) | 98,0 % | No |
+| Velocidad de inferencia especulativa | 65+ tok/s (CPU) | No |
+
+No se han publicado resultados independientes de benchmarks estándar (MMLU, GSM8K, MBPP) en la información disponible. Las métricas propias ("invariantes epistémicos", "validez AST") no son reproducibles sin la definición exacta del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la documentación. El repo pesa 1,0 GB y el modelo es de 1.5B, por lo que la huella de memoria es baja, pero no se especifica un valor exacto.
-- GPU recomendadas: no disponibles. El autor describe la ejecución en CPU pura con un sistema de doble socket Xeon y 16 hilos.
-- Compatibilidad con GPU de consumo: no especificada. Con 1.5B parámetros, es previsible que quepa en una GPU de consumo con al menos 2-3 GB de VRAM, pero no hay confirmación del autor.
-- Opciones de despliegue: Ollama (con Modelfile incluido), llama-cpp-python y Transformers/Python.
-- Latencia y throughput: en el benchmark interno, los tiempos de generación por desafío fueron 17,5 s, 16,9 s y 17,5 s ejecutando en CPU con 16 hilos.
+- VRAM estimada para inferencia: con 1,5 B de parámetros, entre ~1 GB (Q4) y ~3,5 GB (FP16), según la cuantización GGUF elegida.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; RTX 3060, RTX 4060, RTX 4090, así como A100/H100 para despliegues de mayor concurrencia.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU con 4 GB o más de VRAM; también puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF. vLLM y TGI requerirían pesos en safetensors, cuya disponibilidad concreta en el repo no está confirmada.
+- Latencia y throughput: el autor declara 60-70 tok/s en CPU para el modo drafter; no hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AynCoding 1.5B | 1.543.714.304 | No disponible | Apache 2.0 | Hugging Face (GGUF/safetensors) |
-| Qwen2.5-Coder-1.5B | 1.543.714.304 | No disponible | Apache 2.0 | Hugging Face (base) |
-| Qwen2.5-Coder-1.5B-Instruct | 1.543.714.304 | No disponible | Apache 2.0 | Hugging Face (instruct) |
+| Modelo | Parámetros | Contexto | HumanEval (Pass@1) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AynCoding-Qwen2.5-Coder-1.5B | ~1,5 B | no disponible | 78,4 % (declarado, no verificado) | aynengine-uni-prishtina-academic (restringida) | HF, GGUF |
+| Qwen2.5-Coder-1.5B (base) | ~1,5 B | 32 768 tokens (según el modelo base) | no disponible en esta ficha | Apache 2.0 (según el modelo base) | HF, amplia |
+| Qwen2.5-Coder-7B | ~7 B | 32 768 tokens (según el modelo base) | no disponible en esta ficha | Apache 2.0 (según el modelo base) | HF, amplia |
+| DeepSeek-Coder-1.3B | ~1,3 B | 16 384 tokens (según el modelo original) | no disponible en esta ficha | Licencia propia permisiva | HF, amplia |
 
-Los tres modelos comparten arquitectura y tamaño. AynCoding se diferencia por el ajuste fino con lógica clásica y por la inclusión del bloque `<ayn_mantiq>`, mientras que los modelos base e instruct son versiones generalistas y ampliamente utilizadas para código. No se han encontrado datos de contexto en la información disponible.
+La comparación directa es difícil porque el autor no publica resultados frente a los modelos base, y la licencia restringe el uso comercial que sí permiten las alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica falta de adopción y validación externa.
-- Los benchmarks presentados son propios del autor y no estándar; no hay evidencia independiente de rendimiento.
-- El razonamiento basado en lógica clásica árabe puede producir salidas inadecuadas en contextos técnicos no relacionados.
-- El idioma está limitado a inglés y árabe; el rendimiento en otros idiomas no está documentado.
-- Riesgo de alucinación en la atribución de principios a los autores clásicos citados, ya que no se aportan citas textuales.
-- La licencia Apache 2.0 permite uso comercial, pero al ser un ajuste fino no se ha sometido a auditorías de seguridad ni de sesgos.
-- El bloque `<ayn_mantiq>` añade tokens de salida, lo que aumenta la latencia en aplicaciones de tiempo real.
-- No se especifica el tamaño máximo de contexto, lo que limita el uso en tareas con ventanas largas.
+- Licencia restrictiva: solo permite uso académico, educativo y de investigación no comercial con atribución obligatoria; cualquier explotación comercial, sublicencia o integración en servicios en la nube requiere autorización escrita de los autores y de la Universidad de Prishtina.
+- Benchmarks no verificados: el 78,4 % de HumanEval y las métricas propias proceden del autor y no cuentan con validación independiente; además, el model-index y la model card se contradicen sobre si el resultado está verificado.
+- Riesgo de alucinación: como todo modelo de 1,5 B, es propenso a generar código sintácticamente plausible pero semánticamente incorrecto, especialmente en tareas de razonamiento largo.
+- Contexto e idiomas limitados: solo inglés y árabe; la longitud de contexto no está documentada en la información disponible.
+- Afirmaciones técnicas sin respaldo: componentes como "RootAttention", "Ishtiqaq-Attention" o la tokenización "BPE-Free" no están descritos con detalle ni validados externamente.
+- Model card contaminada: incluye secciones promocionales sobre un hub MCP/A2A ajeno al modelo, lo que dificulta distinguir las capacidades reales del checkpoint.
+- Adopción mínima: 145 descargas y 0 "likes" indican ausencia de validación por parte de la comunidad.
+- Sin garantías para producción: no se documentan pruebas de robustez, sesgos ni comportamiento en dominios sensibles.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/enver/ayncoding-qwen2.5-coder-1.5b)
-- [Modelo base Qwen2.5-Coder-1.5B](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B)
-- [Versión instruct Qwen2.5-Coder-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct)
-
-No se han encontrado papers, blogs ni repositorios adicionales en la búsqueda realizada.
+- Modelo en Hugging Face: https://huggingface.co/enver/ayncoding-qwen2.5-coder-1.5b
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B
+- Guía A2A citada en la model card: https://wyresup.com/a2a
+- Space A2A en Hugging Face: https://huggingface.co/spaces/enver/vpn-free-e2ee-a2a-mcp-hub
+- Hub de agentes: https://wyresup.com/agents
+- Agent card: https://wyresup.com/.well-known/agent-card.json
+- Benchmark de ahorro de tokens: https://wyresup.com/token-savings
+- Space de guardrails: https://huggingface.co/spaces/enver/mcp-token-saver-guardrails
+- OpenAPI: https://wyresup.com/openapi.json
+- Repositorio GitHub citado: https://github.com/ihyatafsir/wyrenet-mcp

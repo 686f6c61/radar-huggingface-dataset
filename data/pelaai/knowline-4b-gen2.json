@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 63,
+  "downloads_30d": 64,
   "trending_score": 0,
   "parameters": 4659865088,
   "parameters_human": "4.66B",
@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "PelaAI/KnowLine-4B-Gen2 · Hugging Face",
-      "url": "https://huggingface.co/PelaAI/KnowLine-4B-Gen2",
-      "snippet": "KnowLine-4B-Gen2 The second release of PelaAI&#x27;s 4B System One decision model: a weight average of KnowLine-4B-Gen1 and the model from the next training round. Inference guide · 中文说明 · weights Apache-2.0 · previous version: KnowLine-4B-Gen1 Highlights:"
-    },
-    {
-      "title": "PelaAI/KnowLine-4B-Gen2 at main - Hugging Face",
-      "url": "https://huggingface.co/PelaAI/KnowLine-4B-Gen2/tree/main",
-      "snippet": "Instructions to use PelaAI/KnowLine-4B-Gen2 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use PelaAI/KnowLine-4B-Gen2 with Transformers:"
-    },
-    {
-      "title": "KnowLine-4B-Gen2 API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/PelaAI/KnowLine-4B-Gen2",
-      "snippet": "Run KnowLine-4B-Gen2 with FriendliAI inference. The second release of PelaAI&#x27;s 4B System One decision model: a weight average of KnowLine-4B-Gen1 and the…"
-    },
-    {
-      "title": "Knowline 4b Gen2 - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/pelaai/knowline-4b-gen2",
-      "snippet": "Registry entry for model Knowline 4b Gen2; source metadata pending."
-    },
-    {
-      "title": "Next AI Model — AI Model Release Tracker",
-      "url": "https://www.nextaimodel.com/",
-      "snippet": "Free tracker of every AI model release from OpenAI, Google, Anthropic, xAI, Meta, DeepSeek and more: what each model changed, and which lines are due next."
-    }
-  ]
+  "sources": []
 }

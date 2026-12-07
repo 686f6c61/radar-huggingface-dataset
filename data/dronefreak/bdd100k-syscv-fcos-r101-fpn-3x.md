@@ -2,60 +2,61 @@
 
 ## Resumen
 
-El modelo `dronefreak/bdd100k-syscv-fcos-r101-fpn-3x` es un detector de objetos de una sola etapa basado en FCOS (Fully Convolutional One-Stage Object Detection, ICCV 2019) con backbone ResNet-101 y cuello FPN, entrenado sobre el conjunto de datos BDD100K para deteccion de objetos en escenas de conduccion. No es un modelo de lenguaje: es un checkpoint de vision por computador empaquetado para la libreria MMDetection, publicado como espejo del zoo de modelos de SysCV (ETH Zurich) despues de que su servidor `dl.cv.ethz.ch` dejara de estar disponible.
+FCOS R101-FPN 3x sobre BDD100K es un detector de objetos de una sola etapa (one-stage) específico para escenas de conducción, publicado como espejo del zoo de modelos de SysCV (ETH Zurich) para el dataset BDD100K. El modelo detecta diez clases de interés para conducción autónoma: peatón, ciclista, coche, camión, autobús, tren, motocicleta, bicicleta, semáforo y señal de tráfico. El checkpoint original alojado en `dl.cv.ethz.ch` dejó de estar disponible, y este repositorio lo recupera desde la Wayback Machine (captura del 19 de febrero de 2025) con un entorno fijado y un script de inferencia reproducible.
 
-El autor, `dronefreak`, recupero los pesos desde la Wayback Machine (captura del 19 de febrero de 2025) y anadio un entorno de dependencias fijado (PyTorch 2.0.1, mmcv-full 1.7.2, MMDetection 2.28.2, Python 3.10) junto con un script de inferencia `infer.py` que procesa imagenes, carpetas, video o webcam. El repositorio incluye tambien las predicciones y puntuaciones originales de SysCV para validacion.
+La arquitectura es FCOS (Fully Convolutional One-Stage Object Detection, ICCV 2019) con backbone ResNet-101 inicializado con pesos ImageNet y cuello FPN. El entrenamiento sigue el calendario 3x (36 épocas) sobre las 70.000 imágenes de entrenamiento de BDD100K, con entrada nativa de 1280 x 720 píxeles y multi-escala entre 1280x600 y 1280x720. El modelo tiene 51.231.439 parámetros y pesa aproximadamente 0,9 GB en el repositorio.
 
-El modelo resuelve la deteccion de 10 clases de trafico (peatones, ciclistas, coches, camiones, autobuses, trenes, motocicletas, bicicletas, semaforos y senales de trafico) en imagenes de 1280x720, con un total de 51.231.439 parametros y un tamano de repositorio de 0,7 GB. Es relevante por su valor como referencia reproducible para investigacion en conduccion autonoma y como ejemplo de preservacion de artefactos de investigacion.
+Su relevancia actual es doble: por un lado, sirve como referencia reproducible para investigación en detección de objetos en escenas de conducción; por otro, documenta con rigor una peculiaridad de compatibilidad: las predicciones originales de SysCV se generaron con mmdetection anterior a 2.18, que seleccionaba candidatos antes de NMS con una regla distinta (top 1.000 anchors por nivel según score de clase, multiplicado por centerness en FCOS, umbral 0,05). El `infer.py` incluido restaura esa regla para que los resultados coincidan con los publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FCOS (Fully Convolutional One-Stage Object Detection) con backbone ResNet-101 y FPN |
+| Arquitectura | FCOS (one-stage, anchor-free) con backbone ResNet-101 y FPN |
 | Parametros totales | 51.231.439 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; entrada de 1280x720 px) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precision original; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (modelo de vision, no procesa lenguaje) |
-| Licencia | BDD100K (uso educativo, investigacion y sin animo de lucro); la configuracion de SysCV es Apache-2.0 |
-| Formato de pesos | safetensors (tambien `.pth` equivalente) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 1280 x 720 píxeles) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y `.pth` original) |
+| Idiomas soportados | no aplica (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | BDD100K (uso educativo, investigación y sin ánimo de lucro); configuración de SysCV bajo Apache-2.0 |
+| Formato de pesos | safetensors (`model.safetensors`), `.pth` original en `original/`, `config.json`, `original_config.py` |
 
 ## Arquitectura y entrenamiento
 
-FCOS es un detector denso de una sola etapa que sustituye las anchor boxes por predicciones por pixel: cada localizacion del mapa de caracteristicas predice la distancia a los cuatro bordes de la caja y una puntuacion de centerness. El backbone es ResNet-101 inicializado con pesos ImageNet (`open-mmlab://detectron/resnet101_caffe`) y el cuello es una FPN que distribuye la prediccion entre varios niveles de escala.
+FCOS es un detector fully convolutional y anchor-free: en lugar de predecir offsets respecto a anchors predefinidos, asigna cada píxel del mapa de características a una caja mediante regresión de distancias a los cuatro bordes y una rama de centerness que pondera la calidad de las predicciones. El backbone es ResNet-101 inicializado con pesos ImageNet (`open-mmlab://detectron/resnet101_caffe`), y el cuello FPN combina niveles piramidales para detectar objetos de distintos tamaños. La entrada es la resolución nativa de BDD100K, 1280 x 720, sin redimensionado, con normalización ImageNet (media y desviación típica) en RGB.
 
-El entrenamiento se realizo sobre las 70.000 imagenes de entrenamiento de BDD100K durante 36 epocas (esquema 3x), con SGD de tasa de aprendizaje 0,01, weight decay 0,0001, decaimiento en las epocas 24 y 33, batch de 32 (8 GPUs x 4 imagenes) y entrenamiento multi-escala con 6 escalas entre (1280, 600) y (1280, 720). La inferencia usa umbral de puntuacion 0,05, NMS con IoU 0,5 y un maximo de 100 cajas por imagen; el autor reporta 1,6 s/imagen en 8 hilos de CPU.
+El entrenamiento usa las 70.000 imágenes del split de entrenamiento de BDD100K durante 36 épocas (calendario 3x), con SGD de tasa de aprendizaje 0,01, weight decay 0,0001, decaimiento de la tasa en las épocas 24 y 33, batch de 32 (8 GPUs x 4, según el README de SysCV) y aumento multi-escala con 6 escalas entre (1280, 600) y (1280, 720). En test se aplica umbral de score 0,05, NMS con IoU 0,5 y un máximo de 100 cajas por imagen. El autor verifica que los pesos cargan estrictamente en la configuración de SysCV y que el MD5 (`1820205a8a08ed14a6e26898cda13267`) coincide con el original. La verificación de inferencia reproduce exactamente las 1.966 cajas y scores de las predicciones de validación de SysCV sobre 20 imágenes aleatorias, tanto en GPU (RTX 4070 SUPER) como en CPU.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de escenas de conduccion, con 10 clases: pedestrian, rider, car, truck, bus, train, motorcycle, bicycle, traffic light y traffic sign.
-- Prediccion de cajas con puntuacion de confianza y clase, en formato compatible con BDD100K (opcion `--json`).
-- Procesamiento de imagenes individuales, carpetas de imagenes, archivos de video y flujo de webcam mediante `infer.py`.
-- Inferencia en CPU y en GPU (el entorno incluye requisitos para CUDA 11.8 y para CPU).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No dispone de modo thinking, vision generativa, audio ni generacion de texto.
+- Detección de objetos en imágenes de escenas de conducción en las diez clases de BDD100K: peatón, rider, coche, camión, autobús, tren, motocicleta, bicicleta, semáforo y señal de tráfico.
+- Inferencia sobre imágenes individuales, carpetas de imágenes, vídeos y webcam en directo mediante `infer.py`.
+- Salida en formato BDD100K mediante la opción `--json out.json`.
+- Umbral de score configurable (`--score-thr`, por defecto 0,3).
+- Ejecución en GPU (CUDA 11.8) o CPU, con entornos de requisitos separados.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión por computador.
+- No dispone de modo thinking, visión generativa, audio ni ninguna capacidad de lenguaje.
 
 ## Casos de uso
 
-- Deteccion de peatones y vehiculos en investigacion sobre conduccion autonoma: el modelo esta entrenado especificamente sobre BDD100K, por lo que sirve como linea base reproducible para comparar detectores en escenas urbanas diurnas y nocturnas.
-- Analisis de video de trafico: `infer.py` acepta archivos de video y puede extraer detecciones por fotograma para estudios de flujo vehicular o conteo de objetos en secuencias.
-- Validacion de pipelines de MMDetection: al incluir un entorno fijado con versiones concretas de torch, mmcv-full y mmdetection, es util para verificar la compatibilidad de configuraciones 2.x antes de migrar a otras versiones.
-- Reproduccion de resultados academicos: el repositorio conserva las predicciones y puntuaciones de validacion de SysCV, lo que permite contrastar el comportamiento de una copia con los resultados publicados.
-- Demo interactiva con webcam: el modo `python infer.py 0 --show` permite visualizar detecciones en tiempo real desde una camara, util para prototipos de bajo coste.
-- Preservacion de artefactos de investigacion: dado que el host original de SysCV esta fuera de linea, este espejo facilita el acceso a los pesos a otros investigadores que citan el modelo.
-- Etiquetado asistido de datos: las detecciones con umbral de confianza ajustable (`--score-thr`) pueden servir como preetiquetado para anotar nuevos conjuntos de imagenes de conduccion.
+- Investigación en detección de objetos para conducción: el modelo sirve como baseline reproducible de FCOS sobre BDD100K, con pesos verificados por MD5 y predicciones de validación archivadas, lo que facilita comparaciones justas en publicaciones.
+- Análisis offline de grabaciones de tráfico: procesar vídeos de dashcam o de tráfico urbano para extraer conteos y posiciones de vehículos, peatones y señales, usando `infer.py` con entrada de vídeo y salida JSON en formato BDD100K.
+- Auditoría de datasets y pipelines de etiquetado: generar detecciones automáticas sobre imágenes nuevas y compararlas con anotaciones humanas para detectar clases infrarrepresentadas o errores sistemáticos.
+- Prototipado de sistemas ADAS en laboratorio: validar la viabilidad de un detector one-stage con backbone ResNet-101 antes de invertir en modelos más pesados, aprovechando su latencia de 0,05 s/imagen en una RTX 4070 SUPER.
+- Reproducción de resultados de SysCV: el script `infer.py` restaura la selección de candidatos previa a NMS de mmdetection < 2.18, lo que permite replicar exactamente las cifras publicadas por SysCV en lugar de obtener variaciones de unos pocos puntos porcentuales.
+- Docencia y formación en visión por computador: el repositorio incluye configuración original, entorno fijado (torch 2.0.1, mmcv-full 1.7.2, mmdetection 2.28.2, Python 3.10) y demo con clips diurnos y nocturnos, lo que lo convierte en un ejemplo completo de despliegue de un detector clásico.
+- Evaluación comparativa de detectores anchor-free frente a anchor-based en condiciones nocturnas y de tráfico denso, usando los clips de validación incluidos en la demo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (procedentes de los ficheros de puntuacion de SysCV), en AP estilo COCO sobre BDD100K:
+Resultados de Box AP (%) en BDD100K, según los ficheros de score de SysCV (datos declarados por el autor, no verificados de forma independiente):
 
 | Split | AP | AP50 | AP75 | APs | APm | APl |
 |---|---|---|---|---|---|---|
 | val | 31,1 | 55,8 | 29,3 | 13,8 | 36,0 | 53,4 |
 | test | 29,6 | 52,3 | 28,6 | 13,5 | 35,9 | 47,7 |
 
-AP por clase en validacion:
+AP por clase en validación:
 
 | Clase | AP |
 |---|---|
@@ -70,42 +71,44 @@ AP por clase en validacion:
 | traffic light | 26,5 |
 | traffic sign | 39,3 |
 
-El autor indica que la verificacion de la copia da resultados «cercanos, no exactos»: sobre 20 imagenes aleatorias de validacion, 1751 de las 1966 cajas publicadas por SysCV son identicas en esta copia (CPU), 1798 coinciden con IoU >= 0,5 (esta copia produce 1976 cajas) y la mayor diferencia de puntuacion es 0,0350. La causa no se investigo. El MD5 de los pesos (`1820205a8a08ed14a6e26898cda13267`) coincide con el de SysCV y todas las claves cargan en su configuracion; el entorno CUDA aun no se ha probado.
+Rendimiento de inferencia declarado: 0,05 s/imagen en una RTX 4070 SUPER y 1,4 s/imagen en 8 hilos de CPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 51,2 millones de parametros y entrada de 1280x720, el modelo es ligero y cabe con holgura en GPUs de consumo, aunque el autor no publica cifras de memoria.
-- GPU recomendadas: no especificadas por el autor; el entorno incluye requisitos para CUDA 11.8 y para CPU.
-- Cabe en GPU de consumo: si, por el tamano del modelo (51,2 M de parametros), aunque no se documentan mediciones concretas.
-- Opciones de despliegue: MMDetection 2.28.2 con mmcv-full 1.7.2 y PyTorch 2.0.1 sobre Python 3.10; script `infer.py` incluido. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de vision).
-- Latencia y throughput: 1,6 s/imagen en 8 hilos de CPU segun el autor; no se publican cifras de GPU.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 51,2 millones de parámetros y entrada de 1280 x 720, el modelo cabe holgadamente en GPUs de consumo con 8 GB o más.
+- GPU recomendadas: RTX 4070 SUPER verificada por el autor (0,05 s/imagen); cualquier GPU NVIDIA con al menos 8 GB de VRAM debería ser suficiente.
+- Cabe en GPU de consumo: sí, con toda probabilidad en tarjetas de gama media-alta con 8 GB o más.
+- Opciones de despliegue: mmdetection 2.28.2 con mmcv-full 1.7.2, torch 2.0.1, Python 3.10, mediante el script `infer.py` incluido; entornos de requisitos separados para CUDA 11.8 y CPU.
+- Latencia y throughput: 0,05 s/imagen en RTX 4070 SUPER (aproximadamente 20 imágenes por segundo); 1,4 s/imagen en 8 hilos de CPU.
+- Carga de pesos con `torch.load(weights_only=True)`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros detectores comparables en la informacion proporcionada (mismo dataset, mismas metricas y mismo protocolo de evaluacion). El repositorio de SysCV incluye otros modelos del zoo de BDD100K, pero sus resultados no se detallan en la informacion disponible.
+No se han publicado en la información disponible comparativas directas con otros detectores sobre BDD100K. Como referencia contextual, el zoo de SysCV incluye otros detectores (Faster R-CNN, RetinaNet, entre otros) entrenados sobre el mismo dataset, pero no se dispone de sus cifras en esta ficha. Cualquier comparación numérica requeriría consultar el repositorio de SysCV.
 
-| Modelo | Parametros | Contexto | AP val (BDD100K) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto/entrada | AP (BDD100K val) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FCOS R101-FPN 3x (este) | 51.231.439 | no aplica | 31,1 | BDD100K | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FCOS R101-FPN 3x (este) | 51,2 M | 1280 x 720 px | 31,1 | BDD100K (no comercial) | Hugging Face (espejo) |
+| Otros detectores del zoo SysCV | no disponible | no disponible | no disponible | Apache-2.0 (config) | GitHub SysCV |
 
 ## Limitaciones y advertencias
 
-- La licencia BDD100K restringe el uso a fines educativos, de investigacion y sin animo de lucro; no se permite uso comercial sin autorizacion adicional.
-- El modelo solo detecta las 10 clases de BDD100K y esta especializado en escenas de conduccion; su rendimiento fuera de ese dominio no esta documentado.
-- La clase `train` obtiene AP 0,0 en validacion, lo que indica que el modelo no detecta trenes de forma fiable.
-- El rendimiento en objetos pequenos es bajo (APs 13,8 en validacion), lo que limita su uso en escenarios con objetos lejanos o de pequeno tamano.
-- Existe una discrepancia no investigada entre esta copia y las predicciones publicadas por SysCV (1751 de 1966 cajas identicas), por lo que no debe asumirse una reproducibilidad exacta.
-- El entorno CUDA no ha sido probado por el autor; solo se verifico la inferencia en CPU.
-- Riesgo de sesgos y alucinaciones: como detector, puede producir falsos positivos y falsos negativos; no se documentan analisis de sesgo por condiciones meteorologicas, iluminacion o geografia.
-- El host original de SysCV esta fuera de linea; la procedencia de los pesos depende de una captura de Wayback Machine.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni validacion independiente.
+- La licencia BDD100K restringe el uso a fines educativos, de investigación y sin ánimo de lucro; no está permitido el uso comercial sin autorización adicional.
+- La clase `train` obtiene AP 0,0 en validación, lo que indica que el modelo no detecta trenes de forma fiable (probablemente por escasez de ejemplos en el dataset).
+- Rendimiento bajo en objetos pequeños (APs 13,8 en validación) y en clases minoritarias como rider, motorcycle y bicycle (AP entre 21,9 y 22,7).
+- Riesgo de falsos negativos y positivos en escenas nocturnas, con lluvia o con oclusión intensa; la demo incluye clips nocturnos, pero no se aportan métricas desagregadas por condición.
+- El modelo no incluye ninguna salvaguarda frente a sesgos del dataset BDD100K (por ejemplo, sobrerrepresentación de escenas diurnas o de determinadas ciudades).
+- Las predicciones pueden diferir unos pocos puntos porcentuales si se usa mmdetection 2.28 con la selección de candidatos por defecto en lugar de la regla restaurada en `infer.py`.
+- No es un modelo de lenguaje: no procesa texto, no soporta instrucciones en lenguaje natural ni tool calling.
+- El repositorio depende de la Wayback Machine para los pesos originales; la disponibilidad futura del espejo no está garantizada más allá de lo publicado.
+- La fecha de creación del repositorio (2026-11-27) es posterior a la fecha actual conocida, lo que sugiere que los metadatos pueden contener errores; conviene verificar antes de citarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-syscv-fcos-r101-fpn-3x
-- Repositorio de modelos de SysCV (BDD100K): https://github.com/SysCV/bdd100k-models/tree/main/det
-- Configuracion de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/det/configs/det/fcos_r101_fpn_3x_det_bdd100k.py
-- Paper de FCOS (arXiv 1904.01355): https://arxiv.org/abs/1904.01355
-- Licencia del modelo: https://huggingface.co/dronefreak/bdd100k-syscv-fcos-r101-fpn-3x/blob/main/LICENSE.txt
+- Repositorio de modelos de SysCV: https://github.com/SysCV/bdd100k-models/tree/main/det
+- Configuración original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/det/configs/det/fcos_r101_fpn_3x_det_bdd100k.py
+- Paper de FCOS (ICCV 2019): https://arxiv.org/abs/1904.01355
 - Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K
+- Licencia del modelo: https://huggingface.co/dronefreak/bdd100k-syscv-fcos-r101-fpn-3x/blob/main/LICENSE.txt
+- Demo en vídeo (clips diurno y nocturno): https://huggingface.co/dronefreak/bdd100k-syscv-fcos-r101-fpn-3x/resolve/main/assets/demo_banner.mp4

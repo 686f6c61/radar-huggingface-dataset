@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Qwen3-4B-RepeatedSFT-FullFT-1e-5 es un ajuste fino supervisado (SFT) completo del modelo Qwen3-4B-Base, desarrollado por el usuario kowanietz como parte de un estudio en curso sobre el efecto del SFT repetido sobre un conjunto fijo de datos. El modelo parte de la base densa de 4.022 millones de parámetros de Qwen y se entrena sobre un subconjunto fijo de 3.198 trazas de razonamiento extraídas de Dolci-Think-SFT-7B, con una tasa de aprendizaje de 1e-5 y un tamaño de lote efectivo de 4.
+Qwen3-4B-RepeatedSFT-FullFT-1e-5 es un checkpoint de ajuste fino completo (full fine-tuning) del modelo base Qwen/Qwen3-4B-Base, publicado por el usuario kowanietz en Hugging Face. Forma parte de un estudio en curso sobre ajuste fino supervisado repetido (repeated SFT) sobre un subconjunto fijo de 3.198 trazas de razonamiento extraidas del dataset Dolci-Think-SFT-7B. El modelo conserva la arquitectura original de Qwen3-4B (transformer denso de aproximadamente 4.022 millones de parametros) y esta orientado a generacion de texto con capacidades de razonamiento y formato conversacional.
 
-El interés del checkpoint no reside en un nuevo estado del arte, sino en su valor experimental: publica varias revisiones correspondientes a distintas épocas (1, 2, 4 y 8) del mismo entrenamiento, lo que permite estudiar empíricamente el sobreajuste y la degradación o mejora de capacidades de razonamiento al repetir SFT sobre los mismos datos. Es, por tanto, una pieza útil para investigadores que trabajen en dinámica de ajuste fino y no tanto para despliegue en producción.
+El interes de esta publicacion no reside en un nuevo modelo base, sino en el experimento metodologico: se entrena repetidamente sobre los mismos datos durante varias epocas y se publican checkpoints en las epocas 1, 2, 4 y 8, lo que permite estudiar los efectos del sobreentrenamiento repetido en tareas de razonamiento. El checkpoint por defecto es el de la epoca 8. Esta pensado para investigadores que quieran reproducir o analizar el fenomeno del SFT repetido, no como un modelo listo para produccion general.
 
-El modelo conserva la arquitectura transformer densa de Qwen3-4B-Base, con licencia Apache 2.0 y pesos en safetensors FP16. La model card indica que el informe técnico y el código de reproducción se publicarán junto con el artículo asociado.
+La licencia es Apache 2.0, lo que facilita su uso y modificacion, y los pesos se distribuyen en formato safetensors FP16. No se han publicado resultados de benchmarks ni una model card extensa con detalles sobre composicion del dataset, idiomas o evaluaciones, por lo que muchas especificaciones deben considerarse no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), derivado de Qwen/Qwen3-4B-Base |
+| Arquitectura | Transformer denso (derivada de Qwen3-4B-Base) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B-Base) |
-| Tipos de cuantizacion | no disponible; pesos publicados en FP16 safetensors (cuantizacion a GGUF/AWQ no publicada por el autor) |
+| Tipos de cuantizacion | no disponible oficialmente; al ser safetensors FP16 es convertible a GGUF/AWQ/GPTQ con herramientas estandar |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (FP16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo (full fine-tuning) de Qwen3-4B-Base, un transformer denso de 4.022 millones de parámetros. No se trata de un MoE ni de una arquitectura híbrida; mantiene la estructura del modelo base sin modificaciones estructurales. El entrenamiento se realizó con FSDP2 sobre 4 GPUs en precisión mixta BF16, con semilla 42, tasa de aprendizaje 1e-5 y tamaño de lote efectivo de 4.
+El modelo parte de Qwen3-4B-Base, un transformer denso de aproximadamente 4.000 millones de parametros. Sobre esa base se aplico un ajuste fino completo (no LoRA ni QLoRA) con precision mixta BF16, usando FSDP2 distribuido en 4 GPUs, learning rate de 1e-5, tamano de batch efectivo de 4 y semilla 42. El dataset de entrenamiento es un subconjunto fijo de 3.198 trazas de razonamiento procedentes de Dolci-Think-SFT-7B (allenai) y del subconjunto dakopi/dolci_think__train_3200.
 
-El dataset de entrenamiento es un subconjunto fijo de 3.198 trazas de razonamiento de Dolci-Think-SFT-7B (y su variante dakopi/dolci_think__train_3200). El aspecto metodológico central es la repetición: el autor publica checkpoints en las épocas 1, 2, 4 y 8 sobre exactamente los mismos datos, lo que permite analizar cómo evoluciona el comportamiento del modelo con el SFT repetido. No se documentan en la información disponible fases de RLHF, DPO ni preferencias; el proceso es exclusivamente SFT. Tampoco se detalla la composición exacta del subconjunto ni el número total de tokens vistos.
+La innovacion metodologica es el entrenamiento repetido sobre los mismos datos: se publican checkpoints en las epocas 1, 2, 4 y 8, lo que permite estudiar como evoluciona el comportamiento del modelo con el sobreentrenamiento. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. Los checkpoints se exportan como pesos safetensors FP16 independientes. El informe tecnico y el codigo de reproduccion se publicaran segun el autor, pero no estan disponibles en el momento de redactar esta ficha.
 
 ## Capacidades
 
-- Generación de texto conversacional y de razonamiento, al estar ajustado sobre trazas de tipo "think" de Dolci-Think-SFT-7B.
-- Razonamiento multi-paso en formato de cadena de pensamiento (etiquetas think), heredado del formato del dataset de SFT.
-- Generación de código y matemáticas: capacidad esperable por proceder de Qwen3-4B-Base, aunque no se documentan evaluaciones específicas en la información disponible.
-- Soporte multilingüe: no confirmado en la información proporcionada; depende del modelo base y del dataset de ajuste.
-- Tool calling / function calling: no documentado en la model card; no se garantiza su conservación tras el ajuste.
-- Capacidades de agente: no documentadas.
-- Modo thinking: presente por el formato del dataset de entrenamiento, pero sin parámetros de control documentados.
+- Generacion de texto autoregresiva en formato conversacional.
+- Razonamiento multi-paso, segun el tipo de datos de entrenamiento (trazas de razonamiento de Dolci-Think).
+- Formato de pensamiento estructurado heredado de la familia Qwen3 (etiquetas think), aunque no se detalla su comportamiento en esta model card.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible; probablemente heredado parcialmente del base, pero no verificado tras el SFT.
+- Capacidades multilingues: no disponibles; dependen del modelo base y del dataset de ajuste, que no se documenta en idiomas.
+- No se declaran capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Investigación sobre SFT repetido: comparar las revisiones epoch-01, epoch-02, epoch-04 y epoch-08 sobre el mismo conjunto de evaluación para medir sobreajuste y olvido catastrófico. Es el uso principal para el que se publica el checkpoint.
-- Reproducción de experimentos de ajuste fino: el autor anuncia código de reproducción; el modelo sirve como referencia para replicar el pipeline FSDP2 + BF16 con semilla fija.
-- Estudio de formatos de razonamiento: analizar cómo el modelo aprende y estabiliza las etiquetas think a lo largo de las épocas sobre 3.198 trazas.
-- Generación de trazas de razonamiento sintéticas: usar el checkpoint como generador de cadenas de pensamiento para aumentar datasets de entrenamiento de modelos menores.
-- Evaluación de degradación por repetición: medir la pérdida de capacidades generales (código, matemáticas, multilingüe) al aumentar las épocas, como caso de estudio de regularización en SFT.
-- Base para ajustes posteriores: punto de partida para experimentos de DPO o RLHF sobre un modelo ya expuesto a SFT de razonamiento, comparando con el base original.
+- Investigacion sobre SFT repetido: comparar los checkpoints de las epocas 1, 2, 4 y 8 para medir degradacion o mejora en tareas de razonamiento, usando el mismo dataset fijo como control.
+- Analisis de sobreajuste en razonamiento: evaluar si el entrenamiento repetido sobre 3.198 trazas produce memorizacion o mejora de la capacidad de generalizacion.
+- Reproduccion de experimentos academicos: el checkpoint permite replicar el pipeline FSDP2 con learning rate 1e-5 y semilla 42 en entornos de supercomputacion como JURECA.
+- Generacion de explicaciones razonadas en dominios acotados: usar el modelo para producir cadenas de razonamiento en tareas donde el estilo de Dolci-Think sea representativo.
+- Base para posteriores ajustes: al estar en safetensors FP16 y licencia Apache 2.0, sirve como punto de partida para fine-tuning adicional o destilacion.
+- Evaluacion comparativa de checkpoints intermedios: integrar los distintos epochs en un banco de pruebas para estudiar la dinamica de entrenamiento en modelos de 4B.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 8 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 10-12 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4-5 GB de pesos; en 4 bits, unos 2,5-3 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento e inferencia de alta concurrencia; RTX 4090 (24 GB) o RTX 3090 para inferencia en FP16 sin problemas.
-- Cabe en GPU de consumo: sí, en RTX 4090, 3090, 4080 e incluso en GPUs de 12 GB con cuantización a 8 bits.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (el repo incluye la etiqueta endpoints_compatible), vLLM y llama.cpp/Ollama previa conversión a GGUF (no publicada por el autor).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP16: aproximadamente 8 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica se recomiendan 12-16 GB.
+- En cuantizacion de 8 bits: alrededor de 4-5 GB de pesos, viable en GPUs consumer de 8 GB con contexto moderado.
+- En cuantizacion de 4 bits (GGUF/AWQ): alrededor de 2,5-3 GB, cabe en GPUs consumer de 6-8 GB (RTX 3060, RTX 4060, etc.).
+- GPUs recomendadas: A100, H100 o L40S para FP16 con contexto largo; RTX 4090 para FP16 con contexto moderado; RTX 3090/4080 para cuantizacion 8 bits.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible), vLLM y llama.cpp/Ollama tras conversion a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| kowanietz/Qwen3-4B-RepeatedSFT-FullFT-1e-5 | 4,02 B | no disponible | Apache 2.0 | Hugging Face, 485 descargas | Checkpoint experimental de SFT repetido |
-| Qwen/Qwen3-4B-Base | 4,02 B | no disponible | Apache 2.0 | Hugging Face | Modelo base sin ajuste; referencia directa |
-| Qwen/Qwen3-4B (instruct) | 4,02 B | no disponible | Apache 2.0 | Hugging Face | Versión instruct oficial de Qwen, con pipeline de post-entrenamiento completo |
-| allenai/Dolci-Think-SFT-7B (origen de datos) | 7 B (dataset asociado a OLMo) | no disponible | no disponible | Hugging Face | No es comparable en tamaño, pero es la fuente de las trazas de SFT |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3-4B-RepeatedSFT-FullFT-1e-5 | 4,02B | no disponible | Apache 2.0 | Checkpoint de estudio sobre SFT repetido |
+| Qwen/Qwen3-4B-Base | 4,02B | no disponible | Apache 2.0 | Modelo base original, sin SFT de razonamiento |
+| Qwen/Qwen3-4B (instruct) | 4,02B | no disponible | Apache 2.0 | Version instruct oficial de referencia |
+| Otros fine-tunes de Qwen3-4B en HF | ~4B | variable | variable | Calidad y soporte variables segun autor |
 
-La comparación con la versión instruct oficial de Qwen3-4B es la más relevante: el checkpoint de kowanietz solo ha visto SFT sobre 3.198 trazas, por lo que es esperable un rendimiento inferior en tareas generales y en seguimiento de instrucciones frente al instruct oficial, que incluye fases adicionales de alineamiento.
+La comparacion cuantitativa de rendimiento no esta disponible porque no se han publicado benchmarks del checkpoint.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: no es un modelo instruct listo para producción; su propósito es el estudio del SFT repetido.
-- Riesgo de sobreajuste severo en las revisiones de época 4 y 8, al repetir exactamente los mismos 3.198 ejemplos; el checkpoint por defecto es epoch-08.
-- Posible olvido catastrófico de capacidades del modelo base (código, matemáticas, multilingüe) no evaluado en la información disponible.
-- Sesgos: no documentados; hereda los del modelo base Qwen3-4B-Base y los del dataset Dolci-Think-SFT-7B.
-- Riesgo de alucinación: no cuantificado; el ajuste sobre trazas de razonamiento puede aumentar la verbosidad y la generación de cadenas de pensamiento largas sin garantía de corrección.
-- Idiomas soportados no confirmados; el dataset de SFT es mayoritariamente en inglés, lo que puede degradar el rendimiento en castellano.
-- Tool calling y capacidades de agente no garantizadas tras el ajuste.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo no está validado para ello; se recomienda evaluar antes de cualquier despliegue.
-- El informe técnico y el código de reproducción aún no están publicados, lo que limita la verificación de resultados.
+- No se han publicado evaluaciones de calidad, sesgos ni alucinacion; el modelo es un artefacto de investigacion y no esta validado para produccion.
+- El entrenamiento se realizo sobre un subconjunto fijo de 3.198 trazas, lo que puede inducir sobreajuste y sesgo hacia el estilo y dominio de Dolci-Think.
+- Los idiomas soportados no estan documentados; el comportamiento multilingue es incierto.
+- La longitud de contexto efectiva no se especifica en la model card; debe verificarse empiricamente antes de usarla.
+- El checkpoint por defecto es la epoca 8, la mas entrenada; conviene evaluar las epocas intermedias para evitar degradacion por sobreentrenamiento.
+- Aunque la licencia es Apache 2.0, el modelo base Qwen3-4B-Base tiene sus propios terminos; conviene revisarlos antes de uso comercial.
+- No hay garantia de soporte ni mantenimiento por parte del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kowanietz/Qwen3-4B-RepeatedSFT-FullFT-1e-5
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Dataset principal: https://huggingface.co/datasets/allenai/Dolci-Think-SFT-7B
-- Subconjunto utilizado: https://huggingface.co/datasets/dakopi/dolci_think__train_3200
+- Dataset Dolci-Think-SFT-7B: https://huggingface.co/datasets/allenai/Dolci-Think-SFT-7B
+- Subconjunto de entrenamiento: https://huggingface.co/datasets/dakopi/dolci_think__train_3200
+- John von Neumann Institute for Computing (NIC): https://www.john-von-neumann-institut.de/
+- Jülich Supercomputing Centre (JSC): https://www.fz-juelich.de/en/jsc

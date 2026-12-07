@@ -50,22 +50,22 @@
     {
       "title": "GitHub - unslothai/unsloth: Local UI to run and train LLMs and ...",
       "url": "https://github.com/unslothai/unsloth",
-      "snippet": "Unsloth is the first desktop app to run and train models. Features • Quickstart • Notebooks • Documentation"
+      "snippet": "The core Unsloth package remains licensed under Apache 2.0, while certain optional components, such as the Unsloth Studio UI …Read more"
     },
     {
       "title": "Introducing Unsloth Desktop | Unsloth Documentation",
       "url": "https://unsloth.ai/docs/desktop",
-      "snippet": "Introducing Unsloth Desktop Unsloth Desktop (Beta) is a free, open-source app for running and training AI models on your own …"
+      "snippet": "Whether your model is running through Unsloth’s inference or your own remote OpenAI-compatible endpoint, you can give it access …Read more"
     },
     {
-      "title": "unsloth/Inkling-2-Mini-GGUF · Hugging Face",
-      "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF",
-      "snippet": "Nov 20, 2026 · Unsloth Dynamic 3 Quants Collection Introducing Dynamic v3.1 and v3.0 quants, our new SOTA quantization …"
+      "title": "Unsloth, what's the catch? Seems too good to be true. - Reddit",
+      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1ar7e4m/unsloth_whats_the_catch_seems_too_good_to_be_true/",
+      "snippet": "Feb 15, 2024 · Unsloth is free and Apache 2 open source licensed, is 2.2x faster, uses 70% less VRAM, has 0% degradation in …Read more"
     },
     {
-      "title": "unsloth · PyPI",
-      "url": "https://pypi.org/project/unsloth/",
-      "snippet": "The core Unsloth package remains licensed under Apache 2.0, while certain optional components, such as the Unsloth Studio UI …"
+      "title": "Get started with Unsloth | Unsloth Documentation",
+      "url": "https://unsloth.ai/docs/new/studio/start",
+      "snippet": "Unsloth is a local, browser-based GUI for fine-tuning LLMs without writing any code. It wraps the training pipeline in a clean interface …Read more"
     }
   ]
 }

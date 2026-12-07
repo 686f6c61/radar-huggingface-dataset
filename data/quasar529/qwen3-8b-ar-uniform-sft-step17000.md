@@ -2,86 +2,86 @@
 
 ## Resumen
 
-Qwen3-8B joint AR + uniform diffusion: sft17000 es un checkpoint intermedio de ajuste fino supervisado (SFT) publicado por el usuario quasar529, derivado de su propio checkpoint de preentrenamiento continuado `quasar529/qwen3-8b-ar-uniform-cpt60b`, que a su vez parte de la familia Qwen3-8B. El modelo combina un objetivo autorregresivo (AR) clasico con un objetivo de difusion uniforme, una linea de investigacion que busca unificar generacion discreta por difusion y decodificacion autoregresiva sobre la misma arquitectura transformer.
+Qwen3-8B joint AR + uniform diffusion (checkpoint SFT 17.000) es un modelo de investigación publicado por el usuario quasar529 en Hugging Face. Se trata de un ajuste fino supervisado (SFT) intermedio sobre el modelo base quasar529/qwen3-8b-ar-uniform-cpt60b, que a su vez parte de la familia Qwen3 de Alibaba. El modelo combina decodificación autorregresiva (AR) con difusión uniforme, un enfoque híbrido poco habitual que busca explorar objetivos de entrenamiento alternativos sobre una arquitectura transformer densa de 8.190.735.360 parámetros.
 
-Se trata de la actualizacion de optimizador numero 17.000 de un entrenamiento conjunto AR + difusion, preservada de forma separada y no como peso final (el autor indica explicitamente que no es el checkpoint posterior SFT35B ni CPT60B). El repositorio contiene el checkpoint distribuido original de Megatron, incluyendo estados del modelo, del optimizador y del RNG por rango, generado con 128 GPU GH200 en una topologia TP4 x DP32.
+El checkpoint corresponde a la actualización de optimizador 17.000 de un entrenamiento distribuido realizado con 128 GPUs GH200 (TP4 x DP32) sobre Megatron. No se trata del peso final del autor (que sería SFT35B o CPT60B), sino de una instantánea intermedia preservada deliberadamente. El repositorio incluye tanto el checkpoint original de Megatron (modelo, optimizador y estado RNG por rango) como una exportación de inferencia compatible con Transformers.
 
-Su relevancia es fundamentalmente de investigacion: no es un modelo listo para inferencia con `transformers`, sino un artefacto de entrenamiento reproducible para quienes trabajen en objetivos hibridos AR/difusion, en recuperacion de entrenamientos Megatron o en analisis de dinamica de optimizacion. La licencia es Apache 2.0, heredada del modelo base Qwen.
+Su relevancia es fundamentalmente investigadora: permite reproducir y auditar un experimento de entrenamiento híbrido AR + difusión sobre un modelo de 8B, con verificación de integridad de ficheros documentada, aunque sin evaluación de benchmarks ni pruebas de reanudación en servidor limpio. La licencia Apache 2.0 y la disponibilidad de pesos en BF16 facilitan su estudio, pero no está pensado como modelo de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3-8B) con objetivo conjunto autorregresivo + difusion uniforme; entrenado con Megatron |
-| Parametros totales | 8 000 millones (heredados de Qwen3-8B; no se detalla desglose en la model card) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el release es un checkpoint distribuido de entrenamiento, no un export de inferencia) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (base Qwen3) con objetivo conjunto AR + difusión uniforme |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint distribuido de Megatron (`training-checkpoint/iter_0017000/`), con modelo, optimizador y estado RNG por rango; no es safetensors ni GGUF |
+| Formato de pesos | safetensors (exportación de inferencia) y checkpoint distribuido de Megatron (pickle) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Qwen3-8B, un transformer denso de 8.000 millones de parametros, y se entrena con un objetivo hibrido: por un lado, el modelado de lenguaje autorregresivo convencional (prediccion del siguiente token); por otro, un esquema de difusion uniforme sobre tokens discretos, que reformula la generacion como un proceso de denoising iterativo sobre secuencias. Esta combinacion AR + difusion es la innovacion central de la linea de trabajo del autor y se refleja en el nombre del checkpoint (`ar-uniform`).
+El modelo parte de la arquitectura Qwen3, un transformer denso de aproximadamente 8,19 mil millones de parámetros. Sobre esa base, el autor aplica un objetivo de entrenamiento conjunto que combina decodificación autorregresiva clásica con difusión uniforme, lo que requiere una disposición de atención personalizada y un sampler específico para el modo de difusión. El checkpoint aquí publicado es un SFT intermedio (actualización de optimizador 17.000) sobre el modelo base CPT60B, entrenado con 128 GH200 en configuración TP4 x DP32 dentro de Megatron.
 
-El entrenamiento se realizo en Megatron con 128 GPU GH200 en paralelismo TP4 x DP32. Este release concreto corresponde a la actualizacion de optimizador 17.000 de la fase SFT, sobre el checkpoint de preentrenamiento continuado CPT60B. El autor no publica en la model card el volumen de tokens de SFT, la composicion del dataset ni si hubo etapas de RLHF o DPO; tampoco se redistribuyen los datos de entrenamiento, cuyas licencias permanecen en manos de sus titulares. La model card menciona un manifiesto de produccion congelado y metadatos del checkpoint original que especifican objetivo, configuracion de datos y schedule, pero no los reproduce en el texto.
+La model card indica que el manifiesto de producción congelado y los metadatos originales del checkpoint especifican el objetivo, la configuración de datos y el schedule, pero el repositorio no redistribuye los datos de entrenamiento. La exportación a Transformers se validó cargando los pesos BF16 en GH200 y comparándolos con el modelo Megatron TP4 original en FP32 con TF32 desactivado: la puerta predeclarada exige TV de probabilidad < 1e-4, argmax idéntico en cada posición probada y coincidencia exacta de tokens greedy en tres prompts (hasta 32 tokens nuevos cada uno). Estos tests acotados no garantizan igualdad bit a bit ni de trayectoria entre kernels, hardware o precisiones.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: al derivar de Qwen3-8B, conserva la capacidad base de modelado de lenguaje del modelo original, aunque el checkpoint no esta exportado para inferencia estandar.
-- Generacion por difusion discreta: el objetivo uniform diffusion permite, en principio, decodificacion iterativa no autorregresiva sobre tokens; no se documentan resultados cualitativos en la model card.
-- Razonamiento y codigo: capacidades heredadas de Qwen3-8B, no verificadas en este checkpoint intermedio.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el autor no declara idiomas soportados.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto autorregresiva mediante `generate()` estándar de Transformers, usando el prompt ChatML de ejemplo de la model card.
+- Modo de razonamiento con etiquetas think, activable o desactivable mediante el token `/no_think` en el prompt.
+- Decodificación por difusión y modo conjunto AR + difusión, que requieren el layout de atención personalizado y el sampler del autor (no disponibles en `generate()` estándar).
+- Recuperación de entrenamiento: el checkpoint distribuido de Megatron incluye modelo, optimizador y estado RNG por rango, lo que permite reanudar el entrenamiento con el código y runtime adecuados.
+- Capacidades multilingües: no documentadas en la información disponible.
+- Tool calling, function calling y comportamiento agéntico: no documentados en la información disponible.
 
 ## Casos de uso
 
-- Investigacion en objetivos hibridos AR/difusion: el checkpoint permite analizar la evolucion de un entrenamiento conjunto a la actualizacion 17.000 y compararla con los checkpoints posteriores (SFT35B, CPT60B) para estudiar como interactuan ambos objetivos a lo largo del schedule.
-- Reproduccion de entrenamiento Megatron: al incluir estado del optimizador y RNG por rango, sirve para reanudar o auditar el entrenamiento en infraestructura Megatron compatible, siempre que se disponga del codigo y runtime personalizados del autor.
-- Estudio de dinamica de optimizacion: los estados intermedios del optimizador permiten analizar normas de gradiente, actualizaciones por capa y estabilidad del entrenamiento en un regimen de 128 GPU GH200.
-- Benchmarking de decodificacion por difusion: investigadores que comparen muestreo autorregresivo frente a denoising uniforme pueden usar este checkpoint como punto de partida para experimentos controlados, tras convertirlo a un formato de inferencia propio.
-- Auditoria de integridad de checkpoints: el repositorio incluye `source-manifest.json` y `verification.json` con tamanos y SHA256, lo que lo convierte en un caso practico para validar pipelines de verificacion de artefactos de entrenamiento a gran escala.
-- Docencia y formacion tecnica: como ejemplo real de checkpoint distribuido de Megatron con metadatos de verificacion, resulta util en cursos avanzados de entrenamiento distribuido y formatos de checkpoint.
+- Investigación sobre objetivos híbridos AR + difusión: el modelo permite estudiar cómo se comporta un transformer de 8B entrenado con un objetivo conjunto frente a uno puramente autorregresivo, comparando muestras y probabilidades en igualdad de condiciones.
+- Reproducción de experimentos de entrenamiento distribuido: el checkpoint de Megatron con estado de optimizador y RNG posibilita reanudar el entrenamiento en la misma configuración TP4 x DP32, útil para laboratorios que auditen el schedule y la configuración de datos.
+- Validación de exportaciones Megatron a Transformers: el repositorio incluye scripts de paridad (`provenance/export-parity.json`) que sirven como referencia para verificar que una exportación BF16 reproduce el modelo original en FP32.
+- Estudio de decodificación por difusión: investigadores interesados en samplers de difusión sobre modelos de lenguaje pueden usar el checkpoint como punto de partida para experimentar con el layout de atención y el sampler del autor.
+- Docencia y formación en entrenamiento a gran escala: el modelo ilustra un pipeline completo de CPT, SFT, checkpointing distribuido, verificación de integridad SHA256 y exportación a Hugging Face.
+- Auditoría de integridad de artefactos: los ficheros `source-manifest.json`, `verification.json`, `hf-source-manifest.json` y `hf-verification.json` permiten practicar la verificación de pesos y metadatos en un caso real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la integridad de los ficheros no implica reproduccion de benchmarks ni reanudacion en servidor limpio, y que ninguna de las dos cosas se probo para este release.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se reclama evaluación de benchmarks ni prueba de reanudación en máquina limpia para esta release.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el release no es un export de inferencia y no se publican requisitos.
-- GPU recomendadas: el entrenamiento se realizo con 128 GPU GH200 (TP4 x DP32); para recuperar el checkpoint se necesita infraestructura Megatron comparable o adaptada.
-- Compatibilidad con GPU de consumo: no disponible; el formato distribuido de Megatron no se carga con `transformers` estandar ni con llama.cpp u Ollama.
-- Opciones de despliegue: exclusivamente Megatron con el codigo y runtime personalizados del autor; vLLM, TGI, llama.cpp y Ollama no son compatibles con este formato sin conversion previa no documentada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 16,4 GB solo para pesos (8,19B parámetros x 2 bytes), más overhead de activaciones y caché KV, lo que sitúa el mínimo práctico en torno a 20-24 GB.
+- GPU recomendadas: el autor validó la exportación en GH200; para inferencia en BF16 son adecuadas A100 80GB, H100 80GB o GH200. En consumer, una RTX 4090 (24 GB) puede alojar los pesos en BF16 con contexto corto, y GPUs de 16 GB requerirían cuantización (no publicada).
+- Despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained(..., torch_dtype=torch.bfloat16, device_map="auto")` para el modo AR. Los modos de difusión y AR + difusión requieren el código de entrenamiento personalizado de Megatron y el sampler del autor, no incluidos en la exportación estándar.
+- Latencia y throughput: no disponibles. La model card no proporciona medidas de rendimiento.
+- Almacenamiento: el repositorio ocupa 131,1 GB, por lo que conviene restringir los patrones de descarga a los ficheros de inferencia de la raíz si no se necesita el estado de optimizador y RNG.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| quasar529/qwen3-8b-ar-uniform-sft-step17000 | 8 000 M | No disponible | Checkpoint distribuido Megatron | Apache 2.0 | Hugging Face (repo de 114,7 GB) |
-| Qwen3-8B (modelo base de la familia) | 8 000 M | No disponible en esta ficha | Safetensors / GGUF (segun release oficial) | Apache 2.0 | Hugging Face |
-| quasar529/qwen3-8b-ar-uniform-cpt60b (checkpoint previo del mismo autor) | 8 000 M | No disponible | Checkpoint distribuido Megatron | Apache 2.0 | Hugging Face |
+| quasar529/qwen3-8b-ar-uniform-sft-step17000 | 8,19B | no disponible | AR + difusión uniforme (SFT intermedio) | Apache 2.0 | Hugging Face, checkpoint Megatron + export Transformers |
+| Qwen3-8B (base oficial) | ~8B | no disponible en esta ficha | AR puro | Apache 2.0 | Hugging Face, ampliamente desplegado |
+| quasar529/qwen3-8b-ar-uniform-cpt60b (modelo base de este checkpoint) | ~8B | no disponible | AR + difusión uniforme (CPT) | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparado para ninguno de los tres en la informacion proporcionada, por lo que la comparativa se limita a parametros, formato y licencia.
+La comparación con la familia Qwen3 oficial es la más directa por arquitectura y tamaño, pero no se dispone de datos de rendimiento del checkpoint SFT 17.000 que permitan establecer diferencias cuantitativas frente a Qwen3-8B.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de inferencia: la model card advierte que `generate()` de Hugging Face no puede cargar este formato distribuido de entrenamiento; requiere codigo Megatron y runtime personalizados.
-- Checkpoint intermedio: corresponde a la actualizacion 17.000 de SFT y no al peso final; el autor lo distingue explicitamente de SFT35B y CPT60B.
-- Sin validacion de reanudacion ni benchmarks: la integridad de ficheros verificada por SHA256 no garantiza reanudacion en servidor limpio ni reproduccion de resultados.
-- Riesgo de seguridad al cargar estados pickle: el autor advierte que los estados basados en pickle solo deben cargarse desde fuentes de confianza.
-- Datos de entrenamiento no redistribuidos: las licencias de los datos originales no se incluyen en el release y deben gestionarse por separado.
-- Idiomas, sesgos y alucinacion: no hay informacion publicada sobre sesgos, cobertura idiomatica o tasas de alucinacion para este checkpoint.
-- Uso comercial: la licencia Apache 2.0 lo permite en teoria, pero la practica esta limitada por la ausencia de un export de inferencia y de evaluacion de calidad.
-- Ausencia de traccion comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion externa.
+- Es un checkpoint intermedio de investigación (actualización 17.000), no el peso final del autor; su calidad no representa el resultado del entrenamiento completo.
+- No se han publicado evaluaciones de benchmarks; no hay evidencia de rendimiento en tareas estándar.
+- No se ha probado la reanudación en servidor limpio ni la reproducción de benchmarks; la integridad de ficheros no garantiza que el entrenamiento se recupere correctamente.
+- Los modos de difusión y AR + difusión requieren código de entrenamiento personalizado y sampler propios; `generate()` estándar solo hace decodificación AR.
+- El prompt debe construirse con ChatML explícito y señales de modo de razonamiento compatibles con el entrenamiento (`/no_think`, etiquetas think); un formato distinto puede degradar la salida.
+- Los datos de entrenamiento no se redistribuyen y conservan sus propias licencias; la licencia Apache 2.0 aplica al modelo, no a los datos.
+- Los ficheros de checkpoint distribuido basados en pickle deben cargarse solo desde fuentes de confianza.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos de este checkpoint.
+- El repositorio es grande (131,1 GB); descargar todo el estado de optimizador sin necesidad es costoso e innecesario para inferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/quasar529/qwen3-8b-ar-uniform-sft-step17000
-- Checkpoint base de preentrenamiento continuado: https://huggingface.co/quasar529/qwen3-8b-ar-uniform-cpt60b
-- Repositorio Megatron-LM (framework de entrenamiento): https://github.com/NVIDIA/Megatron-LM
-- Familia Qwen3 (modelo base): https://huggingface.co/Qwen/Qwen3-8B
+- Modelo base (CPT60B): https://huggingface.co/quasar529/qwen3-8b-ar-uniform-cpt60b
+- Ficheros de procedencia y verificación citados en la model card: `source-manifest.json`, `verification.json`, `hf-source-manifest.json`, `hf-verification.json`, `provenance/export-parity.json` (dentro del repositorio)
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

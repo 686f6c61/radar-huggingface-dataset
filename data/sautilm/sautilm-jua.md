@@ -1,85 +1,100 @@
 # sautilm/SautiLM-Jua
 
 ## Resumen
-SautiLM Jua es un modelo de lenguaje de generación de texto ultrafino desarrollado por LosingTek Research para el proyecto SautiLM, con sede en Bunia (Ituri, República Democrática del Congo). Se trata de un ajuste fino mediante LoRA SFT del modelo Google Gemma 3 270M-IT, empaquetado en formato `.litertlm` de 92,48 MB para ejecución 100% offline en dispositivos Android de gama baja. Forma parte de la serie fundacional SautiLM (Jua, Nuru, Wazo, Moto, Kuu, Mali) y está diseñado específicamente para contextos con conectividad limitada y coste de datos cero.
 
-El modelo se orienta a lenguas del este de la RDC (swahili/kingwana, bbadha/kilendu) con soporte de francés e inglés, y sirve como base para diez módulos de dominio especializados (lexicografía, educación, matemáticas, salud pública, derecho congoleño, visión OCR, voz, agronomía, finanzas y administración cívica). Su relevancia actual radica en demostrar que es posible desplegar un modelo de lenguaje funcional en un contenedor de menos de 100 MB sobre hardware de 2 GB de RAM, sin conexión a internet.
+SautiLM-Jua es un modelo de lenguaje de tipo edge-AI desarrollado por MusanTek Research (Bunia, Ituri, República Democrática del Congo) para el ecosistema SautiLM. Se trata de un ajuste fino supervisado del modelo base `unsloth/gemma-3-270m-it` de Google, orientado a inferencia 100 % offline en dispositivos Android de gama baja (API 26+, 2 GB de RAM, CPU ARM Cortex-A53/A55). Forma parte de una arquitectura por niveles en la que Jua ocupa el escalón móvil estándar de 270M parámetros, por debajo de la familia Kuu (1B móvil / 4B escritorio).
 
-La arquitectura subyacente es la de Gemma 3 270M-IT (transformer causal, 18 capas, `hidden_size=640`), ajustada con 22.834 instrucciones verificadas durante 189 pasos de entrenamiento LoRA (`r=16`, `alpha=32`), alcanzando una pérdida final de 0,4845.
+El modelo se distribuye como un artefacto LiteRT-LM cuantizado en INT8 dinámico (`dynamic_wi8_afp32`) de 283,48 MB, pensado para ejecutarse sin conexión en teléfonos de recursos limitados. Su entrenamiento se realizó sobre 24.981 ejemplos verificados con LoRA (r=16, alpha=32) durante 476 pasos, e incluye un léxico estructurado de 1.150 entradas del diccionario Bbadha en SQLite.
+
+La relevancia del modelo es fundamentalmente contextual: cubre el hueco de asistentes de IA para lenguas y dominios del este de África (suajili, francés, inglés) en escenarios de conectividad intermitente. No obstante, el propio autor advierte que, con 270M parámetros, los pesos paramétricos puros rinden muy por debajo de lo aceptable en tareas de dominio (15,0 % semántico en `domain_eval_v2`), por lo que en producción debe combinarse obligatoriamente con guardas deterministas y RAG.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Gemma3ForCausalLM), 18 capas, hidden_size=640 |
-| Parametros totales | 270M (modelo base Gemma 3 270M-IT) |
+| Arquitectura | Transformer decoder-only (Gemma 3, `Gemma3ForCausalLM`), 18 capas, `hidden_size=640` |
+| Parametros totales | 270M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (empaquetado nativo en `.litertlm`) |
-| Idiomas soportados | sw (swahili/kingwana), fr, en; datos adicionales en bbadha (kilendu) |
-| Licencia | gemma |
-| Formato de pesos | safetensors (repo) y `.litertlm` (bundle móvil de 92,48 MB) |
+| Longitud de contexto | 2048 tokens (`cache_length=2048`) |
+| Tipos de cuantizacion | INT8 dinámico (`dynamic_wi8_afp32`), formato LiteRT-LM |
+| Idiomas soportados | suajili (sw), francés (fr), inglés (en) |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | `.litertlm` (LiteRT-LM); repo con safetensors |
+| Tamano del artefacto | 283,48 MB (repo: 1,7 GB) |
+| Hardware objetivo | Android 8.0+ (API 26+), ≥ 2 GB RAM, ARM Cortex-A53/A55 |
+| Datos de entrenamiento | 24.981 ejemplos verificados (incluye 1.150 entradas del léxico Bbadha) |
+| Metodo de ajuste | LoRA (r=16, alpha=32), 476 pasos |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura de Gemma 3 270M-IT: un transformer causal de 18 capas con dimensión oculta de 640. Sobre esta base se aplicó un ajuste fino supervisado (SFT) con LoRA de rango 16 y alpha 32 durante 189 pasos, empleando un corpus de 22.834 instrucciones verificadas que combina 1.150 entradas del diccionario bbadha (kilendu), matemáticas, educación, medicina, derecho congoleño y visión. La pérdida final registrada fue de 0,4845.
 
-La innovación principal no reside en la arquitectura sino en el empaquetado y despliegue: el modelo se comprime a 92,48 MB en el contenedor nativo `.litertlm` y se ejecuta mediante el runtime Flutter (`flutter_edge_ai` + `flutter_edge_ai_litertlm` v1.19+) sobre Android 8.0+ (API 26+), con CPU ARM Cortex-A53/A55 o GPU móvil y un mínimo de 2 GB de RAM. No se documentan detalles sobre composición exacta del dataset, uso de RLHF/DPO ni técnicas de decodificación especulativa.
+El modelo hereda la arquitectura de Gemma 3 270M IT: un transformer decoder-only de 18 capas con dimensión oculta de 640 y ventana de contexto de 2048 tokens. Sobre esta base se aplicó un ajuste fino supervisado mediante LoRA con rango 16 y alpha 32 durante 476 pasos, partiendo de la versión instruida de Unsloth. La pérdida de entrenamiento final fue 2,3435 y la mejor de validación 2,1581.
+
+El conjunto de datos consta de 24.981 ejemplos verificados, con entrenamiento descrito como de "zero-leakage", e incorpora un léxico estructurado del diccionario Bbadha (1.150 entradas) almacenado en `bbadha_lexicon.sqlite`. La exportación se realizó con `litert-torch` aplicando cuantización dinámica INT8 con activaciones en FP32, optimizada para CPU ARM. No se documentan fases de RLHF o DPO, ni detalles sobre la composición lingüística exacta del corpus más allá del recuento total de ejemplos.
 
 ## Capacidades
-- Generación de texto en swahili/kingwana, francés e inglés.
-- Instrucciones de dominio educativo: biología, física, ciencias ambientales y conocimiento general.
-- Aritmética, porcentajes, álgebra y cálculos comerciales (módulo Math).
-- Triage de salud pública: saneamiento del agua, rehidratación oral, prevención de cólera y malaria, nutrición.
-- Consultas sobre derecho congoleño (Constitución de la RDC, Código de Familia, Código Penal, Código Laboral, derecho OHADA).
-- Lexicografía y traducción trilingüe bbadha–kiswahili–francés/inglés.
-- Diagnóstico agronómico textual (mosaico de la yuca, roya del maíz, marchitez del café, compostaje).
-- Contabilidad de cooperativas y cálculo de divisas FC/USD (módulo Fin).
-- Administración cívica y mediación comunitaria.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, visión o audio nativos: no disponibles en el bundle principal (los módulos Vision y Voice se anuncian como especializaciones separadas en desarrollo).
+
+- Generación de texto en suajili, francés e inglés, con especial orientación a dominios técnicos y profesionales (STEM, medicina, agricultura, derecho, finanzas, cívico).
+- Soporte de recuperación aumentada mediante léxico determinista externo (Bbadha) para consultas de diccionario.
+- Integración con guardas específicas de dominio: `ClinicalMobileGuard` para dosificación pediátrica y `LegalCitationVerifier` para citas legales.
+- Ejecución 100 % offline en dispositivo, sin dependencia de red.
+- Clasificación y enrutamiento dentro de la arquitectura multi-nivel SautiLM (Jua como nivel móvil estándar).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en este modelo concreto.
 
 ## Casos de uso
-- Alfabetización y educación rural offline: el modelo puede desplegarse en smartphones Android de 2 GB de RAM para ofrecer explicaciones curriculares de biología, física y matemáticas sin conexión, eliminando el coste de datos en zonas sin cobertura.
-- Triage sanitario comunitario: un agente sanitario puede consultar protocolos de rehidratación oral, prevención de cólera o saneamiento del agua directamente en el dispositivo, sin depender de conectividad en entornos rurales de la RDC.
-- Preservación lingüística del bbadha (kilendu): el módulo lexicográfico, entrenado con 1.150 entradas verificadas, permite consultas de vocabulario, fonética y clases gramaticales con ejemplos trilingües, apoyando la documentación de una lengua minoritaria.
-- Asistencia jurídica básica: consulta de disposiciones de la Constitución de la RDC, el Código de Familia o el derecho OHADA en dispositivos de bajo coste para mediadores y administraciones locales.
-- Contabilidad de cooperativas y AVEC: cálculo de operaciones en francos congoleños y dólares, registro de ahorros village savings y apoyo a pequeñas empresas sin infraestructura de software.
-- Diagnóstico agronómico de campo: identificación textual de síntomas de mosaico de la yuca, roya del maíz o marchitez del café, con recomendaciones de compostaje y conservación de suelos, en dispositivos sin red.
-- Administración cívica y registro civil: orientación sobre actas de nacimiento, servicios públicos y mediación comunitaria (`Kawa`) para funcionarios locales con recursos limitados.
+
+- Asistencia educativa offline en zonas rurales: el modelo puede responder consultas de STEM en suajili y francés en un teléfono Android de gama baja sin conectividad, apoyándose en la variante Jua-STEM del ecosistema.
+- Consulta de vocabulario Bbadha: combinado con `BbadhaDeterministicLexiconEngine`, permite recuperar definiciones del diccionario de 1.150 entradas con una precisión semántica del 81,11 % en `bbadha_eval_v1`, evitando el recuerdo libre no fundamentado.
+- Triaje clínico móvil con salvaguardas: la variante Jua-Med puede orientar consultas sanitarias básicas en zonas sin cobertura, siempre con `ClinicalMobileGuard` para impedir dosificación pediátrica libre.
+- Orientación legal en la RDC: la variante Jua-Ius (derecho DRC/OHADA) puede ofrecer información preliminar sobre normativa, con `LegalCitationVerifier` para impedir citas no fundamentadas.
+- Asistencia agrícola de campo: consultas sobre cultivos y prácticas en suajili desde dispositivos de bajo coste, alineadas con la variante Jua-Agri.
+- Enrutamiento y clasificación en el ecosistema SautiLM: Jua actúa como nivel móvil estándar que decide cuándo derivar a Kuu (1B/4B) o a las capas de visión Nuru.
+- Aplicaciones de ayuda humanitaria y ONG en el este de África: despliegue en terminales Android sin infraestructura de red, con contexto de 2048 tokens suficiente para interacciones breves.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+| Evaluacion | Resultado |
+|---|---|
+| `domain_eval_v2` (pesos paramétricos puros) | 15,0 % semántico |
+| `bbadha_eval_v1` (pesos puros) | 5,56 % |
+| `bbadha_eval_v1` (híbrido con RAG) | 47,78 % |
+| `bbadha_eval_v1` (`BbadhaDeterministicLexiconEngine`) | 81,11 % |
+| Verificación en runtime (base 0 pasos) | 10/18 |
+| Verificación en runtime (modelo seleccionado) | 11/18 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada para inferencia: mínimo 2 GB de RAM en dispositivo; el bundle ocupa 92,48 MB, por lo que el modelo cabe holgadamente en memoria de sistemas de gama baja.
-- GPU recomendadas: no se especifican modelos de GPU de escritorio; el objetivo son CPU ARM Cortex-A53/A55 o GPU móvil integrada.
-- Cabe en GPU consumer: no aplica como objetivo principal; el despliegue está pensado para Android 8.0+ (API 26+) con 2 GB de RAM.
-- Opciones de despliegue: runtime Flutter `flutter_edge_ai` + `flutter_edge_ai_litertlm` v1.19+; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+
+- VRAM/RAM: el artefacto INT8 ocupa 283,48 MB; se recomienda un mínimo de 2 GB de RAM en el dispositivo.
+- CPU: ARM Cortex-A53/A55 o superior; sistema Android 8.0+ (API 26+).
+- GPU dedicada: no aplica; el modelo está diseñado para inferencia en CPU móvil.
+- Cabe en cualquier smartphone Android moderno de gama baja o media.
+- Despliegue: runtime LiteRT-LM (`litert-torch` para exportación); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+| Modelo | Parametros | Contexto | Formato/despliegue | Licencia | Notas |
 |---|---|---|---|---|---|
-| SautiLM Jua | 270M | no disponible | gemma | `.litertlm` offline (Android) | Ajuste LoRA de Gemma 3 270M-IT, 92,48 MB |
-| Google Gemma 3 270M-IT | 270M | no disponible | gemma | safetensors, LiteRT | Modelo base; sin especialización en lenguas de la RDC |
-| Modelos edge de <500M (p. ej. Qwen2.5-0.5B, SmolLM2-360M) | 360M–500M | no disponible | variable | GGUF, ONNX, llama.cpp | Alternativas genéricas; no cubren swahili/kingwana ni bbadha |
-
-La comparación cuantitativa de rendimiento no está disponible al no haberse publicado benchmarks del modelo.
+| SautiLM-Jua | 270M | 2048 | LiteRT-LM INT8 móvil | Gemma Terms | Ajuste de dominio para sw/fr/en, offline |
+| Gemma 3 270M IT (base) | 270M | 2048 | safetensors, GGUF | Gemma Terms | Modelo generalista de Google, sin especialización africana |
+| Qwen2.5-0.5B-Instruct | 500M | 32K | safetensors, GGUF | Apache 2.0 | Mayor contexto y licencia permisiva, pero no optimizado para móvil offline ni suajili |
+| SmolLM2-360M-Instruct | 360M | 8K | safetensors, GGUF | Apache 2.0 | Alternativa edge de Hugging Face, sin especialización lingüística del este de África |
 
 ## Limitaciones y advertencias
-- Modelo de 270M parámetros: capacidad de razonamiento y conocimiento factual muy limitada en comparación con modelos de mayor escala; propenso a errores en tareas complejas.
-- Riesgo elevado de alucinación, especialmente en dominios sensibles como salud pública y derecho, donde las respuestas deben validarse con profesionales.
-- Cobertura lingüística sesgada hacia swahili/kingwana, francés e inglés; el bbadha (kilendu) aparece en los datos de entrenamiento pero no se declara como idioma soportado oficialmente.
-- Longitud de contexto no documentada; probablemente reducida y no adecuada para conversaciones multi-turno extensas.
-- Licencia `gemma`: el uso comercial está sujeto a los términos de la Gemma Terms of Use, que imponen restricciones y obligaciones de atribución; revisar antes de desplegar en producción.
-- Sin datos publicados de benchmarks, evaluación de sesgos ni pruebas de robustez; madurez del proyecto temprana (0 descargas, 0 likes en el momento de la consulta).
-- Dependencia del runtime Flutter específico (`flutter_edge_ai_litertlm` v1.19+), lo que limita la portabilidad a otros stacks.
-- Los módulos de dominio (Lex, Med, Ius, Vision, Voice, etc.) se anuncian como especializaciones, pero varios están en desarrollo y no forman parte del bundle principal.
+
+- Con 270M parámetros, el rendimiento en tareas de dominio con pesos puros es muy bajo (15,0 % en `domain_eval_v2`, 5,56 % en `bbadha_eval_v1`); el autor exige emparejarlo con guardas deterministas en producción.
+- Riesgo elevado de alucinación en dominios sensibles: prohibido el uso para dosificación pediátrica libre, citas legales no fundamentadas o recuperación de diccionario sin RAG.
+- Contexto limitado a 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Cobertura lingüística restringida a suajili, francés e inglés; no se documentan otras lenguas del este de África.
+- Licencia Gemma Terms of Use: impone restricciones de uso comercial y obligaciones de atribución; revisar antes de desplegar en producto.
+- El ecosistema SautiLM se encuentra en fase temprana (variantes Kuu en pre-piloto, Radi planificada); la madurez de las guardas asociadas debe validarse de forma independiente.
+- No se documentan evaluaciones estándar de seguridad, sesgo o toxicidad.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/sautilm/SautiLM-Jua
-- Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Sitio web del proyecto: https://sautilm.com
-- LosingTek: https://losingtek.com
+
+- Modelo en Hugging Face: https://huggingface.co/sautilm/SautiLM-Jua
+- Modelo base: https://huggingface.co/unsloth/gemma-3-270m-it
+- Sitio web de SautiLM: https://sautilm.com
+- MusanTek: https://musantek.com
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms

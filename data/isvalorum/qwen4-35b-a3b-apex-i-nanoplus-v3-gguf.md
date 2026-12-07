@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-APEX-I-NanoPlus-V3-GGUF es una cuantizacion GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario independiente IsValorum bajo la serie "APEX Quantization". No se trata de un modelo entrenado desde cero, sino de una conversion a formato GGUF optimizada para inferencia local con llama.cpp y motores compatibles, con una asignacion quirurgica de precision por tensor (mezcla de Q4_K, Q6_K, BF16 y F32) orientada a preservar los parametros sensibles del modelo original.
+Qwen4-35B-A3B-APEX-I-NanoPlus-V3-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B, realizada de forma independiente por IsValorum dentro de su serie VAL-APEX. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen, con 55.518.065.792 parametros totales y aproximadamente 3.000 millones de parametros activos por token (de ahi el sufijo A3B). La cuantizacion esta pensada para ejecucion local con llama.cpp y ofrece una variante NanoPlus V3 de 11,40 GiB en un solo shard o 22,13 GiB en dos shards, lo que la hace viable en GPUs de consumo con suficiente VRAM.
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo mezcla de expertos (MoE) con 35 mil millones de parametros nominales y aproximadamente 3 mil millones activos por token, segun se deduce de su nomenclatura. La model card del repositorio cuantizado no documenta la arquitectura completa del modelo original, pero el mapa de tensores auditado revela componentes propios de arquitecturas hibridas con caminos recurrentes tipo SSM (tensores `ssm_*`, `ple_*`) combinados con atencion tradicional y expertos enrutados y compartidos.
+El trabajo de IsValorum se centra en comprimir agresivamente el modelo manteniendo calidad utilizable, empleando tecnicas de imatrix y una tabla de embeddings por capa (per_layer_token_embd.weight, 20.480 millones de parametros) que se distribuye en un shard separado para poder mantenerse en disco o RAM sin consumir VRAM adicional. El repositorio incluye ademas un proyector de vision (mmproj) en Q8_0 y un modulo de prediccion multi-token (mtp) en Q4_0, lo que confirma que el modelo base es multimodal image-text-to-text.
 
-La relevancia de esta publicacion es practica: ofrece una version de 22,13 GiB que cabe en GPUs de consumo de gama alta (24 GB de VRAM) y en sistemas con memoria unificada, manteniendo en alta precision los tensores mas criticos. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la model card esta incompleta (el mapa de tensores se corta en la seccion de expertos enrutados).
+La relevancia actual de esta ficha radica en que permite desplegar un MoE de 55.500 millones de parametros con capacidades multimodales en hardware asequible, con licencia Apache 2.0 y compatibilidad con el ecosistema llama.cpp y con la aplicacion V-Agent del propio autor. El modelo acumula 12.809 descargas y 20 likes en Hugging Face desde su publicacion en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con caminos recurrentes SSM y atencion (deducido del mapa de tensores); detalles completos no disponibles |
-| Parametros totales | 55.518.065.792 (dato real de safetensors del modelo base); 35B nominales segun nomenclatura |
-| Parametros activos | Aproximadamente 3B (segun nomenclatura A3B); cifra exacta no disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Mezcla por tensor: Q4_K, Q6_K, BF16 y F32; tamano final 22,13 GiB |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal image-text-to-text |
+| Parametros totales | 55.518.065.792 |
+| Parametros activos | Aproximadamente 3.000 millones (sufijo A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (variante NanoPlus V3; shards de 11,40 GiB y 22,13 GiB); mmproj en Q8_0/F32/F16; mtp en Q4_0/Q6_K/BF16/F32 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
+| Formato de pesos | GGUF (llama.cpp), con shards separados y tabla NGRAM swappable |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con componentes hibridos. El mapa de tensores auditado del GGUF revela 40 bloques (`blk.0` a `blk.39`) con tres tipos de subcomponentes: proyecciones de atencion (`attn_q`, `attn_k`, `attn_v`, `attn_output` y una proyeccion combinada `attn_qkv_gate`), parametros de camino recurrente tipo SSM (`ssm_a`, `ssm_beta_alpha`, `ssm_conv1d`, `ssm_dt`, `ssm_out`) y un bloque `ple_*` (probablemente "parallel linear experts" o similar) en BF16, ademas de expertos compartidos (`ffn_*_shexp`) y expertos enrutados (`ffn_*_exps`) en todos los bloques. Esta combinacion sugiere una arquitectura hibrida atencion-SSM con enrutamiento MoE, aunque la model card no proporciona la documentacion arquitectonica oficial del modelo base.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 55.518 millones de parametros totales y alrededor de 3.000 millones activos por token, lo que reduce el coste computacional por inferencia frente a un modelo denso del mismo tamano. La cuantizacion APEX-I NanoPlus V3 de IsValorum emplea tecnicas de imatrix para preservar la calidad de los pesos durante la compresion, y separa la tabla `per_layer_token_embd.weight` (128 x 160.003.584, equivalente a 20.480 millones de parametros) en un shard independiente que puede residir en disco o RAM sin ocupar VRAM. El repositorio incluye tambien un proyector de vision `mmproj` de arquitectura clip con 334 tensores y un modulo de prediccion multi-token `mtp` de arquitectura qwen4exp con 32 tensores, lo que sugiere que el modelo base incorpora decodificacion especulativa mediante prediccion multi-token.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens procesados, la composicion de datos ni las etapas de alineacion (RLHF, DPO u otras) del modelo original. La cuantizacion APEX-I NanoPlus V3 aplica una estrategia de precision mixta: los tensores de atencion y expertos compartidos usan Q4_K (con `attn_output` en Q6_K), los parametros recurrentes SSM criticos se mantienen en F32 o BF16 para preservar la estabilidad numerica del camino recurrente, y la matriz de salida (`output.weight`) se conserva en Q6_K. La model card menciona el uso de imatrix (calibracion con matriz de importancia) y tecnicas etiquetadas como "ngram" y "ple".
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La model card del autor de la cuantizacion no detalla estos aspectos, y la informacion proporcionada no incluye la model card original de Qwen. La innovacion tecnica destacable de esta release es la distribucion en dos shards con tabla NGRAM intercambiable, que permite ajustar el uso de memoria y VRAM segun el hardware disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-turno (pipeline declarado como image-text-to-text, lo que implica capacidad multimodal de entrada imagen-texto en el modelo base).
-- Procesamiento de imagenes junto con texto, segun el pipeline_tag del repositorio.
-- Capacidades de codigo y matematicas: no documentadas explicitamente en la model card, pero esperables en un modelo Qwen de esta generacion.
-- Soporte de tool calling y function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: la model card promociona el agente V-Agent del mismo autor como entorno de ejecucion, pero no detalla capacidades agenticas nativas del modelo.
-- Capacidades multilingues: no disponibles.
-- Modo thinking: no documentado.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere despliegue en infraestructura de inferencia gestionada.
+- Generacion de texto conversacional multi-turno, con pipeline image-text-to-text que indica soporte de entrada de imagenes ademas de texto.
+- Procesamiento multimodal: el proyector de vision `mmproj-Qwen4-35B-A3B-Q8_0.gguf` (585,74 MiB) habilita la interpretacion de imagenes junto con texto.
+- Razonamiento y generacion de codigo, heredados del modelo base Qwen4-35B-A3B (no se detallan capacidades especificas en la informacion disponible).
+- Prediccion multi-token (mtp) que puede acelerar la decodificacion mediante tecnicas especulativas.
+- Compatibilidad con llama.cpp y con la aplicacion V-Agent, que integra siete servidores MCP para flujos de agente (ficheros, comandos, busqueda web, navegador autonomo, herramientas de escritorio, descargas HTTP y Hugging Face).
+- Soporte de tool calling y function calling a traves del ecosistema de agentes de V-Agent (no se confirma de forma explicita en la model card del modelo base).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en estacion de trabajo con GPU de 24 GB: la cuantizacion NanoPlus de 22,13 GiB permite cargar el modelo completo en una RTX 4090 o similar, habilitando asistentes conversacionales privados sin dependencia de la nube.
-- Procesamiento de documentos con imagenes: gracias al pipeline image-text-to-text del modelo base, puede usarse para extraer y razonar sobre contenido de capturas, diagramas o documentos escaneados en flujos locales.
-- Agente de escritorio con herramientas: integrado en V-Agent (el agente Windows del autor), el modelo puede ejecutar tareas sobre ficheros, busqueda web y comandos a traves de servidores MCP, aprovechando el soporte de llama.cpp con CUDA o Vulkan.
-- Prototipado de aplicaciones MoE eficientes: con aproximadamente 3B parametros activos por token, es adecuado para experimentar con arquitecturas MoE hibridas en hardware modesto y medir el equilibrio entre calidad y coste computacional.
-- Despliegue en servidores sin GPU dedicada: la version GGUF puede ejecutarse en CPU mediante llama.cpp, util para entornos de CI o servidores de validacion donde no hay acelerador disponible.
-- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden contrastar la NanoPlus V3 (22,13 GiB) con la MiniPlus V3 (24,90 GiB) del mismo autor para medir el impacto de la precision mixta en tareas concretas.
-- Chat multiusuario autoalojado: con licencia Apache 2.0, puede integrarse en servicios internos de atencion o documentacion sin restricciones de uso comercial derivadas de la licencia del modelo base.
+- Asistente conversacional local con vision: el modelo puede mantener conversaciones multi-turno e interpretar imagenes adjuntas gracias al proyector `mmproj`, lo que permite construir asistentes de escritorio que describan capturas, diagramas o documentos escaneados sin enviar datos a la nube.
+- Agente de escritorio automatizado: integrado en V-Agent, el modelo puede orquestar los siete servidores MCP para leer ficheros, ejecutar comandos, buscar en DuckDuckGo, navegar de forma autonoma y descargar recursos, con aprobaciones por accion y espacios de trabajo aislados.
+- Generacion de codigo en pipelines locales: al ejecutarse con llama.cpp en CUDA, Vulkan o CPU, el modelo puede integrarse en flujos de revision de codigo o generacion de tests en maquinas sin GPU de datacenter, manteniendo el codigo dentro de la infraestructura del usuario.
+- Procesamiento de documentos con OCR asistido: la combinacion de entrada de imagen y contexto de texto permite extraer y resumir informacion de facturas, formularios o capturas, con la tabla NGRAM en RAM para no consumir VRAM adicional.
+- Despliegue en estaciones de trabajo con GPU de consumo: la variante NanoPlus V3 de 11,40 GiB cabe en GPUs con 12-16 GB de VRAM, lo que habilita prototipado de agentes y chatbots en equipos de desarrollo sin acceso a clústeres.
+- Investigacion sobre cuantizacion y MoE: el repositorio separa shards y ofrece una tabla de embeddings por capa swappable, lo que facilita experimentos academicos sobre el impacto de la cuantizacion en modelos de mezcla de expertos y sobre el uso de prediccion multi-token.
+- Busqueda y lectura web asistida: mediante el servidor MCP de busqueda y lectura de paginas, el modelo puede resumir resultados y responder preguntas sobre contenido web actual, util para tareas de monitorizacion o investigacion.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +53,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 22,13 GiB solo para los pesos en la cuantizacion NanoPlus; anadir entre 2 y 8 GiB adicionales para la cache KV y buffers segun la longitud de contexto.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40 GB, H100 80 GB; en GPUs de 16 GB no cabe la version completa y requeriria offload parcial a RAM.
-- Cabe en GPU de consumo: si, en modelos con 24 GB o mas de VRAM; tambien en sistemas con memoria unificada (Apple Silicon de 32 GB o superior, aunque el rendimiento dependera del ancho de banda).
-- Opciones de despliegue: llama.cpp (CUDA, Vulkan, CPU), V-Agent (agente del autor), y cualquier runtime compatible con GGUF; compatibilidad con vLLM u Ollama no documentada para esta arquitectura hibrida.
-- Latencia y throughput: no disponibles; al ser un MoE con aproximadamente 3B parametros activos, se espera un throughput superior al de un modelo denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: la variante NanoPlus V3 ocupa 11,40 GiB en un solo shard o 22,13 GiB en dos shards; el shard de la tabla NGRAM (20.480 millones de parametros) puede mantenerse en disco o RAM sin consumir VRAM adicional.
+- Proyector de vision: 585,74 MiB adicionales para el `mmproj` en Q8_0.
+- Modulo de prediccion multi-token: 1,12 GiB adicionales para el `mtp` en Q4_0.
+- GPU recomendadas: no disponibles de forma explicita; por tamano, una GPU con 12-16 GB de VRAM puede alojar la variante de un shard, y una con 24 GB o mas permite la variante de dos shards junto con el proyector y el modulo mtp.
+- Cabe en GPU de consumo: si, en modelos con 12 GB o mas de VRAM para la variante de un shard; la variante de dos shards requiere 24 GB o el uso de RAM/offload.
+- Opciones de despliegue: llama.cpp (CUDA, Vulkan, CPU), V-Agent (con motores llama.cpp, Strata/PolyStrata, Strata Rust/RustingStrata y Project Maya opcional), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-APEX-I-NanoPlus-V3 (este) | 35B nominales, ~3B activos | No disponible | GGUF 22,13 GiB | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen4-35B-A3B-APEX-I-MiniPlus-V3 | 35B nominales, ~3B activos | No disponible | GGUF 24,90 GiB | Apache 2.0 | Hugging Face (mismo autor) |
-| Qwen/Qwen4-35B-A3B (base) | 55.518.065.792 reales | No disponible | Safetensors | Apache 2.0 | Hugging Face |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-APEX-I-NanoPlus-V3-GGUF | 55.518.065.792 | ~3.000 millones | no disponible | Apache 2.0 | GGUF | Hugging Face, 12.809 descargas |
+| Qwen4-35B-A3B (BF16 upstream) | 55.518.065.792 | ~3.000 millones | no disponible | Apache 2.0 | safetensors/BF16 | Hugging Face |
+| Qwen4-35B-A3B VAL-APEX MiniPlus V3 | 55.518.065.792 | ~3.000 millones | no disponible | Apache 2.0 | GGUF | Hugging Face, 14,17 GiB / 24,90 GiB |
+| Qwen4-35B-A3B VAL-APEX MicroPlus V3 | 55.518.065.792 | ~3.000 millones | no disponible | Apache 2.0 | GGUF | Hugging Face, 9,87 GiB / 20,60 GiB |
 
-La comparativa con modelos de otros desarrolladores no esta disponible en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de benchmarks ni especificaciones de modelos alternativos de otros desarrolladores. La diferencia principal entre las variantes VAL-APEX es el nivel de compresion: MicroPlus V3 es la mas agresiva (9,87 GiB), NanoPlus V3 es intermedia (11,40 GiB) y MiniPlus V3 es la mas conservadora (14,17 GiB).
 
 ## Limitaciones y advertencias
 
-- La model card esta incompleta: el mapa de tensores se corta en la fila de expertos enrutados y no se documentan contexto, idiomas ni datos de entrenamiento.
-- El repositorio registra 0 descargas y 0 likes, y fue creado el 2026-12-04; no hay evidencia de uso comunitario ni validacion independiente de la calidad de la cuantizacion.
-- Al ser una cuantizacion de un modelo base no documentado en detalle, la degradacion respecto al original en tareas de razonamiento largo o matematicas no esta medida.
-- El pipeline declarado (image-text-to-text) implica procesamiento de imagenes, pero la cuantizacion GGUF puede no soportar el codificador visual completo segun el runtime; verificar antes de desplegar en produccion.
-- Riesgo de alucinacion y sesgos: no evaluados ni documentados para este modelo ni para su base.
-- La licencia Apache 2.0 se hereda del modelo base, pero el autor de la cuantizacion no ofrece garantias adicionales; el uso comercial esta permitido por licencia, aunque conviene revisar los terminos del modelo Qwen original.
-- La promocion del agente V-Agent y del enlace de donaciones en la model card no constituye una evaluacion tecnica independiente.
-- Compatibilidad con motores distintos de llama.cpp no verificada; las arquitecturas hibridas SSM-atencion pueden requerir versiones recientes del runtime.
+- Al tratarse de una cuantizacion agresiva, es esperable cierta perdida de calidad respecto al modelo BF16 original; el autor no publica metricas de degradacion en la informacion disponible.
+- La model card no detalla sesgos conocidos del modelo base ni del proceso de cuantizacion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para esta variante.
+- No se dispone de informacion sobre la longitud de contexto soportada ni sobre los idiomas cubiertos, lo que limita la planificacion de despliegues multilingues.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el comportamiento del modelo en produccion.
+- La distribucion en dos shards con tabla NGRAM swappable anade complejidad operativa: es necesario gestionar la ubicacion de la tabla en disco o RAM y verificar la compatibilidad del runtime.
+- El modulo `mtp` y el proyector `mmproj` son ficheros separados; su omision desactiva la prediccion multi-token o la capacidad de vision respectivamente.
+- El repositorio depende de la aplicacion V-Agent para algunas funciones de agente; su uso fuera de ese ecosistema requiere configurar manualmente los servidores MCP.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/IsValorum/Qwen4-35B-A3B-APEX-I-NanoPlus-V3-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version MiniPlus V3 del mismo autor: https://huggingface.co/IsValorum/Qwen4-35B-A3B-APEX-I-MiniPlus-V3-GGUF
-- Agente V-Agent (GitHub): https://github.com/IsValorum/V-Agent
-- Releases de V-Agent: https://github.com/IsValorum/V-Agent/releases/latest
-- Arquitectura de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/docs/ARCHITECTURE.md
+- Variante MiniPlus V3: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
+- Variante MiniPlus V3 Abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-Abliterated-GGUF
+- Variante NanoPlus V3 Abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-Abliterated-GGUF
+- Variante MicroPlus V3: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF
+- Variante MicroPlus V3 Abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated-GGUF
+- Version BF16 Abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF
+- Aplicacion V-Agent (releases): https://github.com/IsValorum/V-Agent/releases/latest
+- Documentacion de arquitectura de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/docs/ARCHITECTURE.md
 - Licencia de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/LICENSE
-- Apoyo al autor (Ko-fi): https://ko-fi.com/isvalorum
-- Mapa de tensores completo: ./tensor-map.tsv (relativo al repositorio)
+- Apoyo al autor: https://ko-fi.com/isvalorum

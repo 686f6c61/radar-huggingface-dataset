@@ -2,101 +2,95 @@
 
 ## Resumen
 
-K2-Horizon-4x0.9B-MoE-Cyber-GGUF es la distribución en formato GGUF del modelo K2-Horizon-4x0.9B-MoE-Cyber, un ajuste fino especializado en ciberseguridad desarrollado por Lucasgitguy-co. El modelo parte de una arquitectura Mixture of Experts (MoE) denominada `k2-horizon` en llama.cpp, con 4 expertos y enrutamiento top-1, y un total de 3.060.266.496 parámetros (unos 3,06 mil millones), de los cuales aproximadamente 1B se activan por token. El ajuste se realizó sobre el modelo base K2-Horizon-4x0.9B-MoE-heretic, al que se le aplicó un LoRA por experto entrenado con dos datasets de ciberseguridad.
+K2-Horizon-4x0.9B-MoE-Cyber-GGUF es la distribucion en formato GGUF del modelo K2-Horizon-4x0.9B-MoE-Cyber, un ajuste fino de tipo LoRA sobre la base K2-Horizon-4x0.9B-MoE-heretic, especializado en ciberseguridad. Lo publica el usuario independiente Lucasgitguy-co y esta pensado para ejecutarse en llama.cpp, LM Studio y Ollama, asi como en el navegador mediante wllama. El modelo emplea una arquitectura de mezcla de expertos (MoE) con 4 expertos y enrutamiento top-1, con aproximadamente 3.060 millones de parametros totales y alrededor de 1.000 millones de parametros activos por token.
 
-El objetivo del modelo es ofrecer asistencia conversacional especializada en seguridad informática (conceptos, herramientas, análisis) en un tamaño lo suficientemente reducido como para ejecutarse localmente en hardware de consumo mediante llama.cpp, LM Studio u Ollama. Esta ficha cubre exclusivamente la versión GGUF, que incluye cinco cuantizaciones (BF16, Q8_0, Q6_K, Q5_K_M y Q4_K_M), con Q5_K_M marcada como recomendada por el autor.
+El problema que aborda es doble: por un lado, ofrecer un asistente de ciberseguridad con conocimiento de dominio (herramientas, tecnicas de ataque y defensa, conceptos de seguridad) en un tamano que quepa en hardware de consumo; por otro, hacerlo sin las negativas tipicas de los modelos alineados, ya que la base fue "descensurada" con Heretic. El ajuste fino se entreno sobre dos datasets de ciberseguridad y se evalua con CyberMetric-500 y ARC-Easy.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo pequeño y local de nicho; por otro, es un ejemplo de las limitaciones reales de los modelos de ~1B parámetros activos en dominios de alta precisión, donde el autor documenta errores confiados en conceptos técnicos concretos. La licencia Apache-2.0 y la ausencia de filtros de rechazo (base "uncensored" mediante Heretic) condicionan su uso responsable.
+Es relevante ahora porque demuestra el patron de modelos MoE pequenos y especializados que pueden desplegarse localmente con cuantizaciones K-quant de 1,87 a 6,12 GB, incluyendo una demo de chat que corre integramente en el navegador. La licencia Apache-2.0 facilita su reutilizacion, aunque la calidad real del conocimiento especifico esta limitada por su tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE `k2-horizon` (llama.cpp), 4 expertos, enrutamiento top-1 |
-| Parametros totales | 3.060.266.496 (~3,06B) |
-| Parametros activos | ~1B por token (según model card) |
-| Longitud de contexto | No disponible (el ejemplo de `llama-server` usa `-c 8192`) |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-quants con importance matrix) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | MoE tipo transformer (`k2-horizon` en llama.cpp), 4 expertos, enrutamiento top-1 |
+| Parametros totales | 3.060.266.496 (aprox. 3,06 B) |
+| Parametros activos | Aprox. 1 B por token (segun model card) |
+| Longitud de contexto | No disponible de forma explicita; el ejemplo de `llama-server` usa `-c 8192` |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M; tambien MLX 8-bit y 4-bit en repos separados |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (también existen variantes MLX 8-bit y 4-bit en repos separados) |
+| Formato de pesos | GGUF (llama.cpp); safetensors en el modelo base; MLX en repos aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con arquitectura Mixture of Experts de 4 expertos y enrutamiento top-1, identificada como `k2-horizon` en llama.cpp. Cada token activa aproximadamente 1B de los ~3,06B parámetros totales. Según la model card, los 4 expertos partieron como copias casi idénticas en el modelo base; el ajuste fino aplica un LoRA por experto que les permite divergir, pero el enrutador no se reentrenó. Esto implica que la especialización efectiva de los expertos es limitada.
+El modelo es una mezcla de expertos con 4 expertos y enrutamiento top-1, implementada como arquitectura `k2-horizon` en llama.cpp. Segun la model card, los 4 expertos parten de copias casi identicas en el modelo base y un LoRA por experto les permite divergir, pero el enrutador no se reentreno. El ajuste fino se realizo sobre los datasets `Voidreaper2026/cybersec-master-dataset` y `Vyber07/cyber-security`, y la model card indica que se eliminaron las filas cuyas preguntas coincidian con preguntas de CyberMetric o ARC para evitar contaminacion.
 
-El ajuste fino se realizó sobre K2-Horizon-4x0.9B-MoE-heretic (base sin rechazos, producida con Heretic) usando dos datasets de ciberseguridad: `Voidreaper2026/cybersec-master-dataset` y `Vyber07/cyber-security`. Se eliminaron de los datos de entrenamiento las preguntas que coincidían con ítems de CyberMetric o ARC, para evitar contaminación en la evaluación. La model card no detalla el número de tokens de entrenamiento ni si se usó RLHF o DPO. Las cuantizaciones K-quant se generaron con una importance matrix derivada de texto de ciberseguridad no visto durante el entrenamiento.
+La base heretic tenia las negativas eliminadas mediante Heretic, y el ajuste fino no las reintrodujo. Las cuantizaciones K-quant se generaron con `convert_hf_to_gguf.py` de llama.cpp (build b12359) usando una importance matrix derivada de texto de ciberseguridad reservado. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO adicionales sobre la base.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a temáticas de ciberseguridad.
-- Respuesta directa por defecto (modo sin razonamiento explícito); el template embebido admite `reasoning_effort` (`none`, `low`, `medium`, `high`), aunque el ajuste fino no entrenó esos modos.
-- Conocimiento de conceptos de seguridad, herramientas y terminología del dominio (con precisión limitada, ver limitaciones).
+- Generacion de texto conversacional orientada a ciberseguridad: conceptos, tecnicas, herramientas y explicaciones de seguridad.
+- Respuesta directa por defecto (modo sin razonamiento explicito); el modo de pensamiento del modelo base puede activarse con `reasoning_effort` en `high`, `medium` o `low`, aunque el ajuste fino no entreno esos modos.
 - Plantilla de chat embebida compatible con `--jinja` en llama.cpp.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni multimodalidad.
-- Multilingüismo: únicamente inglés.
+- Soporte multilingue limitado al ingles.
+- Ejecucion local en CPU/GPU mediante llama.cpp, LM Studio y Ollama, y en navegador via wllama.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Estudio y repaso de conceptos de ciberseguridad: el modelo puede mantener conversaciones multi-turno sobre terminología, mecanismos de ataque y defensas, útil como apoyo de formación para principiantes que verifiquen las respuestas con fuentes primarias.
-- Laboratorios y entornos de práctica autorizados: generación de explicaciones y pistas en CTFs o ejercicios de seguridad ofensiva/defensiva controlados, ejecutándose localmente sin enviar datos a la nube.
-- Borradores de documentación interna de seguridad: redacción inicial de notas, checklists o resúmenes que un analista revisa y corrige antes de publicar.
-- Asistente local en estaciones de trabajo aisladas: al caber en GPU de consumo con Q5_K_M (2,18 GB), puede desplegarse en máquinas sin conexión externa, algo relevante en entornos con requisitos de confidencialidad.
-- Prototipado y experimentación con arquitecturas MoE: sirve como banco de pruebas para estudiar el comportamiento de un MoE pequeño con enrutamiento top-1 y cuantización agresiva.
-- Chat en navegador: la variante dividida en partes de 512 MB permite ejecutar el modelo íntegramente en el navegador mediante wllama, útil para demos educativas sin instalación.
-- Generación de preguntas de autoevaluación: creación de cuestionarios sobre temario de seguridad para uso interno, siempre con revisión humana dada la tasa de error documentada.
+- Formacion y laboratorios de seguridad: el modelo puede explicar conceptos de ciberseguridad y servir de apoyo en entornos de aprendizaje, con la advertencia de verificar datos exactos como CVE, fechas y versiones.
+- Asistente local de consulta rapida: al caber en 1,87-3,25 GB segun cuantizacion, puede desplegarse en un portatil para consultas offline sin enviar datos a la nube.
+- Demo de chat en navegador: la version Q5_K_M/Q4_K_M dividida en partes de 512 MB permite ejecutar el modelo integramente en el navegador con wllama, util para demos y pruebas sin instalacion.
+- Redaccion de material didactico de seguridad: generar borradores de explicaciones, guiones de clase o notas tecnicas que luego un experto revisa y corrige.
+- Pruebas de concepto de pipelines de inferencia local: sirve para validar integraciones con llama.cpp, LM Studio u Ollama y medir latencia y consumo en hardware modesto antes de escalar a modelos mayores.
+- Analisis exploratorio de texto de seguridad: clasificacion o resumen preliminar de documentacion tecnica en ingles, siempre con revision humana dado el riesgo de errores confiados.
 
 ## Benchmarks y rendimiento
 
 | Modelo | CyberMetric-500 | ARC-Easy (500) | Held-out answer loss |
 |---|---|---|---|
 | K2-Horizon-4x0.9B-MoE-heretic (base) | 0,714 | 0,782 | 1,686 |
-| **Este modelo (bf16)** | **0,732** | **0,770** | **1,020** |
-| MLX 8-bit | 0,732 | no disponible | 1,021 |
-| MLX 4-bit | 0,684 | no disponible | 1,162 |
+| K2-Horizon-4x0.9B-MoE-Cyber (bf16) | 0,732 | 0,770 | 1,020 |
+| MLX 8-bit | 0,732 | No disponible | 1,021 |
+| MLX 4-bit | 0,684 | No disponible | 1,162 |
 
-Los datos provienen de la model card del autor. CyberMetric-500 corresponde a `tihanyin/CyberMetric` (Apache-2.0); ARC-Easy son las primeras 500 preguntas del split de test de `allenai/ai2_arc`. La selección múltiple se puntúa por log-probabilidad de la letra de cada opción tras `Answer:`, en modo sin razonamiento. El margen de error aproximado es de ±0,02 (un error estándar con 500 preguntas). El autor advierte que la mejora en CyberMetric y la caída en ARC-Easy están dentro de ese margen, por lo que no demuestran una mejora clara del conocimiento de ciberseguridad; la gran reducción de la pérdida held-out refleja principalmente el aprendizaje del estilo de las respuestas de entrenamiento.
+La model card advierte que las diferencias en opcion multiple estan dentro de aproximadamente un error estandar (±0,02 con 500 preguntas), por lo que no demuestran una mejora clara de conocimiento; la caida de perdida en held-out refleja sobre todo el aprendizaje del estilo de las respuestas de entrenamiento. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según tamaño de fichero): BF16 6,12 GB; Q8_0 3,25 GB; Q6_K 2,51 GB; Q5_K_M 2,18 GB; Q4_K_M 1,87 GB. Añadir overhead de contexto KV cache.
-- Cabe holgadamente en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090, e incluso en GPUs de 4-8 GB con Q4_K_M o Q5_K_M.
-- GPU de datacenter (A100, H100) no son necesarias; el modelo está pensado para ejecución local.
-- Despliegue: llama.cpp build 12110 o superior (`llama-cli`, `llama-server`), LM Studio, Ollama y wllama en navegador. Requiere `--jinja` para la plantilla de chat embebida.
-- Throughput y latencia: no disponibles en la información proporcionada. Con ~1B parámetros activos por token, la decodificación es ligera en hardware moderno, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: aproximadamente 6,12 GB en BF16, 3,25 GB en Q8_0, 2,51 GB en Q6_K, 2,18 GB en Q5_K_M y 1,87 GB en Q4_K_M, mas overhead de contexto.
+- GPU recomendadas: cualquier GPU consumer con 4-8 GB de VRAM puede ejecutar las cuantizaciones pequenas; una RTX 4090 o A100/H100 no son necesarias y ofrecen mucho margen. Tambien es viable en CPU.
+- Cabe en GPU consumer: si, desde tarjetas de 4 GB en Q4_K_M hasta 8 GB en BF16.
+- Opciones de despliegue: llama.cpp (build 12110 o superior), LM Studio, Ollama, wllama en navegador; MLX para Apple Silicon en los repos MLX 8-bit y 4-bit.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de terceros en la información proporcionada para establecer una comparativa cuantitativa fiable. A continuación se comparan únicamente características estructurales frente a alternativas de la misma categoría (modelos pequeños de ciberseguridad o MoE reducidos), marcando como "no disponible" lo que no consta.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| K2-Horizon-4x0.9B-MoE-Cyber-GGUF | ~3,06B totales / ~1B activos | no disponible | Apache-2.0 | GGUF, MLX | Especializado en ciberseguridad, sin filtros de rechazo |
-| K2-Horizon-4x0.9B-MoE-heretic (base) | ~3,06B totales / ~1B activos | no disponible | no disponible | safetensors | Base sin ajuste de ciberseguridad; CyberMetric-500 0,714 |
-| Modelos de ciberseguridad de ~7B | ~7B | no disponible | variable | GGUF, safetensors | No se dispone de resultados comparables en la información |
-| Modelos generalistas pequeños (1-3B) | 1-3B | no disponible | variable | GGUF, safetensors | No se dispone de resultados comparables en la información |
+| K2-Horizon-4x0.9B-MoE-Cyber | 3,06 B totales, aprox. 1 B activos | No disponible (ejemplo con 8192) | CyberMetric-500 0,732; ARC-Easy 0,770 | Apache-2.0 | GGUF, MLX, safetensors, navegador |
+| K2-Horizon-4x0.9B-MoE-heretic (base) | 3,06 B totales, aprox. 1 B activos | No disponible | CyberMetric-500 0,714; ARC-Easy 0,782 | Apache-2.0 | safetensors y variantes |
+| Alternativas de ciberseguridad de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeño (~1B parámetros activos): se esperan errores, especialmente en números de CVE exactos, fechas, versiones y flags de herramientas. Verificar siempre antes de actuar.
-- Errores confiados documentados por el autor: en una comprobación de 10 respuestas, el modelo describió mal el mecanismo de Kerberoasting (lo presentó como una petición HTTP en lugar de un crackeo offline de un ticket de servicio) y malinterpretó un vector CVSS. Las respuestas suenan fluidas incluso cuando son incorrectas.
-- Modo sin razonamiento por defecto: `reasoning_effort` es `none`; los modos `low`, `medium` y `high` existen en el base pero no fueron entrenados en el ajuste fino.
-- Expertos casi idénticos: los 4 expertos partieron como copias y el enrutador no se reentrenó, por lo que la especialización por experto es limitada.
-- Base sin filtros de rechazo: el modelo base tuvo los rechazos eliminados con Heretic y el ajuste fino no los restauró. El autor restringe el uso a aprendizaje, defensa y pruebas autorizadas; el usuario es responsable del uso.
-- Idioma: solo inglés; no se garantiza calidad en castellano ni en otros idiomas.
-- Sensibilidad a la cuantización: con ~1B parámetros activos, Q4_K_M y MLX 4-bit pierden calidad de forma notable (KLD 0,0530 y pérdida held-out 1,162 respectivamente); se recomienda Q5_K_M o superior, o MLX 8-bit.
-- Licencia Apache-2.0: permite uso comercial, pero el contenido generado en un dominio sensible como ciberseguridad debe revisarse y filtrarse antes de cualquier despliegue en producción.
-- Sin datos de benchmarks independientes ni de terceros; las cifras disponibles proceden del propio autor.
+- Modelo pequeno (aprox. 1 B de parametros activos): comete errores, especialmente en numeros CVE exactos, fechas, versiones y flags de herramientas; hay que verificar antes de actuar.
+- Errores confiados observados: en una prueba de 10 respuestas describio mal el mecanismo de Kerberoasting y malinterpreto un vector CVSS; las respuestas suenan fluidas aunque sean incorrectas.
+- Modo sin razonamiento por defecto: el ajuste fino no entreno los modos `high`, `medium` ni `low`, que provienen del modelo base.
+- Expertos casi identicos: el enrutador no se reentreno, por lo que la especializacion de los expertos es limitada.
+- Base sin censura: las negativas se eliminaron con Heretic y no se reintrodujeron; el uso debe limitarse a aprendizaje, defensa y pruebas autorizadas, y el usuario es responsable del uso.
+- Solo ingles: no hay soporte documentado de otros idiomas.
+- Sensibilidad a la cuantizacion: la version MLX 4-bit pierde rendimiento de forma notable; se recomienda Q5_K_M o superior en GGUF y 8-bit en MLX.
+- Licencia Apache-2.0: permite uso comercial, pero no hay garantias del autor sobre exactitud o idoneidad.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber-GGUF
-- Modelo base ajustado (bf16): https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber
-- Modelo base original (heretic): https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-heretic
-- Variante MLX 8-bit: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber-MLX-8bit
-- Variante MLX 4-bit: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber-MLX-4bit
+- Modelo GGUF en Hugging Face: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber-GGUF
+- Modelo base bf16: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber
+- Base heretic: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-heretic
+- Version MLX 8-bit: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber-MLX-8bit
+- Version MLX 4-bit: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-Cyber-MLX-4bit
 - Demo de chat en navegador: https://huggingface.co/spaces/Lucasgitguy-co/K2-Horizon-Cyber-Chat
-- Dataset de entrenamiento: https://huggingface.co/datasets/Voidreaper2026/cybersec-master-dataset
-- Dataset de entrenamiento: https://huggingface.co/datasets/Vyber07/cyber-security
-- Benchmark CyberMetric: https://huggingface.co/datasets/tihanyin/CyberMetric
-- Benchmark ARC: https://huggingface.co/datasets/allenai/ai2_arc
+- Dataset CyberMetric: https://huggingface.co/datasets/tihanyin/CyberMetric

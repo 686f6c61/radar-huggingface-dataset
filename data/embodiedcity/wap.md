@@ -2,11 +2,11 @@
 
 ## Resumen
 
-World-as-Prompt (WAP) es un modelo generativo de imagen a imagen desarrollado por EmbodiedCity, orientado a la robótica. Su función es sintetizar la observación RGB "limpia" que verá una política robótica congelada: a partir de una descripción textual de la escena, una imagen de referencia de apariencia y el mapa de profundidad actual, el modelo renderiza una versión depurada de la escena actual. La política recibe esa imagen generada en cada consulta y produce las acciones del robot por sí misma, de modo que WAP actúa como una capa de reescritura de observaciones que mejora la robustez de la ejecución.
+World-as-Prompt (WAP) es un modelo generativo de imagen a imagen desarrollado por EmbodiedCity que sintetiza la observación RGB que vera una politica robotica congelada. Dada una descripcion textual de la escena, una imagen de referencia de apariencia limpia y el mapa de profundidad actual, WAP renderiza una version limpia de la escena actual. El objetivo es reescribir observaciones de robot potencialmente ruidosas o degradadas en observaciones de alta calidad que mejoren la ejecucion de politicas de control preentrenadas.
 
-El modelo emplea la arquitectura UNIS de Xiaomi-Robotics-U0 con decodificación FlashAR y cuenta con 37.508.999.810 parámetros en BF16, distribuidos en 16 ficheros safetensors que forman un único checkpoint. El repositorio ocupa 75,0 GB y se publica bajo licencia Apache 2.0. La inferencia de referencia requiere dos GPU: FlashAR en la primera y el tokenizador visual IBQ en la segunda.
+El modelo emplea la arquitectura UNIS de Xiaomi-Robotics-U0 con decodificacion FlashAR y cuenta con 37.508.999.810 parametros en BF16, distribuidos en 16 archivos safetensors que forman un unico checkpoint. El repositorio ocupa 75 GB. La relevancia actual radica en su enfoque de "mundo como prompt": en lugar de reentrenar la politica, se mejora la entrada visual, logrando un incremento de 15,60 puntos porcentuales en la tasa de exito sobre el benchmark RoboTwin 2.0 con la politica π0.5.
 
-La relevancia del modelo radica en su planteamiento: en lugar de reentrenar la política, se reescribe la entrada visual para reducir la sensibilidad a variaciones de apariencia, iluminación o fondo. En la evaluación cerrada sobre RoboTwin 2.0, las observaciones de WAP elevaron la tasa de éxito de π0.5 en 15,60 puntos porcentuales respecto a las observaciones base registradas.
+La licencia es Apache 2.0 y el checkpoint liberado corresponde a la exportacion del paso 2000 del entrenamiento. El modelo opera en el espacio de tokens visuales: genera una rejilla de 15 × 60 tokens que se decodifican en un lienzo RGB de 960 × 240 pixeles mediante un tokenizador de vision externo (Emu3.5-VisionTokenizer de BAAI).
 
 ## Especificaciones tecnicas
 
@@ -15,85 +15,83 @@ La relevancia del modelo radica en su planteamiento: en lugar de reentrenar la p
 | Arquitectura | UNIS (Xiaomi-Robotics-U0) con decodificacion FlashAR |
 | Parametros totales | 37.508.999.810 (BF16) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (entrada multimodal: prompt de texto, referencia RGB y profundidad) |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (unico formato publicado) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (16 ficheros, indice con 758 tensores) |
+| Formato de pesos | safetensors (16 archivos, indice con 758 tensores) |
 
 ## Arquitectura y entrenamiento
 
-WAP se construye sobre la arquitectura UNIS de Xiaomi-Robotics-U0 y utiliza decodificación FlashAR. El modelo aprende a predecir tokens RGB limpios a partir de tres entradas: el prompt estructurado de texto, la imagen de referencia RGB y la profundidad actual. En inferencia, un decodificador visual congelado (el tokenizador IBQ de BAAI/Emu3.5-VisionTokenizer) convierte los tokens predichos en una observación RGB. La referencia y la profundidad se codifican con ese mismo tokenizador externo antes de entrar en el modelo.
+WAP se basa en la arquitectura UNIS de Xiaomi-Robotics-U0, un modelo generativo que opera sobre tokens visuales discretos. Durante el entrenamiento, el modulo FlashAR aprende a predecir tokens RGB limpios a partir de tres entradas: un prompt textual estructurado, una imagen RGB de referencia y el mapa de profundidad actual. En inferencia, un decodificador visual congelado (el tokenizador IBQ de Emu3.5) transforma los tokens predichos en una observacion RGB.
 
-El checkpoint publicado corresponde a la exportación del paso 2000 e incluye los pesos de inferencia, la configuración del modelo y el tokenizador de texto UNIS. La model card advierte de que la continuación exacta del entrenamiento requeriría además el optimizador original, el estado maestro en FP32 y los datos de RNG, que no están disponibles para este checkpoint. No se detalla en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El checkpoint liberado corresponde al paso 2000 de entrenamiento y contiene unicamente los pesos de inferencia, la configuracion del modelo y el tokenizador de texto UNIS. La continuacion exacta del entrenamiento requeriria el optimizador original, el estado maestro en FP32 y los datos de RNG, que no estan disponibles. No se especifica en la informacion proporcionada el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque se referencia el dataset EmbodiedCity/WAP. El modelo usa un esquema de tres vistas (camara superior, muneca izquierda y muneca derecha) concatenadas horizontalmente en un lienzo de 960 × 240.
 
 ## Capacidades
 
-- Generación condicionada de imágenes RGB de escenas robóticas a partir de prompt de texto, referencia de apariencia y profundidad.
-- Reescritura de observaciones para políticas robóticas congeladas, sin reentrenar la política.
-- Composición de vistas multicámara: la referencia de 960 × 240 RGB integra las vistas de cámara superior, muñeca izquierda y muñeca derecha, en ese orden.
-- Codificación y decodificación de imágenes mediante el tokenizador visual externo IBQ.
-- Generación de una rejilla de 15 × 60 tokens visuales que se decodifica en un lienzo RGB de 960 × 240.
-- Condicionamiento por profundidad métrica convertida a escala de grises de 8 bits.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, matemáticas, código ni audio.
+- Generacion condicionada por profundidad: sintetiza RGB a partir de mapas de profundidad metricos codificados en escala de grises de 8 bits.
+- Generacion condicionada por referencia: utiliza una imagen de apariencia limpia para fijar colores, texturas e iluminacion.
+- Generacion condicionada por texto: acepta un prompt estructurado con marcadores de posicion para las entradas visuales y la salida.
+- Salida multi-vista: produce un unico lienzo de 960 × 240 con las tres vistas de camara alineadas.
+- Integracion con politicas roboticas: la observacion generada se pasa a politicas congeladas (evaluado con π0.5) sin reentrenamiento.
+- Generacion de tokens visuales: emite una rejilla de 15 × 60 tokens decodificables por el tokenizador IBQ.
+- No soporta tool calling, function calling, agentes multi-paso ni capacidades multilingues segun la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación de políticas robóticas en simulación: WAP genera la observación que consume una política congelada como π0.5 en cada consulta, permitiendo medir el efecto de observaciones depuradas sobre la tasa de éxito sin modificar la política.
-- Robustez frente a variaciones de apariencia: dado un prompt que describa un espacio de trabajo limpio, un fondo concreto y una iluminación determinada, el modelo renderiza la escena actual coherente con esa descripción, reduciendo la sensibilidad del político a cambios visuales.
-- Estandarización de entradas multisensoriales: la combinación de referencia RGB y profundidad en un único lienzo de 960 × 240 con orden de cámaras fijo facilita pipelines homogéneos de percepción para brazos robóticos con varias cámaras.
-- Aumento de datos visuales para entrenamiento de políticas: las observaciones reescritas pueden emplearse como variantes sintéticas de la misma escena para ampliar la distribución de entrenamiento.
-- Investigación en generación condicionada por profundidad: el modelo sirve como banco de pruebas para estudiar cómo la profundidad y una referencia de apariencia determinan el color y la textura de la imagen generada.
-- Prototipado de sistemas de manipulación bimanual: el formato de tres vistas (cámara superior y dos muñecas) encaja con configuraciones de robot bimanual en entornos tipo RoboTwin.
-- Análisis de flicker en observaciones sucesivas: al renderizar cada consulta de forma independiente, el modelo permite estudiar la estabilidad temporal de las observaciones generadas en bucles cerrados.
+- Mejora de politicas roboticas existentes: se puede insertar WAP como preprocesador de observaciones para una politica congelada, reescribiendo la imagen actual con apariencia limpia antes de cada consulta, como se hizo en RoboTwin 2.0 con π0.5.
+- Simulacion con condiciones de iluminacion controladas: dado un prompt que describa espacio de trabajo, fondo e iluminacion, WAP genera observaciones consistentes con esas condiciones, util para aumentar la robustez de politicas frente a variaciones visuales.
+- Generacion de datos sinteticos de entrenamiento: a partir de mapas de profundidad y referencias limpias se pueden producir pares RGB-depth para aumentar datasets de robotica sin capturas reales adicionales.
+- Evaluacion de robustez de politicas: al reescribir observaciones con distintas referencias o descripciones, se puede medir la sensibilidad de una politica a cambios de apariencia.
+- Reconstruccion de escenas multi-camara: el modelo alinea las vistas superior y de ambas munecas en un solo lienzo, util para sistemas de teleoperacion o visualizacion.
+- Investigacion en generacion condicionada por profundidad: sirve como banco de pruebas para modelos image-to-image con control geometrico explicito en entornos roboticos.
+- Prototipado de pipelines de robotica en simulacion: el ejemplo de inferencia de una sola imagen permite validar el flujo completo (tokenizador, FlashAR, decodificador) antes de desplegar en lazo cerrado.
 
 ## Benchmarks y rendimiento
 
-Evaluación cerrada sobre el benchmark aleatorizado oficial RoboTwin 2.0, con 50 tareas y 100 episodios por tarea (5.000 episodios), usando la política π0.5:
+| Benchmark | Politica | Observaciones baseline | Observaciones WAP | Delta |
+|---|---|---|---|---|
+| RoboTwin 2.0 (50 tareas, 100 episodios/tarea) | π0.5 | 2.298/5.000 (45,96 %) | 3.078/5.000 (61,56 %) | +15,60 pp |
 
-| Condición de observación | Episodios exitosos | Tasa de éxito |
-|---|---|---|
-| Observaciones base registradas | 2.298 / 5.000 | 45,96 % |
-| Observaciones generadas por WAP | 3.078 / 5.000 | 61,56 % |
-| Diferencia | +780 episodios | +15,60 puntos porcentuales |
-
-La comparación utiliza los resultados base oficiales para las mismas semillas. El resultado principal emplea una referencia limpia del conjunto de entrenamiento emparejada por tarea. La tasa de éxito disminuyó en 10 de las 50 tareas. No se han publicado en la información disponible resultados de benchmarks estándar de lenguaje o código (MMLU, HumanEval, GSM8K u otros).
+La evaluacion usa los resultados baseline oficiales para las mismas semillas. El resultado principal emplea una referencia limpia del conjunto de entrenamiento emparejada por tarea. La tasa de exito disminuyo en 10 de las 50 tareas. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la implementación de referencia presupuesta 88 GiB para FlashAR y 16 GiB para el tokenizador visual IBQ, en dos GPU separadas.
-- GPU recomendadas: dos aceleradores con al menos 88 GiB y 16 GiB respectivamente; en la práctica, configuraciones tipo A100 80 GB o H100 para el módulo principal.
-- No cabe en GPU de consumo convencionales: los 37.500 millones de parámetros en BF16 y el presupuesto de 88 GiB para FlashAR exigen hardware de centro de datos.
-- Entorno: Linux, Python 3.12 y un driver compatible con CUDA 12.8; el runner de inferencia requiere un parche de vLLM incluido en el repositorio de inferencia.
-- Opciones de despliegue: runner de inferencia propio del repositorio (tools/infer_robotwin38b_image.py) con vLLM parcheado; no se documentan en la información disponible soportes de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el despliegue original presupuesta 88 GiB para FlashAR y 16 GiB para el tokenizador de vision IBQ, en dos GPUs separadas.
+- GPUs recomendadas: se requieren al menos dos GPUs; la configuracion de referencia usa CUDA_VISIBLE_DEVICES=0,1. Por el presupuesto de memoria, se necesitan GPUs de clase A100 80 GB o H100 para el modulo FlashAR.
+- No cabe en GPUs de consumo (RTX 4090, 24 GB) en BF16 con el checkpoint completo de 37,5 mil millones de parametros.
+- Opciones de despliegue: el repositorio de inferencia incluye un parche para vLLM y un runner especifico (tools/infer_robotwin38b_image.py). No se mencionan llama.cpp, Ollama ni TGI.
+- Entorno: Linux, Python 3.12, driver compatible con CUDA 12.8.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WAP (EmbodiedCity) | 37.508.999.810 | no disponible | Generación imagen a imagen condicionada por profundidad para robótica | Apache 2.0 | Pesos en Hugging Face |
-| π0.5 | no disponible | no disponible | Política robótica visomotora | no disponible | Usada como política congelada en la evaluación de WAP |
-| BAAI/Emu3.5-VisionTokenizer | no disponible | no disponible | Tokenizador visual (codificación y decodificación de imágenes) | no disponible | Pesos en Hugging Face, revisión fijada |
+| WAP (EmbodiedCity) | 37,5 B | no disponible | Image-to-image condicionado por profundidad para robotica | Apache 2.0 | Pesos en HF |
+| Emu3.5-VisionTokenizer (BAAI) | no disponible | no disponible | Tokenizador de vision (componente auxiliar) | no disponible | Pesos en HF (revision fijada) |
+| Xiaomi-Robotics-U0 (UNIS) | no disponible | no disponible | Arquitectura base generativa | no disponible | Referenciado como upstream |
 
-No se dispone en la información proporcionada de otros modelos generativos de observaciones robóticas directamente comparables en parámetros, contexto y rendimiento.
+No se dispone de datos de rendimiento comparables de los modelos alternativos en la informacion proporcionada. La comparativa se limita a la relacion de dependencia arquitectonica: WAP reutiliza UNIS como base y Emu3.5-VisionTokenizer como decodificador visual.
 
 ## Limitaciones y advertencias
 
-- Las observaciones se renderizan de forma independiente en cada consulta, por lo que pueden aparecer parpadeos (flicker) entre observaciones sucesivas.
-- La profundidad por sí sola no determina el color: la evaluación proporcionó una descripción por episodio con información de espacio de trabajo limpio, fondo e iluminación, y el resultado depende de la elección de la referencia.
-- La tasa de éxito disminuyó en 10 de las 50 tareas evaluadas, por lo que la mejora no es uniforme.
-- Los resultados proceden de simulación (RoboTwin 2.0); no se documenta validación en robots reales.
-- El checkpoint corresponde a una exportación del paso 2000 y no permite reanudar el entrenamiento exacto, al faltar el optimizador, el estado maestro en FP32 y los datos de RNG.
-- No se detallan sesgos conocidos, riesgos de alucinación en el sentido lingüístico ni cobertura de idiomas; la licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los componentes externos (tokenizador IBQ y arquitectura UNIS) antes de producción.
-- El despliegue exige dos GPU con un presupuesto de memoria elevado y un parche específico de vLLM, lo que complica la integración en infraestructuras estándar.
+- El checkpoint corresponde al paso 2000; no se puede continuar el entrenamiento exacto por falta de optimizador, estado maestro FP32 y RNG.
+- Las observaciones se renderizan de forma independiente en cada consulta, por lo que pueden producirse parpadeos (flicker) entre fotogramas sucesivos en lazo cerrado.
+- La profundidad por si sola no determina el color; la evaluacion suministro una descripcion por episodio con informacion de espacio de trabajo, fondo e iluminacion. Sin ese texto, el rendimiento puede degradarse.
+- La eleccion de la referencia limpia afecta a los resultados; el resultado principal usa referencias del conjunto de entrenamiento emparejadas por tarea.
+- La tasa de exito disminuyo en 10 de las 50 tareas evaluadas, lo que indica que la mejora no es universal.
+- Los resultados son de simulacion (RoboTwin 2.0); no se reportan validaciones en robot real.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo depende de un tokenizador externo (Emu3.5-VisionTokenizer) cuya licencia no se detalla en la informacion disponible.
+- El despliegue requiere dos GPUs y un parche de vLLM, lo que anade complejidad operativa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EmbodiedCity/WAP
-- Dataset en Hugging Face: https://huggingface.co/datasets/EmbodiedCity/WAP
-- Artículo (arXiv 2612.03472): https://arxiv.org/abs/2612.03472
-- Página del proyecto: https://embodiedcity.github.io/WAP/
-- Detalles de evaluación y desglose por tarea: https://embodiedcity.github.io/WAP/#results
-- Código en GitHub: https://github.com/EmbodiedCity/WAP.code
-- Tokenizador visual BAAI/Emu3.5-VisionTokenizer (revisión fijada): https://huggingface.co/BAAI/Emu3.5-VisionTokenizer/tree/a5c45bdb8084763048e094ae124778bfeca7d5ee
+- Dataset: https://huggingface.co/datasets/EmbodiedCity/WAP
+- Paper (arXiv): https://arxiv.org/abs/2612.03472v2
+- Pagina del proyecto: https://embodiedcity.github.io/WAP/
+- Resultados de evaluacion: https://embodiedcity.github.io/WAP/#results
+- Codigo en GitHub: https://github.com/EmbodiedCity/WAP.code
+- Tokenizador de vision (BAAI): https://huggingface.co/BAAI/Emu3.5-VisionTokenizer/tree/a5c45bdb8084763048e094ae124778bfeca7d5ee

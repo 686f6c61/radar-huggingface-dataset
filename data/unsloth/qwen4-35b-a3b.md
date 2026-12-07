@@ -2,114 +2,89 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje causal multimodal (texto e imagen) desarrollado por el equipo Qwen de Alibaba, distribuido en el repositorio de Unsloth en Hugging Face. Emplea la arquitectura Qwen4, que combina atención lineal (Gated DeltaNet) con atención dispersa (Qwen Sparse Attention) en un esquema híbrido de 40 capas, e incorpora un Mixture of Experts con 256 expertos (8 enrutados + 1 compartido activos por token). El modelo declara 35B parámetros con 3B activos, más 20B de embeddings n-gram y 2B de MTP; el recuento real de safetensors asciende a 56.823.261.843 parámetros.
+Qwen4-35B-A3B es un modelo de lenguaje causal multimodal (texto e imagen) desarrollado por el equipo Qwen de Alibaba, distribuido en el repositorio de Unsloth en Hugging Face. Forma parte de la serie abierta Qwen4, que hereda la arquitectura del modelo insignia Qwen4-Max, un diseño ultra-disperso (ultra-sparse) orientado a aplicaciones agénticas de largo horizonte. El modelo combina atención lineal con atención dispersa para reducir drásticamente la huella de caché y habilitar una ventana de contexto nativa de 1.048.576 tokens.
 
-Su rasgo más diferencial es la ventana de contexto nativa de 1.048.576 tokens, habilitada por el diseño de atención híbrida que reduce drásticamente la huella de caché KV. Está orientado a tareas agénticas de largo horizonte, flujos de trabajo profesionales y generación de código con entregables visuales (frontend, modelado 3D, desarrollo de juegos). Se publica bajo licencia Apache 2.0, lo que facilita su adopción comercial.
+La arquitectura es un transformer híbrido con mezcla de expertos (MoE): 35.000 millones de parámetros totales con solo 3.000 millones activos por token, a los que se suman 20.000 millones de parámetros en embeddings n-gram y 2.000 millones en un módulo MTP (multi-token prediction). Incorpora un codificador de visión, lo que lo sitúa en la categoría image-text-to-text. El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial.
 
-El modelo se distribuye en formato Transformers (safetensors) y es compatible con motores de servicio como vLLM, SGLang y TokenSpeed. El repositorio, de 258,4 GB, corresponde a la versión post-entrenada y sirve como base para el trabajo de cuantización y ajuste fino que Unsloth publica habitualmente.
+La relevancia actual reside en su eficiencia: al activar solo una fracción de los parámetros y emplear atención híbrida, ofrece inferencia rápida con contexto de un millón de tokens, apta para despliegues autoalojados. El modelo está pensado para tareas de productividad sostenida, desarrollo de código, generación visual y flujos agénticos de varios pasos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal híbrido: Gated DeltaNet (atención lineal) + Qwen Sparse Attention + MoE |
-| Parametros totales | 56.823.261.843 (safetensors); la model card declara 35B + 20B n-gram + 2B MTP |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido por token) |
-| Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer causal híbrido (Gated DeltaNet + Qwen Sparse Attention) con MoE y codificador de visión |
+| Parametros totales | 56.823.261.843 (35B LM + 20B embeddings n-gram + 2B MTP) |
+| Parametros activos | 3B (8 expertos enrutados + 1 compartido de 256) |
+| Longitud de contexto | 1.048.576 tokens (nativo) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Transformers) |
-| Capas | 40 (10 × [3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)]) |
-| Dimension oculta | 2048 |
-| Embedding de tokens | 248.320 (con padding) |
-| Embedding n-gram | 10.000.000 (bigramas/trigramas en capa 2) |
-| Expertos MoE | 256 totales; 8 enrutados + 1 compartido activos; dimensión intermedia 512 |
-| Cabezas de atención lineal | 32 para V, 16 para QK; dimensión 128 |
-| Cabezas de atención dispersa | 16 para Q, 2 para KV; dimensión 256; RoPE 64; presupuesto 512 bloques / 2048 tokens |
-| MTP | 1 capa, entrenada con múltiples pasos |
-| Modalidad | Texto e imagen (image-text-to-text) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseño híbrido poco convencional. Cada bloque de 4 capas intercala tres capas con Gated DeltaNet (una forma de atención lineal con estado recurrente) y una capa con Qwen Sparse Attention, que aplica un indexador MQA (4 cabezas de consulta, 1 cabeza de clave compartida) para seleccionar un presupuesto de 512 bloques o 2048 tokens. Esta combinación persigue un doble objetivo: reducir el coste computacional en secuencias largas y disminuir la memoria de la caché KV, lo que hace viable el contexto de un millón de tokens sin un crecimiento lineal prohibitivo.
+El modelo emplea un diseño híbrido de 40 capas con un patrón repetido 10 veces: tres bloques de Gated DeltaNet (atención lineal) seguidos de un bloque de Qwen Sparse Attention. La Gated DeltaNet usa 32 cabezas de atención lineal para V y 16 para QK, con dimensión de cabeza 128. La Qwen Sparse Attention emplea 16 cabezas para Q y 2 para KV, dimensión de cabeza 256, RoPE de dimensión 64 y un indexador MQA con 4 cabezas de consulta y 1 cabeza de clave compartida; el presupuesto de atención dispersa es de 512 bloques o 2048 tokens. La dimensión oculta es 2048 y el vocabulario está acolchado a 248.320 tokens.
 
-Sobre esa columna vertebral se monta un MoE de 256 expertos con dimensión intermedia 512, del que se activan 8 enrutados más uno compartido por token. La dimensión oculta es de 2048 y el modelo incorpora un mecanismo de embedding n-gram (10 millones de bigramas y trigramas inyectados en la capa 2) que, según la model card, mejora la calidad sin coste adicional de cómputo ni de memoria del acelerador. También incluye un bloque MTP (multi-token prediction) de una capa entrenado con múltiples pasos, útil para decodificación especulativa.
-
-La model card indica que el modelo ha pasado por pre-entrenamiento y post-entrenamiento, y menciona mejoras en eficiencia de tokens y en separación de los niveles de esfuerzo de razonamiento, pero no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. Esos datos figuran como no disponibles.
+La capa MoE contiene 256 expertos con dimensión intermedia 512, de los que se activan 8 enrutados más 1 compartido. Incorpora un residual con compuerta de 4 ramas y rango de cuello de botella 256. Los embeddings n-gram (bigramas y trigramas, 10 millones de entradas en la capa 2) mejoran la calidad sin coste computacional adicional. El módulo MTP de una capa, entrenado con múltiples pasos, habilita decodificación especulativa. El modelo pasó por preentrenamiento y postentrenamiento; la model card no detalla el volumen de tokens ni la composición del dataset, ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general en un modelo causal con codificador de visión.
-- Comprensión de imágenes y respuestas image-text-to-text (pipeline declarado en Hugging Face).
-- Razonamiento agéntico de largo horizonte: la model card destaca su rendimiento en flujos de trabajo sostenidos y tareas de múltiples pasos.
-- Generación de código, con énfasis en entregables visuales y creativos: desarrollo frontend, modelado 3D y desarrollo de juegos con herramientas profesionales.
-- Gestión de contexto extremadamente largo (1M tokens) para documentos extensos, repositorios completos o sesiones agénticas prolongadas.
-- Niveles de esfuerzo de razonamiento diferenciados (la model card menciona que los niveles están "claramente mejor separados"), con un modo de pensamiento más conciso.
-- Decodificación multi-token mediante el bloque MTP, que acelera la generación.
-- Compatibilidad con tool calling y function calling: la model card remite a la API oficial de Qwen Cloud con herramientas integradas, pero no detalla el soporte nativo de herramientas en los pesos abiertos.
+- Generación de texto y razonamiento de múltiples pasos con modo de pensamiento (etiquetas think) y niveles de esfuerzo diferenciados.
+- Comprensión de imágenes y texto (pipeline image-text-to-text) mediante codificador de visión.
+- Generación de código, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
+- Capacidades agénticas de largo horizonte: ejecución sostenida de tareas y flujos de trabajo de conocimiento.
+- Soporte de tool calling y function calling (integrado en la API de Qwen Cloud).
+- Razonamiento matemático y tareas de productividad profesional.
+- Eficiencia de tokens mejorada: menos rondas de interacción y pensamiento más conciso.
 - Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes de conocimiento de largo horizonte: el modelo puede mantener sesiones agénticas de muchas horas sobre un mismo hilo gracias a su contexto de 1M tokens y a la reducción de la caché KV, lo que permite conservar historial, documentos y estado de tareas sin truncar.
-- Análisis de repositorios completos: con 1M tokens de ventana se puede cargar un proyecto de código extenso y pedir refactorizaciones, auditorías de seguridad o generación de tests que requieran ver múltiples ficheros a la vez.
-- Desarrollo frontend asistido: la model card subraya su rendimiento en entregables visuales; encaja en flujos donde se genera HTML/CSS/JS a partir de una imagen de diseño o de una descripción, con iteración sobre el resultado.
-- Automatización de flujos profesionales (Work360): tareas de oficina, ofimática y procesos industriales que exigen varios pasos, uso de herramientas y entrega de resultados verificables.
-- Modelado 3D y desarrollo de juegos: generación de scripts para herramientas de creación (Blender, motores de juego) y asistencia en pipelines creativos donde se combinan texto e imagen de referencia.
-- Procesamiento de documentos largos con imagen: informes escaneados, planos o capturas combinados con texto extenso, aprovechando la entrada multimodal y el contexto de un millón de tokens.
-- Atención al cliente técnica multi-turno: conversaciones largas con acceso a manuales y capturas de pantalla, donde el modelo mantiene el contexto y puede razonar sobre imágenes del producto.
-- Despliegue self-hosted con vLLM, SGLang o TokenSpeed: al ser Apache 2.0 y estar disponible en safetensors, encaja en infraestructuras propias que requieran soberanía de datos.
+- Asistencia agéntica de largo horizonte: el modelo puede mantener tareas de varios pasos durante sesiones prolongadas gracias a su contexto de 1.048.576 tokens y a su entrenamiento orientado a flujos de trabajo profesionales.
+- Análisis de documentos extensos y bases de código completas: la ventana de un millón de tokens permite procesar repositorios o expedientes enteros sin fragmentación, con menor huella de caché por la atención lineal.
+- Desarrollo de código en producción: su soporte de tool calling y su capacidad para frontend, 3D y videojuegos lo hacen adecuado para pipelines de CI/CD y generación asistida de código.
+- Automatización de atención al cliente: conversaciones multi-turno con contexto largo y modo de pensamiento configurable para equilibrar latencia y calidad.
+- Procesamiento de imágenes con texto (image-text-to-text): descripción, extracción de información y razonamiento sobre capturas, gráficos o documentos escaneados.
+- Despliegue autoalojado eficiente: con solo 3B parámetros activos, es viable en infraestructura propia con SGLang, vLLM o TokenSpeed, reduciendo coste por token frente a modelos densos equivalentes.
+- Investigación y prototipado con fine-tuning: al estar en formato transformers y licencia Apache 2.0, se puede ajustar y redistribuir sin restricciones comerciales.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen con resultados de benchmarks, pero los valores numéricos no están disponibles en formato textual en la información proporcionada. Los benchmarks citados son: Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA (fuente: Artificial Analysis), APEX-Agents v1.1 (leaderboard de Mercor), Work360 (benchmark propio) y ChartoGraphy (evaluado con min_pixels de 4096×32×32).
-
-No se han publicado resultados numéricos de benchmarks en la información disponible.
+La model card incluye una imagen con resultados de benchmarks (Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy), pero los valores numéricos no están disponibles en el texto proporcionado. No se han publicado resultados numéricos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo en safetensors ocupa 258,4 GB, lo que implica que la inferencia en precisión completa (BF16) requiere del orden de 110-115 GB de VRAM para pesos, más caché KV y activaciones.
-- Aunque solo se activan 3B parámetros por token, todos los pesos deben residir en memoria: no cabe en una GPU de consumo de 24 GB en BF16.
-- GPU recomendadas para servicio en BF16: H100 80 GB (posible con tensor parallelism de 2), H200 141 GB, A100 80 GB (2 unidades), o GPUs con 96 GB o más para una sola tarjeta.
-- En consumer GPU solo sería viable con cuantizaciones agresivas (4 bits o inferiores) que redujeran el peso por debajo de 24-32 GB; no se dispone de datos de cuantizaciones publicadas para este modelo concreto en la información proporcionada.
-- Opciones de despliegue: Transformers, vLLM, SGLang y TokenSpeed (recomendados por el autor para producción). No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. La arquitectura híbrida y el MTP están diseñados para mejorar la eficiencia en secuencias largas, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio ocupa 113,7 GB en safetensors, por lo que en precisión completa requiere varios aceleradores. Con cuantización de 4 bits podría situarse en torno a 30-35 GB, aunque no hay cifras confirmadas.
+- GPU recomendadas: no disponible en la información; por tamaño, se orienta a A100/H100 o GPUs de 48 GB o más para pesos sin cuantizar.
+- ¿Cabe en GPU de consumo? No disponible de forma confirmada; con cuantización agresiva podría ser posible en GPUs de 24 GB, pero no hay datos oficiales.
+- Opciones de despliegue: SGLang, vLLM, TokenSpeed y Hugging Face Transformers; también es compatible con endpoints compatibles.
+- Latencia y throughput: no disponibles; la model card indica que varían significativamente entre frameworks y recomienda usar las versiones más recientes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Modalidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B | 56,8B (safetensors) | 3B | 1.048.576 | Apache 2.0 | Texto + imagen |
-| Qwen4-Max | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Qwen3.8-Flash-Next | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La model card menciona Qwen4-Max (modelo insignia ultra-disperso para aplicaciones agénticas de largo horizonte) y Qwen3.8-Flash-Next (generación anterior de la arquitectura), pero no aporta sus especificaciones. No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de otros fabricantes.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia cualitativa, el propio ecosistema Qwen4 incluye Qwen4-Max (modelo insignia ultra-disperso para aplicaciones agénticas) y Qwen3.8-Flash-Next (generación anterior de la arquitectura), pero no se aportan parámetros, contexto ni rendimiento de estos para una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; cabe esperar los sesgos habituales de los corpus web a gran escala.
-- Riesgo de alucinación: no cuantificado; como modelo generativo de gran tamaño, puede producir contenido plausible pero incorrecto, especialmente en tareas de código y datos factuales.
-- Idiomas soportados: no declarados; no se puede garantizar un rendimiento uniforme fuera del inglés y el chino.
-- Contexto: aunque la ventana es de 1M tokens, el rendimiento efectivo en el extremo superior no está verificado con datos públicos.
-- Licencia Apache 2.0: permisiva para uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento y de los componentes de terceros.
-- El repositorio pertenece a Unsloth, no al equipo Qwen; es una redistribución del modelo base `Qwen/Qwen4-35B-A3B`. Para producción conviene contrastar con el repositorio oficial.
-- El tamaño del repo (258,4 GB) y el recuento de parámetros (56,8B) difieren de la cifra "35B" de la model card, que excluye embeddings n-gram y MTP; hay que dimensionar el hardware sobre el total real.
-- No se dispone de información sobre cuantizaciones publicadas, por lo que el despliegue en hardware limitado requiere validación propia.
-- La mención a herramientas integradas se refiere a la API de Qwen Cloud; el soporte de tool calling en los pesos abiertos no está detallado.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: inherente a los modelos generativos; no se aportan tasas ni evaluaciones específicas.
+- Limitaciones de contexto o idioma: aunque el contexto es de 1.048.576 tokens, el rendimiento efectivo en contextos muy largos no está documentado; los idiomas soportados no se especifican.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y redistribución, pero conviene revisar las condiciones del modelo base (Qwen/Qwen4-35B-A3B) y de los componentes opcionales de Unsloth.
+- Caveats para producción: la eficiencia y el throughput dependen fuertemente del framework de inferencia; se recomienda SGLang, vLLM o TokenSpeed en lugar de transformers para cargas altas. El tamaño del repositorio (113,7 GB) exige planificación de almacenamiento y ancho de banda.
+- La model card está en inglés y no documenta el proceso de alineación (RLHF/DPO) ni la composición del dataset, lo que limita la evaluación de riesgos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/unsloth/Qwen4-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/unsloth/Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
-- Ficha del modelo en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
-- Cookbook de SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B
-- vLLM: https://vllm.ai/
+- Qwen Cloud: https://www.qwencloud.com
+- Cookbook de SGLang: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B
+- Recipe de vLLM: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
 - SGLang: https://www.sglang.io/
+- vLLM: https://vllm.ai/
+- Unsloth: https://unsloth.ai/
+- Repositorio de Unsloth en GitHub: https://github.com/unslothai/unsloth
+- Documentación de Unsloth Desktop: https://unsloth.ai/docs/desktop
 - Artificial Analysis: https://artificialanalysis.ai/
 - Leaderboard APEX-Agents de Mercor: https://www.mercor.com/apex/apex-agents-leaderboard/
-- Unsloth: https://unsloth.ai/
-- GitHub de Unsloth: https://github.com/unslothai/unsloth
-- Documentación de Unsloth Desktop: https://unsloth.ai/docs/desktop

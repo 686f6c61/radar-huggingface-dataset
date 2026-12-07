@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "yuh2/hymt1.5-1.8b-truyen-zh-vi",
+  "slug": "yuh2-hymt1-5-1-8b-truyen-zh-vi",
+  "author": "yuh2",
+  "url": "https://huggingface.co/yuh2/hymt1.5-1.8b-truyen-zh-vi",
+  "created_at": "2026-12-04T13:10:02.000Z",
+  "updated_at": "2026-12-06T23:45:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "hunyuan_v1_dense",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 1791080448,
+  "parameters_human": "1.79B",
+  "storage_bytes": 7164409601,
+  "storage_human": "7.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

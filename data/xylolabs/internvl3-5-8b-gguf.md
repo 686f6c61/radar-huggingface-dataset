@@ -2,56 +2,54 @@
 
 ## Resumen
 
-InternVL3.5-8B-GGUF es un conjunto de cuantizaciones en formato GGUF del modelo multimodal InternVL3.5-8B, desarrollado originalmente por OpenGVLab (Shanghai AI Laboratory) y empaquetado para `llama.cpp` por Xylolabs. El modelo base es un transformer de 8.190.735.360 parámetros (aproximadamente 8,2 mil millones) que combina un codificador visual con un decodificador de lenguaje, orientado a tareas de comprensión de imagen y texto, razonamiento visual y generación conversacional.
+InternVL3.5-8B-GGUF es la coleccion de cuantizaciones GGUF del modelo InternVL3.5-8B de OpenGVLab, publicada por Xylolabs para su uso con llama.cpp. El modelo base es un modelo multimodal de 8.190.735.360 parametros (aproximadamente 8,2 mil millones) que combina un codificador visual con un modelo de lenguaje, orientado a tareas de generacion de texto e inferencia sobre imagenes. Esta version GGUF permite ejecutar el modelo en hardware de consumo y estaciones de trabajo sin necesidad de GPUs de datacenter.
 
-Este repositorio concreto no es un modelo nuevo, sino una escalera de cuantizaciones calibradas con imatrix que va desde `Q2_K` (3,28 GB) hasta `Q8_0` (8,71 GB), lo que permite ejecutar el modelo en hardware de consumo con pérdidas de calidad medibles y documentadas. La relevancia práctica está en que acerca un modelo de visión-lenguaje de 8B a GPUs de 24 GB e incluso a equipos con menos VRAM usando cuantizaciones agresivas, manteniendo la licencia Apache 2.0 del modelo original.
+La relevancia de esta publicacion radica en que ofrece una escalera completa de cuantizaciones (desde Q2_K hasta Q8_0) calibradas con imatrix, con evaluacion de divergencia KL frente a la referencia BF16. Esto permite a desarrolladores elegir el equilibrio entre tamano, calidad y requisitos de memoria con datos objetivos de degradacion. El repositorio ocupa 43,1 GB e incluye todos los ficheros de cuantizacion.
 
-El autor publica métricas de fidelidad frente a la referencia BF16 (divergencia KL y acuerdo top-1 sobre WikiText-2 y prosa reservada), lo que facilita elegir el nivel de cuantización según el compromiso entre tamaño y calidad. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de una publicación muy reciente y sin validación comunitaria todavía.
+El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, y esta etiquetado como compatible con endpoints. La model card indica una ventana de contexto de 32K en las configuraciones de hardware recomendadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (codificador visual + decodificador de lenguaje); detalles internos del modelo base no disponibles en la informacion proporcionada |
-| Parametros totales | 8.190.735.360 (aproximadamente 8,2B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32K segun la tabla de hardware del autor |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (calibradas con imatrix) |
+| Arquitectura | Transformer multimodal (modelo base InternVL3.5-8B); no se detalla la composicion interna en la informacion disponible |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | 32K (segun la tabla de hardware de la model card) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF para llama.cpp (el modelo base original se distribuye en otros formatos, no detallados aqui) |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base InternVL3_5-8B pertenece a la familia InternVL, que combina un codificador de vision con un modelo de lenguaje de gran tamano para tareas multimodales. Los detalles concretos de la arquitectura interna (numero de capas, dimension oculta, tipo de atencion, estrategia de fusion vision-lenguaje) no estan disponibles en la informacion proporcionada; solo se confirma que es un transformer de aproximadamente 8,2B parametros con soporte de contexto de 32K segun la tabla de hardware del autor.
+El modelo base es InternVL3.5-8B de OpenGVLab, un modelo multimodal que integra percepcion visual y generacion de lenguaje. La informacion proporcionada no detalla la composicion exacta de la arquitectura (codificador visual, proyector y backbone de lenguaje), el numero de tokens de entrenamiento ni la composicion del dataset. Tampoco se especifica si hubo fases de RLHF o DPO.
 
-Respecto al entrenamiento, no se dispone de datos sobre volumen de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La innovacion tecnica documentada en este repositorio es el proceso de cuantizacion: Xylolabs genera las cuantizaciones con calibracion imatrix (matriz de importancia) y evalua cada nivel mediante divergencia KL y acuerdo top-1 frente a una referencia BF16 en GGUF, sobre WikiText-2 y un conjunto de prosa reservada. Esto permite cuantificar la perdida de calidad de forma objetiva en lugar de estimarla.
+La aportacion de esta publicacion es el proceso de cuantizacion: Xylolabs genera las cuantizaciones GGUF con calibracion imatrix y evalua cada nivel frente a la referencia BF16 mediante divergencia KL media y acuerdo top-1 sobre WikiText-2 y prosa reservada. Esta metodologia permite cuantificar la perdida de fidelidad en cada nivel de compresion, algo que no todas las publicaciones GGUF documentan.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el pipeline declarado (`text-generation`) y la etiqueta `conversational`.
-- Comprension de imagenes y texto combinados, por herencia del modelo base InternVL3.5 (multimodal), aunque el repositorio se etiqueta como `text-generation` y no detalla el soporte de vision en la propia model card.
-- Razonamiento visual y respuesta a preguntas sobre imagenes, asumiendo las capacidades del modelo base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (los idiomas no se listan en el repositorio).
-- Modo de razonamiento explicito (etiquetas think), vision o audio: no disponible en la informacion proporcionada mas alla de la naturaleza multimodal del modelo base.
+- Generacion de texto conversacional (pipeline text-generation).
+- Procesamiento multimodal: al derivar de InternVL3.5, el modelo base esta disenado para tareas de vision-lenguaje, aunque la model card de esta cuantizacion no detalla las capacidades visuales especificas.
+- Compatibilidad con llama.cpp y con endpoints (tag endpoints_compatible).
+- Ejecucion local en hardware de consumo gracias al formato GGUF.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional con contexto largo: con 32K tokens de ventana, el modelo puede mantener conversaciones multi-turno extensas o procesar documentos largos junto con preguntas, adecuado para soporte al cliente o analisis de contratos.
-- Analisis de imagenes en local: al ser un modelo multimodal de 8B cuantizado, permite desplegar descripcion de imagenes, OCR asistido o respuesta a preguntas visuales en una estacion de trabajo con GPU de consumo, sin depender de APIs externas.
-- Prototipado rapido con llama.cpp: la disponibilidad de cuantizaciones desde 3,28 GB permite probar el modelo en portatiles o equipos sin GPU dedicada antes de invertir en infraestructura mayor.
-- Evaluacion de calidad de cuantizacion: las tablas de divergencia KL y acuerdo top-1 del autor sirven para decidir que nivel usar en produccion segun el presupuesto de VRAM y la tolerancia a errores.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente con llama.cpp y licencia Apache 2.0, encaja en escenarios donde los datos no pueden salir de la infraestructura propia.
-- Generacion de codigo y texto tecnico asistido por imagen: por ejemplo, explicar diagramas de arquitectura o capturas de errores y proponer correcciones, combinando entrada visual y salida de texto.
-- Educacion y accesibilidad: descripcion de material grafico para usuarios con discapacidad visual o generacion de explicaciones a partir de figuras, ejecutable en hardware modesto.
+- Despliegue local en estaciones de trabajo: con la cuantizacion Q8_0 (8,71 GB) el modelo cabe en una RTX 4090 o 3090 de 24 GB con contexto de 32K, lo que permite ejecutar inferencia multimodal sin depender de servicios en la nube.
+- Prototipado rapido con llama.cpp: el comando `llama-cli -hf Xylolabs/InternVL3.5-8B-GGUF:Q4_K_M` permite arrancar el modelo en minutos para pruebas de concepto y evaluacion de calidad.
+- Evaluacion de compromiso calidad-memoria: las tablas de divergencia KL permiten seleccionar la cuantizacion adecuada; por ejemplo, IQ4_XS (4,56 GB) mantiene un 90,08% de acuerdo top-1 en WikiText-2, util cuando la VRAM es limitada.
+- Procesamiento de documentos con componente visual: al derivar de un modelo vision-lenguaje, puede emplearse en tareas de descripcion de imagenes o extraccion de informacion, siempre que se valide el soporte multimodal en la build de llama.cpp utilizada.
+- Entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita la integracion en productos comerciales sin obligaciones de copyleft.
+- Experimentacion academica con cuantizacion: los datos de KL y top-1 por nivel sirven como referencia para estudiar el impacto de la cuantizacion en modelos multimodales de 8B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo publica metricas de fidelidad de cuantizacion frente a la referencia BF16:
+La model card no incluye benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Si incluye metricas de fidelidad de cuantizacion frente a la referencia BF16:
 
-| Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL prosa reservada | Top-1 prosa reservada |
+| Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL reservado | Top-1 reservado |
 |---|---:|---:|---:|---:|---:|
 | Q2_K | 3,28 GB | 0,370268 | 76,19% | 0,563895 | 72,51% |
 | Q3_K_M | 4,12 GB | 0,244798 | 83,60% | 0,273383 | 82,15% |
@@ -62,38 +60,41 @@ No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, 
 | Q6_K | 6,73 GB | 0,012574 | 96,12% | 0,013232 | 95,63% |
 | Q8_0 | 8,71 GB | 0,001352 | 98,19% | 0,002113 | 97,68% |
 
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada: desde unos 3,3 GB para `Q2_K` hasta 8,7 GB para `Q8_0`, mas el overhead de contexto KV cache; el autor indica 32K de contexto con `Q8_0` en GPUs de 24 GB o mas.
-- GPUs recomendadas segun el autor: RTX 4090 / 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB) y RTX PRO 6000 (96 GB), todas con `Q8_0` y 32K de contexto.
-- Cabe en GPU de consumo: si; las cuantizaciones Q2_K a Q4_K_M (3,28 a 5,03 GB) deberian caber en GPUs de 8 GB o mas, aunque el autor no detalla esa configuracion; Q8_0 requiere 24 GB o mas.
-- Opciones de despliegue: llama.cpp (principal, con `llama-cli -hf Xylolabs/InternVL3.5-8B-GGUF:Q4_K_M`), y por extension cualquier frontend compatible con GGUF como Ollama o servidores basados en llama.cpp; vLLM y TGI no se mencionan en la informacion disponible.
+- VRAM estimada: desde aproximadamente 3,3 GB (Q2_K) hasta 8,7 GB (Q8_0) solo para los pesos; hay que anadir la memoria del contexto (32K) y del codificador visual.
+- GPU recomendadas segun la model card: RTX 4090 / 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), RTX PRO 6000 (96 GB).
+- Cabe en GPU de consumo: si, la mayoria de cuantizaciones caben en GPUs de 12-24 GB; Q8_0 con contexto 32K se valida en 24 GB.
+- Apple Silicon: Mac Studio M5 Max (128 GB) con Q8_0 y contexto 32K.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server); tag endpoints_compatible sugiere compatibilidad con servidores de endpoints.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---:|---|---|---|
-| InternVL3.5-8B (este, GGUF) | 8,2B | 32K | Apache 2.0 | GGUF en llama.cpp |
-| Modelo base OpenGVLab/InternVL3_5-8B | 8,2B | no disponible en esta ficha | Apache 2.0 | Pesos originales en Hugging Face |
-| Alternativas de 8B multimodales | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento de tareas para comparar con alternativas. A nivel de especificaciones:
 
-No se dispone de datos de rendimiento en tareas para comparar con alternativas concretas; la unica comparacion objetiva posible con la informacion proporcionada es frente al propio modelo base en BF16, reflejada en la tabla de fidelidad de cuantizacion.
+| Modelo | Parametros | Contexto | Formato | Licencia |
+|---|---|---|---|---|
+| InternVL3.5-8B-GGUF (Xylolabs) | 8,19B | 32K | GGUF | Apache 2.0 |
+| InternVL3_5-8B (OpenGVLab, base) | 8,19B | no disponible | safetensors | Apache 2.0 |
+| Alternativas de 8B en GGUF | no disponible | no disponible | GGUF | no disponible |
+
+No se dispone de informacion sobre modelos comparables adicionales en la busqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones agresivas pierden calidad de forma notable: `Q2_K` baja a 76,19% de acuerdo top-1 en WikiText-2 y `Q3_K_M` a 83,60%, por lo que no son recomendables para produccion sensible.
-- Las metricas de fidelidad se calculan sobre texto (WikiText-2 y prosa), no sobre tareas visuales; el impacto de la cuantizacion en el rendimiento multimodal no esta medido en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de 8B; no hay evaluaciones publicadas en este repositorio que lo cuantifiquen.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados no declarados; el rendimiento fuera del ingles o chino (idiomas habituales de la familia InternVL) no esta verificado.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion de la comunidad; conviene verificar la integridad de los ficheros antes de usarlos en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y no se detallan restricciones adicionales; conviene revisar la licencia del modelo original.
-- El pipeline declarado es `text-generation`, aunque el modelo base es multimodal; el soporte real de vision a traves de llama.cpp depende de la version y configuracion del runtime, no documentado aqui.
+- La cuantizacion introduce degradacion: Q2_K baja a 76,19% de acuerdo top-1 en WikiText-2; para produccion se recomienda Q5_K_M o superior.
+- No se documentan sesgos conocidos del modelo base en esta publicacion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no cuantificado en la informacion disponible.
+- Idiomas soportados no especificados; conviene validar el comportamiento en castellano antes de desplegar.
+- La model card no detalla el soporte multimodal en la build de llama.cpp; verificar la version y el proyector visual antes de usar tareas de vision.
+- Licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base deben confirmarse en su repositorio original.
+- El repositorio es reciente (creado el 2026-12-03) y sin likes; conviene validar la calidad de las cuantizaciones en el caso de uso concreto.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/InternVL3.5-8B-GGUF
 - Modelo base: https://huggingface.co/OpenGVLab/InternVL3_5-8B
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- llama.cpp: no se incluye enlace directo en la model card; el uso se documenta con `llama-cli -hf`.
+- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

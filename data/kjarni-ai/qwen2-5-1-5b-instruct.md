@@ -2,90 +2,100 @@
 
 ## Resumen
 
-Qwen2.5-1.5B-Instruct es un modelo de lenguaje conversacional de 1.500 millones de parametros desarrollado por el equipo Qwen de Alibaba y publicado en septiembre de 2024 bajo licencia Apache 2.0. Forma parte de la familia Qwen2.5, que cubre desde 0,5B hasta 72B parametros, y esta disenado para seguir instrucciones, generar salida estructurada como JSON y mantener conversaciones multi-turno en mas de 29 idiomas.
+Qwen2.5-1.5B-Instruct es un modelo de lenguaje conversacional de 1.543.714.304 parametros (aproximadamente 1,5 mil millones) desarrollado por el equipo Qwen de Alibaba y publicado originalmente en septiembre de 2024 bajo licencia Apache 2.0. Este repositorio concreto, alojado por kjarni-ai, no introduce ningun cambio en los pesos: es una réplica byte a byte del modelo original de Qwen, reempaquetada para su uso con Kjarni, una libreria nativa (sin runtime de Python) que permite ejecutar el modelo en local mediante CLI, Python, Rust, C#, C++, Go y un servidor compatible con la API de OpenAI.
 
-El repositorio kjarni-ai/Qwen2.5-1.5B-Instruct es una redifusion sin modificaciones de los pesos originales de Qwen, empaquetada para ejecutarse con Kjarni, una libreria nativa (sin runtime de Python) que permite invocar el modelo desde linea de comandos, Python, Rust, C#, C++ y Go. Incluye tanto los pesos en safetensors en precision completa (aproximadamente 3,1 GB) como el fichero GGUF de 4 bits q4_k_m generado por Qwen.
+El modelo resuelve el caso de uso de inferencia local en hardware modesto: con aproximadamente 3,1 GB en precision completa y una fraccion de eso en cuantizacion de 4 bits (GGUF Q4_K_M incluido en el repositorio), es capaz de ejecutarse en CPU de portatil manteniendo una calidad de seguimiento de instrucciones notablemente superior a la variante de 0,5B de la misma familia. Soporta una ventana de contexto de 32.768 tokens y cubre mas de 29 idiomas, lo que lo situa como una opcion practica para prototipado, RAG ligero y asistentes embebidos sin dependencia de la nube.
 
-Su relevancia practica radica en que cabe en CPU de portatil y en GPUs de consumo, con una ventana de contexto de 32.768 tokens, lo que lo convierte en una opcion realista para inferencia local, prototipado rapido y despliegues en el borde sin dependencia de servicios en la nube.
+La relevancia actual del repositorio radica en su empaquetado: al ofrecer binarios nativos multi-lenguaje y un servidor compatible con OpenAI, reduce la friccion de despliegue de un modelo pequeno en entornos donde no se desea instalar Python ni mantener infraestructura de servidores dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), con RoPE, SwiGLU y RMSNorm; atencion con GQA |
+| Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | Pesos completos en safetensors; GGUF q4_k_m (4 bits) incluido en el repo |
-| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, vi, th, ar (la model card original indica mas de 29 idiomas) |
+| Tipos de cuantizacion | GGUF Q4_K_M incluido; pesos completos en safetensors |
+| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, vi, th, ar (la model card indica mas de 29 idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
+| Tamano del repositorio | 4,2 GB |
+| Libreria de despliegue | kjarni (nativa; tambien compatible con endpoints) |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct (revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de la familia Qwen2, con normalizacion RMSNorm, activacion SwiGLU, embeddings rotatorios (RoPE) y atencion con grouped-query attention (GQA), lo que reduce el coste de memoria de la cache KV frente a atencion multi-cabeza clasica. Al ser un modelo denso, todos los parametros se activan en cada token generado.
+La arquitectura es la del Qwen2 original: un transformer decoder-only con atencion causal estandar, sin mezcla de expertos ni mecanismos hibridos. El repositorio no aporta informacion nueva sobre el entrenamiento; la model card remite explicitamente a la model card de Qwen para datos de entrenamiento, benchmarks y uso previsto. Segun la informacion disponible, el modelo fue publicado por el equipo Qwen de Alibaba en septiembre de 2024 y esta optimizado para seguir instrucciones y generar salida estructurada como JSON.
 
-Los detalles de entrenamiento (numero de tokens, composicion del corpus, fases de ajuste supervisado y preferencias) no se reproducen en esta redifusion: la model card remite explicitamente a la model card original de Qwen para datos de entrenamiento, benchmarks y uso previsto. El repositorio no modifica ningun fichero de pesos respecto a la revision original de Qwen; solo sustituye el README y anade el GGUF q4_k_m oficial de Qwen.
+La unica innovacion tecnica relevante de este repositorio no reside en el modelo sino en el runtime: Kjarni es una libreria nativa que ejecuta el modelo sin interprete de Python, con soporte para GPU mediante flag `--gpu` o parametro `device="gpu"`, y con seleccion de pesos cuantizados mediante `--gguf` o `quantized=True`. Los pesos de 4 bits incluidos son el archivo Q4_K_M oficial de Qwen (revision 91cad51170dc346986eccefdc2dd33a9da36ead9). No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en esta ficha; esos datos deben consultarse en la model card original de Qwen.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con seguimiento de instrucciones.
+- Generacion de texto conversacional multi-turno en formato chat.
+- Seguimiento de instrucciones, con mejora notable respecto al modelo de 0,5B de la misma familia segun la model card.
 - Generacion de salida estructurada, incluido JSON.
-- Razonamiento basico y respuesta a preguntas; capacidad de matematicas y codigo limitada por el tamano de 1,5B.
-- Soporte multilingue en mas de 29 idiomas, con 13 idiomas declarados explicitamente en los metadatos (incluido el espanol).
+- Comprension y generacion multilingue en mas de 29 idiomas (la model card lista 13 idiomas explicitos en el campo `language`).
 - Lectura de contextos de hasta 32.768 tokens.
-- Integracion con tool calling / function calling a traves del formato de chat de Qwen2.5 (no documentado de forma especifica en esta redifusion).
-- Ejecucion local nativa mediante la libreria Kjarni desde CLI, Python, Rust, C#, C++ y Go, con soporte opcional de GPU (`--gpu` / `device="gpu"`) y de pesos cuantizados (`--gguf` / `quantized=True`).
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Ejecucion local en CPU y GPU mediante la libreria Kjarni.
+- Exposicion como servidor compatible con la API de OpenAI (`kjarni serve`), lo que habilita su uso con el cliente oficial de OpenAI en Python.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles (modelo exclusivamente de texto).
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en portatil: el modelo se ejecuta en CPU con los pesos q4_k_m y permite mantener dialogos multi-turno sin conexion ni servicios externos, util para entornos con requisitos de privacidad.
-- Clasificacion y extraccion de informacion estructurada: su capacidad para generar JSON lo hace adecuado para convertir texto libre en campos tipados dentro de pipelines de ingestion de datos.
-- Prototipado rapido de aplicaciones de chat: la API de Kjarni en seis lenguajes permite integrar el modelo en una prueba de concepto en minutos, sin desplegar un servidor de inferencia.
-- Generacion de resumenes de documentos de hasta 32.768 tokens: adecuado para condensar informes, articulos o transcripciones de longitud media en una sola pasada.
-- Traduccion y atencion multilingue: con soporte para espanol, ingles, chino, frances, aleman y otros, sirve para tareas de traduccion ligera o normalizacion de texto en varias lenguas.
-- Automatizacion de tareas de edicion de texto: reescritura, correccion de estilo y generacion de variaciones sobre plantillas, ejecutandose en el borde o en un portatil de desarrollo.
-- Componente de bajo coste en pipelines de agentes: como modelo auxiliar para subtareas simples (formateo, extraccion, clasificacion) delegando el razonamiento complejo a un modelo mayor.
+- Asistente conversacional local en portatil: el modelo se ejecuta en CPU con los pesos Q4_K_M, lo que permite mantener un chat multi-turno sin conexion a internet ni coste por token, adecuado para entornos con requisitos de privacidad.
+- Respuesta a preguntas sobre documentos propios (RAG): el ejemplo `python-document-qa` de kjarni-examples demuestra el patron de recuperacion y generacion con el modelo como generador final; su contexto de 32.768 tokens permite incluir varios fragmentos recuperados en una sola llamada.
+- Prototipado rapido de aplicaciones LLM: al exponerse como servidor compatible con OpenAI, se puede apuntar el cliente oficial de OpenAI a `kjarni serve` y cambiar a un modelo mayor en produccion sin reescribir el codigo de la aplicacion.
+- Generacion de salida estructurada para pipelines de datos: la capacidad de producir JSON permite usarlo para extraccion de campos, clasificacion con esquema fijo o normalizacion de registros en scripts de procesamiento por lotes.
+- Integracion en aplicaciones de escritorio o moviles mediante bindings nativos: los ejemplos en Rust, C#, C++ y Go permiten incrustar el modelo en binarios sin dependencia de Python, util para herramientas de escritorio con asistente integrado.
+- Filtrado y preprocesado de texto multilingue: con soporte para 13 idiomas listados y mas de 29 segun la model card, sirve para tareas de resumen, reescritura o traduccion ligera en pipelines de ingestion de datos.
+- Educacion y demostraciones: su tamano reducido y su licencia Apache 2.0 lo hacen adecuado para talleres y cursos donde se ensena a desplegar un LLM en local sin infraestructura de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta redifusion remite a la model card original de Qwen para los datos de evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio remite a la model card original de Qwen/Qwen2.5-1.5B-Instruct para consultar los resultados de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3,1 GB para los pesos en precision completa (bf16/fp16); en torno a 1 GB para el GGUF q4_k_m. La cache KV para 32.768 tokens anade memoria adicional segun el lote y la implementacion.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para los pesos completos (RTX 3050, RTX 4060, T4, L4); con cuantizacion de 4 bits cabe en GPUs de 2 GB.
-- CPU: viable en CPU de portatil moderna, especialmente con los pesos q4_k_m; la model card indica que el modelo "sigue siendo rapido en una CPU de portatil".
-- Opciones de despliegue: libreria Kjarni (nativa, con bindings para Python, Rust, C#, C++ y Go); al ser pesos Qwen2.5 estandar, tambien es compatible con llama.cpp, Ollama, vLLM y TGI, aunque la model card no lo documenta explicitamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 3,1 GB solo para pesos, mas overhead de contexto KV; en la practica, entre 3,5 y 4,5 GB segun longitud de contexto.
+- VRAM estimada con cuantizacion Q4_K_M: una fraccion de los 3,1 GB (el repositorio incluye el archivo Q4_K_M oficial de Qwen); cabe holgadamente en GPUs de 4 GB o menos.
+- GPU recomendadas: cualquier GPU consumer moderna con 4 GB o mas de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 4090) es suficiente; tambien A100 o H100 para despliegues con muchas peticiones concurrentes.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer actuales, incluso en configuraciones de gama baja con cuantizacion.
+- Ejecucion en CPU: si, es uno de los escenarios objetivo segun la model card ("still quick on a laptop CPU").
+- Opciones de despliegue: libreria Kjarni (CLI, Python, Rust, C#, C++, Go) y servidor compatible con OpenAI (`kjarni serve`). El repositorio incluye pesos safetensors y GGUF, por lo que tambien es compatible con runtimes estandar de GGUF como llama.cpp u Ollama, aunque la model card no los menciona explicitamente.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen2.5-1.5B-Instruct (este repo) | 1,54B | 32.768 | Apache 2.0 | Pesos identicos a Qwen original; empaquetado para Kjarni con GGUF q4_k_m |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 | Apache 2.0 | Mismo equipo; mas rapido pero peor seguimiento de instrucciones segun la model card |
-| Qwen2.5-3B-Instruct | 3B | 32.768 | Apache 2.0 | Misma familia, mayor capacidad a costa de mas memoria |
-| Llama 3.2 1B Instruct | 1,2B | 128.000 | Llama 3.2 Community License | Alternativa de tamano similar con contexto mayor y licencia mas restrictiva |
-
-Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| kjarni-ai/Qwen2.5-1.5B-Instruct (este) | 1.543.714.304 | 32.768 | Apache 2.0 | Hugging Face + runtime Kjarni nativo | Replica byte a byte del original con empaquetado multi-lenguaje |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.543.714.304 | 32.768 | Apache 2.0 | Hugging Face | Modelo original; requiere transformers o runtime compatible |
+| Qwen/Qwen2.5-0.5B-Instruct | aproximadamente 0,5B | 32.768 | Apache 2.0 | Hugging Face | Mas ligero; la model card indica peor seguimiento de instrucciones que el 1,5B |
+| Otros modelos de tamano similar (Llama 3.2 1B, Gemma 2 2B) | 1B-2B | 128K (Llama 3.2) / 8K (Gemma 2) | licencias respectivas | Hugging Face | Datos de rendimiento no disponibles en la informacion proporcionada para esta comparativa |
 
 ## Limitaciones y advertencias
 
-- Modelo de 1,5B parametros: capacidad de razonamiento, matematicas y codigo claramente inferior a modelos de mayor tamano; propenso a errores en tareas que requieren varios pasos logicos.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; el tamano reducido incrementa la probabilidad de respuestas factualmente incorrectas.
-- Ventana de contexto de 32.768 tokens: suficiente para documentos medios, pero insuficiente para corpus muy extensos sin estrategias de troceado.
-- Cobertura multilingue desigual: aunque declara 13 idiomas, la calidad varia y no se documenta evaluacion por idioma.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; la redifusion no esta afiliada ni respaldada por Alibaba ni por el equipo Qwen.
-- El repositorio no aporta datos propios de entrenamiento ni evaluacion; para decisiones de produccion conviene consultar la model card original de Qwen.
-- La integracion con Kjarni anade una dependencia de una libreria de terceros; verificar soporte, mantenimiento y compatibilidad de plataformas antes de adoptarla.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; deben consultarse en la model card original de Qwen.
+- Riesgo de alucinacion: inherente a los modelos de 1,5B; la model card no aporta tasas de alucinacion medidas. No se recomienda su uso en tareas de alta precision sin verificacion humana o recuperacion de fuentes.
+- Limitacion de contexto: 32.768 tokens; superar esa longitud requiere truncado o estrategias de recuperacion.
+- Limitacion de idioma: aunque la model card menciona mas de 29 idiomas, el campo `language` solo lista 13; el rendimiento en idiomas no listados puede degradarse.
+- Capacidad limitada por tamano: al ser un modelo de 1,5B, su razonamiento complejo, matematicas avanzadas y generacion de codigo largo son inferiores a los de modelos mayores; no se han publicado benchmarks en este repositorio para cuantificar la brecha.
+- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero el autor del repositorio aclara que Kjarni y este alojamiento no estan afiliados ni respaldados por Alibaba ni por el equipo Qwen.
+- Caveat de produccion: el repositorio es una copia sin modificaciones del modelo original; cualquier correccion o actualizacion de pesos debe provenir del repositorio oficial de Qwen, no de este.
+- El README sustituye la model card original de Qwen, por lo que la documentacion de entrenamiento, datos y uso previsto debe consultarse en el repositorio de origen.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/Qwen2.5-1.5B-Instruct
 - Modelo base original: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- GGUF oficial de Qwen: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF
+- Pesos GGUF oficiales de Qwen: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF
 - Documentacion de Kjarni: https://kjarni.ai
-- Instalador de Kjarni: https://kjarni.ai/install.sh
-- Repositorio Go de Kjarni: https://github.com/kjarni-ai/kjarni-go
+- Repositorio de ejemplos de Kjarni: https://github.com/kjarni-ai/kjarni-examples
+- Ejemplo python-local-llm: https://github.com/kjarni-ai/kjarni-examples/tree/main/python-local-llm
+- Ejemplo python-document-qa: https://github.com/kjarni-ai/kjarni-examples/tree/main/python-document-qa
+- Ejemplo openai-compatible-server: https://github.com/kjarni-ai/kjarni-examples/tree/main/openai-compatible-server
+- Paquete Go de Kjarni: https://github.com/kjarni-ai/kjarni-go

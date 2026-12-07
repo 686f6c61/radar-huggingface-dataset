@@ -2,120 +2,106 @@
 
 ## Resumen
 
-Nemotron-30B-A3B-GPTQ-JANG-component es una version cuantizada en precision mixta del modelo base nvidia/Nemotron-3.5-Lightning-30B-A3B, publicada por el usuario roman220220. No se trata de un modelo entrenado desde cero ni de un fine-tuning, sino de un artefacto de compresion: aplica cuantizacion GPTQ con calibracion basada en Hessianas sobre los pesos originales en bf16, con una asignacion de bits por tipo de componente inspirada (y reconstruida de forma inversa) a partir del `config.json` publicado por un tercero, JANG_2L-CRACK.
+Nemotron-3.5-Lightning-30B-A3B es un modelo de lenguaje de NVIDIA construido sobre la arquitectura NemotronH, una combinación híbrida de capas Mamba2, atención transformer clásica y mezcla de expertos (MoE). Con 31.577.935.872 parámetros totales y 52 capas, está diseñado para ofrecer un equilibrio entre eficiencia de inferencia y capacidad de razonamiento, aprovechando que solo una fracción de sus expertos se activa por token.
 
-El modelo base es un hibrido NemotronH de 52 capas que combina bloques Mamba2 con atencion tradicional y capas MoE (mezcla de expertos) con 128 expertos enrutados por bloque. El resultado cuantizado ocupa aproximadamente 16 GB en disco, con una media de 4,237 bits por peso, y mantiene una perplejidad de 5,24 frente a 5,11 del bf16 de referencia en wikitext-2-raw, lo que supone una degradacion muy contenida para ese nivel de compresion.
+La ficha que nos ocupa no es el modelo original en BF16, sino una cuantización GPTQ de precisión mixta publicada por el usuario roman220220 bajo el identificador `roman220220/nemotron-30b-a3b-gptq-jang-component`. El autor aplica una asignación de bits por tipo de componente inspirada en la receta JANG_2L-CRACK (8 bits para atención y shared experts, 6 bits para Mamba y embeddings, 4/3 bits para los expertos enrutados) y la combina con su propia calibración Hessiana GPTQ, logrando un peso medio de 4,237 bits y un tamaño en disco de aproximadamente 16 GB. El resultado es un artefacto orientado a MLX, pensado para ejecutarse en Apple Silicon, que reduce drásticamente los requisitos de memoria frente al BF16.
 
-Su relevancia es doble. Por un lado, demuestra empiricamente que la calibracion GPTQ y la estrategia de asignacion de bits son palancas independientes y acumulables: el mismo esquema de bits con calibracion propia (5,24) supera al release de terceros con asignacion equivalente pero aparentemente sin calibracion (5,43). Por otro, es un ejemplo de cuantizacion selectiva consciente de la estructura del modelo, aplicando 8 bits a las componentes pequenas en numero de parametros y solo 3-4 bits al pool mayoritario (expertos enrutados, cerca del 93 % del total).
+Su relevancia actual radica en que demuestra que la calibración GPTQ aporta valor real sobre una buena estrategia de asignación de bits: en wikitext-2-raw alcanza una perplejidad de 5,24 frente a 5,11 del BF16 de referencia y 5,43 de la versión JANG de terceros. Es, por tanto, una opción práctica para desplegar un modelo MoE de 30B en hardware de consumo con pérdida de calidad medida y acotada.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | NemotronH hibrida: Mamba2 + atencion + MoE, 52 capas |
-| Parametros totales | 31.577.935.872 (31,6 B) |
-| Parametros activos | Aproximadamente 3 B segun la nomenclatura A3B del modelo base (no confirmado en la documentacion proporcionada) |
+| Arquitectura | NemotronH híbrida: Mamba2 + atención + MoE, 52 capas |
+| Parámetros totales | 31.577.935.872 (según safetensors) |
+| Parámetros activos | no disponible (modelo MoE con 128 expertos enrutados por bloque; número exacto de activos no indicado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ con precision mixta por tipo de componente, group size 64, media 4,237 bits/peso |
+| Tipos de cuantización | GPTQ de precisión mixta: 8 bits (q/k/v/o_proj, shared_experts, lm_head), 6 bits (mamba in_proj/out_proj, embeddings), 4 bits (switch_mlp.fc1), 3 bits (switch_mlp.fc2); grupo de 64; media 4,237 bits/peso |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW License Agreement v1.1 (openmdw-1.1), heredada del modelo base |
-| Formato de pesos | safetensors en formato MLX (libreria mlx-lm); no se incluye GGUF |
-
-Asignacion de bits por componente aplicada en esta version:
-
-| Componente | Bits |
-|---|---|
-| attention q/k/v/o_proj | 8 |
-| mamba in_proj/out_proj | 6 |
-| MoE shared_experts (up + down) | 8 |
-| MoE routed up (switch_mlp.fc1) | 4 |
-| MoE routed down (switch_mlp.fc2) | 3 |
-| embeddings | 6 |
-| lm_head | 8 |
+| Licencia | OpenMDW License Agreement v1.1 (openmdw-1.1) |
+| Formato de pesos | safetensors (MLX), cuantización GPTQ affine |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base de NVIDIA: un transformer hibrido NemotronH de 52 capas que intercala bloques de espacio de estados (Mamba2) con capas de atencion convencional y bloques MoE. Cada bloque MoE contiene 128 expertos enrutados. Esta combinacion busca reducir el coste de la atencion cuadratica en secuencias largas mediante las capas tipo SSM, manteniendo la capacidad de recuperacion de contexto a traves de las capas de atencion. El presente repositorio no entrena ni modifica la arquitectura: solo reemplaza los pesos por versiones cuantizadas.
+El modelo base emplea la arquitectura NemotronH, una pila de 52 capas que intercala bloques Mamba2 (modelos de espacio de estados) con capas de atención y bloques MoE. La componente MoE concentra la mayor parte de los parámetros: los expertos enrutados representan aproximadamente el 93 % del total, con 128 expertos por bloque y un par de shared experts que se activan siempre. Esta distribución es la que motiva la estrategia de cuantización: se asignan más bits a los componentes pequeños en número de parámetros (atención, shared experts, lm_head) y menos a la gran bolsa de parámetros que son los expertos enrutados.
 
-En cuanto al proceso de cuantizacion documentado, se aplica GPTQ con compensacion de error basada en Hessianas, verificado bit-exacto contra el kernel afín de MLX, y una asignacion de bits puramente por tipo de componente, uniforme en todas las capas (sin criterio posicional ni puntuacion por capa). El autor indica que el esquema de bits es una reconstruccion inversa de la estrategia de JANG_2L-CRACK a partir de su `config.json` publico, y que la asimetria up(4)/down(3) dentro de los expertos enrutados responde a que ese pool concentra aproximadamente el 93 % de los parametros del modelo. La receta se implementa con el pipeline propio del autor (`poc/gptq_stock_convert.py --quant-recipe-mode component --component-recipe jang` y `poc/mlx_convert_recipe.py --mode component`). No se dispone de informacion sobre los datos de entrenamiento del modelo base, ni sobre si hubo RLHF, DPO u otras etapas de alineamiento.
+Sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no se proporciona información en la documentación disponible. La innovación técnica de esta ficha concreta reside en el proceso de cuantización: el autor reconstruye la asignación de bits de la release JANG_2L-CRACK a partir de su `config.json` público y la aplica mediante su propio pipeline GPTQ con compensación de error basada en Hessianas, en lugar del RTN ingenuo que atribuye a JANG. El proceso se documenta en el repositorio `rromenskyi/quant-ternary`, incluyendo la corrección de un bug de nomenclatura en `switch_mlp.fc1`/`fc2`.
 
 ## Capacidades
 
-- Generacion de texto autorregresiva en el marco de MLX, heredada del modelo base Nemotron-3.5-Lightning-30B-A3B.
-- Inferencia eficiente en cuanto a computo por token gracias a la naturaleza MoE del modelo base, con activacion de una fraccion pequena de parametros por token.
-- Procesamiento de secuencias largas mediante las capas Mamba2 del backbone, si bien la longitud de contexto efectiva no esta documentada.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio) o modo de razonamiento explicito: no disponible en la informacion proporcionada.
-- Uso previsto principal: servir como variante de bajo consumo de memoria del modelo base para ejecucion local en hardware Apple Silicon.
+- Generación de texto y razonamiento general, heredados del modelo base Nemotron-3.5-Lightning-30B-A3B.
+- Capacidad de mezcla de expertos con enrutamiento por token, lo que reduce el coste computacional por token frente a un denso de tamaño equivalente.
+- Procesamiento de contexto largo: la componente Mamba2 está diseñada para secuencias largas, aunque la longitud exacta de contexto no se documenta en esta ficha.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking o etiquetas think: no disponible en la información proporcionada.
+- Visión o audio: no disponible en la información proporcionada.
+- Ejecución local en Apple Silicon mediante MLX y la aplicación LLMTray, con API compatible con OpenAI.
 
 ## Casos de uso
 
-- Inferencia local en Mac con memoria unificada limitada: con aproximadamente 16 GB de pesos, el modelo puede cargarse en un Mac con 32 GB de memoria unificada y ejecutarse con `mlx-lm`, algo inviable con los pesos en bf16 del modelo base para muchos equipos de gama alta de consumo.
-- Prototipado offline sin conectividad: al ser un artefacto autocontenido y ejecutable en local, permite desarrollar y probar prompts y flujos de generacion sin depender de APIs externas ni enviar datos a terceros.
-- Procesamiento de datos sensibles bajo requisitos de privacidad: el despliegue local evita la salida de datos de la organizacion, lo que resulta adecuado para borradores de documentacion interna, resumen de informes o clasificacion de textos confidenciales.
-- Investigacion sobre cuantizacion de modelos MoE hibridos: el repositorio documenta la receta, la asignacion de bits y el metodo de calibracion, por lo que sirve como punto de partida reproducible para estudiar el impacto de la precision mixta en arquitecturas Mamba2 + MoE.
-- Evaluacion comparativa de estrategias de cuantizacion: la tabla de perplejidad publicada permite reproducir y contrastar la receta por componente frente a recetas posicionales (`mixed_3_6`), de sensibilidad (`smart_3_6`) y uniformes de 3 bits.
-- Generacion de texto de larga duracion en local: la combinacion de capas Mamba2 con una cuantizacion agresiva de los expertos enrutados hace atractivo el modelo para tareas de continuacion de texto y resumen extenso en equipos de sobremesa Apple, siempre que la longitud de contexto real se valide empiricamente.
-- Base para experimentos de ajuste fino ligero en MLX: al ser un checkpoint cuantizado, puede utilizarse como referencia de calidad para comparar con versiones adaptadas mediante LoRA en hardware Apple.
-- Docencia y divulgacion tecnica: sirve como caso de estudio concreto de cuantizacion consciente de la estructura, con metricas publicadas y pipeline reproducible, para explicar la diferencia entre asignacion de bits y calibracion.
+- Asistente de chat local en macOS: el modelo se ejecuta con `mlx-lm` o dentro de LLMTray, procesando conversaciones multi-turno sin enviar datos a la nube; encaja por su tamaño de ~16 GB y su soporte nativo para Apple Silicon.
+- Servidor de API compatible con OpenAI en estaciones de trabajo Mac: LLMTray expone un endpoint compatible que permite integrar el modelo en herramientas existentes que ya consumen la API de OpenAI, sin cambiar el código cliente.
+- Prototipado de agentes locales: al poder servirse como API local, se puede conectar a frameworks de agentes para tareas de automatización en el escritorio, manteniendo la privacidad de los datos.
+- Evaluación de técnicas de cuantización: investigadores pueden usar esta ficha como referencia para comparar GPTQ con calibración Hessiana frente a RTN y frente a recetas posicionales o de sensibilidad, usando la tabla de perplejidad publicada.
+- Generación de texto asistida en entornos con recursos limitados: con ~16 GB en disco y una media de 4,237 bits/peso, cabe en equipos Apple Silicon de gama alta donde un BF16 de 30B no cabría con holgura.
+- Desarrollo y pruebas de pipelines MLX: sirve como modelo de prueba para validar kernels affine de MLX, conversión de recetas y flujos de cuantización antes de desplegar en producción.
+- Investigación sobre arquitecturas híbridas Mamba2 + atención + MoE: permite estudiar el comportamiento de estos modelos bajo cuantización agresiva de los expertos enrutados sin necesidad de hardware de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de evaluacion proporcionado es la perplejidad sobre wikitext-2-raw, medida con 20 fragmentos de 512 tokens y desplazamiento de un cuarto:
+Los únicos datos publicados son de perplejidad sobre wikitext-2-raw (20 fragmentos de 512 tokens, offset de un cuarto):
 
-| Modelo | Perplejidad (wikitext-2-raw) |
+| Modelo | Perplejidad |
 |---|---|
-| bf16 (precision completa, referencia) | 5,11 |
-| Este modelo (asignacion JANG + calibracion GPTQ propia) | 5,24 |
-| JANG_2L-CRACK (terceros, misma asignacion, presuntamente RTN sin calibracion) | 5,43 |
-| Receta posicional `mixed_3_6` del mismo proyecto | 5,81 |
-| Receta de sensibilidad `smart_3_6` del mismo proyecto | 5,90 |
-| GPTQ uniforme de 3 bits del mismo proyecto | 6,24 |
-| RTN uniforme de 3 bits sin calibracion | 6,54 |
+| BF16 (referencia, precisión completa) | 5,11 |
+| Esta ficha (asignación JANG + GPTQ propio) | 5,24 |
+| JANG_2L-CRACK (terceros, misma asignación, RTN presunto) | 5,43 |
+| Receta posicional `mixed_3_6` del proyecto | 5,81 |
+| Receta de sensibilidad `smart_3_6` del proyecto | 5,90 |
+| GPTQ uniforme de 3 bits | 6,24 |
+| RTN uniforme de 3 bits (sin calibración) | 6,54 |
 
-El autor indica que 5,24 es el mejor resultado de su sesion de experimentos y que supera al release de terceros con la misma asignacion de bits, lo que atribuye al valor anadido de la calibracion basada en Hessianas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- El formato de pesos es MLX, por lo que la inferencia esta orientada a chip Apple Silicon (series M1, M2, M3 y M4). No es directamente utilizable en GPU NVIDIA o AMD sin conversion previa a otro formato.
-- Tamano de pesos en disco: aproximadamente 16 GB (16,7 GB de repositorio). La memoria unificada necesaria para inferencia sera superior, ya que hay que sumar la cache KV y otros buffers.
-- Memoria unificada recomendada: 24 GB como minimo practico y 32 GB o mas para trabajar con comodidad. En un Mac con 18 GB la carga sera ajustada y dependera de la longitud de contexto y del resto de aplicaciones abiertas.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicables de forma nativa por el formato MLX; se requeriria reconversion de pesos, no documentada en este repositorio.
-- Opciones de despliegue: `mlx-lm` es la via soportada, con el comando `python -m mlx_lm.generate --model roman220220/nemotron-30b-a3b-gptq-jang-component --prompt "..."`. No se documentan soportes para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 16 GB de pesos en disco; en memoria unificada de Apple Silicon se necesita un margen adicional para el KV cache y las activaciones, por lo que se recomienda al menos 24 GB de memoria unificada.
+- GPU recomendadas: el formato es MLX, por lo que el destino natural son chips Apple Silicon (series M1/M2/M3/M4, especialmente variantes Pro, Max y Ultra). Para GPUs NVIDIA no se proporcionan pesos compatibles en esta ficha.
+- ¿Cabe en GPU de consumo? En Apple Silicon de gama alta sí; en GPUs NVIDIA de consumo no se indica compatibilidad con este artefacto MLX concreto.
+- Opciones de despliegue: `mlx-lm` (comando `python -m mlx_lm.generate`), la aplicación LLMTray con API compatible con OpenAI, y el pipeline de conversión del repositorio `rromenskyi/quant-ternary`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Perplejidad (wikitext-2) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| roman220220/nemotron-30b-a3b-gptq-jang-component | 31,6 B totales (A3B) | GPTQ mixta por componente, 4,237 bits/peso medios, grupo 64 | 5,24 | OpenMDW 1.1 | MLX, safetensors |
-| nvidia/Nemotron-3.5-Lightning-30B-A3B | 31,6 B totales (A3B) | bf16 sin cuantizar | 5,11 | OpenMDW 1.1 | Pesos originales |
-| JANG_2L-CRACK (release de terceros) | No disponible | Afin de 3,73 bits (MLX), presuntamente RTN | 5,43 | No disponible | MLX |
-| GPTQ uniforme de 3 bits (mismo proyecto) | No disponible | GPTQ uniforme 3 bits | 6,24 | No disponible | No disponible |
-| RTN uniforme de 3 bits (mismo proyecto) | No disponible | RTN uniforme 3 bits, sin calibracion | 6,54 | No disponible | No disponible |
-
-No se dispone de comparaciones con modelos de otras familias y tamano similar dentro de la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Cuantización | Perplejidad (wikitext-2) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Esta ficha (GPTQ JANG component) | 31,58 B totales | no disponible | 4,237 bits/peso media | 5,24 | OpenMDW 1.1 | Hugging Face, MLX |
+| JANG_2L-CRACK | 31,58 B totales (mismo base) | no disponible | 3,73 bits/peso affine (MLX) | 5,43 | no disponible | Terceros, MLX |
+| Nemotron-3.5-Lightning-30B-A3B BF16 | 31,58 B totales | no disponible | BF16 | 5,11 | OpenMDW 1.1 | Hugging Face, NVIDIA |
+| GPTQ uniforme 3 bits (mismo proyecto) | 31,58 B totales | no disponible | 3 bits uniforme | 6,24 | OpenMDW 1.1 | Repositorio del autor |
 
 ## Limitaciones y advertencias
 
-- Artefacto de cuantizacion, no un modelo nuevo: hereda integramente los sesgos y limitaciones del modelo base Nemotron-3.5-Lightning-30B-A3B, que no se documentan en la informacion disponible.
-- Degradacion medible respecto a bf16: la perplejidad pasa de 5,11 a 5,24 en el conjunto de evaluacion empleado. La degradacion puede ser mayor en tareas distintas de la modelacion de lenguaje.
-- Riesgo de alucinacion: inherente a los modelos generativos de esta escala; no se aporta ninguna evaluacion especifica de factualidad, veracidad o tasa de alucinacion.
-- La evaluacion se limita a perplejidad sobre wikitext-2-raw con 20 fragmentos de 512 tokens. No hay datos de razonamiento, codigo, matematicas, seguimiento de instrucciones ni multilingue.
-- Longitud de contexto no documentada: aunque la arquitectura incluye capas Mamba2 y de atencion, no se especifica la ventana efectiva ni si la cuantizacion afecta al comportamiento en contextos largos.
-- Idiomas soportados no especificados; no hay garantia de calidad fuera del ingles.
-- Licencia OpenMDW 1.1: es una licencia de pesos abiertos con condiciones propias. Debe revisarse el fichero `LICENSE` del repositorio antes de cualquier uso comercial, ya que no equivale a una licencia permisiva tipo Apache 2.0 o MIT.
-- Compatibilidad restringida: el formato MLX limita el uso a hardware Apple Silicon. No hay versiones GGUF ni soporte declarado para servidores de inferencia como vLLM o TGI.
-- Adopcion muy baja: 15 descargas y 1 like en el momento de la ficha, lo que implica poca validacion independiente por parte de la comunidad.
-- Trazabilidad parcial del metodo: la asignacion de bits se describe como reconstruida de forma inversa a partir del `config.json` de un tercero, y la calibracion del release JANG se presume RTN sin confirmacion explicita.
-- El autor menciona haber encontrado y corregido un error de nomenclatura en `switch_mlp.fc1`/`fc2`; conviene verificar la integridad del checkpoint en despliegues criticos.
+- La perplejidad de 5,24 frente a 5,11 del BF16 indica una degradación medible, aunque pequeña, de la calidad; en tareas sensibles a la precisión (matemáticas, código) el efecto puede ser mayor que en texto general.
+- La cuantización agresiva de los expertos enrutados (3-4 bits) puede afectar de forma desigual a distintos dominios; no se han publicado evaluaciones por tarea.
+- El formato es exclusivamente MLX, lo que limita su uso a Apple Silicon; no hay pesos GGUF ni safetensors estándar para GPUs NVIDIA en esta ficha.
+- No se documentan los idiomas soportados ni el comportamiento multilingüe del modelo base.
+- No se documenta la longitud de contexto efectiva ni el soporte de tool calling o agentes; conviene validar estas capacidades antes de usarlas en producción.
+- La licencia OpenMDW 1.1 es la del modelo base; es necesario revisar sus términos para uso comercial, ya que la model card remite al archivo `LICENSE` del repositorio.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad factual para esta cuantización.
+- La ficha tiene muy poca tracción (67 descargas, 1 like) y fue creada en septiembre de 2026; no cuenta con validación independiente más allá de los datos del autor.
+- El proceso de cuantización se apoya en una asignación de bits reconstruida a partir del `config.json` de un tercero; si esa reconstrucción es incorrecta, la receta podría no reproducirse exactamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/roman220220/nemotron-30b-a3b-gptq-jang-component
-- Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Lightning-30B-A3B
-- Repositorio del pipeline de cuantizacion GPTQ del autor: https://github.com/rromenskyi/quant-ternary
-- Documentacion de metodologia citada en la model card: `docs/session_findings_2026-09-11.md`, seccion 7q (dentro del repositorio anterior)
-- La busqueda web realizada no ha devuelto ningun enlace relevante sobre este modelo; los resultados obtenidos no guardan relacion con la ficha.
+- Modelo en Hugging Face: https://huggingface.co/roman220220/nemotron-30b-a3b-gptq-jang-component
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+- Repositorio del pipeline de cuantización: https://github.com/rromenskyi/quant-ternary
+- LLMTray (aplicación macOS): https://www.ipsupport.us/llmtray/
+- Descarga de LLMTray: https://github.com/ipsupport-llc/llmtray/releases/latest/download/LLMTray-Full.dmg
+- Repositorio de LLMTray en GitHub: https://github.com/ipsupport-llc/llmtray
+- IPSupport Code: https://ipsupport-llc.github.io/ipsupport-code/
+- IPSupport: https://www.ipsupport.us
+- Documentación de metodología (referenciada en la model card): `docs/session_findings_2026-09-11.md`, sección 7q, dentro del repositorio `quant-ternary`

@@ -5,7 +5,7 @@
   "author": "Openwist",
   "url": "https://huggingface.co/Openwist/Glaux-1.0-GGUF",
   "created_at": "2026-11-23T03:20:46.000Z",
-  "updated_at": "2026-12-02T20:58:40.000Z",
+  "updated_at": "2026-12-06T13:32:17.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -14,6 +14,8 @@
   "tags": [
     "gguf",
     "openwist",
+    "llama.cpp",
+    "ollama",
     "text-generation",
     "en",
     "base_model:Openwist/Glaux-1.0",
@@ -28,8 +30,8 @@
   "trending_score": 0,
   "parameters": 1170340608,
   "parameters_human": "1.17B",
-  "storage_bytes": 3738766016,
-  "storage_human": "3.7 GB",
+  "storage_bytes": 4985186240,
+  "storage_human": "5.0 GB",
   "context_length": 128000,
   "base_model": "Openwist/Glaux-1.0",
   "formats": [

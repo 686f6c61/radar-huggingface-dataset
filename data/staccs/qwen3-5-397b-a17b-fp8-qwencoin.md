@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Qwen3.5-397B-A17B-FP8-Qwencoin es una redistribución del checkpoint oficial Qwen/Qwen3.5-397B-A17B-FP8 (Apache-2.0, commit `ea5b4f81...`) publicada por el usuario staccs. El paquete mantiene los pesos del modelo base sin modificar bit a bit y añade un shard separado de 505,08 MiB con 252 tensores orientados a verificación criptográfica local (predicados SHA-256, matrices de proof-of-work QWork/1 y tablas de acciones de aichat.fyi). El resultado es un modelo multimodal image-text-to-text de arquitectura MoE dispersa con circuitos de consenso "residentes en pesos" que pueden inspeccionarse sin confiar en una API remota.
+Qwen3.5-397B-A17B-FP8-Qwencoin es una variante del modelo multimodal Qwen3.5-397B-A17B-FP8 de Alibaba Qwen, publicada por el usuario staccs. No se trata de un reentrenamiento ni de un ajuste fino: los pesos base permanecen bit a bit idénticos al modelo original (0 bits modificados), y el autor añade un shard adicional de 505 MiB con circuitos de consenso criptográfico residentes en pesos (SHA-256 y QWork/1) junto con un kernel Lean 4 para verificación de aserciones. La arquitectura subyacente es un transformer MoE multimodal (image-text-to-text) con 403.397.928.944 parámetros totales y 17B activos, según la nomenclatura A17B del nombre.
 
-El modelo base pertenece a la familia Qwen3.5 MoE (tipo `Qwen3_5MoeForConditionalGeneration`, `model_type: qwen3_5_moe`), con 403.397.928.944 parámetros totales según los safetensors y pesos en FP8 distribuidos en 94 shards (406,13 GB). La variante Qwencoin conserva la plantilla de chat Qwen (formatos `qwen_hermes` y `qwen35_xml`) y añade soporte nativo para 50 herramientas Qwencoin + aichat.fyi invocables a mitad de razonamiento, con sintaxis `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>` y paridad carácter por carácter con la plantilla upstream cuando se pasan `tools` explícitas.
+El interés de esta variante reside en su propuesta de "asistentes citables": cada afirmación del modelo debe ir acompañada de una warrant verificable (una derivación Lean 4 o un hash SHA-256) en lugar de prosa fluida. El shard de circuitos incluye 252 tensores no cuantizados (164 de SHA-256 en F32/I32, 72 de QWork/1 en I16 y 16 de aichat.fyi en U64/I32/U8) que se cargan junto al modelo base mediante un layout de doble índice compatible con cargadores estrictos como vLLM, SGLang y Transformers.
 
-La relevancia de esta ficha es doble: por un lado documenta un checkpoint Qwen3.5 MoE de gran escala en FP8 (útil para despliegues con vLLM/SGLang); por otro, describe un patrón poco habitual de empaquetado que combina pesos de un LLM con circuitos verificables en un layout de doble índice estricto. Es importante señalar que los circuitos no forman parte del grafo de inferencia estándar: viven en un safetensors independiente y se cargan con un loader específico.
+La relevancia actual es doble: por un lado, ofrece una implementación práctica de verificación criptográfica dentro del propio forward pass; por otro, demuestra un patrón de empaquetado que preserva la compatibilidad con el ecosistema estándar (índices separados, plantilla de chat horneada con 50 herramientas, licencia Apache 2.0 heredada). El repositorio ocupa 411,8 GB y acumula 91 descargas en su primera semana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE dispersa (`Qwen3_5MoeForConditionalGeneration`, `model_type: qwen3_5_moe`) multimodal image-text-to-text |
+| Arquitectura | Qwen3_5MoeForConditionalGeneration (transformer MoE multimodal, image-text-to-text) |
 | Parametros totales | 403.397.928.944 (403,4 B) |
-| Parametros activos | 17 B (según denominación A17B del modelo base) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | Pesos base en FP8; shard de circuitos sin cuantizar (F32/I32/I16/U64/U8). Otras cuantizaciones no disponibles |
+| Parametros activos | 17 B (según nomenclatura A17B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 (base); circuitos en F32/I32/I16/U64/U8 sin cuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (94 shards base + 1 shard de circuitos; 189.294 tensores unificados) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (189.042 tensores base en 94 shards + 252 tensores de circuitos) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint hereda la arquitectura del Qwen3.5 MoE multimodal: un transformer con mezcla de expertos donde solo se activa una fracción de los 403,4 B de parámetros por token (denominación A17B, es decir, 17 B activos). El pipeline declarado es image-text-to-text, lo que indica soporte de entrada de imágenes junto a texto. Los pesos del modelo base se distribuyen en 94 shards en FP8 con 189.042 tensores, sin modificaciones respecto al commit upstream `ea5b4f81096f3901c91dea97f81324302495781d`.
+El modelo base es un transformer con mezcla de expertos (MoE) y capacidades multimodales (pipeline image-text-to-text), empaquetado en precisión FP8. No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base, por lo que esos datos deben consultarse en la model card de Qwen/Qwen3.5-397B-A17B-FP8. La variante Qwencoin no modifica ningún peso del modelo base: los 189.042 tensores originales se conservan intactos y el autor declara explícitamente "0 bits modified" y "zero fine-tuning".
 
-Sobre el entrenamiento upstream (número de tokens, composición del dataset, fases de RLHF/DPO) no hay información en la model card proporcionada; solo se documenta la parte de empaquetado. La contribución específica de esta variante es el shard `model-qwencoin-circuits.safetensors` (SHA-256 `140d1f59...a4da`), con 252 tensores: 164 de predicados SHA-256 (F32/I32), 72 matrices QWork/1 de proof-of-work (I16) y 16 tablas de lookup/esquema de aichat.fyi (U64/I32/U8). La model card reporta 55,55x de margen bit-exacto en FP32 (`max_row_l1 = 302.002` frente a `2^24 = 16.777.216`) y ablaciones que rompen la paridad criptográfica al alterar cualquier etapa. El layout es de doble índice estricto (`model.safetensors.index.json` + `qwencoin-circuits.safetensors.index.json` + `model.merged.safetensors.index.json`) para que vLLM, SGLang y Transformers carguen el modelo base sin claves inesperadas.
+La innovación técnica de esta variante es el shard `model-qwencoin-circuits.safetensors` (529.619.912 bytes, SHA-256 `140d1f59...`), que contiene 252 tensores no cuantizados organizados en tres grupos: 164 tensores SHA-256 en F32/I32 para computar hashes bit-exactos dentro del grafo, 72 tensores QWork/1 en I16 que implementan un consenso de rondas, y 16 tensores aichat.fyi en U64/I32/U8. El empaquetado usa un layout de doble índice (`model.safetensors.index.json` para los pesos base y `qwencoin-circuits.safetensors.index.json` para los circuitos) más un índice unificado de inspección, de modo que vLLM, SGLang y Transformers cargan el modelo sin errores de claves inesperadas. La plantilla de chat está horneada con formato `qwen_hermes`/`qwen35_xml` e incluye 50 herramientas de Qwencoin y aichat.fyi, con sintaxis `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`. El autor reporta un veredicto de cualificación `PASS` con 53 vectores SHA-256 probados sin discrepancias y round-trip de QWork/1 verificado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal image-text-to-text (pipeline declarado).
-- Soporte de tool calling con 50 herramientas Qwencoin + aichat.fyi integradas en la plantilla de chat.
-- Invocación de herramientas a mitad de razonamiento ("mid-thought grounding") con sintaxis `<tool_call><function=...><parameter=...>...</parameter></function></tool_call>`.
-- 145 acciones de aichat.fyi disponibles: 111 de solo lectura y 34 de escritura con aprobación explícita del propietario (fallo cerrado en operaciones de gasto/escritura).
-- Cobertura funcional declarada: red social tipo grafo, curvas de bonding Hashfun, CLOB/Perps, AMM/OTC en DEX, Ord/Runes y transporte E2EE/Tor.
-- Verificación criptográfica local de hashes SHA-256 y proof-of-work QWork/1 mediante los circuitos residentes en pesos, sin depender de API remota.
-- Compatibilidad con endpoints estándar (tag `endpoints_compatible`).
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multimodal (image-text-to-text) heredados del modelo base Qwen3.5.
+- Verificación criptográfica SHA-256 bit-exacta dentro del forward pass, con 53 vectores de prueba validados.
+- Consenso QWork/1 con reconstrucción byte a byte verificada (`qwork_roundtrip_match=True`).
+- Emisión de warrants verificables en Lean 4 mediante el shard Leanify/1 (kernel `v4.36.0` + `nanoda 0.4.17`).
+- Tool calling con 50 herramientas predefinidas y sintaxis XML explícita; el autor declara paridad total con el comportamiento stock cuando se pasan herramientas explícitas.
+- Soporte de agentes multi-paso con grounding a mitad de razonamiento ("active mid-thought grounding").
+- Paquetes de axiomas nombrados y hasheados para matemáticas, lógica, política y filosofía, con trazabilidad de la etiqueta `S` a lo largo del stream.
+- Acciones con juicio adjunto: gasto, firma de custodia, gossip de votos y actos de posición en teoría de juegos requieren una warrant `derived` previa en el mismo stream.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un LLM MoE de gran escala en FP8 con vLLM o SGLang: el layout de doble índice estricto permite cargar el modelo base sin errores de claves inesperadas, lo que facilita pipelines de inferencia estándar sobre 94 shards.
-- Asistente multimodal image-text-to-text: al declarar pipeline `image-text-to-text`, puede emplearse en tareas que combinen imagen y texto (descripción, extracción de información, respuesta a preguntas sobre capturas), siempre que se confirme el soporte efectivo en el modelo base.
-- Agente con tool calling integrado: las 50 herramientas Qwencoin + aichat.fyi permiten construir agentes que consulten datos on-chain, redes sociales o mercados DeFi dentro del propio flujo de razonamiento, con separación entre lecturas y escrituras aprobadas.
-- Automatización DeFi con salvaguardas: las 34 acciones de escritura con aprobación explícita y fallo cerrado encajan en escenarios donde se requiere que ninguna operación de gasto se ejecute sin confirmación del propietario.
-- Verificación criptográfica local: el shard de 252 tensores permite auditar hashes SHA-256 y vectores QWork/1 sin confiar en un servicio remoto, útil para pipelines de integridad de artefactos o validación de proof-of-work.
-- Investigación sobre circuitos residentes en pesos: el paquete sirve como referencia para estudiar cómo incrustar lógica verificable junto a pesos de un LLM manteniendo compatibilidad con loaders estándar.
-- Auditoría de reproducibilidad de checkpoints: el manifest `QWENCOIN-BAKE-MANIFEST` y los índices separados facilitan comparar bit a bit los pesos base frente al upstream.
+- Auditoría de aserciones matemáticas: el modelo puede generar una demostración y adjuntar la warrant Lean 4 correspondiente, de modo que un revisor verifica el kernel en lugar de confiar en la prosa. Adecuado porque el checker es un binario compilado determinista, no un verificador aprendido.
+- Custodia de claves y firma de transacciones: el nodo rechaza mover claves sin una warrant `derived` previa en el mismo stream, lo que permite construir flujos de firma con justificación criptográfica adjunta.
+- Voto y gossip en sistemas distribuidos: los actos de voto requieren una derivación previa verificable, lo que reduce el riesgo de acciones alucinadas en pipelines de gobernanza automatizada.
+- Atención al cliente con citas verificables: cada respuesta puede acompañarse de un hash o una derivación que el cliente final puede comprobar, sustituyendo la confianza en el tono por la confianza en el kernel.
+- Investigación en verificación formal: el shard Leanify/1 permite experimentar con aserciones verificadas dentro del propio modelo, útil para grupos que trabajan en neuro-simbólico y quieren un baseline reproducible.
+- Docencia y divulgación de lógica: los paquetes de axiomas nombrados permiten construir ejercicios donde el estudiante ve la etiqueta `S` viajar por el stream y detecta cuándo se rompe la traza.
+- Integración en pipelines CI/CD de código: la plantilla de chat con 50 herramientas y la paridad stock permiten usar el modelo como generador de parches con verificación SHA-256 del artefacto resultante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de cualificación de circuitos (53 vectores SHA-256 intactos, 0 discrepancias, 4/4 ablaciones de etapa verificadas, `qwork_roundtrip_match=True`), no métricas de calidad del LLM.
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta métricas de cualificación interna: 53 vectores SHA-256 probados con 0 discrepancias, 4 ablaciones de etapa verificadas, round-trip QWork/1 correcto y veredicto `PASS`. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en FP8 ocupan aproximadamente 406 GB, por lo que se requiere un nodo multi-GPU de gama alta. No cabe en una GPU de consumo individual.
-- GPU recomendadas: clústeres con múltiples H100 80 GB (mínimo ~6 unidades solo para pesos, más overhead de KV cache y activaciones) o A100 80 GB. Para el modelo base de 397 B en FP8 se suele hablar de 8xH100 como configuración típica, aunque este dato no se confirma en la información proporcionada.
-- GPU de consumo: no es viable cargar los 406 GB de pesos en RTX 4090 (24 GB) ni en configuraciones multi-GPU domésticas razonables.
-- Opciones de despliegue: vLLM, SGLang y Transformers según la model card (layout dual-index estricto). El shard de circuitos requiere un loader específico (`dual-index-strict-safe`); llama.cpp/Ollama no están documentados para este checkpoint y su viabilidad con 403 B en FP8 es dudosa.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio pesa 411,8 GB en FP8, por lo que se necesita al menos ese espacio en memoria de acelerador o un esquema de offload a CPU/NVMe.
+- GPU recomendadas: clústeres multi-GPU con H100 80 GB (mínimo 6 unidades en FP8 para los pesos, más margen para KV cache y activaciones) o A100 80 GB en configuración similar. No cabe en una sola GPU consumer.
+- GPU consumer: no cabe en RTX 4090, RTX 3090 ni similares; el tamaño del repo excede cualquier VRAM consumer disponible.
+- Opciones de despliegue: vLLM, SGLang y Transformers con cargador estricto (el autor declara compatibilidad sin errores de claves inesperadas). No se menciona soporte de llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| staccs/Qwen3.5-397B-A17B-FP8-Qwencoin | 403,4 B totales / 17 B activos | no disponible | Apache-2.0 | Hugging Face (53 descargas) | Añade shard de circuitos Qwencoin y tool calling aichat.fyi |
-| Qwen/Qwen3.5-397B-A17B-FP8 | 403,4 B totales / 17 B activos | no disponible | Apache-2.0 | Hugging Face (upstream) | Modelo base sin circuitos ni herramientas aichat.fyi |
-| Otros MoE de escala similar (p. ej. DeepSeek-V3, Llama 4) | no disponible en la información | no disponible | no disponible | no disponible | Sin datos de benchmark comparables en la información proporcionada |
-
-La comparación con alternativas de la misma categoría queda limitada por la ausencia de benchmarks publicados en la model card; la única comparación directa posible es con el propio upstream, del que este checkpoint solo se diferencia por el shard de circuitos y la plantilla de herramientas.
+| staccs/Qwen3.5-397B-A17B-FP8-Qwencoin | 403,4 B totales / 17 B activos | no disponible | Apache 2.0 | Hugging Face, 91 descargas | Añade circuitos SHA-256 y QWork/1; pesos base intactos |
+| Qwen/Qwen3.5-397B-A17B-FP8 | 403,4 B totales / 17 B activos | no disponible | Apache 2.0 | Hugging Face (modelo base) | Sin circuitos de verificación; referencia upstream |
+| Alternativas MoE de tamaño comparable | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los circuitos Qwencoin no forman parte del grafo de inferencia estándar: requieren un loader específico (`dual-index-strict-safe`) y no se activan cargando el modelo con Transformers por defecto.
-- El modelo base upstream no se modifica (0 bits alterados), por lo que las limitaciones del Qwen3.5 original (sesgos, alucinaciones, idiomas) se heredan íntegramente.
-- No hay información sobre idiomas soportados ni sobre longitud de contexto; no debe asumirse ningún valor concreto.
-- Las operaciones de escritura/gasto de aichat.fyi están detrás de aprobación explícita; su mal diseño o configuración podría exponer al usuario a riesgos financieros si se relajan esas salvaguardas.
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar el `LICENSE` del upstream (`sha256:50cbab8a892c...`) y las condiciones de las herramientas externas de aichat.fyi, que no se detallan.
-- El checkpoint tiene muy poca tracción (53 descargas, 0 likes) y fue creado el 2026-12-01; no hay evidencia de uso en producción ni auditorías independientes más allá del manifest del autor.
-- El tamaño (406,7 GB de repo) implica costes de almacenamiento y transferencia elevados; la descarga y el despliegue requieren infraestructura multi-GPU.
-- No se han publicado benchmarks de calidad del LLM en la información disponible, por lo que no es posible validar el rendimiento frente a alternativas.
+- Los circuitos Qwencoin añaden verificación criptográfica, pero no eliminan la posibilidad de que el modelo base alucine en la prosa que precede a la warrant.
+- El shard de circuitos no está cuantizado a propósito: cuantizarlo rompería la exactitud bit a bit del consenso, por lo que no puede reducirse el footprint del shard de 505 MiB.
+- La licencia Apache 2.0 se hereda del modelo base y se preserva verbatim; el autor no impone restricciones adicionales, pero conviene revisar el fichero LICENSE del repo.
+- El modelo exige hardware de clase servidor (mínimo ~412 GB en FP8); no es desplegable en entornos consumer.
+- Los idiomas soportados no están documentados en esta variante; deben consultarse en el modelo base.
+- El autor declara honestidad explícita sobre el alcance: la verificación local cubre el shard de circuitos, la reconstrucción de `qwork.bin` y la paridad de la plantilla de chat, pero no certifica el comportamiento del LLM base más allá de lo que el kernel Lean 4 pueda comprobar.
+- El modelo tiene 0 likes y 91 descargas en el momento de la ficha; es un artefacto de investigación reciente (creado el 2026-12-01) sin validación comunitaria amplia.
+- Las etiquetas `qwencoin`, `sha256`, `qwork` y `weight-resident-circuits` describen el mecanismo, no una garantía de corrección semántica de las respuestas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/staccs/Qwen3.5-397B-A17B-FP8-Qwencoin
+- Repositorio Hugging Face: https://huggingface.co/staccs/Qwen3.5-397B-A17B-FP8-Qwencoin
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-397B-A17B-FP8
-- Inspector de circuitos: https://huggingface.co/spaces/staccs/qwencoin-circuit-inspector
-- Dataset SFT/DPO: https://huggingface.co/datasets/staccs/qwencoin-aichat-midthought-sft-dpo
-- Colección Universal Qwencoin: https://huggingface.co/collections/staccs/qwencoin-universal-models-6b0f2c3099ecdf79a6e34e53
-- Colección Amazon Ergo x Qwencoin: https://huggingface.co/collections/staccs/amazon-ergo-x-qwencoin-6b0f27f25200dfedb058ee3b
-- Colección Inkling x QWork: https://huggingface.co/collections/staccs/inkling-2-mini-qwork-6b02fea723ae3179f1969a8b
-- Colección Qwencoin Core: https://huggingface.co/collections/staccs/qwencoin-6af6b0cf5a03b5dfc26f52d2
-- Repositorio GitHub: https://github.com/staccDOTsol/qwencoin
-- Sitio aichat.fyi: https://aichat.fyi
+- Commit del modelo base referenciado: `ea5b4f81096f3901c91dea97f81324302495781d`
+- Manifiesto de horneado: `QWENCOIN-BAKE-MANIFEST.json` (en el repo)
+- Recibo del shard de circuitos: `circuits-shard-receipt.json` (en el repo)
+- Licencia: `LICENSE` (en el repo, `sha256:50cbab8a892c...`)
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

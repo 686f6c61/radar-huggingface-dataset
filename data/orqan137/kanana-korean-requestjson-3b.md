@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Kanana-Korean-RequestJSON-3B es un modelo generativo especializado en una única tarea: convertir una petición en coreano en una estructura JSON con la forma `{"intent": "...", "slots": [{"name": "...", "value": "..."}]}`, empleando las 60 intenciones y 55 tipos de slot del corpus MASSIVE. Lo publica el usuario independiente orqan137 como adaptación del modelo base kakaocorp/kanana-2-3b-instruct, un transformer denso de 3.180 millones de parámetros derivado de la familia Qwen3. La relevancia práctica está en que convierte un modelo conversacional general en un extractor de marcos semánticos fiable para pipelines de asistentes de voz o chatbots en coreano.
+Kanana-Korean-RequestJSON-3B es un modelo generativo especializado en convertir peticiones en coreano en marcos semanticos JSON con la estructura `{"intent": "...", "slots": [{"name": "...", "value": "..."}]}`, empleando las 60 intenciones y 55 tipos de slot del corpus MASSIVE. Lo publica el usuario independiente orqan137 como adaptacion del modelo base kakaocorp/kanana-2-3b-instruct, desarrollado por Kakao. La tarea que resuelve es el analisis de intencion y extraccion de slots (intent detection y slot filling) en una sola pasada generativa, un problema clasico de los asistentes conversacionales.
 
-La adaptación se realizó mediante LoRA (rango 32, alpha 64) sobre las 32 capas del transformer, con 54.001.664 parámetros entrenados y posteriormente fusionados en pesos BF16 autónomos. El resultado se carga con `AutoModelForCausalLM` estándar, sin código personalizado ni adaptador separado, lo que simplifica su despliegue en infraestructura existente.
+Tecnicamente es un transformer Qwen3 de 3.180.636.672 parametros (aproximadamente 3,18 mil millones) afinado mediante LoRA de rango 32 sobre las 32 capas del modelo base, con los pesos del adaptador fusionados en un checkpoint BF16 autonomo. No requiere codigo de modelo personalizado: se carga con `AutoModelForCausalLM` y `Qwen3ForCausalLM` estandar.
 
-El dato más llamativo es la mejora medida sobre el test oficial MASSIVE 1.1 ko-KR: el emparejamiento exacto de marco (intención más todos los slots) pasa del 8,64 % al 67,38 %, y la validez de esquema JSON del 62,98 % al 100 %. Es un modelo de tarea acotada, no un asistente general, y el propio autor advierte de que la aplicación debe validar cada marco antes de ejecutar cualquier acción.
+Su relevancia actual radica en que demuestra una mejora sustancial frente al modelo base sin ajustar en una tarea de estructura fija: el exact frame match pasa del 8,64 % al 70,11 % y la validez de esquema JSON del 62,98 % al 100 %. Es un ejemplo de adaptacion de bajo coste (54 millones de parametros entrenados) para produccion en asistentes de voz o chat en coreano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only (Qwen3ForCausalLM) |
-| Parámetros totales | 3.180.636.672 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | BF16 en el repositorio; no se documentan otras variantes |
-| Idiomas soportados | Coreano (ko) |
-| Licencia | kanana-open-license (licencia propia, etiquetada como "other") |
-| Formato de pesos | safetensors (BF16 fusionado) |
-| Parámetros LoRA entrenados | 54.001.664 (rango 32, alpha 64, dropout 0,05) |
-| Módulos adaptados | Proyecciones q/k/v/o de atención y gate/up/down de MLP en las 32 capas |
-| Tamaño del repositorio | 6,4 GB |
-| Librería | transformers |
+| Arquitectura | Transformer decoder-only Qwen3 (Qwen3ForCausalLM) |
+| Parametros totales | 3.180.636.672 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo distribuye pesos BF16; no se documentan GGUF ni otras) |
+| Idiomas soportados | coreano (ko) |
+| Licencia | kanana-open-license (license: other) |
+| Formato de pesos | safetensors (BF16, pesos fusionados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Kanana 2 3B Instruct de Kakao Corp., un transformer denso de 3.180 millones de parámetros con arquitectura Qwen3. Sobre él se aplicó un ajuste LoRA con rango 32, alpha 64 y dropout 0,05 que cubre las proyecciones de atención (q, k, v, o) y las de MLP (gate, up, down) en las 32 capas. Los pesos base permanecieron congelados durante el entrenamiento y las actualizaciones aprendidas se fusionaron después en safetensors BF16, de modo que la release es un modelo autónomo y no un adaptador. No se trata de un ajuste de todos los parámetros.
+El modelo parte de kakaocorp/kanana-2-3b-instruct, un transformer decoder-only de la familia Qwen3 con 3,18 mil millones de parametros. Sobre esa base se entreno un adaptador LoRA de rango 32, alpha 64 y dropout 0,05 aplicado a las proyecciones de atencion q/k/v/o y a las proyecciones MLP gate/up/down en las 32 capas del transformer, lo que suma 54.001.664 parametros entrenables. Los pesos base permanecieron congelados durante el entrenamiento y el adaptador se fusiono posteriormente en un checkpoint BF16 autonomo.
 
-El conjunto de entrenamiento consta de 10.849 filas de entrenamiento, 1.972 de desarrollo y 2.974 de evaluación, extraídas de MASSIVE 1.1 en coreano. Se eliminó la solapamiento de enunciados normalizados entre train y development, así como los enunciados duplicados, y la pérdida se calculó únicamente sobre los tokens de respuesta (response-only causal LM loss). La optimización usó AdamW con tasa de aprendizaje 1e-4, batch efectivo de 32, dos épocas y semilla 137; el checkpoint se seleccionó por la menor pérdida de tokens de respuesta en desarrollo, que correspondió a la época 2. La decodificación en evaluación fue greedy con un tope de 192 tokens generados y el prompt fijo de la tarea.
+El entrenamiento uso perdida causal LM solo sobre la respuesta, optimizador AdamW, tasa de aprendizaje 1e-4, tamano de lote efectivo 32, 6 epocas y semilla 137. El conjunto de datos deriva de MASSIVE 1.1 coreano con 10.849 filas de entrenamiento, 1.972 de desarrollo y 2.974 de test; se eliminaron solapamientos normalizados de enunciados entre train y desarrollo, y enunciados duplicados. El checkpoint seleccionado (epoca 3) es el de menor perdida de tokens de respuesta en desarrollo. No se empleo RLHF ni DPO, y no se documenta la composicion completa del dataset mas alla de MASSIVE.
 
 ## Capacidades
 
-- Generación de marcos semánticos JSON a partir de una petición en coreano, con claves `intent` y `slots`.
-- Clasificación cerrada sobre 60 intenciones MASSIVE y extracción de 55 tipos de slot, preservando el texto literal del valor.
-- Salida JSON conforme al esquema en el 100 % de los casos evaluados, incluyendo claves, tipos y etiquetas permitidas.
-- Conversación de un solo turno orientada a la tarea; no está diseñada para diálogo abierto.
-- No soporta tool calling ni function calling: el modelo solo emite el marco y es la aplicación la que decide si ejecuta una acción.
-- No dispone de modo de razonamiento explícito; la model card indica que se usa la plantilla de chat original sin modo think.
-- Capacidad multilingüe limitada al coreano; no se documenta rendimiento en otros idiomas.
-- No incluye visión, audio ni otras modalidades.
+- Generacion de marcos semanticos JSON con intencion y slots a partir de una peticion en coreano.
+- Clasificacion de intencion restringida a las 60 etiquetas fijas de MASSIVE.
+- Extraccion de slots con 55 tipos predefinidos, preservando el texto literal del enunciado de entrada.
+- Salida JSON con esquema validable (claves, tipos y etiquetas permitidas), con 100 % de validez de esquema medida en test.
+- Generacion de texto causal estandar heredada del modelo base Qwen3.
+- No soporta tool calling ni function calling: el modelo produce el marco semantico, pero la validacion y ejecucion de acciones corresponde a la aplicacion.
+- No normaliza fechas ni horas y no resuelve ambiguedad de intencion.
+- Capacidad multilingue limitada al coreano; el modelo base podria tener otras lenguas, pero esta adaptacion solo se evalua en coreano.
 
 ## Casos de uso
 
-- Enrutado de intenciones en asistentes de voz en coreano: el modelo recibe la transcripción del usuario y devuelve la intención y los slots, que el backend usa para seleccionar el servicio adecuado; su ventana de contexto no está documentada, pero las peticiones típicas son de una sola frase.
-- Extracción de entidades para reservas y consultas de viaje: peticiones como la del ejemplo ("내일 부산 날씨 알려 줘") se convierten en `weather_query` con `date` y `place_name`, lo que permite rellenar formularios o llamar a APIs meteorológicas.
-- Preprocesado de comandos en domótica: intenciones como `iot_hue_lighton` o `music_settings` se traducen a marcos estructurados que un orquestador valida antes de actuar sobre dispositivos.
-- Normalización de datos de encuestas o formularios en coreano: el marco generado se puede almacenar como registro estructurado para análisis posterior, siempre que la aplicación valide el esquema.
-- Generación de datasets etiquetados: al producir marcos con el vocabulario MASSIVE, sirve para anotar o aumentar corpus de intenciones y slots en proyectos de PLN coreano.
-- Componente de un pipeline RAG o agente: el marco JSON actúa como primer paso de planificación (identificar intención y parámetros) antes de que otro componente recupere información o ejecute la acción.
-- Filtrado y clasificación de tickets de soporte: la intención detectada permite enrutar consultas a colas especializadas, con validación previa del JSON.
+- Analisis de intencion en asistentes de voz coreanos: el modelo convierte la transcripcion de una peticion en un marco JSON que el motor de dialogo consume para decidir la accion, gracias a su entrenamiento especifico sobre el ontologia MASSIVE.
+- Extraccion de slots para reservas y consultas: peticiones como consultas de fecha o lugar se descomponen en pares nombre/valor que alimentan APIs de calendario, clima o transporte.
+- Preprocesado en pipelines de NLU: se puede usar como capa generativa que sustituye a clasificadores y etiquetadores BIO, con salida JSON directamente validable por el backend.
+- Prototipado rapido de asistentes conversacionales en coreano: al cargarse con `AutoModelForCausalLM` estandar y pesos fusionados, se integra en entornos Transformers sin codigo adicional.
+- Enrutamiento de peticiones en sistemas de atencion al cliente: la intencion detectada permite derivar la solicitud al departamento o flujo correspondiente con una validacion de esquema previa.
+- Generacion de datos etiquetados o aumentacion: el modelo puede producir marcos semanticos consistentes para construir conjuntos de entrenamiento o pruebas de sistemas de dialogo dentro del ontologia MASSIVE.
+- Evaluacion de robustez de asistentes: sirve como referencia de adaptacion de bajo coste (LoRA fusionado) frente al modelo base sin ajustar para medir la ganancia de una tarea estructurada.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre MASSIVE 1.1 ko-KR test oficial (2.974 ejemplos), comparando el modelo base original con este modelo con los mismos prompts, decodificación greedy y tope de 192 tokens:
+Resultados declarados por el autor sobre MASSIVE 1.1 coreano, test oficial de 2.974 ejemplos, con prompts identicos, decodificacion greedy y limite de 192 tokens de generacion. Los valores son porcentajes.
 
-| Métrica | Kanana original | Este modelo | Cambio (pp) |
+| Metrica | Kanana original | Este modelo | Cambio (pp) |
 |---|---:|---:|---:|
-| Precisión de intención | 35,27 | 87,96 | +52,69 |
-| F1 macro de intención | 39,79 | 83,48 | +43,69 |
-| F1 micro de pares de slot exactos | 19,38 | 78,30 | +58,91 |
-| Emparejamiento exacto de marco | 8,64 | 67,38 | +58,74 |
-| JSON válido según esquema | 62,98 | 100,00 | +37,02 |
+| Precision de intencion | 35,27 | 88,03 | +52,76 |
+| F1 macro de intencion | 39,79 | 84,06 | +44,27 |
+| F1 micro de pares de slot exactos | 19,38 | 80,26 | +60,88 |
+| Exact frame match | 8,64 | 70,11 | +61,47 |
+| JSON valido segun esquema | 62,98 | 100,00 | +37,02 |
 
-El intervalo de confianza bootstrap del 95 % para la mejora en emparejamiento exacto de marco es [+56,89, +60,49] puntos porcentuales (1.000 remuestras, semilla 137). Las cinco intenciones con peor F1 son `cooking_query` (soporte 0, F1 0 %), `general_greet` (soporte 1, F1 0 %), `music_settings` (soporte 6, F1 25 %), `iot_hue_lighton` (soporte 3, F1 57,14 %) y `general_quirky` (soporte 169, F1 64,46 %). El autor advierte de que la comparación mide la adaptación a la tarea con un prompt fijo y no el mejor flujo posible del modelo base.
+El intervalo de confianza bootstrap pareado al 95 % para el cambio en exact frame match es [+59,55, +63,21] puntos porcentuales (1.000 remuestreos, semilla 137). Las cinco intenciones con menor F1 son `cooking_query` (0 % con soporte 0), `general_greet` (18,18 % con soporte 1), `music_settings` (25,00 % con soporte 6), `iot_hue_lighton` (50,00 % con soporte 3) y `general_quirky` (60,82 % con soporte 169). El autor advierte que el modelo base se evaluo zero-shot sin decodificacion restringida ni busqueda de prompt, por lo que la comparacion mide la adaptacion a la tarea bajo un prompt fijo y no el mejor flujo alcanzable por la base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 6,4 GB solo para pesos, más overhead de activaciones y caché KV; con cuantización a 8 bits se reduciría a unos 3,5 GB y a 4 bits a unos 2 GB, aunque el repositorio solo publica pesos BF16.
-- GPU recomendadas: A100, H100 o L40S para producción con concurrencia; una RTX 4090 (24 GB) o RTX 3090 (24 GB) es más que suficiente para una instancia en BF16.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en BF16 (por ejemplo RTX 3060 Ti, RTX 4060 Ti, RTX 4070) y en GPUs con 4-6 GB si se cuantiza.
-- Opciones de despliegue: transformers con `AutoModelForCausalLM` (soporte nativo), text-generation-inference (el tag `text-generation-inference` y `endpoints_compatible` están presentes), vLLM y llama.cpp/Ollama si se generan pesos GGUF, aunque el autor no los publica.
-- Latencia y throughput: no disponibles; el autor no publica mediciones de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia en BF16: aproximadamente 6,4 GB solo para pesos (2 bytes por parametro sobre 3,18 mil millones), mas overhead de activaciones y cache KV; en la practica conviene reservar 8-10 GB.
+- En cuantizacion de 8 bits los pesos ocuparian unos 3,2 GB y en 4 bits unos 1,6 GB, aunque el repositorio no distribuye pesos cuantizados y habria que generarlos con herramientas externas.
+- GPU recomendadas: A100, H100 o L40S para despliegue con concurrencia; una RTX 4090 (24 GB) o RTX 3090 (24 GB) cubre holgadamente la inferencia en BF16.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en BF16 (por ejemplo RTX 3060 Ti, RTX 4060 Ti 16 GB, RTX 4070) y en tarjetas de 6-8 GB con cuantizacion.
+- Opciones de despliegue: Transformers con `AutoModelForCausalLM` y `Qwen3ForCausalLM`; el tag `text-generation-inference` y `endpoints_compatible` sugiere compatibilidad con TGI y endpoints gestionados. No se documentan instrucciones para vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Kanana-Korean-RequestJSON-3B | 3,18 B | No disponible | Marco JSON MASSIVE (coreano) | kanana-open-license | Hugging Face |
-| kakaocorp/kanana-2-3b-instruct (base) | 3,18 B | No disponible | Asistente general (coreano) | kanana-open-license | Hugging Face |
-| Qwen3 4B Instruct | ~4 B | No disponible en la información | Asistente general multilingüe | Apache 2.0 (según familia Qwen3) | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kanana-Korean-RequestJSON-3B | 3,18 mil millones | no disponible | Qwen3 + LoRA fusionado para JSON de intencion/slots | kanana-open-license | Hugging Face (orqan137) |
+| kakaocorp/kanana-2-3b-instruct | 3,18 mil millones | no disponible | Modelo base instructivo en coreano | kanana-open-license | Hugging Face (Kakao) |
+| Modelos NLU discriminativos tipo BERT coreano | variable (tipicamente 100-300 millones) | limitado | Clasificacion de intencion y etiquetado BIO | variable | Hugging Face |
 
-La comparación directa solo es posible con el modelo base, del que este deriva y sobre el que mejora entre 43 y 59 puntos en las métricas de la tarea. Frente a un asistente general como Qwen3 4B, la diferencia es de especialización: este modelo gana en consistencia de esquema y en precisión de intenciones MASSIVE, pero pierde toda capacidad conversacional abierta y multilingüe. No se dispone de datos de benchmarks de terceros para establecer comparaciones adicionales.
+Frente al modelo base, la diferencia medida esta en la tabla de benchmarks: este checkpoint mejora el exact frame match en mas de 61 puntos porcentuales en la tarea MASSIVE. Frente a clasificadores discriminativos, la ventaja es la salida generativa unificada en JSON, a costa de un tamano mayor y de no normalizar valores. No se dispone de datos de rendimiento de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre la ontología fija de MASSIVE (60 intenciones, 55 tipos de slot); las peticiones fuera de esa ontología no están evaluadas y pueden producir marcos incorrectos.
-- Puede confundir intenciones, omitir slots o generar JSON inválido en producción; el autor exige validar cada marco antes de ejecutar acciones.
-- No normaliza fechas ni horas, no resuelve ambigüedad de intención y no llama a herramientas.
-- El rendimiento se midió con un único prompt fijo, decodificación greedy y una sola semilla de entrenamiento; no hay evaluación en tráfico real ni en dominios distintos de MASSIVE.
-- Idiomas: solo coreano; no se documenta comportamiento en otros idiomas.
-- Licencia kanana-open-license: es una licencia propia de Kakao, no una licencia open source estándar; conviene revisar el archivo LICENSE antes de un uso comercial.
-- Sesgos: no se documentan análisis de sesgo; al entrenarse sobre MASSIVE, hereda los sesgos de composición de ese corpus.
-- Riesgo de alucinación: limitado por la tarea cerrada, pero puede inventar valores de slot o etiquetas fuera de la lista permitida si el prompt se desvía del formato de evaluación.
-- El repositorio no incluye pesos cuantizados ni datos de latencia, lo que dificulta planificar un despliegue en producción sin pruebas propias.
+- Sesgos: no se documentan analisis de sesgo; al derivar de un modelo coreano y de MASSIVE, puede heredar sesgos del corpus y del modelo base.
+- Alucinacion: el modelo puede confundir intenciones, omitir slots o generar valores que no aparecen en la entrada, aunque la validacion de esquema en la aplicacion filtra parte de estos errores.
+- Fuera del ontologia MASSIVE el comportamiento no esta garantizado; el autor indica explicitamente que esta pensado para esa ontologia fija.
+- No normaliza fechas ni horas, no resuelve ambiguedad de intencion y no llama herramientas; la validacion y ejecucion de acciones recae en la aplicacion.
+- Limitacion idiomatica: solo se evalua en coreano; no hay datos de rendimiento en otras lenguas.
+- Restricciones de licencia: kanana-open-license (license: other); es necesario revisar los terminos del archivo LICENSE del repositorio antes de un uso comercial.
+- Evaluacion limitada: una sola semilla de entrenamiento, sin evaluacion en dominio cruzado ni con trafico de produccion; el autor lo advierte en la model card.
+- El modelo base sin ajustar se evaluo zero-shot sin decodificacion restringida, por lo que la comparacion no representa el mejor flujo posible del base.
+- Intenciones con bajo rendimiento: `general_greet`, `music_settings`, `iot_hue_lighton` y `general_quirky` muestran F1 bajo, con soporte muy pequeno en algunos casos.
 
 ## Enlaces
 
@@ -102,9 +99,8 @@ La comparación directa solo es posible con el modelo base, del que este deriva 
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-3b-instruct
 - Dataset MASSIVE: https://huggingface.co/datasets/AmazonScience/massive
 - README en coreano: README_KO.md (en el repositorio)
-- Guía de reproducción: REPRODUCE.md (en el repositorio)
-- Métricas completas: benchmarks.json (en el repositorio)
+- Guia de reproduccion: REPRODUCE.md (en el repositorio)
+- Metricas completas: benchmarks.json (en el repositorio)
 - Ejemplos de salida: examples/outputs.json (en el repositorio)
-- Visor interactivo: examples/viewer.html (en el repositorio)
+- Notas de version: RELEASE_NOTES.md (en el repositorio)
 - Resumen de entrenamiento: training_summary.json (en el repositorio)
-- Licencia: LICENSE (en el repositorio)

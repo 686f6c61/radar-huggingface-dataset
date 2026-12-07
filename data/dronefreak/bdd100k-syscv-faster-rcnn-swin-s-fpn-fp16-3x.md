@@ -2,52 +2,58 @@
 
 ## Resumen
 
-El modelo `dronefreak/bdd100k-syscv-faster-rcnn-swin-s-fpn-fp16-3x` es un detector de objetos de dos etapas (Faster R-CNN) con backbone Swin Transformer Small y cuello FPN, entrenado sobre el dataset BDD100K para deteccion en escenas de conduccion autonoma. No es un modelo de lenguaje, sino un checkpoint de vision por computador empaquetado para la libreria MMDetection. Lo publica el usuario `dronefreak` como espejo (mirror) de un modelo del zoo oficial de SysCV (ETH Zurich), cuyo servidor de descargas `dl.cv.ethz.ch` esta fuera de linea.
+Este repositorio contiene un espejo del checkpoint Faster R-CNN con backbone Swin-Small y cuello FPN, entrenado en FP16 durante 36 epocas (esquema 3x) sobre el split de entrenamiento de BDD100K para deteccion de objetos en escenas de conduccion. El modelo original procede del zoo de modelos de SysCV (ETH Zurich) para BDD100K, con 10 clases de trafico. El autor del espejo, dronefreak, lo publica ante la caida del host original `dl.cv.ethz.ch`, recuperando los pesos desde la Wayback Machine y fijando un entorno reproducible con mmdetection 2.28.2.
 
-El interes practico del repositorio es la recuperacion del checkpoint original desde la Wayback Machine (captura del 19 de febrero de 2025), junto con un entorno de dependencias fijado (PyTorch 2.0.1, mmcv-full 1.7.2, MMDetection 2.28.2 sobre Python 3.10) y un script de inferencia (`infer.py`) que admite imagenes, carpetas, video y webcam. Esto resuelve un problema de reproducibilidad: sin el mirror, los pesos de este modelo del zoo de SysCV serian inaccesibles.
+No es un modelo de lenguaje: es un detector de objetos de vision por computador pensado para imagenes y video de conduccion autonoma. La relevancia actual reside en que preserva un baseline de referencia del zoo de SysCV con verificacion de pesos (MD5 coincidente) y de predicciones frente a los ficheros archivados, algo poco habitual en espejos de terceros.
 
-El modelo tiene 66.168.100 parametros (segun el archivo safetensors), un tamano de repositorio de 1,2 GB y detecta 10 clases de BDD100K (peatones, ciclistas, coches, camiones, autobuses, trenes, motos, bicicletas, semaforos y senales de trafico). Su licencia es la de BDD100K, restringida a uso educativo, de investigacion y sin animo de lucro.
+El modelo tiene 66.168.100 parametros, entrada nativa de 1280 x 720 (sin reescalado), y reporta un Box AP de 34,21 en validacion de BDD100K segun SysCV. Se distribuye en safetensors y en el `.pth` original, con licencia BDD100K (uso educativo, de investigacion y sin animo de lucro).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Faster R-CNN con backbone Swin Transformer Small (Swin-S) y FPN |
+| Arquitectura | Faster R-CNN con backbone Swin Transformer Small (patch 4, ventana 7) y FPN |
 | Parametros totales | 66.168.100 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision; entrada de imagen 1280 x 720) |
-| Tipos de cuantizacion | no disponible (checkpoint en FP16; no se documentan variantes GGUF, INT8 ni otras) |
-| Idiomas soportados | no disponible (modelo de vision, no procesa texto) |
-| Licencia | BDD100K (`other`), uso educativo, de investigacion y sin animo de lucro |
-| Formato de pesos | safetensors (con equivalente `.pth` original) |
+| Tipos de cuantizacion | no disponible (pesos en FP16; sin variantes GGUF/INT8 publicadas) |
+| Idiomas soportados | no aplica (vision; etiquetas de clase en ingles) |
+| Licencia | BDD100K (educational, research and not-for-profit use); config de SysCV Apache-2.0 |
+| Formato de pesos | safetensors (`model.safetensors`) y `.pth` original |
+| Clases | 10: pedestrian, rider, car, truck, bus, train, motorcycle, bicycle, traffic light, traffic sign |
+| Entrada | 1280 x 720 RGB, media y desviacion estandar de ImageNet |
+| Libreria | mmdetection 2.28.2 (mmcv-full 1.7.2, torch 2.0.1, Python 3.10) |
+| Tamano del repo | 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un detector Faster R-CNN de dos etapas. El backbone es Swin Transformer Small, un transformer jerarquico con atencion por ventanas desplazadas (shifted windows) descrito en el paper "Swin Transformer: Hierarchical Vision Transformer using Shifted Windows" (ICCV 2021, arXiv:2103.14030). Sobre el backbone se aplica una FPN y las cabezas de clasificacion y regresion de cajas propias de Faster R-CNN. La entrada es la resolucion nativa de BDD100K, 1280 x 720, sin redimensionado, en RGB con media y desviacion tipica de ImageNet.
+Faster R-CNN de dos etapas: el backbone es un Swin Transformer Small con atencion de ventanas desplazadas, que produce mapas de caracteristicas jerarquicos; sobre el se aplica un FPN multi-escala que alimenta la RPN y la cabeza de clasificacion y regresion de cajas. La entrada se procesa a resolucion nativa de BDD100K (1280 x 720) sin reescalado, con normalizacion ImageNet. El backbone se inicializa con pesos de ImageNet (`swin_small_patch4_window7_224.pth`).
 
-El entrenamiento se realizo sobre las 70.000 imagenes de entrenamiento de BDD100K durante 36 epocas (esquema "3x"), con AdamW, learning rate 0,0001, weight decay 0,05, decaimiento en las epocas 27 y 33, batch de 32 (8 GPU x 2 imagenes), entrenamiento multi-escala con 6 escalas entre (1280, 600) y (1280, 720) y precision mixta FP16. El backbone se inicializa con pesos de ImageNet (`swin_small_patch4_window7_224.pth`). En test se aplica umbral de score 0,05, NMS con IoU 0,5 y un maximo de 100 cajas por imagen. No se documenta RLHF, DPO ni tecnicas de decodificacion especulativa, al no ser un modelo generativo.
+El entrenamiento usa el split train de BDD100K (70.000 imagenes), 36 epocas (esquema 3x), optimizador AdamW con lr 0.0001 y weight decay 0.05, decaimiento de lr en las epocas 27 y 33, batch de 32 (8 GPUs x 2) y entrenamiento multi-escala con 6 escalas entre (1280, 600) y (1280, 720), en FP16. En inferencia se aplica umbral de score 0.05, NMS con IoU 0.5 y un maximo de 100 cajas por imagen. El espejo incluye `infer.py` para imagen, carpeta de imagenes, video y webcam, con salida opcional en formato JSON de BDD100K.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de escenas de conduccion, con 10 clases de BDD100K: pedestrian, rider, car, truck, bus, train, motorcycle, bicycle, traffic light y traffic sign.
-- Salida en formato BDD100K mediante la opcion `--json out.json` del script de inferencia.
-- Inferencia sobre imagen individual, carpeta de imagenes, archivo de video y webcam en directo (`infer.py 0 --show`).
-- Umbral de score configurable (`--score-thr`, por defecto 0,3) y limite de frames procesados (`--max-frames`).
-- Ejecucion en CPU o GPU (entornos `requirements-cpu.txt` y `requirements-cu118.txt`).
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso ni procesamiento de lenguaje natural, al ser un modelo puramente de vision.
+- Deteccion de objetos en imagenes de escenas de conduccion en las 10 clases de BDD100K.
+- Deteccion sobre video frame a frame (el script de inferencia acepta ficheros de video).
+- Deteccion en tiempo real desde webcam (modo `--show`).
+- Salida estructurada en formato JSON compatible con BDD100K, con umbral de score configurable (por defecto 0.3).
+- Deteccion multi-escala gracias al FPN, con mejor rendimiento en objetos grandes (APl 56,0 en val) que en pequenos (APs 16,4).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; es exclusivamente un detector visual.
+- No dispone de modo thinking, vision generativa, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Investigacion en deteccion para conduccion autonoma: sirve como baseline reproducible del zoo de SysCV para comparar arquitecturas (Faster R-CNN + Swin-S frente a otros detectores) sobre el split de validacion de BDD100K con la metrica Box AP.
-- Reproduccion de resultados academicos: el repositorio incluye las predicciones y ficheros de score originales de SysCV en `original/`, lo que permite verificar publicaciones que citen este checkpoint sin depender de `dl.cv.ethz.ch`.
-- Prototipado de sistemas ADAS: el modelo detecta peatones, vehiculos, semaforos y senales a 1280 x 720, resolucion nativa de camaras de salpicadero, lo que facilita integrarlo en pipelines de percepcion experimental.
-- Analisis offline de video de trafico: `infer.py` acepta archivos de video y exporta detecciones en formato BDD100K, util para anotar o auditar grabaciones de flotas y estudiar la distribucion de clases.
-- Demostraciones y docencia: el script admite webcam y visualizacion en tiempo real (`--show`), lo que permite montar demos de deteccion en directo con un entorno fijado y reproducible.
-- Verificacion de integridad de pesos: el repositorio incluye MD5 (`75a734fddf2e0c5fdc74313bd16f8fed`) y comprobaciones de equivalencia con las predicciones de SysCV, util en auditorias de modelos recuperados de archivos.
+- Baseline de investigacion en deteccion para conduccion autonoma: sirve como referencia reproducible del zoo de SysCV para comparar nuevos detectores sobre BDD100K, con pesos verificados por MD5 y predicciones archivadas para validacion.
+- Preetiquetado de datasets de trafico: el modelo puede generar cajas candidatas sobre imagenes o video de nuevas grabaciones y exportarlas en JSON de BDD100K, reduciendo el trabajo de anotacion manual antes de la revision humana.
+- Auditoria de espejos y reproducibilidad: al incluir `original/` con predicciones y scores de SysCV, permite comprobar la equivalencia numerica de un despliegue propio frente al original (621 de 622 cajas coinciden a IoU >= 0.5).
+- Analisis de escenas diurnas y nocturnas: la model card demuestra detecciones sobre clips de val de dia y de noche, util para estudiar el comportamiento del detector en condiciones de iluminacion adversas.
+- Prototipado de sistemas ADAS en laboratorio: con 0,09 s/imagen en una RTX 4070 SUPER, es viable para experimentos de percepcion en tiempo casi real sin infraestructura de datacenter.
+- Deteccion de peatones y ciclistas para estudios de seguridad vial: las clases pedestrian, rider, bicycle y motorcycle permiten analizar interacciones en intersecciones y trayectos urbanos.
+- Integracion en pipelines de mmdetection existentes: al conservar la config de SysCV, se puede cargar en proyectos que ya usan mmdetection 2.x sin reescribir el codigo de inferencia.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (procedentes de los ficheros de score de SysCV), Box AP estilo COCO sobre BDD100K:
+Resultados declarados por el autor del modelo (Box AP en BDD100K, segun SysCV; metrica no verificada de forma independiente):
 
 | Split | AP | AP50 | AP75 | APs | APm | APl |
 |---|---|---|---|---|---|---|
@@ -56,46 +62,56 @@ Resultados declarados por el autor del modelo (procedentes de los ficheros de sc
 
 AP por clase en validacion:
 
-| pedestrian | rider | car | truck | bus | train | motorcycle | bicycle | traffic light | traffic sign |
-|---|---|---|---|---|---|---|---|---|---|
-| 36,4 | 29,6 | 51,9 | 46,5 | 49,4 | 7,3 | 27,4 | 28,9 | 25,3 | 39,6 |
+| Clase | AP |
+|---|---|
+| pedestrian | 36,4 |
+| rider | 29,6 |
+| car | 51,9 |
+| truck | 46,5 |
+| bus | 49,4 |
+| train | 7,3 |
+| motorcycle | 27,4 |
+| bicycle | 28,9 |
+| traffic light | 25,3 |
+| traffic sign | 39,6 |
 
-El valor de mAP declarado en el model-index es 34,21 (Box AP en validacion, marcado como `verified: false`). No se han publicado en la informacion disponible resultados comparativos con otros modelos en una tabla propia; los datos de la model card son los unicos disponibles.
+Rendimiento de inferencia declarado: 0,09 s/imagen en RTX 4070 SUPER y 2,4 s/imagen en CPU con 8 hilos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 66,2 millones de parametros en FP16 el peso de los pesos ronda los 130 MB, pero el consumo real depende del framework (MMDetection) y del tamano de entrada (1280 x 720) y del batch.
-- GPU recomendadas: no se especifican en la model card; el entorno fijado usa CUDA 11.8 (`requirements-cu118.txt`), compatible con GPUs NVIDIA modernas. El autor indica que el entorno CUDA no se ha probado.
-- Cabe en GPU de consumo: muy probablemente si, dado el tamano reducido del modelo, aunque no se documenta una prueba concreta en RTX 4090, RTX 3090 ni similares.
-- Opciones de despliegue: MMDetection 2.28.2 con mmcv-full 1.7.2 y PyTorch 2.0.1 sobre Python 3.10, mediante el script `infer.py` incluido. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de vision).
-- Latencia y throughput: 2,4 s por imagen con 8 hilos de CPU, segun la model card. No se documenta latencia en GPU.
+- VRAM estimada: no disponible de forma explicita; con 66,2 M de parametros en FP16 y entrada de 1280 x 720, el consumo es moderado y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: RTX 4070 SUPER verificada por el autor (0,09 s/imagen); cualquier GPU con al menos 8 GB de VRAM deberia ser suficiente para inferencia.
+- Cabe en GPU de consumo: si, incluidas gamas medias con 8 GB o mas.
+- Despliegue: mmdetection 2.28.2 con mmcv-full 1.7.2 y torch 2.0.1 (CUDA 11.8 o CPU); el repo incluye `infer.py` y ficheros de requisitos para ambos entornos. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de vision).
+- Latencia: 0,09 s/imagen en RTX 4070 SUPER; 2,4 s/imagen en CPU con 8 hilos. Throughput agregado no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de resultados de otros detectores sobre BDD100K con los que comparar directamente (mismo backbone, misma resolucion y mismo protocolo de evaluacion). La model card solo referencia el propio zoo de SysCV como origen, sin tabla comparativa. Por tanto:
+No se han publicado en la informacion disponible comparativas directas con otros detectores sobre BDD100K (por ejemplo, variantes YOLO o DETR entrenadas en el mismo dataset). La model card solo aporta los resultados del propio checkpoint frente a las predicciones archivadas de SysCV, no frente a terceros.
 
-| Modelo | Parametros | Contexto/entrada | Box AP (BDD100K val) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | AP val BDD100K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Faster R-CNN Swin-S-FPN) | 66,2 M | 1280 x 720 | 34,2 | BDD100K (no comercial) | Hugging Face (mirror) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Este modelo (Faster R-CNN Swin-S-FPN) | 66,2 M | 1280 x 720 | 34,2 | BDD100K | Hugging Face (espejo) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: los pesos derivan de BDD100K y quedan sujetos a su licencia (`LICENSE.txt`), limitada a uso educativo, de investigacion y sin animo de lucro. No se permite uso comercial sin autorizacion.
-- El modelo solo detecta las 10 clases de BDD100K; cualquier objeto fuera de ese conjunto (por ejemplo, animales, obstaculos o senalizacion no contemplada) no se reconoce.
-- Rendimiento muy desigual por clase: `train` obtiene un AP de 7,3 frente a 51,9 en `car`, lo que refleja el desbalanceo del dataset y limita su uso en clases minoritarias.
-- Verificacion incompleta: la copia no reproduce exactamente las predicciones de SysCV (18 de 622 cajas identicas en 20 imagenes de validacion; mayor diferencia de score 0,1729). La causa no se investigo.
-- El entorno CUDA no se ha probado; solo se valido la inferencia en CPU. La pila de dependencias esta fijada a versiones antiguas (MMDetection 2.x), lo que complica su integracion en proyectos modernos.
-- Riesgo de falsos positivos y negativos en condiciones adversas (noche, lluvia, oclusiones), habitual en detectores entrenados sobre BDD100K; el umbral de score por defecto (0,3) es un compromiso que conviene ajustar por caso de uso.
-- No es un modelo generativo: no produce texto, no razona y no admite instrucciones en lenguaje natural. Cualquier uso que requiera descripcion semantica exige un modelo adicional (por ejemplo, un VLM).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha; es un mirror reciente (creado el 27 de noviembre de 2026) sin comunidad que lo valide.
+- Rendimiento muy bajo en la clase train (AP 7,3), probablemente por desequilibrio de clases en BDD100K; no es fiable para esa categoria.
+- Rendimiento limitado en objetos pequenos (APs 16,4), relevante en escenas con senalizacion o peatones lejanos.
+- El modelo solo cubre las 10 clases de BDD100K; no detecta otras categorias sin reentrenamiento.
+- Licencia BDD100K restringida a uso educativo, de investigacion y sin animo de lucro: el uso comercial requiere revisar los terminos del dataset y del checkpoint.
+- La metrica AP 34,21 esta marcada como no verificada (`verified: false`) en el model-index; procede de los ficheros de score de SysCV, no de una evaluacion independiente.
+- La verificacion del espejo muestra 621 de 622 cajas coincidentes a IoU >= 0.5 y 18 cajas identicas exactas; la causa de la discrepancia es desconocida segun el autor.
+- Depende de un stack antiguo (mmdetection 2.x, mmcv-full 1.7.2, torch 2.0.1) que puede complicar la integracion en entornos modernos.
+- Riesgo de falsos positivos y negativos en condiciones de baja iluminacion, oclusion o climas adversos, no cuantificado en la informacion disponible.
+- El espejo depende de la Wayback Machine para los pesos originales; la disponibilidad futura del host de SysCV no esta garantizada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-syscv-faster-rcnn-swin-s-fpn-fp16-3x
-- Licencia BDD100K: https://huggingface.co/dronefreak/bdd100k-syscv-faster-rcnn-swin-s-fpn-fp16-3x/blob/main/LICENSE.txt
-- Repositorio SysCV BDD100K model zoo: https://github.com/SysCV/bdd100k-models/tree/main/det
-- Config de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/det/configs/det/faster_rcnn_swin-s_fpn_fp16_3x_det_bdd100k.py
-- Paper Swin Transformer (ICCV 2021): https://arxiv.org/abs/2103.14030
-- Pesos ImageNet del backbone Swin-S: https://github.com/SwinTransformer/storage/releases/download/v1.0.0/swin_small_patch4_window7_224.pth
-- Dataset BDD100K (referencia en Hugging Face): https://huggingface.co/datasets/dronefreak/BDD100K
+- Repositorio de modelos de SysCV (BDD100K): https://github.com/SysCV/bdd100k-models/tree/main/det
+- Config original de SysCV: https://github.com/SysCV/bdd100k-models/blob/0935a8a3eb4c7442efdce2a8ce4b93fbe585be15/det/configs/det/faster_rcnn_swin-s_fpn_fp16_3x_det_bdd100k.py
+- Paper de Swin Transformer: https://arxiv.org/abs/2103.14030
+- Pesos de inicializacion ImageNet del backbone: https://github.com/SwinTransformer/storage/releases/download/v1.0.0/swin_small_patch4_window7_224.pth
+- Licencia del modelo: https://huggingface.co/dronefreak/bdd100k-syscv-faster-rcnn-swin-s-fpn-fp16-3x/blob/main/LICENSE.txt
+- Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K

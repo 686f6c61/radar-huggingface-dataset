@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "TheBigBlockPC/qwen4-anti-loop",
+  "slug": "thebigblockpc-qwen4-anti-loop",
+  "author": "TheBigBlockPC",
+  "url": "https://huggingface.co/TheBigBlockPC/qwen4-anti-loop",
+  "created_at": "2026-12-06T22:32:26.000Z",
+  "updated_at": "2026-12-06T22:44:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "llama.cpp",
+    "qwen4",
+    "anti-loop",
+    "reasoning",
+    "model-editing",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 250368,
+  "parameters_human": "250368",
+  "storage_bytes": 1001824,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

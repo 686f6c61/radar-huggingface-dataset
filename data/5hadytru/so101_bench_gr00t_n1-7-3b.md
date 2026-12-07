@@ -2,92 +2,112 @@
 
 ## Resumen
 
-El modelo `5hadytru/so101_bench_GR00T_N1.7-3B` es un ajuste fino del modelo de robotica `nvidia/GR00T-N1.7-3B` (familia GR00T N1.7, NVIDIA) especializado en el brazo robotico SO-101 sobre las tareas de sobremesa del banco simulado SO-101 Bench. Es un modelo VLA (vision-language-action) que recibe imagenes de camaras, el estado de las articulaciones y una instruccion en lenguaje natural, y devuelve un chunk de acciones motoras de 16 pasos. Se distribuye como un checkpoint de la comunidad (autor `5hadytru`) con 0 descargas y 0 likes en el momento de la consulta.
+so101_bench_GR00T_N1.7-3B es un modelo de visión-lenguaje-acción (VLA) para robótica, resultado del ajuste fino de nvidia/GR00T-N1.7-3B sobre el conjunto de tareas de manipulación de mesa del benchmark SO-101 Bench. Lo publica el usuario 5hadytru como artefacto asociado al artículo "SO-101 Bench: Accessible Spatial Manipulation" (arXiv 2610.36420) y está pensado para controlar un brazo robótico SO-101 de bajo coste en tareas de colocación espacial: depositar objetos en un contenedor, en un contenedor con nombre, junto a una referencia, entre dos objetos o desplazamientos direccionales.
 
-El interes principal es que demuestra un flujo completo de ajuste de un modelo fundacional de robotica sobre un embodiment concreto (SO-101, 5 articulaciones de brazo mas pinza) usando datos simulados generados en Isaac Lab. Solo se han entrenado los modulos de la cabeza de accion (proyector, modelo de difusion y VLLN) mientras el backbone VLM (Cosmos-Reason2-2B) permanece congelado, lo que reduce coste de entrenamiento. El entrenamiento se detuvo en el paso 16.000, antes de completar el schedule previsto de 20.000 pasos.
+El modelo conserva la arquitectura de GR00T N1.7: un backbone VLM (Cosmos-Reason2-2B) congelado durante el ajuste fino y una cabeza de acción entrenada que genera chunks de 16 pasos de acciones conjuntas. El resultado es un checkpoint de 3.144.016.000 parámetros (unos 6,9 GB en safetensors) que consume cuatro flujos de vídeo a 640×480, el estado articular de 6 grados de libertad y una instrucción en lenguaje natural.
 
-La relevancia es acotada y experimental: es un checkpoint de investigacion para evaluar politicas VLA en manipulacion de sobremesa, con una tasa de exito del 48,7% (19/39 episodios) en su propio conjunto de validacion simulado. No es un modelo de proposito general ni se ha validado en hardware real segun la informacion disponible.
+Su relevancia es práctica: demuestra que un modelo fundacional de robótica de 3B puede adaptarse a un brazo educativo con unas 36 horas de entrenamiento en 4× A100-80GB y alcanzar un 48,7 % de éxito en el conjunto de validación del benchmark, con resultados comparables entre los checkpoints 12k, 14k y 16k. Es un punto de partida reproducible para quien quiera replicar o extender el benchmark, no un modelo de propósito general listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action) basada en GR00T N1.7; backbone VLM Cosmos-Reason2-2B congelado mas cabeza de accion entrenada (proyector, modelo de difusion, VLLN) |
-| Parametros totales | 3.144.016.000 (3,14 B, dato real de safetensors) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (horizonte de accion de 16 pasos) |
-| Tipos de cuantizacion | no disponible (entrenado en bf16) |
-| Idiomas soportados | no disponible (recibe instrucciones de tarea como texto, sin cobertura de idiomas declarada) |
-| Licencia | other (license_link a nvidia/GR00T-N1.7-3B) |
+| Arquitectura | VLA: backbone VLM Cosmos-Reason2-2B (congelado) + cabeza de acción con projector, modelo de difusión y VLLN |
+| Parametros totales | 3.144.016.000 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la entrada es una observación por paso con horizonte de acción de 16 pasos) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bf16) |
+| Idiomas soportados | no disponible (instrucciones de tarea en lenguaje natural; el dataset usa descripciones de tarea, idioma no declarado) |
+| Licencia | other (remite a la licencia de nvidia/GR00T-N1.7-3B) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 6,9 GB |
+| Pipeline | robotics |
+| Libreria | gr00t |
+| Embodiment | NEW_EMBODIMENT |
+| Entradas | video: overhead, wrist, overhead_init, wrist_init (640×480); state: single_arm (5) + gripper (1); language: task_description |
+| Salidas | action: single_arm (relativa al estado) + gripper (absoluta), horizonte de 16 pasos |
+| Checkpoint | 16000 (final de la ejecución) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo VLA de la familia GR00T N1.7. La arquitectura combina un backbone VLM (Cosmos-Reason2-2B) encargado de procesar la vision y el lenguaje, y una cabeza de accion que genera las trayectorias motoras; en este ajuste fino la cabeza incluye proyector, modelo de difusion y VLLN. Durante el entrenamiento se congelaron tanto el LLM del backbone VLM como la torre de vision, y solo se actualizaron los modulos de la cabeza de accion. El modelo trabaja sobre el embodiment etiquetado como `NEW_EMBODIMENT`, con entradas de video (`overhead`, `wrist`, `overhead_init`, `wrist_init`), estado (`single_arm` de 5 grados de libertad y `gripper` de 1), accion (`single_arm` relativo al estado y `gripper` absoluto) y lenguaje (instruccion textual de tarea).
+El modelo parte de GR00T N1.7-3B, un VLA compuesto por un backbone de visión-lenguaje Cosmos-Reason2-2B y una cabeza de acción específica del embodiment. Durante el ajuste fino solo se entrenaron los módulos de la cabeza de acción (projector, modelo de difusión y VLLN), mientras que el LLM y la torre de visión del backbone VLM permanecieron congelados. La cabeza produce chunks de 16 pasos: las cinco articulaciones del brazo se predicen en forma relativa al estado actual y el gripper en forma absoluta, en unidades calibradas de LeRobot.
 
-Los datos de entrenamiento proceden del dataset `5hadytru/so101_bench_sim_WM`, con 3.629 episodios y 1.996.120 frames a 30 fps simulados en Isaac Lab. Cada episodio incluye cuatro camaras de 640×480: `overhead` y `wrist` del frame actual, mas `overhead_init` y `wrist_init` (frames capturados cuando el episodio se estabiliza y mantenidos fijos durante todo el episodio, funcionando como "memoria de trabajo"). El ajuste fino se ejecuto con Isaac-GR00T @ `51d4c89`, batch global 640 (160 por GPU × 4 GPUs), LR pico 1e-4 con schedule coseno y 5% de warmup, weight decay 1e-5, precision bf16 y DeepSpeed ZeRO-2, sobre 4× A100-SXM4-80GB durante unas 36 horas (aproximadamente 8 s por paso). El preprocesado de imagen aplica borde corto 256, recorte 230×230 (fraccion 0,95) y reescalado a 256×256, con color jitter. El schedule sufrio un cambio en el paso 6.000 (de 51.000 a 20.000 pasos previstos) y un reinicio tras un fallo de almacenamiento en el paso 4.000, deteniendose el entrenamiento en el paso 16.000 por presupuesto de computo.
+Los datos de entrenamiento proceden del dataset 5hadytru/so101_bench_sim_WM, convertido de LeRobot v3.0 a v2.1: 3.629 episodios y 1.996.120 fotogramas a 30 fps simulados en Isaac Lab. Cada episodio incluye cuatro cámaras (overhead, wrist y sus versiones _init, que son los fotogramas asentados al inicio y se mantienen fijos como memoria de trabajo), estado y acción de 6 dimensiones y una descripción de tarea en lenguaje natural. El ajuste se hizo con el código NVIDIA/Isaac-GR00T en el commit 51d4c89, batch global de 640 (160 por GPU en 4 GPU), LR pico 1e-4 con cosine y 5 % de warmup, weight decay 1e-5, precisión bf16, AdamW y DeepSpeed ZeRO-2, durante 16.000 pasos (unas 36 horas en 4× A100-SXM4-80GB, ~8 s por paso). El preprocesado de imagen reduce el lado corto a 256, recorta a 230×230 (fracción 0,95) y reescala a 256×256, con color jitter como aumento. El schedule se recalculó a mitad de ejecución (de 51.000 a 20.000 pasos tras un reinicio desde el paso 4.000) y el entrenamiento se detuvo en 16.000 por presupuesto de cómputo; la configuración resuelta está en experiment_cfg/conf.yaml.
 
 ## Capacidades
 
-- Generacion de acciones motoras de manipulacion para el brazo SO-101: predice chunks de 16 pasos de `single_arm` (relativo al estado) y `gripper` (absoluto).
-- Percepcion visual multi-camara: procesa cuatro flujos de video (`overhead`, `wrist`, `overhead_init`, `wrist_init`) a 640×480.
-- Seguimiento de instrucciones en lenguaje natural para tareas de sobremesa: bins, named bin, next-to, between y movimientos direccionales.
-- Condicionamiento por estado de articulaciones: consume 6-D de posiciones articulares del SO-101 en unidades calibradas de LeRobot.
-- Memoria de trabajo basada en frames iniciales fijos (`overhead_init`, `wrist_init`) repetidos en cada consulta.
-- No se declara soporte de tool calling, function calling, agentes, multi-step reasoning generico ni capacidades de audio.
+- Control de manipulación robótica en tareas de mesa: bin, named bin, next-to, between y directional move sobre un brazo SO-101 de 6 grados de libertad (5 articulaciones más pinza).
+- Generación de acciones en chunks de 16 pasos, con brazo en coordenadas relativas y gripper en absolutas.
+- Condicionamiento por lenguaje natural: la instrucción de tarea se pasa como texto y guía la política.
+- Fusión de cuatro vistas de cámara, incluidas dos imágenes de referencia fijas (overhead_init, wrist_init) que actúan como memoria de trabajo del estado inicial de la escena.
+- Robustez parcial a cambios de apariencia: en validación rinde mejor con fondos y colores de robot aleatorizados (11/19) que en apariencia canónica (8/20).
+- Generalización limitada a objetos no vistos: 6/13 en objetos no vistos de clases vistas y 4/13 en clases no vistas.
+- No soporta tool calling, function calling, agentes multi-paso ni otras capacidades de texto: es una política robótica, no un asistente conversacional.
+- No se declaran capacidades de audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Manipulacion robotica de sobremesa en simulacion: el modelo se emplea para colocar objetos en contenedores o posiciones nombradas sobre una mesa simulada, devolviendo chunks de 16 acciones que el cliente SO-101 Bench ejecuta.
-- Investigacion en modelos VLA: sirve como punto de partida reproducible para estudiar el ajuste de GR00T N1.7 sobre un embodiment concreto con backbone congelado.
-- Evaluacion sim-to-real y benchmarking de politicas: al estar entrenado sobre tareas estandarizadas del SO-101 Bench, permite medir tasas de exito por split de objeto (vistos, objetos no vistos de clases vistas, clases no vistas) y por apariencia (canonica frente a aleatorizada).
-- Automatizacion de pick-and-place condicionada por lenguaje: se puede usar para comprobar el seguimiento de instrucciones de tarea (por ejemplo, "pon el objeto en el bin nombrado") en entornos simulados antes de transferir a hardware.
-- Estudio de memoria de trabajo en politicas: el uso de frames iniciales fijos permite analizar como influye el contexto visual estatico en la precision de la manipulacion.
-- Generacion de trayectorias de referencia en investigacion de control: las acciones relativas del brazo mas la accion absoluta de la pinza pueden alimentar controladores o compararse con politicas alternativas.
-- Base para nuevos ajustes finos sobre otros brazos o datasets: al ser un checkpoint derivado de GR00T N1.7, puede reajustarse para otros embodiments cambiando la configuracion de modalidad.
+- Evaluación reproducible del benchmark SO-101 Bench: servir el modelo con el servidor de inferencia de GR00T y ejecutar scripts/groot_eval.py para obtener las tasas de éxito por tarea y comparar con otros checkpoints o políticas.
+- Base para ajuste fino en nuevos brazos educativos: al mantener congelado el backbone VLM y entrenar solo la cabeza de acción, sirve como inicialización para adaptar GR00T a otros embodiments de bajo coste con presupuestos de cómputo modestos.
+- Investigación en manipulación espacial: las cinco tareas (bin, named bin, next-to, between, directional move) permiten estudiar cómo varía el éxito según relaciones espaciales y presencia de distractores.
+- Estudio de robustez visual: el conjunto de validación separa apariencia canónica y aleatorizada (fondos y colores de robot), de modo que el modelo sirve para medir la sensibilidad de una política VLA a cambios de dominio visual.
+- Docencia y laboratorios de robótica: con 6,9 GB de pesos y simulación en Isaac Lab, es viable montar prácticas de VLA sin acceso a hardware físico.
+- Referencia para pipelines de datos: el par dataset v2.1 y configuración de embodiment NEW_EMBODIMENT documenta el formato exacto (cámaras, estado, acción, horizonte) que espera un modelo GR00T, útil para preparar nuevos datasets.
+- Línea base en comparativas de políticas: sus resultados por split (vistos 9/13, no vistos de clases vistas 6/13, clases no vistas 4/13) sirven como referencia para nuevas políticas entrenadas con los mismos datos.
 
 ## Benchmarks y rendimiento
 
-No hay resultados en benchmarks estandar de lenguaje o codigo (MMLU, HumanEval, GSM8K, etc.). La model card publica validacion sobre el SO-101 Bench simulado. Conjunto de validacion `real_gr00t_val_v2`: 39 episodios (13 por split), horizonte de accion 16, intervalo de confianza del 95% de aproximadamente ±16 puntos porcentuales.
+Validación en SO-101 Bench simulado, conjunto retenido real_gr00t_val_v2 (39 episodios, 13 por split, 138 objetos del benchmark, aproximadamente la mitad con fondos y colores aleatorizados, horizonte de acción 16, IC del 95 % de ±16 pp):
 
-| Checkpoint | Exito | between | 4-obj bin | move | named bin | next-to |
+| Checkpoint | Éxito global | between | 4-obj bin | move | named bin | next-to |
 |---|---|---|---|---|---|---|
-| 16000 (este) | 19/39 (48,7%) | 3/9 | 0/3 | 6/9 | 6/9 | 4/9 |
+| 16000 (este) | 19/39 (48,7 %) | 3/9 | 0/3 | 6/9 | 6/9 | 4/9 |
+| 12000 | 22/39 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| 14000 | 22/39 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Desglose adicional: por split, vistos 9/13, objetos no vistos de clases vistas 6/13, clases no vistas 4/13; por apariencia, canonica 8/20, aleatorizada 11/19. Los checkpoints 12k y 14k obtuvieron 22/39 en el mismo conjunto, y las pruebas emparejadas indican que no hay diferencia significativa (McNemar p ≈ 0,5).
+Desglose por split del checkpoint 16000: objetos vistos 9/13, objetos no vistos de clases vistas 6/13, clases no vistas 4/13. Por apariencia: canónica 8/20, aleatorizada 11/19. Las pruebas pareadas entre 16k y 12k/14k no muestran diferencias significativas (McNemar p ≈ 0,5). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 3,14 B de parametros en bf16/fp16 los pesos ocupan en torno a 6,3 GB, a lo que hay que sumar activaciones y el procesado de cuatro flujos de video a 256×256.
-- GPU empleadas en entrenamiento: 4× A100-SXM4-80GB (batch global 640, aproximadamente 8 s/paso, unas 36 horas).
-- Encaje en GPU de consumo: no confirmado por la informacion disponible; el numero de parametros (3,14 B) es compatible con GPUs consumer de 16-24 GB, pero no se aporta una medicion de VRAM de inferencia.
-- Opciones de despliegue: servidor de inferencia GR00T (`gr00t/eval/run_gr00t_server.py`) con Isaac-GR00T @ `51d4c89`, LeRobot e Isaac Lab. Requiere acceso al modelo con gating `nvidia/Cosmos-Reason2-2B`.
-- Latencia y throughput de inferencia: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 3.144.016.000 parámetros en bf16 los pesos ocupan unos 6,3 GB, a los que hay que sumar el backbone Cosmos-Reason2-2B (acceso restringido en nvidia/Cosmos-Reason2-2B), las activaciones de las cuatro cámaras y el estado. En la práctica se recomienda una GPU con al menos 24 GB para margen operativo.
+- GPU recomendadas: A100-SXM4-80GB (la usada en entrenamiento, 4 unidades), H100 y A100 de 40 GB para servicio; RTX 4090 (24 GB) como opción consumer probable pero no verificada en la información disponible.
+- Cabe en GPU consumer: no confirmado; por tamaño de pesos es plausible en RTX 4090 o RTX 3090, pero requiere validación empírica y acceso al modelo base restringido.
+- Opciones de despliegue: servidor de inferencia oficial de Isaac-GR00T (gr00t/eval/run_gr00t_server.py con --embodiment-tag NEW_EMBODIMENT --device cuda --port 5555) en el commit 51d4c89. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Como referencia de cómputo, el entrenamiento consumió unas 36 horas en 4× A100-80GB con ~8 s por paso y batch global de 640.
+- Requisito adicional: el cliente de SO-101 Bench (source/so101_bench/so101_bench/utils/groot.py y scripts/groot_eval.py) implementa el mapeo de articulaciones sim ↔ LeRobot y el envío de las claves de observación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| so101_bench_GR00T_N1.7-3B (este) | 3,14 B | horizonte de accion 16 pasos | 19/39 (48,7%) en SO-101 Bench sim | other (license_link a GR00T N1.7) | Hugging Face, 0 descargas |
-| nvidia/GR00T-N1.7-3B (base) | no disponible en la informacion proporcionada | no disponible | no disponible para el base sin ajustar en este conjunto | other | Hugging Face (NVIDIA) |
-| Otros VLA comparables (por ejemplo, de la categoria de manipulacion robotica) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| so101_bench_GR00T_N1.7-3B (este) | 3,14 B | horizonte de acción 16 pasos | 48,7 % en SO-101 Bench sim (19/39) | other (heredera de GR00T N1.7) | Hugging Face, 64 descargas |
+| nvidia/GR00T-N1.7-3B | 3 B (aproximado, no confirmado) | no disponible | no disponible en este benchmark | otra, definida por NVIDIA | Hugging Face, modelo base |
+| Políticas específicas del benchmark SO-101 Bench | no disponible | no disponible | no disponible en la información proporcionada | no disponible | no disponible |
+
+No se dispone de datos publicados de otras políticas comparables en el mismo conjunto de validación dentro de la información proporcionada, por lo que la comparación cuantitativa con alternativas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Tasa de exito moderada: 48,7% (19/39) en el propio conjunto de validacion simulado, con intervalos de confianza amplios (±16 pp) y 0/3 en la tarea "4-obj bin".
-- Diferencia no significativa frente a checkpoints anteriores (12k y 14k con 22/39): este checkpoint de 16.000 pasos no mejora de forma estadisticamente demostrable a los previos.
-- Especifico de un embodiment y de un conjunto de tareas: entrenado solo para el brazo SO-101 y las tareas del SO-101 Bench (bin, named bin, next-to, between, move); no es un modelo de proposito general.
-- Validacion exclusivamente en simulacion (Isaac Lab): no se aporta evidencia de transferencia a un SO-101 real (sim-to-real no verificado).
-- Dependencia del formato de entrada: requiere usar `overhead_init` y `wrist_init` como frames iniciales fijos repetidos en cada consulta; un uso incorrecto de estas entradas degradara el comportamiento.
-- Requiere acceso al modelo con gating `nvidia/Cosmos-Reason2-2B` para el servidor de inferencia, lo que anade una dependencia externa y posibles restricciones de acceso.
-- Licencia "other": las condiciones de uso comercial vienen heredadas del enlace a `nvidia/GR00T-N1.7-3B`; deben revisarse antes de cualquier uso productivo.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que limita la validacion por parte de terceros.
-- No se declaran sesgos, idiomas soportados ni riesgos de alucinacion en texto; el modelo no es un generador de lenguaje de uso general.
+- Rendimiento moderado: 48,7 % de éxito global y 0/3 en la tarea 4-obj bin; no es adecuado para operación autónoma sin supervisión.
+- Generalización limitada: cae a 4/13 en clases de objetos no vistas y a 0/3 en bin con cuatro objetos, lo que indica dependencia de la apariencia y la disposición de los objetos.
+- Entrenado únicamente en simulación (Isaac Lab); el salto a un SO-101 físico no está validado en la información disponible.
+- Requiere mantener fijas las imágenes overhead_init y wrist_init repetidas en cada consulta; un uso incorrecto de estas claves degrada la política.
+- Dependencia del backbone Cosmos-Reason2-2B, cuyo acceso está restringido en Hugging Face; sin acceso no se puede servir el modelo.
+- Licencia "other" que remite a la de nvidia/GR00T-N1.7-3B: es imprescindible revisar sus términos antes de cualquier uso comercial, ya que no se declara permiso explícito.
+- Idiomas soportados no declarados; las instrucciones de tarea provienen del dataset y no hay evaluación multilingüe.
+- Riesgo de alucinación en el sentido de acciones plausibles pero incorrectas: la cabeza de difusión puede generar trayectorias que no cumplen la instrucción, especialmente con objetos o configuraciones fuera de distribución.
+- Sesgos no evaluados: no se han publicado análisis de sesgo por forma, color o material de los objetos, aunque el desglose por apariencia sugiere sensibilidad a colores y fondos.
+- Reproducibilidad condicionada: el schedule de LR se modificó a mitad de entrenamiento y hubo un reinicio desde el paso 4.000; la configuración resuelta está en experiment_cfg/conf.yaml, pero los resultados dependen del commit 51d4c89 del código.
+- Checkpoint detenido en 16.000 pasos frente a los 20.000 previstos, con LR aún en ~1,1e-5; los checkpoints 12k y 14k obtuvieron 22/39, sin diferencia significativa, lo que sugiere que el modelo puede estar cerca de su meseta con estos datos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/5hadytru/so101_bench_GR00T_N1.7-3B
 - Modelo base: https://huggingface.co/nvidia/GR00T-N1.7-3B
+- Licencia del modelo base: https://huggingface.co/nvidia/GR00T-N1.7-3B
 - Dataset de entrenamiento: https://huggingface.co/datasets/5hadytru/so101_bench_sim_WM
-- Repositorio de codigo Isaac-GR00T: https://github.com/NVIDIA/Isaac-GR00T
-- Modelo VLM gated requerido: https://huggingface.co/nvidia/Cosmos-Reason2-2B
+- Artículo (arXiv 2610.36420): https://huggingface.co/papers/2610.36420
+- Página del proyecto: https://so101-bench.github.io/
+- Código del benchmark: https://github.com/5hadytru/so101_bench
+- Código de entrenamiento e inferencia: https://github.com/NVIDIA/Isaac-GR00T
+- Backbone VLM (acceso restringido): https://huggingface.co/nvidia/Cosmos-Reason2-2B

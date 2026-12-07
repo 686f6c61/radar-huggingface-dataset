@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "MuseCarlosia/my-lora-model",
+  "slug": "musecarlosia-my-lora-model",
+  "author": "MuseCarlosia",
+  "url": "https://huggingface.co/MuseCarlosia/my-lora-model",
+  "created_at": "2026-12-03T05:01:51.000Z",
+  "updated_at": "2026-12-07T03:36:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "lora",
+    "en",
+    "zh",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 214591330873,
+  "storage_human": "214.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

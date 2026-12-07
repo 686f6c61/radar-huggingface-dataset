@@ -16,7 +16,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4756,
+  "downloads_30d": 4575,
   "trending_score": 0,
   "parameters": 571170440,
   "parameters_human": "571.2M",
@@ -33,8 +33,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Asher-1/multi_view_recon",
+  "renamed_at": "2026-12-07T02:28:26.072Z",
   "benchmarks": [],
   "sources": []
 }

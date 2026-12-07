@@ -2,51 +2,53 @@
 
 ## Resumen
 
-vits-vi_vn-vais1000-low-espeak es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su conjunto de voces Mimic3 y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. El modelo convierte texto en vietnamita (`vi-VN`) a audio, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su variante "low" indica una configuración de menor calidad o tamaño dentro de la familia de voces Mimic3, orientada a entornos con recursos limitados.
+vits-vi_vn-vais1000-low-espeak es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI como parte del catalogo de voces de Mimic 3 y empaquetado posteriormente por Phoonnx para su uso con la libreria ONNX phoonnx. El modelo convierte texto en vietnamita (vi-VN) a audio inteligible, tomando como entrada fonemas en alfabeto IPA generados mediante espeak-ng.
 
-El modelo resuelve el problema de la síntesis de voz offline en vietnamita dentro del ecosistema OVOS (Open Voice OS), permitiendo integrar TTS en asistentes de voz y aplicaciones locales sin depender de servicios en la nube. Al estar distribuido como ONNX y con un tamaño de repositorio de 0,1 GB, está pensado para ejecutarse en CPU y dispositivos de gama baja, lo que lo hace adecuado para sistemas embebidos y despliegues de borde.
+La relevancia de este modelo radica en su formato de despliegue: se distribuye como pesos ONNX dentro de un repositorio de apenas 0,1 GB, lo que lo hace adecuado para entornos con recursos limitados, como asistentes de voz embebidos, sistemas OVOS/Mycroft o aplicaciones de navegador mediante phoonnx.js. No es un modelo de lenguaje generativo ni un sistema multimodal, sino un componente especializado de sintesis acustica.
 
-Su relevancia actual radica en su integración con la cadena de herramientas de Phoonnx (`scriptconv` para normalización y fonemización, `phoonnx.js` para ejecución en navegador) y en su licencia CC-BY-SA-4.0, que permite uso comercial con atribución y compartir igual. No obstante, se trata de un modelo de nicho con cero descargas y sin benchmarks publicados, por lo que su evaluación debe basarse en pruebas propias.
+Se trata de una voz "low" (calidad reducida) del conjunto vais1000, orientada a inferencia rapida y ligera. El modelo solo soporta vietnamita, se publica bajo licencia CC-BY-SA-4.0 y no dispone de datos publicos sobre tamano de parametros, contexto ni benchmarks en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS con encoder de texto, decoder y discriminador adversarial) |
+| Arquitectura | VITS (variational inference text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; variante "low") |
-| Idiomas soportados | vietnamita (`vi-VN`) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX empaquetados; no se documentan variantes) |
+| Idiomas soportados | vietnamita (vi-VN) |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | ONNX (librería `phoonnx`) |
+| Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria de inferencia | phoonnx (Python y OVOS) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales. El modelo original fue entrenado por Mycroft AI para el conjunto de voces Mimic3, concretamente la voz `vi_VN/vais1000_low` del repositorio `mimic3-voices`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset (aunque el nombre "vais1000" sugiere el corpus VAIS de vietnamita) ni sobre el uso de RLHF o DPO, que no son habituales en modelos TTS de esta familia.
+VITS es una arquitectura de sintesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador acustico basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. Genera formas de onda directamente a partir de fonemas, sin necesidad de un vocoder externo separado en tiempo de inferencia. El modelo aqui empaquetado corresponde a la variante "low" del conjunto de voces vais1000 de Mycroft AI, lo que habitualmente implica menor resolucion acustica y menor coste computacional que las variantes de mayor calidad.
 
-La innovación técnica destacable en este empaquetado es la conversión a ONNX para inferencia multiplataforma y la integración con `scriptconv`, que normaliza el texto y lo convierte a fonemas IPA mediante `EspeakPhonemizer`. El modelo espera fonemas de espeak-ng, y el autor advierte que el uso del port `espyak` puede producir pronunciaciones incorrectas en algunas palabras. La variante "low" implica una configuración reducida, probablemente con menor resolución de muestreo o menor capacidad del decoder, aunque no se especifican los detalles.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset vais1000, el uso de RLHF/DPO (no aplica a TTS) ni innovaciones tecnicas adicionales. El front-end de texto utiliza scriptconv con el fonemizador EspeakPhonemizer (scriptconv_copyleft.phonemizers.mul), que normaliza el texto y lo convierte a fonemas IPA mediante espeak-ng; el autor advierte que el port espyak puede producir fonemas distintos y provocar errores de pronunciacion en algunas palabras.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en vietnamita (`vi-VN`), generando audio WAV.
-- Entrada basada en fonemas IPA generados por espeak-ng, lo que permite control fonético preciso.
-- Ejecución offline mediante ONNX, sin dependencia de servicios en la nube.
-- Integración con OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución en navegador mediante `phoonnx.js` con entrada espeak o unicode.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje.
-- Capacidad multilingüe limitada exclusivamente al vietnamita.
-- No dispone de modo "thinking", visión ni audio de entrada.
+- Sintesis de voz en vietnamita (vi-VN) a partir de texto plano.
+- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
+- Conversion de texto a fonemas IPA mediante espeak-ng (o el port espyak incluido en el extra `phoonnx[espeak]`).
+- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- Ejecucion en navegador a traves de phoonnx.js (entrada espeak o unicode).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni vision; es exclusivamente un modelo TTS.
+- No dispone de modo thinking ni capacidades multimodales mas alla del audio de salida.
 
 ## Casos de uso
 
-- Asistentes de voz offline en vietnamita: el modelo puede integrarse en OVOS para responder verbalmente a comandos de usuario sin conexión, gracias a su formato ONNX y su bajo tamaño (0,1 GB), adecuado para dispositivos de borde.
-- Lectura de textos en aplicaciones de accesibilidad: se puede usar para convertir artículos o notificaciones a audio en vietnamita, con control fonético mediante espeak-ng para mejorar la pronunciación de términos técnicos.
-- Sistemas de anuncios automatizados en comercios o transporte: generación de mensajes pregrabados o dinámicos en vietnamita para altavoces locales, con latencia baja al ejecutarse en CPU.
-- Prototipado de interfaces de voz en investigación: permite experimentar con TTS vietnamita sin coste de API, usando la librería `phoonnx` y el corpus VAIS como referencia.
-- Integración en aplicaciones web mediante `phoonnx.js`: síntesis de voz en el navegador para cursos de idiomas o tutoriales interactivos en vietnamita, sin enviar texto a servidores externos.
-- Generación de audiolibros o pódcasts de bajo coste: el modelo puede narrar textos largos por lotes, aunque la variante "low" limita la calidad frente a variantes "high" o "medium".
-- Pruebas de pipelines TTS en CI/CD: al ser un modelo ONNX pequeño, se puede incluir en tests automatizados para verificar la integración de `scriptconv` y la fonemización con espeak-ng.
+- Asistentes de voz embebidos en OVOS/Mycroft: el modelo se integra como plugin TTS y permite respuestas habladas en vietnamita en dispositivos de bajos recursos gracias a su tamano de 0,1 GB y su formato ONNX.
+- Lectura de notificaciones y alertas en vietnamita: en sistemas de monitorizacion o domotica, el modelo puede sintetizar mensajes cortos de estado con baja latencia, adecuado por su variante "low".
+- Accesibilidad para personas con discapacidad visual: conversion de texto a voz en aplicaciones de lectura de pantalla en vietnamita, donde el coste computacional reducido permite ejecucion local sin GPU dedicada.
+- Prototipado rapido de interfaces de voz: desarrolladores que necesitan una voz vietnamita funcional para pruebas de concepto pueden cargarla con `TTSModelManager` en pocas lineas de Python.
+- Aplicaciones web de sintesis en el navegador: mediante phoonnx.js y la demo de TigreGotico, se puede ofrecer TTS vietnamita del lado del cliente sin envio de texto a servidores externos.
+- Generacion de audio para contenido educativo o de aprendizaje de idiomas: sintesis de frases en vietnamita para materiales de pronunciacion, con la advertencia de revisar la calidad de los fonemas generados por espeak-ng.
+- Integracion en pipelines de CI/CD de pruebas de audio: verificacion automatizada de que el modelo produce WAV validos y de duracion esperada en entornos de integracion.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que quepa en memoria RAM de sistemas básicos, pero no se especifica.
-- GPU recomendadas: no disponible; el modelo está diseñado para ejecución en CPU mediante ONNX Runtime.
-- ¿Cabe en consumer GPU? Sí, por su tamaño reducido (0,1 GB), aunque no se detallan requisitos mínimos.
-- Opciones de despliegue: `phoonnx` (Python), `ovos-tts-plugin-phoonnx` (OVOS), `phoonnx.js` (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; por el tamano del repositorio (0,1 GB) y el formato ONNX, es probable que quepa en CPU y en GPUs de gama baja, pero no se documentan cifras oficiales.
+- GPU recomendadas: no disponible; el modelo esta pensado para ejecucion ligera y no requiere GPU dedicada segun la documentacion.
+- Cabe en GPU consumer: no se especifica, pero el tamano reducido sugiere que si en la mayoria de GPUs consumer modernas.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, phoonnx.js en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de este tipo).
+- Latencia y throughput estimados: no disponibles.
+- Dependencia externa: requiere espeak-ng instalado (`apt install espeak-ng`) o el extra `phoonnx[espeak]` con el port espyak.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato |
 |---|---|---|---|---|---|
-| vits-vi_vn-vais1000-low-espeak | no disponible | no aplica | sin benchmarks | CC-BY-SA-4.0 | Hugging Face (Phoonnx) |
-| Otras voces Mimic3 vi_VN (p. ej. vais1000_high) | no disponible | no aplica | sin benchmarks | CC-BY-SA-4.0 | GitHub MycroftAI/mimic3-voices |
-| Modelos TTS vietnamitas comerciales (p. ej. Viettel, Zalo) | no disponible | no aplica | no disponible | propietaria | APIs comerciales |
-| VITS multilingüe (p. ej. MMS-TTS de Meta) | no disponible | no aplica | sin benchmarks en la informacion | CC-BY-NC-4.0 (según variante) | Hugging Face |
+| vits-vi_vn-vais1000-low-espeak (este) | VITS | vi-VN | 0,1 GB (repo) | CC-BY-SA-4.0 | ONNX |
+| Otras voces VITS de la coleccion Phoonnx | VITS | varios | variable | variable | ONNX |
+| Voces Mimic 3 upstream (vi_VN/vais1000_low) | VITS | vi-VN | no disponible | CC-BY-SA-4.0 | no disponible |
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
+No se dispone en la informacion proporcionada de datos de rendimiento ni de parametros de modelos comparables alternativos; la comparativa se limita a la coleccion VITS de Phoonnx y al repositorio upstream de Mycroft AI.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse con el corpus VAIS, puede reflejar sesgos de pronunciación o vocabulario de dicho corpus.
-- Riesgo de alucinación: no aplica en el sentido de LLM, pero puede generar pronunciaciones incorrectas si los fonemas de espeak-ng no coinciden con los esperados, especialmente con el port `espyak`.
-- Limitaciones de contexto o idioma: solo vietnamita (`vi-VN`); no soporta otros idiomas ni cambios de voz.
-- Restricciones de licencia: CC-BY-SA-4.0 permite uso comercial con atribución y obliga a compartir igual las obras derivadas; es necesario revisar la compatibilidad con el producto.
-- Caveat para producción: la variante "low" ofrece menor calidad de audio; para aplicaciones comerciales puede ser preferible una variante "high" o "medium". Además, el modelo tiene cero descargas y no ha sido validado por la comunidad.
-- Dependencia de espeak-ng: sin él, la fonemización puede fallar o ser incorrecta; se recomienda instalar `espeak-ng` del sistema en lugar del port `espyak`.
+- Solo soporta vietnamita (vi-VN); no es multilingue.
+- Calidad "low": la variante vais1000_low prioriza ligereza sobre fidelidad acustica, por lo que la naturalidad puede ser inferior a voces de mayor calidad.
+- Dependencia de espeak-ng: la pronunciacion depende del fonemizador; el port espyak puede generar fonemas distintos y provocar errores en algunas palabras, segun advierte el autor.
+- Licencia CC-BY-SA-4.0: permite uso comercial pero exige atribucion y compartir obras derivadas bajo la misma licencia; revisar implicaciones antes de integrar en productos propietarios.
+- Sin datos publicados de sesgos, tasas de alucinacion (no aplica a TTS de la misma forma que a LLM) ni evaluaciones de calidad objetivas.
+- No es un modelo de lenguaje: no genera texto, codigo ni razonamiento; cualquier expectativa en ese sentido es incorrecta.
+- Riesgo de artefactos acusticos y prosodia limitada en frases largas o con puntuacion compleja, comun en voces VITS de baja calidad.
+- Sin garantias de soporte a largo plazo: el repositorio tiene 66 descargas y 0 likes, lo que sugiere baja adopcion y mantenimiento limitado.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/vits-vi_vn-vais1000-low-espeak](https://huggingface.co/Phoonnx/vits-vi_vn-vais1000-low-espeak)
-- [Repositorio upstream: MycroftAI/mimic3-voices/voices/vi_VN/vais1000_low](https://github.com/MycroftAI/mimic3-voices/tree/master/voices/vi_VN/vais1000_low)
-- [Librería phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Librería scriptconv](https://github.com/TigreGotico/scriptconv)
-- [phoonnx.js](https://github.com/TigreGotico/phoonnx.js)
-- [Demo en vivo de phoonnx.js](https://tigregotico.pt/demo)
-- [Colección VITS en Hugging Face](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- Hugging Face: https://huggingface.co/Phoonnx/vits-vi_vn-vais1000-low-espeak
+- Upstream (Mycroft AI): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/vi_VN/vais1000_low
+- phoonnx (libreria): https://github.com/TigreGotico/phoonnx
+- scriptconv (front-end de texto): https://github.com/TigreGotico/scriptconv
+- phoonnx.js (navegador): https://github.com/TigreGotico/phoonnx.js
+- Demo en vivo: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

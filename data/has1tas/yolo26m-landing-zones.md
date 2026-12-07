@@ -2,52 +2,53 @@
 
 ## Resumen
 
-YOLO26m-landing-zones es un detector de objetos basado en la arquitectura YOLO26 en su variante "m" (medium), publicado por el usuario Has1tas en Hugging Face. El modelo está entrenado para localizar y clasificar zonas marcadas de aterrizaje para vehículos aéreos urbanos (flying cars) y ambulancias aéreas en imágenes aéreas, distinguiendo además entre zonas aptas y no aptas para el aterrizaje. Es un modelo específico para el dominio de la competición TEKNOFEST, no un detector genérico.
+YOLO26m-landing-zones es un detector de objetos basado en la arquitectura YOLO26m de Ultralytics, ajustado para identificar zonas de aterrizaje marcadas en imagenes aereas dentro del contexto de la competicion TEKNOFEST. El modelo distingue cuatro clases: areas de aparcamiento de coches voladores (UAP) y areas de aterrizaje de ambulancias voladoras (UAI), tanto en su variante valida como en su variante marcada pero no apta para aterrizar (ocupada). Lo desarrolla el usuario Has1tas (tambien referenciado como 1at33) como parte de un pipeline de deteccion aerea.
 
-El modelo resuelve un problema acotado: la detección de cuatro clases de marcas de aterrizaje (UAI, UAP y sus variantes "unsuitable") en imágenes capturadas desde el aire. Se distribuye como un checkpoint de Ultralytics en formato `.pt`, con licencia AGPL-3.0, y se usa directamente mediante la librería `ultralytics` sin necesidad de código adicional. Su relevancia es limitada fuera del contexto de competición, dado que el dataset de entrenamiento es privado y no se ha publicado.
+Se trata de un checkpoint de deteccion de objetos de tipo YOLO, no de un modelo de lenguaje: no genera texto ni razona, sino que dibuja cajas delimitadoras sobre imagenes. Su relevancia es acotada y muy especifica: sirve como pieza de vision por computador en un proyecto de competicion sobre movilidad aerea urbana, con un dataset privado y pequeno. El checkpoint conserva los pesos entrenados y los metadatos de entrenamiento, y se distribuye con licencia AGPL-3.0.
 
-La información disponible sobre el modelo es escasa: no se detallan parámetros totales, longitud de contexto (no aplica, es un detector), idiomas ni composición del dataset. Los únicos datos cuantitativos provienen de las métricas de validación almacenadas en el checkpoint, que corresponden al split propio del proyecto y no a un benchmark independiente.
+El modelo esta pensado para imagenes aereas especificas de TEKNOFEST y no constituye un sistema certificado de seguridad de aterrizaje ni de respuesta a emergencias. Su valor practico depende de la evaluacion sobre datos propios del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26m (archivo `yolo26m.yaml`), detector de objetos de una etapa |
+| Arquitectura | YOLO26m (archivo de arquitectura embebido `yolo26m.yaml`), detector de objetos |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (solo se distribuye checkpoint `.pt`; no se publican versiones GGUF, ONNX ni TensorRT) |
-| Idiomas soportados | no disponible (modelo de visión; las etiquetas están en inglés y turco original) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye en formato nativo Ultralytics `.pt`) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | `.pt` (PyTorch, checkpoint de Ultralytics) |
+| Formato de pesos | `.pt` (checkpoint Ultralytics/PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO26 en configuración "m" (medium), según el archivo de definición `yolo26m.yaml` embebido en el checkpoint. Se trata de un detector de objetos de una etapa, típico de la familia YOLO, orientado a detección en tiempo real. No se dispone de información sobre el número de parámetros, la composición exacta de la cabeza de detección ni innovaciones técnicas específicas de esta variante.
+El modelo es un detector de objetos de la familia YOLO26, en su variante de tamano "m", con la arquitectura definida en `yolo26m.yaml` y la version de Ultralytics 8.4.39 guardada en el checkpoint. Se entreno con imagenes de 640 px, tamano de lote 8 y 100 epocas solicitadas (el campo de epoca guardada aparece como -1, lo que indica checkpoint limpiado o desconocido). El checkpoint fue preparado eliminando el estado del optimizador y saneando rutas del sistema de archivos, conservando fecha, version, metricas e hiperparametros.
 
-El entrenamiento se realizó con la librería Ultralytics 8.4.39, con un tamaño de imagen de 640×640, batch size de 8 y 100 épocas solicitadas (el epoch guardado es -1, lo que indica que el estado del optimizador fue eliminado y no se conserva el historial completo). El dataset es privado y específico de la competición TEKNOFEST; su tamaño y composición no se documentan. No se menciona uso de RLHF, DPO ni técnicas de alineación, algo esperable en un detector de objetos. El checkpoint fue saneado eliminando el estado del optimizador y rutas personales, conservando fecha, versión, métricas e hiperparámetros.
+El entrenamiento se realizo sobre un dataset privado y pequeno que no se publica; su tamano exacto y la composicion del split no se pueden establecer a partir de los metadatos del checkpoint. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un detector de objetos. Las metricas de validacion almacenadas corresponden al split de validacion propio del proyecto, no a un benchmark independiente. No se reportan innovaciones tecnicas destacables mas alla del propio ajuste fino sobre la arquitectura YOLO26m.
 
 ## Capacidades
 
-- Detección de objetos en imágenes aéreas con cuatro clases: UAI (zona de aterrizaje de ambulancia aérea), UAP (zona de aparcamiento de coche volador), UAI_unsuitable y UAP_unsuitable (zonas presentes pero no aptas, por ejemplo ocupadas).
-- Salida de cajas delimitadoras, IDs de clase y puntuaciones de confianza a través de `results[0].boxes`.
-- Inferencia en CPU sin necesidad de GPU NVIDIA, según la model card.
-- Integración directa con la API de Ultralytics (`YOLO(path).predict(...)`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un detector visual.
-- No dispone de modo "thinking", visión generativa, audio ni otras capacidades multimodales más allá de la detección sobre imagen.
+- Deteccion de objetos en imagenes aereas: dibuja cajas delimitadoras con clase y puntuacion de confianza.
+- Clasificacion en cuatro clases: UAI (area de aterrizaje de ambulancia voladora), UAP (aparcamiento de coche volador), UAI_unsuitable y UAP_unsuitable (area presente pero no apta, por ejemplo ocupada).
+- Inferencia en CPU sin necesidad de GPU NVIDIA, segun la model card.
+- Exposicion programatica de cajas, IDs de clase y confianzas a traves de `results[0].boxes` en la API de Ultralytics.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, por su naturaleza de modelo de vision.
+- No dispone de modo thinking, vision generativa, audio ni otras capacidades multimodales mas alla de la deteccion sobre imagen.
 
 ## Casos de uso
 
-- **Inspección de zonas de aterrizaje en competiciones TEKNOFEST**: el modelo se usaría para procesar fotogramas aéreos y localizar las marcas UAI/UAP, permitiendo a un equipo de competición evaluar la presencia y estado de las zonas. Es adecuado porque las clases y el dominio coinciden exactamente con los de la competición.
-- **Preprocesado en pipelines de visión aérea**: integrado en un pipeline que reciba imágenes de dron y necesite filtrar fotogramas con posibles zonas de aterrizaje antes de un análisis más profundo. La inferencia en CPU facilita el despliegue en entornos sin GPU.
-- **Prototipado rápido con Ultralytics**: al cargarse con `hf_hub_download` y `YOLO(path)`, sirve para validar la viabilidad de un detector de zonas de aterrizaje en un proyecto de investigación antes de entrenar un modelo propio con datos locales.
-- **Análisis de ocupación de zonas marcadas**: la distinción entre clases base y `*_unsuitable` permite, en principio, identificar zonas presentes pero no aptas (por ejemplo, ocupadas), útil en tareas de monitorización de áreas de aterrizaje en escenarios simulados.
-- **Generación de anotaciones preliminares**: las detecciones con confianza alta podrían usarse como pre-etiquetado para acelerar el etiquetado manual de nuevas imágenes aéreas del mismo dominio, revisando después los resultados.
-- **Evaluación comparativa de detectores aéreos**: junto con los otros checkpoints del mismo autor (`yolo26s-aerial-uav`, `yolo12s-aerial-vehicle-person`), permite comparar variantes de tamaño y arquitectura sobre el mismo tipo de imagery, siempre que se disponga de un conjunto de validación propio.
+- Deteccion de zonas de aterrizaje en imagenes de dron para competiciones TEKNOFEST: el modelo identifica areas UAI y UAP en fotogramas aereos, adecuado porque fue entrenado especificamente con ese tipo de imagenes y etiquetas.
+- Preprocesado en pipelines de vision aerea: integrado con Ultralytics, puede ejecutarse sobre fotogramas de video para generar detecciones que alimenten etapas posteriores del pipeline companion del autor.
+- Prototipado rapido en CPU: al funcionar sin GPU NVIDIA, permite validar la deteccion de zonas de aterrizaje en equipos de desarrollo modestos antes de escalar.
+- Analisis de ocupacion de areas marcadas: las clases `*_unsuitable` permiten distinguir areas presentes pero no aptas, util para estudiar condiciones de ocupacion en imagenes de competicion.
+- Investigacion academica sobre deteccion aerea de infraestructura de movilidad urbana: sirve como punto de partida para comparar con otros detectores sobre el mismo dominio.
+- Evaluacion y ajuste fino propio: al ser un checkpoint Ultralytics, puede recargarse y reentrenarse sobre datasets propios de zonas de aterrizaje para adaptarlo a nuevas camaras o altitudes.
+- Demostraciones y material docente sobre deteccion de objetos aerea: su API sencilla y la inferencia en CPU lo hacen manejable para ejemplos practicos.
 
 ## Benchmarks y rendimiento
 
-Métricas de validación almacenadas en el checkpoint (split propio del proyecto, no benchmark independiente):
+Metricas de validacion almacenadas en el checkpoint (split de validacion propio del proyecto, no benchmark independiente):
 
 | Metrica | Valor |
 |---|---|
@@ -60,42 +61,43 @@ Métricas de validación almacenadas en el checkpoint (split propio del proyecto
 | val/dfl_loss | 0.00741 |
 | fitness | 0.48539 |
 
-No se han publicado resultados de benchmarks independientes (MMLU, HumanEval, GSM8K u otros) en la información disponible; además, al ser un detector de objetos, esos benchmarks no aplicarían. No se dispone de métricas por clase.
+No se dispone de metricas por clase ni de comparacion con otros modelos en la informacion proporcionada. El autor indica que el modelo no detecto objetos en las tres imagenes de prueba disponibles a confianza 0.25, y que esto no constituye un resultado de validacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Para un YOLO de tamaño "m" a 640×640, el consumo típico en FP32 es de unos pocos GB, aunque el dato no está confirmado en la información proporcionada.
-- GPU recomendadas: no especificadas. La model card indica que la inferencia en CPU funciona sin GPU NVIDIA.
-- Compatibilidad con GPU de consumo: no confirmada; al ser un modelo de detección de tamaño medio, es probable que quepa en GPUs de consumo, pero no se aporta dato verificado.
-- Opciones de despliegue: Ultralytics (Python), con soporte de inferencia en CPU o GPU vía `device`. No se documentan exportaciones a ONNX, TensorRT, OpenVINO ni integraciones con vLLM, llama.cpp u Ollama (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un YOLO de tamano "m" a 640 px, es ligero y probablemente cabe en GPUs de consumo, aunque no se aportan cifras.
+- GPU recomendadas: no disponibles en la informacion; la model card confirma que la inferencia en CPU funciona sin GPU NVIDIA.
+- Cabe en GPU de consumo: previsiblemente si, por el tamano "m" de la familia YOLO, aunque no se confirma con datos.
+- Opciones de despliegue: Ultralytics (Python), con descarga via `huggingface_hub`; compatible con el ecosistema Ultralytics. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Clases | Contexto / entrada | Métricas publicadas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Has1tas/yolo26m-landing-zones | YOLO26m | 4 (UAI, UAP y variantes unsuitable) | 640×640 | mAP50 0.8575, mAP50-95 0.48539 (split propio) | AGPL-3.0 | Hugging Face |
-| Has1tas/yolo26s-aerial-uav | YOLO26s | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Has1tas/yolo12s-aerial-vehicle-person | YOLO12s | vehículo y persona (aéreo) | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| yolo26m-landing-zones | Detector YOLO26m especializado | no disponible | no aplica | AGPL-3.0 | Hugging Face |
+| yolo26s-aerial-uav (mismo autor) | Detector YOLO26s aereo | no disponible | no aplica | no disponible | Hugging Face |
+| yolo12s-aerial-vehicle-person (mismo autor) | Detector YOLO12s aereo | no disponible | no aplica | no disponible | Hugging Face |
 
-No se dispone de datos suficientes para comparar con detectores aéreos de referencia de otros autores; la comparativa se limita a los checkpoints del mismo autor, de los que solo se conocen nombres y dominio de aplicación.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un dataset privado y pequeño no publicado; su tamaño y composición exacta no se pueden verificar a partir de los metadatos del checkpoint.
-- Las imágenes y etiquetas son específicas de la competición TEKNOFEST; es probable que no generalice a nuevas cámaras, altitudes, localizaciones o condiciones de iluminación.
-- Objetos pequeños, oclusiones y escenas no familiares pueden provocar detecciones perdidas o etiquetas incorrectas.
-- Las métricas agregadas no permiten establecer el rendimiento por clase; no se almacenan métricas por clase en el checkpoint.
-- En las tres imágenes de prueba disponibles, el modelo no detectó ningún objeto con confianza 0.25; no se incluye ningún ejemplo anotado.
-- No es un sistema certificado de control de vuelo, respuesta a emergencias ni seguridad de aterrizaje; la detección de UAI/UAP no implica que un aterrizaje real sea seguro.
-- Licencia AGPL-3.0: el uso comercial exige cumplir con las obligaciones de copyleft de la AGPL, lo que puede ser restrictivo para productos propietarios.
-- No se documentan sesgos específicos, pero al ser un modelo entrenado en un dominio acotado, cabe esperar un sesgo hacia las condiciones visuales del dataset de entrenamiento.
-- Riesgo de alucinación en el sentido de falsos positivos o etiquetas incorrectas en escenas fuera de distribución; debe validarse con imágenes propias etiquetadas antes de cualquier uso.
+- Entrenado sobre un dataset privado y pequeno no publicado; su tamano y composicion no se pueden verificar.
+- Las imagenes y etiquetas especificas de competicion pueden no generalizar a nuevas camaras, altitudes, ubicaciones o condiciones de iluminacion.
+- Objetos pequenos, oclusiones y escenas desconocidas pueden provocar detecciones perdidas o etiquetas incorrectas.
+- Las metricas agregadas no garantizan el rendimiento por clase; no se almacenan metricas por clase.
+- El modelo no detecto objetos en las tres imagenes de prueba disponibles a confianza 0.25.
+- No es un sistema certificado de control de vuelo, respuesta a emergencias ni seguridad de aterrizaje; la deteccion de UAI/UAP no implica que un aterrizaje real sea seguro.
+- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red y distribucion; revisar compatibilidad antes de uso comercial.
+- No se documentan sesgos especificos, pero al entrenarse con imagenes de un dominio acotado puede presentar sesgo hacia ese dominio.
+- Riesgo de alucinacion no aplica en el sentido linguistico, pero si existe riesgo de falsos positivos y falsos negativos en deteccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Has1tas/yolo26m-landing-zones
-- Pesos del modelo: https://huggingface.co/Has1tas/yolo26m-landing-zones/blob/main/yolo26m-landing-zones.pt
-- Proyecto complementario en GitHub: https://github.com/hasbitas/aerial-detection-pipeline
-- Modelo relacionado yolo26s-aerial-uav: https://huggingface.co/Has1tas/yolo26s-aerial-uav
-- Modelo relacionado yolo12s-aerial-vehicle-person: https://huggingface.co/Has1tas/yolo12s-aerial-vehicle-person
+- Pesos: https://huggingface.co/1at33/yolo26m-landing-zones/blob/main/yolo26m-landing-zones.pt
+- Metadatos del checkpoint: https://huggingface.co/1at33/yolo26m-landing-zones/blob/main/checkpoint_info.json
+- Proyecto companion en GitHub: https://github.com/hasbitas/aerial-detection-pipeline
+- Modelo relacionado yolo26s-aerial-uav: https://huggingface.co/1at33/yolo26s-aerial-uav
+- Modelo relacionado yolo12s-aerial-vehicle-person: https://huggingface.co/1at33/yolo12s-aerial-vehicle-person

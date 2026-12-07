@@ -1,0 +1,120 @@
+{
+  "schema": 2,
+  "id": "aman4014/whisper-large-v3-turbo-german-allrounder-v1-ct2",
+  "slug": "aman4014-whisper-large-v3-turbo-german-allrounder-v1-ct2",
+  "author": "aman4014",
+  "url": "https://huggingface.co/aman4014/whisper-large-v3-turbo-german-allrounder-v1-ct2",
+  "created_at": "2026-07-21T15:33:04.000Z",
+  "updated_at": "2026-12-06T22:58:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "de",
+    "en"
+  ],
+  "tags": [
+    "whisper",
+    "speech-to-text",
+    "speech-translation",
+    "german",
+    "english",
+    "bilingual",
+    "ctranslate2",
+    "int8",
+    "quantized",
+    "hpi",
+    "hasso-plattner-institute",
+    "automatic-speech-recognition",
+    "de",
+    "en",
+    "dataset:aman4014/translated-german-english-asr",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 172,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 814055815,
+  "storage_human": "814 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech Translation",
+      "dataset": "LibriS2S (Evaluation Only)",
+      "metric": "BLEU",
+      "value": 8.91
+    },
+    {
+      "task": "Speech Translation",
+      "dataset": "LibriS2S (Evaluation Only)",
+      "metric": "ChrF",
+      "value": 30.75
+    },
+    {
+      "task": "Speech Translation",
+      "dataset": "LibriS2S (Evaluation Only)",
+      "metric": "TER",
+      "value": 83.15
+    },
+    {
+      "task": "Speech Translation",
+      "dataset": "LibriS2S (Evaluation Only)",
+      "metric": "COMET",
+      "value": 0.6089
+    },
+    {
+      "task": "In-Domain Multitask Test",
+      "dataset": "Translated German-English ASR Test Split",
+      "metric": "Transcription WER",
+      "value": 10.32
+    },
+    {
+      "task": "In-Domain Multitask Test",
+      "dataset": "Translated German-English ASR Test Split",
+      "metric": "Transcription CER",
+      "value": 5.23
+    },
+    {
+      "task": "In-Domain Multitask Test",
+      "dataset": "Translated German-English ASR Test Split",
+      "metric": "DE->EN BLEU",
+      "value": 70.13
+    },
+    {
+      "task": "In-Domain Multitask Test",
+      "dataset": "Translated German-English ASR Test Split",
+      "metric": "DE->EN ChrF",
+      "value": 82.47
+    },
+    {
+      "task": "In-Domain Multitask Test",
+      "dataset": "Translated German-English ASR Test Split",
+      "metric": "EN->DE BLEU",
+      "value": 51.82
+    },
+    {
+      "task": "In-Domain Multitask Test",
+      "dataset": "Translated German-English ASR Test Split",
+      "metric": "EN->DE ChrF",
+      "value": 74.22
+    }
+  ],
+  "sources": []
+}

@@ -2,80 +2,93 @@
 
 ## Resumen
 
-Qwen3.8-27B-humanizer-sft-GGUF es una cuantización estática en formato GGUF del modelo Qwen3.8-27B-humanizer-sft, publicada por el usuario mradermacher, conocido en el ecosistema por generar versiones cuantizadas de modelos abiertos para su uso con llama.cpp y herramientas compatibles. El modelo base, alojado por el usuario Aizk, parte de la familia Qwen3.8 de 27B parámetros y ha sido sometido a un ajuste fino orientado a "humanizar" las respuestas, es decir, a producir texto con un registro más natural y menos reconocible como generación automática.
+Qwen3.8-27B-humanizer-sft-GGUF es la distribucion en formato GGUF del modelo Aizk/Qwen3.8-27B-humanizer-sft, un ajuste fino (SFT) sobre una base Qwen3.8 de 27.320.697.856 parametros totales. El modelo esta especializado en escritura con estilo humano para Twitter, entrenado sobre el dataset poseljacob/tweet-human-vs-ai-v5, cuyo objetivo es que el texto generado no sea identificable como producido por una IA. Lo publica el cuantizador mradermacher, conocido por generar versiones GGUF estaticas de modelos populares para su uso en llama.cpp y derivados.
 
-El repositorio contiene únicamente pesos cuantizados en GGUF en múltiples precisiones (desde Q2_K hasta F16, pasando por Q3, Q4, Q5, Q6, Q8 e IQ4_XS), lo que permite desplegar el modelo en hardware de consumo con distintos compromisos entre calidad y memoria. El tamaño del repositorio es de 1,6 GB, coherente con el conjunto de todas las variantes cuantizadas.
+La relevancia de esta ficha esta en que el artefacto publicado no es el modelo original, sino un conjunto de cuantizaciones estaticas (Q2_K a Q8_0, mas IQ4_XS y los suplementos multimodales mmproj) que permiten ejecutar un modelo de 27B en hardware de consumo. El repo ocupa 192,3 GB e incluye 13 variantes de pesos, con foco declarado en la generacion de texto conversacional en ingles con un registro de escritura informal propio de redes sociales.
 
-La información publicada es muy limitada: no se especifican licencia, idiomas, pipeline ni detalles del ajuste fino. Además, existe una discrepancia notable entre el nombre del modelo (que sugiere 27B parámetros) y el recuento de parámetros real declarado en los safetensors del repositorio (460.730.096, es decir, unos 0,46B), lo que conviene tener en cuenta antes de cualquier evaluación.
+La licencia es Apache 2.0 y el pipeline no esta declarado. El autor del modelo base no documenta en la informacion disponible la arquitectura interna, el contexto maximo ni los datos de entrenamiento mas alla del dataset citado, por lo que varios apartados tecnicos de esta ficha quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de la familia Qwen3.8, presumiblemente transformer; sin confirmar) |
-| Parametros totales | 460.730.096 segun safetensors del repo; el nombre indica 27B (discrepancia no resuelta) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (base Qwen3.8, transformer presumiblemente, no confirmado en la informacion) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion estatica, quantize_version 2, output_tensor_quantised 1, convert_type hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-f16, mmproj-Q8_0 (estaticas); variantes i1 (imatrix/weighted) en repo separado |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de cuantizaciones); pesos originales en el repo base Aizk/Qwen3.8-27B-humanizer-sft |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base más allá de su pertenencia a la familia Qwen3.8. El nombre sugiere un transformer de 27B parámetros, pero el recuento real de parámetros en los safetensors del repositorio es de 460.730.096, lo que apunta a un modelo mucho menor o a un error en la publicación. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el ajuste fino "humanizer-sft".
+El modelo base es Aizk/Qwen3.8-27B-humanizer-sft, un ajuste fino supervisado (SFT) sobre una base Qwen3.8 de 27B. El dataset de entrenamiento declarado es poseljacob/tweet-human-vs-ai-v5, orientado a la tarea de humanizacion de texto: distinguir y reproducir escritura humana frente a escritura generada por IA en el dominio de Twitter. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset, ni si hubo fases de RLHF o DPO posteriores al SFT.
 
-El único dato técnico verificable es el proceso de conversión: se trata de una cuantización estática generada con la herramienta de mradermacher (convert_type hf, quantize_version 2), que produce variantes GGUF listas para llama.cpp a partir del modelo original en formato Hugging Face. El sufijo "sft" indica un ajuste supervisado, pero no se detalla la metodología ni los datos empleados.
+El artefacto publicado por mradermacher es una conversion a GGUF con cuantizacion estatica (quantize_version 2, convert_type hf, output_tensor_quantised 1). Incluye suplementos multimodales mmproj en f16 y Q8_0, lo que sugiere que el modelo base podria tener capacidad de vision, aunque la model card no lo confirma ni detalla la torre visual. Las cuantizaciones ponderadas con imatrix se publican en un repositorio aparte (sufijo i1). No se declaran innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto en formato GGUF, ejecutable con llama.cpp y derivados (Ollama, LM Studio, koboldcpp).
-- Ajuste fino orientado a un estilo de escritura más natural ("humanizer"), según el nombre del modelo.
-- Capacidades de razonamiento, código o matemáticas: no disponible en la información proporcionada.
+- Generacion de texto en ingles con registro informal y estilo de escritura humana, orientado a publicaciones de Twitter.
+- Humanizacion de texto: reformulacion de contenido generado por IA para reducir marcadores estilisticos artificiales.
+- Conversacion multi-turno (tag conversational en el repo).
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que permite servir el modelo mediante APIs compatibles con OpenAI.
+- Posible soporte multimodal por la presencia de ficheros mmproj, aunque no confirmado en la model card.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Generación de texto creativo local: el modelo puede ejecutarse en equipos de consumo mediante llama.cpp u Ollama, lo que permite redactar borradores, relatos o correos sin depender de servicios en la nube, siempre que se valide la calidad real del ajuste "humanizer".
-- Reescritura de textos para un registro más natural: dado el propósito declarado del ajuste fino, podría emplearse para suavizar textos generados automáticamente o de estilo rígido, aunque la falta de benchmarks impide garantizar el resultado.
-- Prototipado rápido en entornos con recursos limitados: las variantes Q2_K y Q3 permiten probar el modelo en portátiles o GPUs de gama baja con pocos GB de VRAM, útil para experimentación temprana.
-- Integración en pipelines de generación por lotes: al ser GGUF, se puede invocar desde scripts con llama-cpp-python para tareas de procesamiento masivo de texto en local.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece doce variantes de cuantización, lo que facilita medir la degradación de calidad frente al tamaño en un mismo modelo.
-- Experimentación académica con modelos ajustados: sirve como caso de estudio de ajustes finos de estilo y de su comportamiento tras cuantización agresiva.
+- Generacion de contenido para redes sociales: el modelo produce textos con registro de Twitter entrenado especificamente sobre pares humano/IA, adecuado para borradores de tuits y respuestas con tono natural.
+- Humanizacion de borradores generados por otros modelos: se puede usar como segunda pasada para reescribir texto de IA y reducir la deteccion automatica, dado el dataset de contraste humano vs IA.
+- Atencion al cliente en redes sociales: conversaciones multi-turno en ingles con tono informal, desplegable sobre llama.cpp con cuantizacion Q4_K_M en una sola GPU de consumo.
+- Prototipado de agentes conversacionales: el tag endpoints_compatible permite montar un servidor local compatible con la API de OpenAI y probar flujos sin coste de API.
+- Investigacion sobre deteccion de texto IA: el modelo sirve como generador de referencia para construir y evaluar clasificadores humano vs IA.
+- Despliegue en local para privacidad: al ser GGUF y Apache 2.0, se puede ejecutar en estaciones de trabajo sin enviar datos a terceros, util para equipos que manejan contenido sensible.
+- Experimentacion con cuantizaciones: el repo ofrece 11 niveles de cuantizacion mas mmproj, util para medir el impacto de la cuantizacion en calidad para tareas de escritura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se puede calcular con fiabilidad debido a la discrepancia entre el nombre (27B) y el recuento de parámetros (0,46B). Si el modelo real fuese de 27B, las variantes Q4_K_M requerirían aproximadamente 16-17 GB de VRAM; si fuese de 0,46B, cabría en menos de 1 GB en Q4_K_M.
-- GPU recomendadas: no disponible; dependerá del tamaño real del modelo. Para un hipotético 27B, se necesitarían RTX 4090 (24 GB) o A100/H100 para precisiones altas; para un 0,46B, cualquier GPU consumer reciente sería suficiente.
-- Cabe en GPU de consumo: probablemente sí en todas las variantes si el modelo es realmente de 0,46B; solo las variantes altas de un 27B exigirían GPUs de gama alta.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada segun cuantizacion: Q2_K ~11,3 GB; Q3_K_S ~12,4 GB; Q3_K_M ~13,8 GB; Q3_K_L ~15,0 GB; IQ4_XS ~15,8 GB; Q4_K_S ~15,9 GB; Q4_K_M ~17,1 GB; Q5_K_S ~19,1 GB; Q5_K_M ~19,7 GB; Q6_K ~22,5 GB; Q8_0 ~29,1 GB. Los mmproj anaden 0,7 GB (Q8_0) o 1,0 GB (f16).
+- GPU recomendadas: para Q4_K_M y superiores, RTX 4090 (24 GB) o A100/H100; para Q2_K a Q3_K_L, GPUs de 16 GB como RTX 4080 o A4000, o reparto CPU/GPU.
+- Cabe en GPU de consumo: si, en RTX 4090 con Q4_K_M, Q5_K_M y Q6_K; en GPUs de 16 GB con Q3_K_L o inferiores; Q8_0 requiere 32 GB o reparto con CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con endpoints; los ficheros GGUF no se sirven directamente con vLLM ni TGI salvo conversion previa a safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no permite identificar con rigor modelos comparables de la misma categoría, y la discrepancia en el recuento de parámetros impide establecer una comparación fiable con alternativas de 27B o de 0,5B.
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-humanizer-sft-GGUF | 27,3B | no disponible | Escritura estilo humano en Twitter, ingles | Apache 2.0 | GGUF |
+| Qwen3.8-27B (base, sin ajuste) | ~27B | no disponible | Proposito general | no disponible en esta informacion | safetensors |
+| Modelos de humanizacion de texto especializados | no disponible | no disponible | Deteccion/reescritura humano vs IA | variable | variable |
+
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada. La comparativa se limita a parametros y licencia; no se han identificado alternativas publicas con el mismo ajuste especifico.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica entre el nombre del modelo (27B) y los parámetros reales declarados (460.730.096); es imprescindible verificar el tamaño antes de planificar el despliegue.
-- Licencia no especificada: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Idiomas soportados no documentados; el rendimiento en castellano es incierto.
-- Sin benchmarks ni evaluación de calidad publicada; el efecto real del ajuste "humanizer" no está cuantificado.
-- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la falta de documentación sobre el entrenamiento.
-- Las cuantizaciones Q2_K y Q3 pueden degradar notablemente la coherencia y la calidad del texto.
-- Repositorio con cero descargas y cero likes en el momento de la consulta: sin validación por parte de la comunidad.
-- No hay información sobre sesgos, filtros de seguridad ni alineación del modelo base.
+- El modelo esta ajustado para un dominio muy concreto (tuits en ingles); su calidad fuera de ese registro no esta documentada.
+- Solo declara soporte de ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- Riesgo de alucinacion no cuantificado; al ser un SFT sobre una base general, persiste el riesgo habitual de modelos de este tamano.
+- No se documentan sesgos conocidos, pero el entrenamiento sobre datos de Twitter puede heredar sesgos de ese corpus.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset de entrenamiento pueden tener condiciones adicionales no reflejadas en la model card; conviene verificar el repo original antes de produccion.
+- El uso para evadir deteccion de contenido IA puede tener implicaciones eticas y legales segun el contexto; no se recomienda para desinformacion.
+- La ausencia de documentacion sobre contexto maximo impide planificar cargas de contexto largo.
+- El repo de 192,3 GB requiere espacio en disco considerable si se descargan todas las cuantizaciones; para uso real basta con una o dos variantes.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.8-27B-humanizer-sft-GGUF
 - Modelo base: https://huggingface.co/Aizk/Qwen3.8-27B-humanizer-sft
-- Galería de modelos de LocalAI: https://localai.io/docs/gallery.html
-- Colección de ShirakawaE en Hugging Face: https://huggingface.co/collections/ShirakawaE/successful-takeoff
+- Cuantizaciones imatrix/weighted: https://huggingface.co/mradermacher/Qwen3.8-27B-humanizer-sft-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Qwen3.8-27B-humanizer-sft-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/poseljacob/tweet-human-vs-ai-v5
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests

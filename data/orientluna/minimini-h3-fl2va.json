@@ -5,7 +5,7 @@
   "author": "OrientLuna",
   "url": "https://huggingface.co/OrientLuna/MiniMini-H3-FL2VA",
   "created_at": "2026-12-04T15:52:34.000Z",
-  "updated_at": "2026-12-04T16:17:41.000Z",
+  "updated_at": "2026-12-06T11:38:48.000Z",
   "license": "minimax-h3-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "image-to-video",
@@ -24,7 +24,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 8,
+  "likes": 9,
   "downloads_30d": 1113,
   "trending_score": 0,
   "parameters": null,

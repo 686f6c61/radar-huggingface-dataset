@@ -56,67 +56,79 @@
       "task": null,
       "dataset": "IFEval",
       "metric": "Prompt Strict (%)",
-      "value": 78.37
+      "value": 85.95
     },
     {
       "task": null,
       "dataset": "IFEval",
       "metric": "Inst Strict (%)",
-      "value": 78.66
+      "value": 88.85
+    },
+    {
+      "task": null,
+      "dataset": "IFBench",
+      "metric": "Prompt Strict (%)",
+      "value": 51.33
+    },
+    {
+      "task": null,
+      "dataset": "IFBench",
+      "metric": "Inst Strict (%)",
+      "value": 52.62
     },
     {
       "task": null,
       "dataset": "HumanEval+",
       "metric": "HumanEval pass@1 (%)",
-      "value": 81.1
+      "value": 95.7
     },
     {
       "task": null,
       "dataset": "HumanEval+",
       "metric": "HumanEval+ pass@1 (%)",
-      "value": 75.6
+      "value": 92.1
     },
     {
       "task": null,
       "dataset": "MBPP+",
       "metric": "MBPP pass@1 (%)",
-      "value": 75.4
+      "value": 93.4
     },
     {
       "task": null,
       "dataset": "MBPP+",
       "metric": "MBPP+ pass@1 (%)",
-      "value": 64
+      "value": 78.8
     },
     {
       "task": null,
       "dataset": "GSM8K",
       "metric": "Accuracy (%)",
-      "value": 92.57
+      "value": 96.44
     },
     {
       "task": null,
       "dataset": "MATH-500",
       "metric": "Accuracy (%)",
-      "value": 71.6
+      "value": 94.8
     },
     {
       "task": null,
       "dataset": "MGSM (ru)",
       "metric": "Accuracy (%)",
-      "value": 88
+      "value": 85.6
     },
     {
       "task": null,
       "dataset": "BFCL v3 Non-Live",
       "metric": "Non-Live Macro AST (%)",
-      "value": 78.18
+      "value": 87.68
     },
     {
       "task": null,
       "dataset": "BFCL v3 Non-Live",
       "metric": "Non-Live Micro AST (%)",
-      "value": 80.56
+      "value": 88.79
     }
   ],
   "sources": []

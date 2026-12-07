@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "south-estonian-nlp/south-estonian-models",
+  "slug": "south-estonian-nlp-south-estonian-models",
+  "author": "south-estonian-nlp",
+  "url": "https://huggingface.co/south-estonian-nlp/south-estonian-models",
+  "created_at": "2026-11-30T09:04:54.000Z",
+  "updated_at": "2026-12-06T23:52:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "vro",
+    "et"
+  ],
+  "tags": [
+    "giellalt",
+    "hfst",
+    "morphology",
+    "spellchecker",
+    "south-estonian",
+    "voro",
+    "seto",
+    "mulgi",
+    "experimental",
+    "vro",
+    "et",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 310487061,
+  "storage_human": "310 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "South - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/South",
+      "snippet": "True south is one end of the axis about which the Earth rotates, called the South Pole. The South Pole is located in Antarctica. …Read more"
+    },
+    {
+      "title": "SOUTH | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/south",
+      "snippet": "(also South) uk / saʊθ / us / saʊθ / (written abbreviation S); (UK also Sth); (US also So.) The points of the compass are north, south, …Read more"
+    },
+    {
+      "title": "south - English-French Dictionary WordReference.com",
+      "url": "https://www.wordreference.com/enfr/south",
+      "snippet": "People in the south are friendly. Les gens du Sud sont sympathiques. Note: In historical contexts, the South may refer to the …Read more"
+    },
+    {
+      "title": "SOUTH | définition en anglais - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/fr/dictionnaire/anglais/south",
+      "snippet": "(also South) uk / saʊθ / us / saʊθ / (written abbreviation S); (UK also Sth); (US also So.) The points of the compass are north, south, …Read more"
+    },
+    {
+      "title": "SOUTH Definition & Meaning - Merriam-Webster",
+      "url": "https://www.merriam-webster.com/dictionary/south",
+      "snippet": "Nov 30, 2026 · The meaning of SOUTH is to, toward, or in the south. How to use south in a sentence."
+    }
+  ]
+}

@@ -2,102 +2,101 @@
 
 ## Resumen
 
-FaceDetector-tiny es un detector facial de tipo objeto único desarrollado por Metrika Labs, pensado para inferencia en CPU y dispositivos de borde de baja potencia. Se basa en la arquitectura YuNet-S (una variante de la familia YuNet, popularizada por OpenCV y libfacedetection) y se distribuye como parte de una familia de cuatro modelos que escalan desde este Tiny hasta un Large basado en SCRFD-10G. El modelo resuelve la detección de rostros en imágenes con una latencia reportada de 1,11 ms, lo que lo sitúa como la opción más ligera de la familia.
+FaceDetector-tiny es un detector facial de código abierto desarrollado por metrika-labs, publicado en Hugging Face bajo licencia Apache 2.0. Se trata del miembro más pequeño de una familia de cuatro modelos de detección de rostros (Large, Medium, Small y Tiny) construida sobre la arquitectura YuNet, una red neuronal convolucional ligera diseñada específicamente para detección de caras en tiempo real. En concreto, FaceDetector-tiny emplea la variante YuNet-S, orientada a inferencia exclusiva en CPU y dispositivos edge de baja potencia.
 
-A diferencia de los modelos de lenguaje, aquí no hay parámetros en miles de millones ni contexto textual: es una red convolucional de detección anclada (anchor-based) con tres niveles de pirámide (strides 8, 16 y 32) y una entrada fija de 640x640 píxeles. Su relevancia actual radica en que ofrece una alternativa open source (Apache 2.0) a detectores propietarios para pipelines de visión en tiempo real, con exportaciones listas para ONNX (OpenCV), TFLite (int8) y C++ (libfacedetection).
+El modelo resuelve el problema de localizar rostros en imágenes con un coste computacional mínimo: según la model card, alcanza una latencia de 1,11 ms con un mAP50-95 del 56,4 % y un AP50 del 87,6 %. Estos valores lo sitúan por debajo de sus hermanos mayores en precisión, pero lo convierten en una opción viable para escenarios donde el presupuesto de cómputo es muy restrictivo y las caras aparecen a distancia cercana.
 
-El modelo se entrenó con 160.000 imágenes del dataset Google Open Images, con anotaciones propias de Metrika Labs. Está pensado para tareas de corto alcance y recursos limitados, no para escenas complejas con oclusiones extremas o rostros diminutos, donde la familia recomienda escalar a Medium o Large.
+Su relevancia actual radica en la disponibilidad de pesos en dos formatos de despliegue ampliamente soportados (ONNX para OpenCV y TFLite con cuantización int8), además de una integración con la librería C++ libfacedetection. Esto permite incorporar detección facial en pipelines de visión por computador sin dependencias de frameworks de deep learning pesados, algo útil para aplicaciones móviles, sistemas embebidos y procesamiento de vídeo en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YuNet-S (CNN de detección facial anchor-based, pirámide de 3 niveles: strides 8/16/32) |
+| Arquitectura | YuNet-S (red convolucional ligera para detección facial) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija 640x640 px) |
-| Tipos de cuantizacion | TFLite int8 (model_int8.tflite); ONNX en precisión original |
-| Idiomas soportados | no aplica (detección facial, independiente del idioma) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | float32 (ONNX) e int8 (TFLite, `model_int8.tflite`) |
+| Idiomas soportados | no aplica (modelo de visión) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, TFLite (int8), C++ (libfacedetection) |
+| Formato de pesos | ONNX (`onnx/model.onnx`), TFLite (`tflite/model_int8.tflite`), C++ (`cpp/` para libfacedetection) |
 
 ## Arquitectura y entrenamiento
 
-FaceDetector-tiny emplea la arquitectura YuNet-S, una red convolucional de detección de rostros con estructura tipo anchor-based y salidas multi-escala. La cabeza de detección produce, para cada celda de la pirámide, una puntuación de clasificación, una puntuación de objectness y cuatro valores de regresión de caja (centro, ancho y alto en espacio logarítmico). Los priors se generan con mallas de stride 8, 16 y 32 sobre una entrada de 640x640 píxeles, y el post-procesado combina clasificación y objectness mediante la raíz del producto, aplicando después NMS con umbral 0,45 y umbral de score 0,5 por defecto.
+FaceDetector-tiny se basa en YuNet-S, una arquitectura convolucional de detección de rostros de una sola etapa con múltiples escalas de salida. El modelo procesa imágenes redimensionadas a 640×640 píxeles y genera predicciones en tres niveles de resolución (strides 8, 16 y 32), tal como se desprende del código de ejemplo de la model card, que construye los priors correspondientes a esas tres escalas. Cada nivel produce salidas de clasificación, objectness y regresión de cajas, que se combinan mediante la raíz cuadrada del producto de clasificación y objectness para obtener la puntuación final, seguida de supresión no máxima (NMS).
 
-El entrenamiento se realizó sobre 160.000 imágenes del dataset Google Open Images con anotaciones propias preparadas por Metrika Labs. La model card no detalla el número de tokens (no aplica), la composición exacta del dataset, ni si hubo etapas de destilación o ajuste fino específico. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal, ya que no es un modelo generativo. La familia incluye tres arquitecturas (SCRFD-10G, SCRFD-1G y YuNet-N/S) y este Tiny corresponde a la variante más pequeña de YuNet.
+La información disponible no detalla el número de tokens de entrenamiento ni la composición del dataset, dado que se trata de un modelo de visión. Tampoco se especifican en la model card si hubo técnicas de aumento de datos, destilación o ajuste fino específico. La familia se presenta como una implementación abierta de referencia frente a modelos cerrados, e incluye un `config.json` con parámetros de inferencia como `score_threshold` y `nms_threshold`, lo que sugiere que el autor expone la configuración de post-procesado junto con los pesos.
 
 ## Capacidades
 
-- Detección de rostros en imágenes estáticas y fotogramas de vídeo, con salida de cajas delimitadoras y puntuaciones de confianza.
-- Inferencia en CPU sin GPU, gracias a la exportación TFLite int8 y al backend OpenCV.
-- Ejecución en dispositivos de borde de baja potencia (Raspberry Pi, móviles, cámaras IP con SoC ARM).
-- Integración nativa con OpenCV mediante `cv2.FaceDetectorYN.create`.
-- Integración con `libfacedetection` en C++ para pipelines embebidos.
-- Post-procesado reproducible en Python puro (generación de priors, decodificación de cajas y NMS) para entornos sin OpenCV.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un detector visual puro.
-- No incluye modo thinking, visión generativa, audio ni reconocimiento facial (solo detección de cajas).
+- Detección de rostros en imágenes estáticas con salida de cajas delimitadoras y puntuación de confianza.
+- Inferencia en CPU sin necesidad de GPU, gracias al diseño ligero de YuNet-S.
+- Despliegue en dispositivos edge y de baja potencia mediante el formato TFLite int8.
+- Integración con OpenCV a través de `cv2.FaceDetectorYN`, lo que facilita su uso en pipelines de visión existentes.
+- Integración en C++ mediante la librería libfacedetection, sustituyendo los ficheros de datos y modelo del repositorio original.
+- Procesamiento de imágenes a resolución fija de 640×640 con reescalado posterior de las coordenadas al tamaño original.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- No dispone de modo de razonamiento (thinking), visión general, audio ni otras capacidades multimodales más allá de la detección facial.
 
 ## Casos de uso
 
-- **Desbloqueo y autenticación en aplicaciones móviles**: el modelo detecta la cara en el fotograma de la cámara frontal antes de pasarlo a un módulo de reconocimiento; su latencia de 1,11 ms y su formato TFLite int8 lo hacen viable en Android/iOS sin GPU dedicada.
-- **Videovigilancia en dispositivos de borde**: cámaras IP con SoC ARM pueden ejecutar el detector en local para contar personas o activar grabaciones, reduciendo el ancho de banda al no enviar vídeo bruto al servidor.
-- **Preprocesado para pipelines de reconocimiento facial**: se usa como etapa de detección y recorte (cropping) antes de un modelo de embeddings; la familia Medium está recomendada para localización de caja de alta precisión, pero Tiny cubre escenarios de corto alcance.
-- **Análisis de audiencia en retail**: conteo y seguimiento de transeúntes en pantallas o cámaras de tienda, con inferencia en CPU sobre streams de vídeo en tiempo real.
-- **Fotografía computacional en aplicaciones de escritorio**: detección automática de caras para aplicar enfoque selectivo, desenfoque de fondo o etiquetado en herramientas de edición que ya usan OpenCV.
-- **Sistemas de videoconferencia y seguimiento de cámara**: encuadre automático del hablante en herramientas de reunión, ejecutando el detector por fotograma en el cliente sin depender de la nube.
-- **Robótica educativa y prototipos con Raspberry Pi**: detección de personas para interacción básica en robots de bajo coste, con el backend `libfacedetection` compilado en C++.
+- **Detección facial en aplicaciones móviles**: el modelo puede embeberse como TFLite int8 en apps Android o iOS para localizar caras antes de un recorte o un reconocimiento posterior, gracias a su latencia de 1,11 ms y a su tamaño reducido.
+- **Procesamiento de vídeo en tiempo real en CPU**: al no requerir GPU, puede ejecutarse en servidores sin acelerador para analizar flujos de vigilancia o videollamadas, detectando rostros fotograma a fotograma con OpenCV.
+- **Preprocesado para pipelines de reconocimiento facial**: las cajas generadas sirven para recortar la región facial antes de pasarla a un modelo de embeddings; su AP50 del 87,6 % es suficiente para tareas de recorte en primeros planos.
+- **Sistemas embebidos y dispositivos IoT**: en placas de baja potencia o cámaras inteligentes, la variante int8 permite ejecutar detección local sin enviar vídeo a la nube, reduciendo latencia y coste de ancho de banda.
+- **Anonimización automática de imágenes**: el detector localiza caras para aplicar desenfoque o pixelado en fotos y vídeos antes de su publicación, un uso habitual en medios y datasets.
+- **Control de presencia en primer plano**: en aplicaciones de videoconferencia o kioscos, el modelo puede determinar si hay una cara cerca de la cámara y activar funciones de encuadre o iluminación.
+- **Prototipado rápido en C++**: mediante libfacedetection, equipos que trabajan en C++ pueden integrar detección facial en aplicaciones de escritorio sin añadir dependencias de Python.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para la familia FaceDetector (medidos por el autor; no se especifica el hardware ni el conjunto de evaluación exacto):
+Los datos publicados en la model card comparan los cuatro modelos de la familia. No se dispone de resultados frente a modelos externos.
 
 | Modelo | Arquitectura | mAP50-95 | AP50 | Latencia |
 |---|---|---|---|---|
-| FaceDetector Large (closed) | SCRFD-10G | 78,2 % | 92,7 % | 3,64 ms |
+| FaceDetector Large (cerrado) | SCRFD-10G | 78,2 % | 92,7 % | 3,64 ms |
 | FaceDetector Medium | SCRFD-1G | 72,6 % | 91,5 % | 2,45 ms |
 | FaceDetector Small | YuNet-N | 62,2 % | 90,1 % | 1,35 ms |
 | FaceDetector Tiny | YuNet-S | 56,4 % | 87,6 % | 1,11 ms |
 
-No se detalla el conjunto de validación (posiblemente WIDER Face u otro interno), ni la GPU/CPU empleada para medir la latencia. Los resultados de mAP no deben compararse directamente con los de detectores genéricos de objetos sin verificar el protocolo de evaluación.
+No se especifica en la información disponible el hardware ni las condiciones exactas de medición de la latencia, por lo que estos valores deben tomarse como referencia orientativa del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el caso de uso principal (CPU); en GPU, el modelo es tan pequeño que ocupa pocos cientos de MB, aunque no se publica la cifra exacta.
-- GPU recomendadas: cualquier GPU moderna sirve; para producción en tiempo real se suele usar T4, L4 o RTX 4090, pero el modelo está optimizado para CPU.
-- Cabe en cualquier GPU de consumo, incluida una GTX 1050 o una iGPU Intel/AMD.
-- Despliegue: OpenCV (`cv2.FaceDetectorYN`), TFLite (`ai-edge-litert`), `libfacedetection` en C++, y potencialmente ONNX Runtime o TensorRT para aceleración.
-- Latencia reportada: 1,11 ms (hardware no especificado). En CPU de escritorio moderna se espera un orden de magnitud similar; en Raspberry Pi 4/5 la latencia será mayor pero sigue siendo apta para tiempo real a 30 fps.
-- Throughput: no disponible de forma oficial; con 1,11 ms por fotograma el techo teórico es de ~900 fps en el hardware de referencia.
+- Inferencia en CPU: el modelo está diseñado para ejecutarse sin GPU; la latencia de 1,11 ms publicada sugiere un entorno de CPU de escritorio, aunque no se detalla el procesador empleado.
+- VRAM estimada: no aplica en el caso de CPU; para despliegue en GPU no se proporcionan datos, y el tamaño del repositorio (0,0 GB según Hugging Face) indica un modelo de muy pocos megabytes.
+- GPU recomendadas: no disponibles; el modelo no está pensado para aceleración GPU.
+- Cabe en cualquier GPU consumer e incluso en dispositivos sin GPU dedicada, dado su reducido tamaño.
+- Opciones de despliegue: OpenCV (`cv2.FaceDetectorYN`) con ONNX, TFLite Runtime (`ai-edge-litert`) con int8, y libfacedetection en C++.
+- Throughput y latencia: 1,11 ms por inferencia según el autor; no se especifica el hardware de referencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Arquitectura | mAP50-95 | AP50 | Latencia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| FaceDetector-tiny (este) | YuNet-S | 56,4 % | 87,6 % | 1,11 ms | Apache 2.0 | HF + GitHub |
-| FaceDetector-small | YuNet-N | 62,2 % | 90,1 % | 1,35 ms | Apache 2.0 | HF + GitHub |
-| FaceDetector-medium | SCRFD-1G | 72,6 % | 91,5 % | 2,45 ms | Apache 2.0 | HF + GitHub |
-| OpenCV YuNet (referencia upstream) | YuNet | no disponible en la información | no disponible | no disponible | Apache 2.0 | OpenCV Zoo |
+| FaceDetector Tiny | YuNet-S | 56,4 % | 87,6 % | 1,11 ms | Apache 2.0 | Hugging Face |
+| FaceDetector Small | YuNet-N | 62,2 % | 90,1 % | 1,35 ms | Apache 2.0 | Hugging Face |
+| FaceDetector Medium | SCRFD-1G | 72,6 % | 91,5 % | 2,45 ms | Apache 2.0 | Hugging Face |
+| FaceDetector Large | SCRFD-10G | 78,2 % | 92,7 % | 3,64 ms | no disponible (cerrado) | no disponible |
 
-La comparación con detectores genéricos (RetinaFace, MTCNN, BlazeFace) no está disponible en la información proporcionada. La familia FaceDetector de Metrika Labs se posiciona como una alternativa con anotaciones propias y exportaciones multi-formato frente al YuNet original de OpenCV.
+La comparativa se limita a la propia familia del autor, ya que la información proporcionada no incluye datos de modelos externos como RetinaFace, MTCNN o BlazeFace.
 
 ## Limitaciones y advertencias
 
-- **Sesgos del dataset**: entrenado sobre Google Open Images, que no es un dataset específico de rostros; puede presentar sesgos demográficos, de iluminación y de pose no documentados.
-- **Alucinación / falsos positivos**: como todo detector, puede generar cajas sobre regiones con textura similar a un rostro (manos, patrones); el umbral de score por defecto (0,5) es ajustable.
-- **Rendimiento limitado en escenas difíciles**: la propia model card indica que Tiny está pensado para "close-range tasks"; para ángulos extremos, oclusiones o rostros lejanos conviene usar Medium o Large.
-- **Entrada fija de 640x640**: requiere redimensionar la imagen, lo que puede degradar la detección de rostros muy pequeños en imágenes de alta resolución.
-- **Sin reconocimiento facial**: solo devuelve cajas y confianza; no identifica personas. Su uso para identificación biométrica requeriría un modelo adicional y consideraciones legales (RGPD).
-- **Licencia Apache 2.0**: permite uso comercial y modificación, pero exige mantener el aviso de copyright y la cláusula de patentes; no hay restricciones adicionales documentadas.
-- **Documentación incompleta**: no se publican parámetros totales, hardware de benchmark, composición exacta del dataset ni métricas por subgrupo demográfico.
-- **Formato TFLite int8**: la cuantización puede reducir ligeramente la precisión respecto al ONNX en punto flotante; no se documenta la pérdida exacta.
+- Menor precisión que sus hermanos mayores: un mAP50-95 del 56,4 % implica que en escenas complejas, caras pequeñas, oclusiones o ángulos extremos puede fallar más que FaceDetector Medium o Large.
+- Orientado a tareas de corta distancia: la model card indica explícitamente que su caso de uso es "close-range tasks", por lo que no es adecuado para detección de caras lejanas o de muy pequeño tamaño.
+- Sin información sobre sesgos: no se documenta la composición del dataset de entrenamiento ni posibles sesgos de género, edad o etnia.
+- Riesgo de falsos positivos y negativos: no se publican curvas precisión-recall ni umbrales recomendados más allá de los valores por defecto de `score_threshold` y `nms_threshold` en el `config.json`.
+- Dependencia de la resolución de entrada: el pipeline de ejemplo asume 640×640; desviarse de esa resolución requiere adaptar el preprocesado.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero exige conservar el aviso de licencia y no ofrece garantías.
+- Sin soporte de GPU documentado: no se proporcionan pesos optimizados para CUDA, TensorRT u otros aceleradores.
+- El repositorio aparece con tamaño de 0,0 GB en Hugging Face, lo que puede indicar que los pesos se sirven mediante LFS o que la métrica no está actualizada; conviene verificar la descarga.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/metrika-labs/FaceDetector-tiny
-- Colección FaceDetector: https://huggingface.co/collections/metrika-labs/face-detector
 - Repositorio GitHub: https://github.com/metrika-labs/FaceDetector
+- Colección Face Detector: https://huggingface.co/collections/metrika-labs/face-detector
 - FaceDetector Medium: https://huggingface.co/metrika-labs/FaceDetector-medium
 - FaceDetector Small: https://huggingface.co/metrika-labs/FaceDetector-small
-- libfacedetection (ShiqiYu): https://github.com/ShiqiYu/libfacedetection
-- Contacto del autor: contact@metrika.cc
+- Librería libfacedetection: https://github.com/ShiqiYu/libfacedetection

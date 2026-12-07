@@ -2,48 +2,49 @@
 
 ## Resumen
 
-RUAccent for Core ML es una conversión al formato Core ML de los modelos de acentuación del proyecto RUAccent, desarrollado originalmente por Denis Petrov (Den4ikAI). El paquete lo publica MacEpic para integrarlo en la aplicación TextSniper, una herramienta de OCR y dictado para macOS. Su función es colocar las marcas de acentuación (tónicas) en palabras rusas, además de resolver la letra "ё" y los homógrafos, de modo que un sintetizador de voz pueda leer el texto con la entonación correcta.
+RUAccent para Core ML es una conversión al formato Core ML de los modelos y diccionarios del proyecto RUAccent, desarrollado originalmente por Denis Petrov (Den4ikAI). Su función es resolver un problema muy concreto del procesamiento del ruso: la colocación de marcas de acentuación (tildes) sobre el texto y la desambiguación entre las letras е y ё, que en ruso escrito suelen aparecer sin diacrítico y cambian la pronunciación de la palabra.
 
-El repositorio no contiene un modelo generativo ni un LLM: agrupa tres redes neuronales pequeñas exportadas a Core ML más un diccionario de 3,2 millones de palabras. Las tres redes son un DistilBERT para homógrafos, un DistilBERT para resolver "ё" y un RoFormer para palabras desconocidas. El conjunto pesa unos 52 MB (16 archivos, 52.265.014 bytes según `bundle.json`).
+El paquete incluye tres modelos especializados: uno para homógrafos (palabras que se escriben igual pero se acentúan de forma distinta), otro para la distinción е/ё y un tercero para asignar acentuación a palabras que no están en el diccionario. Cada modelo se acompaña de su vocabulario correspondiente, y se complementa con un diccionario compacto de acentos (`accents.dict`) y diccionarios JSON de homógrafos y ё.
 
-Es relevante para desarrolladores de aplicaciones macOS que necesiten acentuación rusa en local, sin conexión, con latencia baja y bajo consumo, ya que Core ML aprovecha la GPU y la Neural Engine de Apple. No es un modelo para generar texto ni para tareas de razonamiento general.
+La relevancia de esta conversión radica en que traslada el pipeline de RUAccent al ecosistema de Apple mediante Core ML, lo que permite ejecutar la acentuación en dispositivos Apple sin depender de ONNX Runtime. Es un artefacto de nicho orientado a aplicaciones de síntesis de voz, aprendizaje de ruso o herramientas de lectura asistida en plataformas Apple. El repositorio es de tamaño reducido y tiene un uso muy limitado (75 descargas, 0 likes) en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tres redes transformer: DistilBERT (homógrafos), DistilBERT (resolución de "ё") y RoFormer (palabras desconocidas) |
-| Parametros totales | no disponible (el autor no publica el recuento; el paquete completo ocupa 52.265.014 bytes) |
+| Arquitectura | no disponible (modelos convertidos de ONNX a Core ML; la model card no detalla la arquitectura interna) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos en fp16 (homógrafos y "ё") y fp32 (palabras desconocidas); no se documentan otras cuantizaciones |
-| Idiomas soportados | Ruso (ru) |
-| Licencia | MIT (código y pesos; los pesos originales son MIT/Apache 2.0) |
-| Formato de pesos | Core ML (`.mlpackage`), más vocabularios `.txt` y diccionarios `.json`/`.dict` |
+| Tipos de cuantizacion | no disponible (formato Core ML, sin detalle de precision) |
+| Idiomas soportados | ruso (ru); incluye un diccionario auxiliar de pronunciación en inglés derivado de CMUdict |
+| Licencia | MIT (los pesos originales, MIT/Apache 2.0; `cmudict.dict` bajo BSD-2-Clause) |
+| Formato de pesos | `.mlpackage` (Core ML), diccionarios `.dict` y `.json` |
 
 ## Arquitectura y entrenamiento
 
-El paquete es una exportación, no un entrenamiento nuevo. El autor partió de la revisión `b78ae5ea` del repositorio `ruaccent/accentuator` y reconstruyó cada red en `transformers` a partir de su `config.json` y de los pesos de su archivo ONNX original, para después convertirla con `coremltools` y verificar el resultado contra el ONNX. Las tres redes son: `nn/nn_omograph/tiny2.1` (DistilBERT, fp16) para desambiguar homógrafos; `nn/nn_yo_homograph_resolver` (DistilBERT, fp16) para decidir cuándo una "е" debe ser "ё"; y `nn/nn_accent/big.onnx` (RoFormer, fp32) para asignar acento a palabras que no están en el diccionario.
+La model card no describe la arquitectura interna de los tres modelos (`homograph.mlpackage`, `yo.mlpackage`, `accent.mlpackage`). Lo que sí se indica es que MacEpic convirtió los modelos ONNX originales de RUAccent y de `ruaccent/accentuator` (revisión `b78ae5ea`) al formato Core ML, y reempaquetó los diccionarios asociados. Por tanto, el entrenamiento y el diseño de los modelos corresponden al proyecto upstream de Den4ikAI, no a esta conversión.
 
-El componente principal del sistema es el diccionario `accents.dict`, derivado de `dictionary/accents.json.gz` de RUAccent, con 3,2 millones de palabras en un formato ordenado y compacto que TextSniper lee mediante memory mapping. Se incluyen también `omographs.json`, `yo_words.json` y `yo_homographs.json` sin comprimir. No se documentan en la información disponible los datos de entrenamiento originales, el número de tokens, ni si hubo ajuste por RLHF o DPO.
+El funcionamiento del pipeline se apoya en una combinación de modelos neuronales y diccionarios: el diccionario `accents.dict` contiene acentuaciones ordenadas y compactas, los ficheros JSON almacenan los diccionarios de homógrafos y de ё, y los tres modelos cubren los casos que los diccionarios no resuelven. `cmudict.dict` es un diccionario auxiliar de pronunciación inglesa derivado de CMUdict (revisión `74790861`). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Acentuación ortográfica de texto ruso: inserta la marca de acento en la vocal tónica de cada palabra.
-- Resolución de homógrafos: distingue palabras con la misma grafía y distinto acento según el contexto (por ejemplo, "замо́к" frente a "за́мок").
-- Resolución de la letra "ё": determina cuándo una "е" debe representarse como "ё".
-- Acentuación de palabras desconocidas mediante la red RoFormer, para términos fuera del diccionario.
-- Procesamiento 100 % local en macOS mediante Core ML, sin llamadas a red.
-- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente.
+- Colocación de marcas de acentuación (tildes) sobre texto en ruso.
+- Desambiguación de homógrafos: distingue palabras escritas igual con acentuación distinta.
+- Resolución de la ambigüedad е/ё en texto ruso.
+- Acentuación de palabras fuera de diccionario mediante el modelo `accent`.
+- Consulta de pronunciación inglesa a través de `cmudict.dict` (auxiliar, no es el objetivo principal).
+- Ejecución nativa en el ecosistema Apple mediante Core ML.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes ni visión.
 
 ## Casos de uso
 
-- Síntesis de voz en macOS: TextSniper descarga este paquete junto con Pocket TTS Russian para que la voz lea con la acentuación correcta; las marcas de acento son un requisito para una pronunciación clara en ruso.
-- OCR con lectura posterior: tras extraer texto ruso de una imagen, el modelo añade los acentos antes de pasarlo al TTS o de mostrarlo al usuario.
-- Diccionarios y herramientas de aprendizaje de ruso: inserción automática de acentos en vocabulario y ejemplos, útil para estudiantes que necesitan la posición de la tónica.
-- Preprocesado de corpus rusos: normalización de acentos en textos para entrenar o evaluar otros sistemas de TTS o de reconocimiento de voz.
-- Aplicaciones de accesibilidad: lectura en voz alta de documentos rusos con pronunciación correcta en entornos de baja conectividad, al ejecutarse en local.
-- Verificación de homógrafos en edición y corrección: detección de lecturas ambiguas de palabras como "коса" (incluida explícitamente en `omographs.json`) para desambiguar en herramientas editoriales.
+- Síntesis de voz en ruso (TTS): antes de pasar el texto a un motor de voz, el modelo inserta las tildes para que el sintetizador pronuncie correctamente palabras ambiguas como homógrafos; es el caso de uso central del proyecto.
+- Aplicaciones de aprendizaje de ruso: mostrar la acentuación correcta sobre el texto ayuda a estudiantes a memorizar la posición del acento, usando `accents.dict` y el modelo `accent` para palabras desconocidas.
+- Herramientas de lectura asistida en macOS/iOS: integrar los `.mlpackage` en una app nativa permite resaltar tildes y resolver е/ё en tiempo de ejecución sin servicios externos.
+- Corrección de diccionarios y corpus: el pipeline puede enriquecer léxicos con marcas de acento y variantes ё, útil en proyectos de lingüística computacional.
+- Preprocesado para motores de reconocimiento de voz o alineamiento fonético: la acentuación y la desambiguación е/ё mejoran la calidad de las transcripciones fonéticas.
+- Normalización de texto para motores de búsqueda o indexación en ruso: distinguir homógrafos y ё reduce falsos positivos en coincidencias léxicas.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El paquete completo ocupa 52.265.014 bytes (unos 52 MB), por lo que cabe holgadamente en memoria en cualquier Mac moderno.
-- Requiere macOS con soporte de Core ML; las redes pueden ejecutarse en CPU, GPU o Neural Engine de Apple.
-- No se especifican requisitos mínimos de VRAM ni de memoria unificada; al ser fp16 y fp32 de tamaño reducido, no debería ser un factor limitante.
-- No está pensado para GPU NVIDIA ni para despliegue en servidores con vLLM, TGI o llama.cpp; el formato `.mlpackage` es específico de Core ML.
-- No se documentan latencia ni throughput en la información disponible.
+- VRAM estimada: no disponible; al ser modelos Core ML pensados para inferencia en Apple Silicon o dispositivos Apple, el consumo se gestiona a través de los frameworks del sistema.
+- GPU recomendadas: no aplica en el sentido de GPU de servidor; el destino son chips Apple (M-series, A-series) con soporte Core ML.
+- Cabe en GPU consumer: sí, en el ecosistema Apple; no se documenta soporte para GPU NVIDIA o AMD.
+- Opciones de despliegue: Core ML (Xcode, Core ML Tools), integración en apps macOS/iOS; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Formato | Licencia | Contexto |
+| Modelo | Enfoque | Idioma | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RUAccent for Core ML (este) | 3 redes transformer + diccionario de 3,2 M de palabras | Ruso | Core ML | MIT | no disponible |
-| RUAccent original (`ruaccent/accentuator`) | Mismas redes en ONNX/PyTorch + diccionario | Ruso | ONNX, PyTorch | MIT / MIT-Apache 2.0 | no disponible |
-| Otros acentuadores rusos | no disponible | Ruso | no disponible | no disponible | no disponible |
+| MacEpic/ruaccent-coreml | Acentuación y е/ё con Core ML | Ruso | Core ML | MIT | Hugging Face |
+| ruaccent/accentuator (upstream) | Acentuación y е/ё | Ruso | ONNX (según la model card) | MIT/Apache 2.0 | Hugging Face |
+| RUAccent (Den4ikAI, GitHub) | Acentuación y е/ё | Ruso | Repositorio de código | MIT | GitHub |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada; la diferencia principal es el formato de despliegue (Core ML frente a ONNX) y el empaquetado de diccionarios.
 
 ## Limitaciones y advertencias
 
-- Solo cubre ruso; no admite otros idiomas.
-- No es un modelo generativo: no responde preguntas, no razona y no genera código.
-- La cobertura depende del diccionario de 3,2 millones de palabras; las palabras fuera de él dependen de la red RoFormer, con precisión no documentada.
-- No se han publicado métricas de precisión ni de error en la información disponible, por lo que no puede evaluarse su calidad frente a alternativas.
-- El formato Core ML limita su uso a plataformas Apple; no es portable a Linux o Windows sin reconversión.
-- La licencia MIT permite uso comercial, pero exige atribución a RUAccent y a Den4ikAI.
-- El repositorio tiene 0 descargas y 0 likes, y no se ha actualizado desde su creación; conviene verificar la integridad de los archivos con `bundle.json` (SHA-256) antes de usarlo en producción.
+- Ámbito muy restringido: solo resuelve acentuación y е/ё en ruso; no es un modelo de lenguaje general.
+- Dependencia del upstream: la calidad y el comportamiento dependen de los modelos de RUAccent y `ruaccent/accentuator`; esta conversión no aporta mejoras de precisión documentadas.
+- Sin benchmarks: no hay métricas publicadas de exactitud en esta conversión, por lo que la evaluación en producción debe hacerse por cuenta propia.
+- Plataforma limitada: el formato Core ML restringe el despliegue a dispositivos y frameworks Apple; no es portable a entornos Linux o Windows sin conversión adicional.
+- Licencias: el código es MIT, pero `cmudict.dict` está bajo BSD-2-Clause de Carnegie Mellon University y requiere atribución; conviene revisar los términos del upstream antes de uso comercial.
+- Sin datos de sesgos ni de alucinación: no se documentan evaluaciones de sesgo; al no ser un modelo generativo, el riesgo de alucinación se limita a errores de acentuación o desambiguación.
+- Repositorio de baja adopción (75 descargas, 0 likes): menor probabilidad de mantenimiento y soporte comunitario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MacEpic/ruaccent-coreml
-- Repositorio original de RUAccent: https://github.com/Den4ikAI/ruaccent
-- Modelo original en Hugging Face: https://huggingface.co/ruaccent/accentuator
+- [Hugging Face: MacEpic/ruaccent-coreml](https://huggingface.co/MacEpic/ruaccent-coreml)
+- [GitHub: RUAccent (Den4ikAI)](https://github.com/Den4ikAI/ruaccent)
+- [Hugging Face: ruaccent/accentuator](https://huggingface.co/ruaccent/accentuator)
+- [GitHub: CMUdict](https://github.com/cmusphinx/cmudict)

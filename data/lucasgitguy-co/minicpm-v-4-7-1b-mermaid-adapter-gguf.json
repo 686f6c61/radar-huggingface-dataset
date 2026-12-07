@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/minicpm-v-4-7-1b-mermaid-adapter-GGUF",
   "created_at": "2026-11-16T11:22:47.000Z",
-  "updated_at": "2026-11-16T11:22:54.000Z",
+  "updated_at": "2026-12-06T06:26:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 121,
+  "downloads_30d": 124,
   "trending_score": 0,
   "parameters": 5111808,
   "parameters_human": "5.1M",

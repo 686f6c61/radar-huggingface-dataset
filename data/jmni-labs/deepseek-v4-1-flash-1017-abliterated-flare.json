@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "JMNI-Labs/DeepSeek-V4.1-Flash-1017-WARMIND-FLARE-GB10",
+  "renamed_at": "2026-12-07T03:42:30.447Z",
   "benchmarks": [],
   "sources": []
 }

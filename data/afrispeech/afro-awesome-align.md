@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Afro-Awesome-Align es un modelo neuronal de alineación de palabras y frases desarrollado por AfriSpeech, construido sobre la arquitectura `awesome-align` de Dou y Neubig (EACL 2021). Su función no es la generación de texto, sino la extracción de alineaciones densas entre tokens y frases multi-palabra en textos paralelos inglés-lenguas africanas, una tarea fundamental para la construcción de memorias de traducción, la evaluación de sistemas de traducción automática y la anotación lingüística.
+Afro-Awesome-Align es un alineador neuronal de palabras y frases para lenguas africanas, publicado por AfriSpeech con el identificador `AfriSpeech/afro-awesome-align`. No es un modelo generativo: se trata de un encoder BERT multilingue afinado para producir alineamientos a nivel de token entre pares de frases paralelas, lo que lo convierte en una pieza de infraestructura para construir corpus paralelos, proyectar anotaciones entre idiomas y preprocesar datos para sistemas de traduccion automatica. Parte del framework awesome-align de Dou y Neubig (EACL 2021) y se inicializa desde `bert-base-multilingual-cased`.
 
-El modelo se presenta como el primer alineador neuronal ajustado específicamente para 693 lenguas africanas, cubriendo las familias Niger-Congo, Afroasiática, Nilo-Sahariana y Khoisán. Se distribuye como un modelo BERT afinado con objetivos auto-supervisados (Translation Language Modeling, Self-Training con pseudo-alineaciones y Permutation Structural Invariance), y su pipeline en Hugging Face es `feature-extraction`.
+El modelo se presenta como un alineador "panafricano" entrenado sobre 329.175 pares de frases paralelas muestreados de 693 lenguas africanas, con datos procedentes de la Biblia, publicaciones de los Testigos de Jehova (JW) y revistas academicas. La arquitectura es un transformer encoder de 12 capas, 768 dimensiones ocultas, 12 cabezas de atencion y un vocabulario WordPiece de 119.000 tokens, es decir, la configuracion estandar de mBERT sin cambios estructurales. La relevancia actual reside en que cubre un espacio de lenguas muy poco atendido por las herramientas de alineamiento convencionales, que suelen estar entrenadas con corpus europeos.
 
-Es relevante ahora porque la mayoría de herramientas de alineación de alta calidad están optimizadas para pares de lenguas europeas o de altos recursos, dejando descubiertas las lenguas africanas. Este modelo ataca ese hueco con un único checkpoint multilingüe, con licencia permisiva BSD-3-Clause y un repositorio de 1,1 GB. No obstante, la información pública disponible es escasa: no hay datos de benchmarks ni de tamaño exacto de parámetros en la model card.
+La licencia Apache 2.0 y el formato de pesos estandar de transformers (safetensors/pytorch) facilitan su integracion en pipelines existentes. El repositorio ocupa 3,2 GB, coherente con un mBERT en fp32. El modelo tiene un uso muy especializado: no genera texto ni responde a instrucciones, sino que expone representaciones ocultas (optimas en la capa 8) para calcular matrices de alineamiento mediante softmax sobre la atencion cruzada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (base de `awesome-align`, Dou & Neubig, EACL 2021) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer encoder (BERT multilingue, 12 capas, 768 hidden, 12 cabezas) |
+| Parametros totales | no disponible (configuracion mBERT estandar, aproximadamente 178 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | en, tw, yo, ha, sw, ig, am, zu, xh, sn, multilingual; la model card declara cobertura de 693 lenguas africanas |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | PyTorch (`pytorch`), compatible con `transformers` y con la CLI de `awesome-align` |
+| Longitud de contexto | no disponible (mBERT estandar, 512 tokens) |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp32; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | 693 lenguas africanas en entrenamiento; tags declarados: en, tw, yo, ha, sw, ig, am, zu, xh, sn y multilingual |
+| Licencia | Apache 2.0 |
+| Formato de pesos | pesos PyTorch/transformers (repo de 3,2 GB); safetensors no confirmado |
+| Vocabulario | 119.000 tokens WordPiece (mBERT) |
+| Framework | awesome-align + transformers + torch |
+| Capa optima de alineamiento | capa 8 (segun la model card) |
+| Hardware de entrenamiento | NVIDIA H200 (140 GB VRAM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura de `awesome-align`: un encoder BERT que produce embeddings contextuales para cada token de las dos oraciones de un par paralelo y que calcula la matriz de similitud coseno entre tokens para extraer alineaciones mediante `softmax` (modo `--extraction softmax`). Sobre esa base, AfriSpeech ha realizado un ajuste fino orientado a lenguas africanas, incorporando alineaciones a nivel de frase que capturan inversiones de orden de palabras y compuestos (por ejemplo, *holy spirit* ↔ *honhom kronkron* o *ẹ̀mí mímọ́*, y *high priest* ↔ *ɔsɔfopanin* o *kuhani mkuu*).
+El modelo reutiliza la arquitectura de `bert-base-multilingual-cased`: un encoder transformer de 12 capas con 768 dimensiones ocultas, 12 cabezas de atencion y 119.000 tokens de vocabulario WordPiece. Sobre esta base se aplica el procedimiento de awesome-align, que consiste en afinar los embeddings contextuales con un objetivo supervisado de alineamiento de palabras derivado de corpus paralelos. La model card indica un entrenamiento multi-tarea con tres objetivos: Translation Language Modeling (TLM), Self-Training Cross-Attention Alignment (SO) y Parallel Sentence Identification (PSI).
 
-El entrenamiento se describe con tres objetivos auto-supervisados: Translation Language Modeling (TLM), Self-Training con pseudo-alineaciones (SO) y Permutation Structural Invariance (PSI). Los datos proceden de los corpus paralelos `AfriSpeech/africa-corpus`, `AfriSpeech/african-corpus-jw` y `AfriSpeech/africa-corpus-journals`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO, algo esperable en un modelo de alineación y no de generación.
+El corpus de entrenamiento consta de 329.175 pares de frases paralelas muestreados de 693 lenguas africanas, con tres fuentes declaradas: `AfriSpeech/africa-corpus`, `AfriSpeech/african-corpus-jw` y `AfriSpeech/africa-corpus-journals` (Biblia, publicaciones JW y revistas academicas). La optimizacion uso AdamW con tasa de aprendizaje de 1,5e-5, batch size de 64 con acumulacion de gradientes y una GPU NVIDIA H200. La model card menciona que la perdida de entrenamiento paso de 0,23 a 3,55, dato que resulta inconsistente con un proceso de convergencia normal y que conviene tratar con cautela. La innovacion practica no esta en la arquitectura, sino en la cobertura linguistica: extiende un alineador estandar a un espacio de lenguas practicamente ausente en las herramientas comerciales.
 
 ## Capacidades
 
-- Alineación a nivel de token entre oraciones paralelas inglés-lengua africana, con extracción `softmax` y salida en formato de alineaciones y de palabras alineadas.
-- Alineación a nivel de frase multi-palabra, incluyendo inversiones de orden de palabras y compuestos.
-- Cobertura multilingüe declarada de 693 lenguas africanas, con mención explícita de tw, yo, ha, sw, ig, am, zu, xh y sn.
-- Extracción de características (`feature-extraction`): genera embeddings contextuales BERT reutilizables para otras tareas.
-- Uso como componente en pipelines de traducción automática, memorias de traducción y evaluación de alineación.
-- No soporta tool calling ni function calling: no es un modelo generativo ni un agente conversacional.
-- No dispone de modo thinking, visión ni audio.
+- Alineamiento de palabras y frases entre pares de oraciones paralelas, con extraccion mediante softmax sobre la atencion cruzada.
+- Proyeccion de spans y anotaciones entre lenguas (span projection), util para transferir etiquetas de una lengua a otra.
+- Identificacion de pares de frases paralelas (objetivo PSI), aprovechable para filtrado de corpus.
+- Representaciones multilingues compartidas para 693 lenguas africanas en entrenamiento.
+- Uso mediante CLI de awesome-align o API de Python con `AutoModel` y `AutoTokenizer`.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio.
+- No dispone de modo de razonamiento explicito ni de etiquetas think.
 
 ## Casos de uso
 
-- Construcción de memorias de traducción: dado un corpus paralelo inglés-swahili o inglés-yoruba, el modelo extrae pares de palabras y frases alineadas que se incorporan a una TM para reutilización en traducción asistida.
-- Evaluación de sistemas de traducción automática: las alineaciones permiten calcular métricas de calidad a nivel de palabra (por ejemplo, precisión de alineación) sobre salidas de sistemas NMT en lenguas africanas de bajos recursos.
-- Anotación lingüística y lexicografía: extracción de correspondencias léxicas bilingües a partir de textos religiosos o periodísticos paralelos, útil para elaborar diccionarios de lenguas como el twi o el amárico.
-- Proyectos de documentación de lenguas minoritarias: alineación de corpus paralelos de lenguas khoisán o nilo-saharianas para preservación y estudio.
-- Preprocesado en pipelines de traducción aumentada por recuperación: las alineaciones alimentan la selección de segmentos y la sustitución léxica en sistemas de traducción basados en memoria.
-- Investigación en alineación multilingüe: punto de partida para comparar estrategias de alineación (softmax frente a otros modos) en familias lingüísticas africanas.
-- Extracción de características para clasificación o clustering de textos multilingües usando los embeddings BERT del modelo.
+- Construccion de corpus paralelos: dado un corpus de frases en ingles y una lengua africana, el modelo produce alineamientos token a token que permiten extraer pares de palabras y validar la calidad de la traduccion antes de incorporarlos a un corpus de entrenamiento.
+- Proyeccion de anotaciones morfosintacticas: si se dispone de un treebank o de etiquetas POS en ingles, el alineamiento permite transferir esas etiquetas a la lengua africana correspondiente mediante span projection.
+- Preprocesamiento para traduccion automatica: los alineamientos sirven para inducir diccionarios bilingues y para filtrar pares ruidosos en pipelines de NMT de bajos recursos.
+- Mineria de terminologia: extraer terminos tecnicos o religiosos alineados entre ingles y lenguas africanas a partir de los corpus JW y de revistas academicas.
+- Evaluacion de traducciones: comparar la alineacion entre una traduccion candidata y la referencia para detectar omisiones o desalineaciones a nivel de palabra.
+- Investigacion linguistica comparada: estudiar correspondencias lexicas entre lenguas africanas emparentadas usando las representaciones de la capa 8.
+- Filtrado de datos web multilingues: usar la puntuacion de alineamiento como criterio para descartar pares de frases que no son traducciones reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona la métrica AER (Alignment Error Rate) como métrica declarada, pero no incluye valores numéricos ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de alineamiento (AER, F1 de alineamiento) ni comparaciones cuantitativas con otros alineadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con exactitud; el repositorio ocupa 1,1 GB, lo que sugiere un modelo de tamaño moderado (orden de cientos de millones de parámetros, típico de BERT base), pero no se confirma.
-- GPU recomendadas: una GPU consumer con 8-16 GB de VRAM debería ser suficiente para inferencia en precisión completa si el modelo es de escala BERT base; no hay datos oficiales que lo confirmen.
-- Cabe en GPU consumer: probablemente sí (RTX 3060/4060 o superiores), aunque no está verificado en la información disponible.
-- Opciones de despliegue: CLI de `awesome-align`, `transformers` con `AutoModel`/`AutoTokenizer` en PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no son adecuadas para un modelo de alineación no generativo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0,7-1 GB en fp32 para los pesos de mBERT; el repositorio completo ocupa 3,2 GB, por lo que conviene revisar si incluye checkpoints adicionales.
+- Cabe en cualquier GPU consumer con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, RTX 4090).
+- GPU de datacenter recomendadas para procesamiento por lotes: A100, H100, L40S; el entrenamiento declarado uso una H200.
+- Despliegue: CLI de awesome-align, API de Python con transformers y torch; compatible con aceleracion por CUDA. No se documenta soporte para vLLM, TGI, llama.cpp ni Ollama, ya que no es un modelo generativo.
+- Throughput y latencia: no disponibles. El coste dominante es el procesamiento por lotes de pares de frases con batch size de 64 segun la configuracion de ejemplo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cobertura linguistica | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Afro-Awesome-Align | Alineador BERT (awesome-align) | 693 lenguas africanas + en | no disponible | BSD-3-Clause | Hugging Face |
-| awesome-align (original) | Alineador BERT | Multilingüe (énfasis en pares de altos recursos) | no disponible | no disponible en la información | Hugging Face / GitHub |
-| SimAlign | Alineador basado en embeddings multilingües | Multilingüe | no disponible | no disponible en la información | GitHub |
-| EFMaral / fast_align | Alineadores estadísticos | Depende del corpus | no aplica | no disponible en la información | GitHub |
+| Afro-Awesome-Align | aprox. 178 M (mBERT) | no disponible (512 estandar) | 693 lenguas africanas en entrenamiento | Apache 2.0 | Hugging Face |
+| awesome-align (original, Dou y Neubig 2021) | aprox. 178 M (mBERT) | 512 | Principalmente lenguas europeas y de altos recursos | MIT (repositorio original) | GitHub y Hugging Face |
+| SimAlign | aprox. 178 M (mBERT/XLM-R) | 512 | Multilingue general, sin ajuste especifico | MIT | GitHub |
+| Eflomal (alineador estadistico) | no aplica | no aplica | Depende del corpus paralelo de entrada | GPL | GitHub |
 
-La comparación cuantitativa con estas alternativas no está disponible: no hay resultados de AER publicados para Afro-Awesome-Align en la información proporcionada.
+La ventaja diferencial de Afro-Awesome-Align frente a awesome-align y SimAlign es la cobertura de lenguas africanas de bajos recursos; frente a Eflomal, ofrece alineamiento neuronal sin necesidad de un corpus paralelo previo de gran tamano, aunque no se han publicado metricas comparativas que cuantifiquen esa ventaja.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, por lo que no debe emplearse para traducción directa ni para tareas conversacionales.
-- La cobertura de 693 lenguas se declara en la model card, pero no se aportan métricas por lengua; el rendimiento en lenguas de muy bajos recursos puede ser desigual.
-- No se documentan sesgos conocidos, pero al entrenarse sobre corpus paralelos (posiblemente de dominio religioso y periodístico) puede heredar sesgos de dominio y de registro.
-- Riesgo de alineaciones espurias en pares con orden de palabras muy divergente o con morfología aglutinante compleja.
-- No se especifican la longitud máxima de secuencia ni el tamaño exacto de parámetros, lo que dificulta planificar el despliegue.
-- La licencia BSD-3-Clause permite uso comercial, pero conviene revisar las licencias de los corpus de entrenamiento citados.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- No hay información sobre cuantizaciones ni sobre soporte en frameworks de inferencia de alto rendimiento.
+- La model card declara 693 lenguas en entrenamiento, pero los tags de Hugging Face solo listan un subconjunto; la cobertura real por lengua no esta documentada y puede ser muy desigual.
+- El corpus de entrenamiento procede mayoritariamente de la Biblia y de publicaciones JW, lo que sesga el vocabulario hacia dominios religiosos y puede degradar el alineamiento en textos tecnicos, legales o conversacionales.
+- El dato de perdida de entrenamiento (de 0,23 a 3,55) es inconsistente con un proceso de convergencia; conviene validar el modelo en el dominio objetivo antes de usarlo en produccion.
+- No es un modelo generativo: no debe esperarse traduccion, resumen ni respuesta a instrucciones.
+- La longitud de contexto no se especifica; se asume la de mBERT (512 tokens), insuficiente para documentos largos sin segmentacion previa.
+- Riesgo de alineamientos erroneos en lenguas con poca representacion en el corpus o con morfologia aglutinante compleja.
+- La licencia Apache 2.0 permite uso comercial, pero el origen de los datos de entrenamiento (textos religiosos y revistas) puede plantear dudas sobre los derechos de los corpus subyacentes; verificar antes de redistribuir derivados.
+- El modelo tiene un uso muy especializado y requiere el framework awesome-align, lo que anade dependencias frente a soluciones integradas en transformers.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AfriSpeech/afro-awesome-align
-- Paper de referencia (awesome-align, Dou & Neubig, EACL 2021): https://aclanthology.org/2021.eacl-main.133/
-- Dataset AfriSpeech/africa-corpus: https://huggingface.co/datasets/AfriSpeech/africa-corpus
-- Dataset AfriSpeech/african-corpus-jw: https://huggingface.co/datasets/AfriSpeech/african-corpus-jw
-- Dataset AfriSpeech/africa-corpus-journals: https://huggingface.co/datasets/AfriSpeech/africa-corpus-journals
+- Modelo en Hugging Face: https://huggingface.co/AfriSpeech/afro-awesome-align
+- Dataset Africa Corpus: https://huggingface.co/datasets/AfriSpeech/africa-corpus
+- Dataset African Corpus JW: https://huggingface.co/datasets/AfriSpeech/african-corpus-jw
+- Dataset Africa Corpus Journals: https://huggingface.co/datasets/AfriSpeech/africa-corpus-journals
+- Paper de awesome-align (Dou y Neubig, EACL 2021): https://aclanthology.org/2021.eacl-main.181/
+- Repositorio awesome-align: https://github.com/neulab/awesome-align
+- Organizacion AfriSpeech en Hugging Face: https://huggingface.co/AfriSpeech

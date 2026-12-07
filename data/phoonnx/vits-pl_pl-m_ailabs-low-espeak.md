@@ -2,54 +2,50 @@
 
 ## Resumen
 
-El modelo `vits-pl_pl-m_ailabs-low-espeak` es un sistema de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su proyecto Mimic3 y empaquetado por Phoonnx en formato ONNX para su librería de TTS. El modelo convierte texto en polaco (`pl-PL`) a audio inteligible, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su relevancia radica en que ofrece una voz sintética ligera (0,1 GB de repositorio) ejecutable en entornos con recursos limitados, integrable tanto en Python como en asistentes de voz OVOS.
+vits-pl_pl-m_ailabs-low-espeak es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su conjunto de voces Mimic 3 y empaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo convierte texto en polaco (pl-PL) en audio, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA.
 
-La arquitectura VITS combina un codificador de texto, un prior variacional y un decodificador basado en flujos normalizadores, junto con un discriminador adversarial durante el entrenamiento. Esta variante concreta se etiqueta como "low", lo que indica una configuración de menor capacidad orientada a inferencia rápida y bajo consumo de memoria. El modelo está pensado para aplicaciones de lectura de texto, asistentes domésticos y sistemas embebidos que requieran síntesis en polaco sin depender de servicios en la nube.
+El modelo resuelve el problema de la sintesis de voz offline en polaco dentro del ecosistema OVOS (Open Voice OS), permitiendo a asistentes y aplicaciones generar habla sin depender de servicios en la nube. Su empaquetado en ONNX y su integracion con phoonnx lo hacen adecuado para despliegues ligeros en dispositivos con recursos limitados.
 
-El modelo se distribuye bajo licencia CC-BY-SA-4.0 y se integra en el ecosistema Phoonnx/OVOS mediante el plugin `ovos-tts-plugin-phoonnx`. Al estar empaquetado en ONNX y depender de espeak-ng para la fonemización, su despliegue es reproducible en CPU sin necesidad de GPU, lo que lo hace adecuado para plataformas de bajo coste y despliegues offline.
+La relevancia actual del modelo radica en su caracter abierto (licencia CC-BY-SA-4.0), su tamano reducido (repo de 0,1 GB) y su integracion con un stack completo de TTS open source (phoonnx, scriptconv, phoonnx.js). No obstante, se trata de un modelo de nicho con bajo numero de descargas (69) y sin datos publicados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, variacional adversarial con flujos) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, sin contexto de texto) |
-| Tipos de cuantizacion | no disponible (solo pesos ONNX empaquetados) |
-| Idiomas soportados | polaco (`pl-PL`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | polaco (pl-PL) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Tamano del repositorio | 0,1 GB |
-| Autor original | Mycroft AI (Mimic3) |
-| Empaquetado por | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que integra un codificador de texto, un prior variacional condicionado a la duración fonética, un decodificador basado en flujos normalizadores inversos y un discriminador adversarial multiperiodo durante el entrenamiento. La variante "low" de este paquete corresponde a una configuración de menor capacidad que prioriza velocidad de inferencia y bajo uso de memoria frente a la fidelidad acústica máxima. El modelo toma fonemas IPA generados por espeak-ng como entrada, lo que desplaza la responsabilidad de la normalización textual al front-end (`scriptconv`), y produce audio muestreado a la frecuencia configurada en el propio modelo (no especificada en la información disponible).
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. El modelo genera waveforms directamente a partir de fonemas, sin necesidad de un vocoder separado. La entrada de texto se procesa mediante espeak-ng, que convierte el texto en polaco a fonemas en alfabeto IPA.
 
-No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo original procede del repositorio `mimic3-voices` de Mycroft AI, que aloja voces entrenadas con corpus AILABS para distintas lenguas. La información disponible no detalla innovaciones técnicas adicionales más allá del empaquetado ONNX y la integración con el ecosistema Phoonnx.
+No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens o las tecnicas de ajuste (RLHF/DPO no aplican a modelos TTS). La model card indica que el modelo proviene del repositorio mimic3-voices de Mycroft AI, en la ruta voices/pl_PL/m-ailabs_low, lo que sugiere que se entreno sobre el corpus AILabs (Polish) con una configuracion de baja calidad (low). No se detalla la composicion del dataset ni el proceso de entrenamiento.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en polaco (`pl-PL`), con salida en formato WAV.
-- Conversión de texto a fonemas IPA mediante espeak-ng (o el port espyak) antes de la síntesis.
-- Ejecución en CPU mediante ONNX Runtime, sin requisito de GPU.
-- Integración con asistentes OVOS a través de `ovos-tts-plugin-phoonnx`.
-- Uso en navegador mediante `phoonnx.js` (según la documentación del proyecto).
-- Lectura de texto arbitrario en polaco (no limitado a dominios concretos), sujeto a la calidad de la fonemización.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje: es exclusivamente un modelo TTS.
+- Sintesis de voz (text-to-speech) en polaco (pl-PL) a partir de texto.
+- Entrada basada en fonemas espeak-ng en alfabeto IPA, lo que requiere la instalacion de espeak-ng o del extra espeak de phoonnx.
+- Generacion de audio en formato WAV mediante la API de phoonnx (voice.synthesize_wav).
+- Integracion con OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- Ejecucion en navegador mediante phoonnx.js con entrada espeak o unicode.
+- No soporta tool calling, agentes, vision, audio de entrada ni modos de razonamiento (es un modelo TTS puro).
+- Capacidad multilingue limitada exclusivamente al polaco.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos en polaco: el modelo convierte texto plano en audio mediante `voice.synthesize_wav`, adecuado para aplicaciones de accesibilidad y lectura por voz en escritorio o servidor.
-- Asistentes de voz domésticos con OVOS: se selecciona la voz en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx` y el modelo responde a comandos y consultas en polaco de forma local, sin depender de servicios en la nube.
-- Sistemas embebidos y dispositivos de bajo coste: el tamaño de 0,1 GB y la ejecución en CPU permiten desplegarlo en Raspberry Pi u otros SBC con memoria limitada.
-- Generación de audiolibros o podcasts automatizados en polaco: el modelo sintetiza pasajes largos fragmento a fragmento, con latencia baja por frase.
-- Interfaces de voz para aplicaciones web: `phoonnx.js` permite ejecutar la voz en el navegador, útil para demos y aplicaciones interactivas sin backend de TTS.
-- Pruebas y desarrollo de pipelines TTS multilingües: sirve como voz de referencia en polaco dentro de un sistema que combine varias voces VITS de la colección Phoonnx.
-- Automatización de avisos y notificaciones habladas: integrable en scripts Python que generen avisos en polaco bajo demanda.
+- Asistentes de voz offline en polaco: el modelo se integra en OVOS mediante el plugin ovos-tts-plugin-phoonnx, permitiendo generar respuestas habladas en dispositivos sin conexion a internet, gracias a su formato ONNX ligero.
+- Lectura de notificaciones y alertas en aplicaciones de escritorio: se puede invocar la API de phoonnx para sintetizar mensajes cortos en polaco con baja latencia en CPU.
+- Accesibilidad para personas con discapacidad visual: el modelo puede leer texto de pantalla o documentos en polaco, integrándose en lectores de pantalla mediante la libreria phoonnx.
+- Sistemas de megafonia y anuncios automatizados: sintesis de avisos en polaco para estaciones, aeropuertos o comercios, con la ventaja de ser un modelo local y de licencia abierta.
+- Prototipado rapido de interfaces de voz: desarrolladores que necesiten un TTS en polaco para pruebas de concepto pueden usar el modelo con phoonnx sin coste de API ni dependencia de la nube.
+- Educacion y aprendizaje de idiomas: generacion de audio en polaco para materiales didacticos o aplicaciones de pronunciacion, aunque la calidad "low" del modelo puede limitar su uso en contextos que requieran alta fidelidad.
+- Integracion en pipelines de CI/CD para pruebas de audio: el modelo puede generar audios de referencia en pruebas automatizadas de sistemas de voz, gracias a su formato ONNX y su bajo peso.
 
 ## Benchmarks y rendimiento
 
@@ -57,39 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica de forma estricta; el modelo está empaquetado en ONNX y pensado para ejecución en CPU. El repositorio ocupa 0,1 GB, por lo que la huella en memoria es reducida (del orden de cientos de MB incluyendo runtime).
-- GPU recomendadas: no se especifican; el modelo no requiere GPU. Cualquier GPU compatible con ONNX Runtime (por ejemplo, RTX 4090, A100) podría ejecutarlo, pero no aporta ventajas significativas frente a CPU para este tamaño.
-- Compatibilidad con GPU de consumo: sí, cabe holgadamente en cualquier GPU de consumo, aunque su uso típico es en CPU.
-- Opciones de despliegue: `phoonnx` (Python), `ovos-tts-plugin-phoonnx` (OVOS), `phoonnx.js` (navegador). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS de este tipo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible; el repo ocupa 0,1 GB, por lo que se espera un consumo de memoria muy bajo (inferencia en CPU viable).
+- GPU recomendadas: no se especifican; al ser un modelo VITS pequeno en ONNX, puede ejecutarse en CPU sin GPU dedicada.
+- Cabe en GPU consumer: si, practicamente cualquier GPU consumer puede ejecutarlo, aunque no es necesario.
+- Opciones de despliegue: phoonnx (Python), OVOS con ovos-tts-plugin-phoonnx, phoonnx.js (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Tamano repo | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| vits-pl_pl-m_ailabs-low-espeak (este) | VITS low | pl-PL | 0,1 GB | CC-BY-SA-4.0 | ONNX | Hugging Face (Phoonnx) |
-| Otras voces VITS de la colección Phoonnx | VITS | varios | variable | variable (segun voz) | ONNX | Hugging Face (Phoonnx) |
-| Voces Mimic3 originales (Mycroft AI) | VITS | varios | variable | CC-BY-SA-4.0 (upstream) | varios | GitHub mimic3-voices |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| vits-pl_pl-m_ailabs-low-espeak | VITS | pl-PL | CC-BY-SA-4.0 | ONNX | Hugging Face (Phoonnx) |
+| Otras voces Mimic 3 (Mycroft AI) | VITS | Multiples | Varía (CC-BY-SA-4.0 en general) | ONNX | GitHub MycroftAI/mimic3-voices |
+| Modelos TTS de Coqui (p. ej. VITS) | VITS | Multiples | MPL-2.0 / CPML | Varios | Coqui (archivado) |
+| Piper TTS | VITS | Multiples | MIT (segun modelo) | ONNX | GitHub rhasspy/piper |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) en la información proporcionada para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo (benchmarks) para estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta polaco (`pl-PL`); no está entrenado para otras lenguas.
-- La calidad de la síntesis depende de la fonemización con espeak-ng; el uso del port espyak puede producir errores de pronunciación en algunas palabras, según advierte la propia model card.
-- Es una variante "low": la fidelidad acústica y naturalidad son inferiores a configuraciones de mayor capacidad.
-- No se han publicado métricas objetivas (MOS, WER, latencia) que permitan evaluar su calidad de forma cuantitativa.
-- Licencia CC-BY-SA-4.0: permite uso comercial, pero exige atribución y compartir bajo la misma licencia las obras derivadas; conviene revisar las implicaciones para productos propietarios.
-- Riesgo de alucinación acústica y errores de pronunciación en palabras fuera del dominio de entrenamiento o en textos con abreviaturas y símbolos no normalizados.
-- No es un modelo de lenguaje: no razona, no responde preguntas ni ejecuta herramientas; su única función es convertir texto en audio.
-- Dependencia de espeak-ng instalado en el sistema para el front-end fonético.
+- Modelo de nicho con solo 69 descargas y 0 likes, lo que implica poca validacion por parte de la comunidad.
+- Calidad "low" segun la ruta del modelo (m-ailabs_low), lo que puede afectar a la naturalidad y claridad del audio.
+- Dependencia de espeak-ng: si se usa el port espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Solo soporta polaco (pl-PL); no es multilingue.
+- Licencia CC-BY-SA-4.0: permite uso comercial pero exige atribucion y compartir bajo la misma licencia las obras derivadas; revisar implicaciones para productos propietarios.
+- Riesgo de alucinacion no aplica en el sentido de texto, pero puede generar pronunciaciones incorrectas o artefactos de audio en palabras fuera del vocabulario entrenado.
+- No hay informacion sobre sesgos en el dataset de entrenamiento (AILabs), que podria no representar toda la diversidad dialectal del polaco.
+- No se han publicado benchmarks ni metricas objetivas (MOS, WER) en la informacion disponible.
+- El modelo esta empaquetado para phoonnx; su uso fuera de ese ecosistema requiere conversion o adaptacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-pl_pl-m_ailabs-low-espeak
-- Repositorio upstream (Mycroft AI, mimic3-voices): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/pl_PL/m-ailabs_low
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
-- phoonnx.js (navegador): https://github.com/TigreGotico/phoonnx.js
+- Hugging Face: https://huggingface.co/Phoonnx/vits-pl_pl-m_ailabs-low-espeak
+- Repositorio upstream (MycroftAI/mimic3-voices): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/pl_PL/m-ailabs_low
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en vivo: https://tigregotico.pt/demo
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

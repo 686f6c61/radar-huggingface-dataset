@@ -1,0 +1,108 @@
+{
+  "schema": 2,
+  "id": "qpaig-mit/AtArray-3-Qwen4-35B-A3B",
+  "slug": "qpaig-mit-atarray-3-qwen4-35b-a3b",
+  "author": "qpaig-mit",
+  "url": "https://huggingface.co/qpaig-mit/AtArray-3-Qwen4-35B-A3B",
+  "created_at": "2026-12-07T00:02:30.000Z",
+  "updated_at": "2026-12-07T00:02:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "neutral-atoms",
+    "quantum-computing",
+    "amo-physics",
+    "optimal-control",
+    "multimodal",
+    "moe",
+    "lora",
+    "grpo",
+    "scientific-ai",
+    "qwen4",
+    "image-text-to-text",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 342818512,
+  "storage_human": "343 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Closed-Book Formula-Free AMO Derivation (No Tools)",
+      "dataset": "AtArray-GPQA-Hard-v2-40",
+      "metric": "Accuracy",
+      "value": 70
+    },
+    {
+      "task": "Fresh Zero-Overlap AMO Derivation Canary",
+      "dataset": "AtArray-GPQA-Hard-v3-20",
+      "metric": "Accuracy",
+      "value": 90
+    },
+    {
+      "task": "Formula-Free AMO Derivation v4",
+      "dataset": "AtArray-GPQA-Hard-v4-60",
+      "metric": "Accuracy",
+      "value": 83.33
+    },
+    {
+      "task": "General Capability Retention",
+      "dataset": "General-Retention-60",
+      "metric": "Accuracy",
+      "value": 100
+    },
+    {
+      "task": "Neutral-Atom Experimental Plot Interpretation",
+      "dataset": "AtArray-Vision-100",
+      "metric": "Accuracy",
+      "value": 54
+    },
+    {
+      "task": "Grounded Literature + Python Research Synthesis",
+      "dataset": "AtArray-TwinBench-12",
+      "metric": "Accuracy",
+      "value": 100
+    },
+    {
+      "task": "Novel Neutral-Atom Physics Simulation (Agentic 6-Turn)",
+      "dataset": "AtArray-NovelSim-24",
+      "metric": "Accuracy",
+      "value": 91.67
+    },
+    {
+      "task": "Multi-Turn Multimodal Scientific Tool Use",
+      "dataset": "AtArray-Agentic-Skills-40",
+      "metric": "Accuracy",
+      "value": 60
+    }
+  ],
+  "sources": []
+}

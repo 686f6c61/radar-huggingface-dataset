@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini-Cyber-Coder es una cuantización GGUF fusionada con LoRAs creada por el usuario miles76 a partir de thinkingmachines/Inkling-2-Mini, el modelo de la startup Thinking Machines. El autor parte de una versión "abliterated" (sin censura, con el mecanismo de rechazo neutralizado) denominada Inkling-2-Mini-Unbound v3.1, publicada por nokeepai, a la que aplica dos adaptadores LoRA orientados a ciberseguridad y a generación de código, fusionados a fuerza reducida mediante `llama-export-lora` de llama.cpp.
+Inkling-2-Mini-Cyber-Coder es una versión cuantizada en GGUF del modelo multimodal Inkling-2-Mini de Thinking Machines, publicada por el usuario miles76. Sobre la base abliterada (sin mecanismos de rechazo) Inkling-2-Mini-Unbound v3.1 de nokeepai, el autor ha fusionado dos adaptadores LoRA orientados a generación de código y a conocimiento de ciberseguridad, y ha exportado el resultado en formato GGUF con cuantización asistida por imatrix para su uso en llama.cpp.
 
-El resultado es un modelo de aproximadamente 26.070 millones de parámetros en formato Q4_K_M, con soporte multimodal declarado (el ejemplo de uso carga un proyector `mmproj` en BF16), pensado para cargas de trabajo técnicas: programación, resolución de problemas y tareas ofensivas o defensivas de seguridad. La licencia declarada es Apache 2.0, heredada del modelo base.
+El modelo conserva la naturaleza multimodal del original (pipeline image-text-to-text, con soporte de visión mediante el proyector mmproj), pero su rasgo definitorio es la reducción deliberada de rechazos en peticiones técnicas y de seguridad, lo que lo hace apto para investigación autorizada y entornos de laboratorio controlados, no para despliegue abierto a usuarios no confiables. Cuenta con 26.070.385.152 parámetros reales según los pesos safetensors del modelo base, y el repositorio GGUF ocupa 258,6 GB, lo que refleja la presencia de múltiples niveles de cuantización.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso típico de la cadena de derivados comunitarios (base → abliterated → LoRA merge → GGUF), y por otro advierte de que se trata de un artefacto sin descargas ni validación pública, con cero resultados de benchmarks y con implicaciones de seguridad y licencia que conviene evaluar antes de usarlo en producción.
+La licencia es Apache 2.0 y el modelo está etiquetado como compatible con endpoints y con la etiqueta agentic-coding, lo que sugiere un enfoque hacia flujos de trabajo de agentes que escriben y ejecutan código. La información disponible no detalla la longitud de contexto nativa ni los idiomas soportados más allá de la configuración de ejemplo con 32.768 tokens en llama-server.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Inkling-2-Mini de Thinking Machines; no se detalla en la información proporcionada) |
-| Parametros totales | 26.070.385.152 (~26,07 mil millones) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (según el ejemplo de `llama-server` con `-c 32768`; no confirmado como máximo del modelo) |
-| Tipos de cuantizacion | Q4_K_M (única publicada en el repo); el repo incluye además un proyector multimodal `mmproj-Inkling-2-Mini-BF16.gguf` |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) heredada de Inkling-2-Mini; detalles no disponibles |
+| Parametros totales | 26.070.385.152 (26,07 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso configura 32.768 tokens (-c 32768) |
+| Tipos de cuantizacion | GGUF con cuantizacion asistida por imatrix; niveles concretos no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con imatrix según los tags); repo de 86,6 GB |
+| Formato de pesos | GGUF (llama.cpp); proyector de visión separado mmproj-Inkling-2-Mini-BF16.gguf |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Inkling-2-Mini (tipo de transformer, atención, posible mezcla de expertos, número de tokens de entrenamiento o composición del dataset). Lo que sí documenta la model card es el proceso de derivación: se parte de Inkling-2-Mini-Unbound v3.1, una versión abliterated del modelo de Thinking Machines con una corrección de bucles ("loopfix") aplicada, y sobre ella se fusionan dos adaptadores LoRA, uno centrado en ciberseguridad y otro en código, a intensidad reducida para equilibrar rendimiento y estabilidad.
+El modelo parte de Inkling-2-Mini de Thinking Machines, un transformer multimodal con capacidad de procesar imagen y texto, según el pipeline declarado. La cadena de derivación es la siguiente: primero se aplicó una abliteración sobre el modelo original (Inkling-2-Mini-Unbound v3.1 de nokeepai, con una corrección de bucles o loopfix), y después se fusionaron dos LoRA, una centrada en ciberseguridad y otra en generación de código, mediante la herramienta llama-export-lora de llama.cpp.
 
-La fusión se realizó con la herramienta `llama-export-lora` de llama.cpp y el resultado se cuantizó a Q4_K_M usando una matriz de importancia (imatrix), un método que pondera los canales según su relevancia para reducir la pérdida de calidad en cuantizaciones de 4 bits. No hay información sobre RLHF, DPO ni sobre el volumen de datos de los adaptadores. Tampoco se detalla qué técnica de abliteration se empleó ni qué modificaciones introduce exactamente el loopfix.
+La fusión de los adaptadores se realizó a intensidad reducida para equilibrar rendimiento y estabilidad, según indica el autor. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO en el modelo base. La innovación técnica destacable es la combinación de abliteración con adaptadores especializados y exportación GGUF con imatrix, que permite ejecutar un modelo de 26 mil millones de parámetros con visión en hardware de consumo mediante cuantización agresiva.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat (tag `conversational`).
-- Generación de código y resolución de problemas técnicos, reforzada por el adaptador de programación.
-- Razonamiento y conocimiento orientado a ciberseguridad, reforzado por el adaptador específico.
-- Procesamiento multimodal: el ejemplo de uso carga un proyector `mmproj`, lo que sugiere soporte de entrada de imágenes, aunque la model card no lo describe explícitamente.
-- Reducción de rechazos: al partir de una base abliterated, el modelo evita las negativas por defecto del modelo original.
-- Compatibilidad con runtimes GGUF estándar (llama.cpp, LM Studio, Ollama), lo que habilita su uso en endpoints compatibles con la API de OpenAI.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponibles en la información proporcionada.
-- Cobertura multilingüe: no disponible.
+- Generación de texto y razonamiento técnico, con especial énfasis en código y ciberseguridad por los LoRA fusionados.
+- Procesamiento de imágenes junto a texto (image-text-to-text) mediante el proyector mmproj separado.
+- Generación de código y resolución de problemas técnicos, según la orientación del adaptador de coding.
+- Conocimiento y razonamiento en ciberseguridad, orientado a investigación autorizada y evaluaciones de laboratorio.
+- Reducción de rechazos en peticiones técnicas y de seguridad (comportamiento abliterado).
+- Etiquetado como agentic-coding, lo que indica uso previsto en flujos de agentes que escriben código.
+- Compatibilidad con runtimes GGUF: llama.cpp, LM Studio, Ollama y otros.
+- Soporte de conversación multi-turno (tag conversational).
+- Tool calling y function calling: no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede desplegarse con llama.cpp u Ollama en una estación de trabajo y usarse para autocompletar, explicar y refactorizar código, aprovechando el adaptador de coding y una ventana de 32.768 tokens para trabajar con archivos y contextos de repositorio medianos.
-- Análisis de vulnerabilidades y revisión de código de seguridad: el adaptador de ciberseguridad permite revisar fragmentos en busca de patrones inseguros (inyección SQL, desbordamientos, gestión de secretos) y proponer mitigaciones, siempre con revisión humana dado el riesgo de alucinación.
-- Formación y laboratorios de seguridad ofensiva: en entornos controlados (CTFs, labs de pentesting) el modelo puede explicar técnicas, interpretar salidas de herramientas y ayudar a construir exploits didácticos; su naturaleza sin censura lo hace adecuado para este contexto, pero exige aislamiento y políticas de uso claras.
-- Generación de scripts de automatización y DevOps: creación de scripts de shell, Python o YAML para pipelines, tareas de administración y parseo de logs, con la ventaja de ejecutarse íntegramente en local sin enviar datos a terceros.
-- Copiloto en IDE para entornos con requisitos de confidencialidad: al ser un GGUF ejecutable en hardware propio, encaja en organizaciones que no pueden enviar código a APIs en la nube; se integraría mediante un servidor local compatible con la API de OpenAI (por ejemplo, `llama-server`).
-- Exploración de documentos técnicos con componente visual: si el soporte multimodal del proyector `mmproj` funciona, podría describir diagramas de red, capturas de pantalla de errores o esquemas de arquitectura junto al texto, aunque esta capacidad no está documentada ni validada.
-- Base para ajuste fino posterior: al ser un merge de LoRA sobre una base Apache 2.0, sirve como punto de partida para experimentos de la comunidad que quieran añadir o revertir adaptadores sin partir del modelo original.
+- Auditoría de código en laboratorio: el modelo puede revisar fragmentos de código y señalar patrones inseguros, aprovechando el adaptador de ciberseguridad y la reducción de rechazos ante peticiones técnicas.
+- Asistencia a desarrolladores en generación de código: integrado en llama.cpp o LM Studio, sirve para autocompletar y explicar código en un entorno local sin dependencia de la nube.
+- Análisis de capturas de pantalla o diagramas: gracias al soporte de visión con mmproj, puede interpretar imágenes de interfaces, diagramas de red o mensajes de error y responder en texto.
+- Formación y ejercicios de seguridad ofensiva autorizados: en entornos de laboratorio aislados, ayuda a redactar y explicar pruebas de concepto y vectores de ataque con fines educativos.
+- Investigación de vulnerabilidades: apoya la redacción de informes técnicos y la clasificación de hallazgos en un pipeline de bug bounty interno.
+- Pruebas de agentes de codificación: al estar etiquetado como agentic-coding, puede usarse para validar bucles de agente que editan y ejecutan código en un sandbox.
+- Despliegue local en estaciones de trabajo con GPU: al ser GGUF, permite inferencia privada de un modelo de 26 mil millones de parámetros sin enviar datos a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de evaluaciones de ciberseguridad, y el repositorio registra cero descargas y cero valoraciones, por lo que no existe evidencia pública de calidad o de que la fusión de LoRAs no haya degradado las capacidades del modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q4_K_M: en torno a 16-18 GB para los pesos (26,07 mil millones de parámetros a ~4,5 bits efectivos), más 1-2 GB de overhead de contexto y caché KV con 32.768 tokens; presupuestar 20-24 GB en total para un uso cómodo.
-- El proyector multimodal en BF16 añade aproximadamente 1-2 GB adicionales si se carga.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para Q4_K_M completo en una sola tarjeta; A100 40/80 GB, H100 o L40S para despliegues con mayor concurrencia o cuantizaciones superiores.
-- GPU de consumo: cabe en tarjetas de 24 GB; en tarjetas de 16 GB (RTX 4080, 4070 Ti Super) requeriría cuantizaciones más agresivas (Q3_K_M o inferiores) u offloading parcial a CPU, con la consiguiente caída de velocidad.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama y cualquier runtime GGUF compatible con la API de OpenAI; el repo está etiquetado como `endpoints_compatible`.
-- Latencia y throughput: no disponibles; dependerán del hardware, del número de capas descargadas a GPU (`-ngl`) y de la longitud de contexto efectiva.
+- VRAM estimada: no disponible de forma oficial; para un modelo de 26 mil millones de parámetros en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 15-18 GB de VRAM, y las de 8 bits en torno a 28-30 GB, aunque estos valores son estimaciones generales y no datos del autor.
+- El repositorio ocupa 258,6 GB, lo que indica la presencia de múltiples cuantizaciones; conviene descargar solo el archivo GGUF del nivel deseado.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una RTX 4090 (24 GB) podría ejecutar cuantizaciones de 4 bits con offload parcial; A100 y H100 son adecuadas para niveles superiores.
+- Cabe en GPU de consumo con cuantizaciones de 4 bits y offload de capas a CPU vía llama.cpp.
+- Opciones de despliegue: llama.cpp (llama-server), LM Studio, Ollama y otros runtimes GGUF. La model card muestra el comando con -ngl 99 para descargar todas las capas en GPU.
+- Latencia y throughput: no disponibles.
+- El proyector de visión debe cargarse aparte con --mmproj mmproj-Inkling-2-Mini-BF16.gguf.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / licencia | Notas |
-|---|---|---|---|---|
-| Inkling-2-Mini-Cyber-Coder (este) | ~26,07 mil millones | 32.768 tokens (según ejemplo de uso) | GGUF Q4_K_M / Apache 2.0 | Merge de LoRA de código y ciberseguridad sobre base abliterated; sin benchmarks ni descargas |
-| thinkingmachines/Inkling-2-Mini (base) | No disponible | No disponible | Pesos originales / licencia del autor base | Modelo de referencia sin modificaciones; comportamiento de rechazo estándar |
-| nokeepai/Inkling-2-Mini-Unbound-v3.1 | No disponible | No disponible | Probablemente GGUF / licencia del autor | Versión abliterated con loopfix; punto de partida de este merge |
-| Alternativas de ~24-32B en GGUF (por ejemplo, familias Qwen o Gemma de ese rango) | 24-32 mil millones | 32.000-128.000 tokens según modelo | GGUF / licencias variables | No se dispone de datos verificados en la información proporcionada para establecer una comparación numérica |
-
-No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Cyber-Coder | 26,07 mil millones | no disponible (ejemplo 32.768) | Si (mmproj) | Apache 2.0 | Abliterado + LoRA de código y ciberseguridad, GGUF |
+| Inkling-2-Mini-Super-Coder | no disponible | no disponible | no disponible | no disponible | Alternativa del mismo autor con más guardrails, según la model card |
+| Inkling-2-Mini-Unbound v3.1 | no disponible | no disponible | no disponible | no disponible | Base abliterada con loopfix sobre la que se construye este modelo |
+| Inkling-2-Mini (Thinking Machines) | 26,07 mil millones (según safetensors) | no disponible | Si | no disponible | Modelo original sin abliterar ni adaptadores |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validación: cero descargas, cero likes y ninguna evaluación publicada; no hay evidencia de que la fusión de LoRAs mejore el código o la ciberseguridad ni de que no degrade otras capacidades.
-- Modelo abliterated: la neutralización del mecanismo de rechazo implica que el modelo puede generar contenido dañino, incluyendo instrucciones de ataque, malware o explotación; requiere políticas de uso, filtros externos y supervisión humana en cualquier despliegue.
-- Riesgo de alucinación elevado en dominios técnicos: sin benchmarks, es probable que las respuestas de seguridad y código contengan errores plausibles; no debe usarse como única fuente en auditorías.
-- Sesgos: no documentados, pero heredados del modelo base y de los datasets de los LoRA, que no se describen.
-- Idiomas: no se especifica cobertura; el rendimiento fuera del inglés es desconocido.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de una versión abliterated de un tercero; conviene verificar que la cadena de licencias (Thinking Machines → nokeepai → miles76) sea compatible, especialmente si el modelo base impone términos adicionales.
-- Contexto: los 32.768 tokens provienen de un ejemplo de comando, no de una especificación oficial; el máximo real y su calidad en contextos largos no están verificados.
-- Cuantización única Q4_K_M: no hay versiones de mayor precisión (Q5, Q6, Q8) ni BF16 en el repo, lo que limita la evaluación de la pérdida por cuantización.
-- Mantenimiento incierto: el repositorio fue creado y actualizado el mismo día (3 de diciembre de 2026) por un autor sin historial visible; no hay garantía de soporte o correcciones.
+- Modelo abliterado: presenta rechazos reducidos ante peticiones técnicas y de seguridad, lo que implica riesgo de generar contenido dañino si se expone a usuarios no confiables.
+- El autor recomienda explícitamente usarlo solo en entornos controlados y no desplegarlo sin filtro a usuarios externos.
+- Riesgo de alucinación no cuantificado; no hay benchmarks publicados que permitan estimar su fiabilidad.
+- La fusión de LoRA a intensidad reducida puede degradar capacidades del modelo base en tareas ajenas a código y ciberseguridad.
+- No se especifican idiomas soportados; el rendimiento en castellano no está documentado.
+- La longitud de contexto nativa no está confirmada; el valor de 32.768 tokens del ejemplo es una configuración de llama-server, no necesariamente el máximo del modelo.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo abliterado con orientación a ciberseguridad exige revisión legal y de cumplimiento normativo propia.
+- El modelo tiene solo 1 like y 9.375 descargas en el momento de la consulta, lo que indica escasa validación comunitaria.
+- El repositorio de 258,6 GB exige espacio en disco considerable y descarga selectiva del archivo GGUF adecuado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/miles76/Inkling-2-Mini-Cyber-Coder
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Base abliterated: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound-v3.1
-- llama.cpp (runtime y herramienta `llama-export-lora`): https://github.com/ggml-org/llama.cpp
+- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Base abliterada: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound-v3.1
+- Alternativa con guardrails: https://huggingface.co/miles76/Inkling-2-Mini-Super-Coder
+- llama.cpp: https://github.com/ggml-org/llama.cpp

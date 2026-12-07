@@ -2,76 +2,90 @@
 
 ## Resumen
 
-Este repositorio contiene una cabeza de predicción multi-token (MTP) para el modelo `EigenLabs/Qwen3.8-27B-MTP-bf16`, desarrollada por el usuario junafinity. Su función no es la de un modelo de lenguaje autónomo, sino la de un componente de decodificación especulativa (speculative decoding) diseñado para acelerar la inferencia del modelo denso de 27B parámetros en Apple Silicon mediante la librería MLX. La relevancia de esta pieza radica en su estrategia de cuantización de precisión mixta: mantiene la capa de fusión `fc` en bf16 mientras cuantiza el resto de lineales a 4 bits con grupo de tamaño 64, siguiendo la exclusión declarada por Qwen en su versión oficial FP8 (`modules_to_not_convert`).
+`junafinity/qwen38-mtp-head-fc-bf16-4bit` es una cabeza de borrador (drafting head) para decodificación especulativa con predicción multi-token nativa (MTP) del modelo Qwen3.8-27B, empaquetada para MLX sobre Apple Silicon. No es un modelo autónomo: es un artefacto auxiliar de 110,6 millones de parámetros que se acopla a un backbone Qwen3.8-27B para proponer tokens candidatos que el modelo grande verifica en una sola pasada. Lo desarrolla junafinity bajo la marca VeriSafe.Live, y deriva del checkpoint `EigenLabs/Qwen3.8-27B-MTP-bf16` (commit `26a328e`).
 
-El artefacto tiene 110.618.112 parámetros y un tamaño de repositorio de 0.3 GB, lo que lo convierte en una adición ligera al modelo base. Al preservar la proyección `fc` (que fusiona el stream de embeddings con el estado oculto del backbone, de 10240 a 5120 dimensiones) en bf16, se busca reducir el error de representación que se propaga a todas las posiciones de draft, mejorando potencialmente la tasa de aceptación de tokens a cambio de un mayor tráfico de pesos. Es un experimento técnico orientado a desarrolladores que trabajan con inferencia local optimizada en hardware de Apple.
+La innovación concreta es de precisión mixta: mantiene la matriz `fc` en bf16 y cuantiza las otras siete proyecciones lineales de la cabeza a 4 bits afín con grupo de 64, la misma geometría que el backbone cuantizado. El autor justifica esta decisión citando la release oficial `Qwen/Qwen3.8-27B-FP8`, que excluye `mtp.fc` de la cuantización (`modules_to_not_convert`), porque esa matriz fusiona el flujo de embeddings con el estado oculto del backbone (`concat[embed, hidden]` de 10240 a 5120) y su error se propaga a todas las posiciones de borrador.
+
+Es relevante ahora como pieza de infraestructura para quien sirva Qwen3.8-27B en Mac: el ahorro de una verificación aceptada amortiza una pasada de verificación de aproximadamente 15,6 GB en el modelo denso de 27B, de modo que una ganancia mínima de aceptación en posiciones medias o profundas ya compensa los 75 MB extra de tráfico de pesos por paso de borrador. El propio autor lo etiqueta como experimento con tasa de aceptación no medida en prosa difícil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza MTP (MLP de fusión para decodificación especulativa) |
+| Arquitectura | Cabeza MTP (multi-token prediction) para decodificacion especulativa sobre backbone transformer Qwen3.8-27B; ocho lineales (fc, q/k/v/o_proj, gate/up/down_proj) |
 | Parametros totales | 110.618.112 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base `Qwen3.8-27B-MTP-bf16`) |
-| Tipos de cuantizacion | bf16 (capa `fc`), MLX affine 4-bit (group size 64) para el resto |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del backbone Qwen3.8-27B; no especificada en la informacion) |
+| Tipos de cuantizacion | Mixta: `fc` en bf16; siete lineales en MLX affine 4-bit con group size 64 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (un unico `model.safetensors` de 314.300.360 bytes, mas `config.json` e indice); libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la cabeza MTP nativa del modelo `Qwen3.8-27B-MTP-bf16`, extraída en el commit `26a328e070875b0314d652a039b6b59902690f03`. Su función es predecir múltiples tokens futuros en paralelo para que el modelo base verifique las propuestas, reduciendo así el número de pasos de inferencia secuenciales. La innovación de este repositorio no está en el entrenamiento (los pesos se derivan directamente del checkpoint base), sino en la estrategia de cuantización selectiva: los siete lineales restantes (q/k/v/o_proj, gate/up/down_proj) se cuantizan a 4 bits con grupo 64, mientras que `fc` permanece en bf16. Esta decisión se basa en la observación de que Qwen excluye `mtp.fc` de la cuantización en su release FP8 oficial, ya que un error en esta proyección afecta a todos los cálculos posteriores de la cabeza. El resultado son 29 tensores: `fc.weight` en bf16 con forma `[5120, 10240]`, siete vectores de norma en bf16 y las tripletas peso/escalas/sesgo para los siete lineales cuantizados.
+La cabeza replica la estructura MTP nativa de Qwen3.8: ocho matrices lineales que procesan la concatenacion del embedding y el estado oculto del backbone (`[embed, hidden]` de 10240 dimensiones) proyectada por `fc` a 5120, con siete vectores de normalizacion en bf16. El repositorio contiene 29 tensores en total: `fc.weight` en bf16 con forma `[5120, 10240]`, los siete vectores de norma y las triplas peso/scales/biases de las siete lineales cuantizadas. No se ha reentrenado nada: el artefacto es una recuantizacion del checkpoint fijado de EigenLabs, con `config.json` e indice heredados sin cambios para que el cargador de cabezas acepte el arbol.
+
+No hay informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO, porque el artefacto no entrena el modelo base. La decision tecnica destacable es el respeto a la exclusion de `fc` que aplica la release FP8 oficial de Qwen: mantener esa matriz en bf16 cuesta 104,9 MB frente a 29,5 MB en 4 bits, lo que eleva la lectura total de la cabeza a unos 314 MB por paso de borrador frente a unos 239 MB de una cabeza uniformemente cuantizada. El autor plantea el equilibrio coste/beneficio explicitamente y advierte que la ganancia de aceptacion en prosa dificil y variada no esta medida; en ventanas cortas de autogeneracion codiciosa la aceptacion se satura (longitud efectiva de borrador 5,4, tasa 1,000) y ese montaje solo mide el coste, no el beneficio.
 
 ## Capacidades
 
-- Generación de drafts de múltiples tokens (multi-token prediction) para acelerar la decodificación especulativa del modelo base `Qwen3.8-27B-MTP-bf16`.
-- Compatibilidad nativa con MLX en Apple Silicon, sin necesidad de cambios de código en el cargador estándar (los módulos con hermano `.scales` se cuantizan y `fc` se carga como `Linear` denso).
-- No es un modelo generativo autónomo: no soporta tool calling, agentes, razonamiento multi-step, visión ni audio por sí mismo.
-- Capacidades multilingües no disponibles (dependen del modelo base).
+- Generacion de tokens de borrador para decodificacion especulativa: propone varios tokens por paso que el backbone de 27B verifica en una unica pasada.
+- Aceleracion de inferencia en Apple Silicon mediante MLX, acoplada a un backbone Qwen3.8-27B cuantizado (por ejemplo, `Qwen-3.8-27B-Uncensored-8-Bit-MLX`).
+- Compatibilidad con cargadores estandar que indexan por clave `scales`: los modulos con hermano `.scales` se convierten y `fc` queda como `Linear` denso sin cambios de codigo.
+- No realiza generacion de texto por si misma, ni razonamiento, codigo, matematicas, vision, tool calling, agentes o capacidades multilingues: todas esas funciones pertenecen al backbone, no a esta cabeza.
+- No dispone de modo thinking ni de etiquetas think propias.
 
 ## Casos de uso
 
-- Aceleración de inferencia local del modelo Qwen3.8-27B en Macs con Apple Silicon: al integrar esta cabeza, se reduce la latencia de generación al proponer varios tokens por paso, aprovechando la verificación paralela del backbone de 27B.
-- Despliegue de asistentes de chat en equipos de consumo con memoria unificada: la cabeza ocupa ~314 MB, lo que permite mantener el modelo completo (cabeza + backbone) en máquinas con 32 GB o más de RAM unificada.
-- Optimización de throughput en servidores MLX: al reducir el número de pasos secuenciales, se incrementa el número de peticiones concurrentes que pueden procesarse con la misma latencia.
-- Investigación sobre cuantización selectiva en cabezas MTP: este repositorio sirve como banco de pruebas para validar si excluir la capa de fusión de la cuantización mejora la tasa de aceptación en escenarios de texto variado.
-- Reducción del coste energético en generación de texto larga: al disminuir los pasos de verificación del modelo denso (cada verificación consume ~15.6 GB de tráfico de pesos), se reduce el consumo en tareas de redacción o resumen.
-- Integración en pipelines de generación de código o documentación técnica donde se requiera baja latencia en hardware local, siempre que se combine con el modelo base correspondiente.
+- Servicio de Qwen3.8-27B en Mac Studio o MacBook Pro: se carga el backbone de 27B en 8 bits y esta cabeza como borrador para reducir el numero de pasadas de verificacion por token generado, aprovechando que una aceptacion temprana amortiza una verificacion de unos 15,6 GB.
+- Evaluacion de precision mixta en cabezas MTP: el artefacto sirve como banco de pruebas para medir si mantener `fc` en bf16 mejora la tasa de aceptacion frente a una cabeza uniformemente en 4 bits, con coste de banda conocido (+75 MB por paso).
+- Investigacion sobre decodificacion especulativa: permite reproducir el montaje del autor y disenar conjuntos de prosa dificil y variada donde la aceptacion caiga por debajo de 1, que es la condicion que el propio autor senala como necesaria para medir el beneficio.
+- Integracion en pipelines de inferencia locales para prototipado: al ser un unico safetensors de 0,3 GB, se distribuye y versiona facilmente junto al backbone en entornos de desarrollo con Apple Silicon.
+- Comparacion de geometrias de cuantizacion: con group size 64 y esquema affine, sirve para contrastar con cabezas de 4 bits uniformes y con la release FP8 oficial en terminos de aceptacion y latencia.
+- Despliegue en flujos de investigacion sobre modelos sin censura: el autor lo empaqueta en una coleccion orientada a builds con rechazo eliminado, util para red teaming y evaluacion de robustez, siempre que se asuma la perdida de salvaguardas del backbone.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor incluye una evaluación interna con una advertencia explícita: en ventanas cortas de decodificación local sobre la auto-continuación greedy del propio modelo, la tasa de aceptación satura en 1.000 con una longitud efectiva de draft de 5.4, siendo idéntica a la de una cabeza uniformemente cuantizada a 4 bits. Este escenario mide el coste adicional (mayor tráfico de pesos) pero no puede medir el beneficio, ya que la aceptación no desciende. El autor concluye que la evaluación del beneficio real requiere textos más variados y difíciles donde la tasa de aceptación sea genuinamente inferior a 1.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no deben citarse tok/s para este archivo y que la tasa de aceptacion en prosa dificil esta sin medir. Los unicos datos cuantitativos publicados son de coste: 314.300.360 bytes de pesos, lectura de cabeza de aproximadamente 314 MB por paso de borrador frente a 239 MB en 4 bits uniforme, y una verificacion de objetivo de aproximadamente 15,6 GB por paso en el modelo denso de 27B. En ventanas cortas de autogeneracion codiciosa se midio longitud efectiva de borrador 5,4 y tasa de aceptacion 1,000, identica a la de una cabeza uniformemente en 4 bits.
 
 ## Requisitos de hardware
 
-- Requiere Apple Silicon (M1/M2/M3/M4, incluyendo variantes Pro, Max y Ultra) para ejecutarse con MLX.
-- VRAM estimada para inferencia: la cabeza ocupa ~314 MB en disco (archivo `model.safetensors`). El modelo base de 27B requiere aproximadamente 15.6 GB para el paso de verificación del target. Se recomienda un mínimo de 32 GB de memoria unificada para operar con comodidad.
-- GPU recomendadas: no aplica a GPUs NVIDIA/AMD; está diseñado específicamente para la GPU integrada de Apple Silicon.
-- Opciones de despliegue: MLX y mlx-lm. No es compatible directamente con vLLM, llama.cpp u Ollama en su formato actual.
-- Latencia y throughput estimados: no disponibles. El autor indica que el coste de mantener `fc` en bf16 es de aproximadamente +75 MB de tráfico de pesos por paso de draft (lectura total de la cabeza ≈ 314 MB frente a ≈ 239 MB en la versión 4-bit uniforme).
+- VRAM o memoria unificada para la cabeza: unos 0,3 GB en disco y en memoria al cargar el safetensors; el peso real en inferencia ronda los 314 MB de lectura por paso de borrador.
+- Requisito dominante: el backbone Qwen3.8-27B, que en 8 bits ocupa del orden de 27 GB y condiciona por completo el hardware. La cabeza no reduce ese requisito.
+- GPU o equipos recomendados: Apple Silicon con memoria unificada amplia (Mac Studio con 64 GB o mas, MacBook Pro con 48 GB o mas) por la dependencia de MLX; no esta pensado para CUDA.
+- Cabe en GPU de consumo solo si el backbone cabe: en una RTX 4090 de 24 GB no entra el backbone de 27B en 8 bits, y ademas el artefacto es especifico de MLX.
+- Opciones de despliegue: MLX con un cargador que acepte cabezas de precision mixta indexadas por `scales`; las flags exactas del cargador figuran como marcador pendiente en la model card. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor prohibe citar tok/s para este archivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Coste por paso de draft | Tasa de aceptacion (ventana corta) |
-|---|---|---|---|---|
-| `junafinity/qwen38-mtp-head-fc-bf16-4bit` | 110.6M | bf16 (fc) + 4-bit (resto) | ~314 MB | 1.000 (longitud efectiva 5.4) |
-| Cabeza MTP uniformemente 4-bit (alternativa estándar) | 110.6M | 4-bit (todos los lineales) | ~239 MB | 1.000 (longitud efectiva 5.4) |
-| Cabeza MTP original en bf16 (`EigenLabs/Qwen3.8-27B-MTP-bf16`) | 110.6M | bf16 | No disponible | No disponible |
+| Artefacto | Parametros | Precision | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| junafinity/qwen38-mtp-head-fc-bf16-4bit | 110,6 M | `fc` bf16 + 7 lineales 4-bit g64 | no disponible | apache-2.0 | Hugging Face, MLX |
+| Cabezas MTP de 4 bits uniformes para Qwen3.8-27B (mencionadas por el autor, sin identificador) | del orden de 110 M | 8 lineales en 4 bits | no disponible | no disponible | no disponible |
+| EigenLabs/Qwen3.8-27B-MTP-bf16 (modelo base) | no disponible | bf16 | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen3.8-27B-FP8 (release oficial, referencia de politica de cuantizacion) | no disponible | FP8 con `mtp.fc` excluido | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a las variantes de cuantización de la misma cabeza MTP, ya que no se han identificado otras cabezas de drafting independientes para este modelo base. La diferencia clave es el equilibrio entre ancho de banda adicional y la posible mejora en la aceptación de drafts en escenarios de texto difícil, que aún no ha sido demostrada empíricamente.
+La comparacion relevante es de politica de cuantizacion, no de capacidad: este artefacto se distingue por excluir `fc` de la cuantizacion, igual que hace la release FP8 oficial, mientras que las cabezas de 4 bits uniformes cuantizan las ocho lineales.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere obligatoriamente el modelo base `EigenLabs/Qwen3.8-27B-MTP-bf16` para funcionar; sin él, la cabeza no tiene utilidad práctica.
-- Beneficio no demostrado: la evaluación del autor muestra que en ventanas cortas de decodificación la tasa de aceptación es idéntica a la de una cabeza 4-bit uniforme, por lo que el aumento de tráfico de pesos (+75 MB por paso) podría no compensar en escenarios reales.
-- Sesgos y alucinaciones: al ser un componente del modelo Qwen3.8-27B, hereda los sesgos y el riesgo de alucinación del modelo base, que no se mitigan en este repositorio.
-- Limitaciones de contexto e idioma: no se especifican en la ficha; dependen enteramente de la configuración del modelo base.
-- Restricciones de licencia: la cabeza se distribuye bajo Apache-2.0, lo que permite uso comercial, pero se debe verificar la licencia del modelo base `EigenLabs/Qwen3.8-27B-MTP-bf16` para asegurar el cumplimiento en producción.
-- Advertencia de producción: la evaluación del autor indica que la medición del beneficio requiere textos variados; desplegar esta cabeza en producción sin validar previamente la tasa de aceptación en el dominio de uso específico puede resultar en una degradación del rendimiento frente a la opción 4-bit uniforme.
+- No es un modelo autonomo: sin un backbone Qwen3.8-27B en MLX no produce nada utilizable.
+- Beneficio no demostrado: la tasa de aceptacion en prosa dificil y variada esta sin medir, y el autor califica el artefacto como experimento, no como producto de velocidad.
+- Las mediciones con autogeneracion codiciosa corta saturan la aceptacion y no permiten atribuir mejora alguna a la precision mixta.
+- Dependencia de plataforma: formato MLX y pensado para Apple Silicon; no hay pesos GGUF ni soporte para ecosistemas CUDA.
+- Las flags exactas del cargador no estan documentadas (marcador pendiente), lo que anade riesgo de integracion.
+- Riesgo de alucinacion y sesgos: heredados integramente del backbone Qwen3.8-27B; la cabeza no modifica el comportamiento del modelo grande mas alla de proponer candidatos que se verifican.
+- Idiomas soportados no declarados en la informacion disponible.
+- Licencia apache-2.0 en este artefacto, pero la licencia y las condiciones del backbone y del checkpoint de EigenLabs deben verificarse por separado antes de un uso comercial.
+- El ecosistema del autor incluye builds sin censura y servicios de pago; conviene evaluar por separado los requisitos de cumplimiento y seguridad si se usa en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/junafinity/qwen38-mtp-head-fc-bf16-4bit
+- Modelo en Hugging Face: https://huggingface.co/junafinity/qwen38-mtp-head-fc-bf16-4bit
 - Modelo base: https://huggingface.co/EigenLabs/Qwen3.8-27B-MTP-bf16
-- Release FP8 oficial de Qwen (referencia para `modules_to_not_convert`): https://huggingface.co/Qwen/Qwen3.8-27B-FP8
+- Backbone sugerido por el autor: https://huggingface.co/junafinity/Qwen-3.8-27B-Uncensored-8-Bit-MLX
+- Coleccion del autor: https://huggingface.co/collections/junafinity/qwen-38-27b-uncensored-apple-silicon-6a896c726b52be3a0b63400e
+- Release oficial de referencia citada: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
+- Sitio del autor: https://verisafe.live
+- Contacto del autor: info@verisafe.live

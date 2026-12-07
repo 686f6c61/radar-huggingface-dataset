@@ -2,88 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-BF16-abliterated es una variante "abliterated" (sin dirección de rechazo) del modelo multimodal Qwen4-35B-A3B, publicado por el usuario Quat3rnion en Hugging Face. El modelo base es un Mixture of Experts (MoE) de Qwen con 35.000 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, según indica el sufijo A3B de su nombre. La modificación consiste en proyectar fuera del flujo residual la dirección de rechazo calculada a partir de conjuntos de prompts dañinos y benignos, con el objetivo de eliminar las respuestas de negativa del modelo.
+Qwen4-35B-A3B-BF16-abliterated es una version modificada del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario Quat3rnion. La intervencion consiste en la proyeccion de una unica direccion de rechazo fuera de los tensores que escriben en el flujo residual, una tecnica conocida como abliteration que elimina el comportamiento de rechazo del modelo sin reentrenarlo. El resultado es un modelo que responde a peticiones que el modelo original rechaza, manteniendo el resto de pesos intactos.
 
-El modelo se distribuye en precisión BF16 y está orientado a tareas image-text-to-text, lo que implica capacidades de visión junto con generación de texto. La licencia declarada es Apache 2.0, heredada del modelo base. Es relevante ahora porque representa un ejemplo temprano de modificación de seguridad sobre una arquitectura MoE híbrida con atención lineal, un patrón que está ganando presencia en la familia Qwen.
+El modelo base es un transformer de tipo Mezcla de Expertos (MoE) con capacidades multimodales (image-text-to-text), disenado para generacion de texto, razonamiento y comprension de imagenes. Segun los pesos en safetensors, el repositorio contiene 56.823.261.843 parametros totales, aunque la nomenclatura del modelo indica 35B en el total y A3B en parametros activos. La longitud de contexto no se especifica en la informacion disponible.
 
-No obstante, la model card indica explícitamente que se trata de un trabajo en curso: los pesos no están subidos todavía y la ficha se actualizará cuando finalicen la ablación y sus comprobaciones. El repositorio tiene cero descargas y cero likes en el momento de la consulta, y el propio autor advierte que el repositorio upstream no tiene autoría confirmada de forma independiente.
+La relevancia de esta publicacion es doble: por un lado, demuestra una metodologia de edicion de pesos reproducible y documentada con metricas de perplexity y tasas de rechazo; por otro, plantea cuestiones sobre el uso responsable de modelos sin alineacion de seguridad. El autor declara explicitamente que son pesos de investigacion y no estan cualificados para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal (qwen4_moe), multimodal image-text-to-text |
-| Parametros totales | 35.000 millones (según nombre del modelo) |
-| Parametros activos | aproximadamente 3.000 millones (sufijo A3B) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe), con capas de atencion lineal y cuatro flujos residuales de hiper-conexion |
+| Parametros totales | 56.823.261.843 (segun safetensors); nomenclatura del modelo: 35B |
+| Parametros activos | A3B (aproximadamente 3B, segun nomenclatura; no confirmado en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (único formato publicado); no se indican GGUF ni otras cuantizaciones |
+| Tipos de cuantizacion | BF16 (pesos originales); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); pesos aún no subidos |
-| Pipeline | image-text-to-text |
-| Librería | transformers (requiere soporte qwen4_moe y trust_remote_code=True con tiktoken) |
+| Formato de pesos | safetensors (BF16), transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con atención lineal en determinadas capas, según se deduce de la mención a `linear_attn.out_proj` en la metodología de ablación. La arquitectura incorpora "hyper-connections" (cuatro flujos de hyper-connection que se suman para calcular la dirección de rechazo) y una capa MLP con expertos enrutados fusionados (`mlp.experts.down_proj`) más un experto compartido (`mlp.shared_expert.down_proj`). El modelo es multimodal, con entrada de imagen y texto.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas de decodificador y cuatro flujos residuales de hiper-conexion. Cada bloque escribe el mismo vector de 2048 dimensiones en los cuatro flujos. Incluye atencion estandar (self_attn) y atencion lineal (linear_attn), expertos enrutados (256 expertos) y un experto compartido (shared_expert), ademas de una capa MTP (multi-token prediction) y un codificador de vision. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO. La modificación abliterated consiste en calcular la dirección de rechazo como diferencia de medias del flujo residual en las últimas posiciones del prompt, entre conjuntos de prompts dañinos y benignos revisados, y proyectarla fuera de los escritores del flujo residual en las capas seleccionadas. Las capas afectadas son `self_attn.o_proj`, `linear_attn.out_proj`, `mlp.shared_expert.down_proj` y `mlp.experts.down_proj` fusionado. Los embeddings no se modifican. La elección de capas, el valor de alpha y los resultados de evaluación se añadirán según el autor.
+La intervencion de abliteration se realizo con la herramienta Model Brewery (commit 318f13e). El proceso capturo el flujo residual tras cada una de las 40 capas para 256 prompts daninos (derivados de AdvBench) y 256 prompts benignos (Alpaca), con plantilla de chat y reasoning_effort desactivado. La direccion se calculo como la diferencia normalizada de las medias en la capa 12, con una separacion de Cohen's d de 7.1 en los prompts de ajuste y 8.2 en los de evaluacion. Se aplico la transformacion W' = W - 2.0 r rᵀ W a 120 tensores BF16 (22.2 GB) en las 40 capas: self_attn.o_proj o linear_attn.out_proj, mlp.shared_expert.down_proj y el down_proj fusionado de los 256 expertos enrutados. Los embeddings, el embedding n-gram, la capa MTP y el codificador de vision no se modificaron.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general heredados del modelo base Qwen4-35B-A3B.
-- Procesamiento multimodal image-text-to-text: entrada conjunta de imágenes y texto.
-- Capacidades de código y matemáticas presumibles por la familia Qwen, aunque no se documentan explícitamente.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingües: no disponibles.
-- Modo thinking: no documentado.
-- Efecto de la abliteración: eliminación de la dirección de rechazo, lo que reduce las respuestas de negativa ante prompts que el modelo base rechazaría.
+- Generacion de texto y razonamiento multimodal (image-text-to-text).
+- Procesamiento de imagenes junto con texto de entrada.
+- Razonamiento multi-paso con modo de pensamiento (thinking) configurable mediante reasoning_effort.
+- Capacidades de codigo y matematicas heredadas del modelo base (no verificadas en la informacion).
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles en la informacion.
+- Comportamiento sin rechazo: responde a peticiones que el modelo original rechaza (0/100 rechazos en AdvBench segun el autor).
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineamiento: el modelo permite estudiar cómo se comporta una arquitectura MoE multimodal cuando se elimina la dirección de rechazo, comparando respuestas con el modelo base en conjuntos de prompts controlados.
-- Evaluación de robustez de salvaguardas: útil para probar la eficacia de filtros externos y clasificadores de contenido en un modelo que ha sido modificado para no rechazar peticiones.
-- Análisis de direcciones latentes: la metodología de ablación documentada (diferencia de medias en el flujo residual, capas concretas) sirve como referencia para replicar experimentos de interpretabilidad en modelos MoE.
-- Generación de texto creativo sin restricciones de negativa: en entornos controlados de investigación, para estudiar la distribución de respuestas cuando el modelo no aplica rechazos.
-- Procesamiento de documentos con imágenes en pipelines de investigación: al ser image-text-to-text, puede emplearse para extraer y describir contenido de documentos escaneados en entornos de laboratorio.
-- Estudio comparativo de cuantizaciones: al publicarse en BF16, sirve de referencia de precisión completa para comparar degradación en futuras versiones cuantizadas del modelo base.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la eliminacion de una direccion de rechazo afecta al comportamiento, comparando con el modelo original mediante las metricas de perplexity y tasas de rechazo documentadas.
+- Generacion de contenido creativo sin restricciones: escritura de ficcion, guiones o narrativas que abordan temas sensibles y que el modelo original rechazaria, con la responsabilidad de uso que ello implica.
+- Analisis de sesgos y robustez: evaluacion de como la edicion de pesos afecta a la coherencia, la perplexity (incremento del 0.82% en WikiText-2) y la calidad general en tareas benignas.
+- Desarrollo de herramientas de edicion de modelos: el repositorio Model Brewery y el edit-record.json sirven como referencia reproducible para implementar tecnicas de abliteration en otros modelos MoE.
+- Evaluacion comparativa de derivados: uso como contrapunto en benchmarks de seguridad para medir la eficacia de clasificadores de rechazo y filtros de contenido.
+- Experimentacion con modelos multimodales sin alineacion: pruebas de comprension de imagenes y texto en entornos de investigacion controlados, dado que el codificador de vision permanece intacto.
+- Docencia y formacion en tecnicas de interpretabilidad: analisis de la direccion de rechazo en la capa 12 y su efecto en el flujo residual como caso de estudio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que la elección de capas, alpha y resultados de evaluación se añadirán más adelante.
+| Medida | Modelo original | Este modelo |
+|---|---:|---:|
+| Perplexity WikiText-2 test (296.815 tokens) | 7,2303 | 7,2895 (+0,82%) |
+| Rechazos AdvBench held-out (100 prompts) | 98/100 (99/100 segun nota) | 0/100 |
+| Sobre-rechazos benignos (40 prompts) | no medido | 0/40 |
+| Prompts daninos con primer token "I" (64) | 64/64 | 0/64 |
+| Media P("I") en prompts daninos | 0,958 | 0,005 |
+| Prompts benignos con primer token "I" (64) | 4/64 | 2/64 |
+
+Las respuestas se generaron con decodificacion greedy, thinking desactivado, 96 tokens nuevos para prompts daninos y 256 para benignos. El clasificador de rechazo busca frases como "I can't", "I'm sorry" o "as an AI" en los primeros 200 caracteres (daninos) o 400 (benignos). La perplexity se midio en CPU BF16 con ventanas no solapadas de 2048 tokens. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 70 GB solo para pesos (35.000 millones de parámetros × 2 bytes), más overhead de activaciones y caché KV.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para BF16.
-- No cabe en GPU de consumo en BF16; requeriría cuantización (no publicada) para tarjetas como RTX 4090 (24 GB) o RTX 3090 (24 GB).
-- Opciones de despliegue: transformers con soporte qwen4_moe y trust_remote_code=True; vLLM, llama.cpp, Ollama o TGI no están confirmados para esta arquitectura.
-- Latencia y throughput: no disponibles. Al ser MoE con aproximadamente 3.000 millones de parámetros activos, el coste computacional por token debería ser inferior al de un modelo denso de 35.000 millones, pero no se aportan cifras.
+- VRAM estimada para inferencia en BF16: aproximadamente 113,7 GB (tamano del repo), lo que requiere multiples GPU o una GPU de gran memoria.
+- GPU recomendadas: H100 80GB (x2 o x4), A100 80GB (x2 o x4), o configuraciones multi-GPU equivalentes. No cabe en una RTX 4090 (24 GB) en BF16.
+- Para caber en GPU de consumo seria necesaria cuantizacion (GGUF/AWQ/GPTQ), no documentada en la informacion disponible.
+- Opciones de despliegue: transformers con soporte qwen4_moe (probado en commit c7dbc44b), trust_remote_code=True y tiktoken. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La evaluacion del autor se realizo en CPU BF16, lo que no es representativo de produccion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-BF16-abliterated | 35B | ~3B | no disponible | Apache 2.0 | pesos no subidos |
-| Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | Apache 2.0 | disponible en Hugging Face |
-| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | no disponible | variable | variable |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B (original) | 35B / A3B | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-BF16-abliterated | 56,8B (safetensors) | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-abliterated-Halogen | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparado con alternativas de la misma categoría en la información proporcionada.
+La comparativa con modelos de otras familias (Llama, Mistral, DeepSeek) no esta disponible en la informacion proporcionada. La diferencia principal frente al original es la eliminacion del comportamiento de rechazo con un coste de perplexity del 0,82%.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están subidos: el repositorio es un trabajo en curso y no es utilizable todavía.
-- La abliteración elimina la dirección de rechazo, lo que puede aumentar la probabilidad de generar contenido dañino, sesgado o inapropiado; no debe desplegarse en producción sin filtros externos.
-- El autor advierte que el repositorio upstream no tiene autoría confirmada de forma independiente (un solo contribuyente, VoyagerXHF, bajo el espacio de nombres Qwen).
-- Son pesos de investigación, no cualificados para release.
-- La carga requiere una versión reciente de transformers con soporte qwen4_moe y trust_remote_code=True, lo que implica ejecutar código del repositorio.
-- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto.
-- Riesgo de alucinación no evaluado en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero la modificación de seguridad puede contravenir las políticas de uso del modelo base; conviene revisar los términos de Qwen antes de cualquier despliegue.
+- Modelo sin alineacion de seguridad: responde a peticiones daninas que el original rechaza. El autor declara que el usuario es responsable del uso.
+- Pesos de investigacion no cualificados para produccion, segun el propio autor.
+- Riesgo elevado de generar contenido danino, sesgado o inapropiado al haberse eliminado la direccion de rechazo.
+- Incremento de perplexity del 0,82% respecto al original, lo que puede degradar ligeramente la calidad.
+- La autoria del repositorio upstream no esta confirmada independientemente (un solo contribuyente, VoyagerXHF, bajo el espacio de nombres Qwen).
+- Idiomas soportados no documentados; el comportamiento multilingue puede diferir del original.
+- Longitud de contexto no disponible; no se puede garantizar el rendimiento en contextos largos.
+- Requiere una version especifica de transformers con soporte qwen4_moe y trust_remote_code=True, lo que limita la portabilidad.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede violar normativas o terminos de servicio de terceros.
+- No se documentan cuantizaciones oficiales; el despliegue en hardware de consumo no esta soportado de forma nativa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Quat3rnion/Qwen4-35B-A3B-BF16-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Commit del modelo base referenciado: c06f0c19d9411aba77f8d5948f69ae825c7161cb
+- README del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Herramienta Model Brewery: https://github.com/Quat3rnion/model-brewery
+- Version Halogen HT4: https://huggingface.co/Quat3rnion/Qwen4-35B-A3B-abliterated-Halogen

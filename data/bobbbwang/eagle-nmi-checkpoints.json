@@ -12,7 +12,6 @@
   "library": null,
   "languages": [],
   "tags": [
-    "safetensors",
     "region:us"
   ],
   "likes": 0,
@@ -24,9 +23,7 @@
   "storage_human": "4058.4 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [
-    "safetensors"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

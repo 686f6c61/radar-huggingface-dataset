@@ -2,100 +2,99 @@
 
 ## Resumen
 
-cellbot1 es un modelo de política para robótica de enjambre desarrollado por el usuario fringewidth. Se trata de un adaptador LoRA de rango 64 sobre el modelo de lenguaje Qwen3-0.6B, al que se le añaden capas de entrada y salida nuevas para procesar una rejilla 32 x 32 como observación y emitir una distribución de movimiento por celda. El modelo traduce instrucciones en inglés natural a movimientos coordinados de aproximadamente 100 robots simulados, lo que lo convierte en un ejemplo poco habitual de uso de un LLM como controlador de enjambre mediante imitación de comportamiento.
+cellbot1 es un modelo vision-language-action (VLA) de robótica desarrollado por fringewidth, obtenido mediante post-entrenamiento de Qwen3-0.6B para controlar un enjambre de aproximadamente 100 robots a partir de instrucciones en lenguaje natural. En cada paso, el modelo lee una instrucción y el estado actual de una rejilla celular de 32×32, y emite una distribución sobre 9 movimientos posibles para cada celda, lo que permite dirigir el enjambre de forma colectiva.
 
-La relevancia del modelo es doble: por un lado, demuestra que un LLM pequeño (0,6B parámetros) puede servir como política de control multiagente cuando se le dota de una interfaz visual estructurada (tokens de parche de 4 x 4) y de una cabeza de decisión discreta sobre 9 movimientos posibles. Por otro, su enfoque de atención segregada —el texto atiende solo al texto de forma causal, mientras que los tokens de escena atienden a todo— preserva las capacidades lingüísticas del modelo base al tiempo que permite condicionamiento multimodal.
+Técnicamente, el modelo no es un transformer completo entrenado desde cero, sino un adaptador LoRA de rango 64 sobre las proyecciones de atención y MLP de Qwen3-0.6B, junto con una proyección de parches, embeddings de posición y una capa de lectura, sumando unos 41M de parámetros entrenables en float16. La rejilla se codifica en 10 canales y se divide en 64 parches de 4×4 celdas, que se proyectan linealmente al tamaño oculto del modelo base y se procesan junto a los tokens de la instrucción.
 
-El repositorio contiene únicamente los pesos entrenados (LoRA más capas nuevas, unos 41M parámetros en float16), no el modelo base completo. El entrenamiento se realizó mediante clonación de comportamiento sobre demostraciones de expertos programados en MuJoCo, con unas 40 horas de GPU T4 en Kaggle, y se detuvo por agotamiento de cómputo con la pérdida de validación aún descendiendo.
+Su relevancia radica en que demuestra que un modelo base pequeño (0,6B parámetros) puede reutilizarse para control de enjambres mediante adaptación ligera y clonación de comportamiento, con resultados de éxito notables en tareas de navegación y manipulación simple en simulación MuJoCo. El repositorio solo contiene los parámetros entrenados; el modelo base congelado se carga desde su propio repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-0.6B) con LoRA rango 64 en todas las proyecciones de atención y MLP, más capas de entrada (tokens de parche 4x4) y salida (readout lineal a 9 movimientos) |
-| Parametros totales | Aproximadamente 41M parámetros entrenables (LoRA + capas nuevas); el modelo base Qwen3-0.6B se carga por separado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explícita; la escena se codifica en 64 tokens de parche más los tokens de instrucción |
-| Tipos de cuantizacion | No disponible (pesos publicados en float16) |
-| Idiomas soportados | Instrucciones en inglés (según los ejemplos de la model card); no se declaran otros idiomas |
+| Arquitectura | Transformer decoder (Qwen3-0.6B congelado) + adaptador LoRA rango 64 + proyección de parches y capa de lectura para rejilla celular |
+| Parametros totales | ~41M entrenables (LoRA + proyección de parches + embeddings de posición + readout); base Qwen3-0.6B congelado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (rejilla de 32×32 codificada en 64 parches de 4×4 celdas; instrucción tokenizada) |
+| Tipos de cuantizacion | no disponible (pesos en float16) |
+| Idiomas soportados | no disponible (instrucciones en inglés en los ejemplos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cellbot1.safetensors, float16) |
+| Formato de pesos | safetensors (float16) |
 
 ## Arquitectura y entrenamiento
 
-cellbot1 parte de Qwen3-0.6B congelado y le superpone un LoRA de rango 64 en cada proyección de atención y MLP, además de capas de entrada y salida nuevas. La instrucción en lenguaje natural se tokeniza como texto ordinario. La observación del mundo se codifica como 10 canales (robots, muros, máscara y color de queso, máscara y color de caja) que se dividen en 64 tokens de parche de 4 x 4 con embeddings aprendidos de fila y columna. La atención está segregada: los tokens de texto atienden causalmente solo a otros tokens de texto, de modo que el procesamiento lingüístico del LM no se altera, mientras que los tokens de escena atienden a todo. Una cabeza lineal produce, por cada celda de la rejilla, una distribución sobre 9 movimientos (8 vecinos o quedarse quieto). En inferencia, cada robot muestrea su movimiento en cada paso con classifier-free guidance de 2.0.
+El modelo parte de Qwen3-0.6B congelado y añade un adaptador LoRA de rango 64 sobre cada proyección de atención y MLP, más una proyección lineal de parches, embeddings aprendidos de fila y columna, y una capa de lectura. La rejilla de 32×32 se codifica en 10 canales (robots, muros, máscara de queso y su color RGB, máscara de caja y su color RGB) y se divide en 64 parches de 4×4 celdas. Cada parche se proyecta al tamaño oculto y recibe embeddings de posición. Los tokens de texto atienden causalmente solo al texto, mientras que los tokens de parche atienden a todos los tokens. Una capa lineal mapea el estado oculto final de cada parche a 16 celdas × 9 movimientos, produciendo 9.216 logits en una sola pasada. Cada robot muestrea el movimiento de la celda que ocupa, con classifier-free guidance a escala 2.
 
-El entrenamiento consistió en clonación de comportamiento sobre demostraciones generadas por expertos programados en una suite de tareas sintéticas (comer quesos por color y por lógica, cajas, regiones, direcciones, formas, letras, pastoreo, persecución y separación). A esto se añadieron episodios de juego captionados por Claude Haiku y destilación del LM congelado sobre texto general para no perder la parte lingüística. El cómputo total fue de unas 40 horas de GPU T4 en Kaggle, y el entrenamiento se detuvo por falta de recursos con la pérdida de validación bajando de 0,40 a 0,31 en la última ejecución.
+El entrenamiento se basa en clonación de comportamiento sobre episodios de expertos programados, mezclados con episodios de juego etiquetados por Claude Haiku 5.5, y una pérdida KL hacia el modelo base congelado sobre texto general, datos de instrucciones y GSM8K. Se usaron aproximadamente 40 horas de tiempo de Kaggle T4. La perplejidad en validación fue de 28,0 al inicio de la última ejecución y 28,2 al final; la pérdida de validación bajó de 0,40 a 0,31 y el entrenamiento se detuvo con la pérdida aún decreciendo.
 
 ## Capacidades
 
-- Control de enjambre robótico simulado: genera un movimiento por celda para aproximadamente 100 robots en una rejilla 32 x 32 a partir de instrucciones en inglés.
-- Comprensión de instrucciones compuestas y de reemplazo en mitad de la ejecución: la model card reporta éxito en tareas de tres comandos donde solo cuenta el último.
-- Razonamiento espacial básico sobre la rejilla: distingue colores, formas, regiones, direcciones y relaciones lógicas (por ejemplo, "come el queso rojo o el morado").
-- Tareas de manipulación colectiva: comer quesos, entrar en cajas, moverse en una dirección, formar letras y figuras, pastorear, perseguir y dividirse.
-- Sin soporte declarado de tool calling ni function calling.
-- Sin soporte declarado de agentes multi-paso más allá del bucle de control paso a paso.
-- Capacidad multilingüe no declarada; los ejemplos y el entrenamiento usan inglés.
-- No dispone de memoria entre fotogramas: solo ve el estado actual de la rejilla.
+- Control de enjambre de ~100 robots mediante instrucciones en lenguaje natural sobre una rejilla celular de 32×32.
+- Generación de distribuciones de movimiento por celda (9 movimientos posibles) en una sola pasada forward.
+- Interpretación de instrucciones compuestas y secuenciales (por ejemplo, "eat the red cheese", "stop", "move to the top right corner", "clear the board").
+- Razonamiento sobre estado espacial codificado en 10 canales (robots, muros, quesos con color, cajas con color).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y multi-step reasoning: limitado al bucle de control paso a paso; no se documenta razonamiento multi-paso explícito.
+- Capacidades multilingües: no disponible (ejemplos en inglés).
+- Capacidad especial: muestreo con classifier-free guidance (escala 2) y control en tiempo real con reemplazo de instrucciones mientras el enjambre se mueve.
 
 ## Casos de uso
 
-- Investigación en control de enjambres: servir como política de referencia para comparar estrategias de coordinación de aproximadamente 100 agentes en una rejilla 32 x 32, aprovechando que el modelo traduce instrucciones directamente a movimientos por celda.
-- Prototipado rápido de tareas de robótica colectiva en simulación: usar MuJoCo y la suite de tareas incluida para validar instrucciones como "clear the board of cheese" sin escribir controladores específicos.
-- Estudio de interfaces lenguaje-acción: analizar cómo un LLM pequeño con atención segregada entre texto y escena preserva el procesamiento lingüístico mientras actúa como política, útil para investigar arquitecturas híbridas lenguaje-control.
-- Generación de datos sintéticos de comportamiento: emplear las rollouts del modelo como demostraciones aumentadas o negativas para entrenar políticas posteriores o para estudiar fallos de grounding.
-- Docencia y divulgación: el repositorio incluye un demo en Hugging Face Spaces y renderizado de vídeo en MuJoCo junto a la rejilla, lo que facilita explicar clonación de comportamiento y control multiagente en cursos.
-- Evaluación de robustez ante instrucciones fuera de distribución: probar cómo responde el modelo a comandos alejados de las familias de tareas entrenadas, sabiendo que no hay verificador automático para esos casos.
+- Control de enjambres robóticos en simulación: el modelo recibe el estado de la rejilla y una instrucción, y genera los movimientos de cada robot en cada paso, adecuado para experimentos de coordinación colectiva en MuJoCo con ~100 agentes.
+- Navegación colectiva hacia objetivos: instrucciones como "move to the top right corner" o "go into the blue box" permiten dirigir el enjambre a regiones concretas, útil para estudiar formación y agregación.
+- Recolección selectiva de objetos: instrucciones como "eat the red cheese" o "eat either yellow or purple" permiten tareas de recogida condicionada por color, aplicable a escenarios de clasificación y limpieza.
+- Limpieza de tablero: la instrucción "clear the board of cheese" sirve para tareas de recogida exhaustiva, útil en benchmarks de cobertura y eficiencia.
+- Investigación en clonación de comportamiento y post-entrenamiento: el modelo sirve como caso de estudio de adaptación LoRA sobre un LLM pequeño para control embodied, con pérdida KL que preserva capacidades del modelo base.
+- Prototipado rápido de políticas de enjambre: la librería `cellbot` permite cargar la política, muestrear y simular en pocas líneas, adecuado para iterar sobre familias de instrucciones y escenas generadas.
+- Evaluación de robustez ante cambio de instrucción en tiempo real: el modelo admite reemplazar la instrucción mientras el enjambre sigue moviéndose, útil para estudiar adaptabilidad y latencia de conmutación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre escenas nuevas, 8 rollouts por instrucción, éxito medido por el verificador propio de cada tarea:
+Resultados de éxito por instrucción (8 escenas nuevas por instrucción; éxito si el checker se satisface y no se come queso no solicitado):
 
-| Instruccion | MuJoCo | Rejilla cruda |
+| Instrucción | MuJoCo | Grid |
 |---|---|---|
 | eat the red cheese | 8/8 | 7/8 |
 | eat either yellow or purple | 7/8 | 7/8 |
 | clear the board of cheese | 7/8 | 6/8 |
 | go into the blue box | 7/8 | 8/8 |
 | move left | 7/8 | 7/8 |
-| three commands, each replaced mid-motion: last one met | 6/8 | 7/8 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Secuencia de cinco instrucciones sobre 24 escenas nuevas: las cinco instrucciones se completaron en 12 ejecuciones y la última en 21, tanto en MuJoCo como en la rejilla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador ocupa unos 0,1 GB en float16; sumado al modelo base Qwen3-0.6B, el conjunto cabe holgadamente en GPUs de consumo con 4-8 GB de VRAM, y el ejemplo de la model card funciona incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; el entrenamiento se realizó en T4. Para lotes grandes o barridos de evaluación conviene una RTX 4090 o superior.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares.
-- Opciones de despliegue: el paquete propio `cellbot` (instalable desde GitHub) con PyTorch; el ejemplo oficial soporta CPU, CUDA y MPS. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador entrenable es de ~41M parámetros en float16 (~82 MB), más el modelo base Qwen3-0.6B congelado; en float16 el conjunto cabe holgadamente en GPUs de consumo (menos de 2 GB para el base en fp16, más overhead de activaciones y rejilla).
+- GPU recomendadas: cualquier GPU con soporte CUDA; el ejemplo de uso admite `cuda`, `mps` y `cpu`. Para simulación MuJoCo con ~100 robots se recomienda GPU dedicada (por ejemplo, RTX 3060 o superior) para mantener throughput.
+- Cabe en GPU de consumo: sí, dado el tamaño reducido del modelo base y del adaptador.
+- Opciones de despliegue: la librería propia `cellbot` (instalación vía `pip install git+https://github.com/fringewidth/cellbot`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible. El entrenamiento usó ~40 horas de Kaggle T4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| cellbot1 | ~41M entrenables + Qwen3-0.6B congelado | No disponible (64 tokens de escena + instrucción) | Control de enjambre en rejilla 32 x 32 | Apache 2.0 | Hugging Face, código en GitHub |
-| Qwen3-0.6B | 0,6B | No disponible en esta ficha | LM general | Apache 2.0 | Hugging Face |
-| Políticas de enjambre basadas en reglas (expertos programados de la suite) | No aplica | No aplica | Tareas específicas de la suite | Depende de la implementación | Código de cellbot |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un adaptador específico para control de enjambre sobre Qwen3-0.6B, sin benchmarks públicos frente a otras políticas VLA o modelos de robótica.
 
-No se dispone de información sobre otros modelos comparables de política de enjambre con interfaz de lenguaje natural en la documentación proporcionada.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cellbot1 | ~41M entrenables + Qwen3-0.6B congelado | no disponible | ver tabla de resultados | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado solo en una rejilla simulada de 32 x 32 con hasta 6 quesos y 3 cajas; no generaliza a otros tamaños, densidades ni entornos.
-- Sin memoria: solo ve el fotograma actual, lo que limita tareas que requieren estado a lo largo del tiempo.
-- Los quesos en esquinas y recovecos son difíciles de empujar o rodear; empujar un queso hasta un objetivo (familia herd) es poco fiable.
-- El grounding por color de caja cuando hay varias cajas presentes es su prueba más débil.
-- El texto libre alejado de las familias de tareas entrenadas recibe un intento, pero no hay verificador que lo valide.
-- No probado en robots reales.
-- Riesgo de alucinación y de instrucciones mal interpretadas fuera de distribución; los porcentajes de éxito reportados son sobre 8 rollouts por tarea, una muestra pequeña.
-- El entrenamiento se detuvo por falta de cómputo con la pérdida de validación aún bajando, por lo que el modelo no está completamente convergido.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-0.6B tiene su propia licencia que debe respetarse por separado.
+- Todo el entorno es simulado sobre una rejilla de 32×32; no se documenta transferencia a robots físicos.
+- El modelo solo ve el fotograma actual (sin memoria temporal explícita), lo que limita tareas que requieren historial.
+- Los quesos en esquinas o bolsillos estrechos son difíciles de rodear.
+- Empujar un queso a un lugar elegido es débil: en 32 tareas nuevas, empujó un queso a la esquina más cercana solicitada en 4, y movió un queso al menos 2 celdas en una dirección nombrada sin comerlo en 5.
+- Idiomas soportados no documentados; los ejemplos de instrucciones están en inglés.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no evaluado en la información proporcionada; el modelo genera distribuciones de movimiento, no texto libre en producción.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-0.6B tiene su propia licencia que debe verificarse por separado.
+- El entrenamiento se detuvo con la pérdida de validación aún decreciendo, lo que sugiere margen de mejora con más cómputo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fringewidth/cellbot1
+- Demo en vivo: https://cellbot.hrishik.me
 - Código: https://github.com/fringewidth/cellbot
-- Demo: https://huggingface.co/spaces/fringewidth/cellbot
-- Documentación de entrenamiento: https://github.com/fringewidth/cellbot/blob/main/docs/TRAINING.md
+- Detalles de entrenamiento: https://github.com/fringewidth/cellbot/blob/main/docs/TRAINING.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B

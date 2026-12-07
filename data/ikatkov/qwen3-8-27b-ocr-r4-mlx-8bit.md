@@ -2,105 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-27B-OCR-r4-MLX-8bit es una versión ajustada (fine-tune) del modelo multimodal Qwen/Qwen3.8-27B, especializada en OCR de texto plano de alta precisión sobre documentos técnicos: revistas escaneadas, libros de electrónica, hojas de datos, tablas y esquemas de circuitos. Lo desarrolla el usuario ikatkov y se distribuye con licencia Apache 2.0. El modelo base es un vision-language de 27 356 millones de parámetros (unos 27,4 B) que combina un codificador visual con un transformer de lenguaje; esta variante concreta se ha convertido a formato MLX en cuantización de 8 bits para su uso en Apple Silicon.
+Qwen3.8-27B-OCR-r4-MLX-8bit es un ajuste fino (fine-tuning) del modelo vision-language Qwen/Qwen3.8-27B, desarrollado por el usuario ikatkov y publicado en Hugging Face. Está especializado en OCR de texto plano de alta precision sobre documentos tecnicos: revistas escaneadas, libros de electronica, hojas de datos, tablas y esquemas de circuitos. El autor lo ha validado con material en ingles, ruso y polaco que abarca desde la decada de 1920 hasta la de 2020.
 
-El problema que aborda es doble. Por un lado, los modelos VLM genéricos tienden a inventar listas secuenciales falsas de componentes (R1, R2... R1000) al leer esquemas eléctricos y a inyectar Markdown no deseado en la transcripción. Por otro, sufren bucles de repetición infinitos en páginas con líneas de puntos, índices o anuncios por palabras. Según la model card, el ajuste reduce drásticamente ambos problemas: en un conjunto de 36 páginas propensas a bucles, el 72 % termina limpiamente frente al 22 % del modelo base.
+El modelo resuelve dos problemas concretos del modelo base: por un lado, mejora la lectura de esquemas de circuitos e imagenes de PCB, capturando designadores de componentes (R12, C5, U3), valores (4.7k, 100nF) y numeros de pin sin inventar listas secuenciales falsas; por otro lado, reduce drasticamente los bucles de repeticion infinita tipicos de los modelos vision-language en paginas con puntos de relleno, anuncios clasificados o lineas de rejilla. Segun la model card, en un conjunto de 36 paginas problematicas el 72% termina limpiamente en una sola lectura completa, frente al 22% del modelo base en FP8.
 
-La relevancia actual reside en que ofrece una solución lista para producción de digitalización de documentación técnica histórica y moderna (material en inglés, ruso y polaco de los años 1920 a 2020), con salida en texto plano sin formato, y con variantes para servidor (FP8, vLLM), escritorio (GGUF, llama.cpp) y Python nativo en macOS (MLX, esta ficha).
+Esta variante concreta es la build MLX en 8 bits, pensada para Apple Silicon mediante la libreria mlx-vlm. El repositorio ocupa 29.5 GB y el modelo tiene 27.356.728.560 parametros segun los safetensors. La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (base Qwen3.8-27B) con decodificación especulativa MTP integrada en el modelo base; cuantización MLX affine |
-| Parametros totales | 27 356 728 560 (~27,4 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer vision-language (base Qwen3.8-27B, familia qwen3_5) |
+| Parametros totales | 27.356.728.560 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits MLX (group_size=64, bits=8, mode=affine); el ecosistema del modelo incluye también FP8 (block-FP8), BF16 y GGUF |
-| Idiomas soportados | no disponible en la ficha de HF; la model card menciona pruebas en inglés, ruso y polaco |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); el repo pesa 29,5 GB |
+| Tipos de cuantizacion | 8 bits (MLX, group_size=64, bits=8, mode=affine); el autor publica tambien variantes FP8, GGUF y LoRA |
+| Idiomas soportados | no disponible en metadatos; validado por el autor en ingles, ruso y polaco |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX 8-bit), libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B, un vision-language transformer que procesa imagen y texto conjuntamente (pipeline image-text-to-text). Sobre esa base se ha aplicado un ajuste supervisado orientado a OCR técnico, cuyo adaptador LoRA original (rank=16, alpha=32) se distribuye por separado en el repositorio hermano Qwen3.8-27B-OCR-r4-LoRA (446 MB), junto con un script merge_lora.py para reconstruir los pesos BF16 completos (52 GB). La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, aunque indica que las pruebas de evaluación se hicieron sobre números de revista completamente excluidos del entrenamiento.
+El modelo parte de Qwen/Qwen3.8-27B, un transformer vision-language de la familia qwen3_5, y se ha ajustado mediante LoRA de rango 16 y alpha 32 (el autor publica el adaptador por separado en 446 MB e incluye un script merge_lora.py para reconstruir los pesos completos en BF16, 52 GB). La build de este repositorio se ha convertido con mlx-vlm 0.8.0 a 8 bits con group_size=64 y modo affine.
 
-La innovación técnica más destacable no está en el ajuste en sí, sino en el aprovechamiento del modelo base: Qwen3.8 incorpora Multi-Token Prediction (MTP) como decodificación especulativa nativa, con una tasa de aceptación de borradores del ~94 %. En la variante GGUF, llama.cpp activa esta función (draftMtp: true) y alcanza ~23 tok/s en un M1 Max, mientras que esta variante MLX 8-bit, que aún no soporta MTP, decodifica un token por paso a ~11,5–12 tok/s. El ajuste también fija por defecto el modo no-thinking y decodificación greedy (temperature=0) mediante chat_template.jinja y generation_config.json, desactivando el razonamiento chain-of-thought y el muestreo que el modelo base activa por defecto.
+El ajuste se ha orientado a OCR de texto plano: el autor indica que el modelo transcribe pagina a pagina en orden de lectura, columna a columna, sin inyectar encabezados Markdown, negritas, bloques de codigo ni subindices LaTeX rotos. Tambien se han ajustado los valores por defecto de generacion (chat_template.jinja y generation_config.json) para desactivar el modo de razonamiento (reasoning_effort="xhigh") y la temperatura 1.0 del modelo base, dejando el OCR en modo no-thinking y greedy. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion exacta del dataset, mas alla de la mencion a material ingles, ruso y polaco de 1920 a 2020.
+
+Una innovacion destacable del modelo base que el autor aprovecha en otras variantes es la decodificacion especulativa Multi-Token Prediction (MTP) integrada en Qwen3.8, con una tasa de aceptacion de borradores del 94% en llama.cpp. Esta build MLX, segun la model card, todavia no soporta MTP y decodifica un token por paso.
 
 ## Capacidades
 
-- Transcripción OCR de texto plano de alta precisión en documentos técnicos, revistas escaneadas, libros de electrónica, hojas de datos y tablas.
-- Lectura de esquemas de circuitos y layouts de PCB: captura designadores de componentes (R12, C5, DD1, U3), valores (4.7k, 100nF) y números de pin de CI pequeños sin inventar listas secuenciales falsas.
-- Salida en texto plano limpio, columna a columna y en orden de lectura, sin inyectar encabezados Markdown, negritas, bloques de código ni subíndices LaTeX rotos.
-- Resistencia a bucles de repetición: 72 % de páginas difíciles completadas limpiamente frente al 22 % del modelo base FP8.
-- Procesamiento de imágenes de página completa (escaneos de ~300 DPI y alta resolución de hasta 4200 px).
-- Capacidades multilingües en la práctica: probado con material en inglés, ruso y polaco.
-- Modo no-thinking forzado por defecto y decodificación greedy para OCR determinista.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso ni audio.
+- Generacion de texto a partir de imagenes (image-text-to-text) con foco en transcripcion literal.
+- OCR de texto plano de alta precision en documentos tecnicos escaneados: revistas, libros de electronica, hojas de datos y tablas.
+- Lectura de esquemas de circuitos e imagenes de PCB: designadores de componentes, valores y numeros de pin.
+- Transcripcion multicolumna en orden de lectura, preservando el idioma original sin traducir ni resumir.
+- Manejo de material multilingue: validado en ingles, ruso y polaco.
+- Salida de texto plano limpia, sin Markdown ni LaTeX inyectados.
+- Reduccion de bucles de repeticion en paginas con puntos de relleno, anuncios o rejillas.
+- Modo no-thinking y decodificacion greedy por defecto para OCR.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para esta variante especializada.
 
 ## Casos de uso
 
-- Digitalización de revistas técnicas históricas: el modelo transcribe páginas escaneadas de los años 1920 a 2020 en orden de lectura y sin formato, lo que permite generar corpus de texto plano indexables para archivos y bibliotecas digitales.
-- Extracción de texto de esquemas eléctricos y layouts de PCB: al capturar designadores y valores reales sin inventar listas secuenciales, se puede alimentar una base de datos de componentes o un BOM a partir de la imagen del esquema.
-- Procesamiento de hojas de datos (datasheets) y manuales de servicio: la salida limpia sin Markdown facilita el parseo posterior y la extracción estructurada de tablas de características y pinouts.
-- Pipeline de OCR por lotes en servidor: con la variante FP8 y MTP en una H100 se alcanzan ~2730 páginas/hora en escaneos estándar y ~1720–1860 páginas/hora en alta resolución, adecuado para digitalización masiva.
-- Scripting en Python sobre macOS: la variante MLX 8-bit se integra con mlx-vlm para flujos automatizados de OCR en Apple Silicon con ~30 GB de RAM unificada, útil para investigación y prototipado local.
-- Limpieza de índices, tablas de contenidos y anuncios por palabras: su resistencia a bucles de líneas de puntos y rejillas permite procesar estas páginas sin agotar el límite de tokens.
-- Preservación de documentación multilingüe: al mantener el idioma original (ruso, inglés, polaco) sin traducir, sirve para archivos de documentación técnica de Europa del Este y anglosajona.
+- Digitalizacion de revistas tecnicas historicas: el modelo transcribe paginas escaneadas columna a columna en orden de lectura, lo que permite convertir hemerotecas de los anos 20 a los 2000 en texto plano indexable sin postprocesado de Markdown.
+- Extraccion de texto de libros de electronica y hojas de datos: al leer designadores (R12, C5, U3) y valores (4.7k, 100nF) sin inventar listas secuenciales, es adecuado para generar inventarios de componentes a partir de esquemas escaneados.
+- Procesamiento de esquemas de circuitos y PCB: la captura de numeros de pin y etiquetas pequenas permite alimentar herramientas de verificacion o documentacion tecnica a partir de imagenes de alta resolucion (hasta 4200 px).
+- Pipelines de OCR a gran escala en servidor: la variante FP8 del mismo ajuste alcanza entre 1.700 y 2.730 paginas por hora en una H100 SXM de 80 GB con 32 peticiones concurrentes, lo que la hace apta para lotes masivos de escaneos a 300 DPI.
+- Archivo y preservacion digital en bibliotecas: la validacion en ruso y polaco, ademas de ingles, permite procesar fondos multilingues sin cambiar de modelo.
+- Automatizacion de extraccion de tablas y listados de piezas: las paginas con puntos de relleno y listados de componentes, que provocan bucles en el modelo base, terminan limpiamente en el 72% de los casos en una sola lectura, lo que reduce la intervencion manual en revision.
+- Prototipado local en Apple Silicon: con la build MLX 8-bit se puede ejecutar en un Mac de 64 GB de memoria unificada (unos 30 GB) para probar prompts de OCR antes de desplegar en servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, sobre números de revista excluidos del entrenamiento, con una NVIDIA H100 SXM (80 GB) y 32 peticiones concurrentes. La precisión se mide como F1 a nivel de palabra.
+Datos publicados por el autor. Las pruebas de precision se ejecutaron en una NVIDIA H100 SXM de 80 GB con 32 peticiones concurrentes, sobre numeros de revista excluidos del entrenamiento. La metrica de precision es F1 a nivel de palabra.
 
-| Conjunto de prueba | Qwen3.8-27B base | r4 (BF16) | r4-FP8 |
+| Conjunto de prueba | Qwen3.8-27B base | r4 (BF16) | r4-FP8 (Block-FP8) |
 |---|---:|---:|---:|
-| Páginas de revista limpias y estándar (inglés) | 99,7 % | 99,8 % | 99,8 % |
-| Páginas técnicas y esquemáticas escaneadas (inglés, 26 págs.) | 96,2 % | 98,5 % | 98,5 % |
-| Páginas técnicas y esquemáticas escaneadas (ruso, 12 págs.) | 96,8 % | 98,4 % | 98,5 % |
-| Páginas de revista escaneadas aleatorias (40 págs.) | — | 97,2 % | 97,2 % |
-| Páginas difíciles propensas a bucles (36 págs.) | 22 % completadas (FP8) | 72 % completadas | 69 % completadas |
+| Paginas de revista limpias y estandar (ingles) | 99,7% | 99,8% | 99,8% |
+| Paginas tecnicas y esquematicas escaneadas (ingles, 26 paginas) | 96,2% | 98,5% | 98,5% |
+| Paginas tecnicas y esquematicas escaneadas (ruso, 12 paginas) | 96,8% | 98,4% | 98,5% |
+| Paginas de revista escaneadas aleatorias (40 paginas) | no disponible | 97,2% | 97,2% |
+| Paginas dificiles propensas a bucles (36 anuncios, indices, listas de piezas) | 22% terminadas (FP8) | 72% terminadas | 69% terminadas |
 
-Rendimiento en 1× NVIDIA H100 (80 GB):
+Rendimiento en 1x NVIDIA H100 (80 GB):
 
-| Configuración de servicio | Escaneos estándar ~300 DPI | Escaneos alta resolución 4200 px | Aceleración vs. base BF16 |
+| Configuracion de servicio | Escaneos estandar 300 DPI (aprox. 2550x3300 px) | Escaneos de alta resolucion 4200 px | Aceleracion vs. base BF16 |
 |---|---:|---:|---:|
-| Qwen3.8-27B base (BF16) | ~1100 págs/h | ~760 págs/h | 1,0× |
-| Qwen3.8-27B base FP8 | ~1635 págs/h | ~1180 págs/h | 1,5× |
-| r4 (BF16) | ~1130 págs/h | ~800 págs/h | 1,0× |
-| r4-FP8 (block-FP8) | ~1700 págs/h | ~1180 págs/h | 1,5× |
-| r4-FP8 + MTP k=2 | ~2730 págs/h | ~1720–1860 págs/h | 2,3×–2,5× |
+| Qwen3.8-27B base (BF16) | aprox. 1.100 paginas/hora | aprox. 760 paginas/hora | 1,0x |
+| Qwen3.8-27B-FP8 base | aprox. 1.635 paginas/hora | aprox. 1.180 paginas/hora | 1,5x |
+| r4 (BF16) | aprox. 1.130 paginas/hora | aprox. 800 paginas/hora | 1,0x |
+| r4-FP8 (Block-FP8) | aprox. 1.700 paginas/hora | aprox. 1.180 paginas/hora | 1,5x |
+| r4-FP8 + decodificacion especulativa MTP k=2 | aprox. 2.730 paginas/hora | aprox. 1.720-1.860 paginas/hora | 2,3x-2,5x |
 
-En Apple Silicon (M1 Max de 64 GB), la variante MLX 8-bit alcanza ~11,5–12 tok/s y ~6 s de carga; la variante GGUF con MTP llega a ~23 tok/s.
+En Apple Silicon, el autor reporta aproximadamente 11,5-12 tok/s de generacion y unos 6 s de carga en un M1 Max de 64 GB con esta build MLX 8-bit. La variante GGUF con MTP alcanza aproximadamente 28-30 tok/s en el mismo equipo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~30 GB de memoria unificada para esta variante MLX 8-bit; se recomienda un Mac con 48–64 GB o más.
-- GPU recomendadas: para la variante MLX, Apple Silicon (M1 Max, M2/M3/M4 Max o Ultra); para la variante FP8 de servidor, GPUs de 48–80 GB (A100, H100); el repo FP8 ocupa 30,9 GB de pesos.
-- ¿Cabe en GPU consumer? La variante MLX está pensada para memoria unificada de Apple Silicon, no para GPUs dedicadas consumer de 24 GB. La variante GGUF (~30 GB) requiere ~31 GB de RAM/VRAM, por lo que en GPUs consumer de 24 GB no cabe en su totalidad.
-- Opciones de despliegue: mlx-vlm (CLI y Python) para esta variante; LM Studio y llama.cpp para la variante GGUF (con MTP, draftMtp: true); vLLM para la variante FP8 en servidor.
-- Latencia y throughput: ~11,5–12 tok/s en M1 Max de 64 GB con MLX 8-bit (sin MTP); ~23 tok/s en M1 Max con GGUF y MTP; hasta ~2730 págs/h en H100 con r4-FP8 y MTP k=2.
+- VRAM / memoria estimada: aproximadamente 30 GB de memoria unificada para esta build MLX 8-bit; la variante FP8 necesita unos 32 GB de pesos y encaja en GPUs de 48-80 GB; la GGUF requiere unos 31 GB de RAM/VRAM.
+- GPU recomendadas en servidor: NVIDIA H100 SXM de 80 GB para las pruebas de referencia; cualquier GPU con 48 GB o mas para la variante FP8 en vLLM.
+- Apple Silicon: Mac con 48-64 GB o mas de memoria unificada (probado en M1 Max de 64 GB).
+- Cabe en GPU de consumo: no disponible para esta variante de 27B en 8 bits; el autor no reporta pruebas en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: mlx-vlm (CLI y Python) para esta build; LM Studio y llama.cpp para la variante GGUF; vLLM para la variante FP8 en servidor.
+- Latencia y throughput: aproximadamente 12 tok/s en M1 Max de 64 GB con mlx-vlm (sin MTP); aproximadamente 28-30 tok/s con la GGUF y MTP en el mismo equipo; hasta 2.730 paginas/hora en H100 con la variante FP8 y MTP k=2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-OCR-r4-MLX-8bit (esta ficha) | ~27,4 B | no disponible | OCR técnico, MLX 8-bit | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-OCR-r4-FP8 | ~27,4 B (30,9 GB) | no disponible | OCR técnico, servidor vLLM | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-OCR-r4-GGUF | ~27,4 B (30,0 GB) | no disponible | OCR técnico, escritorio con MTP | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.8-27B (base) | ~27,4 B | no disponible | VLM generalista | Apache 2.0 | Hugging Face |
+| ikatkov/Qwen3.8-27B-OCR-r4-MLX-8bit | 27,36 B | no disponible | OCR de documentos tecnicos, build MLX 8-bit | apache-2.0 | Hugging Face |
+| ikatkov/Qwen3.8-27B-OCR-r4-FP8 | no disponible | no disponible | OCR de documentos tecnicos, servidor vLLM | apache-2.0 | Hugging Face |
+| ikatkov/Qwen3.8-27B-OCR-r4-GGUF | no disponible | no disponible | OCR de documentos tecnicos, escritorio con MTP | apache-2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | Vision-language generalista | no disponible | Hugging Face |
 
-No se dispone en la información proporcionada de comparativas con modelos OCR de otros fabricantes (por ejemplo, PaddleOCR, Donut o TrOCR) ni de sus especificaciones, por lo que no se incluyen.
+No se dispone de datos de benchmarks frente a otros modelos de OCR especializados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante MLX 8-bit no soporta MTP, por lo que decodifica un token por paso y es aproximadamente 2× más lenta que la variante GGUF con MTP en el mismo hardware.
-- El modelo está especializado en OCR de texto plano; no se documentan capacidades de razonamiento general, tool calling, agentes ni audio, y forzar su uso fuera de ese dominio puede degradar la calidad.
-- Riesgo de alucinación en esquemas: aunque el ajuste reduce la invención de listas de componentes, no la elimina por completo; conviene validar la salida en diagramas complejos.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de idioma: las pruebas se limitan a inglés, ruso y polaco; el rendimiento en otras lenguas o alfabetos no está verificado.
-- La longitud de contexto no se especifica; páginas muy densas o de resolución extremadamente alta pueden requerir ajustar max-tokens (el ejemplo usa 8000).
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda conservar la atribución y revisar las condiciones del modelo base Qwen/Qwen3.8-27B.
-- En producción conviene usar temperature=0 y desactivar Repeat Penalty, tal como indica la model card, para evitar derivas en la decodificación.
+- Esta build MLX no soporta todavia la decodificacion especulativa MTP, por lo que es aproximadamente 2,5 veces mas lenta que la variante GGUF en el mismo hardware Apple.
+- El ajuste esta orientado a OCR de texto plano: no se han documentado capacidades de tool calling, agentes ni razonamiento multi-paso para esta variante.
+- La validacion linguistica se limita a ingles, ruso y polaco; el rendimiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion en esquemas y tablas complejas: aunque el ajuste reduce la invencion de listas de componentes, el autor no garantiza ausencia total de errores en material muy degradado.
+- En el conjunto de paginas propensas a bucles, el 28% de las paginas no termina limpiamente en una sola lectura con la variante BF16 (31% en FP8), lo que exige revision o reintentos en produccion.
+- El modelo base activa por defecto razonamiento con etiquetas think y temperatura 1.0; el ajuste incluye valores por defecto de OCR no-thinking y greedy, pero si se sobreescriben hay que tener en cuenta ese comportamiento.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen3.8-27B, cuya licencia no se detalla en la informacion disponible.
+- El repositorio tiene 95 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
@@ -109,5 +114,5 @@ No se dispone en la información proporcionada de comparativas con modelos OCR d
 - Variante FP8 (servidor): https://huggingface.co/ikatkov/Qwen3.8-27B-OCR-r4-FP8
 - Variante GGUF (escritorio): https://huggingface.co/ikatkov/Qwen3.8-27B-OCR-r4-GGUF
 - Adaptador LoRA: https://huggingface.co/ikatkov/Qwen3.8-27B-OCR-r4-LoRA
-- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- LM Studio: https://lmstudio.ai
+- Libreria mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Paper, blog o demo adicionales: no disponible en la informacion proporcionada.

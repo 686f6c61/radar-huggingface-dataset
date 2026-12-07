@@ -2,57 +2,54 @@
 
 ## Resumen
 
-Kestrel Preview es un modelo de lenguaje base en ingles de 98,6 millones de parametros desarrollado por Emergent-Knowledge, entrenado desde cero en una unica GPU RTX PRO 6000 Blackwell durante aproximadamente 8,1 horas. Se trata de un checkpoint experimental y transparente cuyo objetivo no es competir con modelos fuertemente entrenados, sino validar si las arquitecturas recurrentes hibridas modernas, la memoria n-gram tensorizada y el entrenamiento con superposicion de tokens pueden mejorar la eficiencia de muestras en modelos pequenos antes de escalar.
+Kestrel Preview es un modelo de lenguaje base en ingles de 98,6 millones de parametros desarrollado por Emergent-Knowledge. Se trata de un checkpoint experimental y temprano de la arquitectura Kestrel, entrenado desde cero en una unica ejecucion de aproximadamente 8 horas sobre una GPU RTX PRO 6000 Blackwell. Su proposito es validar si una columna vertebral hibrida recurrente, una memoria de n-gramas tensorizada y el entrenamiento con superposicion de tokens permiten extraer mas capacidad de un presupuesto de tokens limitado antes de escalar al modelo Kestrel completo.
 
-La arquitectura es un hibrido de 24 capas que combina Gated DeltaNet-2 (18 capas) con Grouped-Query Attention (6 capas) en una proporcion 3:1, complementado con embeddings n-gram tensorizados TN-gram insertados en dos puntos de la red. El modelo solo ha visto 7,85 mil millones de tokens brutos (3,15 mil millones de posiciones forward), lo que lo situa en una fase muy temprana de entrenamiento.
+El modelo emplea una arquitectura hibrida de 24 capas que combina Gated DeltaNet-2 (recurrencia con estado) y atencion con query agrupada en una proporcion 3:1, con residuales de atencion por bloques y embeddings de n-gramas tensorizados (TN-gram) de ordenes 2 a 5. Solo ha visto 7,85 mil millones de tokens brutos (3,15 mil millones de posiciones hacia delante), por lo que su fluidez en sentido comun es todavia limitada.
 
-Su relevancia actual reside en que cruza un Intelligence Index de 20,04 con solo 7,85B de tokens brutos, cuando los Transformers estandar de 100M-150M suelen necesitar entre 15B y 50B de tokens para alcanzar ese umbral en el mismo leaderboard. Es, por tanto, una prueba de concepto sobre eficiencia de muestras mas que un modelo listo para produccion.
+Es relevante ahora como checkpoint transparente y reproducible que demuestra que los sesgos inductivos hibridos aportan senal temprana: supera un Indice de Inteligencia de 20 con apenas unos 8 mil millones de tokens. Esta pensado para investigacion sobre arquitecturas hibridas y eficiencia de tokens, no para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 24 capas, Gated DeltaNet-2 (18 capas, 4 cabezas x 128) + Grouped-Query Attention (6 capas, 9 Q / 3 KV x 64, RoPE, QK-norm, value residual mixing); SwiGLU (hidden 1.088); Block Attention Residuals (8 bloques de 3 capas); TN-gram tensorizado (ordenes 2, 3, 4 y 5, rango CP 224) |
-| Parametros totales | 98.631.096 (embeddings de entrada/salida atados) |
+| Arquitectura | Transformer hibrido: 24 capas, 3:1 Gated DeltaNet-2 / atencion GQA, con TN-gram y residuales de atencion por bloques |
+| Parametros totales | 98.631.096 (embeddings de entrada y salida atados) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; al ser PyTorch plano es compatible con cuantizacion estandar, pero no se documentan formatos) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; sin GGUF publicado) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers, custom_code, requiere trust_remote_code=True) |
+| Formato de pesos | safetensors (requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer hibrido de 24 capas con tamano oculto 576. La columna vertebral alterna 18 capas de Gated DeltaNet-2 (un mecanismo recurrente con estado) y 6 capas de Grouped-Query Attention con RoPE y QK-norm, en proporcion 3:1. Las residuales usan Block Attention Residuals en 8 bloques de 3 capas. La feed-forward es SwiGLU con tamano oculto 1.088. Ademas, incorpora memoria TN-gram: embeddings n-gram tensorizados de ordenes 2 a 5 con rango CP 224, insertados antes de las capas 2 y 18, que actuan como memoria de n-gramas aprendida. El tokenizer reutiliza el de MinimaLabs/KLM-1.6 (4.100 tokens, 4.160 con padding, Apache-2.0).
+Kestrel Preview es un modelo hibrido de 24 capas con tamano oculto 576. Dieciocho capas usan Gated DeltaNet-2 (4 cabezas de 128 dimensiones) y seis capas usan atencion con query agrupada (9 cabezas de query, 3 de clave-valor, 64 dimensiones, RoPE, QK-norm y mezcla de residuales de valor), en una proporcion 3:1. La red feed-forward es SwiGLU con tamano oculto 1.088. Los residuales se organizan como Block Attention Residuals en 8 bloques de 3 capas. Ademas incorpora memoria TN-gram (embeddings de n-gramas tensorizados de ordenes 2, 3, 4 y 5 con rango CP 224) insertada antes de las capas 2 y 18. El tokenizador es el de MinimaLabs/KLM-1.6 (4.100 tokens, 4.160 con padding, Apache-2.0).
 
-El entrenamiento se ejecuto en 12.000 pasos (batch 128 x 2.048) en una sola RTX PRO 6000 Blackwell durante unas 8,1 horas. Se divide en dos fases: una primera de superposicion de tokens (pasos 0-2.999, con s=7, unos 5,50B tokens brutos de ClimbMix y TN-gram desactivado) y una segunda de next-token con decaimiento 1-sqrt(t) (pasos 3.000-11.999, unos 2,35B tokens de una mezcla equilibrada y estrictamente descontaminada: ClimbMix, FinePhrase, Cosmopedia v2, FineWeb-Edu, Dolmino Q&A y flashcards, WikiHow, Pretrain-Behaviors, FineMath-4+, OpenMathInstruct-2, Dolmino math, SciQ/QASC y aritmetica procedural), con TN-gram activado de forma progresiva a lo largo de 763 pasos. La optimizacion usa MuonEq-R (lr 0,01, weight decay desacoplado 0,05) para pesos lineales 2D y AdamW (lr 3e-3) para embeddings, normas, convoluciones y factores de memoria. El modelo esta escrito en PyTorch plano, sin kernels personalizados, y funciona en CUDA, Apple Silicon o CPU.
+El entrenamiento cubrio 12.000 pasos con lotes de 128 × 2.048 en unas 8,1 horas sobre una RTX PRO 6000 Blackwell. Los pasos 0-2.999 aplicaron una fase de superposicion de tokens (s = 7, unos 5,50B tokens brutos de ClimbMix) con TN-gram desactivado; los pasos 3.000-11.999 usaron prediccion estandar del siguiente token con decaimiento de learning rate `1 − √t` sobre una mezcla equilibrada y descontaminada (ClimbMix, FinePhrase, Cosmopedia v2, FineWeb-Edu, Dolmino Q&A y flashcards, WikiHow, Pretrain-Behaviors, FineMath-4+, OpenMathInstruct-2, Dolmino math, SciQ/QASC y aritmetica procedural), con activacion progresiva de TN-gram durante 763 pasos. La optimizacion uso MuonEq-R (lr 0,01, weight decay 0,05) para pesos 2D y AdamW (lr 3e-3) para embeddings, normas, convoluciones y factores de memoria. Esta escrito en PyTorch puro para inferencia portable (CUDA, Apple Silicon o CPU sin kernels personalizados).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles como modelo base (no instruido ni ajustado con RLHF/DPO).
-- Razonamiento basico y conocimiento factual limitado, propio de un modelo de 98,6M de parametros con 7,85B de tokens vistos.
-- Aritmetica basica: la mezcla de entrenamiento incluye aritmetica procedural y datasets matematicos (FineMath-4+, OpenMathInstruct-2, Dolmino math).
-- Comprension lectora y sentido comun incipientes (ARC-Easy 52,53%, PIQA 63,76%).
-- Capacidad de continuacion de log-verosimilitud para scoring (usada en ArithMark-3).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking ni capacidades de vision o audio.
-- Multilingue: no, solo ingles.
-- Inferencia portable sin kernels personalizados (CUDA, Apple Silicon, CPU) mediante trust_remote_code=True.
+- Generacion de texto autoregresiva en ingles como modelo base (no ajustado por instrucciones).
+- Razonamiento aritmetico basico, apoyado por la mezcla de datos matematicos y aritmetica procedural del entrenamiento.
+- Memoria de n-gramas tensorizada para capturar patrones locales de orden 2 a 5.
+- Inferencia portable sin kernels personalizados en CUDA, Apple Silicon y CPU.
+- Capacidades multilingues: solo ingles.
+- No dispone de tool calling, function calling, modo de razonamiento extendido, vision ni audio.
+- No dispone de soporte de agentes ni razonamiento multi-paso fiable por su tamano y etapa de entrenamiento.
 
 ## Casos de uso
 
-- Investigacion en eficiencia de muestras: servir como baseline reproducible para estudiar si las arquitecturas recurrentes hibridas y la superposicion de tokens reducen los tokens necesarios para alcanzar un nivel dado de rendimiento. Es su proposito declarado y el escenario mas realista.
-- Experimentacion con arquitecturas hibridas: permite a investigadores probar y modificar Gated DeltaNet-2, Attention Residuals o TN-gram en un modelo pequeno que cabe en una sola GPU y se entrena en horas.
-- Prototipado rapido de pipelines de generacion de texto: con 98,6M de parametros y pesos safetensors, se puede desplegar en entornos con recursos minimos para validar integraciones de transformers antes de pasar a modelos mayores.
-- Educacion y docencia: su tamano y su receta de entrenamiento documentada lo hacen util para explicar mecanismos recurrentes, atencion agrupada y memoria n-gram en cursos practicos.
-- Evaluacion comparativa en leaderboards de modelos pequenos: util como punto de referencia en suites como Open SLM Leaderboard para comparar recetas de entrenamiento a igualdad de presupuesto.
-- Generacion de texto de baja exigencia en ingles: continuacion de texto, completado de plantillas o generacion de variaciones sobre prompts cortos, siempre con revision humana y asumiendo baja calidad frente a modelos entrenados con mas tokens.
-- Pruebas de inferencia en hardware modesto: validar despliegues en CPU o Apple Silicon donde no hay GPU disponible, gracias a su implementacion en PyTorch plano.
+- Investigacion sobre arquitecturas hibridas: permite estudiar el comportamiento de la combinacion Gated DeltaNet-2 / GQA y de TN-gram en un modelo pequeno y reproducible en una sola GPU.
+- Experimentos de eficiencia de tokens: sirve como referencia para medir cuanto rendimiento se obtiene por token con superposicion de tokens frente a entrenamiento estandar.
+- Pruebas de inferencia portable: al ejecutarse en CPU y Apple Silicon sin kernels personalizados, es util para validar pipelines de despliegue ligeros y prototipos de `transformers` con `trust_remote_code`.
+- Base para fine-tuning academico: con 98,6M de parametros y licencia Apache-2.0, es adecuado para experimentos de ajuste supervisado en tareas de ingles con presupuesto de computo reducido.
+- Evaluacion comparativa de checkpoints tempranos: util para estudiar la curva de aprendizaje de un modelo base y correlacionar presupuesto de tokens con benchmarks como ARC o PIQA.
+- Docencia y reproduccion: su ejecucion unica de 8 horas en una GPU facilita reproducir el entrenamiento y analizar cada componente de la arquitectura.
+- Generacion de texto exploratoria en ingles: puede usarse para tareas de continuacion de texto en entornos controlados, asumiendo su limitada fluidez.
 
 ## Benchmarks y rendimiento
 
-Evaluacion zero-shot en Open SLM Leaderboard (lm-eval 0.4.13, acc_norm en ARC/HellaSwag/PIQA; scoring oficial de log-verosimilitud de continuacion en ArithMark-3):
+Evaluacion zero-shot en el suite Open SLM Leaderboard (`lm-eval` 0.4.13, `acc_norm` en ARC, HellaSwag y PIQA; log-verosimilitud de continuacion oficial en ArithMark-3):
 
 | Benchmark | Kestrel Preview (98,6M, 7,85B brutos) |
 |---|---:|
@@ -61,48 +58,48 @@ Evaluacion zero-shot en Open SLM Leaderboard (lm-eval 0.4.13, acc_norm en ARC/He
 | HellaSwag | 34,50% |
 | PIQA | 63,76% |
 | ArithMark-3 | 41,00% |
-| Intelligence Index | 20,04 |
+| Indice de Inteligencia | 20,04 |
 
-El autor indica que cruzar un Intelligence Index de 20 suele requerir entre 15B y 50B de tokens en Transformers estandar de 100M-150M en el mismo leaderboard. No se proporcionan resultados de MMLU, HumanEval ni GSM8K.
+No se han publicado comparaciones directas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (98,6M de parametros, ~0,4 GB de pesos) mas el estado de activaciones y cache; en fp16/bf16 aproximadamente 0,2 GB de pesos. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; se ha validado entrenamiento en RTX PRO 6000 Blackwell, pero la inferencia funciona en RTX 4090, RTX 3060, GPUs integradas e incluso CPU.
-- Cabe en GPU consumer: si, en practicamente todas (GTX 1650 en adelante, e incluso inferiores).
-- Opciones de despliegue: transformers con trust_remote_code=True (unica via documentada). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; al ser PyTorch plano sin kernels personalizados, la conversion a otros runtimes requeriria trabajo adicional.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El contexto de 2.048 tokens limita la carga por peticion.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en fp16/bf16 (98,6M de parametros) y en torno a 0,2 GB en int8; el repo pesa 0,8 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el entrenamiento se realizo en una RTX PRO 6000 Blackwell.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en iGPU con suficiente memoria.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; no hay pesos GGUF publicados, por lo que llama.cpp u Ollama requeririan conversion previa. vLLM y TGI no estan confirmados para esta arquitectura personalizada.
+- Latencia y throughput: no disponibles en la informacion proporcionada; con 98,6M de parametros y contexto de 2.048 tokens se espera una latencia muy baja en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Kestrel Preview | 98,6M | 2.048 | Apache-2.0 | Hibrido Gated DeltaNet-2 + GQA + TN-gram; Intelligence Index 20,04 con 7,85B tokens brutos |
-| MinimaLabs/KLM-1.6 | no disponible | no disponible | Apache-2.0 | Fuente del tokenizer y de la inspiracion arquitectonica; no se dispone de sus benchmarks en la informacion proporcionada |
-| Transformers estandar 100M-150M | 100M-150M | no disponible | variable | Referencia del leaderboard: necesitan 15B-50B tokens para cruzar Intelligence Index 20, segun el autor |
+| Kestrel Preview | 98,6M | 2.048 | Apache-2.0 | Hugging Face (transformers, custom code) |
+| MinimaLabs/KLM-1.6 | No disponible | No disponible | Apache-2.0 | Hugging Face (tokenizador e inspiracion arquitectonica) |
+| Kestrel (completo) | No disponible | No disponible | No disponible | Hugging Face (referenciado, run completo) |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa directa no esta disponible.
+No se dispone de datos de rendimiento comparables de modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste de instrucciones ni RLHF/DPO: no sigue instrucciones de forma fiable ni esta alineado para conversacion.
-- Entrenamiento muy temprano (7,85B tokens brutos): la fluidez de sentido comun es baja (HellaSwag 34,50%, PIQA 63,76%) y el autor reconoce que queda mucho recorrido.
-- Riesgo elevado de alucinacion y de generar texto incoherente en dominios no cubiertos por la mezcla de entrenamiento.
-- Solo ingles: no soporta castellano ni otros idiomas de forma fiable.
-- Contexto muy corto (2.048 tokens): inadecuado para documentos largos, conversaciones multi-turno extensas o RAG con muchos fragmentos.
-- Requiere trust_remote_code=True y codigo personalizado (custom_code), lo que implica ejecutar codigo del autor; conviene auditar el repositorio antes de usarlo en produccion.
-- No recomendado para uso en produccion ni para decisiones automatizadas sin supervision humana.
-- Licencia Apache-2.0: permite uso comercial, pero al ser un checkpoint experimental la calidad no esta garantizada; no hay garantias implicitas.
-- No se documentan sesgos especificos, pero al entrenarse sobre mezclas web (ClimbMix, FineWeb-Edu) es probable que herede sesgos de esos corpus.
-- Sin soporte documentado de tool calling, agentes ni modo thinking.
+- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene dialogos coherentes.
+- Entrenado solo con 7,85B tokens brutos: fluidez en sentido comun claramente insuficiente (HellaSwag 34,50%, PIQA 63,76%).
+- Solo ingles; sin capacidades multilingues.
+- Ventana de contexto muy corta (2.048 tokens), que limita tareas de contexto largo.
+- Riesgo elevado de alucinacion y de generacion incoherente por su etapa temprana de entrenamiento.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene auditar antes de desplegar.
+- No apto para produccion ni para decisiones automatizadas sin supervision humana.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre mezclas web (ClimbMix, FineWeb-Edu) es probable que herede sesgos de esos corpus.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo no esta preparado para ello por su calidad y etapa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Emergent-Knowledge/kestrel-preview
+- Modelo Kestrel completo: https://huggingface.co/Emergent-Knowledge/kestrel
+- Tokenizador MinimaLabs/KLM-1.6: https://huggingface.co/MinimaLabs/KLM-1.6
 - Open SLM Leaderboard: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard
-- Tokenizer y arquitectura de referencia (MinimaLabs/KLM-1.6): https://huggingface.co/MinimaLabs/KLM-1.6
-- Gated DeltaNet-2 (paper): arXiv:2605.22791
-- Attention Residuals (paper): arXiv:2603.15031
-- TN-gram (paper): arXiv:2606.08347
-- Token-Superposition Training (paper): arXiv:2605.06546
-- MuonEq (paper): arXiv:2603.28254
+- Paper Gated DeltaNet-2: arXiv:2605.22791
+- Paper Attention Residuals: arXiv:2603.15031
+- Paper TN-gram: arXiv:2606.08347
+- Paper Token-Superposition Training: arXiv:2605.06546
+- Paper MuonEq: arXiv:2603.28254

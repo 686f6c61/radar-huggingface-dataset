@@ -2,50 +2,53 @@
 
 ## Resumen
 
-OCR Thai Receipt es un modelo especializado en extracción de información estructurada a partir de imágenes de recibos y facturas de impuestos, desarrollado por el usuario satjawat y publicado en Hugging Face bajo licencia Apache-2.0. El modelo convierte una imagen de documento en un objeto estructurado con campos como número de documento, datos del comercio, líneas de detalle, impuestos y totales. Está pensado para el mercado tailandés, con soporte bilingüe tailandés (th) e inglés (en), lo que lo hace adecuado para digitalizar tickets y facturas de comercios que operan en ambos idiomas.
+OCR Thai Receipt es un sistema de reconocimiento óptico de caracteres (OCR) especializado en recibos y facturas fiscales tailandesas e inglesas, publicado por el usuario satjawat en Hugging Face. No se trata de un modelo de lenguaje generativo, sino de un pipeline de document understanding que combina detección y reconocimiento de texto (OpenThai), un clasificador multilingüe basado en MiniLM y módulos opcionales de recuperación de importes (AksonOCR o PaddleOCR) para devolver datos estructurados: tipo de documento, número, fecha de emisión, datos del comercio, líneas de detalle y totales.
 
-El paquete se distribuye en formato ONNX (el repositorio ocupa aproximadamente 0,1 GB), lo que indica un modelo compacto y orientado a inferencia eficiente en CPU o GPU de gama baja. La model card menciona que el reconocedor se apoya en el proyecto OpenThai OCR (también Apache-2.0) y que el clasificador se basa en el modelo MiniLMv2-L6 NLI multilingüe de Moritz Laurer (licencia MIT), lo que sugiere una arquitectura híbrida de reconocimiento más clasificación y verificación.
+El paquete se distribuye como un SDK de Python que se ejecuta localmente sobre CPU mediante ONNX Runtime, sin necesidad de GPU, y expone una API sencilla (`AutoReceiptModel`) que acepta una ruta de imagen o un objeto Pillow y devuelve un diccionario JSON con los campos extraídos. El repositorio ocupa aproximadamente 0,1 GB e incluye también una demo de navegador basada en WebAssembly que se sirve con Node.js y Vite.
 
-La relevancia actual del modelo radica en su enfoque de producto: no es un OCR genérico, sino un decodificador de recibos con un esquema de respuesta fijo y una puerta de descarte ("non-receipt gate") para rechazar imágenes que no son recibos, además de mecanismos de verificación. Esto lo hace útil para automatización de contabilidad y gastos, aunque su alcance está limitado a los idiomas y al dominio documental indicados.
+Su relevancia radica en la combinación de un dominio muy concreto (recibos tailandeses, un nicho poco cubierto por los OCR genéricos) con un despliegue ligero y local, pensado para integrarse en flujos de contabilidad o digitalización de gastos sin depender de servicios en la nube. La licencia es mixta: el SDK y OpenThai usan Apache-2.0, el clasificador MiniLM usa MIT y el resto de activos se rigen por el aviso del proyecto.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida de reconocimiento OCR más clasificador MiniLMv2-L6 NLI (según model card); no se detalla la topología completa |
+| Arquitectura | Pipeline OCR híbrido: detección y reconocimiento de texto (OpenThai) + clasificador MiniLM + módulos de recuperación de importes (AksonOCR/PaddleOCR) |
 | Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en ONNX) |
-| Idiomas soportados | tailandés (th), inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (distribuido como paquete Python instalable) |
+| Parámetros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (procesa imágenes, no secuencias de texto) |
+| Tipos de cuantización | no disponible; inferencia en ONNX Runtime (CPU) y WebAssembly en navegador |
+| Idiomas soportados | tailandés (th) e inglés (en) |
+| Licencia | component-specific (SDK y OpenThai: Apache-2.0; MiniLM: MIT; otros activos según NOTICE-project) |
+| Formato de pesos | ONNX (runtime) y artefactos WebAssembly para la demo; el SDK se instala como paquete Python |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna completa. La model card indica que el sistema combina reconocedores híbridos ("hybrid recognizers"), un clasificador basado en MiniLMv2-L6 NLI multilingüe de Moritz Laurer y una puerta de descarte de no-recibos ("non-receipt gate") junto con verificación. El modelo se distribuye como paquete ONNX con una interfaz Python (`AutoReceiptModel`) que acepta una ruta de imagen o un objeto Pillow y devuelve un diccionario con los campos extraídos, usando `null` para campos ausentes.
+El sistema no es un transformer único entrenado de extremo a extremo, sino una orquestación de componentes. OpenThai se encarga de la detección y el reconocimiento del texto primario; un clasificador multilingüe basado en MiniLM se emplea durante el análisis del recibo para la clasificación de documentos; y, cuando es necesario, se invocan AksonOCR o PaddleOCR para recuperar importes y líneas de detalle que el OCR principal no ha resuelto con suficiente fiabilidad. La inferencia se ejecuta con ONNX Runtime sobre CPU, y la demo web reutiliza los mismos artefactos mediante WebAssembly.
 
-No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. La model card remite a las notas de versión (RELEASE_NOTES.md) para los detalles de la actualización del decodificador de recibos, pero esos detalles no están incluidos en el material disponible.
+No se han publicado en la información disponible datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla la innovación técnica interna de cada componente más allá de su función en el pipeline. El autor documenta una verificación de "es un recibo" (`debug["is_receipt"]`) que permite distinguir imágenes rechazadas de recibos con campos ausentes.
 
 ## Capacidades
 
-- Extracción de texto de imágenes de recibos y facturas de impuestos (pipeline image-to-text).
-- Extracción de campos estructurados: número de documento, datos del comercio, líneas de detalle, impuestos y totales.
-- Devolución de un esquema de respuesta fijo con `null` para campos no encontrados.
-- Detección de imágenes que no son recibos mediante una puerta de descarte ("non-receipt gate").
-- Verificación de resultados (mencionada en las notas de versión).
-- Soporte bilingüe tailandés e inglés.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento.
+- Extracción de texto OCR en tailandés e inglés sobre imágenes de recibos y facturas fiscales.
+- Devolución de datos estructurados en JSON con las claves `document`, `merchant`, `items`, `totals`, `ocr_confidence` y `elapsed_ms`.
+- Detección del tipo de documento, número, número de libro y fecha de emisión.
+- Extracción del nombre del comercio y su identificador fiscal (tax ID).
+- Extracción de líneas de detalle con descripción, cantidad, precio unitario e importe de línea.
+- Cálculo de subtotal, descuento, importe tras descuento, impuesto y total.
+- Puntuaciones de confianza OCR cuando están disponibles y tiempo de procesamiento en milisegundos.
+- Verificación de que la imagen es un recibo (`predict_debug`), con rechazo controlado de imágenes no válidas.
+- Ejecución local en CPU sin GPU, y demo en navegador vía WebAssembly.
+- No soporta tool calling, agentes ni razonamiento multi-paso; no es un modelo de lenguaje generativo.
 
 ## Casos de uso
 
-- Automatización de gastos de empresa: el modelo procesa fotos de tickets y facturas y devuelve totales, impuestos y líneas de detalle, lo que permite volcar los datos directamente a un sistema de contabilidad sin transcripción manual.
-- Digitalización de facturas de impuestos tailandesas: al soportar tailandés e inglés, cubre comercios que emiten documentos en ambos idiomas y extrae el número de documento y los datos fiscales necesarios para la declaración.
-- Gestión de reembolsos y notas de gastos: la integración como paquete Python permite llamar al modelo desde un servicio backend que recibe la imagen del empleado y devuelve los campos estructurados para su validación.
-- Filtrado previo en pipelines documentales: la puerta de descarte de no-recibos evita que imágenes irrelevantes lleguen a etapas posteriores de procesamiento, reduciendo costes y errores.
-- Extracción de líneas de detalle para análisis de compras: los campos de line items permiten agregar consumo por producto o categoría en herramientas de analítica.
-- Procesamiento en entornos con recursos limitados: al distribuirse en ONNX y ocupar unos 0,1 GB, puede ejecutarse en CPU o en GPUs de gama baja dentro de servicios de digitalización a pequeña escala.
-- Verificación de documentos en aplicaciones móviles o de campo: la interfaz acepta objetos Pillow, lo que facilita la integración con capturas de cámara en aplicaciones de inspección.
+- Digitalización de gastos de empleados: el SDK procesa fotografías de recibos tailandeses y devuelve importes, impuestos y datos del comercio listos para volcar en un sistema de contabilidad, sin enviar imágenes a la nube.
+- Automatización de la contabilidad de pymes en Tailandia: la extracción estructurada de `totals` y `merchant` permite conciliar facturas fiscales con asientos contables de forma semiautomática.
+- Verificación de facturas fiscales: el campo `document` (tipo, número, fecha) facilita la validación contra registros internos antes de aceptar un documento como válido.
+- Procesamiento por lotes en servidores sin GPU: al ejecutarse con ONNX Runtime sobre CPU, se puede desplegar en contenedores ligeros o en el propio portátil del usuario para digitalizar lotes de recibos.
+- Aplicación web de captura de recibos: la demo WebAssembly permite al usuario final subir una imagen desde el navegador y obtener el JSON sin instalar nada en el servidor.
+- Auditoría de gastos con revisión humana: las puntuaciones `ocr_confidence` y el indicador `is_receipt` permiten enrutar los documentos dudosos a revisión manual en lugar de aceptarlos automáticamente.
+- Integración en flujos de reembolso o notas de gastos: el JSON estructurado encaja en pipelines que ya consumen JSON (por ejemplo, para generar asientos o rellenar formularios).
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +56,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa aproximadamente 0,1 GB, lo que sugiere un modelo compacto apto para CPU.
-- GPU recomendadas: no disponible; por el tamaño del paquete, es probable que funcione en GPUs consumer, pero no se confirma en la información.
-- ¿Cabe en GPU consumer? No confirmado; el formato ONNX y el tamaño reducido apuntan a que sí, pero no hay datos oficiales.
-- Opciones de despliegue: el paquete se instala con `pip` y se usa mediante `AutoReceiptModel.from_pretrained`; el runtime ONNX subyacente no se detalla. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no aplica; la inferencia se ejecuta en CPU mediante ONNX Runtime.
+- GPU recomendadas: no se requiere GPU; no se documentan requisitos de GPU.
+- Cabe en cualquier equipo de consumo: el repositorio ocupa aproximadamente 0,1 GB y el SDK está pensado para ejecutarse localmente en CPU.
+- Despliegue: paquete Python instalable con `pip` desde el snapshot descargado con `huggingface_hub`; demo de navegador con Node.js 22 LTS (22.13 o superior en la serie 22.x) y Vite sobre WebAssembly.
+- Latencia y throughput: el resultado incluye `elapsed_ms` por documento aceptado, pero no se publican cifras agregadas de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (OCR de recibos tailandeses) con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
+| Modelo | Tipo | Idiomas | Despliegue | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| satjawat/ocr-thai-receipt | Pipeline OCR especializado en recibos | th, en | CPU (ONNX), navegador (WASM) | component-specific (Apache-2.0/MIT según componente) | Hugging Face, 107 descargas |
+| PaddleOCR | OCR genérico | multilingüe | CPU/GPU | Apache-2.0 | Ampliamente disponible |
+| Tesseract | OCR genérico | multilingüe | CPU | Apache-2.0 | Ampliamente disponible |
+| AksonOCR | OCR (componente del pipeline) | no disponible | no disponible | según NOTICE-project | Referenciado en este proyecto |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Alcance de dominio limitado: está entrenado para recibos y facturas de impuestos; no se garantiza su rendimiento en otros tipos de documentos.
-- Idiomas restringidos a tailandés e inglés; otros idiomas no están soportados según la model card.
-- Riesgo de alucinación y errores de extracción: los campos ausentes se devuelven como `null`, pero no se documenta la precisión por campo, por lo que conviene validar los resultados en producción.
-- Sesgos: no se documentan sesgos conocidos, pero al estar especializado en documentos tailandeses puede tener un rendimiento inferior con formatos de otros países.
-- Licencia Apache-2.0: permite uso comercial, pero el proyecto incorpora componentes de terceros (OpenThai OCR con Apache-2.0 y MiniLMv2-L6 con MIT) cuyos avisos deben conservarse según la model card.
-- Dependencia de un esquema de respuesta fijo: cambios en el formato de los recibos pueden requerir actualizaciones del decodificador, tal como sugiere la existencia de notas de versión.
-- Popularidad muy baja (60 descargas, 0 likes) y fecha de creación reciente; no hay evidencia comunitaria de robustez en producción.
-- No se documentan requisitos de hardware ni métricas de latencia, lo que dificulta el dimensionamiento de despliegues.
+- Los recibos recortados, borrosos o poco legibles pueden producir campos ausentes, importes incorrectos o un resultado rechazado.
+- El autor advierte explícitamente de que se deben comprobar los importes y los identificadores fiscales extraídos contra el documento original antes de usarlos en contabilidad.
+- Los valores ausentes se devuelven como `null`; una imagen rechazada devuelve `items` vacío y todos los campos a `null`, por lo que hay que usar `predict_debug` para distinguir rechazo de extracción incompleta.
+- Cobertura limitada a tailandés e inglés; no se documenta soporte para otros idiomas.
+- Licencia mixta por componente: es necesario revisar el aviso del proyecto (NOTICE-project) antes de un uso comercial, ya que no todos los activos son Apache-2.0 ni MIT.
+- No es un modelo generativo: no admite tool calling, agentes ni razonamiento multi-paso.
+- No se publican métricas de precisión, sesgos ni evaluación de robustez en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/satjawat/ocr-thai-receipt
-- Ejemplo de salida esperado: examples/expected_fixture_output.json (referenciado en la model card)
-- Notas de versión: RELEASE_NOTES.md (referenciado en la model card)
-- Licencia: LICENSE (referenciado en la model card)
-- Aviso OpenThai: NOTICE (referenciado en la model card)
-- Aviso del proyecto MiniLM: NOTICE-project (referenciado en la model card)
-- Model card original de MiniLM: notices/minilm-original-model-card.md (referenciado en la model card)
+- Aviso del proyecto (licencias de activos): https://huggingface.co/satjawat/ocr-thai-receipt/blob/main/NOTICE-project
+- Licencia del SDK y OpenThai: https://huggingface.co/satjawat/ocr-thai-receipt/blob/main/LICENSE
+- Aviso de OpenThai: https://huggingface.co/satjawat/ocr-thai-receipt/blob/main/NOTICE
+- Model card original de MiniLM: https://huggingface.co/satjawat/ocr-thai-receipt/blob/main/notices/minilm-original-model-card.md

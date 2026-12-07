@@ -2,92 +2,94 @@
 
 ## Resumen
 
-Roboturn PEAR-RL curriculum, checkpoint 70, es un export de pesos de un modelo multimodal image-text-to-text construido sobre la familia Qwen3.5 (tag `qwen3_5` en Hugging Face, referido como "Qwen3.8-27B" en la model card). Lo publica el usuario zimplex y no es un modelo final entrenado para uso general, sino un checkpoint intermedio guardado tras el paso de optimizador 70 de una ejecucion de curriculum de 100 pasos. El modelo resuelve una tarea de investigacion muy concreta: servir como instantanea reproducible de un proceso de aprendizaje por refuerzo (PEAR-RL) sobre tareas multi-turno con imagen y texto.
+Roboturn PEAR-RL curriculum es un checkpoint de investigación publicado por el usuario zimplex en Hugging Face. Se trata de una exportación de pesos derivada de un modelo base denominado Qwen3.8-27B, sometida a un proceso de aprendizaje por refuerzo (PEAR-RL) con un currículo de tareas estructurado en etapas. El checkpoint corresponde al paso 100 de un entrenamiento configurado para 100 pasos, con un ritmo de aprendizaje de 1e-6, 32 grupos de prompts y 8 rollouts por grupo.
 
-La relevancia de esta ficha es acotada y conviene subrayarla: se trata de un artefacto de entrenamiento, no de un modelo listo para produccion. El autor documenta exhaustivamente hashes, semillas, fingerprints de dataset y resultados de validacion parcial (17/99 y 21/124 exitos), lo que lo convierte en un objeto util para reproducibilidad de experimentos de RL, pero no para despliegues de inferencia general.
+El modelo está orientado a tareas de razonamiento multi-turno y modalidad imagen-texto, con una ventana de contexto declarada de 122.880 tokens (8.192 de prompt y 114.688 de respuesta). El entrenamiento abarcó 8.791 episodios ordenados sobre 512 tareas distintas, distribuidas en tres etapas de 1.235, 1.484 y 6.072 episodios respectivamente.
 
-El modelo tiene 27.356.728.560 parametros totales (unos 27,36 mil millones), ventana de contexto de 122.880 tokens (8.192 de prompt mas 114.688 de respuesta) y licencia Apache 2.0. El repositorio ocupa 222,6 GB, coherente con pesos en bfloat16/fp16 mas tokenizer y ficheros de configuracion.
+Su relevancia es fundamentalmente experimental: se publica como material reproducible de un pipeline de RL con currículo, no como un modelo listo para producción. Los resultados de validación del checkpoint son modestos (16 de 99 casos retenidos superados), lo que sugiere que se trata de un artefacto de investigación en una fase temprana del proceso de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (familia Qwen3.5, tag `qwen3_5`) |
-| Parametros totales | 27.356.728.560 (aprox. 27,36 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5/Qwen3.8 |
+| Parametros totales | 27.356.728.560 (aproximadamente 27,36 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 122.880 tokens (8.192 de prompt + 114.688 de respuesta) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors sin cuantizar) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (2 shards: model-00001-of-00002, model-00002-of-00002) |
-| Pipeline | image-text-to-text |
-| Libreria | transformers |
-| Tamano del repo | 222,6 GB |
-| Descargas | 54 |
-| Likes | 0 |
+| Formato de pesos | safetensors (dos fragmentos: 49,81 GB y 5,82 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal de la familia Qwen3.5, con entrada image-text-to-text, es decir, acepta imagenes y texto y genera texto. No se detalla en la informacion disponible si emplea atencion lineal, decodificacion especulativa u otras innovaciones; la model card se centra en el proceso de entrenamiento mas que en la arquitectura interna.
+La arquitectura subyacente corresponde a la familia Qwen3.5/Qwen3.8, un transformer multimodal con pipeline image-text-to-text y soporte de procesamiento de vídeo (el repositorio incluye `video_preprocessor_config.json`). El checkpoint exporta únicamente los pesos y metadatos de inferencia; el estado del optimizador, el scheduler, el RNG y el dataloader permanecen en el checkpoint nativo privado.
 
-El entrenamiento es lo mas documentado: una ejecucion de PEAR-RL (aprendizaje por refuerzo) con curriculum, learning rate 1e-6, 32 grupos de prompt por batch, 8 rollouts por grupo y 30 turnos por episodio. El curriculum abarca 8.791 episodios ordenados tarea/semilla sobre 512 tareas, en tres etapas de 1.235, 1.484 y 6.072 episodios, con `data.shuffle=False` para preservar el orden de entrada. El checkpoint 70 se guardo tras 70 de 100 pasos de optimizador. La validacion nativa uso 223 casos solicitados sobre 157 tareas, temperatura 0,2 y N=1, con 17/99 exitos en held-out y 21/124 en el pool original. Se aportan hashes de fuente, overlay, paquete, fichero de entrenamiento, fingerprint de dataset y run-settings, lo que facilita la reproducibilidad. No se indica si hubo RLHF/DPO adicional ni la composicion exacta del dataset mas alla del recuento de episodios.
+El entrenamiento se realizó con PEAR-RL (un esquema de aprendizaje por refuerzo con grupos de prompts) sobre un currículo de 512 tareas. La configuración incluye 32 grupos de prompts, 8 rollouts por grupo, 30 turnos por episodio y validación cada 10 actualizaciones. Se preservó el orden de entrada del scheduling (`data.shuffle=False`), aunque el orden de finalización asíncrona puede diferir. El checkpoint se guardó en el paso 100 de 100, es decir, al final de la ejecución configurada. La procedencia se documenta con hashes SHA256 del paquete y del fichero de entrenamiento ordenado.
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen (image-text-to-text): el pipeline declarado es multimodal.
-- Razonamiento multi-turno: el entrenamiento usa 30 turnos por episodio, lo que sugiere capacidad para conversaciones largas y encadenadas.
-- Contexto muy largo: ventana de 122.880 tokens, util para documentos extensos o dialogos prolongados.
-- Conversacional: el tag `conversational` esta presente y el repo incluye `chat_template.jinja`.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no confirmado explicitamente; el formato de episodios multi-turno es compatible pero no se documenta como capacidad de agente.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (thinking mode, audio): no disponible.
-
-Advertencia: al ser un checkpoint intermedio (paso 70 de 100) con validacion parcial, las capacidades reales pueden ser limitadas o inestables respecto a un modelo final.
+- Generación de texto y razonamiento multi-turno, con hasta 30 turnos por episodio durante el entrenamiento.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con soporte de preprocesado de vídeo en el repositorio.
+- Razonamiento por refuerzo orientado a tareas: el currículo de 512 tareas sugiere entrenamiento en resolución de problemas estructurados.
+- Conversación multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de RL: el modelo sirve como instantanea verificable (hashes, fingerprints, run-settings) para replicar el entrenamiento PEAR-RL y comparar checkpoints intermedios.
-- Investigacion en curriculum learning: permite estudiar el efecto de las tres etapas del curriculum (1.235/1.484/6.072 episodios) sobre el rendimiento en tareas multi-turno.
-- Evaluacion de aprendizaje por refuerzo multimodal: util para medir como evoluciona un modelo image-text-to-text a lo largo de los pasos de optimizador, comparando el checkpoint 70 con el estado final.
-- Analisis de estabilidad de entrenamiento: los resultados de validacion (17/99 y 21/124) permiten trazar curvas de exito y detectar sobreajuste o colapso en etapas tempranas.
-- Base para fine-tuning posterior: al estar en safetensors y transformers, puede cargarse y ajustarse en pipelines de investigacion, aunque no se recomienda para produccion.
-- Estudio de contexto largo en tareas visuales: la ventana de 122.880 tokens permite experimentar con documentos e imagenes de gran extension en entornos de laboratorio.
-
-No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni agentes desplegados, dado su caracter de checkpoint intermedio y la ausencia de benchmarks publicados.
+- Investigación en aprendizaje por refuerzo: el checkpoint sirve como referencia reproducible de un pipeline PEAR-RL con currículo, útil para comparar configuraciones de hiperparámetros (ritmo de aprendizaje, número de rollouts, etapas del currículo) en experimentos propios.
+- Estudio de currículos de tareas: los 8.791 episodios sobre 512 tareas y las tres etapas documentadas permiten analizar cómo evoluciona el rendimiento a medida que se amplía el conjunto de tareas.
+- Evaluación de modelos multimodales en fase temprana: al ser un checkpoint intermedio, es adecuado para medir la curva de aprendizaje antes de llegar a un modelo final pulido.
+- Reproducción de experimentos: los hashes SHA256 del paquete y del fichero de entrenamiento permiten verificar la integridad de los artefactos en estudios de reproducibilidad.
+- Base para fine-tuning posterior: al estar bajo licencia Apache 2.0 y en formato safetensors estándar de transformers, puede cargarse y adaptarse con las herramientas habituales del ecosistema.
+- Docencia y divulgación: sirve para ilustrar el funcionamiento interno de un pipeline de RL con currículo y validación por pasos, incluyendo los resultados de validación documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento es la validacion nativa del checkpoint 70: 17/99 exitos en held-out y 21/124 en el pool original, con temperatura 0,2 y N=1, sobre 223 casos solicitados en 157 tareas. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
+Los únicos datos de evaluación publicados en la model card son los de validación del checkpoint 100, a temperatura 0,2 y con N=1:
+
+| Metrica | Resultado |
+|---|---|
+| Casos nativos solicitados verificados | 223 |
+| Medias por tarea verificadas | 157 |
+| Casos retenidos superados | 16 de 99 |
+| Casos del pool original superados | 26 de 124 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 27,36 mil millones de parametros en bfloat16/fp16, se requieren aproximadamente 55 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica, 64-80 GB por GPU o reparto multi-GPU.
-- Cuantizacion: no se publican versiones GGUF/AWQ/GPTQ; habria que generarlas a partir de los safetensors. En 8 bits, unos 28-30 GB; en 4 bits, unos 15-16 GB, pero no estan disponibles en el repo.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (2x A100 40 GB, 2x RTX 4090 24 GB con tensor parallelism).
-- Cabe en consumer GPU: no de forma directa con los pesos publicados; solo tras cuantizacion agresiva (4 bits) en GPUs de 24 GB, con perdida de calidad no evaluada.
-- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI si el modelo es compatible con sus kernels (no confirmado), llama.cpp/Ollama solo tras conversion a GGUF (no disponible).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precisión completa (bf16/fp16): aproximadamente 55 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se requiere un entorno multi-GPU.
+- El tamaño del repositorio (389,5 GB) incluye múltiples artefactos; los pesos en safetensors suman unos 55,6 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2x A100 40 GB o 4x RTX 4090 de 24 GB con paralelismo).
+- No cabe en una única GPU de consumo (RTX 4090, 3090) sin cuantización; no se publican pesos cuantizados en el repositorio.
+- Opciones de despliegue: transformers (librería declarada), vLLM, TGI y llama.cpp son compatibles en teoría con safetensors, pero no se documenta soporte verificado en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de la misma categoria ni datos de rendimiento que permitan una comparativa rigurosa. Como referencia de categoria, podria situarse junto a otros transformers multimodales de ~27B parametros, pero no se aportan cifras para contrastar.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Roboturn PEAR-RL curriculum (este) | 27,36 B | 122.880 tokens | Apache 2.0 | Hugging Face, checkpoint de investigación |
+| Qwen3.8-27B (base declarado) | 27 B (aproximado) | no disponible | no disponible | no disponible en la información |
+| Alternativas de 27 B de la familia Qwen | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks comparativos ni de especificaciones detalladas de modelos alternativos en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio (paso 70 de 100), no un modelo final; su calidad puede ser inferior a la del modelo completado.
-- Validacion parcial y con N=1: 17/99 y 21/124 exitos no permiten conclusiones robustas sobre capacidad general.
-- No se han publicado benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que el rendimiento real es desconocido.
-- Idiomas soportados no documentados; riesgo de comportamiento deficiente fuera del idioma o dominio de entrenamiento.
-- Riesgo de alucinacion no evaluado; al ser un modelo en entrenamiento, la fidelidad factual no esta garantizada.
-- Sesgos conocidos: no documentados; al derivar de Qwen3.5, podria heredar sesgos de los datos base, sin cuantificar.
-- Licencia Apache 2.0 permite uso comercial, pero el estado de checkpoint intermedio desaconseja produccion.
-- No se ofrecen pesos cuantizados ni garantias de compatibilidad con vLLM, TGI u otros motores.
-- El repositorio es grande (222,6 GB) y requiere almacenamiento y ancho de banda considerables.
-- La model card incluye hashes y fingerprints, pero no una descripcion de la composicion del dataset ni de posibles filtros de seguridad.
+- Es un checkpoint de investigación en el paso 100 de 100; los resultados de validación son bajos (16/99 en casos retenidos), por lo que no es adecuado para uso en producción.
+- El estado del optimizador, scheduler, RNG y dataloader no se exporta; solo se publican pesos e metadatos de inferencia, lo que limita la reproducibilidad exacta del entrenamiento.
+- No se documentan idiomas soportados, sesgos conocidos ni riesgo de alucinación específico.
+- No se publican pesos cuantizados, lo que dificulta el despliegue en hardware de consumo.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen3.8-27B del que deriva, ya que la información disponible no detalla su licencia original.
+- El tamaño del repositorio (389,5 GB) es considerable y puede dificultar la descarga y el almacenamiento.
+- La validación se realizó con N=1 y temperatura 0,2, lo que limita la robustez estadística de los resultados reportados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zimplex/roboturn-pear-rl-task512-curriculum-lr1e6-b32-20261129
-- Repositorio citado en la model card: https://huggingface.co/zimplex/roboturn-pear-rl-task512-curriculum-lr1e6-b32-20261129
-- Paper, blog, repos o demos adicionales: no disponible en la informacion proporcionada.
+- Commit del checkpoint público anterior (checkpoint90): https://huggingface.co/zimplex/roboturn-pear-rl-task512-curriculum-lr1e6-b32-20261129/commit/5d061a32fcdcbbcc3329d3e69f30be4eb11daf97

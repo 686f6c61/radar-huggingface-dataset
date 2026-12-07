@@ -2,117 +2,112 @@
 
 ## Resumen
 
-Qwen3-1.7B-EasyLanguage-4bit es un ajuste fino mediante LoRA del modelo Qwen/Qwen3-1.7B, publicado por el desarrollador ndgold y cuantizado a 4 bits para inferencia en Apple Silicon con la librería MLX. Su proposito no es el razonamiento generalista, sino la simplificacion de texto a registros de lectura facil (easy language) en 29 variantes idiomaticas, cada una alineada con su estandar nacional o europeo correspondiente: Leichte Sprache en aleman, FALC en frances, Lectura Facil en espanol, Easy/Plain English en ingles, entre otros.
+Qwen3-1.7B-EasyLanguage-4bit es un ajuste fino mediante LoRA del modelo Qwen/Qwen3-1.7B, desarrollado por ndgold, especializado en la simplificación de texto hacia registros de lectura fácil (easy language) en 29 variantes lingüísticas. El modelo reescribe transcripciones de habla en directo —eliminando disfluencias, dividiendo oraciones largas y preservando nombres y cifras— para adaptarlas a estándares nacionales o europeos de lenguaje sencillo, como Leichte Sprache en alemán, FALC en francés o Lectura Fácil en español.
 
-El modelo resuelve un problema concreto: convertir transcripciones de habla en vivo o material grabado en frases cortas, sin disfluencias, conservando nombres y cifras y manteniendo el idioma de entrada. Forma parte del proyecto Live Linguist, que distribuye aplicaciones para macOS, iPhone/iPad, Android y PC, con la version de macOS ya disponible.
+La relevancia del modelo reside en su enfoque de dominio especializado: en lugar de un asistente generalista, se entrena contra validadores deterministas (límites de longitud de frase, comprobaciones gramaticales simples, anclaje a la fuente, fidelidad numérica, anti-repetición y guardia de idioma) que convierten el registro en el objetivo optimizado. Con 1.720.574.976 parámetros, ofrece una alternativa de calidad frente al ajuste de 0.6B del mismo proyecto, orientada a material grabado, trabajo sin conexión y conversaciones lentas.
 
-La relevancia tecnica radica en que el ajuste se entreno contra los mismos validadores deterministicos que la aplicacion usa en tiempo de ejecucion (limites de longitud de frase por idioma, comprobaciones de gramatica simple, anclaje a la fuente, fidelidad numerica, anti-repeticion y guardia de idioma incorrecto), lo que convierte el registro en el objetivo de optimizacion. Con 1.720.574.976 parametros y licencia Apache 2.0, es una pieza pequena y desplegable en hardware de consumo.
+El modelo se distribuye cuantizado a 4 bits para inferencia en Apple Silicon mediante MLX, con un tamaño de repositorio de 2.9 GB. Forma parte del proyecto Live Linguist, que incluye aplicaciones para macOS, iPhone/iPad, Android y PC, además de un dataset de ajuste supervisado publicado abiertamente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3), ajuste fino LoRA sobre Qwen/Qwen3-1.7B |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX) |
-| Idiomas soportados | 29 locales: de, fr, en, es, ar, da, et, fi, hi, it, ja, ko, nl, pt (PT y BR), ru, sk, sv, tr, vi, zh-CN, uk, ro, bg, pl, hr, nb, hu, cs |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer (Qwen3), ajuste fino LoRA sobre Qwen/Qwen3-1.7B |
+| Parámetros totales | 1.720.574.976 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 4 bits (MLX) |
+| Idiomas soportados | 29 locales: de, fr, en, es, ar, da, et, fi, hi, it, ja, ko, nl, pt, ru, sk, sv, tr, vi, zh, uk, ro, bg, pl, hr, nb, hu, cs (incluye pt-PT y pt-BR) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer decoder-only denso de la familia Qwen3, y se ajusta mediante LoRA para la tarea de simplificacion a lectura facil. Posteriormente se cuantiza a 4 bits en formato MLX para ejecucion en Apple Silicon. El repositorio ocupa 2,9 GB.
+El modelo parte de Qwen3-1.7B, un transformer denso de la familia Qwen3, y se ajusta mediante LoRA para la tarea de simplificación de texto hacia registros de lectura fácil. El entrenamiento se realizó con un prompt escueto, sin ejemplos few-shot, con el objetivo de que el modelo interiorice el registro y reduzca la latencia en subtitulado en directo. La innovación técnica principal es el uso de validadores deterministas idénticos a los que la aplicación emplea en tiempo de ejecución: límites de frases por idioma, comprobaciones de gramática simple, anclaje a la fuente, fidelidad numérica, anti-repetición y guardia de idioma incorrecto. Estos validadores convierten el registro en la función objetivo del ajuste.
 
-El entrenamiento se realizo con un prompt corto y sin ejemplos few-shot, de modo que el modelo internaliza el registro en lugar de imitarlo a partir de demostraciones; el autor justifica esta decision por la reduccion de latencia en subtitulado en vivo. El conjunto de datos de ajuste esta publicado como ndgold/live-linguist-easylanguage-sft. La innovacion principal no esta en la arquitectura sino en el procedimiento de evaluacion y entrenamiento: el modelo se optimiza contra validadores deterministicos que imponen limites de longitud de frase por idioma, gramatica simple, anclaje a la fuente, fidelidad de numeros, anti-repeticion y deteccion de idioma incorrecto. No se especifica en la informacion disponible el numero de tokens de entrenamiento ni si se empleo RLHF o DPO.
+El conjunto de evaluación emplea aproximadamente 200 frases retenidas por idioma. El ajuste se realizó sobre el dataset live-linguist-easylanguage-sft, publicado por el mismo autor. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset, ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Simplificacion de texto a registros de lectura facil en 29 locales, cada uno con su estandar de referencia (Leichte Sprache, FALC, Lectura Facil, Easy/Plain English, Selkokieli, Yasashii Nihongo, etc.).
-- Segmentacion de frases largas y eliminacion de disfluencias propias de transcripciones de habla.
-- Preservacion de nombres propios y cifras durante la reescritura.
-- Mantenimiento del idioma de entrada, con una tasa media de identificacion de idioma del 99,6 %.
-- Baja tasa de repeticion del texto de entrada (0 % de media en el conjunto de prueba).
-- Soporte de escrituras sin separacion por espacios (japones, chino), evaluado mediante chrF en lugar de SARI.
-- Manejo de texto en direccion derecha-a-izquierda (arabe).
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Simplificación de texto hacia registros de lectura fácil en 29 locales, siguiendo estándares nacionales o europeos (Leichte Sprache, FALC, Lectura Fácil, Easy/Plain English, Yasashii Nihongo, entre otros).
+- División de oraciones largas y eliminación de disfluencias en transcripciones de habla.
+- Preservación de nombres propios y cifras durante la reescritura.
+- Mantenimiento del idioma de entrada (guardia de idioma con tasa de identificación lingüística del 99,6%).
+- Anti-repetición: tasa de parroting del 0% en la evaluación.
+- Soporte de 29 locales, incluidos idiomas con escritura no separada por espacios (ja, zh-CN), evaluados mediante chrF.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Subtitulado en vivo accesible: el modelo reescribe transcripciones de habla en el registro de lectura facil con un prompt corto, lo que reduce la latencia en comparacion con enfoques few-shot y lo hace adecuado para captioning en tiempo real en la aplicacion Live Linguist.
-- Adaptacion de documentos oficiales: conversion de comunicaciones administrativas, sanitarias o legales a Lectura Facil o Leichte Sprache para cumplir requisitos de accesibilidad cognitiva, aprovechando los validadores de longitud de frase y gramatica simple.
-- Accesibilidad educativa: transformacion de materiales didacticos en versiones de lectura sencilla para alumnado con dificultades de comprension lectora, manteniendo la fidelidad de cifras y nombres.
-- Localizacion multilingue de contenidos de accesibilidad: un mismo pipeline puede generar versiones en lectura facil para 29 locales, incluidos mercados como portugues de Portugal y de Brasil, arabe o japones.
-- Post-procesado de actas y reuniones: limpieza de transcripciones automaticas (eliminacion de disfluencias, division de frases encadenadas) antes de su publicacion o archivado.
-- Generacion de resumenes de voz para asistentes: integracion en asistentes de voz que necesitan devolver respuestas en lenguaje claro y breve, con garantia de permanencia en el idioma del usuario.
-- Procesamiento por lotes en equipos Apple: al estar en formato MLX de 4 bits, permite ejecutar la simplificacion en portatiles y equipos de sobremesa con chip de Apple sin GPU dedicada.
+- Subtitulado en directo accesible: el modelo reescribe transcripciones de habla en tiempo real hacia lectura fácil, con prompts cortos que reducen la latencia, adecuado para eventos, clases o reuniones con audiencias con dificultades de comprensión lectora.
+- Accesibilidad de contenidos grabados: para material de vídeo o audio ya grabado, la variante de 1.7B ofrece la opción de mayor calidad frente al ajuste de 0.6B, procesando conversaciones sin la restricción de latencia del directo.
+- Atención al cliente con lenguaje claro: reescritura de respuestas y documentación de soporte hacia un registro sencillo en 29 idiomas, mejorando la comprensión de usuarios con baja alfabetización funcional.
+- Traducción intralingüística en administraciones públicas: adaptación de textos administrativos o legales a Lectura Fácil o Leichte Sprache, cumpliendo estándares nacionales de accesibilidad cognitiva.
+- Procesamiento sin conexión en dispositivos Apple: al estar cuantizado a 4 bits para MLX, permite ejecutar la simplificación localmente en Mac con Apple Silicon, útil en entornos con requisitos de privacidad o sin conectividad.
+- Investigación en simplificación de texto: el dataset y los modelos publicados permiten reproducir y extender la evaluación con métricas SARI y chrF sobre 27 locales con tokenización por espacios.
+- Educación y materiales didácticos: generación de versiones simplificadas de apuntes o lecturas para estudiantes con necesidades educativas especiales, manteniendo fidelidad a la fuente y a las cifras.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre conjunto de prueba reservado, aproximadamente 200 frases por idioma.
+Evaluación sobre conjunto de test retenido (~200 frases por idioma). Mayor es mejor en todas las filas excepto en la tasa de parroting, donde menor es mejor.
 
-| Metrica | 1.7B ajustado | Qwen3-1.7B original |
+| Métrica | 1.7B ajustado | Qwen3-1.7B original |
 |---|---|---|
-| SARI medio (27 locales con separacion por espacios) | 54,6 | 49,6 |
-| Cumplimiento medio de registro (29 locales) | 97 % | 74 % |
-| Identificacion media de idioma (29 locales) | 99,6 % | 99,4 % |
-| Tasa media de repeticion (29 locales) | 0 % | 1 % |
+| SARI medio (27 locales con espacios) | 54,6 | 49,6 |
+| Cumplimiento de registro medio (29 locales) | 97% | 74% |
+| Identificación de idioma media (29 locales) | 99,6% | 99,4% |
+| Tasa de parroting media (29 locales) | 0% | 1% |
 
-Resultados por idioma (seleccion):
+Resultados por idioma (selección):
 
 | Idioma | Registro | SARI ajustado | SARI original | chrF ajustado | chrF original | Cumplimiento ajustado | Cumplimiento original |
 |---|---|---|---|---|---|---|---|
-| vi | ETR / ISO plain language | 62,5 | 57,3 | 60,9 | 54,6 | 86 % | 50 % |
-| en | Easy / Plain English | 62,4 | 52,0 | 57,1 | 42,7 | 100 % | 68 % |
-| fr | FALC | 62,0 | 54,1 | 55,6 | 45,9 | 100 % | 61 % |
-| es | Lectura Facil | 61,7 | 56,9 | 57,8 | 51,4 | 99 % | 61 % |
-| pt-PT | Leitura Facil | 61,2 | 54,3 | 61,0 | 51,8 | 96 % | 82 % |
-| pt-BR | Leitura Facil | 57,8 | 56,9 | 54,0 | 49,7 | 89 % | 32 % |
-| it | Easy to Read | 56,2 | 49,5 | 51,9 | 40,6 | 89 % | 48 % |
-| de | Leichte Sprache | 51,1 | 41,9 | 46,6 | 31,1 | 100 % | 60 % |
-| ar | Easy-to-Read (RTL) | 52,1 | 51,0 | 50,5 | 46,3 | 98 % | 68 % |
-| zh-CN | ISO plain language | n/a | n/a | 53,9 | 41,6 | 99 % | 94 % |
-| ja | Yasashii Nihongo | n/a | n/a | 45,5 | 38,8 | 98 % | 92 % |
+| vi | ETR / ISO plain language | 62,5 | 57,3 | 60,9 | 54,6 | 86% | 50% |
+| en | Easy / Plain English | 62,4 | 52,0 | 57,1 | 42,7 | 100% | 68% |
+| fr | FALC | 62,0 | 54,1 | 55,6 | 45,9 | 100% | 61% |
+| es | Lectura Fácil | 61,7 | 56,9 | 57,8 | 51,4 | 99% | 61% |
+| pt-PT | Leitura Fácil | 61,2 | 54,3 | 61,0 | 51,8 | 96% | 82% |
+| de | Leichte Sprache | 51,1 | 41,9 | 46,6 | 31,1 | 100% | 60% |
+| ar | Easy-to-Read (RTL) | 52,1 | 51,0 | 50,5 | 46,3 | 98% | 68% |
+| ja | Yasashii Nihongo | n/a | n/a | 45,5 | 38,8 | 98% | 92% |
+| zh-CN | ISO plain language | n/a | n/a | 53,9 | 41,6 | 99% | 94% |
 
-SARI no se reporta para japones y chino porque la tokenizacion por espacios lo hace inaplicable; en esos casos se usa chrF junto con cumplimiento e identificacion de idioma. El autor indica que el modelo de 1,7B supera al ajuste de 0,6B en SARI en los 27 locales evaluados con SARI. No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El modelo supera al ajuste de 0.6B en SARI en los 27 locales con tokenización por espacios. SARI mide la calidad de simplificación (Xu et al., 2016) y chrF es la F-score de n-gramas de caracteres (Popović, 2015), útil donde la tokenización por espacios falla (ja, zh-CN).
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio pesa 2,9 GB en 4 bits, por lo que la inferencia requiere del orden de 3-4 GB de memoria, incluyendo overhead de ejecucion.
-- GPU recomendadas: no aplica en sentido estricto; el formato MLX esta pensado para Apple Silicon (series M1, M2, M3, M4 y posteriores). No se documenta soporte para CUDA en esta publicacion.
-- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada de 8 GB o superior; tambien en Mac con 16 GB con holgura para contexto adicional.
-- Opciones de despliegue: MLX (libreria declarada). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en esta publicacion; para esos entornos habria que reconvertir los pesos al formato correspondiente.
-- Latencia y throughput: no disponibles de forma numerica. El autor menciona que el prompt corto reduce la latencia en subtitulado en vivo, y que el modelo de 0,6B se reserva para captioning en directo mientras el de 1,7B cubre material grabado, trabajo offline y conversaciones mas lentas.
+- VRAM estimada: el repositorio ocupa 2,9 GB en cuantización de 4 bits; la inferencia requiere aproximadamente 2-3 GB de memoria unificada en Apple Silicon.
+- GPU recomendadas: el modelo está empaquetado para MLX, por lo que está orientado a Apple Silicon (series M1, M2, M3, M4). No se documenta soporte para GPU NVIDIA en la información disponible.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; el formato MLX no está pensado para GPU discretas de consumo como RTX 4090.
+- Opciones de despliegue: MLX (librería indicada en la model card). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para esta variante cuantizada.
+- Latencia y throughput: no disponibles de forma numérica; la model card indica que los prompts cortos reducen la latencia en subtitulado en directo, pero no se publican cifras de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-1.7B-EasyLanguage-4bit | 1,72 B | no disponible | Simplificacion a lectura facil, 29 locales | Apache 2.0 | safetensors MLX 4 bits |
-| Qwen/Qwen3-1.7B (base) | 1,72 B | no disponible | Modelo generalista | Apache 2.0 | safetensors |
-| Ajuste de 0,6B del mismo proyecto (Live Linguist) | no disponible | no disponible | Simplificacion para captioning en vivo | no disponible | no disponible |
+| Qwen3-1.7B-EasyLanguage-4bit | 1.720.574.976 | No disponible | Simplificación a lectura fácil, 29 locales, MLX 4 bits | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-1.7B (base) | 1.720.574.976 | No disponible | Modelo generalista | Apache 2.0 | Hugging Face |
+| Ajuste de 0.6B del mismo proyecto (Live Linguist) | No disponible | No disponible | Simplificación a lectura fácil, orientado a subtítulos en directo | No disponible | Hugging Face (referenciado en la model card) |
 
-Frente al Qwen3-1.7B original, el ajuste mejora el SARI medio de 49,6 a 54,6 y el cumplimiento de registro del 74 % al 97 %, con reduccion de la tasa de repeticion del 1 % al 0 %. El ajuste de 0,6B del mismo proyecto queda por debajo en SARI en los 27 locales evaluados, segun el autor. No se dispone de comparativas con otros modelos especializados en simplificacion de texto en la informacion proporcionada.
+La comparación directa con el modelo base muestra una mejora de SARI de 54,6 frente a 49,6 y de cumplimiento de registro de 97% frente a 74%. Frente al ajuste de 0.6B, el modelo de 1.7B supera en SARI en los 27 locales con tokenización por espacios, según la model card.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: no esta disenado para razonamiento general, codigo, matematicas ni conversacion abierta; su uso fuera de la simplificacion a lectura facil dara resultados degradados.
-- Riesgo de alucinacion: aunque el entrenamiento incluye anclaje a la fuente y fidelidad numerica, no se documenta una tasa de errores factuales; en dominios sensibles (sanitario, legal) requiere revision humana.
-- Cobertura desigual por idioma: el cumplimiento de registro baja al 84-89 % en hindi, italiano, portugues de Brasil y vietnamita, frente al 99-100 % en espanol, frances, aleman, rumano o croata.
-- Diferencias entre variantes: portugues de Portugal y de Brasil se evaluan por separado con resultados distintos (SARI 61,2 frente a 57,8; cumplimiento 96 % frente a 89 %).
-- Idiomas sin metrica SARI: japones y chino solo cuentan con chrF, cumplimiento e identificacion de idioma, lo que limita la comparacion directa con el resto.
-- Restricciones de plataforma: los pesos estan en formato MLX; su uso en CUDA, ROCm o CPU requiere conversion y no esta documentado por el autor.
-- Contexto maximo no especificado: no se indica la longitud de contexto soportada, lo que impide planificar el procesamiento de documentos largos sin pruebas previas.
-- Madurez del ecosistema: 19 descargas y 0 likes en el momento de la consulta; el proyecto Live Linguist tiene las aplicaciones para iPhone/iPad, Android y PC pendientes de publicacion en tienda.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene conservar los avisos de atribucion y verificar las condiciones del modelo base Qwen3-1.7B.
+- Sesgos conocidos: no se documentan en la información disponible; al entrenarse sobre estándares nacionales de lectura fácil, el registro resultante puede reflejar convenciones culturales específicas de cada locale.
+- Riesgo de alucinación: la model card reporta una tasa de parroting del 0%, pero no se documentan métricas de fidelidad semántica más allá del anclaje a la fuente; en material sensible conviene revisión humana.
+- Limitaciones de contexto: la longitud de contexto no está disponible en la información proporcionada; el modelo está diseñado para transcripciones y frases, no para documentos extensos.
+- Limitaciones de idioma: aunque cubre 29 locales, el cumplimiento de registro es inferior al 90% en algunos casos (vi 86%, hi 84%, pt-BR 89%, it 89%), por lo que en esos idiomas la calidad es menor.
+- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial; sin embargo, el modelo base Qwen3-1.7B también es Apache 2.0, por lo que no se añaden restricciones adicionales conocidas.
+- Caveat para producción: el formato MLX limita el despliegue a Apple Silicon; para otros entornos sería necesario reconvertir los pesos. Además, el modelo está especializado en simplificación y no debe usarse como asistente generalista.
+- Las aplicaciones del proyecto Live Linguist están pendientes de publicación en tiendas (la build de macOS está disponible); la disponibilidad de las demás plataformas no está confirmada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ndgold/Qwen3-1.7B-EasyLanguage-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Dataset de ajuste: https://huggingface.co/datasets/ndgold/live-linguist-easylanguage-sft
 - Proyecto Live Linguist: https://ndgold.com/live-linguist/
 - Aplicaciones: https://ndgold.com/live-linguist/apps/
 - Benchmarks completos: https://ndgold.com/live-linguist/models/
-- Investigacion: https://ndgold.com/live-linguist/research/
+- Investigación: https://ndgold.com/live-linguist/research/
+- Dataset: https://huggingface.co/datasets/ndgold/live-linguist-easylanguage-sft
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B

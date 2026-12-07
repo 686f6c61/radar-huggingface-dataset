@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "MBeline/Speech-to-text-dutch",
+  "slug": "mbeline-speech-to-text-dutch",
+  "author": "MBeline",
+  "url": "https://huggingface.co/MBeline/Speech-to-text-dutch",
+  "created_at": "2026-12-06T20:56:44.000Z",
+  "updated_at": "2026-12-06T20:57:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Training a Speech-to-Text Model for Dutch on the Corpus Gesproken ...",
+      "url": "http://go/v1/AUp5MHdrsFrVaxXNDAEMF99qjl3AvM8YrHbXh6zWgfnE5nRw37aF0JWd8BUTF2d9t4YjVw_SHLB3yrNE6uBSLEGXDybNj-CsnXrL3nYiRknbYzsm17zLweHl_6MoVNOWs2bCJU8A3YlVCOCdKDR1B2HTvKPY2j3I8m5NiXf7oC75_LEYLfijL9iKg1iqPQjAarGBR5FX1sX9OgU",
+      "snippet": "Speech-to-text, also known as Speech Recognition, is a tech-nology that is able to recognize and transcribe spoken language into text."
+    },
+    {
+      "title": "unigrams.txt - Hugging Face",
+      "url": "https://huggingface.co/Cherishh/wav2vec2-slu-1/resolve/refs%2Fpr%2F1/unigrams.txt?download=true",
+      "snippet": "... ai aia aiac aiai aiaiai aialize aias aib aiba aibaba aibennhayhon aibezym ... dutch dutchcharts dutchfarm dutchman dutchtown dutchtownstl duterte ..."
+    }
+  ]
+}

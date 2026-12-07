@@ -2,81 +2,96 @@
 
 ## Resumen
 
-`Anomly/Qwen2.5-0.5B-Instruct-bposit8` es una recuantización del modelo instructivo `Qwen/Qwen2.5-0.5B-Instruct`, desarrollada por el autor Anomly. El objetivo principal de esta variante es ofrecer una representación de pesos en formato **b-posit8** (32 bloques de código con escala de potencia de dos, códigos posit de 8 bits, es=2) que cumpla el perfil exacto de **INVAR**, un proyecto orientado a la inferencia reproducible y determinista. Con este formato, cada multiplicación de matrices acumula en un quire de 256 bits con un único redondeo, lo que produce activaciones y logits bit-idénticos en arquitecturas x86, CUDA y aarch64, siempre que se utilice un runtime determinista.
+Qwen2.5-0.5B-Instruct-bposit8 es una recuantizacion del modelo Qwen2.5-0.5B-Instruct de Alibaba Qwen, publicada por Anomly dentro del proyecto INVAR. No es un modelo nuevo ni un ajuste fino: es el mismo transformer de 494 millones de parametros, convertido a un tipo tensorial denominado b-posit8 (32 codigos por bloque con escala potencia de dos, codigos posit de 8 bits, es = 2) y empaquetado en GGUF. Su proposito no es mejorar la calidad, sino habilitar inferencia determinista y verificable.
 
-El modelo original es un transformer decoder-only de aproximadamente 494 millones de parámetros, pensado para tareas de instrucción y generación de texto. Esta variante no ha sido entrenada ni ajustada, sino que es una conversión de los pesos originales a un formato GGUF especial. Su relevancia radica en que permite verificar y reproducir respuestas de forma exacta a partir de los pesos y los token ids, lo que resulta útil en entornos donde la trazabilidad y el determinismo son críticos. No se especifica la longitud de contexto en el repositorio de esta variante.
+El valor diferencial esta en el perfil exacto de INVAR: cada matmul acumula en un quire de 256 bits con un unico redondeo, de modo que un runtime determinista produce activaciones y logits identicos bit a bit en x86, CUDA y aarch64. Esto permite que implementaciones de referencia independientes reproduzcan una respuesta servida a partir de los pesos y los token ids, algo que ninguna cuantizacion convencional garantiza por si sola.
 
-## Especificaciones técnicas
+Es relevante para equipos que necesitan auditabilidad en produccion: trazabilidad de respuestas, verificacion criptografica de pesos, y reproducibilidad de resultados entre maquinas. El coste es la dependencia de un fork especifico de llama.cpp (llama-cpp-et) y la ausencia de soporte en llama.cpp estandar u Ollama.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) |
+| Arquitectura | Transformer decoder-only (Qwen2.5), recuantizado a b-posit8 |
 | Parametros totales | 494.032.768 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | b-posit8 (32 bloques de código con escala de potencia de dos, códigos posit de 8 bits, es=2; GGUF file_type 42) |
-| Idiomas soportados | No disponible (el modelo base Qwen2.5-0.5B-Instruct es multilingüe según su documentación) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `.gguf` de 0.52 GB) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | b-posit8 (8,25 bits por peso: 8 bits de codigo mas 1 escala potencia de dos de 8 bits con signo cada 32 pesos) |
+| Idiomas soportados | en (segun la model card; el modelo base Qwen2.5 es multilingue) |
+| Licencia | apache-2.0 (la del modelo base, con sus restricciones y atribucion) |
+| Formato de pesos | GGUF, file_type 42, tensor type 43 (b-posit8) |
+| Tamano del repo | 0,5 GB (fichero de 0,52 GB) |
+| SHA-256 | 7a56889a1eff44063abad894c8a6270debd10dba010556b8c1488cf2c8492651 |
+| Runtime | llama-cpp-et (fork determinista de llama.cpp); no compatible con llama.cpp estandar ni Ollama |
+| Descargas | 155 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base `Qwen/Qwen2.5-0.5B-Instruct`, un transformer decoder-only con 494 millones de parámetros. La variante b-posit8 no introduce cambios arquitectónicos, sino que modifica la representación numérica de los pesos para garantizar una inferencia determinista y reproducible. Según la documentación de Qwen2.5, el modelo base fue preentrenado con un dataset de gran escala de hasta 18 billones de tokens, pero este dato no se detalla en el repositorio de la variante.
+La arquitectura subyacente es la de Qwen2.5-0.5B-Instruct: un transformer decoder-only denso de 494 millones de parametros, entrenado por Alibaba Qwen con instrucciones y alineamiento conversacional. Esta publicacion no aporta entrenamiento nuevo; el autor solo realiza la conversion numerica y la empaqueta en GGUF.
 
-La innovación técnica principal es el esquema de cuantización b-posit8, que utiliza un quire de 256 bits para las acumulaciones, con un único redondeo por operación. Esto permite que un runtime determinista produzca salidas bit-idénticas en diferentes plataformas (x86, CUDA y aarch64), y que implementaciones de referencia independientes puedan reproducir una respuesta servida a partir de los pesos y los token ids. No se ha realizado ningún entrenamiento adicional, RLHF ni DPO sobre esta variante; es una conversión directa de los pesos originales.
+La innovacion tecnica esta en el formato y en el perfil de ejecucion. b-posit8 usa bloques de 32 pesos con una escala potencia de dos compartida, lo que evita multiplicaciones de escala no exactas y mantiene el coste de almacenamiento en 8,25 bits por peso, comparable a Q8_0. El perfil exacto de INVAR impone acumulacion en quire de 256 bits con un solo redondeo por matmul, lo que elimina la no determinacion por orden de reduccion en punto flotante. La model card es explicita: el tipo por si solo no basta; sin el perfil determinista de operaciones elementwise, b-posit8 diverge entre maquinas mas que Q8_0. La reproducibilidad es la combinacion de tipo mas perfil.
 
 ## Capacidades
 
-- Generación de texto e instrucciones: al ser una recuantización del modelo instructivo Qwen2.5-0.5B-Instruct, conserva su capacidad para seguir instrucciones y generar texto.
-- Inferencia determinista: el perfil exacto de INVAR garantiza que las activaciones y logits sean bit-idénticos en x86, CUDA y aarch64, siempre que se use el runtime determinista adecuado.
-- Verificación de reproducibilidad: permite reproducir una respuesta servida a partir de los pesos y los token ids mediante implementaciones de referencia independientes.
-- Formato GGUF: el modelo se distribuye como un archivo GGUF, lo que facilita su integración en el ecosistema de llama.cpp y herramientas derivadas.
-- Compatibilidad con endpoints: el modelo está etiquetado como `endpoints_compatible`, lo que sugiere que puede desplegarse en servicios de inferencia compatibles con esta interfaz.
-- Soporte multilingüe: aunque no se detalla en el repositorio, el modelo base Qwen2.5-0.5B-Instruct es multilingüe según la documentación oficial de Qwen2.5.
+- Generacion de texto conversacional multi-turno, heredada de Qwen2.5-0.5B-Instruct.
+- Razonamiento basico e instrucciones en formato chat.
+- Generacion de codigo y matematicas simples, limitada por el tamano del modelo base.
+- Soporte de tool calling y function calling segun las capacidades del modelo base (no verificado en esta cuantizacion).
+- Inferencia determinista y verificable bit a bit en x86, CUDA y aarch64 bajo el perfil exacto de INVAR.
+- Reproduccion de una respuesta servida a partir de los pesos y los token ids mediante implementaciones de referencia independientes.
+- Verificacion de integridad del fichero mediante SHA-256 publicado.
+- Idiomas: la model card declara en; el modelo base soporta mas idiomas, pero no se documenta el comportamiento tras la recuantizacion.
 
 ## Casos de uso
 
-- Verificación de reproducibilidad en producción: el modelo puede usarse como referencia para asegurar que una respuesta generada en un entorno (por ejemplo, un servidor con CUDA) es idéntica a la generada en otro (por ejemplo, una CPU x86), gracias al perfil exacto de INVAR.
-- Despliegue en dispositivos edge: con un peso de 0.52 GB, el modelo cabe en dispositivos con recursos limitados, como Raspberry Pi o mini-PCs, para asistentes de texto locales.
-- Inferencia determinista en sistemas críticos: en aplicaciones donde la trazabilidad de la salida es obligatoria (por ejemplo, auditoría de decisiones automatizadas), este modelo permite reproducir exactamente la misma respuesta a partir de los mismos token ids.
-- Integración en pipelines de CI/CD para pruebas de regresión: el modelo puede usarse para comprobar que un cambio en el código de inferencia no altera las salidas, mediante la comparación de logits o respuestas con un runtime de referencia.
-- Experimentación con cuantización: es un caso práctico para estudiar el impacto de un formato de cuantización no estándar (b-posit8) en la precisión y el determinismo, en comparación con cuantizaciones convencionales como Q4_K_M o Q8_0.
-- Aplicaciones de chat sencillas en local: gracias a su tamaño reducido y al formato GGUF, puede ejecutarse en equipos de usuario con CPU o GPU de gama baja mediante llama.cpp o un fork determinista, ofreciendo un asistente de texto básico.
+- Auditoria de respuestas en produccion: servir el modelo con `invar serve` y conservar el worldline junto con los token ids permite que un tercero reproduzca exactamente la respuesta generada, util en entornos regulados o con requisitos de trazabilidad.
+- Verificacion de cadena de custodia de pesos: el SHA-256 publicado y la comprobacion previa con `sha256sum` permiten descartar ficheros alterados antes de desplegar.
+- Testing de regresion determinista: al ser bit-identico entre maquinas, sirve como fixture de referencia para validar cambios en pipelines de inferencia sin ruido por no determinacion.
+- Educacion e investigacion en aritmetica de bajo nivel: el par b-posit8 mas quire de 256 bits es un caso de estudio concreto de cuantizacion reproducible y de implementacion de posit en GGUF.
+- Prototipado de agentes conversacionales ligeros: con 0,5 GB y 494 millones de parametros cabe en cualquier entorno y permite iterar sobre prompts y flujos multi-paso sin coste de GPU dedicada.
+- Conformidad de runtimes: la especificacion publica y los vectores de conformidad en `go/crverify/testdata` permiten a otros desarrolladores validar sus propias implementaciones del perfil exacto.
+- Clasificacion y extraccion de informacion en texto en ingles: tareas de baja complejidad donde el determinismo importa mas que la calidad puntera.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una medicion de determinismo: el grafo completo de esta familia es bit-identico entre CPUs x86, NVIDIA CUDA y aarch64, comparando volcados tensor por tensor. Tambien se reporta que el tipo b-posit8 aislado, sin el perfil determinista, presenta mayor divergencia entre maquinas que Q8_0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: dado el tamaño de los pesos (0.52 GB en formato GGUF), se requiere aproximadamente 1 GB de memoria (VRAM o RAM) para cargar el modelo. En FP16 serían unos 1 GB, pero al estar cuantizado en 8 bits, el consumo real es cercano al tamaño del archivo.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM, como una NVIDIA GTX 1650, RTX 3050 o superiores. También puede ejecutarse en GPUs integradas o en CPU.
-- Compatibilidad con GPU de consumo: sí, el modelo puede ejecutarse en GPUs de consumo, siempre que se utilice un runtime compatible con el formato GGUF y la cuantización b-posit8.
-- Opciones de despliegue: el modelo está diseñado para usarse con el runtime de INVAR (`invar serve`) y con un fork determinista de llama.cpp (`llama-cpp-et`). También es posible importarlo en Ollama o en otras herramientas que soporten GGUF, aunque la reproducibilidad exacta solo está garantizada con el backend determinista.
-- Latencia y throughput: no se dispone de datos de latencia o throughput en la información proporcionada.
+- VRAM estimada: aproximadamente 0,5-1 GB para pesos; el overhead del runtime es bajo dado el tamano del modelo.
+- GPU: cualquier GPU con soporte CUDA del fork llama-cpp-et; no se documentan modelos concretos recomendados.
+- Consumer GPU: si, cabe holgadamente en cualquier GPU consumer moderna e incluso en CPU.
+- CPU: soportado en x86 y aarch64 bajo el perfil exacto.
+- Despliegue: exclusivamente mediante INVAR (`invar serve` con binario `llama-cli`) sobre el fork llama-cpp-et. No funciona en llama.cpp estandar, Ollama, vLLM ni TGI.
+- Verificacion: `invar verify worldline.jsonl --model ... --binary llama-cli --spot-check --units --reexec`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia |
-|---|---|---|---|---|
-| Anomly/Qwen2.5-0.5B-Instruct-bposit8 | 494 M | No disponible | GGUF (b-posit8) | Apache 2.0 |
-| Qwen/Qwen2.5-0.5B-Instruct | 494 M | No disponible | Safetensors | Apache 2.0 |
-| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | No disponible | Safetensors | Apache 2.0 |
+| Modelo | Parametros | Formato | Determinismo | Runtime | Licencia |
+|---|---|---|---|---|---|
+| Qwen2.5-0.5B-Instruct-bposit8 | 494 M | GGUF b-posit8 (8,25 bits/peso) | Si, con perfil exacto INVAR | llama-cpp-et (fork) | apache-2.0 |
+| Qwen2.5-0.5B-Instruct (original) | 494 M | safetensors (BF16) | No | transformers, vLLM, TGI | apache-2.0 |
+| Qwen2.5-0.5B-Instruct en Q8_0 | 494 M | GGUF Q8_0 | No | llama.cpp, Ollama | apache-2.0 |
 
-La comparativa se limita a modelos de la misma familia y tamaño. No se dispone de información suficiente para comparar el rendimiento con otras alternativas de la misma categoría (por ejemplo, SmolLM2 o TinyLlama) en términos de benchmarks.
+La diferencia frente a las alternativas no es de calidad ni de tamano, sino de garantia de reproducibilidad y de compatibilidad de runtime. El original y la variante Q8_0 ofrecen ecosistema amplio y despliegue sencillo; esta version ofrece determinismo verificable a cambio de atarse a un fork.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos específicos en esta variante, pero al ser una recuantización del modelo base Qwen2.5-0.5B-Instruct, podría heredar los sesgos presentes en el modelo original.
-- Riesgo de alucinación: al tratarse de un modelo pequeño (0.5B), es más propenso a generar contenido plausible pero incorrecto en comparación con modelos de mayor tamaño.
-- Limitaciones de contexto: la longitud de contexto no se especifica en el repositorio; el modelo base Qwen2.5-0.5B-Instruct tiene una ventana limitada, lo que puede restringir el uso en conversaciones largas o documentos extensos.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial y modificación, pero requiere conservar el aviso de licencia y atribución. El modelo es una copia recuantizada del modelo original, por lo que las condiciones del upstream se aplican sin cambios.
-- Caveat de compatibilidad: el formato b-posit8 es experimental y requiere un fork específico de llama.cpp (`llama-cpp-et`) o el runtime de INVAR. No es compatible con todas las herramientas estándar del ecosistema GGUF.
-- Dependencia del runtime determinista: la reproducibilidad bit-idéntica solo está garantizada si se utiliza el runtime determinista y el perfil exacto de INVAR. Con otros backends, las salidas podrían variar.
+- Solo funciona en el fork llama-cpp-et usado por INVAR; no es compatible con llama.cpp estandar ni con Ollama.
+- El visor GGUF del Hub no reconoce el tipo b-posit8 y muestra "not able to determine the quantization variants"; el fichero es valido y el visor de metadatos lo lee correctamente.
+- El determinismo requiere el perfil exacto completo; usar los pesos con un runtime convencional elimina la garantia y puede aumentar la divergencia respecto a Q8_0.
+- Capacidad limitada por el modelo base: 494 millones de parametros implican menor calidad en razonamiento complejo, matematicas y codigo que modelos de mayor tamano.
+- La model card declara solo ingles; el comportamiento multilingue tras la recuantizacion no esta documentado.
+- Riesgo de alucinacion propio de un modelo pequeno; el determinismo no implica correccion factual.
+- Licencia apache-2.0 heredada del modelo base, con sus requisitos de atribucion y restricciones de uso; conviene revisar la licencia upstream de Qwen2.5.
+- Ecosistema muy reducido: 155 descargas y ningun like en el momento de la consulta, lo que limita el soporte comunitario.
+- No hay benchmarks publicados de calidad tras la cuantizacion, por lo que la degradacion respecto al original no esta cuantificada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: [Anomly/Qwen2.5-0.5B-Instruct-bposit8](https://huggingface.co/Anomly/Qwen2.5-0.5B-Instruct-bposit8)
-- Repositorio de INVAR: [anomly-labs/invar](https://github.com/anomly-labs/invar)
-- Modelo base en Hugging Face: [Qwen/Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct)
-- Página de Qwen2.5 en Ollama: [qwen2.5:0.5b-instruct](https://ollama.com/library/qwen2.5:0.5b-instruct)
+- Modelo en Hugging Face: https://huggingface.co/Anomly/Qwen2.5-0.5B-Instruct-bposit8
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Repositorio INVAR: https://github.com/anomly-labs/invar
+- Especificacion del perfil exacto: `docs/EXACT-PROFILE-SPEC.md` en el repositorio INVAR
+- Vectores de conformidad y tokenizer: `go/crverify/testdata` en el repositorio INVAR

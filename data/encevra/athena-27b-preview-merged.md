@@ -2,113 +2,103 @@
 
 ## Resumen
 
-Athena-27B-Preview-Merged es un checkpoint de investigacion publicado por Encevra que empaqueta en pesos completos (bfloat16, safetensors) el adaptador LoRA Athena-27B-Preview v0.3, fusionado sobre el modelo base Qwen/Qwen3.8-27B en la revision `37561816e66b5b9153b1b64c10968c18c1e6f4a0`. El objetivo del modelo es el razonamiento documental con fundamento (grounded reasoning): dada una pregunta y un pasaje, responde extrayendo la evidencia del texto, la respalda con una cita literal y se abstiene cuando el pasaje no sostiene la respuesta. Es un modelo de 27.781.427.952 parametros (~27,8 B) con arquitectura heredada de Qwen3.8, que es un modelo vision-lenguaje; esta fusion conserva la torre de vision sin modificar, aunque el adaptador se entreno solo para texto.
+Athena-27B-Preview-Merged es un modelo de lenguaje de 27.781 millones de parámetros desarrollado por Encevra, obtenido al fusionar el adaptador LoRA de Athena-27B-Preview v0.3 sobre el modelo base Qwen/Qwen3.8-27B. Su propósito es específico y acotado: responder preguntas sobre un documento proporcionado en el propio prompt, citando literalmente la línea exacta que sustenta cada respuesta y emitiendo `ABSTAIN` cuando el texto no contiene la información solicitada. No es un modelo de chat generalista, sino una herramienta de razonamiento documental orientada a la verificabilidad.
 
-La relevancia del lanzamiento esta en el dominio: contratos, NLI documental, QA con abstención y verificacion de citas. El autor reporta resultados sobre ContractNLI, CUAD, FACTS y pruebas de titulos genericos, si bien esos numeros corresponden al adaptador v0.3 y no se han vuelto a medir sobre estos pesos fusionados. La publicacion incluye una verificacion de consistencia: los 496 tensores objetivo del LoRA coinciden exactamente con `merge_and_unload` de PEFT (diferencia absoluta maxima 0) y las completions voraces sobre un conjunto fijo de prompts son identicas entre base+adaptador y este checkpoint.
+El modelo hereda la arquitectura del Qwen3.8-27B, un transformer de tipo vision-language, aunque el adaptador se entrenó exclusivamente para razonamiento textual con el modo de pensamiento desactivado. La fusión conserva los tensores originales del torre de visión sin modificar, pero no se entrenó ningún proyector multimodal para esta versión preliminar, por lo que las capacidades de imagen no están operativas en la práctica.
 
-Es, por tanto, un preview de investigacion con licencia Apache 2.0, pensado para evaluacion tecnica y no como sustituto de asesoramiento legal. El formato de respuesta entrenado es estricto (`ANSWER:` / `QUOTE:` o `ANSWER: ABSTAIN`) y requiere thinking desactivado en la plantilla de chat.
+Su relevancia actual reside en el enfoque hacia la abstención calibrada y las respuestas fundamentadas (grounded QA), un área crítica para aplicaciones de revisión documental, análisis de contratos y verificación de políticas, donde una respuesta inventada resulta más costosa que una abstención explícita. El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su adopción comercial, y está disponible tanto en safetensors bfloat16 como en formato GGUF para despliegue local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer heredado de Qwen3.8-27B (vision-lenguaje); adaptador de texto sobre la base |
-| Parametros totales | 27.781.427.952 (~27,8 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 en este repo; builds GGUF en repositorio separado (Encevra/Athena-27B-Preview-GGUF) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer basado en Qwen3.8-27B (vision-language, con torre de visión sin modificar y sin proyector multimodal entrenado) |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 16.384 tokens (ventana evaluada); el modelo base soporta hasta 120k tokens en pruebas de LongBench v2 |
+| Tipos de cuantizacion | bfloat16 (safetensors); GGUF Q4_K_M y Q6_K en repositorio separado |
+| Idiomas soportados | Inglés (evaluado exclusivamente en texto inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16); GGUF en repo aparte |
+| Formato de pesos | safetensors (bfloat16), GGUF (Q4_K_M, Q6_K) |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen/Qwen3.8-27B, un modelo vision-lenguaje cuya arquitectura se conserva integra en la fusion, incluidos los tensores de la torre de vision no modificados. Sobre esa base se aplico un adaptador LoRA (Athena v0.3, commit `4d85be6824afc851306442086409677b75959a5d`, sha256 `a29d0eac3198c9af6a7466a7fef5811386768d90ed5fb37caf0dee0b2774bf13`) entrenado especificamente para razonamiento documental en texto y con thinking desactivado. No se entreno un proyector multimodal separado para este preview, por lo que las capacidades de vision del modelo base no estan alineadas con el comportamiento entrenado del adaptador.
+El modelo es el resultado de fusionar mediante `merge_and_unload` de PEFT un adaptador LoRA (v0.3) sobre el modelo base Qwen/Qwen3.8-27B. La arquitectura subyacente es un transformer denso de 27.781 millones de parámetros con capacidad vision-language en su diseño original, si bien el adaptador se entrenó únicamente para razonamiento documental textual con el modo de pensamiento desactivado. La fusión preserva la arquitectura completa del base, incluyendo los tensores del torre de visión sin modificar, aunque no se entrenó proyector multimodal alguno para esta versión preliminar.
 
-El proceso de fusion se valido comparando los pesos resultantes con `merge_and_unload` de PEFT sobre la base fijada: los 496 tensores objetivo del LoRA coinciden con diferencia absoluta maxima 0, y una muestra de tensores no modificados tambien coincide. Ademas, las completions voraces sobre un conjunto fijo de smoke-prompts (una respuesta de longitud de plazo y un ABSTAIN) son identicas entre base+adaptador y este checkpoint, y los pesos fusionados cargan correctamente en vLLM 0.33.0 produciendo la misma respuesta. El autor advierte que esta es una comprobacion de consistencia, no una reevaluacion de los benchmarks publicados.
-
-El entrenamiento del adaptador incluyo la split oficial de train de ContractNLI (solo v0.3; v0.2 no la uso), lo que implica que los resultados de ContractNLI no son zero-shot sobre hipotesis no vistas. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El entrenamiento del adaptador se centró mayoritariamente en contratos, con el objetivo de que el modelo responda exclusivamente a partir del texto del pasaje proporcionado, cite la línea exacta que sustenta la respuesta y emita `ABSTAIN` cuando la información no está presente. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La validación de la fusión incluyó la comprobación de que los 496 tensores objetivo del LoRA coincidían exactamente con los del adaptador original, así como la verificación de que las completaciones greedy en un conjunto fijo de prompts de prueba eran idénticas a las del modelo base más adaptador.
 
 ## Capacidades
 
-- Razonamiento documental con fundamento: responde preguntas extrayendo evidencia de un pasaje proporcionado en el mensaje del usuario.
-- Citas literales: el formato de respuesta entrenado incluye `QUOTE:` con las palabras exactas del pasaje que sustentan la respuesta.
-- Abstención calibrada: emite `ANSWER: ABSTAIN` cuando el pasaje no contiene evidencia suficiente.
-- NLI de contratos: clasificacion de relaciones entre hipotesis y clausulas (entailment, contradiction) segun los resultados reportados en ContractNLI.
-- QA sobre documentos largos y razonamiento entre clausulas (cross-clause), segun las pruebas internas del autor.
-- Generacion de texto conversacional (pipeline declarado: text-generation).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta entrenado para respuestas cortas con decoding voraz y un maximo recomendado de 512 tokens nuevos.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Modo thinking: el modelo esta entrenado con thinking desactivado; debe usarse `enable_thinking=false` en la plantilla de chat.
-- Vision: la arquitectura base la incluye, pero no se entreno proyector multimodal para este preview; no debe asumirse como capacidad soportada.
+- Respuesta fundamentada sobre documentos: responde preguntas utilizando exclusivamente el texto del pasaje proporcionado en el prompt, sin recurrir a conocimiento externo.
+- Citación literal: cada respuesta incluye un campo `QUOTE:` con palabras copiadas textualmente del pasaje, lo que permite verificación humana en segundos.
+- Abstención calibrada: emite `ANSWER: ABSTAIN` cuando el documento no contiene la información solicitada, en lugar de inventar una respuesta.
+- Formato de respuesta fijo: `ANSWER:` seguido de `QUOTE:`, o `ANSWER: ABSTAIN`, lo que facilita el parseo automático en pipelines.
+- Razonamiento documental sobre contratos, políticas, informes y documentos largos.
+- Modo de pensamiento desactivado: genera respuestas cortas y directas, sin cadenas de razonamiento extensas.
+- Capacidades multilingües: no disponibles; evaluado exclusivamente en inglés.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible; el modelo está diseñado para QA de un solo turno sobre un pasaje.
+- Visión: la arquitectura base la soporta, pero no se entrenó proyector multimodal para esta versión y no se ha probado con imágenes.
 
 ## Casos de uso
 
-- Revision de contratos y extraccion de clausulas: dado un fragmento contractual y una pregunta (por ejemplo, plazos de renovacion o condiciones de terminacion), el modelo devuelve la respuesta con cita literal, lo que permite verificar la evidencia en el texto original. Es adecuado por su entrenamiento especifico en ContractNLI y CUAD.
-- Asistencia a equipos legales internos: como primer filtro para localizar y citar clausulas relevantes antes de la revision humana, aprovechando la abstención cuando la clausula no aparece en el pasaje.
-- QA documental con trazabilidad: en pipelines de compliance o auditoria donde cada respuesta debe ir acompanada de la cita exacta del documento fuente, el formato `ANSWER:`/`QUOTE:` facilita el parseo automatico y la verificacion.
-- Clasificacion NLI en contratos: deteccion de contradicciones entre una hipotesis (por ejemplo, una politica interna) y el texto de un contrato, util en procesos de validacion masiva de acuerdos.
-- Construccion de sistemas de abstención controlada: el comportamiento ABSTAIN permite disenar asistentes que declinen responder cuando la evidencia es insuficiente, reduciendo el riesgo de respuestas inventadas en dominios regulados.
-- Evaluacion comparativa de modelos de grounded QA: como checkpoint de referencia para investigadores que quieran reproducir o comparar el comportamiento de abstención y citation fidelity frente a otros modelos.
-- Integracion en pipelines de inferencia con vLLM: el autor confirma carga y ejecucion en vLLM 0.33.0, lo que permite desplegarlo en entornos de serving con batching.
+- Revisión de contratos: el modelo responde preguntas concretas sobre cláusulas (plazos de preaviso, condiciones de terminación, no reembolsabilidad) citando la línea exacta del contrato, lo que permite a un revisor legal verificar la respuesta contra el texto original en segundos.
+- Verificación de políticas internas: un equipo de compliance puede consultar si una política cubre un supuesto concreto y obtener la cita literal que lo sustenta, o una abstención explícita si la política no lo contempla.
+- Extracción de datos de informes largos: dado un informe financiero o técnico, el modelo localiza la cifra o afirmación solicitada y devuelve la frase exacta que la contiene, facilitando la trazabilidad.
+- Automatización de QA documental en pipelines: gracias al formato fijo `ANSWER:`/`QUOTE:`/`ABSTAIN`, la salida puede parsearse programáticamente y validarse contra el documento fuente antes de su uso en producción.
+- Investigación sobre abstención y grounded QA: investigadores que trabajan en calibración de abstención y respuestas verificables pueden utilizar el modelo como referencia o línea base en experimentos controlados.
+- Filtrado de preguntas fuera de alcance: en un sistema de atención al cliente sobre documentación técnica, el modelo puede determinar si la respuesta está en el manual y abstenerse cuando no lo está, derivando al humano correspondiente.
+- Auditoría de cláusulas de responsabilidad: ante preguntas sobre topes de responsabilidad, el modelo emite `ABSTAIN` si el contrato no los contempla, evitando afirmaciones no fundamentadas que podrían tener consecuencias legales.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes corresponden al adaptador fuente v0.3 y no se han vuelto a medir sobre estos pesos fusionados, segun advierte el autor.
+Los resultados publicados se midieron sobre el adaptador v0.3, no sobre los archivos fusionados de este repositorio. La comparación con el modelo base se realizó con los mismos prompts, decodificación y puntuación.
 
-| Prueba | Athena v0.3 | Athena v0.2 | Notas |
-|---|---|---|---|
-| CUAD held-out | 169/200 | 127/200 | Intervalos de confianza pareados al 95% excluyen cero |
-| Documento largo | 33/40 | 18/40 | Intervalos de confianza pareados al 95% excluyen cero |
-| Cross-clause | 39/40 | 30/40 | Intervalos de confianza pareados al 95% excluyen cero |
-| ContractNLI oficial (accuracy estilo paper) | 0.885 | no aplica | F1(Contradiction) 0.419; F1(Entailment) 0.848; solo v0.3 entreno con la split oficial |
-| FACTS Grounding (muestra publica de 200 items, dos jueces) | 85,75% | 81,5% | Diferencia pareada toca cero en el protocolo primario; solo cruza cero en sensibilidad skip-unparsed |
-| Titulos genericos | 25/25 | no disponible | Reintento del problema detectado en v0.2 |
-| Holdout-50 | 49/50 | empate exacto | Cerca del techo |
-| Renewal-5 | 5/5 | empate exacto | Cerca del techo |
+| Benchmark | Qué mide | n | Qwen3.8-27B (base) | Athena-27B-Preview v0.3 |
+|---|---|---:|---|---|
+| LongBench v2, preguntas Short y Medium (ejecución interna, harness propio) | Preguntas de opción múltiple sobre documentos largos, hasta 120k tokens | 395 | 23,0% (91/395) [19,2; 27,4] | 53,9% (213/395) [49,0; 58,8] |
 
-El autor indica que el resultado de ContractNLI esta en linea con el mejor resultado publicado con fine-tuning, no que sea state of the art, y que no es una puntuacion oficial de Kaggle ni un ranking de leaderboard.
+El modelo base a menudo no completaba su respuesta dentro del límite de 128 tokens (231 de 395 casos), lo que lastraba su puntuación en esta prueba. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los intervalos mostrados son intervalos de confianza del 95%; las comparaciones pareadas emplean bootstrap percentil con 10.000 remuestreos y semilla fija, y el resto son intervalos de Wilson sobre los recuentos indicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 55,6 GB solo para pesos (27,78 B parametros x 2 bytes), mas overhead de activaciones y KV cache; en la practica se requiere una GPU de 80 GB (A100 80GB, H100 80GB) o multiples GPUs para contexto largo.
-- Cuantizaciones GGUF disponibles en repositorio separado (Encevra/Athena-27B-Preview-GGUF); las cuantizaciones de 4 bits permitirian reducir el peso a unos 14-16 GB, lo que abriria la puerta a GPUs consumer de 24 GB (RTX 4090, RTX 3090) con contexto limitado.
-- GPU recomendadas: A100 80GB o H100 para bf16; RTX 4090/3090 para GGUF Q4 con contexto moderado.
-- Despliegue: transformers (libreria declarada), vLLM 0.33.0 verificado por el autor, y llama.cpp/Ollama a traves de los builds GGUF. TGI no esta confirmado en la informacion disponible.
-- Latencia y throughput: no disponibles. El decoding recomendado es voraz (`temperature 0`) con un maximo de 512 tokens nuevos, lo que limita la longitud de respuesta y, por tanto, el coste por peticion en escenarios de QA corto.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 55,6 GB solo para los pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 64 GB de VRAM para contexto moderado.
+- VRAM estimada en GGUF Q4_K_M: aproximadamente 16-18 GB, apto para GPUs de consumo de gama alta.
+- VRAM estimada en GGUF Q6_K: aproximadamente 22-24 GB.
+- GPU recomendadas para bfloat16: A100 80 GB, H100 80 GB, o múltiples GPUs de 24-48 GB con tensor parallelism.
+- GPU de consumo: el modelo completo en bfloat16 no cabe en una RTX 4090 (24 GB); las cuantizaciones Q4_K_M y Q6_K sí caben en RTX 4090, RTX 3090 y GPUs con 24 GB o más.
+- Opciones de despliegue: transformers (carga directa de safetensors), vLLM (verificado por el autor con los pesos fusionados), llama.cpp y Ollama para los formatos GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Athena-27B-Preview-Merged | 27,8 B | no disponible | Grounded QA documental con abstención y citas | Apache 2.0 | Hugging Face (pesos fusionados, adaptador y GGUF) |
-| Qwen/Qwen3.8-27B (base) | no disponible en la informacion | no disponible | Vision-lenguaje generalista | no disponible en la informacion | Hugging Face |
-| Athena-27B-Preview v0.2 (adaptador) | 27,8 B (base + LoRA) | no disponible | Version previa del adaptador | Apache 2.0 | Hugging Face (adaptador) |
+| Athena-27B-Preview-Merged | 27,78B | 16.384 tokens (evaluado) | QA documental con citación y abstención | Apache 2.0 | Hugging Face (safetensors, GGUF) |
+| Qwen3.8-27B (base) | 27B (aproximado) | Hasta 120k tokens | Modelo generalista vision-language | No disponible en la información | Hugging Face |
+| Athena-27B-Preview (adaptador LoRA) | Adaptador sobre 27B | 16.384 tokens (evaluado) | QA documental con citación y abstención | Apache 2.0 | Hugging Face (requiere cargar base + adaptador) |
 
-No se dispone de datos de benchmarks de modelos comparables de terceros en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa con alternativas de la misma categoria.
+La comparación principal es con el propio modelo base: Athena mejora a Qwen3.8-27B en LongBench v2 (53,9% frente a 23,0%) gracias al entrenamiento específico para respuestas cortas y fundamentadas con abstención. No se dispone de comparaciones con otros modelos de la misma categoría (QA documental con abstención) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados publicados (ContractNLI, CUAD, FACTS, holdouts) fueron medidos sobre el adaptador v0.3, no sobre estos pesos fusionados; el autor lo advierte explicitamente.
-- ContractNLI no es zero-shot: v0.3 se entreno con la split oficial de train, por lo que debe reportarse como modelo entrenado en esa split y no como zero-shot sobre hipotesis no vistas.
-- El modelo esta entrenado con thinking desactivado; usar la plantilla sin `enable_thinking=false` degrada el comportamiento porque el modelo gastara tokens en un bloque de etiquetas think para el que no fue entrenado.
-- El formato de respuesta es estricto (`ANSWER:`/`QUOTE:` o `ANSWER: ABSTAIN`); desviarse de el puede romper el parseo en produccion.
-- El pasaje debe incluirse en el mensaje del usuario; no debe confiarse en un system prompt para "tener" el documento.
-- Aunque la arquitectura base es vision-lenguaje, no se entreno proyector multimodal para este preview: no debe asumirse soporte fiable de imagen.
-- La comparacion FACTS no alcanza significacion estadistica en el protocolo primario (el intervalo de confianza toca cero), por lo que la mejora frente a v0.2 en esa prueba no esta establecida.
-- Los empates en Holdout-50 y Renewal-5 estan cerca del techo y no constituyen evidencia de equivalencia con v0.2.
-- Es un research preview y no constituye asesoramiento legal; no debe usarse como unica fuente en decisiones juridicas.
-- No se dispone de informacion sobre sesgos, composicion del dataset de entrenamiento, idiomas soportados ni riesgos de alucinacion medidos.
-- La licencia Apache 2.0 permite uso comercial, pero las limitaciones anteriores (entrenamiento en split oficial de ContractNLI, preview de investigacion) deben tenerse en cuenta en produccion.
+- No es un modelo de chat generalista: está diseñado exclusivamente para responder sobre el pasaje proporcionado en el prompt; las preguntas abiertas o que requieran conocimiento externo no son su dominio.
+- Riesgo de alucinación: aunque el entrenamiento busca la abstención, no hay garantía de que toda respuesta citada sea correcta; la verificación humana de la cita contra el documento fuente es imprescindible en cualquier flujo de producción.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Limitaciones de idioma: evaluado exclusivamente en inglés; su comportamiento en castellano u otros idiomas no está verificado.
+- Limitaciones de contexto: la ventana evaluada es de 16.384 tokens, aunque el modelo base soporta hasta 120k tokens; no se ha validado el rendimiento con contextos superiores a 16k en esta versión.
+- Sin capacidades multimodales operativas: aunque la arquitectura base incluye torre de visión, no se entrenó proyector multimodal y no se ha probado con imágenes.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no constituye asesoramiento legal, médico ni financiero, y no debe emplearse para tomar decisiones sobre personas sin supervisión humana.
+- Los benchmarks publicados se midieron sobre el adaptador, no sobre los archivos fusionados; la fusión se validó mediante comprobación de consistencia (496 tensores LoRA coincidentes y completaciones greedy idénticas), pero no mediante re-ejecución de las evaluaciones.
+- Formato de salida rígido: el modelo responde con `ANSWER:` y `QUOTE:` o `ANSWER: ABSTAIN`; no genera explicaciones largas ni conversación multi-turno.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Encevra/Athena-27B-Preview-Merged
-- Repositorio del adaptador: https://huggingface.co/Encevra/Athena-27B-Preview
-- Builds GGUF: https://huggingface.co/Encevra/Athena-27B-Preview-GGUF
+- Repositorio del adaptador LoRA: https://huggingface.co/Encevra/Athena-27B-Preview
+- Repositorio GGUF: https://huggingface.co/Encevra/Athena-27B-Preview-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Revision fijada del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0
 - Demo alojada: https://huggingface.co/spaces/Encevra/Athena-27B-ZeroGPU-Test
 - Sitio web de Encevra: https://encevra.com
 - Perfil en X: https://x.com/Encevra
+- Paper de referencia citado en los tags (arXiv:2110.01799): https://arxiv.org/abs/2110.01799

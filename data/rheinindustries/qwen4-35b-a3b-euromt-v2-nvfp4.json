@@ -1,0 +1,149 @@
+{
+  "schema": 2,
+  "id": "RheinIndustries/Qwen4-35B-A3B-EuroMT-v2-NVFP4",
+  "slug": "rheinindustries-qwen4-35b-a3b-euromt-v2-nvfp4",
+  "author": "RheinIndustries",
+  "url": "https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroMT-v2-NVFP4",
+  "created_at": "2026-12-07T00:56:44.000Z",
+  "updated_at": "2026-12-07T00:56:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "cs",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "nl",
+    "pl",
+    "pt",
+    "sv",
+    "uk"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_moe",
+    "image-text-to-text",
+    "qwen4",
+    "qwen4-moe",
+    "nvfp4",
+    "fp4",
+    "fp8",
+    "ModelOpt",
+    "quantized",
+    "surgical-merge",
+    "rslora",
+    "sglang",
+    "blackwell",
+    "rtx-5090",
+    "sm120",
+    "mtp",
+    "translation",
+    "machine-translation",
+    "european",
+    "multilingual",
+    "cs",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "nl",
+    "pl",
+    "pt",
+    "sv",
+    "uk",
+    "dataset:RheinIndustries/EuroMT-Clean-12L",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "8-bit",
+    "modelopt",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 46896451951,
+  "storage_human": "46.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B, RadixArk/Qwen4-35B-A3B-NVFP4, RheinIndustries/Qwen4-35B-A3B-EuroMT-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Edit F0.5",
+      "value": 0.6993
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Precision",
+      "value": 0.8009
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Recall",
+      "value": 0.4638
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Clean Over-Edit Rate",
+      "value": 0.0333
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Explained JSON Corrected F0.5",
+      "value": 0.4938
+    },
+    {
+      "task": "66-Pair (132-Direction) European Translation (EuroMT-Clean-12L)",
+      "dataset": "RheinIndustries/EuroMT-Clean-12L",
+      "metric": "66-Pair chrF++",
+      "value": 62.77
+    },
+    {
+      "task": "66-Pair (132-Direction) European Translation (EuroMT-Clean-12L)",
+      "dataset": "RheinIndustries/EuroMT-Clean-12L",
+      "metric": "Direct Non-English X<->Y chrF++",
+      "value": 61.46
+    },
+    {
+      "task": "66-Pair (132-Direction) European Translation (EuroMT-Clean-12L)",
+      "dataset": "RheinIndustries/EuroMT-Clean-12L",
+      "metric": "EN<->X chrF++",
+      "value": 69.61
+    },
+    {
+      "task": "General Retention (Code/Fact/Logic/Math)",
+      "dataset": "Public General Retention 40",
+      "metric": "Accuracy",
+      "value": 0.975
+    }
+  ],
+  "sources": []
+}

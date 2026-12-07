@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 66,
+  "downloads_30d": 68,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "能给我一个理由为什么要入手AirPods Max 吗？ - 知乎",
-      "url": "https://www.zhihu.com/question/462346500",
-      "snippet": "AirPods Max的外观设计毋庸置疑，一直是个亮点。降噪自然也是AIRPODS PRO比不上的。 AirPods Max的通透模式几乎完美，在听 …"
-    },
-    {
-      "title": "AirPods Max,索尼WH-1000XM5,Bose QC45这三个该选择哪个?",
-      "url": "https://www.zhihu.com/question/567803776",
-      "snippet": "苹果AirPods Max的耳罩采用的是编织材质，透气性更好，耳罩足够深，佩戴时不会夹耳，不过385g的机身太重，特别是在走路时垂头 …"
-    },
-    {
-      "title": "Apple lanserar Airpods Max 2 - SweClockers",
-      "url": "https://www.sweclockers.com/nyhet/42464-apple-lanserar-airpods-max-2",
-      "snippet": "Mar 16, 2026 · Likt den uppdaterade USB Type-C-versionen av Airpods Max finns stöd för lossless -ljud över USB Type-C …"
-    },
-    {
-      "title": "SweClockers prestandaindex för grafikkort",
-      "url": "https://www.sweclockers.com/artikel/18402-sweclockers-prestandaindex-for-grafikkort",
-      "snippet": "Mar 4, 2014 · SweClockers underhåller kontinuerligt ett sammanfattande index för grafikkort i prestandaklassen. Den här artikeln …"
-    },
-    {
-      "title": "如何看待AirPods Max，值得买吗? - 知乎",
-      "url": "https://www.zhihu.com/question/433956129",
-      "snippet": "首先，AirPods Max要挑战的其实并不是具体哪一款耳机，更不是当下大部分蓝牙耳机。 它要做的，其实是要用数字音频挑战模拟音 …"
-    }
-  ]
+  "sources": []
 }

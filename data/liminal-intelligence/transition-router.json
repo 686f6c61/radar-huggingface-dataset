@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "liminal-intelligence/transition-router",
+  "slug": "liminal-intelligence-transition-router",
+  "author": "liminal-intelligence",
+  "url": "https://huggingface.co/liminal-intelligence/transition-router",
+  "created_at": "2026-12-07T02:29:14.000Z",
+  "updated_at": "2026-12-07T02:29:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "liminal-intelligence",
+    "synthetic-data",
+    "lightweight",
+    "text-classification",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 18,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Définition de liminal | Dictionnaire français - La langue française",
+      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/liminal",
+      "snippet": "Mar 31, 2024 · Liminal - Adjectif Relatif à un état ou une phase de transition, situé à la frontière entre deux états, espaces ou …"
+    }
+  ]
+}

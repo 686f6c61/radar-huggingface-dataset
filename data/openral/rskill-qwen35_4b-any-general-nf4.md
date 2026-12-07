@@ -2,98 +2,96 @@
 
 ## Resumen
 
-rskill-qwen35_4b-any-general-nf4 es un paquete de pesos cuantizados en NF4 (4 bits) del modelo Qwen3.5-4B, publicado por OpenRAL como un "rSkill" de tipo VLM (vision-language model) orientado a robótica. El modelo subyacente, Qwen/Qwen3.5-4B, es un modelo fundacional nativamente multimodal entrenado sobre tokens intercalados de texto, imagen y vídeo; este repositorio empaqueta esos pesos en un checkpoint pre-cuantizado con bitsandbytes (esquema NF4, doble cuantización, cómputo en bf16) para que puedan cargarse directamente como 4 bits sin pico de memoria en bf16.
+rskill-qwen35_4b-any-general-nf4 es un empaquetado como "rSkill" del modelo Qwen3.5-4B, un modelo fundacional nativamente multimodal (texto, imagen y vídeo) desarrollado por el equipo Qwen de Alibaba. El paquete lo publica OpenRAL, un ecosistema de componentes de percepción y razonamiento para robótica, y adapta el modelo base a la categoría `vlm` con rol `s2` (razonamiento lento, entre 0,2 y 1 Hz), pensado para comprensión de escena en robots pero sin control directo de actuadores.
 
-El paquete está pensado como componente de percepción de "razonamiento lento" (rol S2, aproximadamente 0,2-1 Hz) dentro de la pila de agentes robóticos de OpenRAL: recibe una imagen RGB o fotogramas de vídeo junto con una consulta en lenguaje natural y devuelve una respuesta de texto fundamentada en el contenido visual. No emite acciones ni controla articulaciones de `ros2_control`; es un razonador de solo lectura expuesto como herramienta `query_scene`.
+El modelo resuelve el problema de dotar a un stack robótico de un componente de percepción capaz de responder preguntas en lenguaje natural sobre imágenes o vídeos de cámara en color: qué objetos hay en la mesa, si el gripper está despejado, dónde está un objeto respecto a otro o si una tarea de pick-and-place ha terminado. La variante publicada emplea cuantización NF4 de 4 bits mediante bitsandbytes, lo que reduce el peso residente a unos 3,3 GB y permite ejecutarla en GPUs de 8 GB junto al resto del stack.
 
-Su relevancia actual radica en la eficiencia: con 4.539.265.536 parámetros y un peso residente medido de unos 3,3 GB en NF4, cabe en GPUs de consumo de 8 GB (validado en una NVIDIA RTX 4070 Laptop) y, según el autor, supera a Qwen2.5-VL-7B en benchmarks de vídeo pese a ser unos 3.000 millones de parámetros más pequeño. La licencia es Apache-2.0, pero el uso del checkpoint cuantizado requiere OpenRAL Pro según la ADR-0123 del proyecto.
+La relevancia del modelo base Qwen3.5-4B reside en su arquitectura híbrida de atención (tres capas de Gated DeltaNet de atención lineal por cada capa de atención completa), que abarata el coste en secuencias largas como flujos de vídeo continuo, y en su rendimiento en benchmarks de vídeo pese a tener 4B parámetros. El paquete de OpenRAL añade la capa de integración (manifiesto, sidecar ZMQ, gating de cuantización), aunque la variante int4 requiere OpenRAL Pro.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención lineal Gated DeltaNet en proporción 3:1 (tres capas de atención lineal por cada capa de atención completa); encoder de visión compartido con Qwen3-VL |
-| Parametros totales | 4.539.265.536 (4,54 B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 256K tokens, extensible a 1M (según model card del paquete) |
-| Tipos de cuantizacion | NF4 (4 bits, bitsandbytes, doble cuantización, cómputo bf16); el modelo base admite otras cuantizaciones, no detalladas en la información disponible |
-| Idiomas soportados | 201 idiomas según la arquitectura del modelo base; la model card del paquete declara únicamente `en` |
+| Arquitectura | Transformer híbrido con atención lineal Gated DeltaNet y atención completa en proporción 3:1; encoder visual compartido con Qwen3-VL |
+| Parámetros totales | 4.539.265.536 (4B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256K tokens (extensible a 1M) |
+| Tipos de cuantización | NF4 4-bit (bitsandbytes, double-quant, cómputo bf16); el modelo base admite fp32, fp16 y bf16 |
+| Idiomas soportados | 201 idiomas según la model card; el paquete declara `en` |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con `quantization_config` de bitsandbytes embebido (NF4) |
+| Formato de pesos | safetensors con `quantization_config` bitsandbytes embebido (variante NF4); bf16 en el checkpoint upstream |
 
 ## Arquitectura y entrenamiento
 
-Qwen3.5-4B emplea una pila de atención híbrida 3:1: tres capas de Gated DeltaNet (atención lineal con coste O(n)) por cada capa de atención completa cuadrática. Este diseño reduce el coste computacional en secuencias largas, lo que resulta especialmente relevante para flujos continuos de cámara robótica. El encoder de visión es el mismo que usa Qwen3-VL, e incorpora embedding de parches temporales para soporte nativo de vídeo, localización de eventos a nivel de segundo y capacidades de grounding espacial (RefCOCO promedio de aproximadamente 80,6 según el autor). El modelo se entrenó desde cero sobre tokens intercalados de texto, imagen y vídeo.
+Qwen3.5-4B es un modelo entrenado desde cero sobre tokens intercalados de texto, imagen y vídeo. Su pila de atención combina tres capas de Gated DeltaNet (atención lineal de coste O(n)) por cada capa de atención completa, lo que reduce el coste computacional en secuencias largas, algo crítico para procesar flujos de cámara de robot de forma continua. El encoder visual es el mismo que emplea Qwen3-VL e incorpora embedding temporal de parches, lo que habilita localización de eventos a nivel de segundo y soporte nativo de vídeo. La model card no detalla el número exacto de tokens de entrenamiento ni la composición del dataset, ni si hubo fases de RLHF o DPO.
 
-El repositorio no documenta el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO; esa información no está disponible en el material proporcionado. La innovación técnica destacable del paquete es la materialización serial del checkpoint: se carga el modelo original una vez en bf16 (ajustándolo a 8 GB), se guardan los pesos NF4 junto con el procesador y se verifica que el checkpoint recarga como 4 bits y responde a una consulta de prueba. El script de reproducción es `tools/build_qwen_vlm_nf4_checkpoint.py`.
+El paquete de OpenRAL no reentrena el modelo: lo envuelve en un manifiesto rSkill con rol `s2` y lo sirve mediante un sidecar (`tools/qwen_vlm_sidecar.py`) que arranca el modelo en su propio entorno virtual y expone un protocolo ZMQ REQ/REP con msgpack. La variante NF4 se construye con `tools/build_qwen_vlm_nf4_checkpoint.py`, que materializa el modelo upstream en bf16 de forma serializada y guarda los pesos cuantizados junto al procesador, verificando que el checkpoint recarga como 4-bit. La innovación destacable es la atención lineal híbrida, que permite manejar secuencias de vídeo largas con menor coste que un transformer de atención cuadrática completa.
 
 ## Capacidades
 
-- Comprensión de imagen RGB y vídeo: acepta fotogramas o clips y responde preguntas abiertas sobre la escena.
-- Razonamiento espacial y grounding: localización de objetos y relaciones posicionales ("describe la posición relativa de la taza y el cuenco").
-- Localización temporal de eventos en vídeo a nivel de segundo.
-- Respuesta en lenguaje natural de forma libre, fundamentada en el contenido visual.
-- Multilingüismo: el modelo base soporta 201 idiomas, aunque la model card del paquete declara solo inglés.
-- Integración como herramienta de solo lectura (`query_scene`) en un bucle de razonamiento de agente; no soporta tool calling genérico ni ejecución de acciones.
-- No dispone de modo "thinking" explícito, salida de audio ni capacidades de control motor.
+- Comprensión de escena a partir de imágenes RGB o fotogramas de vídeo más una consulta en lenguaje natural, devolviendo una respuesta de texto libre.
+- Razonamiento espacial: posiciones relativas entre objetos, consultas del tipo "dónde está X".
+- Localización de eventos a nivel de segundo en vídeo, gracias al embedding temporal de parches.
+- Grounding espacial con resultados declarados de RefCOCO en torno a 80,6 de media.
+- Soporte multilingüe amplio (201 idiomas según la model card del modelo base).
+- Modo de razonamiento ("thinking") activable en el sidecar, según el ejemplo de preview.
+- El paquete es embodiment-agnóstico y no emite acciones ni controla articulaciones de `ros2_control`.
+- No se documenta soporte de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- Verificación de estado de tareas de manipulación: el modelo responde a preguntas como "¿ha completado el robot la tarea de pick-and-place?" a partir de los fotogramas de la cámara, alimentando el siguiente ciclo de razonamiento del agente.
-- Comprobación de colisiones y despeje del gripper: consultas del tipo "¿está el gripper libre de obstáculos?" permiten validar una trayectoria antes de ejecutarla, con la ventaja de que el modelo cabe en la misma GPU de 8 GB que el resto de la pila S1.
-- Descripción de escena para planificación: inventario de objetos sobre una mesa y sus posiciones relativas, útil como entrada textual para un planificador de alto nivel.
-- Monitorización de flujos de cámara continua: la atención lineal 3:1 y el contexto de 256K permiten procesar secuencias de vídeo largas sin el coste cuadrático de un transformer completo.
-- Asistencia a operadores en teleoperación: respuestas en lenguaje natural sobre lo que ve la cámara para operadores remotos o para registro y auditoría de incidentes.
-- Prototipado en robótica de investigación con hardware de consumo: al residir en unos 3,3 GB en NF4, permite desplegar percepción visual semántica en estaciones de trabajo con RTX 4070 o similares, sin GPU de centro de datos.
-- Evaluación comparativa de modelos VLM en entornos embebidos: sirve como referencia de eficiencia frente a alternativas de mayor tamaño en tareas de scene understanding.
+- Comprensión de escena en manipulación robótica: dado un fotograma de cámara, el modelo responde qué objetos hay sobre la mesa y en qué estado, útil como paso de percepción lenta antes de que una política rápida (S1) decida la acción.
+- Verificación de finalización de tareas: consultas como "¿ha terminado la tarea de pick-and-place?" permiten cerrar bucles de control de alto nivel sin sensores adicionales.
+- Detección de colisiones inminentes: preguntar si el gripper está despejado de obstáculos antes de ejecutar un movimiento, usando la imagen actual del efector.
+- Descripción de relaciones espaciales: generar descripciones de posiciones relativas entre objetos para alimentar planificadores simbólicos o interfaces de usuario.
+- Análisis de vídeo de operaciones: con contexto de 256K y soporte nativo de vídeo, procesar clips de una maniobra completa para localizar el instante en que ocurrió un evento.
+- Asistencia en teleoperación: ofrecer al operador respuestas en lenguaje natural sobre lo que ve la cámara del robot, reduciendo la carga cognitiva.
+- Investigación en robótica con restricciones de VRAM: la variante NF4 (3,3 GB residentes) permite ejecutar percepción y política en una GPU de 8 GB, útil en laboratorios con hardware consumer.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card del paquete (no verificados de forma independiente):
+Los únicos datos publicados en la información disponible son los de la comparativa de la model card frente a Qwen2.5-VL-7B:
 
-| Benchmark | Qwen3.5-4B (este skill) | Qwen2.5-VL-7B |
+| Benchmark | Qwen3.5-4B (este paquete) | Qwen2.5-VL-7B |
 |---|---|---|
 | VideoMME (con subtítulos) | 83,5 % | ~72 % |
 | MLVU | 82,8 % | ~73 % |
-| RefCOCO (promedio) | ~80,6 | no disponible |
-| VRAM en NF4 | 2,5 GB declarados; ~3,3 GB residentes medidos | no disponible |
-| VRAM en BF16 | ~8 GB | ~13 GB |
+| RefCOCO (media) | ~80,6 | no disponible |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto para este paquete.
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,5 GB declarados como mínimo (`min_vram_gb` en int4); ~3,3 GB residentes medidos en carga real en NF4. En bf16, ~8 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para NF4; validado en NVIDIA RTX 4070 Laptop (8 GB). Para bf16 se recomienda 12-16 GB (RTX 4080/4090, A100, H100).
-- Cabe en GPU de consumo: sí, en RTX 4070 y superiores con 8 GB o más.
-- Opciones de despliegue: el paquete está diseñado para el runtime de OpenRAL (sidecar ZMQ REQ/REP con msgpack y backend `QwenSceneVlm`); el checkpoint NF4 con `quantization_config` de bitsandbytes es cargable con PyTorch + bitsandbytes + Transformers. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia: 3.000 ms declarados por el autor (`latency_ms`), coherente con el rol S2 de razonamiento lento (~0,2-1 Hz). No se proporcionan cifras de throughput.
+- VRAM en bf16: unos 9,3 GB de pesos, por lo que se recomienda una GPU de al menos 12 GB.
+- VRAM en NF4: 2,5 GB declarados como mínimo y unos 3,3 GB medidos en residente, sin pico de carga en bf16.
+- Cabe en GPU consumer de 8 GB en la variante NF4; en bf16 requiere 12 GB o más.
+- GPUs recomendadas: RTX 4090, A100 o H100 para bf16; RTX 3060/4060 Ti de 8-16 GB o similares para NF4.
+- Despliegue: runtime propio de OpenRAL mediante sidecar ZMQ (`tools/qwen_vlm_sidecar.py`) sobre PyTorch; la información no menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia declarada: 3.000 ms en el manifiesto; en el ejemplo de preview se reportan unos 22 s para una consulta con thinking activado sobre un fotograma de 480×480.
+- La variante int4/NF4 requiere OpenRAL Pro; la versión open source solo carga fp32, fp16 y bf16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | VideoMME | MLVU | VRAM (cuantizado) | Licencia |
-|---|---|---|---|---|---|---|
-| rskill-qwen35_4b-any-general-nf4 (Qwen3.5-4B) | 4,54 B | 256K (ext. 1M) | 83,5 % | 82,8 % | ~3,3 GB (NF4) | Apache-2.0 (checkpoint requiere OpenRAL Pro) |
-| Qwen2.5-VL-7B | 7 B | no disponible en la información | ~72 % | ~73 % | ~13 GB (BF16) | Apache-2.0 |
-| Qwen3-VL (encoder compartido) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Vídeo (VideoMME) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B (este paquete) | 4B | 256K (ext. 1M) | 83,5 % | Apache-2.0 | Hugging Face; NF4 vía OpenRAL Pro |
+| Qwen2.5-VL-7B | 7B | no disponible | ~72 % | Apache-2.0 | Hugging Face |
+| Qwen3-VL (encoder compartido) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a los datos aportados por el autor; no se dispone de cifras independientes para Qwen3-VL ni para otros VLM de tamaño similar en la información proporcionada.
+La información disponible solo permite comparar de forma directa con Qwen2.5-VL-7B, sobre el que el modelo base declara ventaja en todos los benchmarks de vídeo pese a tener 3B parámetros menos y ocupar bastante menos VRAM.
 
 ## Limitaciones y advertencias
 
-- El checkpoint cuantizado en NF4 requiere OpenRAL Pro según la ADR-0123 del proyecto; la versión open source de OpenRAL solo carga pesos fp32, fp16 y bf16. La licencia Apache-2.0 aplica a los pesos, pero el acceso al formato cuantizado está restringido por la herramienta.
-- La model card del paquete declara únicamente inglés (`language: en`), pese a que el modelo base anuncia 201 idiomas; el rendimiento multilingüe real no está documentado.
-- Es un componente de percepción de solo lectura: no ejecuta acciones, no controla articulaciones y no debe usarse como política de control.
-- Latencia declarada de 3.000 ms y frecuencia de ~0,2-1 Hz, insuficiente para control reactivo en bucle cerrado (S1); está pensado para razonamiento lento.
-- Riesgo de alucinación inherente a los VLM: las respuestas sobre la escena pueden ser incorrectas sin que el modelo lo indique; conviene validar en tareas críticas.
-- Los benchmarks (VideoMME, MLVU, RefCOCO) proceden del autor y no se han verificado de forma independiente.
-- No se documentan sesgos específicos, composición del dataset de entrenamiento ni procesos de alineación (RLHF/DPO), lo que dificulta evaluar riesgos de sesgo.
-- El repositorio tiene 171 descargas y 0 likes en el momento de la consulta, con lo que la validación por parte de la comunidad es escasa.
-- El campo `inference: false` en los metadatos indica que el modelo no está pensado para inferencia directa a través del pipeline estándar de Hugging Face, sino a través del runtime de OpenRAL.
+- El paquete declara únicamente el idioma inglés, aunque el modelo base soporte 201 idiomas; el rendimiento real en castellano no está documentado.
+- Es un componente de percepción: emite texto y nunca controla articulaciones, por lo que no debe usarse como política de control.
+- La variante NF4 (int4) requiere OpenRAL Pro; el repositorio abierto solo carga pesos fp32, fp16 y bf16.
+- La latencia con thinking activado puede ser alta (unos 22 s en el ejemplo de preview), incompatible con bucles de control rápidos.
+- Riesgo de alucinación inherente a los modelos de lenguaje: las respuestas sobre la escena pueden ser plausibles pero incorrectas, y en robótica eso puede derivar en decisiones erróneas.
+- No se documentan sesgos específicos ni evaluaciones de seguridad en la información disponible.
+- El modelo base tiene 4B parámetros; para tareas que exijan razonamiento complejo puede quedar por debajo de modelos mayores.
+- El repositorio tiene muy poca tracción (67 descargas, 0 likes) y la fecha de actualización es reciente, por lo que la madurez del ecosistema de integración es limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OpenRAL/rskill-qwen35_4b-any-general-nf4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- README del rSkill en GitHub: https://github.com/OpenRAL/openral/blob/master/rskills/qwen35-4b-nf4/README.md
-- Repositorio OpenRAL: https://github.com/OpenRAL/openral

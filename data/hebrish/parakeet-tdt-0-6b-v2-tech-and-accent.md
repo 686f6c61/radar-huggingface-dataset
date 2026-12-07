@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Parakeet-TDT-0.6B-v2-Tech-And-Accent es un modelo de reconocimiento automático del habla (ASR) en inglés, publicado por el usuario Hebrish en Hugging Face como un ajuste fino (fine-tuning) del modelo base `nvidia/parakeet-tdt-0.6b-v2` de NVIDIA. El modelo parte de la arquitectura Parakeet con decodificador TDT (Token-and-Duration Transducer) de NVIDIA NeMo, y está orientado a dos escenarios concretos: vocabulario técnico (tech vocabulary) y adaptación a acentos, con mención explícita al inglés irlandés (irish-english) en sus etiquetas.
+Parakeet-TDT-0.6B-v2-Tech-And-Accent es un ajuste fino (fine-tune) del modelo de reconocimiento automatico del habla NVIDIA Parakeet-TDT-0.6B-v2, publicado por el usuario Hebrish en Hugging Face. El modelo parte de la arquitectura FastConformer-TDT de NVIDIA, con aproximadamente 618 millones de parametros, y esta especializado en la transcripcion de dictado en ingles con vocabulario tecnico y adaptacion a acentos, incluyendo el ingles irlandes. Se distribuye tanto en formato NeMo nativo como en ONNX y GGUF, lo que facilita su despliegue en distintos entornos de inferencia.
 
-El modelo tiene 617.869.958 parámetros (aproximadamente 0,6 mil millones), lo que lo sitúa en la gama ligera de ASR, adecuada para despliegue en producción con latencia baja. Se distribuye en formatos NeMo, ONNX y GGUF, lo que facilita su integración tanto en pipelines de servidor como en entornos de inferencia optimizados. Su licencia es CC-BY-4.0, permisiva para uso comercial con atribución.
+La relevancia de este ajuste radica en su enfoque practico: mejora la transcripcion de terminos tecnicos y de nombres propios que los modelos ASR generalistas suelen deformar, y refuerza el rendimiento sobre acentos no estadounidenses. El entrenamiento se realizo sobre un dataset propio (Parakeet-V2-Blend-No-Hebrew) combinado con corpus publicos como LibriSpeech y un conjunto de frases leidas de dominio publico.
 
-La relevancia de este modelo radica en su especialización: los ASR genéricos suelen fallar con terminología técnica (nombres de librerías, siglas, comandos) y con acentos no estándar. Este ajuste fino intenta cubrir ambas carencias combinando datasets de vocabulario técnico, frases leídas en voz alta y LibriSpeech. El acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es CC-BY-4.0, lo que permite uso comercial con atribucion. El modelo solo declara soporte para ingles y esta pensado para dictado y transcripcion, no como un sistema ASR multilingue general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Parakeet con decodificador TDT (Token-and-Duration Transducer), framework NVIDIA NeMo |
-| Parámetros totales | 617.869.958 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | FastConformer con decodificacion TDT (Token-and-Duration Transducer) |
+| Parametros totales | 617.869.958 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (se distribuye en NeMo, ONNX y GGUF; no se detallan niveles de cuantización) |
-| Idiomas soportados | en (inglés) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | NeMo, ONNX, GGUF |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos ONNX y GGUF, sin detalle de variantes) |
+| Idiomas soportados | Ingles (en), con enfasis en acentos y vocabulario tecnico |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | NeMo nativo, ONNX, GGUF |
+| Tamano del repositorio | 5,6 GB |
+| Modelo base | nvidia/parakeet-tdt-0.6b-v2 |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Parakeet de NVIDIA, un sistema ASR de tipo transducer con decodificador TDT. Los transductores TDT predicen conjuntamente tokens y duraciones, lo que permite un alineamiento más eficiente que los transductores clásicos y reduce el coste computacional en la decodificación. El modelo base `nvidia/parakeet-tdt-0.6b-v2` es un ASR en inglés de 0,6 mil millones de parámetros entrenado por NVIDIA; este ajuste fino conserva esa arquitectura y añade especialización.
+El modelo hereda la arquitectura FastConformer de NVIDIA, un encoder convolucional-aumentado de tipo transformer optimizado para audio, combinado con un decodificador TDT (Token-and-Duration Transducer). La decodificacion TDT predice conjuntamente el token emitido y su duracion, lo que reduce el numero de pasos de decodificacion y mejora la eficiencia frente a los transductores clasicos. El modelo base Parakeet-TDT-0.6B-v2 es un sistema ASR en ingles de ~0,6 mil millones de parametros entrenado por NVIDIA sobre grandes volumenes de audio.
 
-El entrenamiento del ajuste fino utiliza tres datasets según las etiquetas del repositorio: `Hebrish/Parakeet-V2-Blend-No-Hebrew` (mezcla propia del autor), `danielrosehill/Read-Aloud-Voice-Sentences` (frases leídas en voz alta) y `openslr/librispeech_asr` (LibriSpeech). No se dispone de información sobre el número de tokens de audio, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF/DPO (poco habituales en ASR). Tampoco se documentan innovaciones técnicas adicionales más allá de las propias del modelo base.
+El ajuste fino se realizo sobre el dataset Hebrish/Parakeet-V2-Blend-No-Hebrew, una mezcla propia orientada a vocabulario tecnico y adaptacion de acentos, complementada con danielrosehill/Read-Aloud-Voice-Sentences y openslr/librispeech_asr. No se especifican en la informacion disponible el numero de tokens de audio, la composicion exacta de la mezcla ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en ASR). Tampoco se detallan innovaciones adicionales mas alla de las propias del modelo base.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés (transcripción de audio a texto).
-- Especialización en vocabulario técnico: términos de programación, nombres de herramientas, siglas y comandos.
-- Adaptación a acentos, con mención explícita al inglés irlandés en las etiquetas del modelo.
-- Adecuado para dictado (dictation) según las etiquetas del repositorio.
-- Despliegue en múltiples formatos: NeMo (nativo), ONNX y GGUF.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá de la transcripción.
-- Capacidades multilingües: solo inglés (`en`).
+- Reconocimiento automatico del habla (ASR) en ingles con salida de transcripcion.
+- Mejora en vocabulario tecnico: terminos de ingenieria, informatica y nombres propios.
+- Adaptacion a acentos, con mencion explicita al ingles irlandes.
+- Orientado a dictado: transcripcion de voz a texto en flujos de escritura.
+- Exportacion a ONNX y GGUF para inferencia en distintos runtimes.
+- No se declara soporte de tool calling, function calling ni comportamiento agentico.
+- No se declara capacidad multilingue mas alla del ingles.
+- No se declara vision, audio generativo ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Dictado técnico para desarrolladores: el modelo está ajustado con vocabulario técnico, por lo que transcribe con mayor fidelidad nombres de librerías, funciones y comandos que un ASR genérico, reduciendo correcciones manuales en editores de código o notas.
-- Transcripción de reuniones de ingeniería: al manejar terminología técnica y acentos no estándar, es adecuado para actas de reuniones donde se discuten arquitecturas, APIs o siglas internas.
-- Subtitulado de contenido técnico en inglés: para vídeos, tutoriales o charlas con acento irlandés o vocabulario especializado, el ajuste fino mejora la precisión frente al modelo base.
-- Asistentes de voz para entornos de desarrollo: integrado en herramientas de voz a texto para consultar documentación o dictar comandos, aprovechando su tamaño ligero (0,6B) para latencia baja.
-- Transcripción de entrevistas o soporte técnico: útil en atención al cliente donde aparecen términos de producto y acentos variados, con despliegue en ONNX o GGUF para entornos con recursos limitados.
-- Pipelines de accesibilidad: generación de transcripciones en tiempo real para personas con dificultades auditivas en contextos técnicos, con formatos ONNX/GGUF que permiten inferencia en CPU o GPU modesta.
-- Investigación en adaptación de acentos: como punto de partida para estudiar fine-tuning de ASR sobre acentos específicos (irlandés) y vocabulario de dominio.
+- Dictado tecnico para desarrolladores: transcripcion de notas de voz con terminologia de programacion, nombres de librerias y comandos, donde el ajuste sobre vocabulario tecnico reduce errores frente a modelos generalistas.
+- Documentacion por voz en entornos de ingenieria: conversion de explicaciones habladas en borradores de documentacion o tickets, aprovechando la adaptacion al lexico especializado.
+- Subtitulado de reuniones tecnicas en ingles: transcripcion de sesiones de arquitectura o retrospectivas donde aparecen siglas y terminos de dominio.
+- Atencion al cliente con agentes irlandeses o acentos no estadounidenses: el ajuste de acento mejora la tasa de acierto en centros de contacto con plantillas de habla no estandar.
+- Investigacion en ASR: modelo de referencia para experimentos de adaptacion de hablante y evaluacion de fine-tuning sobre FastConformer-TDT.
+- Despliegue ligero en local: los formatos ONNX y GGUF permiten integrar el modelo en aplicaciones de escritorio o servidores modestos sin depender de la pila NeMo completa.
+- Evaluacion comparativa de acentos: banco de pruebas para medir degradacion de WER entre acentos britanicos, irlandeses y estadounidenses.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 617,8 millones de parámetros, en FP16 el modelo ocupa aproximadamente 1,2 GB de pesos; en cuantizaciones de 8 bits o menores, el consumo se reduce por debajo de 1 GB, aunque no se documentan niveles concretos.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos 2-4 GB de VRAM libre debería poder ejecutarlo en FP16, pero no hay validación publicada.
-- Cabe en GPU de consumo: previsiblemente sí (RTX 3060, RTX 4060, RTX 4090, etc.), dado el tamaño del modelo, aunque no se confirma en la documentación.
-- Opciones de despliegue: NVIDIA NeMo (nativo), ONNX Runtime (formato ONNX) y llama.cpp u otros motores compatibles con GGUF (formato GGUF). No se detallan integraciones con vLLM o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con ~618 millones de parametros, la inferencia en precision completa requiere del orden de 2,5 a 3 GB; en cuantizaciones de 8 bits o inferiores puede situarse por debajo de 1,5 GB (estimacion orientativa, no confirmada en la informacion disponible).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; A100, H100 o L40S para despliegues de alto throughput por lotes.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y equivalentes.
+- Opciones de despliegue: NeMo Toolkit (ruta nativa), ONNX Runtime para los pesos ONNX, llama.cpp u otros runtimes compatibles con GGUF para los pesos GGUF. No se confirma soporte especifico de vLLM o TGI, orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Formatos | Notas |
+| Modelo | Parametros | Idiomas | Formatos | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Hebrish/Parakeet-TDT-0.6B-v2-Tech-And-Accent | 617,9 M | en | cc-by-4.0 | NeMo, ONNX, GGUF | Ajuste fino para vocabulario técnico y acentos |
-| nvidia/parakeet-tdt-0.6b-v2 | no disponible en la información | en | no disponible en la información | no disponible en la información | Modelo base del que deriva este ajuste |
-| Whisper (variantes de OpenAI) | varía según variante | multilingüe | MIT (variantes open source) | múltiples | Referencia generalista de ASR; no comparable en especialización técnica con los datos disponibles |
+| Hebrish/Parakeet-TDT-0.6B-v2-Tech-And-Accent | ~618 M | Ingles (acentos) | NeMo, ONNX, GGUF | CC-BY-4.0 | Restringido (gated) |
+| nvidia/parakeet-tdt-0.6b-v2 | ~600 M | Ingles | NeMo | CC-BY-4.0 | Publico |
+| OpenAI Whisper large-v3 | ~1550 M | Multilingue | PyTorch, ONNX, GGUF | MIT | Publico |
+| Distil-Whisper large-v3 | ~756 M | Multilingue (subconjunto) | PyTorch, ONNX | MIT | Publico |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+El ajuste de Hebrish se diferencia del modelo base de NVIDIA por su especializacion en vocabulario tecnico y acentos, a costa de un acceso restringido y una licencia con atribucion. Frente a Whisper, ofrece menor tamano y una arquitectura transducer mas adecuada para streaming, pero pierde cobertura multilingue.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`en`); no es multilingüe.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede complicar la automatización de pipelines.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar al autor y respetar los términos.
-- Al ser un ajuste fino sobre un modelo base de NVIDIA, hereda los sesgos y limitaciones del modelo original, no documentados en esta ficha.
-- Riesgo de alucinación en ASR: posible generación de texto plausible pero incorrecto en audio ruidoso o con acentos no cubiertos por el ajuste.
-- La especialización en vocabulario técnico y acento irlandés puede degradar el rendimiento en dominios o acentos no representados en el dataset de ajuste.
-- No se documentan métricas de evaluación (WER, etc.) ni el tamaño exacto del dataset de entrenamiento, lo que dificulta estimar su calidad frente al modelo base.
-- El repositorio tiene muy poca tracción (46 descargas, 0 likes en el momento de la consulta), por lo que la validación comunitaria es escasa.
+- Solo soporta ingles; no es adecuado para transcripcion en castellano u otros idiomas.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face y disponer de cuenta autenticada.
+- Licencia CC-BY-4.0: el uso comercial es posible, pero exige atribucion al autor y al modelo base.
+- Riesgo de alucinacion en audio con ruido, silencios largos o habla solapada, comun en modelos transducer.
+- El ajuste sobre un dataset propio y de dominio especifico puede degradar el rendimiento en dominios alejados del tecnico o del dictado.
+- No se documentan sesgos demograficos ni de acento mas alla de la mencion al ingles irlandes; conviene evaluar con muestras propias antes de produccion.
+- No hay datos publicados de WER ni de benchmarks que permitan validar las mejoras declaradas.
+- La ventana de contexto de audio no esta documentada; para audios largos sera necesario segmentar.
+- El repositorio tiene muy pocas descargas y ningun like, lo que sugiere escasa validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hebrish/Parakeet-TDT-0.6B-v2-Tech-And-Accent
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
-- Dataset de mezcla: https://huggingface.co/datasets/Hebrish/Parakeet-V2-Blend-No-Hebrew
-- Dataset Read-Aloud-Voice-Sentences: https://huggingface.co/datasets/danielrosehill/Read-Aloud-Voice-Sentences
-- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr
+- Dataset de ajuste: https://huggingface.co/datasets/Hebrish/Parakeet-V2-Blend-No-Hebrew
+- Dataset complementario: https://huggingface.co/datasets/danielrosehill/Read-Aloud-Voice-Sentences
+- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
 - DOI: https://doi.org/10.57967/hf/11115

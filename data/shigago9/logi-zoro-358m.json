@@ -56,5 +56,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "EcoleDirecte",
+      "url": "https://www.ecoledirecte.com/login",
+      "snippet": "EcoleDirecte : Bienvenue sur le site internet Ecole Directe. Espace famille, élève, personnel, enseignant ...Read more"
+    },
+    {
+      "title": "Ecole direct - Forum Logiciels - CommentCaMarche",
+      "url": "https://forums.commentcamarche.net/forum/affich-37323812-ecole-direct",
+      "snippet": "Aug 24, 2021 · Bonjour, j aimerai savoir pourquoi je ne peux plus passer à l espace famille quand je vais sur l application ecole …Read more"
+    }
+  ]
 }

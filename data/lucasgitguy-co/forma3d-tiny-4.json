@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/forma3d-tiny-4",
   "created_at": "2026-11-08T09:56:49.000Z",
-  "updated_at": "2026-11-08T09:58:11.000Z",
+  "updated_at": "2026-12-06T06:26:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-3d",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 72,
+  "downloads_30d": 75,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Lucasgitguy-co/forma3d-tiny · Hugging Face",
-      "url": "https://huggingface.co/Lucasgitguy-co/forma3d-tiny",
-      "snippet": "Forma3D-Tiny v0.2 An experimental compact image-to-Gaussian model post-trained from Image3D Student's synthetic demonstration checkpoint. This is a coarse research baseline, not a general-purpose photo-to-3D model. Its grid is 16 cubed and it has 306,321 parameters. Selected checkpoint: step 4800; completed run: 5000 steps."
-    },
-    {
-      "title": "3D models - a Lucasgitguy-co Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/Lucasgitguy-co/3d-models",
-      "snippet": "Research prototypes that turn a single image into a 3D Gaussian-splat object."
-    }
-  ]
+  "sources": []
 }

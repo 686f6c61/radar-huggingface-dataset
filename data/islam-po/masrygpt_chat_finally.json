@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 374,
+  "downloads_30d": 362,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",
@@ -63,8 +63,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "ISLAM-PO/MasryGPT-Chat-1.5B",
-  "renamed_at": "2026-11-11T02:55:53.505Z",
+  "renamed_to": "Islam-ALnashar/MasryGPT-Chat-1.5B",
+  "renamed_at": "2026-12-07T03:37:07.380Z",
   "benchmarks": [],
   "sources": []
 }

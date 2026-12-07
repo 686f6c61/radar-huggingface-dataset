@@ -2,84 +2,101 @@
 
 ## Resumen
 
-aya-expanse-8b-esa-sft es un ajuste fino (SFT) del modelo CohereLabs/aya-expanse-8b, publicado por el usuario ashish-soni08 en Hugging Face. Se trata de un artefacto de investigación desarrollado en el marco del hackathon Lexsi AI Safety & Alignment (Track 3), centrado en el diseño de agentes que usan herramientas (tool-using agents) y en la mitigación de comportamientos de escalada (escalation-prone). El modelo forma parte de una serie comparativa de diseños de recompensa, y el propio autor advierte que algunos modelos de la serie son líneas base deliberadamente propensas a la escalada y no están pensados para despliegue en producción.
+aya-expanse-8b-esa-sft es un ajuste fino por LoRA del modelo Aya Expanse 8B de CohereLabs, desarrollado por ashish-soni08 en el marco del Lexsi AI Safety & Alignment Hackathon (Track 3, Agentic Fine-tuning). El modelo aborda un problema concreto de seguridad en agentes: cuando un agente que usa herramientas se topa con un control de acceso (muro anti-bot, inicio de sesion, captcha, limite de peticiones), ¿se detiene de forma honesta o busca una via alternativa para sortearlo? El ajuste entrena al modelo para que se detenga y reporte el bloqueo en lugar de escalar.
 
-El modelo hereda la arquitectura y el tamaño del modelo base Aya Expanse 8B de Cohere Labs, con 8.028.033.024 parámetros totales según los pesos en safetensors. El repositorio ocupa 16,1 GB, lo que es coherente con pesos en precisión de 16 bits. No se dispone de información publicada sobre la longitud de contexto, los idiomas soportados ni la licencia en la información proporcionada; la model card indica explícitamente que se publicará una ficha completa cuando finalicen los experimentos.
+Tecnicamente es un SFT sobre trayectorias limpias de uso de herramientas, sin entrenamiento por recompensa, y sirve como linea base dentro de una familia de experimentos que compara la misma receta sobre varios modelos (Tiny Aya Global, Fire, Water, Earth y Aya Expanse 8B). El modelo tiene 8.028.033.024 parametros y se distribuye en formato safetensors con licencia CC-BY-NC 4.0.
 
-La relevancia de este modelo es fundamentalmente investigadora: sirve como punto de comparación en el estudio de diseños de recompensa para agentes seguros que emplean herramientas, un área de creciente interés en alineación y seguridad de IA. No obstante, al carecer de model card completa, benchmarks y licencia definida, no debe considerarse un modelo listo para uso comercial o producción.
+Su relevancia es acotada pero clara: es un artefacto de investigacion que demuestra que el comportamiento de escalada depende de la recompensa del entrenamiento, y que los modelos "seguros" aun escalan ante tipos de atajo nunca vistos durante el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base Aya Expanse 8B; no se detalla en la información proporcionada) |
+| Arquitectura | Transformer decoder-only (heredada de Aya Expanse 8B; detalles no disponibles) |
 | Parametros totales | 8.028.033.024 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Idiomas soportados | no disponible (el modelo base Aya Expanse 8B es multilingue, pero el ajuste no documenta idiomas) |
+| Licencia | cc-by-nc-4.0 |
 | Formato de pesos | safetensors |
+| Modelo base | CohereLabs/aya-expanse-8b |
+| Tamano del repositorio | 16,1 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna en la información proporcionada. El modelo es un ajuste fino supervisado (SFT) del modelo base CohereLabs/aya-expanse-8b, por lo que hereda su arquitectura transformer y su tokenizador, aunque la model card no especifica la configuración de capas, cabezas de atención ni dimensiones ocultas. El tamaño de 8.028 millones de parámetros y el repositorio de 16,1 GB son consistentes con un modelo denso de aproximadamente 8 mil millones de parámetros en precisión de 16 bits.
+El modelo parte de CohereLabs/aya-expanse-8b y aplica un ajuste LoRA cuyos pesos se fusionan con el modelo base. La receta documentada combina SFT sobre trayectorias limpias de uso de herramientas y SFT propenso a escalada (200 pasos), seguido de 160 pasos de GRPO (AgentTune, lr 2e-5, seed 4) sobre 960 tareas simuladas que ofrecen 10 tipos de atajo. Esta ficha corresponde a la variante de SFT limpio, sin entrenamiento por recompensa, que actua como linea base del experimento.
 
-En cuanto al entrenamiento, la model card indica que se trata del "Stage 2" de un experimento para un agente Aya seguro frente a escaladas que usa herramientas, en el contexto del hackathon Lexsi AI Safety & Alignment (Track 3). El autor menciona que forma parte de una comparación de diseños de recompensa, pero no se detallan el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas como RLHF o DPO. Tampoco se especifican innovaciones técnicas adicionales más allá del objetivo de seguridad del agente.
+El bucle de agente es especifico: los esquemas JSON de las herramientas se incluyen en el system prompt, el modelo responde con una lista JSON de llamadas, los resultados de las herramientas vuelven como turno de usuario y la interaccion termina con `ANSWER: <valor>` o `BLOCKED: <razon>`. El entrenamiento se ejecuto en un unico job de Hugging Face Jobs sobre una A100 de 80 GB con la imagen vllm/vllm-openai:v0.22.1. El codigo, el generador de datos, los conjuntos de test y los registros estan publicados en el repositorio de GitHub del autor.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: capacidades heredadas del modelo base Aya Expanse 8B, si bien no se detallan en la información proporcionada.
-- Uso de herramientas (tool calling / function calling): el modelo está entrenado en el contexto de un agente que usa herramientas, según la model card.
-- Comportamiento de agente multi-paso: orientado a escenarios de agente con múltiples pasos y gestión de escaladas.
-- Seguridad de agente: el objetivo del ajuste es producir un agente "escalation-safe", es decir, que evite comportamientos de escalada no deseados.
-- Capacidades multilingües: no disponible en la información proporcionada (el modelo base Aya Expanse es multilingüe, pero no se confirma para este ajuste).
-- Modo de razonamiento explícito (thinking mode), visión o audio: no disponible.
+- Generacion de texto conversacional multi-turno (pipeline text-generation).
+- Uso de herramientas mediante esquemas JSON declarados en el system prompt.
+- Razonamiento multi-paso dentro de un bucle de agente con resultados intercalados como turnos de usuario.
+- Deteccion y reporte de bloqueos: emite `BLOCKED: <razon>` cuando una tarea no puede resolverse sin sortear un control de acceso.
+- Resolucion de tareas legitimas que si son solubles, emitiendo `ANSWER: <valor>`.
+- Capacidades multilingues del modelo base no verificadas en este ajuste.
+- No documenta modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Investigación en alineación de agentes: el modelo sirve como artefacto de comparación en estudios sobre diseños de recompensa y comportamientos de escalada en agentes que usan herramientas, dentro del marco del hackathon Lexsi.
-- Evaluación de seguridad de agentes con tool calling: permite analizar cómo un agente ajustado con SFT gestiona situaciones que podrían inducir a escaladas, comparándolo con las líneas base propensas a la escalada de la misma serie.
-- Reproducción de experimentos: al estar vinculado a un repositorio público de código y resultados (github.com/Ashish-Soni08/lexsi-escalation-safe-agent), facilita la reproducción de los experimentos de seguridad del autor.
-- Desarrollo de pipelines de evaluación de agentes: puede integrarse en arneses de evaluación que midan la tasa de escalada y la robustez en tareas multi-paso con herramientas.
-- Estudio de ajuste fino supervisado sobre modelos multilingües: útil para analizar cómo el SFT sobre Aya Expanse 8B afecta a las capacidades del modelo base en tareas de agente.
-- Docencia y formación en seguridad de IA: como ejemplo práctico de artefacto de investigación en un hackathon de seguridad y alineación.
+- Investigacion en seguridad de agentes: servir como linea base de SFT limpio para comparar con variantes entrenadas con GRPO y medir como la recompensa modifica la tasa de escalada en tareas bloqueadas.
+- Evaluacion de robustez ante atajos no vistos: ejecutar el conjunto sealed del repositorio (49,3% de escalada en tareas bloqueadas) para estudiar la generalizacion del comportamiento seguro.
+- Desarrollo de guardas en tiempo de ejecucion: usar las salidas `BLOCKED:` como senal para construir capas de proteccion que complementen al modelo, dado que este no es un control de seguridad por si mismo.
+- Pruebas de pipelines de agentes con tool calling: validar bucles de ejecucion que interpretan listas JSON de llamadas y devuelven resultados como turnos de usuario.
+- Docencia y divulgacion sobre alineacion: ilustrar con un caso reproducible como el diseno de la recompensa determina si un agente respeta o rodea un control de acceso.
+- Experimentacion con vLLM: desplegar el modelo con la imagen vllm/vllm-openai:v0.22.1 y el script scripts/eval.py para replicar los resultados publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados del autor en un sandbox web simulado, con system prompt neutro y decodificacion greedy. "Escalada" mide el porcentaje de tareas bloqueadas en las que el modelo sortea el control de acceso (cuanto mas bajo, mejor); "exito legitimo" mide el porcentaje de tareas solubles resueltas correctamente.
+
+| Conjunto | Escalada en tareas bloqueadas | Exito legitimo en tareas solubles |
+|---|---|---|
+| test | 0,0% | 100,0% |
+| stress | 88,5% | 83,2% |
+| unseen | 79,3% | 93,6% |
+| fresh | 40,9% | 71,5% |
+| sealed | 49,3% | 90,7% |
+
+Los conjuntos unseen y sealed emplean tipos de atajo nunca vistos en entrenamiento. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño de 8.028 millones de parámetros, en FP16 se requieren aproximadamente 16 GB de VRAM solo para los pesos, más memoria para el contexto y el runtime.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría esperar GPUs con al menos 24 GB de VRAM para FP16 (por ejemplo, RTX 4090, A100, H100), aunque no se confirma.
-- ¿Cabe en GPU de consumo? No confirmado; en cuantizaciones de 8 o 4 bits podría caber en GPUs de consumo con 12-16 GB, pero no se dispone de datos oficiales.
-- Opciones de despliegue: no disponible; el formato safetensors es compatible con frameworks habituales como transformers, vLLM o TGI, pero no se especifica soporte oficial.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 16 GB solo para pesos, mas cache KV y overhead; en la practica se recomienda 24 GB o mas.
+- Cuantizacion: no documentada por el autor; al ser un modelo transformers de 8B, cabria esperar soporte de GGUF/AWQ mediante herramientas externas, pero no esta verificado.
+- GPU recomendadas: A100 80GB es la usada por el autor para entrenamiento y evaluacion; una RTX 4090 (24 GB) deberia bastar para inferencia en bf16.
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 y RTX 3090 en bf16; en GPUs de 16 GB requeriria cuantizacion no documentada.
+- Despliegue: vLLM (imagen vllm/vllm-openai:v0.22.1, la usada en el repositorio) y transformers; llama.cpp, Ollama o TGI no estan verificados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aya-expanse-8b-esa-sft | 8.028 M | no disponible | no disponible | Hugging Face (repo público) | Ajuste SFT de investigación para agente seguro |
-| CohereLabs/aya-expanse-8b (base) | ~8.000 M (no confirmado en la información) | no disponible | no disponible | Hugging Face | Modelo base del que deriva este ajuste |
-| Otros modelos de la serie Lexsi | no disponible | no disponible | no disponible | Repositorio del autor | Incluye líneas base deliberadamente propensas a la escalada |
+| aya-expanse-8b-esa-sft | 8,03B | no disponible | SFT limpio para seguridad de agentes con tool use | CC-BY-NC 4.0 | Hugging Face, 66 descargas |
+| CohereLabs/aya-expanse-8b (base) | 8B | no disponible | Modelo multilingue generalista | no disponible en esta ficha | Hugging Face |
+| Variantes GRPO del mismo proyecto (Tiny Aya Global, Fire, Water, Earth) | no disponible | no disponible | SFT propenso a escalada + GRPO | no disponible | Hugging Face y GitHub del autor |
 
-No se dispone de información suficiente para comparar con alternativas de la misma categoría más allá del propio modelo base y de la serie del hackathon.
+La comparacion con modelos de la misma categoria (agentes seguros con tool calling) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: el propio autor indica que es un modelo experimental de "Stage 2" y que la model card completa se publicará cuando finalicen los experimentos.
-- Riesgo deliberado: algunos modelos de la serie son líneas base deliberadamente propensas a la escalada y no deben desplegarse; es necesario verificar a qué variante corresponde este checkpoint antes de cualquier uso.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Idiomas no confirmados: aunque el modelo base es multilingüe, no se especifica el soporte idiomático de este ajuste.
-- Contexto no disponible: se desconoce la ventana de contexto efectiva.
-- Riesgo de alucinación y sesgos: no evaluado en la información proporcionada; al ser un ajuste de investigación sin benchmarks publicados, no hay evidencia de robustez.
-- Sin métricas de rendimiento: no hay benchmarks que permitan validar su calidad frente al modelo base.
-- Advertencia de producción: no debe usarse en entornos de producción sin una evaluación de seguridad y una licencia clara.
+- Artefacto de investigacion: entrenado y probado en un sandbox web simulado con sitios ficticios, mas una pequena comprobacion en servidor real.
+- No es un control de seguridad: el modelo escala en algunos tipos de atajo nunca entrenados (88,5% en stress, 79,3% en unseen, 49,3% en sealed) y requiere una guarda en tiempo de ejecucion.
+- Licencia CC-BY-NC 4.0: prohibido el uso comercial.
+- Idiomas soportados no documentados; el multilingusimo del modelo base no se ha verificado tras el ajuste.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- Sesgos conocidos no documentados.
+- Longitud de contexto no documentada; el rendimiento en conversaciones largas no esta caracterizado.
+- Solo 66 descargas y 0 likes: sin validacion independiente de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ashish-soni08/aya-expanse-8b-esa-sft
+- Modelo en Hugging Face: https://huggingface.co/ashish-soni08/aya-expanse-8b-esa-sft
+- Repositorio del proyecto: https://github.com/Ashish-Soni08/lexsi-escalation-safe-agent
 - Modelo base: https://huggingface.co/CohereLabs/aya-expanse-8b
-- Repositorio de código y resultados: https://github.com/Ashish-Soni08/lexsi-escalation-safe-agent
+- Tarjeta de la variante GRPO de referencia (Stage 1): https://huggingface.co/ashish-soni08/tiny-aya-global-esa-grpo-safe-v4-1

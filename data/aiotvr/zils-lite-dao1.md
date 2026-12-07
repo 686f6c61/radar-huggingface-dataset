@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Zils-lite-dao1 es un modelo de la familia Zils, publicada por AIOTVR bajo el identificador `zils-lite-dao1`. Se trata de un fine-tune completo (full fine-tune) del modelo padre Qwen, con la torre de lenguaje fusionada tras un proceso LoRA y la torre de visión sin modificar. El modelo se enmarca en el ecosistema Zils (antes conocido como Fez), un proyecto que entrena modelos pequeños de decisión mediante una competición en la red Bittensor (subnet 127). El proyecto Zils se orienta a devolver probabilidades para decisiones binarias, elecciones y puntuaciones, sin generar texto libre.
+Zils-lite-dao1 es un modelo multimodal de tipo image-text-to-text publicado por AIOTVR bajo licencia Apache 2.0. Se presenta como un ajuste fino LoRA secuencial sobre una base previa ("lite-items3") dentro de una familia interna denominada "zils" (pool d3-lite), orientada a lo que la model card describe como "surgical items stream data". El modelo declara 852.985.920 parametros totales y un repositorio de 3,4 GB en formato safetensors, con arquitectura etiquetada como qwen3_5 y requisito de codigo personalizado (`custom_code`).
 
-El modelo cuenta con 852.985.920 parámetros (aproximadamente 0,85B), lo que lo sitúa en la categoría de modelos pequeños orientados a despliegue eficiente. Según la model card, la arquitectura base es Qwen (tag `qwen3_5`), con pipeline `image-text-to-text`, lo que indica capacidades multimodales de entrada imagen y texto. El repositorio ocupa 1,7 GB y se distribuye en formato safetensors con licencia Apache 2.0.
+La relevancia del modelo es limitada y muy especifica: no es un lanzamiento de proposito general, sino un artefacto de investigacion interna de un autor individual, con 64 descargas y ningun "like" en el momento de la consulta. La model card emplea una jerga propia (k52.90, nb46.37, "soup anchor", "hotkey") que no se traduce en especificaciones estandar verificables, y no documenta idiomas, dataset de entrenamiento ni resultados de benchmarks convencionales.
 
-La relevancia de este modelo radica en su enfoque: un modelo compacto y multimodal pensado para tareas de decisión y clasificación dentro de un ecosistema de entrenamiento descentralizado. No obstante, la información pública disponible es muy limitada: no hay datos de benchmarks, idiomas soportados ni detalles del dataset de entrenamiento.
+Por tanto, esta ficha debe leerse como una evaluacion de un checkpoint experimental: util para quien quiera reproducir el pipeline declarado o inspeccionar los pesos, pero sin garantias de calidad, cobertura linguistica ni soporte. Cualquier uso en produccion exigiria una validacion propia exhaustiva.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basada en Qwen (tag `qwen3_5`), con torre de lenguaje y torre de visión |
-| Parámetros totales | 852.985.920 (≈0,85B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | qwen3_5 (segun tag del repositorio; detalles no disponibles) |
+| Parametros totales | 852.985.920 |
+| Parametros activos | no disponible (no se declara que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras variantes) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers, requiere `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un full fine-tune del modelo padre Qwen fijado por el proyecto, con la torre de lenguaje fusionada tras aplicar LoRA y la torre de visión intacta respecto al modelo original. La arquitectura es, por tanto, un transformer multimodal con pipeline `image-text-to-text`, capaz de procesar entradas combinadas de imagen y texto. El tag `qwen3_5` sugiere una base de la familia Qwen 3.5, aunque no se detalla la variante exacta ni el tamaño del modelo padre.
+La unica informacion tecnica disponible indica que se trata de un ajuste fino LoRA secuencial de un modelo previo denominado lite-items3, entrenado sobre lo que el autor llama "surgical items stream data": una combinacion de items2_cases, datos "gerrit" (9,9K), datos "gic" (2K) y un "doubled soup anchor". El objetivo de entrenamiento declarado es Brier/RPS, es decir, una funcion de perdida orientada a calibracion probabilistica (Brier score y ranked probability score), lo que sugiere un uso previsto de prediccion probabilistica mas que de generacion abierta.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. La model card menciona que el modelo fue "committed by hotkey in `zils-owner.json`", lo que apunta a un proceso de entrenamiento y publicación gestionado dentro de la infraestructura del proyecto Zils/Bittensor. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El tag de arquitectura apunta a una familia qwen3_5, pero no se especifican capas, dimensiones ocultas, mecanismo de atencion ni estrategia de entrenamiento multimodal (proyeccion de vision, resolucion de imagen, etc.). Tampoco se documentan el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo RLHF o DPO. El autor afirma "transferencia real verificada" sobre holdouts puros con cifras como 48,14 en "gerrit-unseen" y 50,06 en "gic-unseen", pero sin definir las metricas ni el protocolo de evaluacion.
 
 ## Capacidades
 
-- Procesamiento multimodal imagen-texto: el pipeline `image-text-to-text` indica capacidad de recibir imágenes junto con texto.
-- Generación conversacional: el tag `conversational` sugiere uso en diálogos multi-turno.
-- Orientación a decisiones: según la descripción del proyecto Zils, el modelo devuelve probabilidades para decisiones sí/no, elecciones y puntuaciones, en lugar de generar texto libre.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, audio): no disponible.
+- Generacion de texto conversacional, segun el tag `conversational`.
+- Procesamiento de imagen y texto de entrada (pipeline image-text-to-text), aunque no se detalla la resolucion ni el tipo de tareas visuales soportadas.
+- Prediccion probabilistica calibrada, segun el objetivo Brier/RPS declarado por el autor.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (la model card menciona "reasoning 0.1" en un holdout, sin definir la metrica).
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, audio, vision detallada): no disponibles.
 
 ## Casos de uso
 
-- Clasificación de solicitudes en aplicaciones: el modelo puede puntuar o clasificar entradas de texto e imagen para enrutar peticiones dentro de un flujo de trabajo, aprovechando su orientación a decisiones.
-- Filtrado y detección de problemas: uso como modelo de decisión para marcar contenido problemático o anómalo en pipelines de moderación, según el enfoque descrito por el proyecto Zils.
-- Puntuación de coincidencias (scoring de matches): adecuado para tareas de ranking o emparejamiento donde se requiere una puntuación de similitud entre elementos.
-- Prototipado rápido en entornos con recursos limitados: con ~0,85B de parámetros y 1,7 GB de pesos, puede desplegarse en hardware modesto para experimentación.
-- Evaluación de modelos multimodales pequeños: útil como referencia en investigación sobre fine-tuning completo de modelos Qwen multimodales.
-- Integración en competiciones Bittensor: el modelo está etiquetado con `sn127`, lo que lo vincula a la subnet 127 de Bittensor y a su ecosistema de validación y minería.
-- Asistencia conversacional con imágenes: gracias al pipeline imagen-texto y al tag conversacional, puede emplearse en diálogos que incorporen capturas o imágenes como contexto.
+- Evaluacion de calibracion probabilistica: el modelo se entreno con objetivo Brier/RPS, por lo que su uso mas coherente es generar distribuciones de probabilidad sobre clases o resultados y medir su calibracion frente a un baseline.
+- Investigacion sobre ajuste fino LoRA secuencial: sirve como caso de estudio reproducible de como encadenar adaptadores sobre una base pequena y evaluar transferencia en holdouts.
+- Prototipado de clasificacion de casos con entrada de imagen y texto: al ser image-text-to-text, puede emplearse para etiquetar pares imagen-texto en experimentos internos, siempre con validacion manual.
+- Analisis de datos tipo "gerrit" o "gic" en entornos de desarrollo: si esos flujos corresponden a revisiones de codigo o incidencias, el modelo podria usarse como clasificador auxiliar de casos, nunca como decisor autonomo.
+- Banco de pruebas de pipelines de inferencia con `custom_code`: util para verificar que un entorno transformers concreto carga y ejecuta pesos no estandar.
+- Docencia y demos de modelos multimodales pequenos: con 853M parametros puede ejecutarse en hardware modesto para ilustrar el flujo completo de un modelo vision-lenguaje.
+- Comparacion de tecnicas de "model soup" y anclaje de pesos: el autor menciona un "doubled soup anchor", lo que lo hace adecuado como referencia en experimentos de mezcla de checkpoints.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye cifras internas (k52.90, nb46.37, gerrit-unseen 48.14, gic-unseen 50.06) que no corresponden a benchmarks estandar y cuya metrica no se define, por lo que no se presentan como comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 852.985.920 parámetros, en FP16 se requieren aproximadamente 1,7 GB solo para pesos; en FP32, unos 3,4 GB. El repo ocupa 1,7 GB, coherente con pesos en FP16/BF16.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para FP16, incluyendo RTX 3060, RTX 4060, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí, en la mayoría de GPU consumer modernas con 8 GB o más de VRAM.
-- Opciones de despliegue: transformers (librería indicada), con posible conversión a GGUF para llama.cpp u Ollama; vLLM y TGI no están confirmados para esta arquitectura concreta.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con 853M parametros en fp16, aproximadamente 1,7 GB de pesos mas overhead de activaciones y del codigo personalizado; en fp32, unos 3,4 GB. No se publican requisitos oficiales.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, A100, H100) deberia poder cargar el modelo en fp16; para lotes grandes se recomienda A100 o superior.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas, siempre que el codigo personalizado no anada requisitos adicionales.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada; vLLM, llama.cpp, Ollama y TGI no estan confirmados y probablemente requieran conversion y soporte del codigo personalizado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Multimodal | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Zils-lite-dao1 | ≈0,85B | no disponible | Apache 2.0 | Sí (imagen-texto) | Hugging Face |
-| Qwen2.5-VL-3B | ≈3B | no disponible en la información | Apache 2.0 | Sí | Hugging Face |
-| SmolVLM-500M | ≈0,5B | no disponible en la información | Apache 2.0 | Sí | Hugging Face |
+| AIOTVR/zils-lite-dao1 | 852.985.920 | no disponible | Apache 2.0 | Hugging Face (64 descargas) | Checkpoint experimental con codigo personalizado |
+| Qwen2.5-VL-3B | ~3.000M | 32K (segun familia Qwen2.5-VL) | Apache 2.0 | Hugging Face, ampliamente soportado | Base multimodal consolidada, sin codigo personalizado |
+| PaliGemma-3B | ~3.000M | no disponible | Gemma license | Hugging Face | Multimodal con soporte en transformers estandar |
+| SmolVLM-500M | ~500M | no disponible | Apache 2.0 | Hugging Face | Alternativa pequena multimodal con ecosistema activo |
 
-No se dispone de datos de rendimiento comparativo para Zils-lite-dao1, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+La comparativa se ofrece como referencia de categoria; no se dispone de datos de rendimiento del modelo evaluado para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Información pública muy escasa: no hay datos de benchmarks, idiomas, contexto ni dataset, lo que dificulta evaluar su calidad real.
-- Riesgo de alucinación: al ser un modelo generativo de ~0,85B, es propenso a errores factuales y respuestas inconsistentes.
-- Sesgos conocidos: no documentados; al derivar de Qwen, puede heredar sesgos del modelo padre y del dataset de fine-tuning.
-- Limitaciones de contexto e idioma: no disponibles; se desconoce si soporta castellano u otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo padre Qwen y del ecosistema Zils.
-- Caveat para producción: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que sugiere poca validación comunitaria; no se recomienda su uso en producción sin evaluación propia.
-- El tag `custom_code` implica que puede requerir código personalizado para cargarse, lo que añade complejidad de integración.
+- Sesgos conocidos: no documentados; al ser un ajuste sobre datos internos no publicados, no es posible evaluar sesgos de dominio, genero, idioma o cultura.
+- Riesgo de alucinacion: no evaluado; no hay benchmarks de factualidad ni de robustez.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan declarados, por lo que no puede asumirse cobertura multilingue ni ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el codigo personalizado (`custom_code`) debe auditarse antes de desplegarlo, ya que su licencia y comportamiento no se detallan en la model card.
+- Requiere `trust_remote_code=True` en transformers, lo que implica ejecutar codigo del autor; conviene revisarlo en un entorno aislado.
+- La model card usa terminologia no estandar ("k52.90", "hotkey", "soup anchor") y no define metricas ni protocolo de evaluacion, lo que impide verificar las afirmaciones de transferencia.
+- No hay garantia de mantenimiento: 64 descargas, cero "like" y un unico autor sugieren un artefacto de investigacion sin soporte comunitario.
+- Para produccion se recomienda validar el modelo contra un baseline conocido y no asumir que las cifras internas del autor se traducen en calidad en tareas reales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AIOTVR/zils-lite-dao1
-- Sitio del proyecto Zils: https://zils.ai/
-- Repositorio GitHub de Zils: https://github.com/ooo-hq/zils/tree/main
+- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales.

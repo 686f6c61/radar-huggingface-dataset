@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Facebook - Connexion ou inscription",
-      "url": "https://fr-fr.facebook.com/",
-      "snippet": "Créez un compte ou connectez-vous à Facebook. Connectez-vous avec vos amis, la famille et d’autres connaissances. Partagez …Read more"
-    },
-    {
-      "title": "Meta for Business (formerly Facebook for Business)",
-      "url": "https://fr-fr.facebook.com/latest/home%E2%80%A6/",
-      "snippet": "By logging in, you can navigate to all business tools like Meta Business Suite, Ads Manager and more to help you connect with your …Read more"
-    },
-    {
-      "title": "Buick Enclave en vente à Winnipeg | Facebook Marketplace",
-      "url": "https://fr-fr.facebook.com/marketplace/winnipeg/buick-enclave/",
-      "snippet": "Articles neufs et d’occasion dans la catégorie Buick Enclave en vente à Winnipeg sur Facebook Marketplace. Trouvez des bons …Read more"
-    },
-    {
-      "title": "Facebook",
-      "url": "https://fr-fr.facebook.com/AvionsChasse/photos/",
-      "snippet": "Facebook ... Facebook"
-    },
-    {
-      "title": "Étude de cas BitMango | Audience Network de Facebook",
-      "url": "https://fr-fr.facebook.com/audiencenetwork/success-stories/bitmango/",
-      "snippet": "Découvrez comment l’éditeur d’applications de jeux BitMango a utilisé Facebook et l’Audience Network pour développer sa base …Read more"
-    }
-  ]
+  "sources": []
 }

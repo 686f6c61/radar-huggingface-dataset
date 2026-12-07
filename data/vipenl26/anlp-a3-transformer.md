@@ -2,83 +2,86 @@
 
 ## Resumen
 
-`vipenl26/anlp-a3-transformer` es un modelo de secuencia decoder-only de tipo transformer, implementado desde cero en PyTorch y entrenado como parte de la asignatura ANLP Monsoon 2026 (Assignment 3, Parte A). Se trata de un artefacto académico, no de un modelo de propósito general: cuenta con 4.038.912 parámetros, 5 capas y una dimensión de modelo de 256, con una longitud máxima de secuencia de 256 tokens. Su objetivo declarado es la modelización de secuencias sobre un corpus cifrado con un esquema de sustitución posicional.
+anlp-a3-transformer es un modelo de secuencia decoder-only de tipo transformer, desarrollado por vipenl26 como parte de la asignación 3 de la materia ANLP (Monsoon 2026, Part A). Se trata de un modelo de aproximadamente 4 millones de parámetros implementado desde cero en PyTorch, sin dependencias de librerías especializadas como `mamba-ssm` o `fla`. El modelo está entrenado como prefix LM para una tarea de descifrado: recibe un criptograma y debe generar el texto plano correspondiente, con la pérdida calculada únicamente sobre el tramo de texto plano.
 
-El modelo se entrenó como prefix LM sobre el formato `[BOS] ciphertext [SEP] plaintext [EOS]`, calculando la pérdida únicamente sobre el tramo de texto plano. La precisión de validación por token reportada es de 0,7069, con una tasa de aprendizaje de 0,001. La model card advierte explícitamente de que el cifrado liberado es un one-time pad por posición estadísticamente independiente del carácter que codifica, de modo que los checkpoints se comportan como modelos de lenguaje a nivel de carácter con una pista exacta de longitud, no como descifradores.
+El modelo resuelve un problema académico muy concreto y acotado: el descifrado de un cifrado de flujo determinista condicionado por el prefijo del texto plano. Su relevancia no es de producción sino didáctica: sirve como artefacto de referencia para estudiar arquitecturas transformer pequeñas, condicionamiento por prefijo y los límites de generalización en tareas de secuencia con cifrados deterministas. Con 4.038.912 parámetros, 5 capas, dimensión de modelo 256 y una longitud máxima de secuencia de 256 tokens, es un modelo de escala de juguete.
 
-Su relevancia es, por tanto, exclusivamente docente y de reproducibilidad: sirve como referencia de implementación mínima de un transformer decoder-only con condicionamiento por prefijo, y como caso de estudio sobre los límites de lo que un modelo de este tamaño puede aprender de una tarea con información mutua nula entre entrada y salida.
+La model card advierte explícitamente de que, pese a una precisión de token de validación del 0,8160, el modelo solo recupera correctamente textos planos que aparecen en el conjunto de entrenamiento; no descifra por completo ningún texto plano no visto. Es, por tanto, un modelo de investigación académica, no una herramienta de descifrado general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (prefix LM), implementado desde cero en PyTorch |
-| Parametros totales | 4.038.912 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (longitud maxima de secuencia) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer decoder-only (prefix LM) |
+| Parámetros totales | 4.038.912 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 0.0 GB; la carga se realiza via `part1.hf_utils.load_checkpoint`) |
+| Formato de pesos | no disponible (carga mediante `load_checkpoint` del repo del autor) |
+
+Datos adicionales de la model card: d_model 256, 5 capas, FLOPs analíticos por secuencia de 256 tokens de 2.402.025.472, learning rate 0,001, precisión de token de validación de 0,8160, condicionamiento por cifrado real.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con `d_model` de 256 y 5 capas, entrenado con un esquema de prefix LM: la secuencia de entrada sigue el patrón `[BOS] ciphertext [SEP] plaintext [EOS]` y la función de pérdida se aplica solo sobre el span de texto plano, de forma que el modelo condiciona la generación del plaintext sobre el ciphertext precedente. El coste analítico declarado es de 2.402.025.472 FLOPs por secuencia de 256 tokens. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; dado el contexto académico, es razonable asumir entrenamiento supervisado con next-token prediction, aunque este extremo no está confirmado en la documentación.
+El modelo es un transformer decoder-only implementado desde cero en PyTorch, sin uso de implementaciones optimizadas de atención lineal o SSM. Se entrena como prefix LM sobre la secuencia `[BOS] ciphertext [SEP] plaintext [EOS]`, aplicando la pérdida únicamente sobre el tramo de texto plano. La dimensión del modelo es 256, con 5 capas y una longitud máxima de secuencia de 256 tokens.
 
-La innovación técnica destacable no está en el modelo sino en el análisis de la tarea: la model card documenta que, tras eliminar los 18 símbolos de puntuación nulos, el ciphertext se alinea 1:1 con el plaintext y, en las posiciones alineadas, el símbolo cifrado es estadísticamente independiente del carácter que codifica. En consecuencia, la única señal recuperable es la longitud del plaintext. Esto convierte al modelo en un modelo de lenguaje a nivel de carácter con una pista exacta de longitud, y explica que la precisión de validación (0,7069) refleje principalmente el aprendizaje de la distribución marginal de caracteres y de la estructura de longitud, no una capacidad de descifrado.
+El entrenamiento se realizó sobre el dataset revisado `data_new` (publicado el 2026-11-11), con pares que cumplen `len(cipher) + len(plain) <= 253`, 200.000 pares durante 2 épocas, con learning rate 0,001. La model card señala que eliminar los 18 símbolos de puntuación nulos alinea el criptograma con el texto plano 1:1, y que el cifrado es un cifrado de flujo determinista condicionado por el prefijo del texto plano. No se mencionan RLHF, DPO ni innovaciones técnicas adicionales más allá del condicionamiento por cifrado.
 
 ## Capacidades
 
-- Generación de texto a nivel de carácter condicionada por un prefijo (prefix LM), limitada a secuencias de hasta 256 tokens.
-- Condicionamiento por ciphertext: el modelo consume un tramo de ciphertext y genera el plaintext correspondiente según el formato de entrenamiento.
-- Modelización de la distribución de longitudes del plaintext, derivada de la alineación 1:1 tras eliminar los símbolos nulos.
-- Predicción de caracteres con una precisión de validación por token de 0,7069 sobre el corpus de la asignatura.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- No se documentan capacidades multilingües; el modelo opera sobre el vocabulario a nivel de carácter del corpus de entrenamiento, que no se especifica.
+- Generación de texto condicionada a un criptograma de entrada (descifrado de secuencias).
+- Modelado de secuencias con condicionamiento por prefijo (prefix LM).
+- Descifrado parcial: recupera casi perfectamente los primeros caracteres de una secuencia.
+- Recuperación exacta de textos planos presentes en el conjunto de entrenamiento.
+- No se documentan capacidades de tool calling, function calling ni razonamiento multi-paso.
+- No se documentan capacidades multilingües ni modos especiales (thinking, visión, audio).
+- No se documentan capacidades de código ni matemáticas.
 
 ## Casos de uso
 
-- Docencia y reproducción de resultados: el checkpoint permite a estudiantes y evaluadores reproducir el experimento del Assignment 3 cargando el modelo con `load_checkpoint` y verificando la precisión de validación reportada.
-- Referencia de implementación mínima: sirve como plantilla de un transformer decoder-only con prefix LM en PyTorch puro, útil para comparar con implementaciones basadas en `mamba-ssm` o `fla` en cursos de arquitecturas de secuencia.
-- Estudio de límites de aprendizaje: al ser un caso con información mutua nula entre ciphertext y plaintext, permite analizar empíricamente qué aprende un modelo pequeño cuando la tarea no es resoluble, y cómo se refleja en la curva de pérdida.
-- Análisis de sesgo de longitud: el modelo puede emplearse para estudiar cómo un modelo de lenguaje a nivel de carácter explota pistas espurias de longitud en lugar de contenido.
-- Prototipado de pipelines de carga de checkpoints: el flujo `snapshot_download` + `load_checkpoint` con metadatos (`meta`) ejemplifica un patrón reutilizable para artefactos académicos pequeños.
-- Evaluación de robustez de tokenizadores a nivel de carácter: el corpus cifrado con símbolos nulos y separadores `[BOS]`/`[SEP]`/`[EOS]` es un banco de pruebas para tokenizadores y esquemas de enmascaramiento de pérdida.
+- Estudio académico de arquitecturas transformer: el modelo sirve como referencia reproducible de un transformer decoder-only pequeño entrenado desde cero, útil para asignaturas y prácticas de ANLP.
+- Análisis de generalización en tareas de secuencia: permite estudiar por qué un modelo de 4M de parámetros memoriza textos planos vistos y falla en los no vistos, un caso de estudio sobre overfitting y límites de generalización.
+- Experimentos de condicionamiento por prefijo: sirve para reproducir y extender el esquema `[BOS] ciphertext [SEP] plaintext [EOS]` en otras tareas de transformación de secuencias.
+- Benchmark de juguete para pipelines de entrenamiento: por su tamaño reducido, puede entrenarse y evaluarse en una sola GPU consumer para validar infraestructura de entrenamiento.
+- Docencia sobre cifrados de flujo: el modelo ilustra cómo un cifrado determinista condicionado por el prefijo del texto plano interactúa con un modelo de lenguaje pequeño.
+- Reproducción de resultados académicos: permite verificar la precisión de token reportada (0,8160) y la afirmación sobre la recuperación exacta de textos planos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento reportado en la model card es la precisión de validación por token:
+La model card solo reporta la precisión de token de validación. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Precisión de validación por token | 0,7069 |
+| Precisión de token de validación (mejor) | 0,8160 |
 | FLOPs analíticos por secuencia de 256 tokens | 2.402.025.472 |
-| Tasa de aprendizaje | 0,001 |
+| Descifrado completo de textos planos no vistos | 0 (ninguno, según la model card) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 4.038.912 parámetros (aproximadamente 16 MB solo en pesos, más overhead de activaciones y framework); no se dispone de estimaciones oficiales.
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el ejemplo de la model card usa `device="cuda"`. Una RTX 4090, A100 o H100 están sobradamente dimensionadas para este modelo.
-- Cabe en cualquier GPU consumer, incluida una GTX 1650 o una iGPU con suficiente memoria compartida; también es viable en CPU.
-- Opciones de despliegue: la model card solo documenta carga mediante `huggingface_hub.snapshot_download` y `part1.hf_utils.load_checkpoint`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos no está especificado, por lo que la conversión a GGUF no está garantizada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (4M de parámetros); no se dispone de cifras oficiales de cuantización.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el modelo cabe holgadamente en GPU consumer (GTX 1050, RTX 3050, RTX 4090, etc.).
+- Cabe en GPU consumer: sí, en cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: la model card solo documenta la carga mediante `snapshot_download` y `load_checkpoint` del paquete `part1.hf_utils` del autor; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (transformers decoder-only académicos de ~4M parámetros para tareas de cifrado). Como referencia dimensional, el modelo es aproximadamente tres órdenes de magnitud menor que modelos como GPT-2 small (124M parámetros) o TinyLlama (1.1B), pero no se dispone de datos de rendimiento comparables.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (transformers académicos de ~4M de parámetros para descifrado). Como referencia de escala, el modelo es aproximadamente tres órdenes de magnitud menor que modelos de lenguaje de propósito general de 7B de parámetros, pero no se dispone de datos de rendimiento comparables.
 
 ## Limitaciones y advertencias
 
-- El modelo no descifra: la model card establece que el ciphertext es estadísticamente independiente del plaintext en las posiciones alineadas, por lo que solo la longitud es recuperable. Cualquier expectativa de decodificación es incorrecta.
-- La precisión de validación de 0,7069 no debe interpretarse como capacidad de descifrado, sino como ajuste a la distribución marginal de caracteres y longitudes.
-- Longitud de contexto muy limitada (256 tokens), insuficiente para la mayoría de aplicaciones reales.
-- No se documentan idiomas soportados ni composición del vocabulario; el modelo está atado al corpus de la asignatura.
-- Riesgo de alucinación irrelevante en el sentido habitual, pero riesgo de sobreinterpretación de resultados por parte de usuarios que asuman capacidades de descifrado.
-- Licencia MIT: permite uso comercial y modificación, pero el modelo carece de utilidad práctica fuera del ámbito docente; la licencia no implica idoneidad para producción.
-- No se documentan sesgos conocidos, pero al entrenarse sobre un corpus no especificado podría reflejar sesgos de dicho corpus a nivel de carácter.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB, lo que sugiere que los pesos podrían no estar efectivamente alojados o que el repo está vacío; conviene verificar la integridad antes de usarlo.
+- No generaliza a textos planos no vistos: según la model card, solo recupera exactamente textos planos presentes en el conjunto de entrenamiento.
+- Precisión de token de validación de 0,8160, insuficiente para descifrado fiable en producción.
+- Longitud de contexto muy limitada (256 tokens) y pares de entrenamiento restringidos a `len(cipher) + len(plain) <= 253`.
+- No se documentan sesgos conocidos ni evaluación de sesgos.
+- Riesgo de alucinación: al ser un modelo generativo, puede producir texto plano plausible pero incorrecto; la model card no cuantifica este riesgo.
+- Licencia MIT: permite uso comercial, pero el modelo es un artefacto académico sin garantías de rendimiento.
+- No se documentan idiomas soportados; el dataset de entrenamiento no se describe en cuanto a composición lingüística.
+- No apto para uso en producción como herramienta de descifrado real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vipenl26/anlp-a3-transformer
-- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

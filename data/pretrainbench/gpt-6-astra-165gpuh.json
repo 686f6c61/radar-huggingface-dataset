@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "PreTrainBench/gpt-6-astra-165gpuh",
+  "slug": "pretrainbench-gpt-6-astra-165gpuh",
+  "author": "PreTrainBench",
+  "url": "https://huggingface.co/PreTrainBench/gpt-6-astra-165gpuh",
+  "created_at": "2026-11-09T15:21:57.000Z",
+  "updated_at": "2026-12-07T00:24:47.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "from-scratch",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 163,
+  "trending_score": 0,
+  "parameters": 1604434176,
+  "parameters_human": "1.60B",
+  "storage_bytes": 3208893528,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

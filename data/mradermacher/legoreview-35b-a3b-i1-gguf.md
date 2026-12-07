@@ -2,50 +2,52 @@
 
 ## Resumen
 
-LegoReview-35B-A3B-i1-GGUF es la versión cuantizada con imatrix del modelo LegoReview-35B-A3B, un modelo especializado en revisión de código (code review) de carácter agéntico, desarrollado por Lego-X y empaquetado en formato GGUF por mradermacher. El modelo base parte de una arquitectura Qwen3.5 MoE (mezcla de expertos), según indica la etiqueta `qwen3_5_moe`, y ha sido afinado mediante supervisión (SFT) sobre el dataset LegoReview-Traj para tareas de revisión de código dentro de flujos agénticos.
+LegoReview-35B-A3B-i1-GGUF es la distribucion en formato GGUF del modelo LegoReview-35B-A3B, un modelo especializado en revision de codigo (code review) y tareas agenticas de ingenieria de software, desarrollado por Lego-X. El modelo base es un fine-tuning supervisado (SFT) sobre la arquitectura Qwen3.5 MoE, orientado a flujos de trabajo tipo "swe-sweep" y razonamiento multi-paso sobre repositorios. Esta version concreta ha sido cuantizada por mradermacher usando tecnicas de imatrix (importance matrix) para preservar la calidad en tamanos reducidos.
 
-El modelo cuenta con aproximadamente 34.660 millones de parámetros totales (34,66 B) en formato safetensors, con un tamaño de repositorio de 28,8 GB. Está orientado a inglés y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. Su relevancia radica en ser un modelo específico para revisión automática de código, un caso de uso con creciente demanda en pipelines de integración continua y herramientas de desarrollo asistido.
+El modelo cuenta con 34.660.610.688 parametros totales (aproximadamente 34,7 mil millones) y sigue una arquitectura Mixture of Experts (MoE) heredada de Qwen3.5. Esta disenado especificamente para el dominio de revision automatica de codigo, lo que lo diferencia de los modelos generalistas: en lugar de cubrir todas las tareas, concentra su entrenamiento en detectar problemas en pull requests, sugerir correcciones y ejecutar razonamientos agenticos sobre bases de codigo.
 
-Esta ficha describe la variante cuantizada i1-GGUF, que incluye cuantizaciones con imatrix para reducir el peso manteniendo la calidad. El autor indica que el modelo base es un modelo de visión, por lo que los ficheros mmproj, si existen, se encuentran en el repositorio estático.
+La relevancia de esta ficha radica en que ofrece una via practica para desplegar un modelo especializado de revision de codigo en hardware de consumo o servidores modestos, gracias a la amplia gama de cuantizaciones disponibles (desde IQ1_S de 7,6 GB hasta Q6_K de 28,6 GB). La licencia Apache 2.0 facilita su uso comercial, y su compatibilidad con endpoints y herramientas de inferencia local lo hace atractivo para equipos que quieren automatizar revisiones sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (etiqueta `qwen3_5_moe`) |
-| Parametros totales | 34.660.610.688 (34,66 B) |
+| Arquitectura | Mixture of Experts (MoE) basada en Qwen3.5 (qwen3_5_moe) |
+| Parametros totales | 34.660.610.688 (34,7 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (imatrix) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); safetensors en el modelo base |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas imatrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (imatrix); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LegoReview-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) etiquetada como `qwen3_5_moe`, con 34,66 mil millones de parámetros totales. La denominación "A3B" sugiere aproximadamente 3 mil millones de parámetros activos por token, aunque este dato no está confirmado explícitamente en la información disponible. El modelo fue afinado mediante supervisión (SFT) sobre el dataset LegoReview-Traj, un conjunto de trayectorias orientado a tareas de revisión de código de carácter agéntico.
+El modelo base LegoReview-35B-A3B emplea una arquitectura Mixture of Experts (MoE) derivada de la familia Qwen3.5, con 34,7 mil millones de parametros totales. La naturaleza MoE implica que solo una fraccion de los parametros se activa por token, lo que reduce el coste computacional en inferencia respecto a un modelo denso del mismo tamano; sin embargo, el numero exacto de parametros activos no se especifica en la informacion disponible. El tag `qwen3_5_moe` confirma la base arquitectonica.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card del cuantizador tampoco aporta detalles sobre innovaciones arquitectónicas específicas más allá de la propia arquitectura MoE. El proceso de cuantización i1 utiliza ficheros imatrix (importance matrix) para mejorar la calidad de las cuantizaciones de baja precisión.
+El entrenamiento se realizo mediante fine-tuning supervisado (SFT) sobre el dataset Lego-X/LegoReview-Traj, un conjunto de trayectorias orientadas a revision de codigo y tareas agenticas. No se detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales. La model card menciona el identificador arXiv:2612.00862, que probablemente corresponde al paper asociado, aunque su contenido no se ha facilitado. Los tags `code-review`, `swe-sweep` y `agentic` indican que el entrenamiento se centro en flujos de trabajo de ingenieria de software con multiples pasos de razonamiento.
 
 ## Capacidades
 
-- Revisión de código automatizada: el modelo está específicamente afinado para detectar problemas, sugerir mejoras y comentar cambios en código.
-- Razonamiento agéntico multi-paso: las etiquetas `agentic` indican soporte para flujos de trabajo con múltiples pasos y uso de herramientas.
-- Generación de texto conversacional en inglés.
-- Capacidades de visión: el cuantizador indica que el modelo base es un modelo de visión, con ficheros mmproj en el repositorio estático.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
-- Modo de razonamiento extendido (thinking mode): no disponible en la información proporcionada.
+- Revision de codigo automatizada: deteccion de problemas, sugerencias de mejora y analisis de cambios en pull requests.
+- Razonamiento agentico multi-paso: capacidad de encadenar acciones sobre repositorios y ejecutar tareas tipo "swe-sweep".
+- Generacion y comprension de codigo en el contexto de revisiones tecnicas.
+- Fine-tuning supervisado especializado en trayectorias de revision (dataset LegoReview-Traj).
+- Soporte de conversacion multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidad de vision: la model card indica explicitamente "This is a vision model", con ficheros mmproj (si existen) en el repositorio estatico.
+- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
 
 ## Casos de uso
 
-- Revisión automática de pull requests: el modelo puede analizar diffs de código y generar comentarios de revisión, integrándose en plataformas como GitHub o GitLab para asistir a los revisores humanos.
-- Integración en pipelines de CI/CD: puede ejecutarse como paso de verificación de calidad de código antes del merge, detectando patrones problemáticos de forma automatizada.
-- Asistente de desarrollo en IDE: gracias a su orientación conversacional, puede responder preguntas sobre fragmentos de código y proponer refactorizaciones.
-- Auditoría de código heredado: su capacidad para analizar código y razonar sobre él permite revisar bases de código antiguas en busca de malas prácticas.
-- Formación de desarrolladores: puede explicar por qué un fragmento de código es problemático, sirviendo como herramienta educativa en revisión de código.
-- Automatización de flujos agénticos de revisión: su naturaleza agéntica permite encadenar pasos de análisis, consulta de documentación y generación de informes de revisión.
-- Análisis de visión sobre capturas de código: si se emplean los ficheros mmproj del repositorio estático, podría procesar imágenes de código o diagramas.
+- Revision automatica de pull requests en CI/CD: el modelo puede analizar diffs y generar comentarios tecnicos sobre cambios de codigo, integrandose como paso previo a la revision humana para reducir carga del equipo.
+- Deteccion de bugs y code smells en repositorios: gracias a su entrenamiento en trayectorias de revision, puede recorrer ficheros y senalar patrones problematicos de forma contextualizada.
+- Asistente de desarrollo en IDE: desplegado localmente en formato GGUF (por ejemplo con llama.cpp u Ollama), ofrece sugerencias de revision sin enviar codigo propietario a servicios externos.
+- Automatizacion de tareas agenticas de mantenimiento: el enfoque "swe-sweep" permite encadenar pasos como localizar el problema, proponer un parche y verificar la coherencia del cambio.
+- Auditoria de calidad en pipelines de integracion: el modelo puede actuar como gate automatizado que evalua la calidad de un commit antes de fusionarlo, con un umbral configurable.
+- Analisis de documentacion tecnica y comentarios de codigo: su capacidad conversacional permite generar explicaciones y resumenes de cambios para equipos distribuidos.
+- Despliegue en hardware modesto: las cuantizaciones IQ2/IQ3 (entre 9,6 y 15,5 GB) permiten ejecutar el modelo en GPUs de consumo con 12-16 GB de VRAM, habilitando revision de codigo on-premise.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +55,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la cuantización i1-Q2_K ocupa 13,0 GB, por lo que requiere al menos ~14 GB de VRAM para cargarse completamente en GPU. Las cuantizaciones superiores (Q4_K_M, Q5_K_M, Q6_K) requerirán progresivamente más memoria, aunque no se dispone de los tamaños exactos de cada una en la información proporcionada.
-- GPU recomendadas: para la cuantización Q2_K, una GPU con 16 GB (RTX 4080, RTX 4090, A4000) sería suficiente; para cuantizaciones mayores se recomiendan GPUs de 24 GB o más (RTX 4090, A6000, A100).
-- Cabe en GPU de consumo: sí, al menos la cuantización i1-Q2_K (13 GB) cabe en GPUs consumer de 16 GB o más.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y endpoints.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada segun cuantizacion (tamanos de fichero GGUF): IQ1_S ~7,6 GB; IQ2_XXS ~9,6 GB; IQ2_M ~11,8 GB; IQ3_XXS ~13,7 GB; IQ3_S ~15,4 GB; IQ4_XS ~18,8 GB; Q4_K_M ~21,3 GB; Q5_K_M ~24,8 GB; Q6_K ~28,6 GB. Anadir margen para KV cache y contexto.
+- GPUs recomendadas: para cuantizaciones IQ2/IQ3, una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente; para Q4_K_M y superiores se recomienda A100 40 GB, H100 o RTX 6000 Ada.
+- Cabe en GPU de consumo: si, en modelos con 16-24 GB de VRAM usando cuantizaciones IQ2/IQ3/IQ4. Las cuantizaciones Q5/Q6 requieren 24 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI (sujeto a soporte de la arquitectura Qwen3.5 MoE).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Formato |
 |---|---|---|---|---|---|
-| LegoReview-35B-A3B | 34,66 B (MoE) | no disponible | Apache 2.0 | GGUF / safetensors | Especializado en code review agéntico |
-| Modelos Qwen3.5 MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | El modelo base deriva de esta familia; no se dispone de datos comparativos concretos |
-| Alternativas genéricas de revisión de código | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre modelos comparables específicos |
+| LegoReview-35B-A3B (este) | 34,7 B (MoE) | no disponible | Revision de codigo / agentico | Apache 2.0 | GGUF, safetensors |
+| Qwen2.5-Coder-32B | 32,5 B (denso) | 128K (tipico en la familia) | Codigo generalista | Apache 2.0 | safetensors, GGUF |
+| DeepSeek-Coder-V2-Lite | 16 B (MoE) | 128K | Codigo generalista | DeepSeek License | safetensors, GGUF |
+| Codestral-22B | 22 B (denso) | 32K | Codigo y FIM | MNPL (no comercial) | safetensors, GGUF |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
+Nota: los datos de contexto y rendimiento de los modelos comparados no se han verificado en la informacion proporcionada y se ofrecen como referencia general de categoria; no se dispone de comparaciones benchmark directas con LegoReview.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo está entrenado únicamente en inglés, por lo que su rendimiento en castellano u otros idiomas no está garantizado.
-- Sesgos: no se dispone de información sobre sesgos conocidos; al ser un modelo de código, puede heredar sesgos de sus datos de entrenamiento.
-- Alucinación: como todo modelo generativo, puede producir comentarios de revisión incorrectos o inventar problemas inexistentes; se recomienda validación humana.
-- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de atribución.
-- Es una cuantización: las versiones i1 de baja precisión (Q2_K, IQ2, IQ1) pueden degradar la calidad respecto al modelo base en safetensors.
-- Contexto: no se dispone de la longitud de contexto, lo que limita la planificación de casos de uso con repositorios grandes.
-- Modelo de visión: los ficheros mmproj no están en este repositorio, sino en el estático; para uso multimodal debe descargarse desde allí.
-- Fecha de creación: el repositorio figura creado el 2026-12-04, lo que puede indicar una fecha futura o un error de metadatos; conviene verificar la vigencia del modelo.
+- Idioma: el modelo solo declara soporte de ingles (`language: en`); su rendimiento en castellano u otros idiomas no esta garantizado.
+- Especializacion estrecha: al estar afinado para revision de codigo, puede rendir peor en tareas generales de conversacion o conocimiento enciclopedico que un modelo generalista del mismo tamano.
+- Riesgo de alucinacion: como todo LLM, puede inventar APIs, funciones o lineas de codigo inexistentes; las sugerencias de revision deben validarse.
+- Parametros activos desconocidos: al ser MoE sin dato de parametros activos publicado, el coste real por token es incierto.
+- Longitud de contexto no documentada: no se puede garantizar el manejo de repositorios grandes en una sola pasada.
+- Cuantizaciones muy agresivas (IQ1, IQ2) degradan la calidad; la propia model card advierte "for the desperate" en IQ1_S.
+- Capacidad de vision declarada pero sin mmproj confirmado en este repositorio: verificar el repositorio estatico antes de asumir soporte multimodal.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base (Qwen3.5) por si imponen restricciones adicionales.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantización i1-GGUF): https://huggingface.co/mradermacher/LegoReview-35B-A3B-i1-GGUF
+- Repositorio Hugging Face (esta version): https://huggingface.co/mradermacher/LegoReview-35B-A3B-i1-GGUF
 - Modelo base: https://huggingface.co/Lego-X/LegoReview-35B-A3B
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/LegoReview-35B-A3B-GGUF
-- Página de descarga del cuantizador: https://hf.tst.eu/model#LegoReview-35B-A3B-i1-GGUF
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/LegoReview-35B-A3B-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/Lego-X/LegoReview-Traj
-- Paper de referencia (arXiv 2612.00862): no disponible como enlace directo en la información proporcionada
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Pagina de descargas del autor: https://hf.tst.eu/model#LegoReview-35B-A3B-i1-GGUF
+- Paper de referencia (identificador): arXiv:2612.00862
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests

@@ -2,96 +2,102 @@
 
 ## Resumen
 
-whisper-tiny-ceb-lora es un ajuste fino mediante LoRA del modelo openai/whisper-tiny de reconocimiento automatico del habla (ASR), desarrollado por el usuario Jay2500 y publicado en Hugging Face. Su objetivo es transcribir cebuano dominante con inserciones de filipino e ingles, es decir, habla con code-switching, un escenario que el Whisper original apenas cubre porque no dispone de un token de idioma especifico para el cebuano. Para resolverlo, el autor reutiliza el token `<|jw|>` (javanes) como identificador fijo del cebuano en todos los clips de entrenamiento y decodificacion.
+whisper-tiny-ceb-lora es un adaptador LoRA sobre el modelo base openai/whisper-tiny (37,7 millones de parametros) desarrollado por el usuario Jay2500 para reconocimiento automatico del habla (ASR) en cebuano dominante con vocabulario prestado del filipino y del ingles. El modelo aborda un problema concreto: Whisper no incluye un token de idioma para el cebuano, por lo que el autor fuerza el token `<|jw|>` (javanes) como etiqueta fija para todo el audio, independientemente del idioma real de la grabacion. Esta decision permite decodificar cebuano sin anadir vocabulario nuevo al tokenizador, a costa de reutilizar una etiqueta linguisticamente incorrecta.
 
-El modelo parte de la arquitectura encoder-decoder transformer de Whisper tiny, con 37,76 millones de parametros totales, y se distribuye con los pesos ya fusionados (adaptador LoRA integrado en el modelo base), ademas del adaptador aislado y una conversion a formato GGML para whisper.cpp y whisper.rn. La licencia es Apache 2.0 y el repositorio ocupa aproximadamente 0,7 GB.
+El entrenamiento se apoya en los conjuntos SilencioNetwork/cebuano-speech y SilencioNetwork/tagalog-filipino-speech, ambos con transcripciones validadas por humanos y marcas de tiempo a nivel de palabra, mas clips en ingles de google/fleurs (en_us). Las muestras de code-switching son sinteticas: se concatenan clips en las fronteras de grabacion, no hay cambios de idioma dentro de una misma frase. El autor reconoce explicitamente que no dispone de un conjunto real de habla mezclada.
 
-Su relevancia es practica: demuestra que un modelo de 39 millones de parametros puede pasar de un WER del 103,8 % en cebuano a un 35,3 % tras el ajuste LoRA, manteniendo el rendimiento en ingles (21,5 % frente a 21,2 %). Es un caso util para quienes necesitan ASR ligero en dispositivos con recursos limitados para lenguas de bajos recursos, aunque con limitaciones claras que se detallan mas abajo.
+La relevancia practica es limitada pero clara: es un adaptador pequeno (repo de 0,9 GB), entrenado sobre un modelo tiny, con licencia CC BY-NC 4.0, pensado exclusivamente para investigacion no comercial. Su interes esta en documentar una receta de bajo coste para lenguas sin token propio en Whisper y en servir de linea base reproducible para cebuano, una lengua con escasisimos recursos ASR publicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper tiny) con adaptador LoRA fusionado |
+| Arquitectura | Transformer encoder-decoder (Whisper tiny) con adaptadores LoRA |
 | Parametros totales | 37.760.640 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper; no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (se distribuye un binario GGML, `ggml-tiny-ceb.bin`, sin detallar el nivel de cuantizacion) |
-| Idiomas soportados | ceb (cebuano), fil (filipino), en (ingles); el cebuano se codifica con el token `<|jw|>` |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (pesos fusionados), adaptador LoRA en `adapter/`, GGML (`ggml-tiny-ceb.bin`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de Whisper tiny, 30 s por defecto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ceb (cebuano), fil (filipino), en (ingles) |
+| Licencia | CC BY-NC 4.0 (solo uso no comercial) |
+| Formato de pesos | safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Whisper tiny estandar, un transformer encoder-decoder orientado a ASR, sobre el que se aplico un ajuste con Low-Rank Adaptation (LoRA) cuyos pesos se han fusionado en el modelo final. El entrenamiento utiliza google/fleurs con las particiones ceb_ph, fil_ph y en_us, ademas de utterances mixtas construidas empalmando clips de cebuano con clips de filipino o ingles en sus fronteras, con un maximo del 40 % de contenido no cebuano por muestra. Segun el autor, no se emplearon datos reales de code-switching.
+El modelo hereda la arquitectura de openai/whisper-tiny: un transformer encoder-decoder con 4 capas en cada bloque, atencion multi-cabeza y una ventana de audio de 30 segundos procesada como espectrograma log-Mel. Sobre este backbone se aplica un ajuste fino con LoRA, que congela los pesos base e inserta matrices de bajo rango entrenables en las proyecciones de atencion. El checkpoint publicado es un adaptador, no un modelo completo, y requiere cargar openai/whisper-tiny como base.
 
-La innovacion principal es el uso de un token de idioma fijo: como Whisper no tiene token para cebuano, todos los clips, incluidos los de filipino e ingles, se entrenan y decodifican bajo `<|jw|>`, de modo que el modelo inserta las palabras no cebuano dentro de una oracion en cebuano. La decodificacion debe forzarse siempre con `language="jw"`; la deteccion automatica de idioma no es valida. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
+El autor describe un ajuste fino continuado desde un checkpoint previo del mismo repositorio. Los datos de entrenamiento combinan 90 grabaciones de cebuano espontaneo y 90 de filipino espontaneo (particionadas de forma disjunta por hablante en train/validacion/test a partir del split `test` publicado por Silencio), mas clips en ingles de FLEURS. No se especifica el numero de tokens de audio ni el numero de pasos de entrenamiento. La innovacion tecnica destacable es el uso de un unico token de idioma fijo (`<|jw|>`) para todas las muestras, lo que evita modificar el vocabulario de Whisper pero introduce un sesgo sistematico en la deteccion de idioma. No se reporta uso de RLHF ni DPO; es un ajuste supervisado convencional sobre transcripciones.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en cebuano dominante, con insercion de palabras en filipino e ingles dentro de la misma frase (code-switching).
-- Reconocimiento de habla en filipino e ingles como lenguas secundarias, siempre bajo el token `<|jw|>`.
-- Manejo de audio de entrada con la ventana estandar de Whisper (clips de hasta 30 s por segmento).
-- Inferencia ligera apta para entornos con pocos recursos gracias a sus 37,76 M de parametros.
-- Ejecucion en whisper.cpp y whisper.rn mediante el binario GGML incluido.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio mas alla del ASR.
+- Reconocimiento automatico del habla en cebuano dominante con prestamos de filipino e ingles.
+- Transcripcion de audio espontaneo con marcas de tiempo a nivel de palabra heredadas del formato Whisper.
+- Decodificacion forzada con el token `<|jw|>` para todas las entradas, independientemente del idioma real.
+- Manejo de audio en ingles (FLEURS en_us) con degradacion moderada respecto al modelo base.
+- Procesamiento de utterances mixtas solo cuando el cambio de idioma ocurre en fronteras de clip (datos sinteticos de entrenamiento).
+- No soporta tool calling ni function calling (es un modelo ASR, no un LLM de instrucciones).
+- No soporta razonamiento multi-paso ni modo thinking.
+- No soporta vision ni audio mas alla de la transcripcion de voz.
 
 ## Casos de uso
 
-- Transcripcion de entrevistas y conversaciones en cebuano con prestamos del filipino e ingles: el modelo esta entrenado para escribir esas palabras dentro de la oracion cebuana, lo que reduce la mezcla de idiomas en la salida frente al Whisper original.
-- Subtitulado de contenido audiovisual local en Filipinas: con un WER del 35,3 % en cebuano, es util para generar subtitulos borrador que un revisor humano corrige, especialmente en dispositivos sin GPU.
-- Asistentes de voz en movil o dispositivos embebidos: el binario GGML y los 37,76 M de parametros permiten ejecucion en CPU mediante whisper.cpp o whisper.rn, sin necesidad de infraestructura de servidor.
-- Investigacion en ASR para lenguas de bajos recursos: sirve como linea base reproducible para experimentos de code-switching y para comparar estrategias de token de idioma alternativo.
-- Prototipado rapido de pipelines de transcripcion en produccion: el tamano reducido permite desplegar varias instancias en una sola GPU o incluso en CPU para pruebas de concepto.
-- Analisis de llamadas de atencion al cliente en cebuano: la transcripcion permite extraer texto para clasificacion o busqueda, aunque requiere revision por el nivel de error en filipino e ingles.
+- Transcripcion de entrevistas y grabaciones de campo en cebuano: el adaptador reduce el WER del 40,2 % al 33,1 % respecto al zero-shot, lo que lo hace util para digitalizar corpus orales en linguistica y ciencias sociales donde no existe ASR comercial para cebuano.
+- Generacion de subtitulos para contenido audiovisual en cebuano con vocabulario tecnico en ingles: el modelo mantiene el ingles en un 23,0 % de WER, suficiente para preservar terminos prestados sin transliterar.
+- Investigacion sobre lenguas sin token propio en Whisper: sirve como receta reproducible para medir el impacto de forzar un token de idioma alternativo (`<|jw|>`) en lugar de anadir vocabulario nuevo.
+- Construccion de corpus pseudo-etiquetados: las transcripciones con marcas de tiempo a nivel de palabra permiten alinear audio y texto para entrenar modelos posteriores o para mineria de datos en cebuano.
+- Prototipado de asistentes de voz de bajo coste en entornos con GPU consumer: al ser un adaptador sobre whisper-tiny (37,7 M de parametros), la inferencia es viable en hardware modesto, aunque la calidad limita su uso a demos y pruebas internas.
+- Evaluacion comparativa de tecnicas LoRA en ASR de bajos recursos: el modelo documenta WER zero-shot frente a WER con LoRA en cuatro conjuntos, lo que permite reproducir el experimento y comparar con otras estrategias de adaptacion.
+- Analisis de code-switching cebuano-filipino-ingles en habla espontanea: con la advertencia de que el conjunto mixto es sintetico, puede usarse para estudiar errores en fronteras de cambio de idioma y disenar mejores datasets reales.
 
 ## Benchmarks y rendimiento
 
-Resultados de WER (%) publicados en la model card, con 300 utterances de test por idioma. Zero-shot corresponde al Whisper tiny original decodificado con `jw`.
+Resultados de WER (%) reportados por el autor en la model card. Todos los conjuntos se decodifican con el token fijo `jw`.
 
-| Conjunto de test | WER % zero-shot | WER % LoRA |
+| Conjunto de test | WER zero-shot | WER con LoRA |
 |---|---|---|
-| Cebuano | 103,8 | 35,3 |
-| Filipino | 108,1 | 44,4 |
-| Ingles | 21,5 | 21,2 |
-| Mixto (empalmado) | 95,3 | 37,8 |
+| Cebuano | 40,2 | 33,1 |
+| Filipino | 64,5 | 44,2 |
+| Ingles | 21,1 | 23,0 |
+| Mixto (sintetico, concatenado) | 63,6 | 57,0 |
 
-Baseline adicional citado por el autor: cebuano zero-shot con token de tagalo, 77,8 % de WER. El conjunto mixto empalma clips solo en sus fronteras, por lo que es mas facil que el code-switching real.
+Observaciones: el ajuste mejora cebuano (-7,1 puntos) y filipino (-20,3 puntos), pero empeora ligeramente el ingles (+1,9 puntos). El conjunto mixto es sintetico y el autor advierte que no sustituye a un test real de code-switching. No se han publicado resultados en MMLU, HumanEval ni GSM8K, que no aplican a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 37,76 M de parametros, los pesos en precision completa ocupan del orden de 150 MB, y el binario GGML es aun menor (el repositorio completo ocupa 0,7 GB).
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo cabe holgadamente en tarjetas consumer como RTX 3060, RTX 4060 o superiores, e incluso en GPUs de gama baja.
-- Cabe en GPU consumer: si, sin restricciones practicas de memoria.
-- Opciones de despliegue: whisper.cpp y whisper.rn mediante el binario GGML incluido; los pesos safetensors fusionados pueden cargarse con la libreria Transformers de Hugging Face y con frameworks de inferencia compatibles con Whisper.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 para el adaptador sobre whisper-tiny; el modelo base completo ocupa aproximadamente 150 MB en fp16, por lo que la huella total es inferior a 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en GTX 1650, RTX 3050, RTX 4090, A100 y H100 sin problema.
+- Cabe holgadamente en GPU consumer, incluida la mayoria de portatiles con grafica integrada reciente.
+- Opciones de despliegue: transformers con peft para cargar el adaptador, whisper.cpp o faster-whisper tras fusionar el adaptador con el modelo base (requiere conversion a GGUF/CT2), y vLLM no aplica porque no es un modelo de lenguaje generativo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al tratarse de whisper-tiny, se espera inferencia en tiempo real o mas rapida en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | WER cebuano reportado |
 |---|---|---|---|---|---|
-| whisper-tiny-ceb-lora | 37,76 M | no disponible (ventana Whisper de 30 s) | ceb, fil, en | Apache 2.0 | Hugging Face, GGML |
-| openai/whisper-tiny (base) | 39 M aprox. | ventana de 30 s | multilingue (sin cebuano) | Apache 2.0 | Hugging Face, whisper.cpp |
-| openai/whisper-small | 244 M aprox. | ventana de 30 s | multilingue (sin cebuano) | Apache 2.0 | Hugging Face, whisper.cpp |
-| openai/whisper-base | 74 M aprox. | ventana de 30 s | multilingue (sin cebuano) | Apache 2.0 | Hugging Face, whisper.cpp |
+| Jay2500/whisper-tiny-ceb-lora | 37,7 M (adaptador) | ventana Whisper 30 s | ceb, fil, en | CC BY-NC 4.0 | 33,1 % |
+| openai/whisper-tiny (base) | 39 M | ventana Whisper 30 s | multilingue (99 idiomas, sin cebuano) | MIT | 40,2 % (zero-shot con token jw) |
+| openai/whisper-small | 244 M | ventana Whisper 30 s | multilingue (sin cebuano) | MIT | no disponible |
+| Modelos ASR comerciales (p. ej. Google, Azure) | no disponible | no disponible | cebuano no confirmado | propietaria | no disponible |
 
-Los datos de parametros de los modelos de OpenAI son aproximados y no proceden de la informacion proporcionada; el rendimiento comparado solo esta disponible frente al whisper-tiny original en la tabla de benchmarks anterior.
+La comparativa directa es limitada porque no existen adaptadores publicos equivalentes para cebuano con resultados verificables. El modelo base whisper-tiny es la referencia natural y la unica con la que el autor compara. whisper-small ofreceria presumiblemente mejor WER pero no hay datos publicados para cebuano en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo se entreno sin datos reales de code-switching; el conjunto mixto de evaluacion es empalmado y mas facil que el habla mixta real, por lo que el WER en escenarios reales puede ser peor que el 37,8 % reportado.
-- El WER en filipino (44,4 %) y en el conjunto mixto (37,8 %) sigue siendo alto para produccion sin revision humana.
-- Obliga a decodificar con `language="jw"`; el uso de deteccion automatica de idioma o de otros tokens produce resultados no validos.
-- Riesgo de alucinacion y de sustituciones en palabras no cebuano, ya que el modelo fuerza la salida dentro de una estructura de oracion cebuana.
-- Sesgos: no se documentan analisis de sesgo por acento, genero o variante dialectal del cebuano.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base whisper-tiny de OpenAI tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- El modelo tiene solo 1 like y 38 descargas, lo que indica una validacion externa muy limitada.
-- No se especifican la cuantizacion del binario GGML ni los requisitos exactos de memoria en la model card.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion expresa; solo valido para investigacion.
+- El token de idioma forzado (`<|jw|>`) es linguisticamente incorrecto para cebuano y puede degradar la deteccion automatica de idioma en pipelines que dependan de esa senal.
+- El WER absoluto sigue siendo alto (33,1 % en cebuano, 44,2 % en filipino), lejos de un uso productivo sin revision humana.
+- El conjunto de test mixto es sintetico (concatenacion en fronteras de clip), no refleja code-switching real dentro de una frase; el rendimiento en habla mezclada real es desconocido.
+- El ajuste empeora el ingles respecto al zero-shot (23,0 % frente a 21,1 %), por lo que no es adecuado como modelo ASR general en ingles.
+- Riesgo de alucinacion de texto en segmentos de silencio o ruido, herencia conocida de la familia Whisper.
+- Sesgos de dominio: entrenado con 90 grabaciones por idioma de SilencioNetwork, con posible sesgo de hablantes, acentos y condiciones de grabacion; no se documenta diversidad demografica.
+- No hay datos sobre cuantizacion, latencia ni throughput, lo que dificulta planificar despliegues en produccion.
+- El repositorio tiene solo 71 descargas y 1 like en el momento de la consulta; no hay validacion independiente de los resultados reportados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Jay2500/whisper-tiny-ceb-lora
+- Modelo en Hugging Face: https://huggingface.co/Jay2500/whisper-tiny-ceb-lora
 - Modelo base: https://huggingface.co/openai/whisper-tiny
-- Dataset de entrenamiento: https://huggingface.co/datasets/google/fleurs
-- Repositorio whisper.cpp: https://github.com/ggerganov/whisper.cpp
-- Repositorio whisper.rn: https://github.com/mybigday/whisper.rn
+- Dataset cebuano: https://huggingface.co/datasets/SilencioNetwork/cebuano-speech
+- Dataset filipino: https://huggingface.co/datasets/SilencioNetwork/tagalog-filipino-speech
+- Dataset ingles FLEURS: https://huggingface.co/datasets/google/fleurs
+- Repositorio Whisper (OpenAI): https://github.com/openai/whisper
+- Libreria PEFT: https://github.com/huggingface/peft

@@ -2,96 +2,93 @@
 
 ## Resumen
 
-CanWrite-Preview-31B (nombre comercial "会写？", que se traduce como "¿sabe escribir?") es un ajuste fino del modelo base google/gemma-4-31B desarrollado por el usuario MochiC, orientado especificamente a la escritura creativa en chino, en particular a la redaccion de novelas web (webnovel). El modelo parte del checkpoint base puro de Gemma 4, sin pasar por la fase de RLHF del modelo instruct, para evitar los vicios de estilo de asistente conversacional (muletillas, formalismos y cierres de cortesia) que degradan la prosa narrativa.
+CanWrite-Preview-31B, comercializado con el nombre chino "会写？" (¿sabe escribir?), es un ajuste fino del modelo base google/gemma-4-31B desarrollado por el usuario independiente MochiC. Su objetivo no es la conversación generalista, sino la escritura de novelas web chinas (网文): partiendo de un esquema detallado (细纲), un esquema grueso (粗纲) o un borrador tosco, el modelo genera prosa narrativa coherente con el estado físico y lógico de la escena precedente.
 
-La propuesta del autor es que el modelo no invente historias desde cero, sino que transforme esqueletos argumentales detallados (细纲), esquemas gruesos (粗纲) o borradores toscos en texto narrativo coherente. Con 31.273.086.512 parametros (unos 31B) y licencia Apache 2.0, se posiciona como una alternativa especializada frente a modelos generalistas de tamano similar, a costa de renunciar a capacidades de codigo y de limitar sus idiomas a chino e ingles.
+El modelo parte directamente del checkpoint base de Gemma 4, evitando deliberadamente el ajuste por RLHF de los modelos conversacionales, que según el autor introduce muletillas de asistente y fórmulas fijas incompatibles con la ficción. Con 31.273.086.512 parámetros y pesos en safetensors (62,6 GB de repositorio), hereda la arquitectura multimodal image-text-to-text de Gemma 4, aunque el ajuste congela el módulo de visión y se centra exclusivamente en la capa lingüística.
 
-El modelo se publico a finales de noviembre de 2026 como version "Preview", con la advertencia explicita de que el autor esta preparando una segunda iteracion con datos y pipeline de evaluacion reconstruidos. Su relevancia actual radica en que aborda un nicho poco cubierto (prosa larga en chino con control de continuidad fisica y de estado de personajes) mediante SFT con LoRA y una fase posterior de DPO + RPO con muestras negativas especificas.
+Es relevante ahora porque ataca un nicho poco cubierto por los modelos generalistas: la generación de ficción serializada en chino con control narrativo fino. El autor publica además cuantizaciones GGUF oficiales (Q4_K_M, Q6_K, Q8_0) y una versión imatrix de terceros, lo que permite ejecutarlo en una única GPU de 24 GB de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4, multimodal image-text-to-text en el modelo base) |
-| Parametros totales | 31.273.086.512 (31B) |
+| Arquitectura | Transformer multimodal (image-text-to-text) de la familia Gemma 4; ajuste fino del modelo base google/gemma-4-31B |
+| Parametros totales | 31.273.086.512 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; los ejemplos de despliegue usan `--max-model-len 8192` y `-c 8192` |
-| Tipos de cuantizacion | GGUF: Q4_K_M, Q6_K, Q8_0; BF16 para pesos completos |
+| Longitud de contexto | no disponible en la model card; los ejemplos de despliegue usan max-model-len 8192 |
+| Tipos de cuantizacion | BF16 (original); GGUF Q4_K_M, Q6_K y Q8_0; GGUF imatrix de terceros (bartowski) |
 | Idiomas soportados | chino (zh) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 62,6 GB); GGUF en repositorios separados |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers); GGUF en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del checkpoint base google/gemma-4-31B, un transformer decoder-only de la familia Gemma 4 que en su version original es multimodal (image-text-to-text). Durante el ajuste fino se congelo el modulo de vision y el vocabulario convencional, y solo se entrenaron las capas LoRA del modulo de lenguaje (`r=32, alpha=64`) junto con los embeddings de 6 tokens de control de conversacion propios de Gemma 4. El entrenamiento se hizo en BF16.
+El modelo se construye sobre la arquitectura Gemma 4, que en esta versión incluye capacidades multimodales de entrada imagen-texto. El ajuste fino congela el módulo de visión y el vocabulario convencional, y entrena únicamente adaptadores LoRA sobre la capa lingüística (r=32, alpha=64) junto con los embeddings de seis tokens de control de diálogo de Gemma 4. La primera fase es un SFT en BF16 con LoRA que cubre continuación multirretorno, escritura de prosa a partir de esquemas detallados, expansión de borradores coloquiales, desarrollo de esquemas gruesos y verificación de consistencia entre estados narrativos previos y posteriores.
 
-El pipeline consta de dos fases. La primera es un SFT con LoRA sobre datos que, segun el autor, no incluyen ninguna destilacion de texto generado por otros modelos: la supervision de prosa proviene exclusivamente de novelas chinas escritas por autores humanos, complementadas con datos de logica y comprension lectora en chino para preservar capacidades de razonamiento, y sin datos de codigo. La segunda fase aplica DPO + RPO con muestras negativas construidas a proposito: incoherencias de estado fisico en tramos cortos, muletillas tipicas de IA, adiciones argumentales no solicitadas y comparativas de segmentacion por lineas en blanco. Ambas fases cubren los modos con y sin razonamiento.
-
-La innovacion principal no es arquitectonica sino de formato: el modelo conserva el modo de "pensamiento" de Gemma 4, con un bloque `<|channel>thought` en el que el modelo resume el estado previo, los nodos del esqueleto y el orden de avance antes de redactar. El autor recomienda activarlo (`enable_thinking=True`) para tareas de expansion y de escritura a partir de esqueleto, y advierte de que al desactivarlo el modelo tiende a tratar el borrador como texto previo y continuarlo en lugar de reescribirlo.
+La segunda fase aplica DPO más RPO con ejemplos negativos específicos: incoherencias físicas de corto alcance, muletillas típicas de IA, añadidos argumentales gratuitos y comparativas de segmentación por líneas en blanco, cubriendo tanto el modo con razonamiento activado como desactivado. El principio de datos declarado es que ninguna supervisión de prosa proviene de destilación de otros modelos: todo el texto narrativo procede de autores humanos chinos, complementado con datos de lógica y comprensión lectora en chino, sin datos de código. El modelo conserva el doble modo de Gemma 4 de pensamiento activado o desactivado mediante el parámetro enable_thinking.
 
 ## Capacidades
 
-- Generacion de prosa narrativa larga en chino: capitulos de 1.500 a 2.000 caracteres en una sola pasada con `max_new_tokens=4096`.
-- Escritura a partir de esqueleto detallado (细纲): convierte una lista de nodos argumentales en texto continuo respetando el orden de los acontecimientos.
-- Expansion de borradores toscos (粗稿扩写): reescribe un texto esquematico en prosa completa.
-- Continuacion con restricciones fisicas o de escena explicitas: el autor incluye un ejemplo de pelea en un callejon con un personaje manco y otro con una herida incapacitante, donde el modelo mantiene la coherencia de las limitaciones.
-- Modo de razonamiento previo (`enable_thinking=True`) con resumen del estado narrativo en el bloque `<|channel>thought`, y modo directo (`enable_thinking=False`) para escritura secuencial simple.
-- Verificacion de estado previo y posterior entre fragmentos (consistencia de escena y de logica de personajes), segun la descripcion del entrenamiento.
-- Capacidades multilingues limitadas a chino e ingles.
-- No entrena ni declara soporte de tool calling, function calling, agentes multi-paso, vision operativa tras el ajuste, audio ni otras modalidades.
+- Generación de prosa narrativa en chino a partir de esquemas detallados, esquemas gruesos, borradores coloquiales o texto previo.
+- Expansión de borradores toscos manteniendo las restricciones físicas y de escena indicadas por el usuario.
+- Continuación multirretorno con verificación del estado previo de personajes y escenario.
+- Modo de razonamiento activado (enable_thinking=True): el modelo planifica en un bloque de etiquetas think el orden de los nodos del esquema antes de escribir el cuerpo.
+- Modo sin razonamiento (enable_thinking=False) para continuación directa, no recomendado en tareas de expansión.
+- Comprensión lectora y razonamiento lógico básico en chino, mantenidos mediante datos mixtos durante el entrenamiento.
+- Entrada de imágenes heredada de la arquitectura Gemma 4, aunque el módulo de visión no fue ajustado.
+- No incluye entrenamiento en código ni capacidades de tool calling o function calling documentadas.
+- Soporte de despliegue en transformers, vLLM, llama.cpp, Ollama y LM Studio con la plantilla de chat oficial de Gemma 4 (eos_token_id: [1, 106]).
 
 ## Casos de uso
 
-- Serializacion de novelas web por capitulos: el modelo recibe el esqueleto del capitulo y el resumen del anterior, y produce el texto completo con continuidad de escena, lo que encaja con el flujo de publicacion diaria de las plataformas de webnovel chinas.
-- Expansion de borradores de autor: un escritor entrega un parrafo esquematico con los golpes de la escena y el modelo lo convierte en prosa publicable, reduciendo el tiempo de redaccion sin cambiar la estructura argumental.
-- Continuacion de manuscritos con contexto amplio: gracias a la ventana de 8.192 tokens usada en los ejemplos de despliegue, se puede inyectar el capitulo anterior completo y varias fichas de personaje para mantener la coherencia.
-- Correccion de continuidad narrativa: el modo de pensamiento permite pedir al modelo que contraste el estado fisico y las posesiones de los personajes antes de escribir, util en sagas con muchos capitulos y objetos recurrentes.
-- Generacion de escenas de accion con restricciones verificables: el modelo respeta limitaciones como heridas, numero de atacantes o geometria del espacio, lo que sirve para escenas de artes marciales o suspense donde la fisica debe cuadrar.
-- Localizacion y adaptacion al ingles: al declarar soporte de ingles, puede emplearse para producir versiones en ingles de pasajes escritos originalmente en chino, aunque sin garantia de calidad literaria equivalente.
-- Prototipado rapido de tramas: dado un esquema grueso, el modelo expande varias variantes de una misma escena para que el autor elija, con control de temperatura entre 0,6 y 0,85.
+- Serialización de novelas web: dado un esquema de capítulo con puntos de anclaje argumentales, el modelo produce un capítulo completo de 1.500 a 2.000 caracteres chinos con max_new_tokens=4096, manteniendo la continuidad de personajes y escenario entre capítulos.
+- Expansión de borradores de autor: un escritor entrega un borrador coloquial con la secuencia de acciones y el modelo lo convierte en prosa publicable, respetando las restricciones físicas indicadas (por ejemplo, un personaje con un brazo amputado).
+- Corrección de coherencia narrativa: el modo con razonamiento activado revisa el estado previo de la escena y detecta contradicciones antes de redactar, útil en equipos de edición que trabajan con manuscritos largos.
+- Generación de escenas de acción con restricciones físicas explícitas: el ajuste DPO con ejemplos negativos de incoherencia física reduce errores como personajes que usan un miembro amputado, un problema frecuente en modelos generalistas.
+- Escritura asistida en estudios de contenido web: pipelines de generación por lotes con vLLM (max-model-len 8192) para producir capítulos diarios de ficción serializada a partir de esquemas almacenados en base de datos.
+- Despliegue local para autores individuales: la cuantización Q4_K_M (unos 19 GB) permite ejecutar el modelo en una GPU de 24 GB o en un Mac con 32 GB de memoria unificada, sin depender de servicios en la nube.
+- Investigación sobre estilos narrativos: al no contener destilación de otros modelos, sirve como base para estudiar preferencias humanas en prosa china mediante DPO con corpus propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de evaluaciones literarias, y solo aporta dos muestras cualitativas de generacion directa sin edicion humana.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye dos muestras cualitativas de generación directa (expansión de borrador y continuación con restricción física) sin métricas automáticas ni comparaciones cuantitativas.
 
 ## Requisitos de hardware
 
-- Pesos completos en BF16: aproximadamente 62,6 GB, por encima de cualquier GPU de consumo; requiere A100 80 GB, H100 80 GB o configuraciones multi-GPU con `device_map="auto"`.
-- Cuantizacion Q4_K_M: unos 19 GB segun el autor, ejecutable en una GPU de 24 GB (RTX 3090, RTX 4090) o en un Mac con 32 GB de memoria unificada.
-- Cuantizaciones Q6_K y Q8_0: disponibles en el repositorio GGUF oficial y en el de bartowski; Q8_0 se acerca al tamano de los pesos originales y exige mas de 24 GB.
-- Despliegue soportado: transformers, vLLM (`--reasoning-parser gemma4`), llama.cpp (`llama-server --jinja`), Ollama y LM Studio.
-- Contexto de servicio recomendado en los ejemplos: 8.192 tokens (`--max-model-len 8192`, `-c 8192`).
-- Latencia y throughput: no disponibles; el autor no publica mediciones de tokens por segundo.
-- Parametros de muestreo recomendados: `temperature=0.75`, `top_p=0.92`, `top_k=50`, `repetition_penalty=1.05`, `max_new_tokens=4096`.
+- VRAM estimada en BF16: aproximadamente 62,6 GB de pesos, por lo que requiere al menos una GPU de 80 GB (A100 80 GB, H100 80 GB) o reparto en varias GPU con device_map="auto".
+- Cuantización Q8_0: en torno a 33 GB, apta para una A100 40 GB o dos GPU de 24 GB.
+- Cuantización Q6_K: en torno a 25-26 GB, al límite de una GPU de 24 GB.
+- Cuantización Q4_K_M: unos 19 GB, según la model card; cabe en una RTX 3090 o RTX 4090 de 24 GB y en un Mac con 32 GB de memoria unificada.
+- Opciones de despliegue: transformers (dtype bfloat16), vLLM (con --reasoning-parser gemma4), llama.cpp (llama-server con --jinja -ngl 99 -c 8192), Ollama y LM Studio.
+- Parámetros de inferencia recomendados: temperature 0.75, top_p 0.92, top_k 50, repetition_penalty 1.05, max_new_tokens 4096.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CanWrite-Preview-31B | 31B | no disponible (ejemplos a 8.192) | Escritura creativa en chino, ajuste sobre Gemma 4 base | Apache 2.0 | Hugging Face, GGUF oficial y de terceros |
-| google/gemma-4-31B (base) | 31B | no disponible | Modelo generalista multimodal | Gemma (terminos propios) | Hugging Face |
-| Modelos instruct generalistas de ~30B | variable | variable | Asistente conversacional, codigo, razonamiento | variable | variable |
+| CanWrite-Preview-31B | 31,27 mil millones | no disponible (ejemplos a 8192) | Ficción web en chino, ajuste desde base Gemma 4 | apache-2.0 | Hugging Face, GGUF oficial e imatrix |
+| google/gemma-4-31B (base) | 31,27 mil millones | no disponible | Modelo base multimodal generalista | licencia Gemma | Hugging Face |
+| Modelos conversacionales generalistas de ~30B | variable | variable | Asistente general con RLHF | variable | variable |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de CanWrite-Preview-31B con alternativas de la misma categoria; la comparacion se limita a parametros, licencia y disponibilidad.
+La comparación cuantitativa con alternativas de la misma categoría (ajustes especializados en escritura creativa en chino) no está disponible en la información proporcionada. La diferencia documentada frente al modelo base es el ajuste SFT con LoRA más DPO/RPO sobre prosa humana, la congelación del módulo de visión y la eliminación de datos de código del entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Version "Preview": el propio autor la describe como exploratoria y anuncia una segunda version con datos y evaluacion reconstruidos; no debe tratarse como un modelo estable para produccion sin validacion propia.
-- El modelo esta pensado para escribir a partir de un esqueleto, no para inventar tramas desde cero; usarlo sin estructura previa puede producir resultados pobres.
-- Al desactivar el modo de pensamiento, el modelo puede confundir un borrador con texto previo y continuarlo en lugar de reescribirlo; el autor recomienda activarlo para tareas de expansion.
-- Idiomas limitados a chino e ingles; no hay soporte declarado de castellano ni de otras lenguas.
-- Sin datos de codigo en el entrenamiento: no es adecuado para tareas de programacion.
-- Riesgo de alucinacion y de incoherencias de continuidad fisica pese al entrenamiento con muestras negativas; el autor solicita expresamente reportes de fallos en la seccion de discusiones del repositorio.
-- Sesgos no documentados: la model card no incluye analisis de sesgos de genero, culturales o politicos, un aspecto relevante en un modelo entrenado solo con novelas web chinas.
-- Licencia Apache 2.0 sobre el ajuste fino, pero el modelo base google/gemma-4-31B tiene sus propios terminos de uso que deben verificarse antes de un despliegue comercial.
-- No se declaran capacidades de tool calling, agentes ni vision operativa tras el ajuste, aunque el modelo base sea multimodal.
-- Los resultados de busqueda web sobre "MochiC" corresponden a una marca de botellas y no guardan relacion con este modelo; no aportan informacion tecnica.
+- Modelo en fase preview: el autor anuncia una versión CanWrite-Preview-2 con datos y pipeline de evaluación renovados, por lo que el comportamiento actual puede cambiar.
+- Sesgos: al entrenarse con novelas web chinas de autores humanos, puede reproducir tópicos, estereotipos de género y convenciones del género 网文 sin filtro explícito documentado.
+- Riesgo de alucinación narrativa: el autor reconoce casos de incoherencia física o de sentido común y solicita reportes en el foro de discusión para incorporarlos al conjunto de datos.
+- Con el razonamiento desactivado, el modelo tiende a tratar la tarea de expansión como continuación directa del texto, lo que degrada el resultado; el modo con razonamiento es obligatorio para expansión.
+- Idiomas limitados a chino e inglés; el rendimiento en castellano no está documentado ni respaldado por el entrenamiento.
+- Sin datos de código ni herramientas de function calling; no es adecuado para tareas de programación o agentes.
+- La longitud de contexto efectiva no se declara en la model card; los ejemplos de despliegue limitan a 8192 tokens, insuficiente para novelas completas, por lo que la continuidad depende de resúmenes externos.
+- Licencia apache-2.0 declarada por el autor, pero al derivar de google/gemma-4-31B conviene verificar las condiciones de la licencia Gemma del modelo base antes de un uso comercial.
+- No se han publicado evaluaciones automáticas, por lo que las afirmaciones de calidad se basan en muestras cualitativas seleccionadas por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MochiC/CanWrite-Preview-31B
 - GGUF oficial: https://huggingface.co/MochiC/CanWrite-Preview-31B-GGUF
-- GGUF con imatrix de bartowski: https://huggingface.co/bartowski/MochiC_CanWrite-Preview-31B-GGUF
-- Foro de discusiones y reporte de fallos: https://huggingface.co/MochiC/CanWrite-Preview-31B/discussions
+- GGUF imatrix de bartowski: https://huggingface.co/bartowski/MochiC_CanWrite-Preview-31B-GGUF
+- Foro de discusión y reporte de casos: https://huggingface.co/MochiC/CanWrite-Preview-31B/discussions
 - Modelo base: https://huggingface.co/google/gemma-4-31B
-- Paper, blog o repositorio adicional: no disponible

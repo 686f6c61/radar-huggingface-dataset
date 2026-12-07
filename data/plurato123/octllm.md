@@ -2,101 +2,90 @@
 
 ## Resumen
 
-OctLLM es un modelo multimodal de 11.090.644.992 parametros (unos 11,09 mil millones) publicado por el usuario Plurato123 en Hugging Face, que se presenta como los pesos oficiales del trabajo "Octrees as an Explicit 3D Language". El modelo no es un LLM generico: es un sistema especializado en representar y procesar geometria 3D mediante octrees, y su repositorio incluye componentes propios de ese dominio, como un router 3D, embeddings de posicion especificos y pesos para tokens de malla.
+OctLLM es un modelo multimodal desarrollado por investigadores de la Universidad de Pekín (Peking University) junto a un investigador independiente, presentado en el artículo "Octrees as an Explicit 3D Language" (arXiv:2610.02388). Su propuesta central es representar la geometría 3D como una secuencia de tokens de ocupación anclados a coordenadas tridimensionales y a la profundidad del octree, lo que el autor denomina S-Octree (Sparse Octree). De este modo, un mismo modelo unifica la generación de formas 3D a partir de texto e imagen y la comprensión de escenas 3D existentes dentro de un único espacio de lenguaje.
 
-El repositorio etiqueta el modelo con `qwen2_5_vl`, lo que indica que el backbone del sistema es la familia Qwen2.5-VL, sobre la que el autor ha anadido las cabezas y modulos 3D propios. El repositorio pesa 22,5 GB y contiene el modelo, el tokenizer, el processor y cinco shards, ademas de un subdirectorio `completion/model.safetensors` con un modelo de completado de ocupacion usado por el denominado modo `legacy`.
+Técnicamente, OctLLM parte del backbone congelado Qwen2.5-VL-7B-Instruct y le añade ramas entrenables específicas para la modalidad 3D. Los tokens de malla y los tokens de texto/imagen se procesan por vías separadas que interactúan mediante self-attention compartida. Los octrees generados se completan después con una U-Net 3D y se decodifican en mallas texturizadas mediante los decodificadores preentrenados de TRELLIS.
 
-Su relevancia actual es acotada pero clara: propone tratar el octree como un lenguaje explicito, es decir, serializar la geometria 3D en tokens que un transformer visual-linguistico puede procesar, en lugar de depender de representaciones implicitas. Se trata de un modelo de investigacion, sin licencia declarada, sin idiomas documentados, sin descargas y sin resultados de benchmarks publicados en la informacion disponible.
+El checkpoint publicado ocupa 22,5 GB e incluye, además del modelo principal, los pesos de completado de ocupación. Es relevante porque propone una representación 3D explícita y estructurada, en lugar de depender exclusivamente de representaciones latentes implícitas, lo que facilita conectar la generación geométrica con el razonamiento en lenguaje natural. La licencia es MIT, aunque el uso productivo exige cargar componentes 3D personalizados mediante la implementación oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone etiquetado como `qwen2_5_vl` con componentes 3D propios (router 3D, embeddings de posicion, pesos de tokens de malla) |
-| Parametros totales | 11.090.644.992 (11,09 mil millones) |
-| Parametros activos | No aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio distribuye safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (cinco shards en la raiz y `completion/model.safetensors`) |
-| Tamano del repositorio | 22,5 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-29 |
-| Ultima actualizacion | 2026-09-29 |
-| Region declarada | us |
+| Arquitectura | Transformer multimodal (Qwen2.5-VL-7B-Instruct congelado) con ramas 3D entrenables; representación S-Octree; U-Net 3D y decodificadores TRELLIS para mallas |
+| Parametros totales | 11.090.644.992 (11,09 mil millones, segun safetensors) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de lo que se deduce de las etiquetas y del contenido del repositorio. La etiqueta `qwen2_5_vl` situa el backbone en la familia Qwen2.5-VL, un transformer con torre de vision y proyeccion al espacio de tokens del modelo de lenguaje. Sobre esa base, OctLLM incorpora modulos especificos para 3D: un router 3D, embeddings de posicion propios y pesos asociados a tokens de malla, ademas de un modelo de completado de ocupacion independiente en `completion/model.safetensors`.
+OctLLM sigue un diseño de modelo multimodal con backbone congelado. El núcleo lingüístico y visual es Qwen2.5-VL-7B-Instruct, que permanece sin entrenar, mientras que se añaden ramas entrenables para procesar tokens de malla. La representación 3D es una secuencia de tokens de ocupación del S-Octree, cada uno anclado a una coordenada 3D y a un nivel de profundidad del octree. Los tokens de malla y los tokens de texto e imagen circulan por caminos de procesamiento separados pero comparten la self-attention, lo que permite que la información geométrica y la semántica lingüística se condicionen mutuamente.
 
-La innovacion que declara el autor es conceptual: los octrees se tratan como un lenguaje explicito, de modo que la estructura jerarquica de ocupacion espacial se tokeniza y se procesa con el mismo mecanismo atencional que el texto. Los pesos de TRELLIS y CLIP no se incluyen en este repositorio y deben obtenerse por separado de sus repositorios upstream, lo que implica una dependencia externa en el pipeline completo. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o similares. Tampoco se documentan innovaciones de inferencia como decodificacion especulativa o atencion lineal.
+La generación no termina en la secuencia de octree: los octrees producidos se completan con una U-Net 3D y se decodifican en mallas texturizadas usando decodificadores preentrenados de TRELLIS. El repositorio incluye tanto el checkpoint de OctLLM como los pesos de completado de ocupación. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles. La innovación destacable es el uso del octree como "lenguaje 3D explícito", que unifica generación y comprensión en una sola arquitectura.
 
 ## Capacidades
 
-- Generacion y procesamiento de representaciones 3D basadas en octrees, que es la funcion central del modelo.
-- Completado de ocupacion geometrica mediante el submodelo `completion/model.safetensors`, activo en el modo `legacy` descrito por el autor.
-- Manejo de tokens de malla, lo que sugiere capacidad de trabajar con geometria de superficie y no solo con volumen de ocupacion.
-- Procesamiento conjunto de lenguaje natural e informacion 3D, dado el backbone Qwen2.5-VL; el ejemplo de la model card (`--prompt "Explain what an octree is."`) demuestra generacion de texto.
-- Ejecucion en modo sin malla mediante el flag `--no-mesh` del script de inferencia incluido.
-- Tool calling, function calling y razonamiento multi-paso en agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponible en la informacion proporcionada.
+- Generación de mallas 3D texturizadas a partir de texto (text-to-3D).
+- Generación de mallas 3D a partir de una imagen de entrada (image-to-3D).
+- Comprensión 3D: descripción y razonamiento sobre formas y escenas tridimensionales.
+- Representación intermedia explícita mediante secuencias de octree disperso.
+- Interacción en lenguaje natural combinada con generación y análisis 3D.
+- Procesamiento de imagen y texto gracias al backbone Qwen2.5-VL.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking, visión adicional o audio: no disponible; la modalidad extra documentada es 3D.
 
 ## Casos de uso
 
-- Investigacion en representaciones 3D explicitas: el modelo sirve como referencia reproducible para comparar la tokenizacion de octrees frente a representaciones implicitas como campos de radiancia o SDF, cargando los pesos en `checkpoints/OctLLM` dentro de la implementacion del autor.
-- Completado de geometria a partir de datos parciales: usando el submodelo de ocupacion en modo `legacy`, se puede reconstruir la ocupacion de un volumen a partir de observaciones incompletas, un caso habitual en escaneo 3D y reconstruccion.
-- Preprocesado de assets para pipelines de graficos: convertir mallas a una representacion jerarquica de octree tokenizada facilita el streaming por niveles de detalle (LOD) y la compresion de escenas grandes.
-- Generacion de contenido 3D asistida por lenguaje: dado un backbone Qwen2.5-VL, el sistema puede recibir una instruccion textual y producir estructuras 3D condicionadas, integrable en herramientas de autoria para videojuegos o simulacion.
-- Docencia y divulgacion tecnica: el propio ejemplo de la model card permite usar el modelo para explicar conceptos como el octree en lenguaje natural, sin necesidad de generar malla (`--no-mesh`).
-- Experimentacion academica con dependencias externas: combinando estos pesos con TRELLIS y CLIP descargados de sus repositorios originales, se puede montar el pipeline completo descrito en el paper y reproducir sus resultados.
-- Prototipado de interfaces 3D-lenguaje: para equipos que investigan asistentes capaces de razonar sobre geometria, OctLLM ofrece un punto de partida ya entrenado en lugar de partir de un VLM generico.
+- Prototipado rápido de assets 3D: un artista describe un objeto en texto y OctLLM genera una malla texturizada que sirve como borrador para refinar después en Blender o Maya, gracias a la salida directa en mallas decodificadas por TRELLIS.
+- Reconstrucción a partir de una sola imagen: a partir de una fotografía de producto se genera una malla 3D aproximada, útil en catálogos de comercio electrónico o en visualización inmobiliaria.
+- Análisis automático de escenas 3D: el modelo puede describir en lenguaje natural la geometría de un modelo CAD o de un escaneo, lo que facilita la indexación y búsqueda semántica de bibliotecas de assets.
+- Generación de contenido para videojuegos y realidad aumentada: creación de props y elementos de entorno a partir de descripciones textuales, integrables en pipelines de contenido procedimental.
+- Investigación en representaciones 3D explícitas: sirve como base para experimentar con octrees como tokenización geométrica, comparando con representaciones latentes implícitas.
+- Educación y divulgación: generación interactiva de modelos 3D a partir de explicaciones textuales, con la posibilidad de preguntar al modelo sobre la geometría generada.
+- Automatización de pipelines de diseño industrial: conversión de bocetos o imágenes de referencia en mallas preliminares para revisión temprana, reduciendo el tiempo de modelado manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de tareas 3D como Chamfer Distance, IoU de ocupacion o F-score, y la busqueda web no ha devuelto ningun resultado relacionado con el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso de los pesos en precision completa: 11,09 mil millones de parametros implican aproximadamente 22,2 GB en FP16/BF16 y aproximadamente 44,4 GB en FP32. Son calculos derivados del recuento de parametros, no datos publicados por el autor.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 11 GB solo para pesos, mas el cache KV y las activaciones.
-- VRAM estimada en cuantizacion de 4 bits: en torno a 5,5-6 GB solo para pesos. No hay variantes cuantizadas publicadas ni confirmadas para este repositorio.
-- GPU recomendadas: para BF16 sin cuantizar, una A100 40 GB, A100 80 GB, H100 o L40S cubren los pesos con margen. En consumer, una RTX 4090 (24 GB) queda muy justa en BF16 y requeriria cuantizacion o descarga parcial a CPU.
-- Cabe en GPU consumer: probablemente si en cuantizacion de 4-8 bits sobre RTX 3090, RTX 4090 o RTX 5090; no confirmado por el autor.
-- Opciones de despliegue: la model card indica explicitamente que estos componentes 3D requieren el codigo de carga de la implementacion acompanante de OctLLM, con variables de entorno como `OCTLLM_WEIGHTS_DIR`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- El checkpoint completo ocupa 22,5 GB en safetensors, con 11,09 mil millones de parámetros; en precisión fp16 se requiere aproximadamente 22 GB solo para los pesos, más memoria para activaciones y para la U-Net 3D y los decodificadores TRELLIS.
+- GPU recomendadas: A100 de 40/80 GB o H100 para inferencia cómoda con el pipeline completo; una RTX 4090 de 24 GB puede ser insuficiente para cargar todos los componentes simultáneamente en fp16.
+- En GPU de consumo (RTX 3090/4090) sería necesario cuantizar o descargar componentes por etapas, aunque no se documentan tipos de cuantización oficiales.
+- Opciones de despliegue: la model card exige usar la implementación oficial del repositorio de GitHub, ya que el código de carga de transformers no cubre los componentes 3D personalizados. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OctLLM (Plurato123) | 11,09 mil millones | No disponible | Octrees como lenguaje 3D explicito, sobre backbone tipo Qwen2.5-VL | No disponible | Hugging Face, 0 descargas |
-| Qwen2.5-VL | No disponible en la informacion proporcionada | No disponible | Vision-lenguaje generalista | No disponible en la informacion proporcionada | Upstream, usado como backbone |
-| TRELLIS | No disponible en la informacion proporcionada | No aplica | Generacion 3D | No disponible en la informacion proporcionada | Repositorio upstream separado |
-| CLIP | No disponible en la informacion proporcionada | No aplica | Vision-lenguaje contrastivo | No disponible en la informacion proporcionada | Repositorio upstream separado |
+| OctLLM | 11,09 mil millones | no disponible | text-to-3D, image-to-3D, comprensión 3D | MIT | Hugging Face, requiere código oficial |
+| Qwen2.5-VL-7B-Instruct (modelo base) | 7 mil millones aprox. | no disponible en esta ficha | visión-lenguaje 2D | no disponible en esta ficha | Hugging Face |
+| TRELLIS | no disponible | no disponible | image-to-3D | no disponible en esta ficha | repositorio oficial |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a la relacion de dependencia: OctLLM reutiliza el backbone de Qwen2.5-VL y depende de TRELLIS y CLIP para el pipeline completo, pero no se han publicado metricas que permitan situarlo frente a ellos.
+La comparación con modelos puramente de generación 3D no puede completarse con datos verificados en la información proporcionada; las alternativas más cercanas son el backbone Qwen2.5-VL y los decodificadores TRELLIS, que OctLLM reutiliza.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada: sin terminos explicitos, el uso comercial queda en un limbo legal y no es recomendable en produccion sin aclaracion del autor.
-- Modelo de investigacion sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide su funcionamiento ni casos de exito reportados.
-- Dependencia de codigo propio: los componentes 3D personalizados exigen la implementacion acompanante de OctLLM; no funciona con cargadores estandar ni con servidores de inferencia convencionales.
-- Dependencias externas no incluidas: TRELLIS y CLIP deben descargarse por separado, lo que anade requisitos de licencia y de hardware que no se pueden evaluar con este repositorio.
-- Riesgo de alucinacion: no documentado por el autor, pero es esperable un comportamiento similar al de su backbone Qwen2.5-VL en tareas de lenguaje, con el agravante de que no hay evaluacion publicada.
-- Idiomas soportados sin especificar: imposible garantizar cobertura multilingue o un comportamiento correcto en castellano.
-- Longitud de contexto sin especificar: no se puede planificar el troceado de geometria o de conversaciones largas sin este dato.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Fecha de creacion y actualizacion declaradas como 2026-09-29, con apenas trece minutos entre ambas; el repositorio aparenta ser una publicacion minima y sin mantenimiento posterior.
-- Idoneidad para produccion: baja. Se trata de material reproducible de investigacion, no de un modelo empaquetado ni soportado.
+- La model card no documenta sesgos conocidos; al heredar el backbone Qwen2.5-VL, es previsible que arrastre sesgos de ese modelo en texto e imagen.
+- Riesgo de alucinación en las descripciones 3D y en la interpretación de escenas, especialmente con geometrías ambiguas o poco representadas en el entrenamiento.
+- La longitud de contexto no está documentada, lo que dificulta planificar entradas largas o secuencias de octree extensas.
+- Los idiomas soportados no están especificados; el rendimiento multilingüe es incierto.
+- La licencia MIT permite uso comercial, pero el despliegue requiere componentes 3D personalizados y la implementación oficial; no basta con cargar el checkpoint en transformers estándar.
+- El pipeline completo depende de la U-Net 3D y de los decodificadores TRELLIS, lo que incrementa los requisitos de memoria y la complejidad de integración en producción.
+- No se han publicado benchmarks, por lo que la calidad relativa frente a alternativas no puede evaluarse con datos objetivos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Plurato123/OctLLM
-- Descarga directa indicada por el autor: `hf download Plurato123/OctLLM --local-dir checkpoints/OctLLM`
-- Ejemplo de inferencia indicado por el autor: `python inference.py --prompt "Explain what an octree is." --no-mesh`
-- Paper "Octrees as an Explicit 3D Language": mencionado en la model card, sin enlace disponible en la informacion proporcionada.
-- Repositorio de TRELLIS: no disponible en la informacion proporcionada.
-- Repositorio de CLIP: no disponible en la informacion proporcionada.
-- Demo, blog o Space asociado: no disponible en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Plurato123/OctLLM
+- Artículo en arXiv: https://arxiv.org/abs/2610.02388
+- Repositorio de código: https://github.com/octree-nn/octllm.git
+- Página del proyecto: https://plurato.github.io/OctLLM-page/
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct

@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 62,
+  "downloads_30d": 74,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "V-Store | Premium Vintage & Streetwear",
-      "url": "https://www.vstorede.com/",
-      "snippet": "Entdecke Vintage Klamotten, Streetwear, Y2K Fashion und 90er Mode. Vintage Jeans, Trikots, Trackjackets, Hoodies, Jacken und …"
-    },
-    {
-      "title": "♻️Premium Vintage Store♻️ (@vstore_de) - Instagram",
-      "url": "https://www.instagram.com/vstore_de/",
-      "snippet": "15K Followers, 41 Following, 78 Posts - ♻️Premium Vintage Store♻️ (@vstore_de) on Instagram: \"🛍️| Shop Instore & Online ⏰| …"
-    },
-    {
-      "title": "Über Uns – V-Store",
-      "url": "https://www.vstorede.com/blogs/neuigkeiten/uber-uns",
-      "snippet": "Jun 3, 2026 · Für uns ist Vintage nicht nur ein Stil, sondern auch eine nachhaltige Alternative zur schnelllebigen …"
-    },
-    {
-      "title": "The V Store – Laden immer geöffnet",
-      "url": "https://thevstore.de/",
-      "snippet": "Der perfekte süß-salzige Snack für zwischendurch!"
-    },
-    {
-      "title": "V-Store | Munich - Facebook",
-      "url": "https://www.facebook.com/p/V-Store-61553863921601/",
-      "snippet": "Schaut in unserem neuen online Store vorbei! V-Store, Munich. 388 followers · 1 talking about this. 🛍️| Shop Instore & Online ⏰| …"
-    }
-  ]
+  "sources": []
 }

@@ -2,97 +2,103 @@
 
 ## Resumen
 
-FunDLM-Medium-1024bp-Mini es un adaptador LoRA de clasificación de secuencias de ADN publicado por PlantG3 junto con el artículo de FunDLM. Se monta sobre el modelo de lenguaje genómico de hongos FunDLM-Medium-1024bp (desarrollado por gnikesh) y resuelve una tarea binaria muy concreta: distinguir si una ventana de 1.024 pares de bases pertenece a un mini-cromosoma (clase 1) o a un cromosoma central (clase 0). Los mini-cromosomas, también llamados supernumerarios o accesorios, son cromosomas pequeños, ricos en repeticiones y pobres en genes que en hongos fitopatógenos del género *Pyricularia* pueden portar genes efectoras de virulencia.
+FunDLM-Medium-1024bp-Mini es un adaptador LoRA de clasificación de secuencias de ADN que distingue ventanas de 1.024 pares de bases (bp) pertenecientes a mini-cromosomas (clase 1) frente a cromosomas core (clase 0) en hongos del genero *Pyricularia*. Lo desarrolla el usuario PlantG3 sobre el modelo base gnikesh/FunDLM-Medium-1024bp, un modelo de lenguaje de ADN fúngico presentado junto con el articulo FunDLM. El adaptador se libera para detectar mini-cromosomas (tambien llamados cromosomas accesorios o supernumerarios) en aislamientos no vistos durante el ajuste fino.
 
-El interés práctico del modelo está en que generaliza a aislamientos no vistos durante el ajuste fino: el conjunto de test se compone de cuatro cepas (Br62, G239, O137 y JP37) excluidas del entrenamiento. Esto lo convierte en una herramienta útil para anotar genomas fúngicos nuevos sin necesidad de ensamblados completos ni de alineamientos contra referencias.
+El modelo base emplea la arquitectura Caduceus, un transformer bidireccional basado en Mamba-2 con comparticion de parametros entre hebras directa y reverso-complementaria, con 64 capas, dimension de modelo 768 y 471 millones de parametros unicos. El adaptador LoRA tiene rango 8 y se aplica sobre las proyecciones in_proj y out_proj de los bloques Mamba. La longitud maxima de entrada es de 1.024 bp, suficiente para clasificar ventanas individuales pero no secuencias genomicas completas.
 
-Técnicamente, el modelo base es una arquitectura Caduceus: un transformer bidireccional con backbone de espacio de estados Mamba-2, 64 capas, dimensión de modelo 768 y 471 millones de parámetros únicos, con compartición de parámetros entre la hebra directa y la reversa complementaria. El adaptador añade un rango LoRA de 8 sobre las proyecciones `in_proj` y `out_proj` de Mamba. La longitud de entrada está fijada en 1.024 pb.
+La relevancia practica reside en que los mini-cromosomas de hongos fitopatogenos como *Pyricularia* pueden portar genes efectores asociados a virulencia, y su deteccion automatica a partir de ensamblajes genomicos facilita estudios de epidemiologia y diagnostico. El adaptador alcanza un AUROC de 0,967 y una precision media (AP) de 0,866 en un conjunto de test de cuatro aislamientos no usados en el entrenamiento, lo que indica buena generalizacion dentro del genero.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Caduceus: transformer bidireccional con backbone Mamba-2 y compartición de parámetros reverse-complement (RCPS) |
-| Parámetros totales | 471 M en el modelo base; el adaptador LoRA añade un conjunto reducido de pesos (r = 8) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.024 pb (longitud máxima de entrada) |
-| Tipos de cuantización | no disponible (el checkpoint base se distribuye en bfloat16) |
-| Idiomas soportados | no aplica (secuencias de ADN; alfabeto ACGT, caracteres no ACGT mapeados a `[UNK]`) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (`adapter/adapter_model.safetensors`), `pytorch_model.bin` para el base, `config.json` y código custom (`modeling_caduceus.py`, `modeling_rcps.py`) |
+| Arquitectura | Caduceus (Mamba-2 bidireccional con comparticion de parametros reverso-complementaria) sobre modelo base FunDLM-Medium-1024bp; adaptador LoRA |
+| Parametros totales | 471 M en el modelo base; el adaptador LoRA no reporta recuento explicito |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 bp |
+| Tipos de cuantizacion | no disponible (pesos base en bfloat16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (modelo de secuencias de ADN, no de lenguaje natural) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (adaptador LoRA), pytorch_model.bin (pesos base), codigo Python personalizado (configuration_caduceus.py, modeling_caduceus.py, modeling_rcps.py) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, FunDLM-Medium-1024bp, es un Caduceus de 64 capas con `d_model` 768 y 471 M de parámetros únicos. Caduceus sustituye la atención por bloques Mamba-2 bidireccionales y aplica compartición de parámetros entre la rama directa y la rama reverse-complement, de modo que la representación de una secuencia y la de su reverso complementario quedan ligadas por construcción. El adaptador LoRA (r = 8, alpha = 32, dropout = 0.1) se aplica sobre las proyecciones `in_proj` y `out_proj` de Mamba, con pesos separados para cada rama RC; por eso el autor advierte explícitamente de que no debe llamarse a `merge_and_unload()`, ya que fusionar ambas ramas en los pesos compartidos altera las predicciones.
+El modelo base FunDLM-Medium-1024bp sigue la arquitectura Caduceus, una variante bidireccional de Mamba-2 que comparte parametros entre las dos hebras del ADN mediante el mecanismo RCPS (reverse-complement parameter sharing). Consta de 64 capas con d_model de 768 y 471 millones de parametros unicos. El adaptador LoRA se aplica exclusivamente sobre las proyecciones in_proj y out_proj de los bloques Mamba, con rango 8, alpha 32 y dropout 0,1.
 
-El ajuste fino usó ventanas de 1.024 pb procedentes de seis ensamblados de *Pyricularia* empleados para entrenar MiniC: 70-15, B71Ref2, MZ5-1-6, LpKY97, O135 y TF05. Las secuencias de cromosoma central y de mini-cromosoma se trocearon con pasos distintos para equilibrar las clases y se eliminaron las ventanas con alineamiento fiable a secuencia compartida entre ambos compartimentos, lo que dejó 13.655.061 ventanas de entrenamiento y 718.688 de validación. El entrenamiento usó AdamW con learning rate 1e-4, decaimiento coseno, 2.700 pasos de warm-up, weight decay 0.01, clipping de gradiente 1.0, bfloat16 y semilla 42; con 16 ventanas por dispositivo y 32 pasos de acumulación de gradiente (512 ventanas por paso de optimización) se completaron 27.000 pasos, equivalentes a una pasada sobre el conjunto de entrenamiento. El checkpoint publicado es `checkpoint-27000`.
+El ajuste fino se realizo sobre 13.655.061 ventanas de entrenamiento y 718.688 de validacion, extraidas de seis ensamblajes de *Pyricularia* (70-15, B71Ref2, MZ5-1-6, LpKY97, O135 y TF05). Las secuencias core y mini-cromosomicas se teselaron con pasos distintos para equilibrar las clases y se eliminaron ventanas con alineamiento fiable a secuencia compartida entre ambos compartimentos. El entrenamiento uso AdamW con learning rate 1e-4 y decaimiento coseno, 2.700 pasos de warm-up, weight decay 0,01, gradient clipping 1,0, bfloat16 y semilla 42. Se ejecutaron 27.000 pasos de optimizacion con 512 ventanas por paso (16 por dispositivo x 32 pasos de acumulacion), equivalentes a una pasada completa sobre los datos de entrenamiento. El checkpoint publicado es checkpoint-27000.
+
+Una innovacion tecnica relevante es que las ramas Mamba directa y reverso-complementaria llevan pesos LoRA separados, de modo que fusionar el adaptador con merge_and_unload() altera las predicciones. Por ello el autor advierte explicitamente de no fusionar y de mantener el adaptador aplicado en tiempo de inferencia.
 
 ## Capacidades
 
-- Clasificación binaria de ventanas de ADN de 1.024 pb en mini-cromosoma (1) o cromosoma central (0), con salida softmax de dos clases.
-- Generalización a aislamientos no vistos: el test se realizó sobre Br62, G239, O137 y JP37, ausentes del ajuste fino.
-- Procesamiento de secuencias con caracteres no ACGT, que el tokenizador mapea a `[UNK]`, lo que permite alimentar ensamblados sin limpieza exhaustiva del alfabeto.
-- Predicción por lotes mediante el CLI del repositorio FunDLM (`src/finetune/lora_fine_tune.py`), con soporte de `--batch_size` y `--bf16`.
-- Integración con el ecosistema Hugging Face Transformers y PEFT (`AutoModelForSequenceClassification`, `PeftModel`), con `trust_remote_code=True` para cargar el código Caduceus.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es un clasificador de secuencias, no un modelo generativo de propósito general.
-- Capacidad multilingüe no aplicable: el dominio de entrada es ADN, no lenguaje natural.
+- Clasificacion binaria de ventanas de ADN de 1.024 bp en dos clases: cromosoma core (0) y mini-cromosoma (1).
+- Deteccion de mini-cromosomas en aislamientos no vistos durante el ajuste fino, incluyendo generalizacion a nuevas cepas del genero *Pyricularia*.
+- Procesamiento de secuencias con tokenizacion a nivel de base; los caracteres no ACGT se mapean a [UNK].
+- Salida de probabilidad calibrada mediante softmax sobre dos clases, adecuada para umbrales ajustables.
+- Inferencia por lotes mediante el script examples/05_predict.py del repositorio FunDLM, que acepta un CSV con columna sequence.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues; es un clasificador de secuencias, no un modelo generativo de proposito general.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Anotación de ensamblados fúngicos nuevos: pasar ventanas solapadas de 1.024 pb de un ensamblado de *Pyricularia* por el clasificador y agregar las probabilidades por contig para identificar candidatos a mini-cromosoma antes de recurrir a métodos de cobertura o composición.
-- Priorización de genes efectoras: los mini-cromosomas de hongos blast portan efectores; clasificar regiones como mini permite acotar las zonas del genoma donde buscar candidatos de virulencia.
-- Control de calidad de ensamblados: detectar contigs con señal mini-cromosómica inesperada en aislamientos donde se asumía ausencia de supernumerarios, o al contrario, verificar que un contig asignado a mini lo es de verdad.
-- Estudios comparativos de cepas: aplicar el adaptador a los seis aislamientos de referencia y a nuevos aislamientos para cuantificar la fracción de genoma mini-cromosómico y su variación entre cepas.
-- Filtrado previo en pipelines de genómica: usar la probabilidad de mini como característica de entrada en modelos posteriores de clasificación de contigs o de predicción de patogenicidad.
-- Investigación en clasificación de secuencias genómicas: servir de línea base reproducible (LoRA r = 8 sobre Caduceus) para comparar con otros adaptadores o con modelos de lenguaje genómico de mayor tamaño en la misma tarea.
-- Análisis de secuencias cortas en metagenómica fúngica: clasificar fragmentos de 1.024 pb procedentes de reads largos o de ensamblados parciales cuando no se dispone del cromosoma completo.
+- Anotacion de ensamblajes genomicos de *Pyricularia*: dado un ensamblaje nuevo, se tesela en ventanas de 1.024 bp, se clasifica cada una y se agregan las predicciones por contig para identificar candidatos a mini-cromosomas antes de la curacion manual.
+- Diagnostico de virulencia en fitopatologia: los mini-cromosomas pueden portar genes efectores; la deteccion automatica permite priorizar aislamientos para secuenciacion adicional o estudios de patogenicidad.
+- Control de calidad en pipelines de ensamblaje: detectar contaminacion o mezcla de compartimentos cromosomicos comparando la proporcion de ventanas clasificadas como mini frente a core en cada contig.
+- Estudios comparativos de cepas: procesar por lotes multiples aislamientos con examples/05_predict.py y comparar la fraccion de secuencia mini-cromosomica entre cepas para analisis de evolucion genomica.
+- Filtrado previo a analisis de genes efectores: enmascarar o separar regiones mini-cromosomicas antes de buscar efectores, evitando que las regiones ricas en repeticiones contaminen los resultados.
+- Investigacion en genomica de hongos: generar conjuntos de entrenamiento etiquetados de forma automatica para modelos posteriores o para validar anotaciones existentes de cromosomas accesorios.
+- Deteccion temprana en vigilancia de patogenos: clasificar rapidamente secuencias de campo y senalar aislamientos con alta probabilidad de portar mini-cromosomas para seguimiento epidemiologico.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una sección de evaluación sobre un conjunto de test retenido de 162.080 ventanas no solapadas de 1.024 pb procedentes de cuatro aislamientos no usados en el ajuste fino (Br62, G239, O137 y JP37), de las cuales 4.551 (2,8 %) son mini-cromosómicas. Sin embargo, la tabla de métricas de la información proporcionada está truncada y no incluye los valores numéricos.
+Evaluacion sobre un conjunto de test retenido de 162.080 ventanas no solapadas de 1.024 bp procedentes de cuatro aislamientos no usados en el ajuste fino (Br62, G239, O137 y JP37), de las cuales 4.551 (2,8%) son mini-cromosomicas.
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Conjunto de test | 162.080 ventanas de 1.024 pb, 4 aislamientos no vistos (Br62, G239, O137, JP37) |
-| Prevalencia de mini-cromosoma en test | 4.551 ventanas (2,8 %) |
-| Métricas (accuracy, F1, AUROC, etc.) | no disponibles (tabla truncada en la información proporcionada) |
+| AUROC | 0,967 |
+| Average precision (AP) | 0,866 |
+| Precision con umbral 0,5 | 0,909 |
+| Recall con umbral 0,5 | 0,817 |
+| F1 con umbral 0,5 | no disponible (truncado en la model card) |
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados comparativos con otros clasificadores en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base tiene 471 M de parámetros; en bfloat16 ocupa aproximadamente 0,9-1,0 GB de pesos, y en float32 alrededor de 1,9 GB. El repositorio completo pesa 1,0 GB, coherente con pesos en bfloat16 más el adaptador.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre es suficiente para inferencia en bfloat16; una RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. El cuello de botella no es la memoria sino la compilación de los kernels de Mamba.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna con soporte CUDA (GTX 16xx en adelante, con la salvedad de los requisitos de `mamba_ssm` y `causal_conv1d`).
-- Opciones de despliegue: Hugging Face Transformers 4.49.0 con PEFT 0.14.0 y `trust_remote_code=True`; requiere `mamba_ssm` y `causal_conv1d` compilados con `--no-build-isolation`. También es posible ejecutar en CPU casteando el modelo con `model.float()` y sin el bloque de autocast, aunque con latencia mucho mayor.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El CLI de predicción permite `--batch_size 32` con `--bf16 True`, pero no se publican cifras de ventanas por segundo.
+- VRAM estimada para inferencia: el modelo base en bfloat16 ocupa aproximadamente 0,9-1,0 GB de pesos; con activaciones y ventanas de 1.024 bp el consumo se mantiene por debajo de 2 GB en GPU.
+- GPU recomendadas: cualquier GPU CUDA con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU NVIDIA moderna con soporte CUDA y kernels Mamba compilados.
+- Opciones de despliegue: transformers 4.49.0 con peft 0.14.0 y trust_remote_code; requiere mamba_ssm y causal_conv1d instalados sin aislamiento de build. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que es un clasificador con codigo personalizado y dependencias Mamba.
+- En CPU es posible ejecutando model.float() y sin autocast, aunque con latencia mayor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FunDLM-Medium-1024bp-Mini | 471 M (base) + LoRA r = 8 | 1.024 pb | Clasificación binaria mini/core | no disponible | Hugging Face (PlantG3) |
-| FunDLM-Medium-1024bp | 471 M | 1.024 pb | Modelo base genómico (representaciones) | no disponible | Hugging Face (gnikesh) |
-| MiniC | no disponible | no disponible | Clasificación mini-cromosoma en *Pyricularia* | no disponible | Referenciado en la model card como origen de los datos |
-| PlantCAD2 | no disponible | no disponible | Genómica vegetal (referencia de instalación) | no disponible | GitHub (plantcad) |
+| FunDLM-Medium-1024bp-Mini (este) | 471 M (base) + LoRA | 1.024 bp | Clasificacion mini vs core en *Pyricularia* | MIT | Hugging Face |
+| FunDLM-Medium-1024bp (base) | 471 M | 1.024 bp | Modelo de lenguaje de ADN fúngico | no disponible | Hugging Face (gnikesh) |
+| MiniC | no disponible | no disponible | Clasificacion de mini-cromosomas (referencia del dataset) | no disponible | no disponible |
 
-La información proporcionada no incluye parámetros, contexto ni resultados de MiniC o PlantCAD2, por lo que la comparación cuantitativa no está disponible. FunDLM-Medium-1024bp-Mini se distingue por ser un adaptador LoRA específico de una tarea y un género fúngico, mientras que el modelo base es de propósito más general dentro del dominio genómico.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado exclusivamente con ensamblados de *Pyricularia* (seis cepas); su comportamiento en otros géneros fúngicos o en eucariotas superiores no está validado.
-- Longitud fija: solo acepta ventanas de 1.024 pb; secuencias más cortas se rellenan y más largas se truncan, lo que puede degradar la clasificación de regiones límite.
-- Desequilibrio de clases extremo en test (2,8 % de mini-cromosomas): la accuracy sola puede ser engañosa; conviene evaluar con precisión, recall y AUROC sobre la clase minoritaria, métricas que no están disponibles en la información proporcionada.
-- No debe llamarse a `merge_and_unload()`: las ramas forward y reverse-complement tienen pesos LoRA separados y fusionarlos cambia las predicciones.
-- Dependencia de kernels Mamba (`mamba_ssm`, `causal_conv1d`) compilados contra la versión de CUDA y PyTorch; la instalación es más frágil que la de un transformer estándar.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de integrarlo en producción.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos y negativos en la clasificación, especialmente en ventanas con baja cobertura o con secuencia compartida entre compartimentos.
-- Sesgos potenciales derivados del conjunto de entrenamiento: las seis cepas de *Pyricularia* pueden no representar la diversidad de mini-cromosomas en otras poblaciones del patógeno.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso independiente ni de validación por terceros.
+- El adaptador esta entrenado exclusivamente con secuencias de *Pyricularia*; su generalizacion a otros generos fungicos u organismos no esta validada.
+- La longitud de entrada esta fijada en 1.024 bp; secuencias mas largas deben fragmentarse y agregarse, lo que puede perder contexto genomico de mayor escala.
+- Los caracteres no ACGT se mapean a [UNK], por lo que secuencias con ambiguedades (N, codigos IUPAC) pueden degradar la prediccion.
+- No se debe llamar a merge_and_unload() sobre el adaptador: las ramas directa y reverso-complementaria tienen pesos LoRA separados y la fusion altera las predicciones.
+- El F1 con umbral 0,5 aparece truncado en la model card; conviene recalcular metricas en el conjunto de validacion propio antes de fijar un umbral en produccion.
+- El desequilibrio de clases en test (2,8% de ventanas mini) implica que la precision y el recall dependen fuertemente del umbral elegido; un umbral de 0,5 puede no ser optimo para todos los escenarios.
+- Riesgo de falsos positivos en regiones ricas en repeticiones no mini-cromosomicas, dado que los mini-cromosomas son ricos en repeticiones y el modelo puede confundir patrones.
+- La licencia MIT permite uso comercial, pero el modelo base y sus dependencias (mamba_ssm, causal_conv1d) tienen sus propias condiciones que deben revisarse.
+- Requiere codigo personalizado con trust_remote_code=True y kernels Mamba compilados, lo que complica el despliegue en entornos gestionados o sin compilador CUDA.
+- No es un modelo generativo: no produce texto, anotaciones ni explicaciones, solo una probabilidad binaria por ventana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PlantG3/FunDLM-Medium-1024bp-Mini
 - Modelo base: https://huggingface.co/gnikesh/FunDLM-Medium-1024bp
-- Repositorio FunDLM (script de ajuste fino y predicción): https://github.com/PlantG3/funDLM/blob/main/src/finetune/lora_fine_tune.py
-- Guía de instalación de referencia (PlantCAD2): https://github.com/plantcad/plantcad/blob/main/docs/local-install.md
+- Repositorio FunDLM: https://github.com/gnikesh/FunDLM
+- Script de prediccion por lotes: https://github.com/gnikesh/FunDLM/blob/main/examples/05_predict.py
+- Instalacion de referencia (PlantCAD2): https://github.com/plantcad/plantcad/blob/main/docs/local-install.md

@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Smith-Pincette-Pages v0.5 es un modelo de extracción de información y clasificación de documentos orientado al ciclo order-to-invoice de equipos de compras y cuentas a pagar. Lo desarrolla Holocortex y se distribuye como un encoder `jhu-clsp/mmBERT-small` (141,5 M de parámetros) con cabeceras de extracción propias. El modelo recibe el texto de una página, identifica de qué tipo de documento se trata (9 categorías: factura, nota de abono, albarán, solicitud de oferta, datasheet de componente electrónico, declaración ambiental de producto, confirmación de pedido, pedido de compra y «otro») y devuelve los campos relevantes como spans con offsets de caracteres.
+Smith-Pincette-Pages v0.55 es un modelo de extracción de información documental desarrollado por Holocortex, diseñado específicamente para la cadena de documentos del ciclo de compra a factura en equipos de compras y cuentas a pagar. El modelo lee el texto de una página de documento comercial, identifica su tipo (entre nueve categorías) y devuelve los campos estructurados como spans de caracteres con sus offsets exactos, lo que lo convierte en una herramienta de extracción determinista y auditable frente a alternativas generativas.
 
-La propuesta de valor es concreta: 153 campos definidos repartidos por tipo de documento, salida estructurada con puntuaciones por campo y ejecución totalmente local sobre ONNX Runtime (CPU o GPU CUDA). Esto lo hace atractivo para pipelines de digitalización documental donde no se quiere enviar texto sensible a una API externa.
+Técnicamente es un encoder `jhu-clsp/mmBERT-small` de 141,5 millones de parámetros, aumentado con cabeceras de extracción de spans específicas del dominio documental. Se distribuye en formato ONNX y se ejecuta localmente mediante onnxruntime en CPU o GPU CUDA, sin dependencia de servicios externos. Procesa textos de cualquier longitud mediante ventanas de 2.048 tokens con solapamiento de 256 tokens.
 
-Se trata de una versión preview (v0.5), con API y modelo sujetos a cambios, licencia Apache-2.0 y un repositorio de 0,6 GB. Es relevante ahora porque cubre un hueco poco atendido: la extracción de campos específicos de la cadena de suministro industrial (incoterms, códigos HS, números UN, SSCC, referencias de plano, especificaciones de tolerancia) frente a modelos genéricos de facturación.
+La relevancia actual del modelo reside en su enfoque: frente a los grandes modelos generativos que producen JSON propenso a alucinaciones, Smith-Pincette-Pages devuelve offsets de caracteres verificables sobre el texto de entrada, lo que facilita la validación, la trazabilidad y el cumplimiento en entornos de facturación y contabilidad. Se trata de una versión preview (v0.55), por lo que tanto el modelo como la API pueden cambiar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (mmBERT-small) con cabeceras de extracción de spans y clasificación de tipo de documento |
+| Arquitectura | Encoder transformer (jhu-clsp/mmBERT-small) con cabeceras de extracción de spans documentales |
 | Parametros totales | 141,5 M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Procesamiento en ventanas de 2.048 tokens con solapamiento de 256 tokens; entrada de longitud arbitraria |
-| Tipos de cuantizacion | No disponible (pesos distribuidos en ONNX; se desconoce si hay variantes cuantizadas publicadas) |
+| Longitud de contexto | Ventanas de 2.048 tokens con solapamiento de 256 tokens; entrada de cualquier longitud |
+| Tipos de cuantizacion | No disponible (se distribuye en ONNX; no se detallan variantes cuantizadas) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (ejecutable con onnxruntime en CPU o CUDA) |
-| Modelo base | jhu-clsp/mmBERT-small |
-| Tipos de documento | 9 |
-| Campos extraíbles | 153 (cada tipo devuelve solo los suyos) |
-| Tarea (pipeline) | token-classification / span-extraction |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder `jhu-clsp/mmBERT-small`, un transformer de 141,5 M de parámetros, sobre el que Holocortex añade cabeceras específicas para dos tareas: clasificación del tipo de documento y extracción de spans con offsets de caracteres. La salida de campos es de tipo `(start, end, label, score, text, page)`, lo que permite reconstruir la ubicación exacta de cada valor en el texto original y mapearlo a la página correspondiente en documentos multipágina.
+El modelo parte del encoder multilingüe `jhu-clsp/mmBERT-small` (141,5 M de parámetros) y le añade cabeceras especializadas de extracción de spans para 153 campos organizados en siete grupos (partes y referencias, factura y abono, albarán, cadena de pedido, solicitud de oferta, datasheet de componentes y declaración ambiental de producto). La salida es de tipo token-classification: cada campo se devuelve como un span con offsets de caracteres `(start, end, label, score, text, page)`, lo que permite localizar el valor exacto en el texto original.
 
-La entrada se procesa en ventanas de 2.048 tokens con 256 tokens de solapamiento, lo que permite manejar páginas o documentos de cualquier longitud manteniendo coherencia en los límites. El modelo opera exclusivamente sobre texto: para PDFs nativos se usa la capa de texto y para escaneos es necesario aplicar OCR previo (el autor cita Docling con RapidOCR), de modo que la calidad final depende del OCR.
-
-No se han publicado en la información disponible detalles sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones de decodificación o atención más allá del esquema de ventanas con solapamiento.
+El procesamiento se realiza por ventanas de 2.048 tokens con 256 tokens de solapamiento, lo que permite abordar documentos de cualquier longitud. No se han publicado en la información disponible detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo no procesa píxeles: para PDFs escaneados o fotografías es necesario aplicar OCR previo (por ejemplo, Docling con RapidOCR) y pasar el texto resultante, de modo que la calidad depende del OCR.
 
 ## Capacidades
 
-- Clasificación de tipo de documento entre 9 categorías con puntuaciones de confianza.
-- Extracción de spans de texto con offsets de caracteres, etiqueta, puntuación y número de página.
-- Extracción de 153 campos organizados por tipo: partes y referencias (37), factura y nota de abono (22), albarán (16), cadena de pedido (24), solicitud de oferta (16), datasheet (20) y EPD (18).
-- Filtrado de campos por subconjunto mediante `extract(text, labels={...})`.
-- Acceso a definiciones de campo mediante `model.definitions[label]`.
-- Procesamiento de documentos multipágina con seguimiento de página por campo.
-- Ejecución totalmente local sobre ONNX Runtime, en CPU o GPU CUDA.
-- No soporta tool calling, function calling ni razonamiento multi-step: es un modelo de extracción, no un LLM generativo.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Clasificación de tipo de documento entre nueve categorías: factura, abono, albarán, solicitud de oferta, datasheet de componente electrónico, declaración ambiental de producto (EPD), otro sin campos, confirmación de pedido y orden de compra.
+- Extracción de 153 campos como spans de caracteres con offsets, puntuación y número de página; cada tipo de documento devuelve solo sus propios campos.
+- Extracción de partes y referencias: nombres y direcciones de vendedor, comprador y entrega, NIF-IVA, número de registro, EORI, persona de contacto, email, teléfono.
+- Extracción de datos de factura: número de factura, fechas, importes netos, IVA, total bruto, condiciones de pago, IBAN, BIC, referencia de pago.
+- Extracción de datos de albarán: número, fechas de envío y entrega, transportista, seguimiento, SSCC, pesos, bultos, clasificación de exportación, número UN.
+- Extracción de cadena de pedido: número de pedido de venta, línea, GTIN, descuentos, fechas confirmadas, referencias de recepción de mercancía, periodos de servicio.
+- Extracción de datos de solicitud de oferta: número de RFQ, plazo de oferta, plano y revisión, grado de material, norma, volumen anual, precio objetivo.
+- Extracción de datos técnicos de datasheet: fabricante, serie, encapsulado, código de pedido, parámetros con valores mínimo/típico/máximo, estado RoHS/REACH, cualificación automotriz, nivel MSL.
+- Extracción de datos de EPD: número de registro, operador del programa, verificador, fechas de emisión y validez, unidad declarada, módulos de ciclo de vida, indicadores.
+- Filtrado selectivo de campos mediante `extract(text, labels={...})` para conservar solo los campos deseados.
+- Definiciones de campo consultables mediante `model.definitions[label]`.
+- Ejecución totalmente local sin llamadas a servicios externos.
 
 ## Casos de uso
 
-- Automatización de cuentas a pagar: el modelo clasifica facturas y notas de abono y extrae número de factura, fechas, totales, tipos de IVA, IBAN y BIC, lo que permite alimentar el ERP sin intervención manual y con trazabilidad por offset de texto.
-- Conciliación de la cadena pedido-albarán-factura: al extraer `order_number`, `delivery_note_reference` y `invoice_number` de cada tipo documental, se puede cruzar automáticamente la tríada de documentos y detectar discrepancias de importe o cantidad.
-- Gestión de albaranes y logística: extracción de transportista, número de seguimiento, SSCC, pesos bruto y neto, número de bultos y fechas de envío para integrarlos en sistemas TMS o WMS.
-- Digitalización de solicitudes de oferta en compras técnicas: extracción de número de plano, revisión, grado de material, tolerancias, volumen anual y precio objetivo, campos que los extractores genéricos de facturas no cubren.
-- Procesamiento de datasheets de componentes electrónicos: extracción de código de pedido, número de pines, valores mín./típ./máx. de parámetros, nivel MSL y estado RoHS/REACH para enriquecer catálogos de componentes.
-- Cumplimiento ambiental y declaraciones EPD: extracción de número de registro, verificador, unidad declarada, límites del sistema y valores de indicadores de ciclo de vida para informes de sostenibilidad y auditorías.
-- Procesamiento por lotes en local con requisitos de privacidad: al ejecutarse sobre ONNX Runtime sin llamadas externas, es apto para entornos donde el texto de facturas y contratos no puede salir de la infraestructura propia.
+- Automatización de cuentas a pagar: el modelo procesa el texto de facturas recibidas y extrae número, importes, IVA, IBAN y condiciones de pago como spans verificables, lo que permite validar cada valor contra el texto original antes de registrarlo en el ERP.
+- Gestión de la cadena pedido-factura: al clasificar el tipo de documento y extraer referencias cruzadas (número de pedido, albarán, confirmación), facilita la conciliación de tres vías entre orden de compra, albarán y factura.
+- Digitalización de albaranes y notas de entrega: extrae transportista, seguimiento, SSCC, pesos y bultos para alimentar sistemas de logística y control de recepciones.
+- Procesamiento de solicitudes de oferta en compras técnicas: extrae plano, revisión, grado de material, norma, volumen anual y precio objetivo para preparar comparativas de proveedores.
+- Enriquecimiento de catálogos de componentes electrónicos: extrae de datasheets parámetros con valores mínimo/típico/máximo, encapsulado, código de pedido y estado RoHS/REACH para bases de datos de ingeniería.
+- Gestión de cumplimiento ambiental: extrae de EPD el número de registro, verificador, unidad declarada, módulos de ciclo de vida e indicadores para auditorías de sostenibilidad.
+- Procesamiento por lotes en local: al ejecutarse con onnxruntime en CPU o GPU sin dependencias de red, es adecuado para pipelines que procesan grandes volúmenes de documentos con requisitos de confidencialidad.
+- Clasificación y triaje documental: la salida de tipo de documento con puntuaciones permite enrutar documentos entrantes al flujo correspondiente antes de la extracción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 141,5 M de parámetros, la inferencia en FP32 requiere del orden de 0,6 GB de memoria para los pesos, más el estado de activaciones de las ventanas de 2.048 tokens.
-- GPU recomendadas: cualquier GPU CUDA con al menos 2 GB de memoria libre debería ser suficiente; no se especifican modelos concretos (A100, H100, RTX 4090) en la documentación.
-- GPU de consumo: por tamaño, cabe holgadamente en cualquier GPU de consumo moderna (RTX 3060 en adelante); también está pensado para ejecución en CPU.
-- Despliegue: ONNX Runtime (CPU o CUDA) mediante la librería `smith-pincette` (`pip install "git+https://github.com/holocortex/Smith-Pincette-Models@v0.55.2"`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un encoder de extracción.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo tiene 141,5 M de parámetros; en FP32 ocupa aproximadamente 0,57 GB de pesos, y en FP16 alrededor de 0,28 GB. La memoria total dependerá del tamaño de lote y de las ventanas de 2.048 tokens.
+- GPU recomendadas: cualquier GPU CUDA con al menos 2 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 pueden ejecutarlo con holgura.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna con soporte CUDA; también funciona en CPU.
+- Opciones de despliegue: onnxruntime (CPU o CUDA) a través de la librería `smith-pincette`; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un encoder ONNX de este tipo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tipo | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| Smith-Pincette-Pages v0.5 | 141,5 M | Encoder + cabeceras de spans | Ventanas de 2.048 tokens, longitud arbitraria | Apache-2.0 | Cadena order-to-invoice industrial, 153 campos |
-| LayoutLMv3 (referencia genérica) | ~133 M (base) | Multimodal texto+layout | 512 tokens típico | MIT / CC BY-NC-SA según variante | Comprensión de documentos con layout |
-| Donut (referencia genérica) | ~200 M | Encoder-decoder imagen→texto | Limitado por imagen | MIT | Parsing de documentos sin OCR |
-| LiLT (referencia genérica) | ~90 M | Texto+layout independiente del idioma | 512 tokens típico | MIT | Comprensión de documentos |
+| Smith-Pincette-Pages v0.55 | 141,5 M | Ventanas de 2.048 tokens | Extracción de spans documentales (153 campos, 9 tipos) | Apache-2.0 | ONNX |
+| LayoutLMv3 (referencia genérica) | ~133 M (base) | 512 tokens | Comprensión documental multimodal (texto + layout + imagen) | MIT / CC BY-NC-SA según variante | PyTorch |
+| Donut (referencia genérica) | ~200 M | 2.048 tokens | OCR-free document understanding generativo | MIT | PyTorch |
+| LiLT (referencia genérica) | ~130 M | 512 tokens | Comprensión de layout independiente del idioma | MIT | PyTorch |
 
-No se dispone de datos de rendimiento comparativo entre Smith-Pincette-Pages y estas alternativas en la información proporcionada; la comparación se limita a características estructurales. Smith-Pincette-Pages se diferencia por operar solo sobre texto (requiere OCR externo para escaneos) y por su catálogo de campos específicos del sector industrial, frente al enfoque multimodal de LayoutLMv3 o Donut.
+Nota: los modelos de comparación son referencias genéricas de la categoría; no se dispone de datos de rendimiento comparativo publicados para Smith-Pincette-Pages en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Versión preview (v0.5): el autor advierte explícitamente de que el modelo y la API pueden cambiar, con posibles asperezas de funcionamiento.
-- Solo procesa texto: no lee píxeles. En escaneos o fotografías la calidad depende por completo del OCR previo.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe sin verificación.
-- Riesgo de alucinación de spans: al ser un modelo de extracción, puede asignar etiquetas a texto que no corresponde al campo, especialmente con layouts atípicos u OCR ruidoso.
-- Sesgos: no se documentan sesgos conocidos, pero el modelo está entrenado para documentos empresariales europeos/industriales y puede degradarse con formatos de otras regiones.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precisión o recall que permita estimar el rendimiento en producción.
-- Dependencia de la librería `smith-pincette` y de una revisión concreta (`v0.5`); la instalación se hace desde GitHub, no desde PyPI, lo que añade fricción operativa.
-- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales conocidas, pero al ser una preview conviene revisar la licencia de revisiones futuras.
+- Versión preview (v0.55): el autor advierte de que el modelo y la API pueden cambiar y de que existen asperezas por pulir.
+- El modelo lee texto, nunca píxeles: para PDFs escaneados o fotografías es imprescindible aplicar OCR previo, y la calidad de extracción dependerá de la calidad del OCR.
+- No se han publicado datos sobre idiomas soportados; el comportamiento multilingüe es incierto y debe validarse antes de usarlo en documentos no ingleses.
+- No se han publicado detalles sobre sesgos, composición del dataset de entrenamiento ni evaluación de robustez.
+- Riesgo de alucinación estructural bajo por el enfoque de extracción de spans (los valores se localizan en el texto), pero pueden producirse errores de etiquetado o spans incorrectos, especialmente con layouts atípicos o texto ruidoso.
+- La cobertura se limita a los 153 campos y nueve tipos de documento definidos; documentos fuera de ese ámbito caerán en la categoría "other" sin extracción de campos.
+- Licencia Apache-2.0: permite uso comercial, pero al ser una versión preview conviene evaluar la estabilidad de la API antes de integrarla en producción.
+- El repositorio tiene 1,2 GB, lo que sugiere que incluye artefactos adicionales además de los pesos; conviene revisar el contenido antes de desplegarlo en entornos con almacenamiento limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Holocortex/Smith-Pincette-Pages
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Repositorio de la librería: https://github.com/holocortex/Smith-Pincette-Models
-- Docling (OCR recomendado por el autor): https://github.com/docling-project/docling
+- Repositorio del paquete: https://github.com/holocortex/Smith-Pincette-Models
+- Docling (OCR recomendado para escaneos): https://github.com/docling-project/docling

@@ -2,111 +2,116 @@
 
 ## Resumen
 
-ViExtract-EC 1.5B es un modelo de extraccion de informacion en vietnamita desarrollado por el usuario cbc-528a. Se trata de un fine-tune mediante LoRA sobre Qwen/Qwen2.5-1.5B-Instruct, especializado en una tarea muy concreta: rellenar un marco JSON proporcionado por el llamante (schema-guided extraction) a partir de un registro de chat en bruto. El modelo no conversa ni responde preguntas; su unica funcion es devolver un JSON con la misma forma que el marco de entrada, con valores copiados literalmente del texto del chat.
+ViExtract-EC 1.5B es un modelo de extracción de información en vietnamita desarrollado por el usuario cbc-528a. Se trata de un ajuste fino mediante LoRA sobre Qwen/Qwen2.5-1.5B-Instruct, orientado a una tarea muy concreta: rellenar un marco JSON proporcionado por el llamador a partir de un registro de chat en bruto. El modelo no genera texto libre, sino que devuelve un JSON estructurado cuyas hojas son subcadenas literales del chat original, sin normalización ni coerción de tipos.
 
-La propuesta de valor es el contrato estricto: los valores son subcadenas literales del chat, sin normalizacion ni coercion de tipos, la informacion ausente se representa como `null` (o `[]` en arrays) y, cuando un dato se corrige a lo largo de la conversacion, prevalece el ultimo valor acordado. Esto lo hace adecuado para pipelines de extraccion estructurada en dominios transaccionales vietnamitas (comercio electronico, hosteleria, reparaciones, alquiler, eventos, etc.).
+El modelo resuelve el problema de la extracción estructurada de pedidos y datos de cliente en conversaciones comerciales vietnamitas (venta, reparación, alquiler, reclutamiento, eventos, etc.). Su contrato es estricto: los valores ausentes se representan con `null` (o `[]` en arrays), los arrays preservan el orden del chat y, ante correcciones en la conversación, prevalece el último valor acordado. Esta rigurosidad lo hace adecuado para pipelines donde la salida debe ser parseable y fiel al texto fuente.
 
-Con 1.543.714.304 parametros, el modelo se presenta como la variante de mayor capacidad de un hermano de 0.5B con el mismo contrato y prompt. La mejora se concentra en arrays y chats adversarios: +0.030 de F1 tolerante y +0.034 de F1 de items, con una tasa de conteo exacto de items del 72,9 % frente al 67,3 % del 0.5B. La licencia es Apache-2.0 tanto para el modelo base como para el fine-tune y los datos sinteticos.
+Con 1.543.714.304 parámetros y licencia Apache 2.0, llega como hermano mayor del modelo de 0.5B del mismo autor, con el que comparte prompt, contrato y conjunto de datos de entrenamiento. La ganancia de capacidad se concentra en los arrays (+0.035 de item F1 y +4,8 puntos de exactitud en el recuento de ítems), lo que lo posiciona como opción para marcos JSON con listas de elementos frente al 0.5B, más rápido y suficiente para marcos simples de alto volumen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), fine-tune LoRA sobre Qwen2.5-1.5B-Instruct |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino con LoRA r=16 |
 | Parametros totales | 1.543.714.304 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | entrenado a 1536 tokens (p95 de 953 en datos de entrenamiento) |
-| Tipos de cuantizacion | no disponible (la model card solo menciona fp32 y fp16) |
+| Longitud de contexto | entrenado a ≤1536 tokens (p95 de 953 tokens) |
+| Tipos de cuantizacion | no disponible (la model card solo menciona fp16 y fp32) |
 | Idiomas soportados | vietnamita (vi) |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Tamano del repositorio | 6,2 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only, y se adapta mediante LoRA con rango 16 en precision fp16, contexto de 1536 tokens y una epoca sobre 8.920 muestras. El entrenamiento completo tardo 7,3 horas (23,6 s por paso) en una GTX 1070 con un pico de 6,31 GiB de VRAM. La innovacion tecnica no esta en la arquitectura sino en el pipeline de datos: generacion sintetica guiada por fichas de hechos (fact-sheet-first), en la que primero se planifican los hechos, despues se escribe el chat que los expresa y omite el resto, se inyectan cuatro capas de ruido, se extraen las etiquetas del texto ruidoso y se reancla cada hoja del JSON a un span literal del chat.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only, y se ajusta mediante LoRA con rango 16 en precisión fp16, con una ventana de 1536 tokens durante el entrenamiento. Se realizó una única época sobre 10.841 muestras (1.356 pasos, 24,7 s por paso en una GTX 1070, 9 h 19 min en total), con un pico de 6,43 GiB de VRAM. La inferencia debe hacerse con decodificación greedy y sin plantilla de chat: el bloque de instrucciones literal forma parte del modelo.
 
-El corpus consta de 15.319 conversaciones sinteticas en vietnamita repartidas en nueve dominios transaccionales: hosteleria y reparto, belleza y spa, comercio electronico, reparacion del hogar, alquiler, reclutamiento a tiempo parcial, reparacion de motos y vehiculos electricos, limpieza, lavanderia y mudanzas, y eventos. La mezcla de dificultad es 25/25/25/25 (D1 facil, D2 anidado, D3 arrays, D4 adversario), con un 71 % de conversaciones comprador-vendedor, un 16 % comprador-comprador y un 13 % de chats de grupo con el agente dentro del grupo de compra. No se menciona RLHF ni DPO; el entrenamiento es supervisado sobre pares prompt-respuesta.
+Los datos de entrenamiento son 15.319 conversaciones sintéticas en vietnamita repartidas en nueve dominios transaccionales (restauración y reparto, belleza y spa, comercio electrónico, reparación del hogar, alquiler, reclutamiento a tiempo parcial, reparación de motos y vehículos eléctricos, limpieza y lavandería y mudanzas, y eventos). La generación sigue un enfoque «fact-sheet-first»: primero se planifican los hechos, después se escribe el chat para expresarlos y omitir el resto, se inyectan cuatro capas de ruido, se extraen las etiquetas del texto ruidoso y se reancla cada hoja a un fragmento literal. La mezcla de dificultad es 25/25/25/25 (D1–D4) y el 71% de las conversaciones son comprador↔vendedor, el 16% comprador↔comprador y el 13% chats de grupo con el agente dentro del grupo de compra. Se retrenó sobre el mismo conjunto que el modelo de 0.5B (incluidas las 1.921 conversaciones centradas en fenómenos) para que ambos sean directamente comparables.
 
 ## Capacidades
 
-- Extraccion de informacion estructurada guiada por esquema: rellena un marco JSON arbitrario (objetos anidados y arrays de objetos) con valores literales del chat.
-- Respeto estricto del contrato de tipos: `null` para escalares ausentes, `[]` para arrays vacios, sin normalizacion de numeros, fechas ni divisas.
-- Manejo de correcciones a lo largo de la conversacion: prevalece el ultimo valor acordado.
-- Arrays sin duplicados y en orden de aparicion en el chat, un elemento por item distinto.
-- Robustez ante ruido y chats adversarios (capa D4 del conjunto de evaluacion).
-- Procesamiento de conversaciones multi-turno con un turno por linea.
-- Generacion unicamente con decodificacion greedy; no se recomienda muestreo.
-- No soporta tool calling ni function calling de forma nativa.
-- No es un modelo conversacional: no mantiene dialogos ni responde preguntas abiertas.
-- Capacidades multilingues limitadas al vietnamita.
+- Extracción de información guiada por esquema: rellena un marco JSON arbitrario con hojas escalares, objetos anidados y arrays de objetos.
+- Salida JSON estructurada con validez del 99,8% y validez de forma del 99,5% en el conjunto de evaluación.
+- Valores literales: las hojas son subcadenas textuales del chat, sin normalización de números, fechas ni moneda.
+- Manejo de información ausente: `null` para escalares y `[]` para arrays, nunca cadenas vacías.
+- Resolución de correcciones: ante un valor rectificado a mitad de conversación, prevalece el último valor acordado.
+- Procesamiento de chats multiturno con un turno por línea y ruido conversacional inyectado.
+- Cobertura de nueve dominios transaccionales en vietnamita.
+- No soporta tool calling ni function calling; no es un modelo de agentes ni de razonamiento multi-paso.
+- No dispone de modo thinking, visión ni audio.
+- Capacidad multilingüe limitada al vietnamita.
 
 ## Casos de uso
 
-- Extraccion de pedidos en comercio electronico: a partir de un chat comprador-vendedor se rellena un marco con cliente, lineas de pedido (nombre, cantidad, precio) y notas. El modelo copia literalmente los valores, lo que evita errores de normalizacion en precios y tallas.
-- Procesamiento de reservas en hosteleria y reparto: extraccion de platos, cantidades, direccion y telefono desde conversaciones de pedido, con el ultimo valor acordado cuando el cliente modifica el pedido.
-- Gestion de citas en belleza y spa: rellenado de un marco con nombre, servicio, fecha y hora a partir de chats de reserva, manteniendo la fecha y hora tal como se escribieron.
-- Ticket de reparacion del hogar o de motos: extraccion de averia, repuesto, cantidad y presupuesto desde conversaciones tecnicas con ruido, donde el modelo tolera spans limites imprecisos.
-- Reclutamiento a tiempo parcial: extraccion de nombre, puesto, disponibilidad y tarifa desde chats de candidatos, con soporte para conversaciones de grupo.
-- Alquiler de inmuebles: extraccion de direccion, precio, duracion y condiciones desde hilos de mensajeria, con chunking en fronteras de turno para conversaciones largas.
-- Limpieza, lavanderia y mudanzas: extraccion de direccion, tipo de servicio, fecha y numero de habitaciones desde chats con informacion dispersa.
-- Eventos: extraccion de tipo de evento, fecha, numero de asistentes y presupuesto desde conversaciones de planificacion.
+- Extracción de pedidos en comercio electrónico: el modelo rellena marcos con cliente, líneas de pedido (nombre, cantidad, precio) y notas a partir de chats de venta, manteniendo los valores literales para su trazabilidad en el sistema de gestión.
+- Automatización de atención al cliente en restauración y reparto: a partir de la conversación de un pedido, extrae los ítems y cantidades acordados para generar la orden en el sistema de cocina, con resolución del último valor cuando el cliente cambia el pedido.
+- Digitalización de reservas en belleza y spa: rellena un marco con nombre del cliente, servicio, fecha y notas a partir de conversaciones de mensajería, sin normalizar los formatos de fecha tal y como los escribió el cliente.
+- Gestión de solicitudes de reparación del hogar: extrae el tipo de avería, la dirección y los datos de contacto desde chats multiturno con ruido, útil para clasificar y priorizar tickets en un CRM.
+- Procesamiento de solicitudes de alquiler: rellena marcos con datos del inmueble, fechas y condiciones a partir de conversaciones entre arrendador e inquilino, con arrays para múltiples propiedades mencionadas.
+- Filtrado de candidatos en reclutamiento a tiempo parcial: extrae nombre, puesto de interés, disponibilidad y experiencia desde chats de grupo, aprovechando la tolerancia al ruido y a los chats comprador↔comprador.
+- Enriquecimiento de registros de eventos: convierte conversaciones de organización de eventos en marcos estructurados con asistentes, servicios y presupuesto para su volcado en hojas de cálculo o bases de datos.
+- Preprocesado para pipelines de datos: al devolver JSON válido en el 99,8% de los casos, puede encadenarse antes de validadores de esquema sin necesidad de JSON guiado.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 1.054 conversaciones reservadas, decodificacion greedy, sin JSON guiado, con los mismos registros que el hermano de 0.5B.
+Evaluación sobre 1.054 conversaciones reservadas, decodificación greedy y sin JSON guiado, con registros idénticos a los del modelo de 0.5B para permitir comparación directa.
 
 | Metrica | 0.5B | 1.5B |
 |---|---|---|
-| Validez JSON | 99,9 % | 99,9 % |
-| Validez de forma | 99,8 % | 99,6 % |
-| Leaf F1 estricto | 0,805 | 0,833 |
-| Leaf F1 tolerante a fronteras | 0,869 | 0,892 |
-| Precision / recall (tolerante) | 0,857 / 0,881 | 0,883 / 0,902 |
-| Item F1 (arrays) | 0,817 | 0,851 |
-| Conteo exacto de items | 67,3 % | 72,9 % |
-| Fabricacion (valor no presente en el chat) | 0,6 % | 0,4 % |
-| Latencia (GTX 1070, fp32) | 2,2 s | 4,4 s |
+| Validez JSON | 99,8% | 99,8% |
+| Validez de forma | 99,5% | 99,5% |
+| Leaf F1 estricto | 0,815 | 0,839 |
+| Leaf F1 tolerante a límites | 0,880 | 0,897 |
+| Precision / recall (tolerante) | 0,865 / 0,896 | 0,886 / 0,909 |
+| Item F1 (arrays) | 0,828 | 0,863 |
+| Exactitud del recuento de ítems | 69,9% | 74,7% |
+| Fabricación (valor ausente en el chat) | 0,4% | 0,6% |
+| Latencia (GTX 1070, fp32) | 2,05 s | 3,77 s |
 
-Por dificultad (Leaf F1 tolerante a fronteras):
+Por dificultad (leaf F1 tolerante a límites):
 
-| | D1 facil | D2 anidado | D3 arrays | D4 adversario |
+| | D1 fácil | D2 anidado | D3 arrays | D4 adversario |
 |---|---|---|---|---|
-| 0.5B | 0,923 | 0,812 | 0,882 | 0,920 |
-| 1.5B | 0,944 | 0,831 | 0,912 | 0,925 |
+| 0.5B | 0,933 | 0,829 | 0,890 | 0,931 |
+| 1.5B | 0,946 | 0,844 | 0,912 | 0,939 |
 
-Por dominio (Leaf F1 estricto): reparacion 0,863; comercio electronico 0,864; hosteleria 0,848; belleza 0,841; eventos 0,841; limpieza 0,814; alquiler 0,809; reclutamiento 0,804; motos 0,803.
+Por dominio (leaf F1 estricto): comercio electrónico 0,875; restauración 0,859; reparación 0,858; belleza 0,849; eventos 0,837; alquiler 0,835; limpieza 0,819; motos 0,819; reclutamiento 0,788.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 6,2 GiB en fp32 y 3,1 GiB en fp16.
-- GPU recomendadas: Turing, Ampere o Hopper (RTX 20/30/40, A100, H100) en fp16; en Pascal (GTX 10-series) fp16 se ejecuta a 1/64 de velocidad, por lo que fp32 es unas 3 veces mas rapido.
-- Cabe en GPU de consumo: si, con 3,1 GiB en fp16 en cualquier GPU moderna con al menos 4 GiB, o 6,2 GiB en fp32 en GPUs Pascal.
-- Opciones de despliegue: transformers con `attn_implementation="sdpa"` y `device_map`; compatible con text-generation-inference y endpoints compatibles segun los tags del repositorio. No se mencionan integraciones con vLLM, llama.cpp ni Ollama.
-- Latencia: 4,4 s por extraccion en una GTX 1070 en fp32 (2,2 s para el 0.5B). No se proporcionan cifras de throughput.
+- VRAM estimada: aproximadamente 3,1 GiB en fp16 y 6,2 GiB en fp32, según la model card.
+- GPU recomendadas: Turing, Ampere o Hopper (RTX 20/30/40, A100, H100) en fp16, que es más rápido y reduce a la mitad la memoria.
+- En GPUs Pascal (GTX 10-series) fp16 se ejecuta a 1/64 de velocidad, por lo que fp32 resulta unas 3 veces más rápido que fp16 para este modelo.
+- Cabe en GPUs de consumo: una GTX 1070 ejecuta el modelo en fp32 con 6,2 GiB; cualquier GPU con 4 GiB o más en fp16 es suficiente.
+- Opciones de despliegue: transformers con `attn_implementation="sdpa"` y `device_map`; el repositorio incluye la etiqueta `text-generation-inference` y `endpoints_compatible`, por lo que es compatible con TGI y endpoints de Hugging Face. No se documentan opciones en llama.cpp, Ollama ni vLLM.
+- Latencia: 3,77 s por extracción en una GTX 1070 con fp32 (frente a 2,05 s del modelo de 0.5B en el mismo hardware). No se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Leaf F1 tolerante | Item F1 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Leaf F1 (tolerante) | Item F1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| ViExtract-EC 1.5B | 1,54 B | 1536 | 0,892 | 0,851 | Apache-2.0 | Hugging Face |
-| ViExtract-EC 0.5B | no disponible | 1536 | 0,869 | 0,817 | Apache-2.0 | Hugging Face (hermano) |
-| Qwen2.5-1.5B-Instruct (base) | 1,54 B | no disponible en la informacion | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| ViExtract-EC 1.5B | 1,54 B | ≤1536 tokens (entrenamiento) | 0,897 | 0,863 | Apache 2.0 | Hugging Face |
+| ViExtract-EC 0.5B (hermano) | no disponible | ≤1536 tokens (entrenamiento) | 0,880 | 0,828 | no disponible | Hugging Face |
+| Qwen2.5-1.5B-Instruct (base) | 1,54 B | no disponible en la información proporcionada | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-El hermano de 0.5B sigue siendo preferible para marcos simples de alto volumen, ya que la mejora del 1.5B se concentra en arrays y conversaciones adversarias. No se dispone de datos de benchmarks de otros modelos de extraccion en vietnamita en la informacion proporcionada.
+No se dispone de datos de benchmarks de otras alternativas de extracción estructurada en vietnamita en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Datos sinteticos y de dominio cerrado: no hay garantia fuera de los nueve dominios entrenados ni en contextos medico, legal o financiero. La evaluacion en datos reales esta pendiente.
-- Los arrays son la forma mas debil: el conteo exacto de items es del 72,9 %, de modo que aproximadamente uno de cada cuatro pedidos tiene un numero incorrecto de lineas. El autor lo atribuye a una definicion de etiquetado, no a falta de capacidad.
-- Los campos de hora y notas concentran la mayoria de los errores de span restantes.
-- Contexto limitado a 1536 tokens (p95 de 953): los hilos mas largos deben trocearse en fronteras de turno, uniendo los items y tomando la ultima mencion para campos mutables.
-- Sin normalizacion por diseno: numeros, fechas y divisas se devuelven tal como se escribieron.
-- No es un modelo conversacional; usarlo con plantilla de chat o muestreo degrada el resultado.
-- Riesgo de fabricacion bajo pero no nulo (0,4 % de valores no presentes en el chat).
-- En GPUs Pascal, fp16 es muy lento; debe usarse fp32.
-- Licencia Apache-2.0 para base, fine-tune y datos sinteticos, sin restricciones adicionales conocidas para uso comercial.
+- Entrenamiento sintético y en dominio: no hay garantía para dominios médico, legal, financiero ni fuera de dominio; la evaluación en el mundo real está planificada pero no publicada.
+- Los arrays son la forma más débil: la exactitud del recuento de ítems es del 74,7% global y del 85% en pedidos multiítem; uno de cada cuatro pedidos sigue teniendo un número incorrecto de líneas. Cuatro experimentos, incluidos datos dirigidos, no movieron esta cifra, que el autor atribuye a un límite de definición de etiquetado, no de capacidad.
+- Los campos de hora y notas concentran la mayoría de los errores de span restantes.
+- Contexto limitado: entrenado a ≤1536 tokens (p95 de 953); para hilos más largos hay que trocear en límites de turno y unir para arrays o tomar la última mención para campos mutables.
+- Sin normalización por diseño: números, fechas y moneda se devuelven tal y como se escribieron, lo que exige normalización posterior en el consumidor.
+- Tasa de fabricación del 0,6%: en un volumen alto, algunos valores pueden no aparecer en el chat original, por lo que conviene validar la pertenencia de cada hoja al texto fuente.
+- Debe usarse decodificación greedy y el bloque de instrucciones literal; no debe aplicarse plantilla de chat.
+- Licencia Apache 2.0, que permite uso comercial con las obligaciones habituales de atribución y aviso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cbc-528a/vietextract-1.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Repositorio del autor en Hugging Face: https://huggingface.co/cbc-528a

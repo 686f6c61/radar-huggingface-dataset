@@ -2,54 +2,60 @@
 
 ## Resumen
 
-NCM Sudoku MLX es una conversión a formato MLX de los checkpoints oficiales del modelo Next-Concept Modeling (NCM) especializados en resolver Sudoku, desarrollados originalmente por HazyResearch (Hermann Kumbong et al.). El modelo implementa una arquitectura generativa no autorregresiva que produce la solución de un tablero de Sudoku de forma jerárquica y de grueso a fino: cada pasada del generador predice en paralelo un nivel completo de códigos latentes discretos, en lugar de emitir token a token. Esta conversión, realizada por janmusic, no entrena ni cuantiza, sino que traslada los pesos originales de PyTorch a safetensors MLX de forma sin pérdida para su ejecución en Apple Silicon.
+NCM-Sudoku-25M-Upstream-MLX es una conversión a MLX de los checkpoints de Sudoku publicados por HazyResearch dentro del proyecto Next-Concept Modeling (NCM), descrito en el artículo arXiv:2610.14162 de Kumbong et al. El modelo resuelve tableros de Sudoku mediante un esquema no autorregresivo: el tablero incompleto actúa como prefijo de condicionamiento y el generador predice, en paralelo, un nivel completo de códigos latentes discretos en cada una de sus 12 pasadas; una decodificación final del códec produce la rejilla resuelta.
 
-El repositorio incluye tres checkpoints independientes según dificultad (easy, medium y hard), cada uno compuesto por un generador de aproximadamente 25,46 millones de valores float32 y un códec de aproximadamente 14,90 millones, lo que suma unos 161,4 MB por checkpoint y 484,3 MB en total. La jerarquía de resolución latente es `1, 2, 4, 6, 9, 13, 18, 26, 37, 50, 67, 89`, y la salida codifica las 81 celdas del tablero más 8 separadores de fila, condicionada por un prefijo de 91 tokens correspondiente al enunciado del puzle.
+El repositorio incluye tres checkpoints, uno por dificultad (fácil, medio y difícil). El generador tiene 25.457.600 parámetros en float32 (8 bloques, anchura 512, 8 cabezas, atención diagonal por bloques, consultas de nivel 0 aprendidas y cabezas de salida no compartidas) y el códec 14.896.512 parámetros (encoder de búsqueda, GroupNorm, remuestreo de nivel 0 aprendido y un bloque decodificador). La jerarquía de 12 niveles es 1, 2, 4, 6, 9, 13, 18, 26, 37, 50, 67, 89.
 
-Su relevancia es doble: por un lado, sirve como implementación de referencia práctica del paradigma NCM sobre hardware de consumo Apple; por otro, demuestra paridad numérica prácticamente exacta con la implementación original en PyTorch, con tasas de resolución idénticas en el conjunto easy (1.988 de 2.000 tableros). No es un modelo de propósito general ni un modelo de lenguaje: es una herramienta de inferencia especializada en Sudoku.
+La relevancia de esta ficha es doble: por un lado, demuestra que la modelización por conceptos puede resolver una tarea combinatoria con un modelo de apenas 25 M de parámetros; por otro, sirve como ejemplo de conversión lossless (float32 a float32, sin cuantización) de pesos PyTorch a safetensors MLX para Apple Silicon, con paridad verificada frente al original en el conjunto fácil. El autor del port es janmusic; los pesos originales son de HazyResearch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Next-Concept Modeling (NCM), generacion no autorregresiva coarse-to-fine con atencion block-diagonal |
-| Parametros totales | Generador: 25.457.600 valores float32; codec: 14.896.512 valores float32 (por checkpoint) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Prefijo de 91 tokens (enunciado del puzle); salida de 89 posiciones (81 celdas + 8 separadores) |
-| Tipos de cuantizacion | No disponible (la conversion es sin perdida, no cuantiza; pesos en float32) |
-| Idiomas soportados | No disponible (no es un modelo linguistico; opera sobre representaciones de Sudoku) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (MLX), ficheros `codec.safetensors`, `generator.safetensors` y `spec.json` por dificultad |
+| Arquitectura | Next-Concept Modeling (NCM): generador transformer no autorregresivo con atención diagonal por bloques y códec de códigos latentes discretos; decodificación paralela por niveles |
+| Parametros totales | Generador: 25.457.600; códec: 14.896.512 (por dificultad) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Prefijo de entrada de 91 tokens (81 celdas + 8 separadores de fila); 12 niveles de códigos latentes |
+| Tipos de cuantizacion | no disponible (conversión lossless float32 a float32, sin cuantización) |
+| Idiomas soportados | no disponible (modelo específico de Sudoku, no lingüístico) |
+| Licencia | MIT (Copyright (c) 2025 Hermann Kumbong, HazyResearch) |
+| Formato de pesos | safetensors MLX (float32) |
+| Checkpoints | easy, medium, hard (uno por dificultad) |
+| Tamano de pesos | ~161,4 MB por dificultad; ~484,3 MB las tres (decimal, sin metadatos) |
+| Libreria | mlx |
+| Revision de origen | hazyresearch/ncm-checkpoints, revision d342ce8aaea58830eef3b8ad473664673e41f692, convertida con ncm-mlx 0.2.0 |
 
 ## Arquitectura y entrenamiento
 
-El generador consta de 8 bloques con anchura 512 y 8 cabezas de atencion, emplea atencion block-diagonal, consultas de nivel 0 aprendidas y cabezas de salida no compartidas (untied). El codec de búsqueda utiliza GroupNorm, remuestreo aprendido de nivel 0 y un bloque decodificador. La generacion es jerarquica: en cada pasada se predice un nivel completo de codigos latentes discretos en paralelo, siguiendo la jerarquia `1, 2, 4, 6, 9, 13, 18, 26, 37, 50, 67, 89`, lo que constituye la innovacion central frente a la generacion autorregresiva clasica. La decodificacion es voraz (greedy).
+La arquitectura NCM sustituye la generación token a token por una generación de conceptos: cada llamada al generador produce un nivel completo de códigos latentes discretos de forma paralela, y el códec traduce esos códigos a la salida final. El generador consta de 8 bloques con anchura 512 y 8 cabezas de atención, con atención diagonal por bloques, consultas de nivel 0 aprendidas y cabezas de salida no compartidas. El códec emplea un encoder de búsqueda, GroupNorm, remuestreo de nivel 0 aprendido y un bloque decodificador. La jerarquía de 12 niveles (1, 2, 4, 6, 9, 13, 18, 26, 37, 50, 67, 89) define un esquema coarse-to-fine en el que cada pasada refina la representación del tablero.
 
-El entrenamiento original fue realizado por HazyResearch sobre datos sinteticos de Sudoku, con checkpoints especificos por dificultad. Esta conversión no realiza ningun entrenamiento: solo cambia el formato de fichero y la disposición de tensores, partiendo de la revision upstream `d342ce8aaea58830eef3b8ad473664673e41f692`. Los SHA-256 de los ficheros fuente y la revision completa quedan registrados en cada `spec.json`. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion exacta del dataset ni uso de RLHF/DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada. El repositorio indica que esta conversión no entrena nada: solo cambia el formato de archivo y la disposición de tensores, de forma lossless (float32 a float32). El dataset de referencia asociado es hazyresearch/ncm-datasets. La innovación técnica destacable es la decodificación paralela por niveles con códigos latentes discretos obtenidos mediante cuantización vectorial residual, que evita la generación autorregresiva secuencial.
 
 ## Capacidades
 
-- Resolucion de tableros de Sudoku en el formato upstream, con checkpoints especializados por dificultad (easy, medium, hard).
-- Generacion no autorregresiva: emite un nivel completo de codigos latentes por pasada, lo que permite paralelismo interno.
-- Refinamiento coarse-to-fine: la solucion se construye de forma jerarquica desde representaciones gruesas hasta el tablero final.
-- Inferencia determinista con decodificacion greedy.
-- Ejecucion en Apple Silicon mediante Metal (MLX 0.32.3) y en CPU para comprobaciones de correccion.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso general ni capacidades multilingues; no es un modelo de lenguaje.
+- Resolución de tableros de Sudoku de dificultad fácil, media y difícil a partir de un prefijo de 91 tokens.
+- Generación no autorregresiva con 12 pasadas de refinamiento coarse-to-fine.
+- Decodificación codiciosa (greedy) determinista.
+- Predicción paralela de niveles completos de códigos latentes discretos.
+- Verificación implícita de restricciones: las salidas se validan contra filas, columnas, cajas y todas las pistas de entrada; los candidatos inválidos cuentan como fallos en la tasa de resolución.
+- Ejecución en GPU Apple Silicon vía Metal, con opción de CPU.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso general ni capacidades multilingües: es un modelo de dominio específico.
 
 ## Casos de uso
 
-- Validacion de pipelines de Sudoku: el modelo puede resolver lotes de tableros en el formato upstream y servir como referencia para verificar generadores de puzles o solucionadores propios, gracias a su paridad exacta con PyTorch en el conjunto easy.
-- Investigacion sobre modelos generativos no autorregresivos: permite reproducir y experimentar con el paradigma NCM en hardware Apple sin necesidad de GPU CUDA, usando los tres checkpoints de dificultad.
-- Benchmarking de inferencia en Apple Silicon: con latencias p50 de 20,5 ms en batch 1 y 229 ms en batch 16 sobre M5 Pro, sirve para medir el rendimiento de MLX frente a alternativas.
-- Educacion y demostraciones: la demo Space y los checkpoints permiten mostrar como un modelo coarse-to-fine construye una solucion paso a paso por niveles.
-- Pruebas de paridad numerica: util para validar ports de MLX frente a implementaciones PyTorch, con tolerancias documentadas (diferencia maxima absoluta de 7,2e-5 en logits fp32 y 1,2e-13 en fp64).
-- Generacion de datos sinteticos de Sudoku resueltos: el modelo puede producir soluciones para conjuntos de tableros en formato upstream, util en la construccion de datasets de entrenamiento o evaluacion.
+- Evaluación de investigación en modelización por conceptos: sirve como referencia reproducible para comparar NCM frente a modelos autorregresivos en una tarea combinatoria con solución verificable, gracias a sus checkpoints separados por dificultad y a los conjuntos de test publicados.
+- Benchmark de ports a MLX: permite validar la fidelidad de una conversión de pesos PyTorch a MLX comparando salidas codiciosas board a board (paridad idéntica en 2.000/2.000 tableros fáciles).
+- Generación de puzzles de Sudoku resueltos para pipelines de datos: se puede usar para producir rejillas resueltas a partir de tableros parciales y filtrar por dificultad según el checkpoint elegido.
+- Pruebas de decodificación paralela en Apple Silicon: útil para medir latencia p50/p95 y throughput de un esquema no autorregresivo en Metal con batch 1 y superiores.
+- Docencia y demostraciones interactivas: el espacio NCM-Refinement-Replay permite mostrar el refinamiento nivel a nivel de 12 tableros grabados por dificultad, incluido el que no se resuelve.
+- Verificación de integridad de conversiones lossless: el informe de paridad (diferencias máximas de 1,4e-6 en embeddings del códec y 7,2e-5 en logits fp32) sirve como plantilla de control de calidad para otros ports.
+- Investigación sobre cuantización vectorial residual aplicada a tareas discretas: el códec y la jerarquía de niveles ofrecen un caso de estudio acotado y de bajo coste computacional.
 
 ## Benchmarks y rendimiento
 
-Tasas de resolucion (greedy, MLX sobre Metal, conjuntos de test publicados):
+Decodificación codiciosa, MLX sobre Metal, conjuntos de test publicados (2.000 tableros por dificultad):
 
-| Checkpoint | MLX, primeros 200 | MLX, 2.000 completos | PyTorch CPU upstream, 2.000 | Paper (Kumbong et al.) |
+| Checkpoint | MLX, primeros 200 | MLX, 2.000 completos | PyTorch CPU upstream, 2.000 | Artículo (Kumbong et al.) |
 |---|---:|---:|---:|---:|
 | easy | 99,0% (198/200) | 99,40% (1.988) | 99,40% (1.988), mismos tableros | 99,5% |
 | medium | no disponible | 96,30% (1.926) | no ejecutado | 96,5% |
@@ -59,63 +65,53 @@ Paridad con PyTorch upstream (Sudoku-easy):
 
 | Comprobacion | Resultado |
 |---|---|
-| Diferencia maxima absoluta en embedding del codec | 1,4e-6 |
-| Codigos del codec desde entradas reales | 100% (64 tableros) |
-| Diferencia maxima absoluta en logits por nivel, fp32 | 7,2e-5 a escala 29 |
-| Igual, ambos lados en fp64 exacto | 1,2e-13 |
-| Generacion greedy, codigos y texto decodificado | identicos, 64/64 tableros |
-| Greedy, los 2.000 tableros easy | identicos a upstream en 2.000/2.000, en Metal y CPU |
+| Embedding del códec, diferencia absoluta máxima | 1,4e-6 |
+| Códigos del códec con entradas reales | 100% (64 tableros) |
+| Logits por nivel, fp32, diferencia absoluta máxima | 7,2e-5 a escala 29 |
+| Mismos logits, ambos lados en fp64 exacto | 1,2e-13 |
+| Generación codiciosa, códigos y texto decodificado | idénticos, 64/64 tableros |
+| Codiciosa, 2.000 tableros fáciles | idéntica a upstream en 2.000/2.000, en Metal y CPU |
 
-Latencia (Apple M5 Pro, 64 GB, MLX 0.32.3):
-
-| p50 / p95 ms | batch 1 | batch 16 |
-|---|---:|---:|
-| MLX, Metal GPU | 20,5 / 22,7 | 229 / 277 |
-| PyTorch upstream, CPU | 165 / 202 | 1.663 / 1.746 |
+La diferencia de 0,1 puntos en easy frente al artículo no se debe al port, ya que PyTorch upstream produce exactamente las mismas 2.000 salidas en la misma máquina. La paridad con upstream en el conjunto completo no se ha establecido para medium ni hard.
 
 ## Requisitos de hardware
 
-- VRAM/espacio: aproximadamente 161,4 MB por checkpoint y 484,3 MB para los tres, en float32; cabe holgadamente en cualquier GPU de consumo y en memoria unificada de Apple Silicon.
-- GPU recomendadas: Apple Silicon con Metal (medido en M5 Pro de 64 GB); CPU disponible con `--cpu` para comprobaciones de correccion. La configuracion Linux CUDA esta documentada en la pagina de plataformas del proyecto, pero las mediciones de estos checkpoints convertidos solo establecen comportamiento en Apple Silicon y CPU.
-- Cabe en GPU de consumo: si, dado el tamano reducido; en el ecosistema Apple se ejecuta sobre memoria unificada.
-- Opciones de despliegue: paquete `ncm-mlx==0.2.0` (Python 3.12, Apple Silicon), con comandos `python -m ncm_mlx official sudoku --task sudoku-easy --weights ... --n 200`; no es compatible con `AutoModelForCausalLM` de Transformers ni con `mlx_lm`.
-- Latencia y throughput: p50 de 20,5 ms en batch 1 y 229 ms en batch 16 sobre M5 Pro con Metal; la referencia PyTorch en CPU es aproximadamente 8 veces mas lenta en batch 1 (165 ms frente a 20,5 ms). Estas cifras no aislan una mejora a nivel de arquitectura, ya que comparan GPU Metal frente a CPU.
+- VRAM estimada: ~161,4 MB por dificultad en float32 para los pesos; las tres dificultades suman ~484,3 MB. El modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: Apple Silicon con Metal (probado en Apple M5 Pro, 64 GB, MLX 0.32.3); ejecución en CPU también soportada (opción --cpu).
+- Cabe en GPU consumer: sí, cualquier GPU Apple Silicon moderna; no se han publicado requisitos para GPU NVIDIA.
+- Opciones de despliegue: MLX (librería mlx), paquete ncm-mlx 0.4.0 con Python 3.12; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la model card incluye una tabla de velocidad p50/p95 en ms para batch 1 y superiores, pero los valores numéricos no están disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tasa de resolucion (hard) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NCM Sudoku MLX (este) | ~25,46M generador + ~14,90M codec | Prefijo 91 tokens | 86,20% (1.724/2.000) | MIT | Hugging Face (janmusic) |
-| NCM-MLX Sudoku (entrenamiento independiente) | 6,44M generador | No disponible | No disponible | No disponible | Hugging Face (janmusic/ncm-mlx-sudoku) |
-| NCM checkpoints originales (PyTorch) | Mismos pesos | Prefijo 91 tokens | 86,1% (paper) | MIT | Hugging Face (hazyresearch/ncm-checkpoints) |
+| NCM-Sudoku-25M-Upstream-MLX | 25,5 M (generador) + 14,9 M (códec) | prefijo de 91 tokens, 12 niveles | Sudoku (easy/medium/hard) | MIT | Hugging Face, MLX |
+| NCM-Sudoku-6.4M-MLX (mismo autor) | 6,4 M | no disponible | Sudoku | MIT | Hugging Face, MLX |
+| Checkpoints originales HazyResearch (PyTorch) | mismos pesos | mismos | Sudoku | MIT | Hugging Face, PyTorch |
 
-No se dispone de informacion sobre otros solucionadores de Sudoku neuronales comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks de NCM-Sudoku-6.4M-MLX ni de otros modelos comparables en la información proporcionada; la comparación con alternativas de la misma categoría (resolución de Sudoku con modelos pequeños) queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo inferencia: no es un modelo de razonamiento general ni un modelo de lenguaje; resuelve exclusivamente Sudoku en el formato upstream.
-- No es compatible con la API `AutoModelForCausalLM` de Transformers ni con `mlx_lm`; debe usarse a traves de `ncm_mlx.official`.
-- La paridad completa con upstream solo se ha establecido para el conjunto easy; para medium y hard no se ha verificado la paridad en el conjunto completo.
-- La diferencia de 0,1 puntos en easy respecto al paper no se debe al port, ya que PyTorch upstream produce exactamente las mismas 2.000 salidas en la misma maquina.
-- Las mediciones de velocidad comparan Metal GPU frente a CPU y no aislan una mejora arquitectonica; ademas se tomaron en un escritorio compartido con utilizacion de GPU variable (0-33%).
-- Los pesos convertidos establecen comportamiento en Apple Silicon y CPU; el soporte Linux CUDA esta documentado pero no validado con estas mediciones.
-- No se han re-auditado de forma independiente las semillas ni el presupuesto de entrenamiento del checkpoint upstream.
-- El modelo no esta afiliado ni respaldado por HazyResearch; el codigo de inferencia MLX es un port independiente.
-- Licencia MIT: permite uso comercial, pero se debe conservar el aviso de copyright de Hermann Kumbong (2025) y citar el trabajo original.
+- Modelo de dominio específico: solo resuelve Sudoku; no es un modelo de lenguaje general ni soporta otras tareas.
+- Tasa de error no despreciable en dificultad alta: 13,8% de fallos en hard (86,20% de acierto) y 3,7% en medium.
+- Las salidas inválidas se contabilizan como fallos; no hay mecanismo de reintento ni corrección integrado.
+- Decodificación codiciosa únicamente; no se documentan estrategias de muestreo alternativas.
+- Paridad con upstream no verificada en medium y hard para el conjunto completo de 2.000 tableros.
+- Diferencia de 0,1 puntos en easy frente al artículo, atribuida al modelo original y no al port.
+- Sin información sobre sesgos, alucinación en sentido lingüístico ni limitaciones idiomáticas (no aplica).
+- Licencia MIT permite uso comercial, pero el port no está afiliado ni respaldado por HazyResearch; conviene citar a los autores originales.
+- Requiere Apple Silicon para el flujo MLX documentado; el soporte en otras plataformas no está descrito.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/janmusic/ncm-sudoku-mlx
-- Checkpoints originales: https://huggingface.co/hazyresearch/ncm-checkpoints
-- Codigo original: https://github.com/HazyResearch/ncm
-- Port MLX: https://github.com/janmus1c/ncm-mlx
-- Documentacion de checkpoints oficiales: https://github.com/janmus1c/ncm-mlx/blob/main/docs/official-checkpoints.md
-- Demo Space: https://huggingface.co/spaces/janmusic/ncm-refinement-demo
-- Paper: https://arxiv.org/abs/2610.14162
-- Paper en Hugging Face: https://huggingface.co/papers/2610.14162
-- Dataset de tableros de test: https://huggingface.co/datasets/hazyresearch/ncm-datasets
-- Modelos NCM-MLX entrenados de forma independiente: https://huggingface.co/janmusic/ncm-mlx-sudoku
-- Plataformas soportadas: https://janmus1c.github.io/ncm-mlx/platforms/
-- Informe de paridad y reproduccion: https://janmus1c.github.io/ncm-mlx/official-checkpoints/
-- DOI software MLX 0.2.0: https://doi.org/10.5281/zenodo.23781234
-- DOI working paper NCM-MLX (no revisado): https://doi.org/10.5281/zenodo.23686842
+- Hugging Face: https://huggingface.co/janmusic/ncm-sudoku-mlx
+- Checkpoints originales (HazyResearch): https://huggingface.co/hazyresearch/ncm-checkpoints
+- Artículo NCM (arXiv:2610.14162): https://arxiv.org/abs/2610.14162
+- Port MLX en GitHub: https://github.com/janmus1c/ncm-mlx
+- Informe de paridad: https://janmus1c.github.io/ncm-mlx/official-checkpoints/
+- Demo de replay: https://huggingface.co/spaces/janmusic/NCM-Refinement-Replay
+- Código de referencia HazyResearch: https://github.com/HazyResearch/ncm
+- Dataset: https://huggingface.co/datasets/hazyresearch/ncm-datasets
+- Modelo relacionado (entrenado desde cero): https://huggingface.co/janmusic/NCM-Sudoku-6.4M-MLX

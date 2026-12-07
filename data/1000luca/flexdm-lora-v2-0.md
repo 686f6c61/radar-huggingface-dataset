@@ -2,102 +2,99 @@
 
 ## Resumen
 
-FlexDM-LoRA v2.0 es un adaptador LoRA de PEFT desarrollado por el usuario 1000luca sobre el modelo base `google/gemma-4-31B-it`. No es un modelo generativo al uso: convierte a Gemma-4-31B en un clasificador estructurado de decisiones, donde el usuario aporta un estado (un documento, una conversacion, una lista de dispositivos) y una o varias preguntas de opcion multiple o si/no, y el adaptador devuelve una distribucion de probabilidad sobre cada opcion leyendo los logits de las etiquetas en la posicion `Answer: (`. No se genera texto libre.
+FlexDM-LoRA v2.0 es un adaptador LoRA entrenado sobre google/gemma-4-31B-it para resolver tareas de decisión estructurada: dado un estado (un documento, una conversación, una lista de dispositivos) y una o varias preguntas de opción múltiple o sí/no sobre ese estado, el modelo devuelve una distribución de probabilidad sobre cada opción. No genera texto libre: lee los logits de las etiquetas de opción en la posición `Answer: (` y aplica un softmax con temperatura dependiente del número de opciones. El adaptador lo publica el usuario 1000luca y se sirve mediante vLLM con el motor FlexDM.
 
-El adaptador esta pensado para servir con vLLM (version 0.30.0 en el entorno declarado) junto al motor FlexDM, que gestiona los prompts, las temperaturas y la politica de lectura. La version 2.0 amplia el conjunto de entrenamiento respecto a la 1.0 (115.249 preguntas frente a 90.007) e incorpora una relectura de baja confianza: si la opcion mas probable queda por debajo de 0.6, la pregunta se vuelve a leer con el orden de opciones invertido y se promedian ambas distribuciones.
+La relevancia de esta versión radica en su enfoque de evaluación: en lugar de generación abierta, produce probabilidades calibradas por opción, lo que permite umbrales de confianza y relectura cuando la opción más probable queda por debajo de 0,6 (con el orden de opciones invertido y promediando ambas distribuciones). El adaptador tiene rango 64 y cubre las siete proyecciones de las 60 capas de texto del modelo base.
 
-Su relevancia es acotada pero concreta: ofrece un mecanismo determinista y probabilístico para tareas de decision multiple-choice sobre contexto largo (hasta 131.071 tokens por fila), con licencia CC-BY-SA-4.0 y entrenamiento restringido a fuentes con licencia compatible con uso comercial. El repositorio pesa 3,9 GB y no registra descargas ni valoraciones en el momento de la consulta.
+El adaptador se entrenó con 115.249 preguntas (103.956 peticiones) en una sola época, con 1.001 pasos de unos 62k tokens (62,2M tokens en total). Está pensado para integrarse en pipelines de decisión automatizada donde se necesita una puntuación de confianza por opción, no una respuesta generada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Gemma-4-31B; r 64, `lora_alpha` 64 en el adaptador servido, todas las siete proyecciones de las 60 capas de texto |
-| Parametros totales | Adaptador LoRA de rango 64 sobre modelo base de 31B (parametros del adaptador no disponibles) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.071 tokens por fila (limite `max_model_len` 131.072) |
-| Tipos de cuantizacion | FP8 por bloque de la base al cargar en vLLM (`fp8_per_block`); LoRA en float32 sobre pesos bf16 |
+| Arquitectura | LoRA (PEFT) sobre transformer Gemma 4 de 31B; r 64, lora_alpha 64 en servicio (128 en entrenamiento), dropout 0 |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base es de 31B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 131.072 tokens (max_model_len); límite práctico de 131.071 tokens por fila |
+| Tipos de cuantizacion | FP8 por bloque del modelo base en carga (`fp8_per_block`); adaptador en float32 sobre pesos bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | cc-by-sa-4.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`), PEFT (`peft/`); configuracion en `adapter_config.json` |
+| Formato de pesos | safetensors (adapter_model.safetensors); también copia para PEFT/transformers en `peft/` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Gemma-4-31B, un transformer con 60 capas de texto. Las capas de atencion completa del modelo base usan `attention_k_eq_v`, de modo que no tienen `v_proj` propia y la salida V procede de `k_proj`. El adaptador entrenado cubre `q/k/v/o/gate/up/down_proj` con rango 64 y `lora_alpha` 128 durante el entrenamiento; la copia servida aplica `lora_alpha` 64, es decir, la mitad del cambio aprendido (W + 0.5·ΔW). Como vLLM asigna a la porcion V de su `qkv_proj` fusionada un LoRA propio, la copia servida duplica el LoRA de `k_proj` como `v_proj` en las 10 capas de atencion completa (5, 11, ..., 59); la carpeta `peft/` conserva el adaptador original para transformers.
+El adaptador se aplica sobre las 60 capas de texto de Gemma 4 31B, con targets en `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Las capas de atención completa de Gemma 4 no tienen `v_proj` propia (`attention_k_eq_v`: la V es la salida de `k_proj`), por lo que en transformers el LoRA de `k_proj` modifica tanto K como V. Para vLLM, que da a la porción V de su `qkv_proj` fusionada un LoRA propio, la copia servida repite el LoRA de `k_proj` como `v_proj` en las 10 capas afectadas (5, 11, ..., 59). La fuerza de servicio es 0,5: se aplica la mitad del cambio entrenado (W + 0,5 · ΔW).
 
-El entrenamiento consistio en una epoca sobre 115.249 preguntas (103.956 peticiones), 1.001 pasos de unos 62k tokens (62,2M tokens en total), con AdamW, learning rate 1e-4, warmup y decaimiento coseno, y recorte de gradiente 1.0. Se ejecuto en dos RTX PRO 6000 Blackwell Max-Q en paralelo de datos durante 17 horas. Las filas se renderizaron exactamente como se sirven (layout `header`, regla de doble lectura para peticiones de hasta 3.000 tokens, orden de opciones barajado). La funcion de perdida combina entropia cruzada contra la etiqueta dorada o la distribucion de anotadores, un termino KL de 1.0 contra un profesor y un termino Brier de 0.3 (mas RPS en escalas de evaluadores). El profesor es el propio modelo base congelado: Gemma leido por FlexDM promediando orden original e invertido, y, en preguntas de razonamiento intensivo, la distribucion de Gemma tras modo thinking con 2 muestras y hasta 3.072-4.096 tokens de razonamiento. Los datos provienen de `tasksource/tasksource-jev-typed-decisions` (64.703 preguntas, solo filas de uso comercial) y de un bloque de conocimiento y razonamiento con etiquetas de thinking (19.129 preguntas: MedQA-USMLE, MedMCQA, HEAD-QA, WikiMedQA, MathQA, entre otras).
+El entrenamiento usó una época sobre 115.249 preguntas (103.956 peticiones), 1.001 pasos de unos 62k tokens (62,2M tokens), AdamW con lr 1e-4, warmup y decaimiento coseno, clipping de gradiente 1,0, en dos RTX PRO 6000 Blackwell Max-Q en paralelo de datos durante 17 horas. Las filas se renderizaron exactamente como se sirven: layout `header`, regla de relectura para peticiones de hasta 3.000 tokens, orden de opciones barajado por pregunta y una pasada forward por petición con las preguntas del request en paralelo. La pérdida por pregunta combina entropía cruzada contra la etiqueta oro (o la distribución de anotadores de la fuente), KL(teacher ‖ model) con peso 1,0 y Brier con peso 0,3 (más RPS para escalas de raters). El teacher es el propio modelo base congelado: para la mayoría de preguntas, Gemma leída por FlexDM (vLLM FP8) promediando el orden original e invertido de opciones; para las preguntas de razonamiento intensivo, la distribución de respuesta de Gemma tras thinking (2 muestras, hasta 3.072-4.096 tokens de thinking). No se usó ningún otro modelo como teacher.
 
 ## Capacidades
 
-- Clasificacion multiple-choice estructurada: devuelve una probabilidad por opcion leyendo los logits de las etiquetas en `Answer: (`, sin generar texto.
-- Preguntas si/no y de opcion multiple con entre 2 y 255 opciones por pregunta.
-- Procesamiento de estados largos: documentos, conversaciones o listas de dispositivos de hasta 131.071 tokens por fila, sin truncado (las filas mas largas se rechazan como `unsupported`).
-- Multiples preguntas por peticion, evaluadas en paralelo en un unico pase forward.
-- Relectura de baja confianza: si la opcion mas probable queda por debajo de 0.6, se relee con opciones invertidas y se promedian las distribuciones.
-- Regla de doble lectura para entradas de hasta 3.000 tokens, unidas por la frase `Read the same input again before answering:`.
-- Calibracion mediante temperaturas dependientes del numero de opciones: `T = 10.9757 - 1.7016 ln(n opciones)` para choice y `T = 10.732` para noul.
-- Razonamiento implicito heredado del modelo base (Gemma-4-31B), aunque el adaptador se sirve con thinking desactivado.
-- No soporta generacion de texto libre, tool calling ni comportamiento agentico como tales; su salida es exclusivamente distribucional.
+- Decisión estructurada: devuelve una probabilidad por opción para preguntas de opción múltiple (2-255 opciones) y sí/no sobre un estado dado.
+- Lectura de estados largos: soporta filas de hasta 131.071 tokens sin truncado; las filas más largas se rechazan como `unsupported`.
+- Relectura con confianza baja: si la opción más probable queda por debajo de 0,6, se relee con el orden de opciones invertido y se promedian ambas distribuciones.
+- Procesamiento por lotes de preguntas: una sola pasada forward por petición con las preguntas del request evaluadas en paralelo.
+- Sin generación de texto: la respuesta es siempre una distribución sobre etiquetas de opción, lo que facilita umbrales y calibración.
+- Integración con vLLM: se sirve como adaptador LoRA no fusionado con prefix caching y TRITON_ATTN.
+- Soporte de thinking del modelo base desactivado en el prompt de servicio (chat template de Gemma con thinking off).
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: dado el historial de una conversacion como estado y una pregunta con opciones de categoria o prioridad, el adaptador devuelve la probabilidad de cada categoria, lo que permite enrutar con umbrales de confianza en lugar de depender de texto generado.
-- Clasificacion documental a gran escala: con contextos de hasta 131k tokens, se puede pasar un contrato o informe completo y preguntar por su tipo, riesgo o clausulas aplicables en formato multiple-choice, sin truncar el documento.
-- Validacion de configuraciones de red o dispositivos: a partir de una lista de dispositivos como estado, preguntas si/no sobre cumplimiento de politicas devuelven probabilidades calibradas que se integran en un pipeline de validacion automatizada.
-- Apoyo a decision clinica asistida: el bloque de entrenamiento incluye MedQA-USMLE, MedMCQA, HEAD-QA y WikiMedQA, de modo que el adaptador puede emplearse para seleccionar entre opciones diagnosticas sobre un caso descrito, siempre como senal probabilistica auxiliar y no como sustituto del juicio clinico.
-- Evaluacion de respuestas en entornos educativos: dada una pregunta y una respuesta candidata como estado, el adaptador puede puntuar opciones de correccion o calidad con probabilidades comparables entre si.
-- Anotacion asistida y control de calidad de datasets: la salida distribucional permite comparar la prediccion con la etiqueta de un anotador y priorizar casos de baja confianza (por debajo de 0.6, que activan la relectura) para revision humana.
-- Enrutamiento en pipelines RAG: tras recuperar contexto, el adaptador puede decidir entre opciones discretas (responder, pedir aclaracion, escalar) con una probabilidad asociada a cada una, lo que facilita la implementacion de umbrales.
+- Clasificación documental con confianza: dado un contrato o informe y una pregunta de opción múltiple sobre su tipo o cláusula, el modelo devuelve probabilidades por categoría; el umbral de 0,6 y la relectura permiten derivar casos dudosos a revisión humana.
+- Enrutamiento de conversaciones: con el historial completo como estado y una pregunta de sí/no o de opción múltiple sobre la intención del usuario, se obtiene una distribución que alimenta un router de agentes o de colas de soporte.
+- Verificación de estados de dispositivos o inventario: dada una lista de dispositivos y preguntas sobre su estado o configuración, el modelo puntúa cada opción, útil en paneles de monitorización que necesitan una decisión trazable.
+- Anotación asistida con distribución de anotadores: al devolver una distribución en lugar de una etiqueta única, permite comparar con la distribución de anotadores humanos y detectar ítems ambiguos en pipelines de etiquetado.
+- Evaluación de cuestionarios y tests: con preguntas de opción múltiple y un estado de contexto, produce la probabilidad de cada respuesta, aplicable a la corrección automática con puntuación de confianza.
+- Filtrado previo en pipelines de decisión: al no generar texto, la latencia y el coste son menores que en generación abierta; se puede usar como primera etapa que descarta o escala casos según la probabilidad máxima.
+- Clasificación multietiqueta controlada: con preguntas de sí/no independientes sobre el mismo estado en una sola petición, se obtienen probabilidades por etiqueta en una única pasada forward.
 
 ## Benchmarks y rendimiento
 
 | Metrica | ver 1.0 | ver 2.0 |
 |---|---|---|
+| Decision Index 0.3 (índice público) | 65,47 | 66,49 |
 | Preguntas de entrenamiento | 90.007 | 115.249 |
-| Pasos x tokens | 934 x 64k | 1.001 x 62k |
-| Fuerza servida | 0.5 | 0.5 |
-| Relectura de baja confianza | no | si (por debajo de 0.6, orden de opciones invertido) |
-| Decision Index 0.3 (indice publico) | 65,47 | 66,49 |
+| Pasos × tokens | 934 × 64k | 1.001 × 62k |
+| Fuerza de servicio | 0,5 | 0,5 |
+| Relectura con confianza baja | no | sí (por debajo de 0,6, orden invertido) |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para este adaptador.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica una GPU con unos 75 GB libres para servir el modelo con el runner del kit, `gpu_memory_utilization` 0.70 y cuantizacion FP8 por bloque de la base.
-- GPU recomendadas: A100 80 GB, H100 80 GB o RTX PRO 6000 Blackwell; el entrenamiento se realizo en dos RTX PRO 6000 Blackwell Max-Q.
-- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB) con la configuracion descrita, dado el tamano del modelo base de 31B y el limite de contexto de 131k tokens.
-- Opciones de despliegue: vLLM 0.30.0 offline `LLM` con `enable_lora`, `max_lora_rank` 64 y adaptador sin fusionar; el adaptador `peft/` es compatible con transformers y PEFT (entorno declarado: Python 3.12, torch 2.13.0+cu130, transformers 5.16.1).
-- Ajustes de entorno indicados por el autor: `VLLM_USE_DEEP_GEMM=0`, `TRITON_ATTN`, prefix caching y el `bin/` del venv al principio del `PATH` (FlashInfer requiere `ninja`).
-- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento consumio 17 horas en dos GPU para 1.001 pasos de unos 62k tokens.
+- VRAM estimada: una GPU con unos 75 GB libres para el servicio tal como se envió (modelo base de 31B en FP8 por bloque más el adaptador).
+- GPU recomendadas: RTX PRO 6000 Blackwell Max-Q (usadas en entrenamiento); para servicio, GPUs con al menos 75 GB libres, como A100 80 GB o H100.
+- Cabe en GPU de consumo: no con el modelo base completo en FP8 a 131k de contexto; requiere GPUs de centro de datos.
+- Despliegue: vLLM 0.30.0 offline `LLM` con `enable_lora`, `max_lora_rank` 64, adaptador no fusionado, TRITON_ATTN, prefix caching, `gpu_memory_utilization` 0.70, `VLLM_USE_DEEP_GEMM=0` y el `bin/` del venv primero en `PATH` (FlashInfer necesita `ninja`). Entorno exacto: Python 3.12, torch 2.13.0+cu130, transformers 5.16.1.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FlexDM-LoRA v2.0 | Adaptador LoRA sobre 31B | 131.071 tokens | Clasificacion multiple-choice por logits | cc-by-sa-4.0 | Hugging Face (0 descargas) |
-| FlexDM-LoRA v1.0 | Adaptador LoRA sobre 31B | no disponible | Igual, sin relectura de baja confianza | no disponible | Hugging Face |
-| FlexDM-LoRA v2.1 | Adaptador LoRA sobre 31B | no disponible | Version posterior del mismo linaje | no disponible | Hugging Face |
-| google/gemma-4-31B-it | 31B | no disponible | Modelo generativo instructivo base | no disponible en la informacion | Hugging Face |
+| FlexDM-LoRA v2.0 | LoRA sobre 31B | 131.072 | Decisión por distribución de opciones | cc-by-sa-4.0 | Hugging Face (1000luca) |
+| FlexDM-LoRA v1.0 | LoRA sobre 31B | no disponible | Decisión por distribución de opciones | no disponible | Hugging Face (1000luca) |
+| FlexDM-LoRA v2.1 | LoRA sobre 31B | no disponible | Decisión por distribución de opciones | no disponible | Hugging Face (1000luca) |
 
-No se dispone de datos de benchmarks comparativos con otros adaptadores de decision multiple-choice en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones completas de las versiones 1.0 y 2.1 en la información proporcionada; la comparativa se limita a las variantes del mismo autor.
 
 ## Limitaciones y advertencias
 
-- El adaptador no genera texto: cualquier caso de uso que requiera explicaciones, resumenes o respuestas abiertas queda fuera de su alcance.
-- Las filas de mas de 131.071 tokens se rechazan como `unsupported`; no hay truncado, por lo que entradas excesivamente largas fallan en lugar de degradarse.
-- El limite de opciones por pregunta es de 2 a 255.
-- La licencia CC-BY-SA-4.0 impone compartir bajo la misma licencia las obras derivadas y exige atribucion; conviene revisar las implicaciones para uso comercial antes de integrarlo en productos propietarios.
-- El entrenamiento se limita a fuentes con licencia compatible con uso comercial, pero no se detalla en la informacion disponible la composicion completa ni los sesgos de esas fuentes.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni comportamiento en idiomas distintos del ingles; el campo de idiomas soportados figura como no disponible.
-- El rendimiento depende de la politica de lectura (layout `header`, doble lectura por debajo de 3.000 tokens, temperaturas especificas); alterar estos parametros invalida la calibracion descrita.
-- El modelo no registra descargas ni valoraciones, lo que limita la evidencia externa sobre su robustez en produccion.
-- La duplicacion del LoRA de `k_proj` como `v_proj` en las 10 capas de atencion completa es especifica de vLLM; usar la copia servida con transformers produciria un comportamiento distinto al entrenado.
+- No genera texto: solo produce distribuciones sobre opciones; no es adecuado para tareas de generación abierta, resumen o diálogo.
+- Límite de fila de 131.071 tokens: las filas más largas se rechazan como `unsupported` y no se truncan, lo que puede requerir preprocesado propio.
+- Rango de opciones restringido a 2-255 por pregunta.
+- La licencia cc-by-sa-4.0 impone compartir igual las obras derivadas y puede condicionar el uso comercial según cómo se distribuya el adaptador.
+- Riesgo de alucinación en el sentido de asignar probabilidad alta a opciones incorrectas cuando el estado es ambiguo o está fuera de la distribución de entrenamiento; el umbral de relectura de 0,6 mitiga pero no elimina este riesgo.
+- Idiomas soportados no declarados; el rendimiento fuera del inglés no está documentado.
+- Dependencia estricta del entorno de servicio (vLLM 0.30.0, torch 2.13.0+cu130, transformers 5.16.1) y de la configuración exacta de prompts y temperaturas; desviarse de ella puede alterar la calibración.
+- El adaptador se sirve con fuerza 0,5; usar la copia `peft/` en transformers sin la duplicación de `v_proj` en las capas de atención completa cambia el comportamiento respecto al servicio en vLLM.
+- Sesgos conocidos: no documentados en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1000luca/FlexDM-LoRA-v2.0
+- Hugging Face: https://huggingface.co/1000luca/FlexDM-LoRA-v2.0
+- Versión 1.0: https://huggingface.co/1000luca/FlexDM-LoRA-v1.0
+- Versión 2.1: https://huggingface.co/1000luca/FlexDM-LoRA-v2.1
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Version 1.0: https://huggingface.co/1000luca/FlexDM-LoRA-v1.0
-- Version 2.1: https://huggingface.co/1000luca/FlexDM-LoRA-v2.1
 - Repositorio FlexDM: https://github.com/1000luca/FlexDM/tree/v1.0
-- Dataset tasksource: https://huggingface.co/datasets/tasksource/tasksource-jev-typed-decisions
+- Blog del autor: https://1000luca.github.io/blog/flexdm/
+- Página de todas las versiones: https://huggingface.co/1000luca/FlexDM-LoRA

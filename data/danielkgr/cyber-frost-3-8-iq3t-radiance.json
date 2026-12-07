@@ -5,11 +5,11 @@
   "author": "Danielkgr",
   "url": "https://huggingface.co/Danielkgr/CYBER-FROST-3.8-iq3t-radiance",
   "created_at": "2026-12-05T23:07:25.000Z",
-  "updated_at": "2026-12-06T02:50:30.000Z",
+  "updated_at": "2026-12-06T21:20:55.000Z",
   "license": "qwen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

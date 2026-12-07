@@ -47,7 +47,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 32,
+  "downloads_30d": 99,
   "trending_score": 0,
   "parameters": 7241732096,
   "parameters_human": "7.24B",
@@ -67,31 +67,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AeroxLabs/Aerova-Nova-2.5B · Hugging Face",
-      "url": "https://huggingface.co/AeroxLabs/Aerova-Nova-2.5B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Aerova - a AeroxLabs Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/AeroxLabs/aerova",
-      "snippet": "Aerova is a collection of compact medical AI models designed to deliver capable, accessible medical intelligence with minimal computational requiremen"
-    },
-    {
-      "title": "AeroxLabs/Aerova-Nova-2.5B · Hugging Face | AeroxLabs - LinkedIn",
-      "url": "https://www.linkedin.com/posts/aeroxyn_aeroxlabsaerova-nova-25b-hugging-face-activity-7496313198548049921-VR8-",
-      "snippet": "🧬 Introducing Aerova Nova — an open-source medical AI model from AeroxLabs. Today, we&#x27;re opening up Aerova Nova, our latest step toward building more accessible medical intelligence. Nova ..."
-    },
-    {
-      "title": "GitHub - IBM/gguf: IBM GGUF-encoded AI models and conversion scripts",
-      "url": "https://github.com/IBM/gguf",
-      "snippet": "IBM GGUF-encoded AI models and conversion scripts. Contribute to IBM/gguf development by creating an account on GitHub."
-    },
-    {
-      "title": "GGUF Model Discovery - Browse & Download AI Models",
-      "url": "https://local-ai-zone.github.io/",
-      "snippet": "Discover and download GGUF format AI models. Browse and direct download thousands of quantized AI models with detailed information, download counts, and direct links."
-    }
-  ]
+  "sources": []
 }

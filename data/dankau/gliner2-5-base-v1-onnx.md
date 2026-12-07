@@ -2,86 +2,98 @@
 
 ## Resumen
 
-DanKau/gliner2.5-base-v1-onnx es una exportación a formato ONNX del modelo GLiNER2.5 base v1, desarrollado originalmente por Fastino y convertido por DanKau para su uso en el servicio de IA no estructurada de SecuPi (SPAI). GLiNER2.5 es un modelo de extracción de información de tipo *span-free* que predice directamente los límites de las entidades en lugar de puntuar una cuadrícula de spans de ancho fijo, lo que permite un escalado lineal con la longitud del documento.
+GLiNER2.5 base-v1 (ONNX) es la exportación a formato ONNX del modelo `fastino/gliner2.5-base-v1`, un extractor de entidades e información de propósito general desarrollado por Fastino. No es un modelo generativo: se trata de un encoder `deberta-v3-base` de 194 millones de parámetros que, dado un texto y un esquema de etiquetas definido en el prompt, devuelve los tramos exactos del texto que corresponden a cada etiqueta. La exportación la firma DanKau y redistribuye los mismos pesos bajo licencia Apache 2.0.
 
-Este checkpoint concreto es el miembro en inglés de la familia GLiNER2.5, basado en la arquitectura deberta-v3-base con 194 millones de parámetros. El modelo se distribuye bajo licencia Apache 2.0 y está pensado para ejecutarse mediante ONNX Runtime desde Java u otros entornos sin dependencia de PyTorch. Su relevancia actual radica en que ofrece capacidades de reconocimiento de entidades nombradas (NER) zero-shot con un coste computacional predecible, lo que lo hace adecuado para despliegues en producción donde se necesita extraer entidades de documentos sin entrenamiento previo.
+La innovación principal frente a versiones anteriores de GLiNER es la arquitectura *boundary* (`BoundaryExtractor`): en lugar de puntuar una rejilla de spans de anchura fija, el modelo predice directamente dónde empiezan y terminan las entidades, con un pool de candidatos y un scorer de pares. Esto permite extraer entidades de longitud arbitraria sin enumerar todas las combinaciones posibles de inicio y fin.
+
+La relevancia de esta ficha concreta es operativa: al estar exportado a ONNX Runtime, puede ejecutarse sin dependencia de PyTorch, lo que simplifica el despliegue en entornos Java, C#, Go o en servicios ligeros. El repositorio incluye una variante del encoder optimizada para GPU y un verificador (`verify_gliner25_export.py`) que compara la salida ONNX con la de PyTorch nativo, con diferencias máximas del orden de 1,7e-05.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | deberta-v3-base (encoder) + cabezal de límites (BoundaryExtractor) |
-| Parametros totales | 194 millones |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (exportacion ONNX sin cuantizar) |
-| Idiomas soportados | ingles (el checkpoint base es deberta-v3-base, entrenado principalmente en ingles) |
+| Arquitectura | Transformer encoder DeBERTa-v3-base con cabeza boundary (`BoundaryExtractor`) y cabeza de clasificación |
+| Parametros totales | 194 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (el repo distribuye pesos ONNX sin cuantizar; el tamano del repo es de 1,5 GB) |
+| Idiomas soportados | inglés (el modelo base es la variante inglesa; existe una variante multilingüe separada) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (encoder.onnx, boundary.onnx, classifier.onnx) |
+| Formato de pesos | ONNX (opset 18); tokenizer en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-GLiNER2.5 emplea una arquitectura de predicción de límites (*boundary architecture*) que se diferencia de los enfoques tradicionales de GLiNER basados en puntuación de spans. En lugar de enumerar y puntuar todos los spans posibles, el modelo predice directamente dónde comienzan y terminan las entidades, lo que reduce la complejidad computacional de cuadrática a lineal respecto a la longitud del documento. El encoder es deberta-v3-base, que procesa un prompt estructurado con las etiquetas seguidas del texto a analizar.
+El modelo base es la variante inglesa de la familia GLiNER2.5, construida sobre un encoder `deberta-v3-base` (768 dimensiones ocultas). La cabeza de extracción, denominada boundary, se compone de cuatro piezas encadenadas: un encoder de fronteras, una cabeza de consulta (*query head*), un pool de candidatos y un scorer de pares. El encoder procesa un prompt con el formato `( [P] entities ( [E] label … ) ) [SEP_TEXT] <texto en minúsculas>`; los estados ocultos en las posiciones `[E]` se convierten en `query_states` de forma `[1, n_labels, 768]`, y los estados ocultos del primer sub-token de cada palabra se agrupan en `token_states` de forma `[1, n_words, 768]` (pooling `first`, es decir, la cabeza opera sobre palabras, no sobre sub-tokens).
 
-El modelo se compone de tres archivos ONNX separados: el encoder (deberta-v3-base), el cabezal de límites completo (que incluye el codificador de límites, el cabezal de consultas, el pool de candidatos y el puntuador de pares) y el clasificador (una red Linear(768→1536) → ReLU → Linear(1536→1)). Durante la exportación se resolvieron dos obstáculos técnicos: la operación `torch.sort(..., stable=True)` no tiene símbolo ONNX directo, por lo que se plegó la posición en la clave para preservar la estabilidad; y `torch.eye` con dtype booleano no tiene kernel en ONNX Runtime, sustituyéndose por una comparación con `arange`. El modelo fue verificado contra PyTorch nativo con diferencias máximas de 1,72e-05.
+La cabeza boundary devuelve `pair_logits` de forma `[1, n_labels, 192]`, `candidate_indices` de forma `[1, n_labels, 192, 2]`, `candidate_valid` y `null_logits`. Un candidato se acepta como entidad cuando `candidate_valid` es cierto y `sigmoid(pair_logit)` supera el umbral; los índices son fronteras de palabra con fin exclusivo, de modo que `(1, 3)` significa `words[1:3]`. El pool contiene deliberadamente spans solapados de la misma etiqueta, y el post-procesado debe conservar el de mayor puntuación y descartar los solapados por etiqueta. Para clasificación, el prompt cambia `[P]` por `[L]` y la cabeza `classifier.onnx` (`Linear(768→1536) → ReLU → Linear(1536→1)`) puntúa el estado oculto de cada marcador en una sola llamada para todo el conjunto de etiquetas.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada. La exportación se realizó desde la revisión `72ac19b486cd4557424c8d61114e7530c243e9b0` del modelo base con `gliner2==2.0.0`, `transformers==5.16.1` y `torch==2.13.0`. Los identificadores de tokens especiales de este checkpoint son `128001`–`128010` (distintos de los `250102`–`250111` del export multilingüe, basado en mDeBERTa) y deben leerse de `gliner2_config.json` en lugar de fijarse en el código, ya que unos identificadores incorrectos generan un prompt bien formado pero erróneo.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) zero-shot: identifica entidades a partir de etiquetas arbitrarias proporcionadas en el prompt, sin necesidad de entrenamiento específico.
-- Extracción de relaciones: al predecir límites de entidades, puede utilizarse como base para tareas de extracción de relaciones.
-- Clasificación restringida: el archivo `classifier.onnx` permite clasificar el estado oculto en marcadores `[L]` para tareas de clasificación de texto con un conjunto de etiquetas definido.
-- Procesamiento de texto en inglés: el modelo está entrenado principalmente para texto en inglés, dado su encoder deberta-v3-base.
-- Inferencia eficiente: la arquitectura *span-free* escala linealmente con la longitud del documento, a diferencia de los enfoques basados en spans que escalan cuadráticamente.
-- Despliegue sin PyTorch: al estar en formato ONNX, puede ejecutarse desde Java, C#, Python u otros lenguajes mediante ONNX Runtime.
+- Extracción de entidades nombradas zero-shot: se definen las etiquetas en el prompt y el modelo localiza los tramos correspondientes sin entrenamiento adicional.
+- Extracción de información estructurada: relaciones, atributos y campos definidos por esquema sobre texto libre.
+- Clasificación de texto multi-etiqueta mediante la cabeza `classifier.onnx`, con una sola pasada para todo el conjunto de etiquetas.
+- Predicción de fronteras exactas de entidad (inicio y fin a nivel de palabra), sin restricción de anchura fija.
+- Manejo de entidades solapadas mediante el pool de candidatos y post-procesado por puntuación.
+- Ejecución sin PyTorch a través de ONNX Runtime, lo que habilita integración en entornos Java, C#, Go y servicios nativos.
+- Variante de encoder optimizada para GPU (`encoder_cuda.onnx`) con salidas idénticas bit a bit y aproximadamente 1,3 veces más rápida en GPU.
+- No es un modelo generativo: no produce texto libre, no soporta tool calling, no tiene modo de razonamiento multi-paso ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Redacción de informes médicos: extraer entidades como nombres de fármacos, dosis, síntomas y diagnósticos de informes clínicos no estructurados, utilizando etiquetas definidas por el equipo médico sin necesidad de entrenar un modelo específico.
-- Análisis de contratos legales: identificar partes contratantes, fechas, cláusulas de confidencialidad y montos económicos en documentos legales, con etiquetas adaptadas al dominio jurídico.
-- Atención al cliente automatizada: extraer nombres de productos, números de pedido y motivos de reclamación de conversaciones de soporte para enrutar tickets o alimentar sistemas de respuesta automática.
-- Cumplimiento normativo y privacidad: detectar datos personales (nombres, direcciones, DNI, correos electrónicos) en documentos corporativos para aplicar políticas de anonimización, como hace SecuPi en su servicio SPAI.
-- Procesamiento de currículos (CV): extraer habilidades, experiencia laboral, formación académica y datos de contacto de currículos en formato libre para sistemas de selección de personal.
-- Monitorización de noticias y redes sociales: identificar organizaciones, personas, lugares y eventos en flujos de noticias o publicaciones para alimentar sistemas de inteligencia de negocio o alertas tempranas.
+- Extracción de entidades en pipelines de procesamiento documental: dado un esquema de etiquetas como `persona`, `organización`, `importe` o `fecha`, el modelo devuelve los tramos exactos del texto para poblar bases de datos estructuradas, sin necesidad de un LLM generativo.
+- Anonimización y redacción de PII: se define un esquema con etiquetas de datos personales y se sustituyen los spans detectados por marcadores antes de almacenar o compartir el texto, con la ventaja de que las fronteras son exactas a nivel de palabra.
+- Enrutamiento y clasificación de tickets de soporte: la cabeza de clasificación puntúa todas las categorías en una sola llamada ONNX, lo que permite asignar colas o prioridades con latencia baja y sin dependencia de PyTorch.
+- Enriquecimiento de corpus para búsqueda y RAG: extracción de entidades y atributos de documentos para construir índices de metadatos y filtros estructurados, ejecutable en el mismo proceso que el servicio de indexación.
+- Integración en servicios JVM o .NET: al distribuirse como ONNX Runtime, el modelo se puede invocar desde Java o C# (el autor incluye tests de replay en Java, `GB25NerFixtureTest` y `GB25ClassificationFixtureTest`) sin desplegar un stack de Python.
+- Procesamiento por lotes en CPU: con `encoder.onnx` (la variante estándar, más rápida en CPU que la versión CUDA), el modelo es adecuado para tareas de extracción offline sobre grandes volúmenes de texto donde el coste de GPU no está justificado.
+- Validación de extracciones en producción: el script `verify_gliner25_export.py` permite comparar la salida ONNX contra PyTorch nativo como control de regresión al actualizar el runtime o el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta exportacion ONNX concreta. Sin embargo, segun la ficha del modelo base en TheresAnAIForThat, GLiNER2.5 Base obtiene una puntuacion media de F1 de 54,87 en 16 benchmarks de extraccion de informacion. La verificacion de la exportacion ONNX contra PyTorch nativo reporta diferencias maximas de 1,72e-05 en las salidas, lo que indica una fidelidad practicamente identica al modelo original.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta verificaciones de equivalencia numérica entre la exportación ONNX y PyTorch nativo, no métricas de calidad de extracción:
+
+| Comprobacion | max\|diff\| |
+|---|---|
+| Parche sort/eye vs PyTorch sin parchear | 1,91e-06 |
+| ONNX vs PyTorch, muestra trazada (63 palabras × 6 etiquetas) | 1,72e-05 |
+| ONNX vs PyTorch, otras formas (9×3, 26×4, 13×2) | ≤ 1,72e-05 |
+
+En todos los casos probados se obtuvieron conjuntos idénticos de candidatos válidos (0 faltantes, 0 extra). Adicionalmente, se replican ambas cabezas desde Java contra fixtures de PyTorch nativo: 12 casos de extracción y 8 de clasificación.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio: 0,7 GB, lo que indica que el modelo completo cabe en memoria de una GPU consumer moderna.
-- VRAM estimada para inferencia: aproximadamente 1-2 GB para el modelo en FP32, dependiendo de la longitud del texto y el numero de etiquetas. Con cuantizacion a FP16 o INT8, el consumo se reduciria proporcionalmente.
-- GPUs recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3060, etc.) puede ejecutar el modelo. Para despliegues de alto rendimiento, se recomiendan GPUs de centro de datos como A10, A100 o H100.
-- Compatibilidad con GPU consumer: si, el modelo cabe en GPUs consumer de gama media y baja.
-- Opciones de despliegue: ONNX Runtime (Python, Java, C#), ONNX Runtime Web (WebGPU/WASM) para inferencia en navegador, o integracion en pipelines de servicios Java como hace SecuPi.
-- Latencia y throughput: no disponible en la informacion proporcionada, pero al ser un modelo de 194M parametros con arquitectura lineal, se espera una latencia de decenas de milisegundos en GPU para textos cortos.
+- VRAM estimada para inferencia: el modelo tiene 194 M de parámetros; en FP32 ocupa aproximadamente 0,8 GB de pesos, y el repositorio completo pesa 1,5 GB (incluye encoder estándar, encoder CUDA, cabeza boundary y clasificador). Con overhead de activaciones, cabe holgadamente en GPUs de 4 GB o menos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; la variante `encoder_cuda.onnx` está pensada para acelerar en GPU (aproximadamente 1,3 veces más rápida que la estándar), mientras que en CPU conviene usar `encoder.onnx`.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: ONNX Runtime (Python, Java, C#, C++, Go), sin necesidad de PyTorch; el autor proporciona el script `verify_gliner25_export.py` para validar el camino de extracción.
+- Latencia y throughput: no disponibles en la información proporcionada; la única referencia cuantitativa es la mejora de aproximadamente 1,3 veces del encoder CUDA frente al estándar en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Formato | Licencia | Contexto |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| DanKau/gliner2.5-base-v1-onnx | 194M | deberta-v3-base + BoundaryExtractor | ONNX | Apache 2.0 | no disponible |
-| fastino/gliner2.5-base-v1 (original) | 194M | deberta-v3-base + BoundaryExtractor | PyTorch | Apache 2.0 | no disponible |
-| DanKau/g2.5-multi-v1-onnx | no disponible | mDeBERTa + BoundaryExtractor | ONNX | Apache 2.0 | no disponible |
-| DanKau/gliner2-multi-v1-onnx | no disponible | GLiNER2 multi | ONNX | Apache 2.0 | no disponible |
+| GLiNER2.5 base-v1 (ONNX, este repo) | 194 M | no disponible | inglés | Apache 2.0 | ONNX |
+| GLiNER2.5 multi-v1 (ONNX, `DanKau/g2.5-multi-v1-onnx`) | no disponible | no disponible | multilingüe | Apache 2.0 (heredada) | ONNX |
+| GLiNER2.5 base-v1 (PyTorch, `fastino/gliner2.5-base-v1`) | 194 M | no disponible | inglés | Apache 2.0 | safetensors / PyTorch |
 
-La principal diferencia con el modelo original de Fastino es el formato de serialización: esta exportacion ONNX elimina la dependencia de PyTorch en tiempo de ejecucion, lo que facilita su integracion en entornos Java, .NET o navegadores. La version multilingue (g2.5-multi-v1-onnx) utiliza mDeBERTa y tiene ids de tokens especiales diferentes (250102-250111 frente a 128001-128010), por lo que no son intercambiables sin ajustar la configuracion.
+La comparación con modelos de la misma categoría (extractores NER zero-shot) no está disponible en la información proporcionada. La diferencia relevante entre las tres variantes es el runtime y el idioma: este repositorio es la versión inglesa ejecutable con ONNX Runtime, el multilingüe cambia el encoder a mDeBERTa y los identificadores de tokens especiales, y el original de Fastino requiere PyTorch.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado principalmente para texto en ingles; su rendimiento en otros idiomas puede ser significativamente inferior.
-- La longitud de contexto no esta documentada en la informacion disponible, por lo que se recomienda validar el comportamiento con textos largos antes de desplegarlo en produccion.
-- El umbral de decision para considerar un candidato como entidad debe ajustarse por etiqueta y caso de uso; el valor por defecto puede no ser optimo para todos los dominios.
-- El pool de candidatos contiene spans solapados de la misma etiqueta; es necesario aplicar una politica de supresion de solapamientos (mantener el de mayor puntuacion) para obtener resultados limpios.
-- Los ids de tokens especiales difieren entre la version en ingles y la multilingue; no deben hardcodearse, sino leerse de `gliner2_config.json`.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos de la licencia del modelo base original de Fastino para confirmar que no hay restricciones adicionales.
-- No se proporcionan datos de latencia, throughput ni requisitos de memoria en la informacion disponible; se recomienda realizar pruebas de carga antes de un despliegue a gran escala.
+- Modelo exclusivamente inglés: para otros idiomas debe usarse la variante multilingüe, que además tiene identificadores de tokens especiales distintos (`250102`–`250111` frente a `128001`–`128010`).
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso; cualquier expectativa de ese tipo es un error de uso.
+- El pool de candidatos contiene spans solapados de forma intencionada; si no se aplica el post-procesado de conservar el de mayor puntuación y descartar solapados por etiqueta, la salida no coincidirá con la implementación de referencia.
+- El umbral de `sigmoid(pair_logit)` es un parámetro de decisión que afecta directamente a precisión y recall; no se especifica un valor recomendado en la información disponible.
+- Los identificadores de tokens especiales no deben fijarse en el código: unos identificadores incorrectos generan un prompt sintácticamente válido pero con resultados erróneos, un fallo silencioso.
+- La variante `encoder_cuda.onnx` es más lenta que la estándar en CPU; usar la versión equivocada según el hardware degrada el rendimiento.
+- No se han publicado datos sobre sesgos, tasas de alucinación o comportamiento en dominios específicos; al ser un extractor, el riesgo principal es la extracción de spans incorrectos o la omisión de entidades, no la fabricación de texto.
+- Licencia Apache 2.0, que permite uso comercial; el repositorio redistribuye los pesos del modelo base de Fastino y el crédito del modelo corresponde a ese autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/DanKau/gliner2.5-base-v1-onnx
-- Modelo base original: https://huggingface.co/fastino/gliner2.5-base-v1
-- Exportacion multilingue: https://huggingface.co/DanKau/g2.5-multi-v1-onnx
-- Exportacion GLiNER2 multilingue: https://huggingface.co/DanKau/gliner2-multi-v1-onnx
-- Ficha del modelo en TheresAnAIForThat: https://theresanaiforthat.com/model/gliner2-5-base-v1/
-- Exportacion ONNX WebGPU de GLiNER2.5: https://github.com/Pastel-Org/gliner2.5-onnx-webgpu
+- Modelo base: https://huggingface.co/fastino/gliner2.5-base-v1
+- Exportación multilingüe hermana: https://huggingface.co/DanKau/g2.5-multi-v1-onnx
+- Organización Fastino: https://huggingface.co/fastino

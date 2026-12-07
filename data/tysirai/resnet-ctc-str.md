@@ -2,94 +2,103 @@
 
 ## Resumen
 
-ResNet-CTC-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por TysirAI en formato alojado dentro de su ecosistema. Convierte una imagen que contiene texto en la cadena de caracteres correspondiente. No es un modelo de lenguaje generativo, sino un modelo discriminativo de vision por computador: una red convolucional ResNet combinada con una cabeza de clasificacion CTC (Connectionist Temporal Classification) que emite secuencias de caracteres sin necesidad de segmentacion previa.
+ResNet-CTC-STR es un modelo de reconocimiento de texto en escena (Scene Text Recognition, STR), es decir, un sistema de visión por computador que transcribe el texto presente en imágenes naturales (carteles, matrículas, señales, capturas de pantalla). Lo desarrolla el usuario tysirai y se publica en Hugging Face bajo licencia Apache-2.0, con un total de 44.307.653 parámetros y un repositorio de 0,2 GB. Su nombre indica la combinación de una red troncal ResNet con una cabeza de decodificación CTC (Connectionist Temporal Classification), un diseño clásico para secuencias de longitud variable sin necesidad de alineamientos explícitos.
 
-El modelo es una conversion de los pesos originales del repositorio Deep Text Recognition Benchmark de Clova AI (Baek et al., ICCV 2019), entrenado sobre los datasets sinteticos MJSynth y SynthText. Cuenta con 44.307.653 parametros (aproximadamente 44,3 millones) y el repositorio ocupa 0,2 GB. Su interes practico es que empaqueta una arquitectura clasica y bien validada de STR en un formato cargable mediante la libreria `tysirai`, con verificacion de fidelidad numerica frente a la implementacion de referencia.
+El modelo se entrenó sobre los conjuntos sintéticos MJSynth y SynthText, habituales en la literatura de STR, y se evalúa en los benchmarks estándar del área (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y los subconjuntos de Union14M-L). Con 44 millones de parámetros, es un modelo ligero, apto para despliegue en CPU o GPU de gama baja, y su relevancia actual reside en ofrecer una alternativa compacta y de licencia permisiva frente a los grandes modelos multimodales, que son mucho más costosos para una tarea tan específica.
 
-La relevancia es acotada: no compite con modelos multimodales grandes, sino que cubre una tarea especifica (lectura de texto en imagenes naturales) con licencia Apache-2.0 tanto en codigo como en pesos, lo que facilita su uso comercial. El modelo es reciente en el hub (creado en diciembre de 2026) y tiene un uso muy bajo (19 descargas, 0 likes), por lo que debe tratarse como una conversion de referencia mas que como un modelo ampliamente probado en produccion.
+La ficha se basa exclusivamente en la información publicada en el repositorio de Hugging Face y en los resultados declarados por el autor en el model-index (no verificados). No se dispone de detalles sobre la arquitectura interna, el preprocesado o el proceso de entrenamiento más allá de lo mencionado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN ResNet con cabeza CTC (reconocimiento de secuencias) |
-| Parametros totales | 44.307.653 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de contexto; procesa una imagen por inferencia) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | no disponible (entrenado sobre MJSynth y SynthText, que contienen principalmente texto en ingles) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: desconocido |
+| Arquitectura | ResNet + CTC (según el nombre del modelo; detalles internos no disponibles) |
+| Parámetros totales | 44.307.653 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (presumiblemente latino/inglés por los datasets de entrenamiento, sin confirmar) |
+| Licencia | Apache-2.0 (código y pesos); licencia de los datos de entrenamiento: desconocida |
 | Formato de pesos | safetensors |
-| Tarea | str/recognition (reconocimiento de texto en escena) |
-| Entrada | imagen normalizada a [-1, 1] |
-| Salida | `text:labels` (Text(B) [text]) |
-| Tamano del repositorio | 0,2 GB |
-| Libreria | tysirai |
-| Fidelidad | atol 0, rtol 0 frente a la implementacion DTR de referencia |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseno del Deep Text Recognition Benchmark: un extractor de caracteristicas convolucional de tipo ResNet que produce un mapa de caracteristicas secuencial, seguido de una capa de prediccion por posicion y una decodificacion CTC que alinea la secuencia de salida con los caracteres sin requerir etiquetas a nivel de caracter. Este esquema permite reconocer cadenas de longitud variable a partir de una unica imagen sin segmentacion explicita.
+El nombre del modelo sugiere una red convolucional ResNet como extractor de características visuales seguida de una capa de decodificación CTC, un esquema ampliamente utilizado en reconocimiento de texto en escena por su capacidad de alinear secuencias de caracteres de longitud variable sin anotaciones a nivel de carácter. No se publican en la model card detalles sobre la profundidad de la ResNet, el número de capas, el tamaño de las imágenes de entrada, el vocabulario de salida ni la estrategia de aumento de datos.
 
-El entrenamiento se realizo sobre MJSynth (texto sintetico renderizado sobre fondos variados) y SynthText (texto sintetico insertado en escenas naturales). No se documentan el numero de tokens ni de imagenes, la composicion exacta del dataset, ni si hubo etapas de ajuste fino supervisado o refinamiento con datos reales. Tampoco se documenta el uso de RLHF/DPO (no aplica a esta tarea). La innovacion tecnica relevante es la conversion fiel de los pesos originales al formato TysirAI, con verificacion de que las salidas coinciden exactamente (atol 0, rtol 0) con la implementacion de referencia. Se indica que la normalizacion de entrada es [-1, 1], tal como en el codigo de entrenamiento original, y se advierte de que la primera configuracion del DTR alimentaba las imagenes en [0, 1].
+El entrenamiento se realizó sobre MJSynth y SynthText, dos datasets sintéticos generados por composición de texto sobre fondos, que cubren una gran variedad de fuentes, colores y distorsiones. No se indica el número de tokens ni de imágenes procesadas, ni si hubo fases de ajuste fino supervisado, RLHF/DPO (no aplicable a esta tarea) u otras innovaciones técnicas. La licencia de los datos de entrenamiento figura como "unknown" en los metadatos del autor.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena: dada una imagen, devuelve la cadena de caracteres contenida.
-- Manejo de secuencias de longitud variable mediante decodificacion CTC, sin segmentacion previa de caracteres.
-- Procesamiento por lotes: la interfaz declara entrada `image` y salida `Text(B) [text]`, con dimension de lote B.
-- Integracion con la libreria `tysirai` mediante carga desde el hub (`hf://tysirai/ResNet-CTC-STR@v1`).
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de modo de razonamiento (thinking), vision general, audio ni generacion de texto libre.
-- Capacidades multilingues: no documentadas; el entrenamiento con MJSynth y SynthText sugiere orientacion al alfabeto latino y principalmente al ingles.
+- Reconocimiento de texto en escena: transcribe cadenas de texto contenidas en imágenes naturales (imágenes a texto).
+- Manejo de secuencias de longitud variable gracias a la decodificación CTC.
+- Reconocimiento de texto en imágenes sintéticas y en fotografías de escenas reales, según los benchmarks declarados.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No se documenta capacidad multilingüe explícita; el vocabulario y los idiomas soportados no están disponibles.
+- No dispone de modo de razonamiento (thinking mode), visión general, audio ni otras capacidades multimodales más allá de la lectura de texto en imagen.
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: el modelo puede extraer lineas de texto de recortes de documentos, facturas o formularios, procesando cada recorte como una imagen y devolviendo la cadena reconocida. Es adecuado por su cabeza CTC, que evita la segmentacion manual de caracteres.
-- Lectura de matriculas y senalizacion: en pipelines de vision industrial o de trafico, el modelo reconoce cadenas cortas y alfanumericas en imagenes de camara, siempre que el texto aparezca en recortes bien delimitados.
-- Extraccion de texto en capturas de pantalla y UI: para automatizacion de pruebas o accesibilidad, permite leer etiquetas y campos de interfaces graficas a partir de imagenes, con salida directa de texto.
-- Preprocesado para OCR en pipelines de datos: como primer paso en un sistema de ingestion documental, el modelo puede transcribir regiones de texto detectadas por un detector previo, alimentando etapas posteriores de indexacion o busqueda.
-- Lectura de carteles y rotulos en imagenes de calle: util en tareas de catalogacion o moderacion de contenido donde se necesita el texto visible en fotografias, con la salvedad de que el modelo fue entrenado con datos sinteticos y puede degradarse en escenas muy complejas.
-- Etiquetado y validacion de datasets de OCR: al ser una conversion fiel del modelo de referencia, sirve para generar etiquetas de texto en conjuntos de imagenes y contrastarlas con la implementacion original de DTR.
-- Prototipado rapido en Python: gracias a la carga en una linea con `tysirai.load`, permite montar demos de reconocimiento de texto sin gestionar manualmente pesos ni normalizacion.
+- Digitalización de documentos escaneados: el modelo puede transcribir líneas de texto en imágenes de documentos, lo que permite alimentar pipelines de OCR con un componente ligero y de licencia permisiva.
+- Lectura de matrículas y señalización: útil en sistemas de control de accesos o logística, donde la ventana de contexto no es un factor y el tamaño reducido del modelo (44 M de parámetros) permite despliegue en dispositivos de borde.
+- Extracción de texto en capturas de pantalla: para aplicaciones de accesibilidad o automatización de interfaces, el modelo puede leer etiquetas y botones de una imagen.
+- Procesamiento de imágenes de productos y comercio electrónico: transcripción de marcas, precios y etiquetas en fotografías de catálogo, con la ventaja de un coste de inferencia bajo.
+- Análisis de imágenes de tráfico y movilidad: lectura de señales y paneles informativos en flotas de vehículos o sistemas de videovigilancia, donde el modelo cabe en GPUs de gama media.
+- Preprocesado en pipelines de datos: como primer paso de un sistema mayor (por ejemplo, un LLM que interpreta el texto extraído), el modelo sirve para convertir imágenes en texto de forma económica.
+- Investigación en STR: al ser un modelo pequeño y con licencia Apache-2.0, es adecuado como línea base reproducible para comparar arquitecturas ResNet-CTC frente a enfoques transformer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta la fidelidad numerica de la conversion (atol 0, rtol 0 frente a la implementacion DTR), no metricas de exactitud como exact match o tasa de error de caracteres sobre conjuntos de evaluacion.
+Resultados declarados por el autor en el model-index (no verificados). La métrica "1 - NED" es uno menos la distancia de edición normalizada (cuanto más alta, mejor).
+
+| Dataset | Word accuracy | 1 - NED |
+|---|---|---|
+| IIIT5K (test) | 84,2 | 94,7 |
+| SVT (test) | 84,23 | 94,68 |
+| IC03 (test) | 88,11 | 93,79 |
+| IC13 (test) | 84,93 | 92,91 |
+| IC15 (test) | 65,91 | 84,8 |
+| SVTP (test) | 73,8 | 89,54 |
+| CUTE80 (test) | 68,75 | 86,22 |
+| SVHN (test) | 51,64 | 52,72 |
+| COCO-Text-V2 (valid) | 52,5 | 70,62 |
+| TextZoom (test) | 79,52 | 89,87 |
+| Union14M-L curve | 6,43 | 39,68 |
+| Union14M-L multi-oriented | 0,66 | 8,98 |
+| Union14M-L artistic | 30,78 | 72,92 |
+
+Los resultados en los conjuntos clásicos (IIIT5K, SVT, IC03, IC13) son razonables para un modelo de 44 M de parámetros, mientras que el rendimiento cae de forma notable en escenas difíciles (IC15, SVHN, COCO-Text-V2) y en los subconjuntos de Union14M-L, especialmente en texto multi-orientado. No se han publicado en la información disponible resultados comparativos con otros modelos en la misma tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 44,3 millones de parametros, los pesos en FP32 ocupan aproximadamente 177 MB; en FP16, unos 89 MB. La memoria adicional depende del tamano del lote y de la resolucion de las imagenes de entrada.
-- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 3060, RTX 4090, A100 o H100 pueden ejecutar el modelo con holgura. Para lotes grandes, una GPU con 8 GB o mas es comoda.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 4 GB o mas de VRAM, e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load("hf://tysirai/ResNet-CTC-STR@v1")`). No se documentan exportaciones a ONNX, TensorRT, vLLM, llama.cpp, Ollama ni TGI, que ademas no son el formato natural para un modelo CNN+CTC.
-- Latencia y throughput: no disponibles. Al ser una CNN pequena, se espera una latencia baja por imagen en GPU, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 44,3 M de parámetros en fp32 el peso ocupa aproximadamente 177 MB, y en fp16 unos 89 MB, por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; se puede ejecutar en RTX 3060, RTX 4090, A100 o H100 sin problema, aunque el modelo no aprovechará la capacidad de las GPU de gama alta.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: al no documentarse el formato de exportación (solo safetensors), no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI; es probable que requiera el código de la librería `tysirai` indicada en la model card.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ResNet-CTC-STR (este) | 44,3 M | no aplica | STR (imagen a texto) | Apache-2.0 | Hugging Face, via `tysirai` |
-| Modelo DTR original (Baek et al.) | no disponible | no aplica | STR | codigo Apache-2.0; pesos en Dropbox | GitHub clovaai/deep-text-recognition-benchmark |
-| Tesseract OCR | no disponible | no aplica | OCR clasico | Apache-2.0 | open source, ampliamente desplegado |
-| TrOCR (Microsoft) | no disponible en esta ficha | no aplica | STR basado en transformer | MIT (segun su publicacion) | Hugging Face |
+No se dispone de datos de otros modelos comparables en la información proporcionada. Como referencia cualitativa, los sistemas de STR basados en transformer (por ejemplo, TrOCR) suelen tener decenas o cientos de millones de parámetros y mayor precisión en escenas difíciles, mientras que este ResNet-CTC apuesta por un tamaño muy reducido y licencia Apache-2.0. No se dispone de cifras concretas para establecer una comparación rigurosa.
 
-La comparacion detallada con alternativas concretas no esta disponible en la informacion proporcionada; los datos de las filas de Tesseract y TrOCR son orientativos y deben verificarse en sus fuentes originales antes de usarse en una decision tecnica.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ResNet-CTC-STR | 44,3 M | no aplica | Apache-2.0 | Hugging Face |
+| Alternativas STR tipo transformer | no disponible | no aplica | variable | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con datos sinteticos (MJSynth, SynthText); el rendimiento en escenas reales puede ser inferior al de modelos afinados con datos reales.
-- No se documentan los idiomas soportados; es probable que este orientado al alfabeto latino y al ingles, con posibles fallos en alfabetos no latinos o en caracteres diacriticos.
-- Riesgo de errores en texto con baja resolucion, rotaciones fuertes, perspectiva acentuada, oclusiones o fondos de bajo contraste.
-- La licencia de los datos de entrenamiento figura como desconocida, lo que introduce incertidumbre sobre el uso comercial aunque los pesos y el codigo sean Apache-2.0.
-- Modelo con muy poca adopcion (19 descargas, 0 likes) y publicacion reciente; no hay evidencia de validacion independiente en produccion.
-- La interfaz y el formato de carga dependen de la libreria `tysirai`, lo que puede limitar la portabilidad frente a formatos estandar como ONNX.
-- No es un modelo generativo: no debe usarse para tareas de lenguaje, razonamiento o dialogo.
-- La normalizacion de entrada debe ser [-1, 1]; usar [0, 1] (como en la primera configuracion del DTR) puede degradar los resultados.
+- Los resultados de los benchmarks son declarados por el autor y figuran como no verificados (`verified: false`); deben tomarse con cautela.
+- Rendimiento bajo en escenas complejas: IC15 (65,91 % de word accuracy), SVHN (51,64 %), COCO-Text-V2 (52,5 %) y, sobre todo, Union14M-L multi-oriented (0,66 %) y curve (6,43 %) indican poca robustez ante texto curvado, multi-orientado o muy degradado.
+- No se documentan los sesgos del modelo ni la composición exacta del vocabulario; al entrenarse con datos sintéticos, puede fallar en dominios visuales alejados de MJSynth y SynthText.
+- La licencia de los datos de entrenamiento figura como desconocida, lo que puede ser relevante para un uso comercial aunque los pesos sean Apache-2.0.
+- Riesgo de alucinación: como todo modelo CTC, puede producir transcripciones plausibles pero incorrectas en imágenes borrosas o con poco contraste; no hay mecanismo de confianza documentado.
+- No se dispone de información sobre idiomas soportados ni sobre el preprocesado requerido, lo que dificulta su integración en producción sin consultar el código de la librería `tysirai`.
+- El pipeline no está declarado en Hugging Face y la librería es específica del autor, lo que puede limitar la compatibilidad con herramientas estándar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/ResNet-CTC-STR
-- Paper de referencia (Baek et al., ICCV 2019): https://arxiv.org/abs/1904.01906
-- Codigo original: https://github.com/clovaai/deep-text-recognition-benchmark
-- Pesos originales: https://www.dropbox.com/sh/j3xmli4di1zuv3s/AAArdcPgz7UFxIHUuKNOeKv_a?dl=0
+- Modelo en Hugging Face: https://huggingface.co/tysirai/ResNet-CTC-STR
+- Resultados del leaderboard STR (TysirAI str board 2026.3): https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Paper de referencia citado en los tags (arXiv:1904.01906): https://arxiv.org/abs/1904.01906
+- Dataset MJSynth: no disponible enlace directo en la información proporcionada
+- Dataset SynthText: no disponible enlace directo en la información proporcionada

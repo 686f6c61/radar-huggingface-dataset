@@ -2,89 +2,120 @@
 
 ## Resumen
 
-CornerNet Hourglass-104 sobre BDD100K es un detector de objetos de tipo keypoint-based (detección por esquinas, sin anchors) publicado originalmente por el equipo de BDD100K en 2020 como baseline oficial de detección para el dataset de conducción autónoma BDD100K. Este repositorio de Hugging Face es un espejo (mirror) del checkpoint original, empaquetado con un entorno fijado y un script de inferencia para que siga siendo ejecutable con stacks modernos, ya que el stack original (PyTorch 1.6.0, CUDA 10.2, mmcv 1.1.5, mmdetection 2.5.0) ya no funciona en GPUs actuales.
+CornerNet Hourglass-104 sobre BDD100K es un detector de objetos de una sola etapa basado en detección por puntos clave (keypoint-based), publicado en 2020 como baseline oficial del conjunto de datos BDD100K para la tarea de detección de objetos en escenas de conducción. Lo desarrolla el equipo de BDD100K (Fisher Yu et al., Berkeley DeepDrive) y esta réplica (mirror) la mantiene el usuario dronefreak en Hugging Face, con un entorno fijado y un script de inferencia propio para que el checkpoint siga siendo ejecutable en hardware y versiones de librerías actuales.
 
-El modelo resuelve la tarea de detección de objetos en escenas de conducción (coches, peatones, señales de tráfico, semáforos, etc.) sobre las imágenes de BDD100K. Utiliza la arquitectura CornerNet con backbone Hourglass-104 y corner pooling, con 201.088.948 parámetros totales (~201,1 M). Es relevante ahora como referencia histórica reproducible y como baseline para comparaciones en investigación de detección en conducción autónoma, no como modelo de producción.
+El modelo resuelve la detección de 10 clases de tráfico (persona, ciclista, coche, autobús, camión, bicicleta, moto, semáforo, señal de tráfico y tren) sobre imágenes de conducción diurna y nocturna. Emplea la arquitectura CornerNet, que sustituye las anchor boxes por la predicción de esquinas superior-izquierda e inferior-derecha emparejadas mediante corner pooling, con un backbone Hourglass-104. El checkpoint tiene 201 millones de parámetros y un tamaño de repositorio de 3,7 GB.
 
-El checkpoint no incluye documentación original; la model card del espejo documenta el contenido leyendo directamente el checkpoint y verificando la integridad de los pesos (SHA-256) y la reproducibilidad de las predicciones.
+Su relevancia actual es fundamentalmente histórica y de referencia: sirve como punto de comparación para detectores modernos sobre BDD100K y como ejemplo reproducible de un baseline de 2020. No es un modelo de lenguaje ni un modelo multimodal generativo, sino un detector puro de visión por computador; no dispone de ventana de contexto textual ni de capacidades de razonamiento o generación de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | CornerNet con backbone Hourglass-104 y corner pooling |
-| Parametros totales | 201.088.948 (~201,1 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión) |
-| Licencia | BDD100K (license: other, license_name: bdd100k) |
-| Formato de pesos | safetensors (repo), checkpoint PyTorch original cargado con `torch.load(weights_only=True)` |
+| Parametros totales | 201.088.948 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y .pth original; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no aplica; modelo de visión) |
+| Licencia | BDD100K (uso educativo, investigación y sin ánimo de lucro) |
+| Formato de pesos | safetensors (model.safetensors), .pth original, config.json, original_config.py |
+| Tarea | Detección de objetos (10 clases de tráfico) |
+| Dataset de entrenamiento | BDD100K train (70k imágenes) |
+| Resolución de entrada | definida en el config (no se detalla en la información disponible) |
+| Umbral de score por defecto | 0.3 en infer.py; 0.05 en la evaluación oficial |
+| Máximo de cajas por imagen | 100 |
 
 ## Arquitectura y entrenamiento
 
-CornerNet es un detector de objetos keypoint-based que predice las esquinas superior-izquierda e inferior-derecha de cada caja delimitadora como puntos clave, eliminando la necesidad de anchors. El backbone es una red Hourglass-104 (104 capas de hourglass apiladas) con módulos de corner pooling que agregan información direccional en las esquinas. El modelo tiene 201,1 M de parámetros.
+CornerNet es un detector de una etapa que formula la detección como la predicción de pares de esquinas: para cada objeto se localiza la esquina superior-izquierda y la inferior-derecha, y se emparejan mediante un módulo de asociación (embedding de esquinas). El backbone es una red Hourglass-104, que combina resoluciones múltiples mediante conexiones residuales y módulos de hourglass apilados, y el módulo de corner pooling agrega información horizontal y vertical en las esquinas para mejorar la localización. El checkpoint tiene 201 millones de parámetros.
 
-El entrenamiento se realizó con PyTorch 1.6.0, CUDA 10.2, mmcv 1.1.5 y mmdetection 2.5.0 sobre GPUs Tesla P100-PCIE-16GB, según los metadatos registrados en el checkpoint. No se documenta el número de tokens ni la composición exacta del dataset más allá de BDD100K; la inicialización del backbone no está registrada (entrenado desde cero o inicializado dentro del config). No se reporta uso de RLHF/DPO (no aplica a detección). La innovación técnica principal es el esquema de detección por esquinas sin anchors, que simplifica el diseño del detector frente a enfoques basados en anchors.
+El entrenamiento se realizó sobre el split train de BDD100K (70.000 imágenes) durante 210 épocas, con optimizador Adam y learning rate 0,00025, con decaimiento en los pasos 180, batch de 24 (4 GPUs x 6 imágenes) y 611.310 iteraciones totales, finalizado el 2020-11-12 sobre GPUs Tesla P100-PCIE-16GB. No se registra inicialización del backbone (entrenado desde cero o inicializado dentro del config). El entorno original (PyTorch 1.6.0, CUDA 10.2, mmcv 1.1.5, mmdetection 2.5.0) no tiene kernels para GPUs actuales; la réplica fija torch 2.0.1, mmcv-full 1.7.2, mmdetection 2.28.2 y Python 3.10, la pila más reciente que ejecuta configs de la serie 2.x. Los pesos cargan con `torch.load(weights_only=True)`.
 
 ## Capacidades
 
-- Detección de objetos en imágenes de escenas de conducción (coches, peatones, señales, semáforos, etc.) sobre el dataset BDD100K.
-- Inferencia sobre imágenes individuales, carpetas de imágenes, vídeos y webcam mediante el script `infer.py`.
-- Exportación de detecciones en formato BDD100K (píxeles, `x1 y1 x2 y2`) mediante `--json`.
-- Umbral de confianza configurable (`--score-thr`, por defecto 0.3) y límite de frames para vídeo (`--max-frames`).
-- Carga segura de pesos con `torch.load(weights_only=True)`, sin ejecución de código arbitrario.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües (es un modelo puramente de visión).
+- Detección de objetos en imágenes de escenas de conducción para 10 clases: persona, ciclista, coche, autobús, camión, bicicleta, moto, semáforo, señal de tráfico y tren.
+- Inferencia sobre imagen individual, carpeta de imágenes, vídeo y webcam mediante `infer.py`.
+- Exportación de detecciones en formato BDD100K mediante `--json out.json`.
+- Ajuste del umbral de confianza con `--score-thr` (por defecto 0,3).
+- Funcionamiento en CPU y en GPU (CUDA 11.8).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un detector de visión, no un modelo generativo.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión generativa, audio ni otras capacidades multimodales más allá de la detección sobre imagen.
 
 ## Casos de uso
 
-- Baseline de investigación en detección para conducción autónoma: sirve como referencia reproducible para comparar nuevos detectores sobre BDD100K con las mismas métricas (mAP@50:95, mAP@50, mAP@75).
-- Reproducción de resultados históricos: permite volver a ejecutar el baseline oficial de 2020 en hardware actual gracias al entorno fijado (torch 2.0.1, mmcv-full 1.7.2, mmdetection 2.28.2).
-- Análisis de escenas de conducción en vídeo: `infer.py` procesa ficheros de vídeo y permite extraer detecciones frame a frame para estudios de tráfico o validación de datasets.
-- Prototipado rápido de pipelines de detección en CPU: el entorno CPU verificado permite ejecutar inferencia sin GPU para pruebas puntuales o demos.
-- Docencia y formación: ejemplo didáctico de detector keypoint-based sin anchors con un stack mmdetection 2.x documentado y reproducible.
-- Auditoría de datasets: comparación de las predicciones del modelo con las anotaciones de BDD100K para detectar discrepancias o clases problemáticas.
+- Reproducción de baselines académicos: sirve para replicar el resultado de 24,5 mAP@50:95 sobre BDD100K val y comparar con detectores posteriores en papers de conducción autónoma, gracias a que la réplica fija el entorno y documenta la verificación de pesos.
+- Análisis de escenas de tráfico diurnas y nocturnas: el modelo fue entrenado y evaluado sobre BDD100K, que incluye condiciones de iluminación variadas; se usaría para etiquetar o inspeccionar clips de vídeo con `infer.py drive.mov`.
+- Prototipado de pipelines de detección en investigación: al ser un detector de una etapa con salida en formato BDD100K, encaja en flujos de experimentación que necesitan un detector de referencia rápido de desplegar (0,42 s/imagen en una RTX 4070 SUPER).
+- Auditoría y docencia: la model card documenta la verificación de pesos (SHA-256), la comparación de cajas contra las predicciones originales y las limitaciones, lo que lo hace útil como caso de estudio de reproducibilidad en visión por computador.
+- Detección en CPU para entornos sin GPU: con 17,3 s/imagen en 8 hilos de CPU, puede emplearse en pruebas puntuales o entornos de desarrollo sin acelerador.
+- Generación de etiquetas preliminares para datasets propios de conducción: las detecciones exportadas en JSON de BDD100K pueden servir como preetiquetado que luego se revise manualmente, dado el umbral de confianza configurable.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados, `verified: false`):
+Resultados declarados por el autor del modelo sobre BDD100K val (no verificados de forma independiente):
 
-| Metrica | Valor | Split |
-|---|---|---|
-| mAP@50:95 | 24.5 | validation |
-| mAP@50 | 44.7 | validation |
-| mAP@75 | 23.0 | validation |
+| Metrica | Valor |
+|---|---|
+| AP (mAP@50:95) | 24,5 |
+| AP50 | 44,7 |
+| AP75 | 23,0 |
+| APs (objetos pequeños) | 10,2 |
+| APm (objetos medianos) | 29,8 |
+| APl (objetos grandes) | 40,6 |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+AP por clase (BDD100K val):
+
+| Clase | AP |
+|---|---|
+| person | 25,7 |
+| rider | 24,6 |
+| car | 29,7 |
+| bus | 39,9 |
+| truck | 36,8 |
+| bike | 20,6 |
+| motor | 20,4 |
+| traffic light | 18,0 |
+| traffic sign | 29,3 |
+| train | 0,0 |
+
+Rendimiento de inferencia documentado: 0,42 s/imagen en una RTX 4070 SUPER y 17,3 s/imagen en 8 hilos de CPU, con umbral de score 0,05 y un máximo de 100 cajas por imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con ~201 M de parámetros y backbone Hourglass-104, el checkpoint ocupa 3,7 GB en el repo y requiere memoria adicional para activaciones, por lo que se recomienda al menos una GPU con 8-16 GB para lotes pequeños.
-- GPU de entrenamiento original: Tesla P100-PCIE-16GB (4 GPUs según el stack registrado en el checkpoint).
-- GPU recomendadas: cualquier GPU NVIDIA compatible con CUDA 11.8 (el entorno CUDA no ha sido verificado aún según la model card); entorno CPU verificado.
-- Cabe en GPU consumer: no confirmado explícitamente, pero por tamaño de parámetros es plausible en GPUs consumer con suficiente VRAM; no verificado.
-- Opciones de despliegue: entorno fijado con Python 3.10, torch 2.0.1, torchvision 0.15.2, mmcv-full 1.7.2 y mmdetection 2.28.2; script `infer.py` para imagen, carpeta, vídeo y webcam. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; con 201 millones de parámetros en precisión completa (fp32) los pesos ocupan aproximadamente 0,8 GB, más el espacio de activaciones de Hourglass-104, que es el factor dominante.
+- GPU recomendadas: el autor verificó en una RTX 4070 SUPER (CUDA 11.8, TF32 desactivado); el entrenamiento original usó Tesla P100-PCIE-16GB.
+- Cabe en GPU de consumo: sí, el checkpoint se ha ejecutado en una RTX 4070 SUPER; no se documenta el consumo mínimo de VRAM.
+- Despliegue: mmdetection 2.28.2 con mmcv-full 1.7.2, torch 2.0.1 y Python 3.10, mediante el `infer.py` incluido; también hay requisitos para CPU (`env/requirements-cpu.txt`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: 0,42 s/imagen en RTX 4070 SUPER y 17,3 s/imagen en 8 hilos de CPU, según el autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia contextual, este checkpoint es un baseline CornerNet sobre BDD100K; no se han publicado en la información disponible comparativas con otros detectores (por ejemplo, Faster R-CNN o YOLO) sobre el mismo split con métricas verificables.
+No se dispone en la información proporcionada de resultados de otros detectores sobre BDD100K para establecer una comparativa rigurosa. Como referencia cualitativa de la misma categoría (detección de objetos en escenas de conducción con backbone pesado):
+
+| Modelo | Parametros | Contexto/entrada | mAP@50:95 en BDD100K val | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CornerNet Hourglass-104 (este) | 201,1 M | imagen (resolución en config) | 24,5 | BDD100K (uso educativo/investigación) | Hugging Face (mirror) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Reproducción no exacta: frente a las predicciones publicadas por los autores en 20 imágenes de test, esta copia produce 2000 cajas frente a 2000; 1907 coinciden (misma clase, IoU >= 0.5), con IoU mínimo 0.9998 y mediana 1.0000, pero la causa de la diferencia no se investigó.
-- Entorno CUDA no verificado: solo el entorno CPU ha sido probado; el entorno CUDA 11.8 aún no se ha ejecutado.
-- Webcam no probada con cámara real: el bucle de captura es el mismo que para vídeo, pero no se validó con hardware físico.
-- Licencia BDD100K: restricciones de uso comercial según la licencia del dataset; revisar el fichero LICENSE.txt antes de cualquier uso en producción.
-- Modelo de visión sin capacidades de texto, tool calling ni agentes.
-- Riesgo de alucinación no aplica en el sentido de LLM, pero sí de falsos positivos/negativos en detección; el umbral por defecto es 0.3.
-- Stack antiguo: requiere mmdetection 2.x (no 3.x) y versiones fijadas de setuptools/yapf; usar un entorno limpio para evitar downgrades.
-- Sin documentación original del autor: toda la información procede de la lectura del checkpoint y de pruebas sobre esta copia.
+- La clase train obtiene AP 0,0 en la evaluación, por lo que el modelo no detecta trenes de forma fiable.
+- Rendimiento bajo en objetos pequeños (APs 10,2) y en clases pequeñas como semáforo (18,0) y señal de tráfico (29,3).
+- El autor advierte de que la verificación de cajas no es perfecta: 1.907 de 2.000 cajas idénticas en GPU y 1.906 en CPU frente a las predicciones originales, con 93 cajas no emparejadas y causa desconocida.
+- Licencia BDD100K: uso educativo, de investigación y sin ánimo de lucro; el uso comercial requiere revisar los términos y probablemente no está permitido sin autorización.
+- No es un modelo generativo: no admite tool calling, agentes, razonamiento multi-paso ni conversación; cualquier caso de uso que requiera texto o interacción queda fuera de su alcance.
+- El entorno original (mmdetection 2.5.0, PyTorch 1.6.0) no es ejecutable en GPUs actuales; hay que usar la pila fijada por la réplica y asumir posibles diferencias numéricas.
+- No se documenta la composición exacta del dataset de entrenamiento ni la inicialización del backbone, lo que limita la reproducibilidad completa del entrenamiento.
+- Riesgo de sesgo: al entrenarse solo con BDD100K, el modelo puede fallar en dominios distintos (otras ciudades, cámaras, condiciones meteorológicas no representadas).
+- No se han publicado resultados de benchmarks independientes que verifiquen los valores declarados por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dronefreak/bdd100k-mmdet-cornetnet-hourglass104-210e
-- Licencia: https://huggingface.co/dronefreak/bdd100k-mmdet-cornetnet-hourglass104-210e/blob/main/LICENSE.txt
+- Hugging Face: https://huggingface.co/dronefreak/bdd100k-mmdet-cornernet-hourglass104-210e
+- Licencia BDD100K: https://huggingface.co/dronefreak/bdd100k-mmdet-cornernet-hourglass104-210e/blob/main/LICENSE.txt
 - Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K
-- Demo banner (vídeo): https://huggingface.co/dronefreak/bdd100k-mmdet-cornetnet-hourglass104-210e/resolve/main/assets/demo_banner.mp4
-- Poster del demo: https://huggingface.co/dronefreak/bdd100k-mmdet-cornetnet-hourglass104-210e/resolve/main/assets/demo_banner_poster.jpg
+- Paper BDD100K (CVPR 2020): no disponible en la información proporcionada
+- Repositorio oficial de BDD100K: no disponible en la información proporcionada
+- Servidor original de modelos BDD100K (deprecated): http://128.32.162.150/bdd100k/models/deprecated/detection/

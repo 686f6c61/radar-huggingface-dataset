@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/Kev-Improved-0.8B-MLX",
   "created_at": "2026-12-06T06:06:11.000Z",
-  "updated_at": "2026-12-06T06:25:46.000Z",
+  "updated_at": "2026-12-06T15:14:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

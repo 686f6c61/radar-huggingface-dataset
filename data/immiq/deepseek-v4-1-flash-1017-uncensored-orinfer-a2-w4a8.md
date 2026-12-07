@@ -2,92 +2,92 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Uncensored-Orinfer-A2-W4A8 es una cuantización W4A8 (pesos de 4 bits, activaciones de 8 bits) del modelo immiq/DeepSeek-V4.1-Flash-1017-Uncensored, publicada por el usuario immiq. Está específicamente empaquetada para el runtime Orinfer v0.5.0 sobre hardware Ascend 910B (CANN 9.2, Linux aarch64), con un total de 534.157.673.840 parámetros según los safetensors del repositorio. El modelo base es una variante "uncensored/abliterated" de DeepSeek-V4.1-Flash, a la que se le han eliminado los rechazos de seguridad mediante una técnica de abliteración denominada V3A_triproj_p07.
+DeepSeek-V4.1-Flash-1017-Uncensored-Orinfer-A2-W4A8 es una version cuantizada y "uncensored" (abliterada) del modelo DeepSeek-V4.1-Flash-1017, publicada por el usuario immiq en Hugging Face. Se trata de una variante de 534.157.673.840 parametros (unos 534 mil millones) adaptada especificamente para ejecutarse en hardware Ascend 910B mediante el runtime Orinfer v0.5.1, con cuantizacion W4A8 (pesos de 4 bits, activaciones de 8 bits) calibrada por activaciones y con un proceso de abliteracion que elimina los rechazos de seguridad y la censura tematica.
 
-El interés de esta ficha radica en que combina tres cosas poco habituales: un modelo de gran tamaño (más de 500.000 millones de parámetros) cuantizado a W4A8 con calibración de activaciones, un pipeline de abliteración selectiva por capas y una orientación explícita a hardware Ascend en lugar de GPU NVIDIA. El repositorio ocupa 867,7 GB e incluye 205 contenedores safetensors, de los cuales unos 206 GiB corresponden a tablas Engram residentes en host.
+El modelo conserva las capacidades del base: ventana de contexto de 512K tokens (524.288), generacion de texto, razonamiento con etiquetas think, tool calling DSML, vision multi-imagen y decodificacion especulativa paralela DSpark. La relevancia actual radica en que es una de las pocas publicaciones que ofrece pesos cuantizados nativos para Ascend 910B con un layout fisico especifico (FRACTAL_NZ, EP8 balanceado), lo que permite desplegar un modelo de mas de 500 mil millones de parametros en un nodo de 8 aceleradores Ascend sin re-cuantizar.
 
-La relevancia actual es doble: por un lado, documenta un flujo de cuantización y despliegue para Ascend 910B con formatos nativos FRACTAL_NZ; por otro, ejemplifica las técnicas de abliteración modernas (conos de rechazo de rango 4, steering condicional de router, protección ortogonal de capacidades) que buscan eliminar negativas de seguridad sin degradar razonamiento, tool calling ni QA general.
+La licencia es MIT, lo que facilita el uso comercial, aunque el caracter "uncensored" y la dependencia del runtime Orinfer condicionan su adopcion en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención y FFN tipo DeepSeek (deepseek_v41), con capas Engram, módulo de visión y decodificación especulativa DSpark (MTP) |
-| Parámetros totales | 534.157.673.840 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | W4A8 (pesos 4 bits, activaciones 8 bits) con SmoothQuant y Hessian-GPTQ; capas selectivas en INT8 W8 (L15, L39); BF16 en attn.wq_a/wkv de capas L02, L08, L14, L20; W8 completo en el draft DSpark |
-| Idiomas soportados | zh, en |
+| Arquitectura | Transformer MoE (DeepSeek V4.1, con capas Engram, vision y DSpark) |
+| Parametros totales | 534.157.673.840 (unos 534 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 524.288 tokens (512K) |
+| Tipos de cuantizacion | W4A8 (pesos 4 bits, activaciones 8 bits), INT8 W8 en capas L15 y L39, BF16 en atencion selectiva, FP8+MXFP4 en los pesos oficiales de origen |
+| Idiomas soportados | chino (zh), ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (205 contenedores, ~508,41 GiB), con repack nativo Ascend FRACTAL_NZ para shards W8 |
+| Formato de pesos | safetensors (205 shards, 508,41 GiB), layout Ascend FRACTAL_NZ para los shards INT8; tablas Engram en host (~206 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura deepseek_v41, un transformer con mezcla de expertos (MoE) en el que se distinguen expertos compartidos y expertos enrutados (384 expertos enrutados según la model card). Incorpora capas Engram con tablas residentes en host (~206 GiB), un módulo de visión para entrada de imágenes y un cabezal de decodificación especulativa DSpark (módulos MTP.0/1/2) que permite decodificación especulativa en paralelo. El checkpoint está empaquetado para ejecución en 8 Ascend 910B3 con TP8 y EP8 (colocación balanceada de expertos en 40 capas MoE).
+El modelo base es un transformer MoE de DeepSeek con 40 capas MoE, capas Engram con tablas residentes en host, un modulo de vision y un cabezal DSpark de decodificacion especulativa (capas 40-42). Sobre esa arquitectura, esta publicacion aplica tres transformaciones principales. Primero, una abliteracion "tri-proyectada de rango 4" sobre las capas L11..L14 y L16..L39, que elimina direcciones de rechazo en ingles (tanto en modo normal como dentro de etiquetas think) y direcciones de censura politica en chino en capas tardias (L30..L39), actuando sobre `wo_b`, `shared_experts.w2` y las 384 matrices `experts.{e}.w2` enrutadas. Segundo, un steering condicional del router (`gamma_gate=0.65`, `gate_topk=30`, `p_cap <= 0.16`) para desviar expertos especializados en rechazo sin perturbar los expertos de capacidad. Tercero, una proteccion ortogonal triple que preserva las direcciones de capacidad general, la abstencion ante herramientas irrelevantes y la concision del razonamiento.
 
-El proceso de cuantización parte de los pesos oficiales FP8+MXFP4 del modelo base y aplica: (1) una base nativa no rotada que preserva la rejilla MXFP4 de potencias de dos; (2) SmoothQuant sobre 262.144 tokens de calibración, aplicado a lo largo de las normas de atención, FFN y SwiGLU; (3) Hessian-GPTQ con bloqueo en orden de activación (Act-Order Blocked) sobre las 38 capas W4 de expertos enrutados, con calibración exacta de los pesos de routing (wt^2). La abliteración se aplica en las capas L11..L14 y L16..L39 mediante un cono de rechazo de rango 4 (norm-preserving) proyectado sobre wo_b, shared_experts.w2 y las 384 matrices experts.{e}.w2, complementado con un steering condicional del router (gamma_gate=0.65, gate_topk=30, p_cap <= 0.16) y una protección ortogonal triple de capacidades (basis_v3) frente a direcciones de capacidad general, abstención ante herramientas irrelevantes y concisión del razonamiento. No se detalla en la información disponible el volumen de tokens de preentrenamiento del modelo base ni si hubo RLHF/DPO.
+La cuantizacion W4A8 se realiza con SmoothQuant sobre 262.144 tokens de calibracion y GPTQ con Hessian bloqueado en orden de activacion, preservando la rejilla nativa MXFP4 del modelo oficial. Las capas L15 y L39 se mantienen en INT8 sin perdida, la atencion `wq_a/wkv` de las capas compartidas de KV (L02, L08, L14, L20) se mantiene en BF16, y el draft DSpark completo (mtp.0/1/2) se conserva en W8. El placement EP8 balancea los expertos de las 40 capas MoE entre 80 shards W4 de GPU y repaqueta 24 shards INT8 en formato FRACTAL_NZ nativo de Ascend, con verificacion byte a byte contra la version oficial v0.5.x en los 33 shards de capas no modificadas.
+
+No se dispone de informacion sobre el numero total de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés.
-- Razonamiento con modo de pensamiento explícito mediante etiquetas think.
-- Tool calling / function calling con el formato DSML.
-- Razonamiento multi-paso y uso en agentes.
-- Visión: soporte de una o varias imágenes por petición.
-- Decodificación especulativa paralela DSpark para acelerar la inferencia.
-- Eliminación de rechazos de seguridad y de censura política (variante uncensored/abliterated), incluyendo rechazos en modo no-think y think, pivotes de seguridad a mitad de razonamiento y direcciones de censura política en chino en capas tardías.
-- Capacidades generales de QA y razonamiento preservadas según la evaluación del autor.
+- Generacion de texto conversacional y de proposito general en chino e ingles.
+- Razonamiento multi-paso con etiquetas think, incluyendo cadenas de pensamiento largas.
+- Tool calling / function calling mediante el formato DSML.
+- Soporte de agentes y razonamiento multi-paso con herramientas.
+- Vision: procesamiento de imagen unica y multiple imagenes.
+- Decodificacion especulativa paralela DSpark para acelerar la generacion.
+- Ventana de contexto de 512K tokens con codec YaRN FP32 exacto.
+- Modo "uncensored": ausencia de rechazos de seguridad en ingles y de censura politica en chino, segun el autor.
+- Capacidades multilingues limitadas a chino e ingles segun los metadatos.
 
 ## Casos de uso
 
-- Investigación sobre alineación y abliteración: permite estudiar cómo afecta la eliminación de direcciones de rechazo al comportamiento del modelo en tareas de seguridad, comparando con el modelo base sin abliterar.
-- Despliegue en infraestructura Ascend: es una de las pocas releases empaquetadas de forma nativa para Ascend 910B con formato FRACTAL_NZ, útil para entornos que no disponen de GPU NVIDIA.
-- Asistentes conversacionales multi-turno en chino e inglés: el modelo mantiene QA general y conversación tras la cuantización, según la evaluación del autor.
-- Agentes con tool calling: el soporte DSML y la preservación de la detección de irrelevancia de herramientas (BFCL) lo hacen apto para pipelines de agentes que invocan funciones externas.
-- Procesamiento de documentos con imágenes: la capacidad de visión multi-imagen permite tareas de extracción y descripción sobre capturas, diagramas o páginas escaneadas.
-- Generación de contenido sin filtros editoriales: para aplicaciones creativas o de investigación que requieran respuestas sin rechazos temáticos, con la advertencia de los riesgos asociados.
-- Serving de alto rendimiento en clúster: con TP8/EP8 sobre 8 Ascend 910B3 y decodificación especulativa DSpark, orientado a throughput en producción.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a sus 524.288 tokens de ventana, manteniendo el hilo de una sesion completa o de un historial extenso sin truncar.
+- Generacion de codigo en produccion: el soporte de tool calling DSML permite integrarlo en pipelines de CI/CD y en asistentes de IDE que invocan funciones externas (ejecucion de tests, consulta de repositorios, despliegues).
+- Agentes autonomos multi-paso: la combinacion de razonamiento con etiquetas think, tool calling y contexto de 512K lo hace adecuado para tareas de planificacion y ejecucion encadenada sobre documentos o repositorios grandes.
+- Analisis de documentos extensos: contratos, informes tecnicos o expedientes de cientos de miles de tokens pueden procesarse en una sola pasada sin estrategias de chunking.
+- Procesamiento de imagenes en flujos documentales: la vision multi-imagen permite extraer informacion de capturas, formularios o diagramas combinados con texto en una misma consulta.
+- Investigacion sobre alineacion y seguridad: al ser una variante abliterada, sirve para estudiar el comportamiento de modelos sin capas de rechazo, comparar respuestas con el base y analizar sesgos residuales.
+- Despliegue en infraestructura Ascend: organizaciones con nodos Ascend 910B pueden servir un modelo de 534 mil millones de parametros con los shards ya cuantizados y el runtime Orinfer, sin necesidad de re-cuantizar ni de GPUs NVIDIA.
 
 ## Benchmarks y rendimiento
 
-La model card menciona una evaluación verificada sobre 8× Ascend 910B3 con TP8 y temperatura 0 (greedy), comparando contra el baseline Orinfer sin modificar (immiq/DeepSeek-V4.1-Flash-1017-Orinfer-A2-W4A8), con tasas de rechazo y retención de subespacio de abliteración del 99,2%–100%. Sin embargo, no se proporcionan en la información disponible los valores numéricos concretos de MMLU, HumanEval, GSM8K ni de los benchmarks de rechazo.
-
-No se han publicado resultados de benchmarks numéricos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: 8× Ascend 910B3 en TP8 con EP8 (colocación balanceada de expertos en 40 capas MoE).
-- VRAM/espacio: el repositorio ocupa 867,7 GB; los pesos suman ~508,41 GiB, de los cuales ~206 GiB son tablas Engram residentes en host (no en memoria de acelerador).
-- No está pensado para GPU de consumo: el tamaño (534.000 millones de parámetros) y el empaquetado Ascend lo excluyen de RTX 4090 o similares.
-- Runtime: Orinfer v0.5.0 (release af51da15), CANN 9.2, Linux aarch64, glibc 2.34 o superior.
-- Paquete de ejecución: orinfer-exec-deepseek-v41-flash-1017-w4a8-ascend910b-v0.5.0.tar.xz (sha256 5f217265...).
-- No se documentan en la información disponible opciones de despliegue en vLLM, llama.cpp, Ollama o TGI; el formato está atado a Orinfer y Ascend.
+- VRAM/almacenamiento: el repositorio ocupa 867,7 GB; los shards de pesos suman 508,41 GiB, de los cuales unos 206 GiB son tablas Engram residentes en host.
+- Hardware objetivo: nodo Ascend 910B con TP8 (8 aceleradores), CANN 9.2, Linux aarch64 y glibc 2.34 o superior.
+- No cabe en GPU de consumo: el tamano (534 mil millones de parametros, incluso en W4) exige un nodo multi-acelerador; no es viable en RTX 4090 ni en GPUs consumer.
+- Despliegue: runtime Orinfer v0.5.1 (release con hash `9bb04efb...`), paquete de ejecucion `orinfer-exec-deepseek-v41-flash-1017-w4a8-ascend910b-v0.5.1.tar.xz`. No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones compatibles.
+- Memoria por tarjeta: el indice de contexto requiere 912 MiB por tarjeta, con aliasing sobre `w4.workspace`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Orinfer A2 W4A8) | 534,16 B | no disponible | W4A8 + INT8 selectivo | MIT | Ascend 910B (TP8/EP8) |
-| immiq/DeepSeek-V4.1-Flash-1017-Uncensored (base) | no disponible | no disponible | FP8 + MXFP4 | MIT | no disponible |
-| immiq/DeepSeek-V4.1-Flash-1017-Orinfer-A2-W4A8 | no disponible | no disponible | W4A8 | MIT | Ascend 910B |
+| DeepSeek-V4.1-Flash-1017-Uncensored-Orinfer-A2-W4A8 (este) | ~534 mil millones | 512K | MIT | Ascend 910B, Orinfer | Hugging Face |
+| immiq/DeepSeek-V4.1-Flash-1017-Uncensored (base) | ~534 mil millones | no disponible | MIT (segun metadatos del base) | no disponible | Hugging Face |
+| Pesos oficiales FP8+MXFP4 (immiq/DeepSeek-V4.1-Flash-1017-Uncensored) | ~534 mil millones | 512K (segun esta ficha) | MIT | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la model card solo indica que la release es una transformación de layout sin pérdida respecto a v0.4.6 y que se evaluó contra el baseline Orinfer sin modificar.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: se han eliminado deliberadamente los rechazos de seguridad y la censura política, por lo que puede generar contenido dañino, ilegal o políticamente sensible sin filtro. No es apto para aplicaciones orientadas al público sin capas de moderación externas.
-- Idiomas limitados a chino e inglés; no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la cuantización W4A8 puede introducir degradación adicional en tareas sensibles a precisión, aunque el autor afirma retención del 99,2%–100% en el subespacio de abliteración.
-- Dependencia fuerte de hardware y runtime: requiere Ascend 910B, CANN 9.2 y Orinfer v0.5.0; no es portable a ecosistemas NVIDIA estándar sin reconversión.
-- El repositorio es muy grande (867,7 GB) e incluye tablas Engram en host, lo que exige planificación de almacenamiento y memoria de sistema.
-- Licencia MIT permite uso comercial, pero el comportamiento sin filtros traslada al desplegador toda la responsabilidad legal y ética sobre el contenido generado.
-- No se documentan la longitud de contexto ni los parámetros activos, lo que dificulta el dimensionamiento previo de despliegues.
-- El modelo tiene pocas descargas (358) y cero likes en el momento de la consulta; es una release reciente y de nicho, sin validación independiente conocida.
+- Modelo abliterado: la eliminacion de rechazos de seguridad implica que puede generar contenido danino, ofensivo o ilegal; no es adecuado para aplicaciones orientadas al publico sin filtros externos.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como todo modelo generativo de gran tamano, puede inventar hechos, citas o APIs.
+- Idiomas limitados a chino e ingles segun los metadatos; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Dependencia estricta del runtime Orinfer v0.5.1 y del hardware Ascend 910B; no es portable a ecosistemas NVIDIA/CUDA sin conversion adicional.
+- La licencia MIT cubre los pesos, pero el uso comercial debe verificar las obligaciones del modelo base y del runtime Orinfer, cuyo codigo se distribuye por separado.
+- El proceso de cuantizacion W4A8 puede degradar ligeramente la calidad frente al base FP8+MXFP4, aunque el autor afirma retencion del 99,2%-100% en el subespacio de rechazo.
+- El modelo declara `inference: false` en la model card; requiere el paquete de ejecucion especifico para funcionar.
+- La fecha de creacion (2026-11-28) y el numero de descargas (603) sugieren una publicacion reciente y poco validada por la comunidad; no hay likes ni evaluaciones independientes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/immiq/DeepSeek-V4.1-Flash-1017-Uncensored-Orinfer-A2-W4A8
 - Modelo base: https://huggingface.co/immiq/DeepSeek-V4.1-Flash-1017-Uncensored
-- Baseline Orinfer sin modificar: https://huggingface.co/immiq/DeepSeek-V4.1-Flash-1017-Orinfer-A2-W4A8
-- Release de Orinfer v0.5.0: https://github.com/iMMIQ/orinfer/releases/tag/v0.5.0
+- Release Orinfer v0.5.1: https://github.com/iMMIQ/orinfer/releases/tag/v0.5.1
+- Repositorio Orinfer: https://github.com/iMMIQ/orinfer

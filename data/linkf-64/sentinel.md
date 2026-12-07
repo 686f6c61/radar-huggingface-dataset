@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Sentinel es un asistente de seguridad local y controlado por voz, publicado por el usuario linkf-64 en Hugging Face. Se distribuye como un fine-tune del modelo Qwen3.5 de 9B de parámetros (8.953.803.264 parámetros reales según los pesos safetensors), orientado a tareas de seguridad ofensiva y consulta de notas personales. El modelo base se ejecuta a través de Ollama y el proyecto incluye una aplicación completa que transcribe voz, ejecuta herramientas de Kali Linux en un contenedor aislado y registra cada acción en un log de auditoría.
+Sentinel v1.0 es un ajuste fino (fine-tune) del modelo Qwen3.5 de 9B en su variante abliterated (Huihui-Qwen3.5-9B-abliterated), desarrollado por el usuario linkf-64. El modelo está especializado en ciberseguridad ofensiva, pentesting, retos CTF y asistencia de seguridad local, y forma parte de un proyecto mayor denominado Project-Sentinel: un asistente de seguridad por voz que opera de forma totalmente offline sobre un contenedor aislado de Kali Linux.
 
-La relevancia del proyecto reside en su enfoque de seguridad operativa: cada acción de red pasa por un fichero de alcance (`scope.yaml`) y cada operación queda registrada en `logs/audit.jsonl`. El modelo se ofrece en dos variantes GGUF de 5,7 GB cada una: `sentinel-ft` (fine-tune estándar) y `sentinel-ft-heretic` (la misma variante ablacionada mediante la técnica Heretic, que elimina los rechazos del modelo base). Solo la variante Heretic puede usarse en modo Kali, el modo de copiloto de pentesting.
+El modelo resuelve un problema concreto: ofrecer un LLM local capaz de razonar sobre herramientas de seguridad, ejecutar flujos de pentesting autorizado y responder con citas a notas propias, sin depender de APIs en la nube. Se distribuye principalmente en formato GGUF para su uso con Ollama, con un tamaño de pesos de aproximadamente 5,7 GB por cuantización.
 
-El modelo está pensado para ejecutarse en local, sin conexión, sobre Arch Linux o CachyOS, con un mínimo de 16 GB de RAM y 35 GB de disco libre. No se dispone de información pública sobre la licencia, los idiomas soportados ni los resultados de benchmarks.
+Con 8.953.803.264 parámetros totales (un transformer denso de ~9B), licencia Apache 2.0 y un dataset de ajuste específico (PentesterFlow/OffsecCyber), Sentinel se posiciona como una alternativa práctica para laboratorios de seguridad y entornos controlados donde la privacidad y el funcionamiento offline son requisitos. El proyecto incluye salvaguardas de alcance (scope.yaml), registro de auditoría (logs/audit.jsonl) y confirmaciones explícitas antes de ejecutar acciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5 9B, presumiblemente transformer denso) |
-| Parámetros totales | 8.953.803.264 |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (derivado de Qwen3.5), ajuste fino con LoRA/Unsloth |
+| Parametros totales | 8.953.803.264 (~9B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (ficheros de 5,7 GB, cuantización no especificada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors para el recuento de parámetros) |
+| Tipos de cuantizacion | GGUF (archivos de ~5,7 GB, probablemente Q4_K_M u similar; la model card no especifica el nivel exacto) |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (para Ollama); safetensors disponible en el repo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo. La model card indica que se trata de un fine-tune de Qwen3.5 9B, un modelo de lenguaje de 9.000 millones de parámetros, y que se distribuye únicamente en formato GGUF para su uso con Ollama. No se especifican el número de tokens de entrenamiento, la composición del dataset de ajuste fino ni si se emplearon técnicas de RLHF o DPO.
+Sentinel se construye sobre Huihui-Qwen3.5-9B-abliterated, un modelo Qwen3.5 de aproximadamente 9B parámetros al que se le ha aplicado la técnica de abliteration (eliminación de la dirección de rechazo en el espacio de activaciones) para reducir las negativas del modelo ante peticiones sensibles. Sobre esa base, linkf-64 realizó un ajuste fino supervisado utilizando LoRA con la librería Unsloth, empleando el dataset PentesterFlow/OffsecCyber, orientado a contenido de ciberseguridad ofensiva.
 
-La innovación técnica destacable es la variante ablacionada mediante Heretic, que elimina los comportamientos de rechazo del modelo base. Esta variante es la única habilitada para el modo Kali, presumiblemente porque las tareas de pentesting requieren que el modelo no rechace peticiones relacionadas con explotación o enumeración de servicios. El proyecto también incorpora un pipeline de voz completo (push-to-talk, transcripción y síntesis) y un sistema de ejecución de herramientas en contenedor Docker aislado.
+El entrenamiento busca alinear el modelo con tareas de pentesting, reconocimiento, explotación en laboratorio y resolución de CTF, así como con el formato de tool calling que utiliza el asistente Project-Sentinel. La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones arquitectónicas propias más allá del ajuste LoRA y la abliteration heredada del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo chat, con soporte para preguntas multi-turno.
-- Reconocimiento de voz mediante push-to-talk y síntesis de voz para las respuestas.
-- Ejecución de herramientas de seguridad de Kali Linux (escaneo, enumeración, búsqueda de exploits) en un contenedor aislado.
-- Búsqueda en notas personales del usuario con citas de las fuentes.
-- Búsqueda web en modo regular.
-- Modo Kali como copiloto de pentesting, restringido a la variante Heretic.
-- Control de alcance mediante `scope.yaml`: toda acción de red debe pasar por el fichero de alcance.
-- Registro de auditoría de cada acción en `logs/audit.jsonl`.
-- Modos de activación por voz: push-to-talk, wakeword, both y always.
-- Comando de parada por voz ("Sentinel, stop") y kill switch instantáneo mediante socket PTT.
+- Generación de texto y razonamiento general, heredados del modelo base Qwen3.5 de 9B.
+- Soporte de tool calling / function calling, requisito para la integración con herramientas de seguridad del proyecto Sentinel.
+- Capacidades de agente multi-paso orientadas a flujos de pentesting y resolución de CTF.
+- Conocimiento especializado en ciberseguridad ofensiva: reconocimiento, enumeración, explotación en entornos autorizados y uso de herramientas de Kali Linux.
+- Asistente de voz: el modelo se integra en un pipeline de push-to-talk con transcripción y síntesis de voz (la voz la gestiona la aplicación, no el modelo).
+- Búsqueda en notas propias con citas (RAG sobre documentos del usuario, gestionado por la aplicación).
+- Modo abliterated: menor tendencia a rechazar peticiones relacionadas con seguridad ofensiva.
+- Capacidades multilingües limitadas: la model card declara únicamente inglés.
 
 ## Casos de uso
 
-- **Pentesting guiado por voz en laboratorio**: el usuario dicta órdenes como "Scan the lab web server" o "Enumerate DVWA" y el modelo las traduce en ejecuciones de herramientas Kali contra objetivos del laboratorio, con el alcance limitado por `scope.yaml`. Es adecuado porque combina reconocimiento de voz con ejecución controlada de herramientas.
-- **Consulta de notas de seguridad con citas**: el usuario pregunta "What did my notes say about Kerberoasting?" y el modelo busca en el índice de notas personales y responde citando las fuentes. Útil para investigadores que acumulan documentación técnica y necesitan recuperarla rápidamente sin salir del entorno local.
-- **Búsqueda de exploits**: peticiones como "Search exploits for vsftpd 2.3.4" se resuelven consultando las fuentes disponibles. Adecuado para tareas de reconocimiento durante un ejercicio de seguridad autorizado.
-- **Asistente general offline**: en modo regular, el modelo actúa como asistente conversacional con búsqueda web y de notas, sin acceso a herramientas de Kali. Útil para entornos con requisitos de privacidad donde no se permite enviar datos a servicios en la nube.
-- **Auditoría de acciones de seguridad**: cada operación queda registrada en `logs/audit.jsonl`, lo que permite reconstruir qué se ejecutó, cuándo y contra qué objetivo. Adecuado para equipos que necesitan trazabilidad en ejercicios de pentesting.
-- **Formación en ciberseguridad**: el laboratorio incluye imágenes de objetivos (DVWA y otros) y un contenedor Kali aislado en la red `172.30.0.5`, lo que permite practicar técnicas de enumeración y explotación en un entorno controlado sin montar una VM de Kali completa.
+- Pentesting autorizado en laboratorio: el modelo razona sobre el alcance definido en scope.yaml y propone comandos de reconocimiento y enumeración sobre sistemas propios o con permiso escrito, registrando cada acción en el audit log.
+- Resolución de retos CTF: asistencia en la identificación de vulnerabilidades, construcción de payloads y explicación de técnicas dentro de entornos de competición.
+- Asistente de voz para operadores de seguridad: mediante push-to-talk, el operador dicta consultas y recibe respuestas habladas mientras trabaja con las manos ocupadas en una consola.
+- Consulta de notas y documentación interna: el sistema indexa las notas del usuario y el modelo responde con citas a las fuentes, útil para runbooks y procedimientos internos.
+- Formación y práctica guiada: explicación paso a paso de herramientas de Kali Linux y técnicas de explotación en un entorno aislado en Docker.
+- Automatización de tareas repetitivas de reconocimiento: el modelo orquesta llamadas a herramientas dentro del contenedor Kali, respetando las confirmaciones y el registro de auditoría de la aplicación.
+- Análisis de configuraciones y hardening: revisión de configuraciones de sistemas y sugerencias de mitigación en entornos de laboratorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **RAM mínima**: 16 GB.
-- **Disco libre**: 35 GB (dos modelos de 11,4 GB, imagen Kali de 5,7 GB, imágenes del laboratorio de 4 GB, voz de 0,4 GB y espacio para la descarga de un modelo).
-- **VRAM estimada**: no disponible. Los ficheros GGUF de 5,7 GB sugieren que la inferencia puede ejecutarse parcial o totalmente en GPU con al menos 8 GB de VRAM, pero no se confirma en la documentación.
-- **GPU recomendadas**: no disponible.
-- **Compatibilidad con GPU de consumo**: no confirmada. El requisito documentado es RAM del sistema, lo que sugiere que el proyecto está pensado para ejecución en CPU o con offloading parcial.
-- **Sistema operativo**: Arch Linux o CachyOS (el script de instalación usa `pacman`).
-- **Opciones de despliegue**: Ollama (método documentado), con ficheros `Modelfile` incluidos en `data/ollama/`. No se mencionan vLLM, llama.cpp directo ni TGI.
-- **Latencia y throughput**: no disponibles.
-- **Audio**: micrófono y auriculares; se advierte que sin auriculares el micrófono puede captar la propia voz del asistente.
+- VRAM estimada para inferencia: no disponible de forma explícita; con cuantización GGUF de ~5,7 GB, se estima un consumo de VRAM en torno a 6-8 GB, aunque el dato no está confirmado por el autor.
+- RAM mínima indicada por el proyecto: 16 GB (12 GB asignados a WSL2 en Windows).
+- Espacio en disco: 35 GB libres (dos modelos de 11,4 GB, imagen de Kali de 5,7 GB, imágenes de laboratorio de 4 GB y voz de 0,4 GB).
+- GPU recomendadas: no especificadas. En WSL2, solo las GPU NVIDIA aprovechan aceleración por GPU a través del driver de Windows; Intel y AMD ejecutan Ollama en CPU.
+- Cabe en GPU de consumo: probablemente sí en tarjetas con 8 GB o más de VRAM dada la cuantización GGUF, aunque el autor no lo confirma.
+- Opciones de despliegue: Ollama (método principal documentado), con archivos GGUF compatibles con llama.cpp. No se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría. El modelo es un fine-tune de Qwen3.5 9B, por lo que la comparación natural sería con el modelo base Qwen3.5 9B y con otros fine-tunes de 9B orientados a seguridad, pero no se han publicado datos de rendimiento que permitan contrastarlos.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sentinel (linkf-64) | ~9B | no disponible | Ciberseguridad ofensiva, tool calling, abliterated | Apache 2.0 | GGUF en Hugging Face |
+| Huihui-Qwen3.5-9B-abliterated | ~9B | no disponible | Base abliterated sin especializar | Apache 2.0 (heredada) | Hugging Face |
+| Qwen3.5 9B (base) | ~9B | no disponible | Propósito general | Apache 2.0 | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Sentinel (sentinel-ft) | 8.953.803.264 | no disponible | no disponible | GGUF en Hugging Face |
-| Sentinel (sentinel-ft-heretic) | 8.953.803.264 | no disponible | no disponible | GGUF en Hugging Face |
-| Qwen3.5 9B (base) | ~9B | no disponible | no disponible | no disponible en la información proporcionada |
+La comparación con otros fine-tunes de ciberseguridad de tamaño similar no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Licencia no especificada**: no se indica la licencia del modelo ni del proyecto, lo que impide evaluar su uso comercial. Es un riesgo importante para producción.
-- **Idiomas no documentados**: no se especifica qué idiomas soporta el modelo; la model card está en inglés y los ejemplos de uso también.
-- **Contexto no documentado**: se desconoce la longitud de contexto, lo que dificulta planificar conversaciones largas o documentos extensos.
-- **Riesgo de alucinación**: como todo modelo de lenguaje, puede generar respuestas incorrectas, especialmente en la búsqueda de exploits o en la interpretación de resultados de herramientas.
-- **Variante ablacionada**: la variante Heretic elimina los rechazos del modelo base, lo que aumenta el riesgo de respuestas dañinas si se usa fuera del entorno controlado previsto.
-- **Dependencia de Arch Linux/CachyOS**: el script de instalación usa `pacman`, por lo que el despliegue en otras distribuciones requiere instalación manual.
-- **Requisitos de audio**: el modo de voz requiere micrófono y auriculares; sin auriculares, el micrófono puede captar la voz del asistente y crear bucles.
-- **Alcance limitado por configuración**: la seguridad del sistema depende de que `scope.yaml` esté correctamente configurado; una configuración laxa permitiría acciones de red no deseadas.
-- **Sin benchmarks**: no hay datos de rendimiento que permitan comparar con alternativas o estimar la calidad de las respuestas.
-- **Proyecto con cero descargas y cero likes**: no hay evidencia de uso por parte de la comunidad ni de validación externa.
+- Uso restringido a pentesting autorizado, CTF y práctica en laboratorio; el autor prohíbe explícitamente su uso contra sistemas de terceros.
+- El modo abliterated reduce los rechazos de seguridad, lo que incrementa el riesgo de generar contenido ofensivo o peligroso si se usa fuera de un entorno controlado.
+- Riesgo de alucinación inherente a los modelos de ~9B, especialmente en comandos y rutas de herramientas concretas; requiere validación humana.
+- Idioma limitado al inglés según la model card; el rendimiento en castellano no está documentado.
+- Longitud de contexto no especificada, lo que dificulta planificar conversaciones o documentos largos.
+- macOS no está soportado por la aplicación; Windows solo mediante WSL2 y con limitaciones de aceleración en GPU no NVIDIA.
+- La licencia Apache 2.0 permite uso comercial, pero el uso del modelo para actividades ilícitas queda fuera de su propósito declarado y puede conllevar responsabilidad legal para el usuario.
+- El proyecto depende de un contenedor Docker con Kali Linux y de la configuración de scope.yaml y del audit log; un despliegue sin estas salvaguardas elimina las garantías de seguridad del sistema.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/linkf-64/sentinel
-- Fichero GGUF estándar: https://huggingface.co/linkf-64/sentinel/blob/main/gguf/sentinel-ft.gguf
-- Fichero GGUF ablacionado: https://huggingface.co/linkf-64/sentinel/blob/main/gguf/sentinel-ft-heretic.gguf
+- Proyecto Project-Sentinel: https://huggingface.co/linkf-64/Project-Sentinel
+- GGUF principal: https://huggingface.co/linkf-64/Project-Sentinel/blob/main/gguf/sentinel-ft.gguf
+- GGUF abliterated (Heretic): https://huggingface.co/linkf-64/Project-Sentinel/blob/main/gguf/sentinel-ft-heretic.gguf
+- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated
+- Dataset de ajuste: https://huggingface.co/datasets/PentesterFlow/OffsecCyber

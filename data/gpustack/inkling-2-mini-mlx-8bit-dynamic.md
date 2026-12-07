@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Inkling-2-Mini-MLX-8bit-dynamic es una cuantizacion de 8 bits con precision dinamica del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines y publicado bajo licencia Apache 2.0. Esta version la mantiene el equipo de GPUStack y esta pensada especificamente para Apple Silicon mediante la libreria MLX y el paquete mlx-vlm (version 0.8.1 o superior). El modelo resuelve el problema de ejecutar un modelo de vision-lenguaje de 26.388 millones de parametros en hardware de Apple con una perdida de calidad minima, gracias a una cuantizacion afin con group_size igual a 64 que mantiene en BF16 las partes mas sensibles (embeddings, lm_head, torre de vision, normas, routers y controladores de bucle).
+Inkling-2-Mini-MLX-8bit-dynamic es una cuantizacion de 8 bits de tipo dinamico, nativa para MLX, del modelo multimodal `thinkingmachines/Inkling-2-Mini`, publicada por el equipo de gpustack. El checkpoint esta pensado para ejecutarse en Apple Silicon mediante Genie, un motor de inferencia de binario unico que enruta kernels a Metal y Metal 4. El modelo original emplea la arquitectura `inkling2_loop` y procesa entradas de imagen y texto (pipeline `image-text-to-text`), con 26.388.641.280 parametros totales segun los pesos en safetensors.
 
-La arquitectura es de tipo inkling2_loop, un transformer con mezcla de expertos (MoE) que incorpora bucles internos de computo, segun los tags del repositorio. El pipeline declarado es image-text-to-text, por lo que acepta entradas de imagen y texto y genera texto. El repositorio incluye ademas un drafter de decodificacion especulativa, Inkling-2-Mini-DFlash2, cuantizado en FP8 por bloques y empaquetado en el subdirectorio speculator/, lo que permite acelerar la generacion en Apple Silicon sin necesidad de cargar un segundo modelo aparte.
+La relevancia de esta ficha radica en que es una de las pocas distribuciones MLX que combina cuantizacion mixta (expertos en 8 bits, embeddings, `lm_head` y torre de vision en BF16) con un drafter de decodificacion especulativa empaquetado en el propio repositorio, lo que permite acelerar la generacion en hardware de Apple sin renunciar a la fidelidad numerica en las capas mas sensibles. El repositorio ocupa 30 GB y la licencia es Apache-2.0, heredada de los modelos base.
 
-La relevancia actual radica en que permite desplegar un modelo multimodal de casi 27.000 millones de parametros en equipos con memoria unificada de Apple, algo que con los pesos en BF16 (alrededor de 53 GB) resulta inviable en la mayoria de Macs. Con aproximadamente 27,23 GiB de pesos cuantizados, el modelo cabe en configuraciones de gama alta de Apple Silicon y mantiene, segun el autor, una calidad casi sin perdida.
+Se trata de un modelo orientado a desarrolladores que necesitan inferencia local multimodal en Macs con chip de la serie M, con un equilibrio entre calidad y huella de memoria. No se dispone de informacion publica sobre composicion del dataset, numero de tokens de entrenamiento ni resultados de benchmarks en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y bucles internos (inkling2_loop), multimodal vision-lenguaje |
-| Parametros totales | 26.388.641.280 (~26,4 mil millones) |
+| Arquitectura | `inkling2_loop` (transformer con bucle, segun etiqueta del modelo); multimodal image-text-to-text |
+| Parametros totales | 26.388.641.280 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits afin dinamica (Q8G64, group_size 64); BF16 sin cuantizar en embeddings, lm_head, vision_tower, normas, routers, controladores de bucle y convoluciones cortas; drafter en FP8 por bloques |
+| Tipos de cuantizacion | 8-bit affine dinamico (`group_size = 64`, modo `affine`); BF16 en embeddings, `lm_head`, `vision_tower.*`, normas, routers, controladores de bucle y convoluciones cortas; drafter FP8 blockwise |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, 7 shards, ~27,23 GiB) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (layout MLX, `mlx-vlm >= 0.8.1`), 7 shards, ~27,23 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos que incorpora un mecanismo de bucle (loop) identificado en el tag inkling2_loop, orientado a reutilizar bloques de computo para incrementar la profundidad efectiva sin aumentar proporcionalmente el numero de parametros. La torre de vision se mantiene en BF16 en esta version cuantizada, lo que preserva la calidad de la codificacion de imagenes. Las proyecciones de atencion y los expertos enrutados de la MoE se cuantizan a 8 bits con empaquetado afin estandar de MLX (mode affine, group_size 64) en el layout de mlx-vlm 0.8.1 o superior, incluyendo la division de mlp.switch_mlp en gate_proj, up_proj y down_proj.
+El modelo base `thinkingmachines/Inkling-2-Mini` sigue la arquitectura etiquetada como `inkling2_loop`, que segun la model card incluye modulos de tipo router, controladores de bucle y convoluciones cortas, ademas de una torre de vision (`vision_tower.*`). La presencia de `mlp.switch_mlp.{gate_proj,up_proj,down_proj}` indica una estructura de mezcla de expertos (MoE) con proyecciones conmutadas, aunque no se especifica el numero de expertos ni los parametros activos por token. La cuantizacion de gpustack aplica 8 bits affine con `group_size = 64` a todas las proyecciones de atencion y a los expertos enrutados del MoE, manteniendo en BF16 las capas mas sensibles a la precision.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. La innovacion tecnica destacable de este repositorio es doble: por un lado, la cuantizacion dinamica mixta que deja en BF16 los modulos criticos y cuantiza solo las proyecciones de atencion y los expertos; por otro, la inclusion del drafter DFlash2 en FP8 por bloques dentro de speculator/, que habilita decodificacion especulativa integrada para reducir la latencia de generacion en Apple Silicon.
+El checkpoint incorpora ademas un drafter de decodificacion especulativa: `incoai/Inkling-2-Mini-DFlash2`, cuantizado en FP8 blockwise y empaquetado bajo `speculator/`. Genie lo carga automaticamente, lo que habilita decodificacion especulativa sin configuracion manual. No se han publicado en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del corpus, tecnicas de alineacion (RLHF/DPO) ni innovaciones adicionales del modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato image-text-to-text.
-- Comprension de imagenes: descripcion, respuesta a preguntas visuales y tareas multimodales de imagen y texto.
-- Razonamiento y generacion de codigo, segun el ejemplo de uso de la model card (funcion Fibonacci en Python).
-- Decodificacion especulativa integrada mediante el drafter DFlash2 empaquetado, que acelera la generacion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno (etiqueta `conversational`).
+- Procesamiento multimodal de imagen y texto (`image-text-to-text`), con torre de vision en BF16.
+- Razonamiento y generacion de codigo (el ejemplo oficial de la model card genera una funcion Fibonacci en Python).
+- Decodificacion especulativa integrada mediante el drafter `Inkling-2-Mini-DFlash2` en FP8.
+- Inferencia nativa en Apple Silicon con kernels Metal y Metal 4 enroutados por hardware.
+- Cache de prefijo radix con copia cero (zero-copy) en Genie para reutilizacion de contexto.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Asistentes visuales en local para Mac: el modelo permite describir imagenes y responder preguntas sobre ellas directamente en un equipo Apple Silicon, sin enviar datos a la nube, gracias a su torre de vision en BF16 y a los pesos cuantizados que caben en memoria unificada.
-- Generacion de codigo en el escritorio: con mlx-vlm se puede invocar el modelo para escribir funciones y fragmentos de codigo (por ejemplo, una funcion Fibonacci en Python) en flujos de trabajo de desarrollo locales, aprovechando la decodificacion especulativa para reducir la latencia.
-- Prototipado de aplicaciones multimodales: investigadores pueden validar pipelines image-text-to-text en hardware de Apple antes de escalar a GPUs, usando la misma API de mlx-vlm y los pesos cuantizados.
-- Analisis de documentos con imagenes: extraccion de informacion de capturas, diagramas o documentos escaneados mediante el pipeline image-text-to-text, manteniendo los datos en el dispositivo.
-- Evaluacion de tecnicas de cuantizacion: el repositorio sirve como referencia para estudiar el impacto de la cuantizacion dinamica mixta (Q8G64 con modulos en BF16) frente al modelo original en BF16.
-- Despliegue de bajo consumo en estaciones de trabajo Apple: al requerir aproximadamente 27,23 GiB de pesos, encaja en Mac Studio y MacBook Pro de gama alta para inferencia continua sin GPU dedicada.
-- Investigacion sobre decodificacion especulativa: el drafter DFlash2 en FP8 por bloques permite medir ganancias de throughput en MLX con respecto a la generacion autoregresiva estandar.
+- Asistente de codigo local en Mac: el modelo puede generar funciones y fragmentos de codigo (el ejemplo oficial produce una funcion Fibonacci en Python) ejecutandose integramente en Apple Silicon, sin enviar codigo propiedad de la empresa a servicios externos.
+- Analisis de imagenes en flujos de documentacion: al ser `image-text-to-text`, permite describir capturas de pantalla, diagramas o figuras y generar texto explicativo, util para mantener documentacion tecnica actualizada.
+- Chat conversacional multi-turno en escritorio: la etiqueta `conversational` y la cache de prefijo radix de Genie permiten mantener sesiones largas reutilizando el contexto ya procesado.
+- Prototipado rapido de aplicaciones multimodales: el despliegue con `genie serve` expone un endpoint local que se puede integrar en herramientas de escritorio o scripts de automatizacion.
+- Generacion aumentada por recuperacion (RAG) local: combinando la ventana de contexto del modelo (no disponible) con la cache de prefijo, se pueden inyectar documentos extensos y hacer preguntas sobre ellos sin salir del equipo.
+- Evaluacion e investigacion en cuantizacion: al preservar embeddings, `lm_head` y torre de vision en BF16, sirve como referencia para medir la perdida de calidad de la cuantizacion 8-bit dinamica frente al modelo original.
+- Inferencia en entornos con requisitos de privacidad: al ejecutarse en local con Genie, los datos no abandonan la maquina, lo que encaja en escenarios con datos personales o confidenciales.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +55,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 27,23 GiB de pesos cuantizados en 7 shards; se necesita memoria unificada suficiente para pesos mas cache KV y activaciones, por lo que se recomienda un minimo practico de 32 GB de memoria unificada.
-- Hardware objetivo: Apple Silicon con MLX y mlx-vlm 0.8.1 o superior; no esta pensado para GPUs NVIDIA ni CUDA.
-- Cabe en consumer GPU: no aplica, ya que el formato es MLX para Apple Silicon; en Macs de gama alta (M2/M3/M4 Max y Ultra, Mac Studio) es viable segun la memoria disponible.
-- Opciones de despliegue: mlx-vlm (comando python -m mlx_vlm generate), con soporte de entrada de imagen mediante el flag --image; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la presencia del drafter DFlash2 sugiere mejoras de latencia mediante decodificacion especulativa, pero no se aportan cifras.
+- VRAM/memoria unificada estimada: los pesos cuantizados ocupan aproximadamente 27,23 GiB en 7 shards; el repositorio completo pesa 30 GB, por lo que se recomienda un Mac con al menos 32 GB de memoria unificada y, preferiblemente, 48 GB o mas para margen de contexto y cache KV.
+- GPU recomendadas: exclusivamente Apple Silicon (serie M). La model card indica macOS 14.0+ compatible y macOS 26.0+ recomendado; no se mencionan GPU NVIDIA ni AMD.
+- Cabe en GPU de consumo: si, en Macs con chip M de gama alta (M Pro/Max/Ultra) con memoria unificada suficiente; no aplica a GPU discretas de consumo tipo RTX.
+- Opciones de despliegue: Genie (`genie serve`, `genie start`, `genie generate`), instalable via npm o pnpm (`@gpustack/genie`), con requisito de Node.js 18+. El layout de pesos es compatible con `mlx-vlm >= 0.8.1`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La decodificacion especulativa con el drafter FP8 empaquetado deberia reducir la latencia frente a decodificacion autoregresiva estandar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| gpustack/Inkling-2-Mini-MLX-8bit-dynamic | ~26,4 mil millones | no disponible | MLX safetensors 8 bits | Apache 2.0 | Hugging Face (119 descargas) |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| incoai/Inkling-2-Mini-DFlash2 | no disponible (drafter) | no disponible | FP8 por bloques | Apache 2.0 | Hugging Face |
+| gpustack/Inkling-2-Mini-MLX-8bit-dynamic | 26,39 B | no disponible | safetensors MLX 8-bit | Apache-2.0 | Apple Silicon (Genie) |
+| thinkingmachines/Inkling-2-Mini (original) | no disponible | no disponible | safetensors BF16 | Apache-2.0 | multiplataforma |
+| incoai/Inkling-2-Mini-DFlash2 (drafter) | no disponible | no disponible | FP8 blockwise | Apache-2.0 | drafter especulativo |
 
-No se dispone de datos de rendimiento comparado con otras alternativas en la informacion proporcionada.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 8 bits, aunque el autor la describe como casi sin perdida, puede introducir degradaciones en tareas sensibles comparado con el modelo en BF16.
-- El modelo esta limitado a Apple Silicon y a la libreria MLX; no es desplegable en CUDA ni en entornos sin mlx-vlm 0.8.1 o superior.
-- No se dispone de informacion sobre sesgos conocidos, idiomas soportados ni riesgo de alucinacion del modelo original.
-- No se especifica la longitud de contexto, lo que impide planificar casos de uso con conversaciones o documentos largos.
-- El uso comercial esta permitido por la licencia Apache 2.0, pero conviene verificar las condiciones de los modelos base originales de Thinking Machines e incoai.
-- El drafter especulativo empaquetado en speculator/ debe cargarse con la version correcta de mlx-vlm para evitar incompatibilidades de layout.
-- No hay datos publicados de benchmarks que permitan validar el rendimiento real en produccion.
+- La cuantizacion 8-bit, aunque se describe como "near-lossless", introduce una perdida de precision no cuantificada en la model card; no hay benchmarks que la midan.
+- Solo funciona en Apple Silicon con Genie y `mlx-vlm >= 0.8.1`; no es portable a CUDA ni a otros runtimes sin conversion adicional.
+- La longitud de contexto no se especifica, lo que impide planificar cargas de trabajo con documentos largos.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni cobertura idiomatica; deben asumirse los del modelo base, no evaluados aqui.
+- El drafter especulativo puede degradar la calidad si su distribucion diverge de la del modelo objetivo; no se aportan garantias de aceptacion.
+- La licencia Apache-2.0 permite uso comercial, pero se debe verificar el cumplimiento de las licencias de los modelos base y del drafter, ambas Apache-2.0 segun la model card.
+- El repositorio tiene 122 descargas y 0 likes en el momento de la consulta, lo que indica poca validacion comunitaria.
+- Requiere Node.js 18+ para instalar Genie, una dependencia adicional en entornos de produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/gpustack/Inkling-2-Mini-MLX-8bit-dynamic
+- Hugging Face: https://huggingface.co/gpustack/Inkling-2-Mini-MLX-8bit-dynamic
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Drafter especulativo: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Genie (motor de inferencia): https://github.com/gpustack/genie
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,76 +2,97 @@
 
 ## Resumen
 
-Inkling-2-Mini-DKL es una cuantización experimental GGUF del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario eaddario bajo licencia Apache 2.0. La variante aplica una técnica denominada "degrade-one Delta-KL", un método de cuantización que, según la nomenclatura del autor, degrada selectivamente un componente del modelo y mide la divergencia KL resultante para guiar la asignación de precisión por capa. El repositorio se encuentra en estado de subida incompleta en el momento de la consulta, por lo que la model card completa aún no está disponible.
+Inkling-2-Mini-DKL es una cuantización experimental en formato GGUF del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines Lab, Inc. y publicado el 20 de noviembre de 2026 bajo licencia Apache 2.0. Esta versión concreta la firma el usuario eaddario y aplica una técnica propia denominada "degrade-one Delta-KL", que asigna un presupuesto global de bits por peso (bpw) o de tamano de fichero midiendo la distorsión KL de cada tensor de forma individual. El modelo base tiene 26.070.385.152 parámetros (unos 26.000 millones) y acepta entradas de texto e imagen para generar texto.
 
-El modelo base Inkling-2-Mini cuenta con 26.070.385.152 parámetros (aproximadamente 26.000 millones), según los datos de safetensors del repositorio. El tamaño total del repositorio es de 244,5 GB, lo que sugiere la presencia de múltiples archivos GGUF con distintos niveles de cuantización, aunque el desglose exacto de los mismos no está disponible en la información proporcionada.
+La relevancia de esta ficha radica en que no se trata de un modelo nuevo, sino de una compilación de cuantizaciones optimizadas para entornos con recursos limitados (sobremesa, portátiles, dispositivos edge). El autor mide, tensor a tensor, cuánto degrada la cuantización la distribución de probabilidad de siguiente token respecto al modelo sin modificar, y usa esa señal para repartir el presupuesto de bits donde menos duele. Los GGUF resultantes son compatibles con llama.cpp estándar, aunque la generación de las métricas Delta-KL requiere un fork específico pendiente de fusión (PR #33794).
 
-La relevancia de esta ficha es limitada por la escasez de datos publicados: se trata de un artefacto experimental con cero descargas y cero likes, sin benchmarks ni documentación técnica detallada. Se documenta aquí lo que puede verificarse a partir de los metadatos y del contenido parcial de la model card.
+El modelo está pensado para uso conversacional, instrucciones, código, agentes con tool calling y sistemas RAG, con soporte multilingüe general aunque la model card declara principalmente inglés. Esta versión cuantizada hereda esas capacidades del modelo base, con las advertencias propias de una compilación experimental.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, sin confirmar) |
-| Parámetros totales | 26.070.385.152 (~26,1 mil millones) |
-| Parámetros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | no disponible (modelo base multimodal texto+imagen; detalles de transformer no especificados en la información proporcionada) |
+| Parametros totales | 26.070.385.152 (~26,1 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | GGUF con presupuesto global de bpw o tamano de fichero; probe q2_K (o q4_0 si la longitud de fila no es múltiplo de 256); cuantizaciones estándar de llama.cpp |
+| Idiomas soportados | inglés (declarado); soporte multilingüe general según el modelo base |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | safetensors (modelo base), GGUF (esta versión cuantizada); F16 como precisión de referencia |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base thinkingmachines/Inkling-2-Mini en la documentación proporcionada. El repositorio derivado es una cuantización, no un modelo entrenado desde cero, por lo que su "entrenamiento" se limita al proceso de calibración y cuantización.
+La información disponible no detalla la arquitectura interna del modelo base (número de capas, tipo de atención, si emplea MoE o atención lineal). Sí se sabe que es un modelo multimodal de propósito general que acepta texto e imagen y produce texto, orientado a aplicaciones agénticas, asistentes de código, chatbots y RAG. El modelo base fue publicado por Thinking Machines Lab el 20 de noviembre de 2026 con pesos abiertos.
 
-La técnica declarada es "degrade-one Delta-KL": una metodología de cuantización que, por el nombre, implica degradar un componente individual del modelo y medir la divergencia KL entre la distribución de salida original y la degradada, con el objetivo de identificar qué capas o tensores son más sensibles a la pérdida de precisión. El dataset de calibración empleado es eaddario/imatrix-calibration. No se especifican el número de tokens de calibración, la composición del dataset, ni si hubo ajuste fino posterior (RLHF/DPO). No se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+El proceso de esta versión cuantizada sí está documentado con precisión: se convierte el safetensors original a GGUF F16, se estima la perplejidad de referencia sobre wikitext-2-raw-v1 guardando los logits, se recoge una imatrix con `llama-imatrix --dkl-probe` y se generan las sondas Delta-KL. Cada tensor cuantizable se cuantiza individualmente (q2_K, o q4_0 si la fila no es múltiplo de 256), se desconvierte a la precisión de origen y se compara la distribución de siguiente token con la del modelo sin modificar; los tensores sin tipo de sonda adecuado se omiten y quedan sin medir. Con esas medidas se reparte el presupuesto de bpw. La imatrix de calibración proviene del dataset eaddario/imatrix-calibration. Se valida cada modelo BF16 contra clipping por overflow antes de la conversión a F16, y se advierte de los riesgos de underflow en pesos subnormales.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline declarado: text-generation).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidades multilingües: limitadas al inglés según el campo language.
-- Razonamiento, código, matemáticas, visión, tool calling, agentes o modo thinking: no disponibles en la información proporcionada.
+- Generación de texto conversacional multi-turno e instrucciones.
+- Entrada de imagen y salida de texto (multimodal).
+- Razonamiento y resolución de tareas de lenguaje natural.
+- Generación de código en múltiples lenguajes de programación.
+- Soporte de tool calling / function calling para sistemas agénticos.
+- Integración en pipelines RAG y asistentes de código.
+- Soporte multilingüe general (declarado inglés como idioma principal).
+- Compatibilidad con endpoints y con llama.cpp estándar en formato GGUF.
 
 ## Casos de uso
 
-- Despliegue local de inferencia en inglés: al estar en formato GGUF, el modelo puede ejecutarse con llama.cpp u Ollama en hardware de consumo, siempre que el nivel de cuantización elegido quepa en la VRAM disponible.
-- Evaluación de técnicas de cuantización: investigadores interesados en comparar la metodología Delta-KL frente a cuantizaciones estándar (Q4_K_M, Q5_K_M, etc.) pueden usar este repositorio como punto de partida experimental.
-- Prototipado de chatbots en inglés: el pipeline text-generation y la naturaleza conversacional permiten integrarlo en aplicaciones de chat de baja latencia en entornos con GPU modesta.
-- Reproducción de experimentos de calibración: el dataset eaddario/imatrix-calibration permite replicar el proceso de cuantización y medir el impacto de la degradación selectiva.
-- Servicio de generación de texto autoalojado: con licencia Apache 2.0, puede desplegarse en infraestructura propia sin restricciones de uso comercial derivadas de la licencia.
-- Base para futuras cuantizaciones: dado que el modelo base tiene ~26 mil millones de parámetros, este repositorio sirve como referencia de tamaños GGUF para planificar requisitos de almacenamiento y memoria.
+- Asistencia conversacional en producción: el modelo base está diseñado para chatbots e instruction-following; la versión cuantizada permite desplegarlo en servidores con VRAM limitada manteniendo la distribución de tokens próxima al original gracias al reparto Delta-KL.
+- Asistentes de código integrados en IDE: generación y explicación de código en varios lenguajes, con tool calling para invocar linters, compiladores o APIs dentro de flujos agénticos.
+- Pipelines RAG: el modelo acepta contexto textual largo y puede combinarse con recuperadores para responder sobre documentación interna; conviene validar el contexto real disponible porque no se especifica en la información.
+- Automatización agéntica multi-paso: soporte de function calling para orquestar herramientas en tareas de extracción, clasificación y transformación de datos.
+- Procesamiento de documentos con imagen: al aceptar entradas visuales, puede emplearse en extracción de información de capturas, formularios o diagramas combinada con texto.
+- Despliegue en hardware de consumo: los GGUF con bpw ajustado permiten ejecutar un modelo de ~26 B en equipos de sobremesa o portátiles mediante llama.cpp u Ollama, un escenario que el autor declara como objetivo principal.
+- Evaluación comparativa de cuantizaciones: útil para investigadores que quieran medir el impacto de distintas asignaciones de bits sobre perplejidad, KL, ARC, GPQA-Diamond, HellaSwag, MMLU-Redux, TruthfulQA y WinoGrande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+El autor documenta la metodología de evaluación (perplejidad sobre wikitext-2-raw-v1, KL divergence, ARC Easy+Challenge, GPQA-Diamond, HellaSwag, MMLU-Redux, TruthfulQA y WinoGrande) para cada cuantización generada, pero en la información proporcionada no se incluyen los valores numéricos obtenidos. Por tanto:
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión, ya que no se detallan los niveles de cuantización. Como referencia orientativa para un modelo de ~26 mil millones de parámetros en GGUF: Q4_K_M requeriría aproximadamente 15-17 GB de VRAM; Q8_0, en torno a 27-28 GB; FP16, unos 52 GB. Estas cifras son estimaciones generales, no datos publicados por el autor.
-- GPU recomendadas: no disponibles en la documentación. Por tamaño, un modelo de 26B en cuantización Q4 podría caber en una RTX 4090 (24 GB) o en una A100/H100 para precisiones mayores.
-- Cabe en GPU de consumo: probablemente en RTX 4090 y GPUs con 24 GB o más para cuantizaciones de 4 bits; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: depende del bpw elegido. Para ~26 B de parámetros, una cuantización de 4 bpw ronda los 13-14 GB de pesos; 6 bpw ronda los 19-20 GB; 8 bpw ronda los 26 GB. Estas cifras son estimaciones por tamaño y deben confirmarse con el fichero GGUF concreto descargado.
+- GPU recomendadas: para bpw bajos, RTX 4090 (24 GB) o RTX 3090 (24 GB) pueden alojar cuantizaciones de 4-6 bpw; para bpw altos o contexto largo se recomienda A100 40/80 GB o H100.
+- GPU de consumo: sí cabe en GPUs de consumo con 16-24 GB usando cuantizaciones de 4-5 bpw; en 12 GB solo con bpw muy bajos y posible offload a CPU.
+- Opciones de despliegue: llama.cpp (versión estándar para inferencia; el fork solo es necesario para generar las métricas Delta-KL), Ollama, y servidores compatibles con endpoints GGUF. vLLM y TGI no se mencionan para este formato en la información disponible.
+- Latencia y throughput: no disponibles; dependen del hardware, del bpw y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (cuantizaciones Delta-KL de ~26B parámetros) ni datos de rendimiento del modelo base que permitan una comparación rigurosa.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-DKL (esta versión) | ~26,1 B | no disponible | Apache 2.0 | GGUF | Cuantización experimental con reparto Delta-KL |
+| thinkingmachines/Inkling-2-Mini (base) | ~26,1 B | no disponible | Apache 2.0 | safetensors | Pesos originales en BF16/F16, sin cuantizar |
+| Cuantizaciones estándar de llama.cpp del mismo base | ~26,1 B | no disponible | Apache 2.0 | GGUF | Sin optimización de presupuesto por tensor; referencia usada por el autor |
+| Modelos de ~24-30 B de otros proveedores | no disponible | no disponible | variable | variable | No se dispone de datos comparativos en la información proporcionada |
+
+No se dispone de datos de rendimiento comparado con alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio incompleto: la model card indica "Upload in progress...", por lo que los archivos pueden estar parcialmente subidos y el modelo podría no ser funcional en su totalidad.
-- Artefacto experimental: la etiqueta "experimental" y la ausencia de benchmarks impiden validar la calidad de la cuantización frente a alternativas estándar.
-- Sin adopción verificable: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en producción.
-- Idioma limitado al inglés: no se declaran capacidades multilingües.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan medidas de mitigación.
-- Sesgos: no documentados por el autor.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base (thinkingmachines/Inkling-2-Mini) podría tener condiciones adicionales que no se detallan; conviene verificar la licencia del modelo original antes de un despliegue comercial.
-- Sin garantías de soporte ni mantenimiento por parte del autor.
+- Versión experimental: el autor la marca explícitamente como tal; no debe tratarse como una compilación estable para producción sin validación propia.
+- La generación de métricas Delta-KL requiere un fork de llama.cpp (PR #33794 pendiente de fusión); la inferencia sí funciona con llama.cpp estándar, pero la reproducibilidad del proceso de cuantización no está garantizada en la rama principal.
+- La conversión BF16 a F16 puede introducir clipping por overflow en pesos que excedan ±65.504 y underflow a cero en pesos subnormales; el autor valida el overflow pero el impacto es dependiente del modelo.
+- Idioma: la model card declara inglés como idioma principal; el rendimiento en castellano no está verificado y puede degradarse.
+- Longitud de contexto no especificada: no se puede garantizar el comportamiento en contextos largos sin pruebas.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan mitigaciones específicas.
+- Sesgos: no se documentan en la información disponible; deben evaluarse antes de un despliegue en dominios sensibles.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base remite a una Model Acceptable Use Policy de Thinking Machines que conviene revisar.
+- El repositorio ocupa 244,5 GB, lo que implica descargas pesadas si se quieren comparar varias cuantizaciones.
+- Solo 1 like y 6.678 descargas en el momento de la consulta: comunidad pequeña, poca validación externa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/eaddario/Inkling-2-Mini-DKL
+- Modelo en Hugging Face: https://huggingface.co/eaddario/Inkling-2-Mini-DKL
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Dataset de calibración: https://huggingface.co/datasets/eaddario/imatrix-calibration
+- Pull request de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33794
+- Playground del modelo base: https://tinker.thinkingmachines.ai/playground
+- Tinker Cookbook: https://github.com/thinking-machines-lab/tinker-cookbook
+- Política de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Referencia arXiv citada en los tags: https://arxiv.org/abs/2311.12022

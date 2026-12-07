@@ -49,11 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "CanViT (Canvas Vision Transformer) -- PyTorch - GitHub",
-      "url": "https://github.com/m2b3/CanViT-PyTorch",
-      "snippet": "CanViTForSemanticSegmentation bundles a CanViT and a SegmentationProbe head into one model. ... =\"canvit/probe-ade20k-40k-s512-c64-in21k\", ).eval() state = seg."
-    }
-  ]
+  "sources": []
 }

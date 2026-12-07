@@ -58,25 +58,14 @@
       "task": "The filters of a question read among the codes a catalogue declares",
       "dataset": "100 Italian and English questions on Italian grant calls and public tenders",
       "metric": "Questions whose every filter is read right (%)",
-      "value": 73
+      "value": 81
     },
     {
       "task": "The filters of a house search read among the codes a real-estate catalogue declares",
-      "dataset": "200 Italian requests typed in a real-estate agency's search box",
+      "dataset": "247 Italian requests typed in a real-estate agency's search box",
       "metric": "Requests whose every filter is read right (%)",
-      "value": 76.5
+      "value": 89.5
     }
   ],
-  "sources": [
-    {
-      "title": "Gramscii-IT Models — Downloads, Rankings & Growth",
-      "url": "https://openmodelstats.com/owners/gramscii-it",
-      "snippet": "AI models published by Gramscii-IT. 5 tracked models, 1,789 combined all-time downloads, 2 likes. Download statistics, growth history and ranking positions, tracked daily by OpenModelStats."
-    },
-    {
-      "title": "Gramscii-IT (Gramscii) - Hugging Face",
-      "url": "https://huggingface.co/Gramscii-IT",
-      "snippet": "Org profile for Gramscii on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

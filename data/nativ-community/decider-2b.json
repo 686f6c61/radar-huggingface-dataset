@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "byNativ | Voyage sur mesure - Agences de voyage locales",
-      "url": "https://www.bynativ.com/",
-      "snippet": "byNativ, la communauté d'agences de voyage locales francophones. Votre voyage sur mesure avec des conseillers locaux vivant à …"
-    },
-    {
-      "title": "Nativ — AI PDF Language Tutor",
-      "url": "https://www.nativ.to/",
-      "snippet": "Nativ is an AI language learning platform. Upload your own PDF textbooks and chat with an AI tutor that answers questions …"
-    },
-    {
-      "title": "Native Instruments - Software And Hardware For Music Production …",
-      "url": "https://www.native-instruments.com/fr/",
-      "snippet": "Native Instruments is a leading manufacturer of software and hardware for computer-based audio production and DJing."
-    },
-    {
-      "title": "Natif : Marque de vêtement Française au style surf et good vibes",
-      "url": "https://natif-shop.com/",
-      "snippet": "Natif, la marque de vêtement Française au style surf et good vibes pour homme, femme et enfant. Des vêtements tendances et …"
-    },
-    {
-      "title": "Novium nativ | Radiateur chaleur douce | Radiateur design",
-      "url": "https://intuis.fr/produit/chauffage-electrique/novium-nativ",
-      "snippet": "Avec sa surface plane légèrement galbée, NOVIUM nativ diffuse une chaleur douce et homogène. À puissance égale, il remplace un …"
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "PreTrainBench/claude-haiku-5.5-seed3",
+  "slug": "pretrainbench-claude-haiku-5-5-seed3",
+  "author": "PreTrainBench",
+  "url": "https://huggingface.co/PreTrainBench/claude-haiku-5.5-seed3",
+  "created_at": "2026-12-03T21:53:45.000Z",
+  "updated_at": "2026-12-07T00:24:50.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "from-scratch",
+    "text-generation",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 282,
+  "trending_score": 0,
+  "parameters": 1212237824,
+  "parameters_human": "1.21B",
+  "storage_bytes": 4848972304,
+  "storage_human": "4.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

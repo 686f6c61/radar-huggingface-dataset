@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "SylvJalb/piecespot-flexglue-onnx",
+  "slug": "sylvjalb-piecespot-flexglue-onnx",
+  "author": "SylvJalb",
+  "url": "https://huggingface.co/SylvJalb/piecespot-flexglue-onnx",
+  "created_at": "2026-12-06T20:39:04.000Z",
+  "updated_at": "2026-12-06T20:39:48.000Z",
+  "license": "dinov3-and-mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "image-matching",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 69275267,
+  "storage_human": "69 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

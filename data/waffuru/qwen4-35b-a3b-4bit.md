@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Waffuru/Qwen4-35B-A3B-4bit es una cuantizacion de 4 bits del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Waffuru. Se trata de una version comprimida del modelo original de Qwen, pensada para su ejecucion en hardware Apple Silicon mediante la libreria MLX. El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales de imagen-texto, orientado a tareas conversacionales y de generacion de texto a partir de imagenes.
+Waffuru/Qwen4-35B-A3B-4bit es una cuantizacion de 4 bits del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Waffuru. Se trata de una version optimizada para MLX, el framework de inferencia de Apple para chips de la familia M, que reduce el peso del modelo original a aproximadamente 32,2 GB mediante cuantizacion afin de 4 bits con escalas y sesgos en BF16. El modelo base es un transformer MoE (mezcla de expertos) de Qwen con capacidades multimodales imagen-texto, disenado para tareas conversacionales y de generacion.
 
-La cuantizacion reduce el peso del modelo a aproximadamente 32,15 GB distribuidos en 8 fragmentos safetensors, de los cuales unos 10,2 GB corresponden a las tablas de embeddings n-grama por capa (PLE). Esta version mantiene en BF16 los pesos criticos para la estabilidad numerica, como las puertas del enrutador MoE, las normalizaciones RMSNorm, las convoluciones y el torre de vision, mientras que cuantiza a 4 bits las proyecciones lineales del decodificador, los embeddings, la cabeza de lenguaje y los expertos enrutados.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de gran tamano en hardware de consumo de Apple, algo impensable con los pesos originales en BF16. La cuantizacion preserva en BF16 los componentes criticos (router de expertos, RMSNorm, capa de vision, convoluciones y parametros de control) y solo cuantiza las proyecciones lineales, embeddings y tablas de expertos, lo que busca minimizar la perdida de calidad.
 
-El modelo es relevante porque permite ejecutar un modelo MoE multimodal de gran tamano en equipos con memoria unificada de Apple, algo que la version completa en BF16 no permitiria. La licencia Apache 2.0 facilita su uso comercial y modificacion, aunque la informacion disponible sobre el modelo base es limitada.
+El modelo cuenta con 55.964.573.296 parametros totales segun los safetensors, aunque la nomenclatura "35B-A3B" sugiere 35 mil millones de parametros totales con 3 mil millones activos por token (arquitectura MoE). Esta discrepancia no se explica en la informacion disponible y conviene tratarla con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con torre de vision |
-| Parametros totales | 55.964.573.296 (dato real de safetensors) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE (qwen4_moe) multimodal imagen-texto |
+| Parametros totales | 55.964.573.296 (segun safetensors); la nomenclatura indica 35B |
+| Parametros activos | 3B (segun nomenclatura A3B; no confirmado en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine, group_size=64, mode="affine" (MLX); pesos criticos en BF16 |
+| Tipos de cuantizacion | 4-bit affine MLX (bits=4, group_size=64, escalas/sesgos BF16); existe variante f16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 8 fragmentos, ~32,15 GB |
+| Formato de pesos | safetensors (8 shards, MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidades multimodales, segun se deduce del pipeline image-text-to-text y de la presencia de una torre de vision (vision_tower) en el checkpoint. La arquitectura incluye componentes especificos como proyecciones de hiper-conexion (hyper-connection projections), proyecciones del indexador QSA, expertos compartidos y expertos enrutados (switch_mlp), asi como tablas de embeddings n-grama por capa (Per-Layer N-gram Embedding, PLE) con 16 tablas por cabeza. Estos elementos sugieren innovaciones en el mecanismo de atencion y en la representacion de contexto.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con router de compuertas, expertos enrutados y expertos compartidos. La model card de la cuantizacion menciona componentes especificos: proyecciones de hiper-conexion, proyecciones del indexador QSA, tablas de Per-Layer N-gram Embedding (PLE) por cabeza (16 tablas) y modulos GDN (probablemente Gated Delta Net) con pesos conv1d y parametros A_log/dt_bias. Tambien incluye una torre de vision (model.vision_tower.*) que se mantiene en BF16, lo que confirma su naturaleza multimodal.
 
-La cuantizacion realizada por Waffuru aplica 4 bits affine con group_size=64 a las proyecciones lineales del decodificador de texto, embeddings, lm_head, expertos MoE enrutados, expertos compartidos, proyecciones de hiper-conexion, proyecciones del indexador QSA y las 16 tablas PLE por cabeza. Se mantienen en BF16 las puertas del enrutador MoE, los pesos RMSNorm (con el factor 1+w plegado cuando aplica), las convoluciones GDN/PLE, los parametros A_log y dt_bias de GDN, y toda la torre de vision. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+La cuantizacion de Waffuru aplica 4 bits afines con group_size=64 a las proyecciones lineales del decodificador de texto, embeddings, lm_head, expertos MoE enrutados y compartidos, proyecciones de hiper-conexion, proyecciones del indexador QSA y las 16 tablas PLE. Se mantienen en BF16 el router de expertos, los pesos RMSNorm (con el truco 1+w), las convoluciones GDN/PLE, A_log (en F32), dt_bias y toda la torre de vision. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el pipeline conversational.
-- Procesamiento de imagenes y texto combinados (image-text-to-text), lo que permite responder preguntas sobre imagenes.
-- Razonamiento y generacion de codigo, presumiblemente heredados del modelo base Qwen4, aunque no se detallan en la informacion disponible.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se especifican idiomas soportados.
-- Modo de pensamiento (thinking mode): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Procesamiento de imagenes y texto combinados (pipeline image-text-to-text), gracias a la torre de vision integrada.
+- Razonamiento y respuesta a instrucciones en formato chat (chat_template incluido).
+- Arquitectura MoE con expertos enrutados y compartidos, orientada a eficiencia computacional.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Modo thinking: no disponible en la informacion.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en local: el modelo puede gestionar conversaciones que incluyan imagenes y texto, adecuado para prototipos en equipos Apple Silicon con memoria unificada suficiente (32 GB o mas).
-- Analisis de documentos con imagenes: extraccion de informacion de capturas, diagramas o fotos combinada con texto, gracias a la torre de vision integrada.
-- Generacion de codigo asistida en entornos de desarrollo sobre macOS: el modelo puede integrarse en editores o CLI mediante MLX, aunque no se confirma soporte de tool calling.
-- Investigacion en cuantizacion y eficiencia: util como referencia para estudiar el impacto de la cuantizacion 4-bit en un MoE multimodal con componentes especiales (PLE, hiper-conexiones).
-- Despliegue en estaciones de trabajo Apple con MLX: permite ejecutar un modelo de ~56B parametros totales en formato comprimido sin GPU dedicada.
-- Experimentacion con modelos MoE multimodales en entornos con recursos limitados: la version 4-bit reduce el requisito de memoria frente al modelo original en BF16.
-- Educacion y demos: al ser Apache 2.0, se puede usar en talleres y cursos sobre modelos multimodales y cuantizacion.
+- Asistente conversacional local en Mac: gracias a la cuantizacion MLX de ~32 GB, se puede ejecutar en equipos Apple con memoria unificada suficiente (por ejemplo, M4 Max con 64 GB o superior) para mantener conversaciones multi-turno sin conexion a la nube.
+- Analisis de imagenes y documentos: al ser un modelo image-text-to-text, permite describir imagenes, extraer informacion de capturas o responder preguntas sobre contenido visual en un flujo local.
+- Prototipado de aplicaciones multimodales en macOS: el formato MLX y la libreria Butter facilitan la integracion en herramientas nativas de Apple sin necesidad de GPU dedicada.
+- Investigacion sobre cuantizacion: sirve como referencia para estudiar el impacto de cuantizar un MoE multimodal a 4 bits manteniendo componentes criticos en BF16.
+- Generacion de codigo y texto tecnico: aunque no se confirman capacidades especificas de codigo, la naturaleza del modelo base Qwen sugiere utilidad en tareas de programacion; conviene validarlo empiricamente.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen del dispositivo, lo que resulta adecuado para prototipos con informacion sensible.
+- Evaluacion comparativa de variantes de cuantizacion (bf16 vs f16) en hardware Apple M1-M3 frente a M4/M5.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un modelo MLX para Apple Silicon, se usa memoria unificada. El repo pesa ~32,15 GB, por lo que se recomienda un equipo con al menos 36-48 GB de memoria unificada para dejar margen al contexto y a la cache KV.
-- GPU recomendadas: Apple Silicon con memoria unificada (M1/M2/M3/M4 Pro, Max o Ultra). No esta pensado para GPU NVIDIA, ya que la libreria es MLX.
-- Cabe en consumer GPU: si, en equipos Apple con memoria unificada suficiente; no en GPU consumer NVIDIA de 24 GB (RTX 4090) por el tamano del checkpoint.
-- Opciones de despliegue: MLX con la herramienta Butter (comando `wbutter generate`), segun la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM/memoria estimada para inferencia: aproximadamente 32,2 GB de pesos mas overhead de contexto y activaciones; se recomienda al menos 40-48 GB de memoria unificada para uso comodo.
+- GPU recomendadas: Apple Silicon con soporte nativo BF16 (M4/M5) para la variante bf16; M1-M3 deben usar la variante f16 para evitar conversion en carga. En NVIDIA Ampere o superior tambien es adecuado el BF16, aunque MLX esta orientado a Apple.
+- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada de 48 GB o mas (por ejemplo, M4 Max 64 GB). No cabe en GPUs de consumo con 24 GB o menos.
+- Opciones de despliegue: libreria MLX y la herramienta Butter (comando wbutter). No se mencionan vLLM, llama.cpp ni Ollama para este formato.
+- Latencia y throughput: no disponible en la informacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Waffuru/Qwen4-35B-A3B-4bit | 55.964.573.296 | no disponible | Apache 2.0 | safetensors MLX 4-bit | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | Apache 2.0 (segun tag) | no disponible | Hugging Face |
-| Otros modelos MoE multimodales de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Waffuru/Qwen4-35B-A3B-4bit | 55,96B (nominal 35B) | no disponible | Apache 2.0 | safetensors MLX 4-bit | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B (nominal) | no disponible | Apache 2.0 | safetensors BF16 | Hugging Face |
+| Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-f16 | 55,96B (nominal 35B) | no disponible | Apache 2.0 | safetensors MLX 4-bit F16 | Hugging Face |
 
-No se dispone de datos de rendimiento para comparar con alternativas concretas. La comparativa se limita al modelo base y a la ausencia de informacion sobre otros modelos comparables.
+La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de informacion sobre modelos alternativos de la misma categoria en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion 4-bit puede degradar la calidad respecto al modelo base en tareas sensibles, especialmente en razonamiento complejo o generacion de codigo, aunque no se han publicado evaluaciones.
-- El modelo esta disenado para MLX y Apple Silicon; no es directamente compatible con ecosistemas CUDA como vLLM o TGI.
-- No se especifican los idiomas soportados, por lo que el rendimiento en castellano es incierto.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base Qwen4-35B-A3B y las condiciones de los datos de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad; usar con cautela en produccion.
-- La fecha de creacion (2026-12-04) es futura respecto a la informacion habitual, lo que puede indicar un artefacto de metadata; conviene verificar la integridad del checkpoint.
+- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo original en BF16, especialmente en tareas de razonamiento complejo o generacion de codigo.
+- La discrepancia entre los 55,96B parametros reales y los 35B nominales de la nomenclatura no se explica; conviene verificar el comportamiento real del modelo.
+- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de idioma del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base Qwen4-35B-A3B por si hubiera condiciones adicionales.
+- El modelo esta optimizado para MLX y hardware Apple; en otras plataformas el rendimiento puede no ser optimo o requerir conversion.
+- La variante bf16 requiere hardware con soporte nativo BF16; en M1-M3 se debe usar la variante f16 para evitar penalizacion en carga.
+- No hay informacion sobre tool calling, agentes o modo thinking, por lo que no se deben asumir estas capacidades en produccion sin validacion previa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Waffuru/Qwen4-35B-A3B-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Herramienta Butter (mencionada en la model card): no disponible enlace directo en la informacion proporcionada.
+- Variante f16: https://huggingface.co/Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-f16
+- Repositorio del modelo base (revision): c06f0c19d9411aba77f8d5948f69ae825c7161cb

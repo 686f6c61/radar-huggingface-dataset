@@ -1,86 +1,83 @@
 # netprojects/Inkling-2-Mini-codex-adapted-LayerFit-MLX-2bit
 
 ## Resumen
+Inkling-2-Mini-codex-adapted-LayerFit-MLX-2bit es una cuantizacion mixta de precision ultrabaja (2 bits) del modelo Inkling-2-Mini-codex-adapted, publicada por el usuario netprojects en Hugging Face. Sobre el checkpoint base se ha fusionado un adaptador LoRA de Harness Hub orientado a tareas de tipo Codex (generacion y edicion de codigo asistida por agente) en 96 tensores de atencion en BF16, que despues se recuantizaron al esquema LayerFit. El resultado es un artefacto de 9,4 GB con 26.070.385.152 parametros totales, pensado exclusivamente para inferencia de texto en Apple Silicon mediante la libreria MLX.
 
-Inkling-2-Mini-codex-adapted-LayerFit-MLX-2bit es una cuantizacion mixta de 2 bits del modelo Inkling-2-Mini-codex-adapted, publicada por el usuario netprojects para ejecucion en Apple Silicon mediante la libreria MLX. El modelo base procede de harness-hub y lleva integrado un adaptador LoRA orientado a tareas de tipo Codex (generacion de codigo y asistencia de programacion). Esta build concreta fusiona dicho adaptador en 96 tensores de atencion en BF16 y posteriormente los recuantiza siguiendo el esquema LayerFit, con un total de 26.070.385.152 parametros reales segun los safetensors del repositorio.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso concreto de compresion agresiva para hardware de consumo: el objetivo es ejecutar un modelo de aproximadamente 26.000 millones de parametros en memoria unificada de Mac, sacrificando la torre de vision y el drafter especulativo, que quedan excluidos del repositorio. Por otro, ilustra el patron de publicacion "LayerFit" del autor, que mantiene variantes a 2 y 4 bits con el mismo layout de tensores para facilitar el intercambio.
 
-La caracteristica principal de esta version es que es exclusivamente de texto: se han eliminado el torre de vision y los pesos del drafter especulativo, por lo que no acepta imagenes. El repositorio ocupa 9,4 GB e incluye un script `serve_text.py` para levantar un servidor HTTP local compatible con una API de texto, pensado para ejecutarse con Python 3.12 y `mlx-vlm==0.8.2`.
-
-Su relevancia es acotada pero concreta: permite probar un modelo de aproximadamente 26.000 millones de parametros en hardware Apple Silicon con un peso en disco muy reducido (2 bits efectivos), a costa de una perdida de calidad frente a la build de 4 bits, que el propio autor recomienda cuando la vision es importante. La licencia es Apache-2.0 y el modelo no registra descargas ni likes en el momento de la consulta.
+Conviene subrayar que se trata de un artefacto derivado, no de un modelo original: hereda la licencia Apache-2.0 del checkpoint base y del adaptador, pero no aporta datos propios de entrenamiento ni evaluaciones de calidad mas alla de una prueba de humo de tool calling descrita en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion multi-cabeza; build MLX con cuantizacion mixta LayerFit (2 bits) sobre 96 tensores de atencion |
+| Arquitectura | Transformer (familia Inkling-2, variante Mini); pesos cuantizados con esquema LayerFit mixto |
 | Parametros totales | 26.070.385.152 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2 bits (LayerFit mixta); existe build de 4 bits del mismo autor |
+| Tipos de cuantizacion | 2 bits mixto (LayerFit); el autor referencia tambien una variante a 4 bits |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de la familia Inkling-2 en su variante Mini, con aproximadamente 26.000 millones de parametros. Sobre el se aplico un LoRA de Harness Hub etiquetado como "codex-adapted", fusionado en 96 tensores de atencion en BF16 (revision del adaptador `a82c463b5c7715d35baed9a9d58b155756c84ef5`). Posteriormente esos tensores se recuantizaron al layout LayerFit estandar del autor, un esquema de precision mixta que asigna 2 bits a la mayor parte de los pesos y conserva mayor precision en capas seleccionadas.
 
-El modelo base es un transformer de aproximadamente 26.000 millones de parametros. Sobre el se aplico un adaptador LoRA de Harness Hub orientado a tareas de tipo Codex (revision `a82c463b5c7715d35baed9a9d58b155756c84ef5`), que fue fusionado en 96 tensores de atencion en BF16. Posteriormente esos tensores se recuantizaron al diseno LayerFit estandar del autor, una cuantizacion mixta de 2 bits que asigna precision variable por capa o por tensor para minimizar la degradacion.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF, DPO u otros) del modelo base. Tampoco se detalla si el modelo emplea decodificacion especulativa en su version original: la model card menciona que los pesos del drafter especulativo se excluyen de esta build, lo que sugiere que el modelo base si los incorporaba, pero no se aportan detalles tecnicos sobre ellos.
+Este build concreto excluye dos componentes presentes en el modelo original: la torre de vision y los pesos del drafter especulativo. Por tanto, no acepta imagenes ni aprovecha decodificacion especulativa. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La unica validacion documentada es una prueba de humo: una llamada a herramienta via API estructurada con argumentos correctos y un turno posterior que consume el resultado de la herramienta.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Asistencia a programacion y generacion de codigo, heredada del adaptador Codex fusionado.
-- Soporte de tool calling estructurado: el autor indica que la exportacion paso una prueba de humo con una llamada a herramienta con argumentos correctos y un seguimiento que uso el resultado de la herramienta.
-- Capacidades de agente multi-paso: no certificadas; la prueba realizada es un smoke test, no una evaluacion amplia de calidad agéntica.
-- Capacidades multilingues: no disponibles.
-- Vision: no soportada en esta build (torre de vision excluida).
-- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y de codigo, heredadas del checkpoint base y del adaptador Codex fusionado.
+- Tool calling / function calling: la model card confirma una llamada estructurada correcta en la prueba de humo.
+- Razonamiento multi-paso limitado al uso de herramientas; no hay evaluacion publicada de calidad agentica mas amplia.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision: no soportada en este build (torre de vision excluida); el autor remite a la variante de 4 bits.
+- Decodificacion especulativa: no disponible (drafter excluido).
+- Modo de razonamiento explicito (thinking mode): no disponible.
 
 ## Casos de uso
-
-- Prototipado local en Mac: levantar un servidor de texto con `serve_text.py` en un Apple Silicon para probar rapidamente un modelo de 26.000 millones de parametros sin depender de la nube, gracias a los 9,4 GB de peso en disco.
-- Pruebas de integracion de tool calling: validar pipelines que envian llamadas a funciones estructuradas y consumen sus resultados, usando la API de texto expuesta por el runner incluido.
-- Asistencia de codigo en local: aprovechar el adaptador Codex para autocompletado, explicacion o refactorizacion de fragmentos, aceptando la perdida de calidad propia de la cuantizacion a 2 bits.
-- Evaluacion comparativa de cuantizaciones: contrastar esta build de 2 bits con la de 4 bits del mismo autor para medir el impacto en calidad y en uso de memoria en el mismo hardware.
-- Experimentacion academica con cuantizacion mixta: estudiar el comportamiento de LayerFit a 2 bits sobre un transformer de 26.000 millones de parametros en entornos con memoria unificada limitada.
-- Chat de texto de baja latencia en dispositivos Apple: desplegar un asistente conversacional sencillo en local donde la huella de memoria es el factor critico y no se requiere vision.
+- Asistente de codigo en local sobre Mac: el modelo puede integrarse en un editor o CLI en Apple Silicon con 9,4 GB de pesos, ofreciendo autocompletado y explicacion de fragmentos sin enviar codigo a la nube.
+- Automatizacion de tareas de refactorizacion guiada por herramientas: gracias al soporte de tool calling verificado, puede encadenar lecturas de ficheros y ediciones en un pipeline de scripts controlado por el desarrollador.
+- Prototipado de agentes en entornos con memoria unificada limitada: util para validar disenos de bucle agente antes de migrar a un modelo mayor o a la variante de 4 bits.
+- Generacion de documentacion tecnica y comentarios de codigo: el adaptador Codex favorece respuestas orientadas a codigo, y el modelo puede redactar docstrings y guias a partir de fuentes locales.
+- Educacion y experimentacion con cuantizacion extrema: sirve como banco de pruebas para estudiar la degradacion de calidad al pasar de BF16 a 2 bits en un modelo de 26B.
+- Sustitucion de API en entornos air-gapped: al ejecutarse con MLX y `serve_text.py`, permite desplegar un endpoint de texto local sin dependencias externas.
+- Chat tecnico de proposito general: conversacion multi-turno sobre temas de ingenieria, siempre que el contexto requerido quepa en la ventana del modelo base (no documentada).
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La unica evidencia de funcionamiento es una prueba de humo de tool calling descrita en la model card, que el propio autor califica como no representativa de una comparacion amplia de calidad agéntica.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta una prueba de humo de tool calling estructurado, sin metricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: no disponible de forma explicita; el repositorio pesa 9,4 GB, por lo que se requiere al menos esa cantidad de memoria libre para cargar los pesos, mas overhead de ejecucion.
-- GPU recomendadas: hardware Apple Silicon (la libreria es MLX); no se indica compatibilidad con CUDA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente (orientativamente 16 GB o mas, aunque el dato exacto no esta publicado).
-- Opciones de despliegue: el runner incluido `serve_text.py` con `mlx-vlm==0.8.2` y Python 3.12; no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta build.
+- VRAM/memoria unificada estimada: el repositorio ocupa 9,4 GB en safetensors; en ejecucion hay que sumar overhead de activaciones y cache KV, por lo que se recomienda un minimo de 16 GB de memoria unificada y 24-32 GB para contextos largos.
+- Hardware objetivo: Apple Silicon (M-series) con MLX; no es un build para CUDA.
+- GPU recomendadas: no aplica en sentido estricto; el autor disena el artefacto para Mac. En GPUs NVIDIA habria que reconvertir los pesos a otro formato, algo no soportado por este repositorio.
+- Cabe en GPU de consumo: si, en Mac con memoria unificada suficiente (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max con 24 GB o mas).
+- Despliegue: `mlx-vlm==0.8.2` con Python 3.12 y el script incluido `serve_text.py` (`python -B ./serve_text.py --model . --host 127.0.0.1 --port 8000`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-codex-adapted-LayerFit-MLX-2bit | 26.070.385.152 | no disponible | 2 bits LayerFit | apache-2.0 | MLX, solo texto |
-| Inkling-2-Mini-codex-adapted-LayerFit-MLX-4bit | no disponible | no disponible | 4 bits LayerFit | apache-2.0 | MLX, con vision |
-| Inkling-2-Mini-LayerFit-MLX-2bit | no disponible | no disponible | 2 bits LayerFit | no disponible | MLX |
+| Inkling-2-Mini-codex-adapted-LayerFit-MLX-2bit | 26,07B | no disponible | 2 bits LayerFit | Apache-2.0 | Solo texto, MLX, sin drafter |
+| Inkling-2-Mini-codex-adapted-LayerFit-MLX-4bit | no disponible | no disponible | 4 bits LayerFit | Apache-2.0 | Incluye vision segun el autor |
+| harness-hub/Inkling-2-Mini-codex-adapted (base) | no disponible | no disponible | BF16 | Apache-2.0 | Checkpoint de referencia con LoRA fusionado |
 
-La comparativa se limita a las builds del mismo autor y familia, ya que no se dispone de datos de rendimiento ni de especificaciones de contexto que permitan contrastar con modelos de otras familias.
+No se dispone de datos de rendimiento comparado entre estas variantes; la unica diferencia documentada es la presencia o ausencia de vision y el nivel de cuantizacion.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion a 2 bits implica una degradacion de calidad esperable frente a la build de 4 bits; el autor recomienda esta ultima cuando la fidelidad o la vision son relevantes.
-- No acepta imagenes: la torre de vision y el drafter especulativo estan excluidos.
-- La unica validacion publicada es un smoke test de tool calling, no una certificacion de cliente Codex ni una evaluacion agéntica amplia.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto, lo que limita la evaluacion para produccion.
-- La licencia Apache-2.0 permite uso comercial, pero deben revisarse los ficheros `LICENSE` y `NOTICE` incluidos.
-- El modelo no registra descargas ni likes, por lo que no hay senal de validacion por parte de la comunidad.
-- Requiere un entorno muy especifico (Python 3.12, `mlx-vlm==0.8.2`, Apple Silicon) que puede complicar el despliegue en infraestructura estandar.
+- La cuantizacion a 2 bits implica una perdida de calidad no cuantificada; no hay evaluaciones publicadas que permitan estimar la degradacion frente al base en BF16 o en 4 bits.
+- Sin torre de vision: no procesa imagenes; para cargas multimodales hay que usar la variante de 4 bits.
+- Sin drafter especulativo: no hay aceleracion por decodificacion especulativa.
+- La validacion agentica se limita a una prueba de humo; no es una certificacion de cliente Codex ni una comparacion de calidad agentica.
+- Riesgo de alucinacion inherente a los modelos generativos; mayor en tareas de codigo donde el modelo puede inventar APIs o firmas.
+- Sesgos: no documentados en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se garantiza un rendimiento adecuado en castellano.
+- Licencia Apache-2.0 permite uso comercial, pero se debe conservar `LICENSE` y `NOTICE` y respetar las condiciones del checkpoint base y del adaptador.
+- Dependencia de una version concreta de `mlx-vlm` (0.8.2) y Python 3.12; cambios de version pueden romper la carga de pesos.
+- Repositorio con muy baja adopcion (345 descargas, 1 like) y creado en diciembre de 2026; no hay historial de mantenimiento a largo plazo.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/netprojects/Inkling-2-Mini-codex-adapted-LayerFit-MLX-2bit
-- Build de 4 bits del mismo autor: https://huggingface.co/netprojects/Inkling-2-Mini-codex-adapted-LayerFit-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/netprojects/Inkling-2-Mini-codex-adapted-LayerFit-MLX-2bit
+- Variante de 4 bits: https://huggingface.co/netprojects/Inkling-2-Mini-codex-adapted-LayerFit-MLX-4bit
 - Layout LayerFit de referencia: https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-2bit/tree/24dfe3a357af9da6c608a9a2ef838047d9df4308
 - Modelo base: https://huggingface.co/harness-hub/Inkling-2-Mini-codex-adapted

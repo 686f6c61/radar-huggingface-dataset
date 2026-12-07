@@ -2,100 +2,101 @@
 
 ## Resumen
 
-BH-Speech-1-2B es un modelo de reconocimiento automático del habla (ASR) para bosnio (ijekavica, alfabeto latino) publicado por BH-Language-AI. Se plantea como un ajuste fino de `openai/whisper-large-v3`, un transformer encoder-decoder de aproximadamente 1.550 millones de parámetros, y su objetivo declarado es la transcripción de reuniones, subtitulado, agentes de voz y accesibilidad. El identificador del repositorio sugiere 2B parámetros, pero la base real es Whisper large-v3 (1,55B); el nombre comercial no se corresponde con un tamaño verificado en la información disponible.
+BH-Speech-1-2B v0 es un modelo de reconocimiento automatico del habla (ASR) especializado en bosnio, desarrollado por BH-Language-AI (Kolektiv d.o.o. y Gamatrade d.o.o.). Se trata de un ajuste fino completo de `openai/whisper-large-v3` sobre el split `bs_ba` del corpus FLEURS, orientado a la transcripcion de voz en bosnio en escritura latina y variante ijekavica. Es el primer modelo publicado de la serie BH-Speech, cuyo objetivo declarado es cubrir transcripcion de reuniones, subtitulado, agentes de voz y accesibilidad.
 
-El dato crítico es que el modelo **no está entrenado**: la model card lo indica de forma explícita ("NIJE TRENIRAN", "težine ne postoje"). El repositorio contiene únicamente la tarjeta de proyecto, sin pesos, sin configuración de tokenizer y sin artefactos de inferencia. Cualquier llamada a `pipeline()` o clonación del repositorio devuelve solo documentación, no un modelo funcional.
+El modelo parte de la arquitectura encoder-decoder de Whisper (transformer con atencion completa) y conserva el tokenizer y la configuracion de generacion del modelo base, con `language: bs` y `task: transcribe` ya fijados en `generation_config.json`. Aunque la ficha de Hugging Face reporta 1.543.490.560 parametros en safetensors (de ahi el sufijo "2B" del nombre), el modelo base whisper-large-v3 tiene 1.550 millones de parametros, por lo que el identificador comercial no coincide exactamente con el recuento real de pesos.
 
-Su relevancia es, por tanto, documental y de planificación: fija la base (Whisper large-v3, revisión `06f233f`), el conjunto de datos (FLEURS `bs_ba`, aproximadamente 12 horas, 4.416 filas con particiones 3.091/400/925), la métrica de evaluación (WER/CER sobre el test congelado de 925 muestras) y el baseline externo de referencia (BuzzASR/bosnian, WER 13,46, CER 3,59). No debe evaluarse como un modelo desplegable.
+Su relevancia actual es doble: por un lado, cubre un idioma con muy poca cobertura ASR de calidad (bosnio), y por otro, establece una linea base reproducible con evaluacion congelada sobre FLEURS. El autor reconoce explicitamente que no es estado del arte: queda por debajo de la referencia externa BuzzASR/bosnian (WER 13,46 % frente a 14,83 %). La licencia Apache 2.0 y el formato estandar de `transformers` facilitan su adopcion en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3, ajuste fino planificado) |
-| Parámetros totales | 1.550 millones (heredados de Whisper large-v3; no verificados en este repositorio, que no contiene pesos) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 30 segundos de audio por ventana (límite arquitectónico de Whisper; no confirmado explícitamente en la información disponible) |
-| Tipos de cuantización | no disponible (no se publican pesos) |
-| Idiomas soportados | bosnio (`bs`); el ajuste fino se limita a bosnio |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (el repositorio no contiene pesos; se planifica safetensors vía `transformers`) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3) |
+| Parametros totales | 1.543.490.560 (safetensors) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (Whisper large-v3 procesa ventanas de audio de 30 s) |
+| Tipos de cuantizacion | no disponible en la model card (pesos en bf16; compatible con cuantizacion estandar de transformers) |
+| Idiomas soportados | bosnio (`bs`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Modelo base | openai/whisper-large-v3 |
+| Tarea | automatic-speech-recognition (transcribe) |
+| Tamano del repo | 3,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper large-v3: encoder de audio con espectrograma log-Mel y decoder autorregresivo con atención cruzada, entrenado originalmente por OpenAI sobre 680.000 horas de audio débilmente supervisado y 5 millones de horas de datos pseudoetiquetados (cifras del modelo base, no del ajuste). El ajuste fino planificado sobre `google/fleurs` config `bs_ba` cubriría aproximadamente 12 horas de audio a 16 kHz, con 3.091 filas de entrenamiento, 400 de validación y 925 de test reservado y nunca visto durante el entrenamiento.
+El modelo es un ajuste fino completo (full fine-tune) de `openai/whisper-large-v3`, un transformer encoder-decoder con atencion completa disenado para ASR multitarea. No se empleo LoRA: la model card indica que `peft` 0.21.2 entra en conflicto con `transformers` 5.19 en Whisper, por lo que se opto por actualizar todos los pesos en bf16. El tokenizer se actualizo el 2026-12-05, segun la propia model card.
 
-El plan de entrenamiento contempla una evaluación de baseline previa, una decisión entre LoRA y ajuste fino completo, y una evaluación congelada sobre el test de FLEURS `bs_ba`. No se ha ejecutado ninguno de estos pasos según la información disponible, y no se documentan hiperparámetros, número de épocas, composición exacta del dataset más allá de FLEURS ni uso de RLHF o DPO. El autor declara una política explícita de no fabricar métricas: toda cifra debe provenir de una ejecución real.
+El entrenamiento se realizo sobre el split `bs_ba` de FLEURS en formato raw (tsv + wav): 3.091 clips de entrenamiento, 400 de desarrollo y 925 de test, con licencia CC-BY-4.0 y atribucion obligatoria. Se entrenaron 3 epocas con LR 1e-5, 200 pasos de warmup, batch efectivo de 8x4 y una perdida final de 1,754. El computo se ejecuto en LUMI dev-g (MI250X GCD, ROCm, job 24048537). No se menciona RLHF ni DPO; es un ajuste supervisado puro sobre transcripciones. El test se toco una sola vez tras el entrenamiento, pero las hipotesis por clip y el log de evaluacion no estan publicados en el repositorio.
 
 ## Capacidades
 
-- Reconocimiento de voz a texto en bosnio (ijekavica, alfabeto latino), una vez existan pesos.
-- Transcripción de audio de 16 kHz mediante el pipeline estándar de `transformers` (`automatic-speech-recognition`) con `language="bosnian"` y `task="transcribe"`.
-- Traducción de voz a texto, en teoría heredada de Whisper large-v3, aunque la model card solo documenta la tarea de transcripción.
-- Detección de idioma y marcas temporales de segmentos: capacidades del modelo base no declaradas para este ajuste.
-- Diarización de hablantes y TTS: anunciadas como líneas futuras de la serie BH-Speech, fuera de este repositorio.
-- Tool calling, modo de razonamiento, visión, audio generativo y agentes multi-paso: no disponibles; es un modelo ASR puro.
-- Multilingüismo: no disponible; el alcance declarado es exclusivamente bosnio.
+- Transcripcion de voz a texto en bosnio (escritura latina, variante ijekavica).
+- Reconocimiento automatico del habla con el pipeline estandar `automatic-speech-recognition` de `transformers`.
+- Configuracion de generacion preajustada (`language: bs`, `task: transcribe`), por lo que funciona sin pasar `generate_kwargs`.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible` en los tags).
+- No incluye diarizacion ni TTS: la model card indica que esas direcciones estan planificadas para la serie, pero no estan en este repositorio.
+- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripción de reuniones en bosnio: una vez publicados los pesos, el pipeline de `transformers` procesaría audio de 16 kHz en ventanas de 30 segundos para generar actas o resúmenes posteriores. La utilidad real depende de que el ajuste fino supere el baseline de WER 13,46.
-- Subtitulado automático de vídeo: la salida de texto por segmentos permitiría generar subtítulos en bosnio para contenido educativo o institucional, con revisión humana obligatoria dado el WER esperado.
-- Agentes de voz para atención ciudadana: la transcripción podría alimentar un LLM posterior en un pipeline de voz a texto más razonamiento, en escenarios de administración pública en Bosnia y Herzegovina.
-- Accesibilidad: transcripción en tiempo casi real de clases y eventos para personas con discapacidad auditiva, usando el modelo como componente ASR de un sistema mayor.
-- Archivística y documentación histórica: digitalización de entrevistas y archivos orales en bosnio, donde un WER en el rango del 13 % exige corrección humana pero reduce el coste de transcripción manual.
-- Evaluación comparativa de ASR de bajo recurso: el repositorio sirve como referencia metodológica (test congelado FLEURS `bs_ba`, 925 muestras) para comparar futuros ajustes de Whisper en bosnio.
-- Generación de datos de entrenamiento: transcripciones pseudoetiquetadas de audio bosnio para alimentar otros modelos de la serie (diarización, TTS).
-
-Ninguno de estos casos es ejecutable hoy: el repositorio no contiene pesos.
+- Transcripcion de reuniones: el modelo convierte audio de reuniones en bosnio a texto para actas y resumenes posteriores; su ajuste especifico al idioma mejora la precision frente al whisper-large-v3 sin ajustar (WER 14,83 % frente a 18,14 % en dev/100).
+- Subtitulado automatico: genera transcripciones con marcas de tiempo mediante el pipeline de `transformers` para producir subtitulos en bosnio en plataformas de video.
+- Agentes de voz: sirve como capa ASR en un pipeline de asistente conversacional en bosnio, alimentando el texto a un LLM o a un sistema de comandos.
+- Accesibilidad: transcripcion en tiempo casi real de contenido hablado para personas con discapacidad auditiva en entornos de habla bosnia.
+- Archivado y busqueda de audio: indexacion de grabaciones (podcasts, entrevistas, llamadas) para permitir busqueda por texto sobre el contenido hablado.
+- Investigacion linguistica y NLP de bajos recursos: linea base reproducible y con licencia permisiva para experimentos sobre ASR en bosnio y lenguas eslavas del sur.
+- Integracion en pipelines de produccion con `transformers` y despliegue en endpoints de Hugging Face, dado el formato estandar y la licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica el baseline externo de referencia sobre el test congelado FLEURS `bs_ba` (925 muestras). No hay resultados propios porque el modelo no está entrenado.
+Evaluacion congelada sobre FLEURS `bs_ba` test (925 clips, nunca vistos en entrenamiento). Normalizacion con `BasicTextNormalizer` (minusculas).
 
-| Modelo | CER ↓ | WER ↓ | Estado |
+| Modelo | WER ↓ | CER ↓ | Estado |
 |---|---|---|---|
-| BuzzASR/bosnian (MIT, ajuste de whisper-large-v3) | 3,59 | 13,46 | Referencia externa |
-| BH-Speech-1-2B | — | — | No entrenado, sin pesos |
+| whisper-large-v3 zero-shot (dev/100) | 18,14 | 6,96 | linea base del autor |
+| BH-Speech-1-2B v0 (test) | 14,83 | 5,31 | publicado |
+| BuzzASR/bosnian (referencia externa, test) | 13,46 | 3,59 | MIT |
 
-No se han publicado resultados de benchmarks propios en la información disponible.
+Resultados en dev: WER 14,92 % / CER 5,52 %. La model card advierte que las hipotesis por clip y el log de evaluacion del resultado de test no estan publicados en el repositorio, por lo que la cifra no es reproducible a partir de los ficheros disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir pesos. Como referencia del modelo base Whisper large-v3, la inferencia en fp16 requiere aproximadamente 3-4 GB de VRAM; en int8, alrededor de 2 GB.
-- GPU recomendadas: no disponible para este modelo. Para el equivalente Whisper large-v3: cualquier GPU con 4 GB o más de VRAM en fp16 (RTX 3060, RTX 4060, RTX 4090) y A100/H100 para procesamiento por lotes de alto volumen.
-- GPU de consumo: sí cabría en tarjetas de 8 GB o más en fp16, y en 4 GB con cuantización int8, asumiendo que los pesos finales mantengan el tamaño de Whisper large-v3.
-- Opciones de despliegue: `transformers` (documentado en la model card), y por compatibilidad con Whisper large-v3, potencialmente faster-whisper, vLLM y WhisperX; ninguna de estas integraciones está verificada para este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: aproximadamente 3,1 GB de pesos mas memoria de activaciones y cache; en la practica, unos 4-6 GB para audio de 30 s.
+- GPU recomendadas: A100, H100 o L40S para despliegue de alta concurrencia; MI250X (empleada en el entrenamiento) tambien es valida.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090). Con cuantizacion a 8 bits o 4 bits el requisito baja a unos 2-3 GB.
+- Opciones de despliegue: `transformers` (pipeline oficial), TGI, vLLM (soporte ASR segun version), y conversion a otros formatos para inferencia optimizada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | WER (FLEURS bs_ba) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | WER bosnio (FLEURS) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BH-Speech-1-2B | 1,55B (base Whisper large-v3) | 30 s | — (no entrenado) | Apache-2.0 | Sin pesos |
-| BuzzASR/bosnian | 1,55B (Whisper large-v3 FT) | 30 s | 13,46 | MIT | Pesos publicados |
-| openai/whisper-large-v3 | 1,55B | 30 s | no disponible para bs_ba | Apache-2.0 | Pesos publicados |
+| BH-Speech-1-2B v0 | 1,54 B | ventanas de 30 s | 14,83 % | Apache 2.0 | Hugging Face |
+| openai/whisper-large-v3 (zero-shot) | 1,55 B | ventanas de 30 s | 18,14 % (dev/100) | MIT | Hugging Face |
+| BuzzASR/bosnian | no disponible | no disponible | 13,46 % | MIT | Hugging Face |
 
-La comparación directa es desfavorable en disponibilidad: el único modelo bosnio con métricas verificadas en la información proporcionada es BuzzASR/bosnian, que sirve además como baseline del proyecto. Whisper large-v3 sin ajuste no tiene cifra publicada para este test en la documentación disponible.
+El modelo mejora claramente al whisper-large-v3 sin ajustar en bosnio, pero queda por debajo de BuzzASR/bosnian en WER y CER. La ventaja de BH-Speech-1-2B es su licencia Apache 2.0, su integracion directa con `transformers` y la documentacion de su receta de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- El modelo no está entrenado y no contiene pesos: cualquier intento de uso devuelve solo la tarjeta del repositorio. No es desplegable en producción.
-- El nombre "2B" no coincide con el tamaño de Whisper large-v3 (1,55B); no se documenta una ampliación de parámetros.
-- El WER de referencia (13,46) corresponde a un modelo externo, no a este; no debe citarse como rendimiento propio.
-- El conjunto de datos de entrenamiento planificado (FLEURS `bs_ba`) es de dominio y temática limitados, lo que puede reducir la generalización a audio espontáneo, ruidoso o con acentos regionales.
-- El autor descarta explícitamente `shunyalabs/bosnian-speech-dataset` por licencia no confirmada y posible repackaging de FLEURS, y señala que el subconjunto bosnio de Common Voice no está verificado.
-- Licencia Apache-2.0 permite uso comercial, pero al no existir pesos la licencia es teórica hasta la publicación.
-- Riesgo de alucinación: inherente a los modelos Whisper en segmentos silenciosos o con ruido; no evaluado para este ajuste.
-- Sesgos: no documentados; la evaluación sobre un único test de FLEURS no cubre variación dialectal, género ni edad de los hablantes.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (26 de noviembre de 2026), lo que refuerza su carácter de anuncio y no de artefacto estable.
+- No es estado del arte: queda por debajo de la referencia externa BuzzASR/bosnian (13,46 % WER frente a 14,83 %).
+- Solo soporta bosnio; no se documenta cobertura multilingue.
+- El resultado de test no es reproducible con los ficheros del repositorio (no se publican hipotesis por clip ni log de evaluacion).
+- El nombre "2B" no coincide con el recuento real de parametros (1,54 B en safetensors; 1,55 B en el modelo base).
+- El corpus Common Voice bs no se utilizo por estar solo disponible a traves de Mozilla Data Collective; esto limita la diversidad de datos.
+- Riesgo de alucinacion en audio ruidoso o con acentos no representados en FLEURS; no se documentan analisis de sesgos.
+- No incluye diarizacion ni TTS; el repositorio antiguo `bh-speech-asr` esta deprecado.
+- La licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento (FLEURS) exigen atribucion CC-BY-4.0.
+- Los mirrors en GitCode, AtomGit y CSDN pueden no estar actualizados (por ejemplo, el tokenizer del 2026-12-05); la unica version oficial es la de Hugging Face.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BH-Language-AI/bh-speech-1-2b
-- Repositorio del proyecto: https://github.com/BH-Language-AI/bh-speech
-- Colección BH-Speech: https://huggingface.co/collections/BH-Language-AI/bh-speech
+- Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bh-speech-1-2b
+- Coleccion BH-Speech: https://huggingface.co/collections/BH-Language-AI/bh-speech
+- Repositorio archivado (deprecado): https://huggingface.co/BH-Language-AI/bh-speech-asr
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Baseline de referencia: https://huggingface.co/BuzzASR/bosnian
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Paper de Whisper: https://arxiv.org/abs/2212.04356
+- Benchmark CUA (ScreenSpot-Pro): https://doi.org/10.5281/zenodo.24732632
+- Repositorio CUA: https://github.com/gamai-io/cua
+- Evidencia de acciones firmadas (gama-mandate): https://doi.org/10.5281/zenodo.24732646

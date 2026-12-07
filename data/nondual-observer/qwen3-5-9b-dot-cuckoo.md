@@ -2,125 +2,114 @@
 
 ## Resumen
 
-Cuckoo v1 es una compilación cuantizada a 4 bits del modelo Qwen3.5-9B, desarrollada por Igor M. Zhuk (bajo el alias Nondual-Observer) y publicada bajo licencia Apache-2.0. Se trata de una cuantización "data-free" que no requiere textos de calibración, lo que la distingue de los esquemas tradicionales de cuantización post-entrenamiento que dependen de un conjunto de calibración representativo. El resultado es un artefacto de 4,45 GB, aproximadamente el 27 % del peso del modelo original en 16 bits, que preserva las capas de normalización y las compuertas de memoria recurrente en FP32.
+Cuckoo v1 es una compilación cuantizada a 4 bits del modelo Qwen3.5-9B, desarrollada por Igor M. Zhuk bajo el seudónimo Nondual-Observer. Se trata de una cuantización sin datos de calibración (data-free) que reduce el peso del modelo a 4,45 GB, aproximadamente el 27 % del tamaño original en 16 bits, manteniendo las capas de normalización y las puertas de memoria recurrente en FP32. El modelo base es un transformer de 8,95B parámetros con una ventana de contexto nativa de 262K tokens.
 
-El modelo se apoya en la arquitectura híbrida de Qwen3.5-9B, que combina capas de atención completa con capas recurrentes GatedDeltaNet, y mantiene el contexto nativo de 262 000 tokens. La innovación principal declarada por el autor es la aplicación de 114 rotaciones exactas que preservan la norma en las capas 28 a 31, con el objetivo de reparar el cierre de razonamiento sin reentrenamiento. Las capas 0 a 27 permanecen intactas.
+La propuesta diferencial de Cuckoo v1 no es solo la compresión, sino la denominada "edición esférica de pesos" (spherical weight editing) aplicada mediante 114 rotaciones que preservan la norma en las capas 28 a 31. Según el autor, estas rotaciones reparan el cierre de razonamiento sin reentrenamiento, lo que permite un único perfil de decodificación (temperatura 0,6, presence penalty 0,75, top-p 0,95, top-k 20) válido tanto para código como para matemáticas e instrucciones. Esto contrasta con el modelo base, que requiere perfiles contradictorios según la tarea.
 
-La relevancia de esta ficha radica en que propone un perfil de decodificación unificado (temperatura 0,6, presencia 0,75, top-p 0,95, top-k 20) que, según el autor, funciona de forma consistente en código, matemáticas, ciencia e instrucciones, evitando los dos perfiles contradictorios que requiere el modelo base. Incluye además un acelerador opcional de predicción multi-token (MTP) de 123 MB.
+El modelo se distribuye con la librería propietaria `cuckoo-sph` y una licencia de investigación no comercial. Incluye un acelerador opcional de predicción multi-token (MTP) de 123 MB y declara velocidades de 46 tok/s en Apple M1 Max, que suben a 59 tok/s con MTP. Su relevancia actual radica en explorar técnicas de cuantización extrema sin calibración y en la preservación de contexto largo en entornos con recursos limitados, aunque su ecosistema y licencia limitan su adopción en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con capas GatedDeltaNet recurrentes y capas de atención completa (base Qwen3.5-9B) |
-| Parametros totales | 8,95 mil millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262 000 tokens nativos; cache verificada hasta 260K |
-| Tipos de cuantizacion | 4 bits data-free; capas de normalización y compuertas recurrentes en FP32; MTP opcional en 123 MB |
-| Idiomas soportados | en, ru, zh (según model card); ar aparece en tags pero no en el campo language |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (librería cuckoo-sph; repo de 4,9 GB) |
+| Arquitectura | Transformer (base Qwen3.5-9B) con Gated DeltaNet y MTP opcional; cuantización 4-bit con rotaciones esféricas en capas 28-31 |
+| Parametros totales | 8,95B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262K tokens nativos (256K declarados en tags) |
+| Tipos de cuantizacion | 4-bit (data-free); capas de normalización y puertas recurrentes en FP32; MTP en 123 MB adicionales |
+| Idiomas soportados | Inglés, ruso, chino (según model card); árabe aparece en tags pero no en la lista de idiomas |
+| Licencia | cuckoo-non-commercial-research-1.0 (uso no comercial, solo investigación) |
+| Formato de pesos | No disponible (librería propietaria `cuckoo-sph`; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-9B emplea una arquitectura híbrida en la que 24 de sus 32 capas son recurrentes GatedDeltaNet con un estado fijo de 50 MB en FP32, mientras que solo 8 capas son de atención completa y asignan KV-cache (32 KB por token en FP16 sin comprimir). Esta distribución reduce drásticamente el coste de memoria en contextos largos. Cuckoo v1 conserva esta estructura y añade un proceso de edición de pesos esféricos: 114 rotaciones que preservan la norma aplicadas exclusivamente en las capas 28 a 31, sin reentrenamiento ni listas de palabras prohibidas.
+El modelo parte de Qwen3.5-9B, un transformer denso de 8,95B parámetros con atención estándar y una ventana de contexto de 262K tokens. La innovación de Cuckoo v1 reside en la cuantización data-free a 4 bits, que no requiere textos de calibración, y en la edición de pesos mediante 114 rotaciones que preservan la norma en las capas 28 a 31. Según el autor, estas rotaciones estabilizan el "cierre de razonamiento" (evitan que el modelo entre en bucles o no cierre las etiquetas think) sin reentrenamiento ni listas de palabras prohibidas. Las capas 0 a 27 permanecen intactas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que se trata de una cuantización del modelo base y no de un modelo entrenado desde cero. La innovación técnica destacable es la cuantización data-free a 4 bits con preservación de capas críticas en FP32, junto con la conservación del acelerador MTP para decodificación especulativa. El autor reporta 46 tok/s en Apple M1 Max en flujo único y 59 tok/s con MTP, lo que supone 3,6 veces la velocidad del modelo en 16 bits.
+No se detalla el volumen de tokens de entrenamiento ni la composición del dataset, ya que no hubo entrenamiento adicional: se trata de una transformación post-entrenamiento sobre los pesos del modelo base. Se menciona un acelerador MTP (Multi-Token Prediction) opcional de 123 MB que acelera la decodificación. La arquitectura subyacente incluye Gated DeltaNet (según tags), lo que sugiere un componente de atención lineal o híbrido, aunque no se especifica en la información disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento estabilizado mediante edición de pesos en las capas 28 a 31.
-- Generación de código en múltiples lenguajes, evaluada con MultiPL-E en 48 tareas.
-- Razonamiento matemático, evaluado con GSM8K y AIME 2026.
-- Seguimiento de instrucciones complejas, evaluado con AllenAI IFBench.
-- Procesamiento de contexto largo, con recuperación y aritmética verificadas hasta 260K tokens.
-- Decodificación especulativa mediante el acelerador MTP opcional.
+- Generación de texto y razonamiento multi-paso, con soporte para cadenas de pensamiento (etiquetas think) y cierre controlado de las mismas.
+- Generación de código en múltiples lenguajes (evaluado con MultiPL-E en 48 tareas).
+- Resolución de problemas matemáticos (GSM8K, AIME 2026).
+- Razonamiento científico y de sentido común (ARC-Challenge).
+- Seguimiento de instrucciones complejas (AllenAI IFBench).
+- Procesamiento de contexto largo (LongBench v2 con documentos de 24K a 194K tokens).
 - Capacidades multilingües limitadas a inglés, ruso y chino según la model card.
-- No se documenta soporte explícito de tool calling, function calling ni visión en la información disponible.
+- Modo de decodificación unificado que elimina la necesidad de perfiles separados para código y matemáticas.
+- No se menciona soporte explícito de tool calling, function calling ni capacidades de agente en la información proporcionada.
+- No se mencionan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: el modelo puede procesar contratos, informes o expedientes de hasta 260K tokens en una sola pasada, con recuperación verificada en contextos de 32K, 131K y 260K, lo que lo hace adecuado para revisión documental legal o financiera.
-- Generación de código en producción: los resultados de MultiPL-E (79 % en 48 tareas) y la ausencia de bucles en la salida lo hacen apto para pipelines de generación y revisión de código, aunque requiere validación humana.
-- Razonamiento matemático asistido: con un 94 % en GSM8K-200 y 67 % en AIME 2026, puede emplearse en tutores automáticos o verificación de cálculos, siempre con supervisión.
-- Despliegue en hardware de consumo: al ocupar 4,45 GB y ejecutarse en Apple Silicon y GPUs NVIDIA, permite inferencia local en estaciones de trabajo sin infraestructura de centro de datos.
-- Servicio de atención al cliente con contexto largo: la ventana de 262K tokens permite mantener historiales de conversación extensos y documentación de producto en el mismo contexto.
-- Investigación en cuantización: sirve como referencia reproducible para estudiar cuantización data-free y edición de pesos esféricos, con trazas y verificación SHA-256 publicadas en el repositorio del autor.
-- Evaluación comparativa de razonamiento: su perfil de decodificación unificado facilita experimentos controlados entre dominios sin reajustar hiperparámetros por tarea.
+- Investigación en cuantización extrema: el modelo sirve como banco de pruebas para estudiar el impacto de la cuantización 4-bit data-free en tareas de razonamiento, comparando los resultados con el modelo base en 16 bits.
+- Evaluación de técnicas de edición de pesos: las rotaciones esféricas en capas específicas pueden replicarse o analizarse en entornos académicos para entender su efecto en el cierre de razonamiento.
+- Despliegue en hardware con recursos limitados: con 4,45 GB, cabe en GPUs de consumo como RTX 3060 (12 GB) o Apple Silicon, permitiendo inferencia local de un modelo de 9B con contexto largo.
+- Procesamiento de documentos extensos en investigación: su contexto de 262K tokens permite analizar artículos científicos o informes largos en inglés, ruso o chino sin fragmentación.
+- Generación de código en entornos de investigación: el perfil unificado y la reducción de bucles lo hacen adecuado para experimentos de generación de código en notebooks o pipelines de investigación, aunque no para producción comercial.
+- Análisis de textos legales o técnicos en ruso y chino: el soporte multilingüe limitado permite tareas de resumen o extracción en esos idiomas dentro de proyectos académicos.
+- Prototipado de asistentes conversacionales con contexto largo: útil para validar ideas antes de migrar a modelos con licencia permisiva.
 
 ## Benchmarks y rendimiento
 
+Los datos provienen de la model card del autor. Las baselines se ejecutaron con perfiles oficiales de Qwen3.5-9B y herramientas externas desactivadas; Cuckoo v1 usó su perfil fijo.
+
 | Benchmark | 16-bit (17 GB) | 4-bit | Cuckoo v1 (4,45 GB) |
 |---|---|---|---|
-| MultiPL-E Code (48 tareas, 8K) | 77 % | 60 % | 79 % |
-| GSM8K-200 (8K) | 89 % | 89 % | 94 % |
-| ARC-Challenge-200 (8K) | 98 % | 94 % | 97 % |
-| Conjunto combinado 8K (448 tareas) | 92 % | 88 % | 93 % |
-| AIME 2026 (30 tareas, 32K) | 66 % | n/a | 67 % |
-| AllenAI IFBench (100 pares, 32K) | 64 % | n/a | 67 % |
+| MultiPL-E Code (48 tareas, 8K) | 77% | 60% | 79% |
+| GSM8K-200 (8K) | 89% | 89% | 94% |
+| ARC-Challenge-200 (8K) | 98% | 94% | 97% |
+| All 8K combined (448 tareas) | 92% | 88% | 93% |
+| AIME 2026 (30 tareas, 32K) | 66% | n/a | 67% |
+| AllenAI IFBench (100 paired, 32K) | 64% | n/a | 67% |
 
-| Benchmark | 16-bit | 4-bit | Cuckoo v1 |
-|---|---|---|---|
-| MultiPL-E Code, cortes | 6,3 % (6,3 % bucle) | 29 % (8,3 % bucle) | 0 % (0 % bucle) |
-| GSM8K-200, cortes | 7,5 % (0 % bucle) | 9,5 % (0,5 % bucle) | 5 % (0 % bucle) |
-| ARC-Challenge-200, cortes | 0,5 % (0 % bucle) | 4,5 % (0 % bucle) | 0,5 % (0 % bucle) |
-| Conjunto combinado 8K, cortes | 4,2 % (0,7 % bucle) | 9,4 % (1,1 % bucle) | 2,5 % (0 % bucle) |
-| AIME 2026, cortes | 33 % (0 % bucle) | n/a | 33 % (3,3 % bucle) |
-| AllenAI IFBench, cortes | 15 % (10 % bucle) | n/a | 12 % (11 % bucle) |
+En la suite completa de 300 prompts de AllenAI IFBench, Cuckoo v1 obtiene 63% estricto y 65% laxo (frente al 65% de la tarjeta oficial en 16-bit). En LongBench v2 (100 documentos reales, 24K a 194K), 69 de 100 documentos auditados alcanzan 64% con 0 bucles y 0 cortes.
 
-| Benchmark | 16-bit | 4-bit | Cuckoo v1 |
-|---|---|---|---|
-| MultiPL-E Code, longitud media | 1,6k | 4,2k | 0,7k |
-| GSM8K-200, longitud media | 2,8k | 3,4k | 2,2k |
-| ARC-Challenge-200, longitud media | 1,3k | 2,1k | 0,9k |
-| AIME 2026, longitud media | 25k | n/a | 25k |
-| AllenAI IFBench, longitud media | 11k | n/a | 8,6k |
-
-En LongBench v2 (100 documentos reales, 24K a 194K), 69 de 100 documentos auditados alcanzan un 64 % con 0 bucles y 0 cortes; el autor indica que la actualización completa de 100 documentos llegará en la v1.1. En la suite completa de 300 prompts de AllenAI IFBench, Cuckoo v1 obtiene 63 % estricto y 65 % laxo, frente al 65 % de la tarjeta oficial de 16 bits.
+Además, se reportan tasas de corte (cutoffs) que miden trazas de razonamiento no cerradas. Para MultiPL-E Code, Cuckoo v1 logra 0% de cortes totales frente a 6,3% en 16-bit y 29% en 4-bit estándar. En GSM8K-200, la tasa es 5,0% (2,0% sano, 0% estancamiento sin respuesta, 3,0% estancamiento con respuesta). En el combinado de 8K, 2,5% total.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,45 GB de pesos; el estado recurrente de 24 capas ocupa 50 MB en FP32; las 8 capas de atención completa asignan 32 KB por token de KV-cache en FP16 sin comprimir.
-- GPU recomendadas: NVIDIA Tesla T4 (16 GB) validada para contextos de 32K, 131K y 260K; Apple M1 Max reportada con 46 tok/s en flujo único y 59 tok/s con MTP.
-- Cabe en GPU de consumo: sí, por tamaño de pesos, aunque el contexto largo requiere gestionar el KV-cache de las 8 capas de atención.
-- Opciones de despliegue: librería cuckoo-sph; el autor publica un notebook de Colab para T4. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: 46 tok/s en Apple M1 Max en flujo único; 59 tok/s con MTP, lo que representa 3,6 veces la velocidad del modelo en 16 bits.
+- VRAM estimada para inferencia: aproximadamente 4,5 GB para los pesos en 4-bit, más overhead de contexto. Con contexto de 262K tokens, la memoria KV puede crecer significativamente; se recomienda al menos 8-12 GB para contextos moderados.
+- GPU recomendadas: Apple M1 Max (46 tok/s sin MTP, 59 tok/s con MTP según el autor), NVIDIA T4 (soportado vía Colab), RTX 3060/4090 por capacidad de VRAM.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB y Apple Silicon con 16 GB o más.
+- Opciones de despliegue: la librería propietaria `cuckoo-sph` (no compatible con vLLM, llama.cpp, Ollama o TGI según la información disponible). Se ofrece un notebook de Colab para T4.
+- Latencia y throughput: 46 tok/s en Apple M1 Max en single-stream, 59 tok/s con MTP. No se proporcionan datos para GPU NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento destacado |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento destacado |
 |---|---|---|---|---|---|
-| Cuckoo v1 (Qwen3.5-9B) | 8,95B | 262K | Apache-2.0 | cuckoo-sph (4,45 GB) | 79 % MultiPL-E, 94 % GSM8K-200, 97 % ARC-200 |
-| Qwen3.5-9B 16-bit (base) | 8,95B | 262K | Apache-2.0 | safetensors (17 GB) | 77 % MultiPL-E, 89 % GSM8K-200, 98 % ARC-200 |
-| Qwen3.5-9B 4-bit genérico | 8,95B | 262K | Apache-2.0 | no disponible | 60 % MultiPL-E, 89 % GSM8K-200, 94 % ARC-200 |
+| Cuckoo v1 (Qwen3.5-9B-DOT-Cuckoo) | 8,95B | 262K | No comercial (investigación) | Propietario `cuckoo-sph` | 79% MultiPL-E, 94% GSM8K-200, 93% combinado 8K |
+| Qwen3.5-9B (16-bit) | 8,95B | 262K | Apache-2.0 | Safetensors | 77% MultiPL-E, 89% GSM8K-200, 92% combinado 8K |
+| Cuantización 4-bit estándar de Qwen3.5-9B | 8,95B | 262K | Apache-2.0 (hereda) | GGUF/AWQ (típico) | 60% MultiPL-E, 89% GSM8K-200, 88% combinado 8K |
 
-La comparativa se limita a las variantes del propio modelo base, ya que la información proporcionada no incluye datos de modelos de otros desarrolladores con tamaño o tarea equivalentes. No se dispone de resultados de benchmarks de alternativas como Llama, Mistral o Gemma en la documentación consultada.
+No se dispone de datos de otros modelos comparables de la misma categoría (9B con contexto >200K) en la información proporcionada. La comparativa se limita a las variantes del propio modelo base.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks presentados por el autor no han sido replicados de forma independiente; deben interpretarse con cautela hasta que existan evaluaciones externas.
-- La model card está redactada por el propio autor y emplea terminología teórica propia (Distinction Observable Theory) cuyas publicaciones se alojan en dominios no convencionales, lo que dificulta la verificación por pares.
-- El soporte multilingüe declarado se limita a inglés, ruso y chino; el árabe aparece en los tags pero no en el campo de idiomas, lo que genera ambigüedad.
-- No se documenta soporte de tool calling, function calling ni visión, por lo que no debe asumirse su disponibilidad en producción.
-- El formato de pesos propietario (cuckoo-sph) limita la portabilidad a ecosistemas estándar como vLLM, llama.cpp u Ollama.
-- El contexto de 260K se ha verificado en pruebas del autor, pero el KV-cache de las 8 capas de atención completa puede agotar la memoria en GPUs de 16 GB con entradas muy largas.
-- Riesgo de alucinación inherente a los modelos de 9B, no cuantificado en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-9B impone sus propias condiciones que deben revisarse por separado.
-- La versión v1.1 con la actualización completa de LongBench v2 aún no está publicada.
+- Licencia estrictamente no comercial: `cuckoo-non-commercial-research-1.0` impide uso comercial sin permiso explícito; el modelo base Qwen3.5-9B es Apache-2.0, pero la transformación y distribución de Cuckoo v1 cambia la licencia.
+- Ecosistema cerrado: requiere la librería `cuckoo-sph`, no compatible con herramientas estándar como llama.cpp, vLLM u Ollama, lo que dificulta su integración en producción.
+- Idiomas limitados: solo inglés, ruso y chino según la model card; el tag de árabe no se refleja en la lista de idiomas.
+- Riesgo de alucinación: no se reportan evaluaciones de veracidad factual; como todo modelo generativo, puede inventar información, especialmente en contextos largos.
+- Sesgos: no se documentan sesgos conocidos ni evaluaciones de equidad; el modelo base Qwen puede heredar sesgos de sus datos de entrenamiento.
+- Contexto largo: aunque soporta 262K tokens, el rendimiento en LongBench v2 se reporta solo para 69 de 100 documentos (64% de acierto), y la actualización completa se pospone a v1.1.
+- Cortes en razonamiento: aunque reducidos, persisten tasas de corte del 2,5% en el combinado de 8K y 33% en AIME 2026 (mayormente "sanos" por límite de tokens).
+- Sin soporte documentado de tool calling, agentes o visión, lo que limita casos de uso avanzados.
+- Verificación independiente: los benchmarks son reportados por el autor; no se han publicado evaluaciones de terceros en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Nondual-Observer/Qwen3.5-9B-DOT-Cuckoo
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - GitHub: https://github.com/Nondual-Observer/cuckoo-v1
-- Notebook Colab: https://colab.research.google.com/github/Nondual-Observer/cuckoo-v1/blob/main/notebooks/Cuckoo_v1_Colab_T4.ipynb
+- Colab T4: https://colab.research.google.com/github/Nondual-Observer/cuckoo-v1/blob/main/notebooks/Cuckoo_v1_Colab_T4.ipynb
 - Paper 1 (EN): https://github.com/Nondual-Observer/cuckoo-v1/blob/main/article/ARTICLE_EN.md
 - Paper 1 (RU): https://github.com/Nondual-Observer/cuckoo-v1/blob/main/article/ARTICLE_RU.md
-- Teoría DOT, Parte I: https://hexagonmath.org/abs/2612.00140v1
-- Teoría DOT, Parte II: https://hexagonmath.org/abs/2612.00141v1
+- Teoría DOT Parte I: https://hexagonmath.org/abs/2612.00140v1
+- Teoría DOT Parte II: https://hexagonmath.org/abs/2612.00141v1
 - Repositorio DOTheory: https://github.com/Nondual-Observer/DOTheory
 - DOI Zenodo Cuckoo v1: https://doi.org/10.5281/zenodo.24706353
 - DOI Zenodo DOTheory: https://doi.org/10.5281/zenodo.23481643
-- DOI Zenodo SGNE-CC v1: https://doi.org/10.5281/zenodo.24235218
-- DOI Zenodo SGNE-CC v2: https://doi.org/10.5281/zenodo.24398165
+- DOI SGNE-CC v1: https://doi.org/10.5281/zenodo.24235218
+- DOI SGNE-CC v2: https://doi.org/10.5281/zenodo.24398165
 - ORCID del autor: https://orcid.org/0009-0003-1670-8388

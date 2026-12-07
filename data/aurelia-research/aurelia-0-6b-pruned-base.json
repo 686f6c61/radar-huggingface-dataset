@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "aurelia-research/aurelia-0.6b-pruned-base",
+  "slug": "aurelia-research-aurelia-0-6b-pruned-base",
+  "author": "aurelia-research",
+  "url": "https://huggingface.co/aurelia-research/aurelia-0.6b-pruned-base",
+  "created_at": "2026-12-07T02:04:43.000Z",
+  "updated_at": "2026-12-07T02:04:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "research",
+    "aurelia-research",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Pièces Carrosserie pas chères - Auto, Utilitaire, Poids Lourd",
+      "url": "https://www.aureliacar.com/",
+      "snippet": "Aurelia Car récompensé par Capital Magazine. Nous sommes fiers d'annoncer qu' aureliacar.com a été sélectionné par Capital pour …"
+    },
+    {
+      "title": "Vos pièces de carrosserie pas chères auto, utilitaires, poids lourd",
+      "url": "https://www.aureliacar.com/auto-c102x3910862",
+      "snippet": "Aureliacar - Pièces de carrosserie pas cher en ligne, carrosserie neuve à prix discount, aile avant, pare chocs, capot moteur, feu …"
+    },
+    {
+      "title": "Prénom Aurélia (fille) : signification, origine, caractère, sainte, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/aurelia/prenom-7373",
+      "snippet": "Très bien J adore ce prénom en or ça change du prénom Aurélie et il est assez rare quand même Excellent moi aussi je m'appelle …"
+    },
+    {
+      "title": "Coussins brodés Aurélia",
+      "url": "https://aureliaboutique.fr/60-coussins",
+      "snippet": "Coussin brodé, coussin personnalisé, coussin joli motif, coussin joli tissu, coussin enfant, cadeau de naissance, coussin piqué blanc, …"
+    },
+    {
+      "title": "Vos cadeaux personnalisés à Lyon avec Aurélia Boutique",
+      "url": "https://aureliaboutique.fr/",
+      "snippet": "Le spécialiste du cadeau personnalisé ! La boutique Aurélia, à Lyon, est depuis plus de 40 ans le lieu incontournable pour trouver le …"
+    }
+  ]
+}

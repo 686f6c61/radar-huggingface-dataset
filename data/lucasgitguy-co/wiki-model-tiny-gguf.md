@@ -2,50 +2,50 @@
 
 ## Resumen
 
-wiki-model-tiny-GGUF es la versión cuantizada en formato GGUF del modelo wiki-model-tiny, un transformer de 12,5 millones de parámetros entrenado desde cero por el desarrollador Lucasgitguy-co. El modelo está diseñado específicamente para tareas de generación de hechos a partir de contexto, con un formato de prompt estructurado mediante etiquetas (`<fact>`, `<q>`, `<fix>`, `<ctx>`) y una ventana de contexto muy reducida de 384 tokens. Su propósito es servir como modelo de demostración o experimento de bajo coste para generación de respuestas basadas en contexto (grounded generation) sobre contenido de Wikipedia.
+wiki-model-tiny-GGUF es la version cuantizada en formato GGUF del modelo Lucasgitguy-co/wiki-model-tiny, un transformer de 12,5 millones de parametros entrenado desde cero por el desarrollador Lucasgitguy-co. Su proposito es muy concreto: responder preguntas factuales breves sobre temas de Wikipedia y corregir afirmaciones erroneas, siempre que se le proporcione un contexto de apoyo. No es un modelo de proposito general, sino una herramienta especializada de generacion de texto condicionada por contexto.
 
-La relevancia de esta ficha es limitada: se trata de un modelo experimental de tamaño minúsculo, sin descargas ni interacciones en Hugging Face, y sin benchmarks publicados. No obstante, resulta útil como referencia para entender el proceso de conversión de pesos PyTorch a GGUF para llama.cpp, especialmente en modelos con arquitecturas no convencionales (ancho 320, no divisible por 256, lo que impide el uso de cuantizaciones K-quant).
+El modelo emplea una arquitectura transformer de tipo llama con una anchura de 320 dimensiones (dato deducido de la nota sobre cuantizacion: la anchura no es multiplo de 256, lo que impide generar K-quants) y una ventana de contexto de solo 384 tokens. Se distribuye en dos variantes GGUF, F16 y Q8_0, y esta pensado para ejecutarse en llama.cpp como un modelo `llama` convencional. Su licencia Apache-2.0 facilita su uso comercial, aunque los datos de entrenamiento derivados de Wikipedia estan bajo CC BY-SA 4.0.
 
-El repositorio contiene únicamente dos ficheros GGUF (F16 y Q8_0), generados directamente desde PyTorch mediante un script propio (`convert_tiny.py`) que usa `gguf-py`. El modelo base emplea un tokenizador BPE a nivel de byte almacenado como `gpt2` en el GGUF.
+Su relevancia actual es limitada pero ilustrativa: demuestra el flujo completo de entrenamiento desde cero, conversion a GGUF y validacion de equivalencia numerica respecto al modelo original en PyTorch. Es un caso de estudio util para quienes quieran entender la cadena de herramientas de llama.cpp con modelos diminutos, mas que un modelo para produccion real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles; pesos con qkv y gate_up fusionados) |
+| Arquitectura | Transformer tipo llama (anchura 320, RoPE en layout intercalado de llama.cpp) |
 | Parametros totales | 12.539.200 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 384 tokens |
-| Tipos de cuantizacion | F16, Q8_0 (no hay K-quants porque el ancho 320 no es multiplo de 256) |
+| Tipos de cuantizacion | F16 y Q8_0 (sin K-quants: la anchura 320 no es multiplo de 256) |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (F16 y Q8_0); el modelo base original esta en PyTorch |
+| Formato de pesos | GGUF (F16 y Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo base es un transformer de 12,5 millones de parámetros entrenado desde cero, con pesos que incluyen proyecciones `qkv` y `gate_up` fusionadas, lo que sugiere una arquitectura tipo LLaMA con atención multi-cabeza y capa feed-forward con activación tipo SwiGLU. El ancho del modelo es 320, un valor que no es múltiplo de 256 y que por tanto impide generar cuantizaciones K-quant en llama.cpp. La codificación posicional RoPE se mantiene tal cual en la conversión porque el modelo ya usa el layout intercalado de llama.cpp.
+El modelo es un transformer decoder-only con pesos fusionados `qkv` y `gate_up`, que el script `convert_tiny.py` separa durante la conversion a GGUF. Utiliza RoPE con el layout intercalado propio de llama.cpp, por lo que no requiere reordenacion de pesos. El tokenizador es un BPE a nivel de byte almacenado como `gpt2` con el pre-tokenizer `gpt-2`, lo que garantiza compatibilidad con llama.cpp.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset (más allá de que deriva de Wikipedia con licencia CC BY-SA 4.0), ni sobre si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. El tokenizador es un BPE a nivel de byte almacenado como `gpt2` con pre-tokenizador `gpt-2`. El proceso de conversión fue validado con llama.cpp 1.0.0 (build 12359) el 2026-11-16: los IDs de tokens coinciden con el tokenizador original en los tres formatos de prompt, y la salida greedy (F32 y F16) es idéntica al modelo PyTorch en 4 prompts hasta el token de fin de respuesta.
+El entrenamiento se realizo desde cero en PyTorch sobre datos derivados de Wikipedia (CC BY-SA 4.0). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card remite a la carpeta `training/` del repositorio para detalles sobre el entrenamiento y el fine-tuning, y a `calibration/README.md` para la calibracion aplicable. La validacion reportada indica que los ids de tokens coinciden con el tokenizador original en los tres formatos de prompt y que la salida greedy (F32 y F16) es identica al modelo PyTorch en 4 prompts hasta el token de fin de respuesta; Q8_0 se verifico en un unico prompt.
 
 ## Capacidades
 
-- Generación de texto condicionada a contexto explícito mediante la etiqueta `<ctx> ... </ctx>`.
-- Respuesta a preguntas formuladas con `<q> ... </q>` basándose en el contexto proporcionado.
-- Corrección o verificación de afirmaciones mediante `<fix> ... </fix>`.
-- Generación de hechos sobre un tema con `<fact> ... </fact>`.
-- Funcionamiento en llama.cpp como modelo tipo `llama` estándar.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés.
+- Generacion de texto factual breve condicionada por contexto, mediante etiquetas de prompt `<fact>`, `<q>`, `<fix>` y `<ctx>`.
+- Respuesta a preguntas sobre temas de Wikipedia cuando se le proporciona contexto explicito.
+- Correccion de afirmaciones erroneas mediante la etiqueta `<fix>`.
+- Generacion de texto en ingles unicamente.
+- No dispone de tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No dispone de modo thinking, vision ni audio.
+- No incluye el indice BM25 del paquete Python original, por lo que el contexto debe aportarse manualmente.
 
 ## Casos de uso
 
-- Demostración educativa de conversión PyTorch a GGUF: el repositorio incluye el script `convert_tiny.py` y documenta el proceso de split de pesos fusionados y preservación de RoPE, útil para desarrolladores que quieran replicar el flujo con modelos propios.
-- Pruebas de integración con llama.cpp: al ser un modelo de 12,5M parámetros, permite validar pipelines de inferencia, tokenización y cuantización en entornos con recursos mínimos.
-- Generación de respuestas grounded sobre fragmentos de Wikipedia: proporcionando manualmente el texto en `<ctx>`, el modelo responde preguntas concretas sobre ese fragmento, adecuado para prototipos de QA extractivo de baja latencia.
-- Verificación de afirmaciones simples: usando `<fix>` se puede comprobar si una frase es consistente con el contexto suministrado, en escenarios de validación de datos a pequeña escala.
-- Benchmarking de infraestructura: su reducido tamaño (25 MB en F16) permite medir latencia y throughput de llama.cpp en hardware muy limitado, como Raspberry Pi o CPUs sin GPU.
-- Pruebas de robustez y alucinación: el propio autor advierte que sin contexto el modelo "inventa" en su mayoría, lo que lo convierte en un caso de estudio controlado para evaluar comportamientos de alucinación en modelos pequeños.
-- Experimentos de investigación sobre modelos desde cero: sirve como baseline mínimo para comparar técnicas de entrenamiento, tokenización o arquitectura en entornos académicos.
+- Respuesta a preguntas factuales con contexto controlado: dado un fragmento de Wikipedia en `<ctx>`, el modelo responde a una pregunta en `<q>` usando solo esa informacion, lo que lo hace adecuado para prototipos de QA extractivo de bajo coste.
+- Correccion de afirmaciones en pipelines de verificacion: la etiqueta `<fix>` permite introducir una afirmacion y obtener una version corregida a partir del contexto, util para experimentos de fact-checking automatizado.
+- Docencia y demostracion de llama.cpp: su tamano minimo (25 MB en F16, 14 MB en Q8_0) permite mostrar el flujo completo de descarga, ejecucion con `llama-completion` y validacion de equivalencia en cualquier maquina.
+- Pruebas de integracion de tokenizadores y formatos GGUF: sirve como caso de test para verificar que un tokenizador BPE a nivel de byte se comporta igual en PyTorch y en llama.cpp.
+- Experimentos de investigacion sobre modelos diminutos: permite estudiar el comportamiento de modelos de 12,5 M de parametros en tareas de recuperacion aumentada sin coste de infraestructura.
+- Generacion de resumenes de una sola frase a partir de un contexto corto, limitado a los 384 tokens de ventana.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en F16 (fichero de 0,025 GB) y aproximadamente 14 MB en Q8_0 (fichero de 0,014 GB); cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; no se requiere A100, H100 ni RTX 4090. Funciona en iGPU y en CPU.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 3050, etc.) y en dispositivos de borde.
-- Opciones de despliegue: llama.cpp (`llama-completion`, `llama-cli`), y por extensión cualquier frontend compatible con GGUF (Ollama, llama-cpp-python). No se ha documentado soporte para vLLM ni TGI.
-- Latencia y throughput: no disponibles. Dado el tamaño, se espera latencia de milisegundos en CPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en ambos formatos (F16 ocupa 0,025 GB y Q8_0 0,014 GB en disco).
+- GPU recomendadas: cualquier GPU, incluida una iGPU; el modelo cabe en CPU sin problema.
+- Cabe en cualquier GPU de consumo, incluso en tarjetas con 2 GB de VRAM o en modo CPU puro.
+- Opciones de despliegue: llama.cpp (`llama-completion`), y por extension cualquier frontend compatible con GGUF (Ollama, llama-cpp-python), aunque la model card solo documenta llama.cpp.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo, la latencia sera de milisegundos en CPU moderna, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| wiki-model-tiny-GGUF | 12,5M | 384 | en | Apache-2.0 | GGUF | Modelo experimental, sin benchmarks |
-| TinyLlama-1.1B | 1,1B | 2048 | en (principalmente) | Apache-2.0 | safetensors, GGUF | Mucho mayor, con benchmarks publicados |
-| Qwen2.5-0.5B | 0,5B | 32.768 | multilingue | Apache-2.0 | safetensors, GGUF | Mayor contexto y capacidades generales |
-| SmolLM-135M | 135M | 2048 | en | Apache-2.0 | safetensors, GGUF | Mayor tamano y contexto, con evaluaciones |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| wiki-model-tiny-GGUF | 12,5 M | 384 | en | Apache-2.0 | GGUF |
+| Modelos tiny de QA (p. ej. destilados de BERT) | variable | 512 | multilingue | variable | safetensors |
+| Modelos de chat de 1B-3B (p. ej. Qwen, Llama) | 1.000-3.000 M | 8.000-32.000 | multilingue | variable | GGUF, safetensors |
 
-No se dispone de datos de rendimiento comparativo para wiki-model-tiny-GGUF; la comparativa se limita a especificaciones estructurales.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo extremadamente pequeño (12,5M parámetros): capacidad de razonamiento y conocimiento factual muy limitada.
-- Ventana de contexto de solo 384 tokens, insuficiente para documentos largos o conversaciones multi-turno.
-- El autor advierte explícitamente que sin contexto el modelo "inventa en su mayoría" (alucinación alta).
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- No incluye el índice BM25 `--grounded` del paquete Python original, por lo que el contexto debe suministrarse manualmente.
-- Sin cuantizaciones K-quant disponibles por limitaciones del ancho del modelo (320).
-- Sin descargas ni validación comunitaria en Hugging Face (0 descargas, 0 likes en el momento de la ficha).
-- Los datos de entrenamiento derivados de Wikipedia están bajo CC BY-SA 4.0, lo que puede imponer obligaciones de atribución y compartir-igual en obras derivadas, aunque el modelo se distribuya con Apache-2.0.
-- No apto para producción sin validación exhaustiva; se recomienda tratarlo como experimento o herramienta educativa.
-- Fecha de creación futura (2026-11-16) en los metadatos, lo que puede indicar un artefacto de prueba o un error de registro.
+- Sin contexto, el modelo "mayoritariamente inventa" datos, segun reconoce la propia model card; el riesgo de alucinacion es alto en uso no condicionado.
+- Ventana de contexto muy reducida (384 tokens), insuficiente para documentos largos o conversaciones multi-turno.
+- Solo soporta ingles; no hay capacidades multilingues.
+- No incluye el indice BM25 del paquete Python original, por lo que la recuperacion de contexto debe implementarse aparte.
+- No dispone de K-quants por incompatibilidad de la anchura (320 no es multiplo de 256); las opciones de cuantizacion se limitan a F16 y Q8_0.
+- La licencia del modelo es Apache-2.0, pero los datos de entrenamiento derivados de Wikipedia estan bajo CC BY-SA 4.0, lo que puede imponer obligaciones de atribucion y comparticion en ciertos usos.
+- No es adecuado para produccion generalista: su tamano y contexto lo limitan a prototipos, demostraciones y experimentos controlados.
 
 ## Enlaces
 
 - Modelo GGUF en Hugging Face: https://huggingface.co/Lucasgitguy-co/wiki-model-tiny-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/Lucasgitguy-co/wiki-model-tiny
-- llama.cpp (repositorio oficial): https://github.com/ggml-org/llama.cpp
-- gguf-py (librería de conversión): https://github.com/ggml-org/ggml/tree/master/gguf-py
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la información proporcionada.
+- Modelo base: https://huggingface.co/Lucasgitguy-co/wiki-model-tiny
+- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate

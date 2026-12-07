@@ -2,102 +2,89 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización de precisión mixta del modelo Gryphe/Gemma-4-26B-A4B-StyleTune-V2, un fine-tune de estilo sobre Gemma 4 26B-A4B. Lo publica TheUnderscore y no introduce un modelo nuevo: reduce el peso de los pesos originales en BF16 (53,1 GB en el repositorio base) hasta 17,9 GB mediante una combinación de NVFP4 para los expertos MoE y W4A16 para la atención.
+Gemma-4-26B-A4B-StyleTune-V2-NVFP4-W4ATTN-AWQ es una cuantización de precisión mixta del modelo Gryphe/Gemma-4-26B-A4B-StyleTune-V2, un ajuste fino orientado a estilo conversacional de la familia Gemma 4 de Google. El autor de esta versión cuantizada es el usuario TheUnderscore, que aplica una combinación de esquemas de cuantización heterogéneos sobre el checkpoint original para reducir el peso de 17 GB del repositorio y permitir su despliegue en hardware con memoria limitada.
 
-El modelo conserva los 26.544.133.710 parámetros del base y su ventana de contexto de 32.768 tokens, según la información disponible del modelo base. Su interés práctico está en desplegar un MoE de 26 mil millones de parámetros con un coste de memoria mucho menor, a cambio de depender de un fork específico de vLLM con kernels para SM70.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 26.544.133.710 parámetros totales y aproximadamente 4.000 millones de parámetros activos por token (la nomenclatura A4B del nombre lo indica). Mantiene la torre de visión del modelo original, por lo que su pipeline es image-text-to-text, y está etiquetado como conversacional y orientado a inglés. La cuantización emplea W4A16 (int4 con grupo 128) en las proyecciones de atención, NVFP4 (float4 con grupo 16) en las capas MLP y expertos MoE, y mantiene embeddings, normalizaciones y router en BF16.
 
-Es relevante ahora porque combina tres tendencias: fine-tunes quirúrgicos que solo modifican la cabeza de salida, cuantización mixta por capas y despliegue de MoE en hardware no necesariamente de última generación. No obstante, la falta de benchmarks publicados y la necesidad de tooling personalizado hacen que sea una opción experimental más que una elección de producción inmediata.
+La relevancia de esta ficha es doble: por un lado documenta un caso práctico de cuantización mixta con compressed-tensors y llmcompressor; por otro, advierte de que el artefacto requiere un fork específico de vLLM (1Cat-vLLM, rama feat/gemma4-sm70-native-v3) con kernels de atención SM70 D=512, y que no ha sido probado en vLLM estándar. Es, por tanto, un modelo experimental más que un artefacto listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) Gemma 4; fine-tune de estilo sobre 30 capas transformer |
-| Parametros totales | 26.544.133.710 (~26,5 mil millones) |
-| Parametros activos | No disponible (la nomenclatura A4B sugiere ~4 mil millones, sin confirmar en la informacion proporcionada) |
-| Longitud de contexto | 32.768 tokens según el modelo base; el ejemplo de uso configura `max_model_len=8192` |
-| Tipos de cuantizacion | Mixta: atención q/k/v/o en W4A16 (int4, grupo 128); MLP y expertos MoE en NVFP4 (float4, grupo 16); embeddings, norms y router en BF16 |
-| Idiomas soportados | No disponible |
-| Licencia | Gemma (`license: other`, `license_name: gemma`) |
-| Formato de pesos | Safetensors con `compressed-tensors`; incluye script `quantize-nvfp4-gemma4.py` |
-| Pipeline declarado | `image-text-to-text` |
-| Modelo base | `Gryphe/Gemma-4-26B-A4B-StyleTune-V2` |
-| Tamano del repositorio | 17,9 GB |
-| Herramienta de inferencia | 1Cat-vLLM, rama `feat/gemma4-sm70-native-v3`; no probado en vLLM estándar |
+| Arquitectura | Transformer MoE (Gemma 4), con torre de visión (image-text-to-text) |
+| Parametros totales | 26.544.133.710 |
+| Parametros activos | Aproximadamente 4.000 millones (denominación A4B) |
+| Longitud de contexto | No disponible (el ejemplo de uso fija max_model_len=8192) |
+| Tipos de cuantizacion | W4A16 int4 grupo 128 en atención; NVFP4 float4 grupo 16 en MLP y expertos MoE; BF16 en embeddings, norms y router |
+| Idiomas soportados | Inglés (etiqueta language: en) |
+| Licencia | Apache-2.0 en la model card, con license_name: gemma; la ficha de Hugging Face indica licencia gemma |
+| Formato de pesos | Safetensors con compressed-tensors (quant_method: compressed-tensors, dos config_groups) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un fine-tune de estilo de Gemma 4 26B-A4B, un transformer de mezcla de expertos con 30 capas transformer. Gryphe congela completamente las capas, las cabezas de atención y los MLP, y entrena únicamente el tensor `lm_head`, la proyección de salida que decide el siguiente token. Esta intervención quirúrgica busca cambiar el estilo de escritura sin alterar el razonamiento ni el seguimiento de instrucciones del modelo original.
+El modelo base es un transformer de mezcla de expertos de la familia Gemma 4, con 26.544 millones de parámetros totales y enrutamiento disperso que activa aproximadamente 4.000 millones por token. Incorpora una torre de visión que habilita la modalidad image-text-to-text. El ajuste fino StyleTune-V2 de Gryphe está orientado a estilo conversacional, aunque la model card del repositorio cuantizado no detalla la composición del dataset de ajuste, el número de tokens ni si se emplearon RLHF o DPO.
 
-Según la información del modelo base, el fine-tune reduce los clichés un 52% y presenta un vocabulario de trigramas significativamente distinto respecto al modelo instruct original. No se detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO.
-
-La cuantización de este repositorio se realizó con `llmcompressor` en modo `oneshot`, usando `config_groups` para aplicar distintos formatos por capa: int4 para las proyecciones de atención, NVFP4 para los expertos y BF16 para embeddings, normalizaciones y router. El resultado se serializa con `quant_method: "compressed-tensors"` y dos grupos de configuración. No es un modelo entrenado desde cero: hereda los sesgos, conocimientos y limitaciones del base.
+La contribución técnica de este repositorio es la cuantización mixta por capas. Se aplica W4A16 (int4, grupo de 128) a las proyecciones q/k/v/o de atención y NVFP4 (float4, grupo de 16) a las capas MLP y a los expertos MoE, dejando embeddings, normalizaciones y router en BF16 para preservar la estabilidad del enrutamiento. El proceso se realizó con llmcompressor en modo oneshot y despacho por capas mediante config_groups, generando un checkpoint con quant_method compressed-tensors y dos grupos de configuración. El autor incluye el script quantize-nvfp4-gemma4.py en el repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional y de formato largo, con un estilo de escritura menos repetitivo y con menos clichés que el modelo instruct original, según los datos del fine-tune.
-- Razonamiento y seguimiento de instrucciones heredados del modelo base, aunque no se han publicado evaluaciones independientes de esta cuantización.
-- Entrada de imagen y texto según el pipeline declarado `image-text-to-text`; la información del modelo base lo describe como text-to-text, por lo que el soporte visual no está confirmado.
-- Contexto de hasta 32.768 tokens en el modelo base, adecuado para documentos largos y conversaciones multi-turno, siempre que la memoria disponible permita esa longitud.
-- No se documenta soporte específico de tool calling, function calling ni agentes multi-paso.
-- No se documenta un modo de razonamiento explícito (`thinking mode`) ni capacidades de audio.
-- Idiomas soportados no disponibles; no se confirma un comportamiento multilingüe más allá del heredado de Gemma 4.
-- La cuantización mixta puede degradar ligeramente la calidad respecto al BF16; no hay métricas publicadas que cuantifiquen esa pérdida.
+- Generación de texto y conversación multi-turno con estilo ajustado (StyleTune).
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text).
+- Razonamiento y matemáticas heredados del modelo base Gemma 4 (sin datos de benchmark específicos en la información disponible).
+- Generación de código, presumiblemente heredada del modelo base; no se documenta explícitamente en la model card.
+- Capacidades multilingües limitadas: la etiqueta de idioma declarada es únicamente inglés.
+- Soporte de tool calling y function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la información disponible.
+- Modo thinking: no documentado en la información disponible.
 
 ## Casos de uso
 
-- Escritura creativa y ficción: el fine-tune de estilo está diseñado para reducir clichés y ampliar la variedad de trigramas, por lo que resulta adecuado para generar narrativa con un estilo menos formulaico. Se puede usar con `temperature=1.0` y `top_p=0.95`, como en el ejemplo del autor.
-- Edición y reescritura de textos largos: con 32.768 tokens de contexto, el modelo puede recibir un documento completo y reescribirlo para eliminar muletillas y repeticiones, manteniendo la estructura y el contenido.
-- Conversación multi-turno: su ventana de contexto permite mantener historiales extensos en asistentes conversacionales, aunque el ejemplo de despliegue limita la longitud a 8.192 tokens por motivos de memoria.
-- Despliegue con VRAM limitada: al reducir los pesos de 53,1 GB a 17,9 GB, permite ejecutar un MoE de 26,5 mil millones de parámetros en configuraciones de dos GPU o en una GPU de 24 GB, según la memoria disponible para caché KV.
-- Evaluación de cuantización: sirve como caso de estudio para medir la pérdida de calidad de NVFP4 y W4A16 frente al modelo base BF16 en tareas de estilo y razonamiento.
-- Procesamiento de entradas con imagen: el pipeline declarado `image-text-to-text` sugiere aplicaciones de descripción de imágenes o respuesta sobre documentos escaneados, pero esta capacidad debe validarse antes de usarla en producción.
-- Generación de contenido editorial con control de estilo: equipos que necesiten un tono menos genérico pueden ajustar el prompt y la temperatura para producir borradores con menor densidad de frases hechas.
-- Investigación sobre fine-tunes de `lm_head`: permite estudiar cómo un cambio en un único tensor afecta al estilo sin modificar el resto de la red, comparando la versión cuantizada con el BF16.
+- Despliegue de un MoE de 26B con activación de 4B en GPUs con memoria limitada: la cuantización mixta reduce el peso del repositorio a 17.9 GB, lo que permite servir el modelo con tensor_parallel_size=2 en dos aceleradores de gama media-alta en lugar de requerir un nodo multi-GPU de mayor capacidad.
+- Experimentación con cuantización NVFP4 en atención y MLP: útil para investigadores que quieran reproducir el pipeline de llmcompressor oneshot con config_groups por capa y evaluar el impacto de mantener el router en BF16 sobre la calidad del enrutamiento MoE.
+- Asistentes conversacionales con entrada de imagen: el pipeline image-text-to-text permite construir interfaces de chat que acepten capturas, diagramas o fotografías junto con texto, aprovechando el ajuste de estilo del modelo base.
+- Prototipado de aplicaciones de visión-lenguaje en inglés: adecuado para demos internas de descripción de imágenes o respuesta a preguntas visuales, dado el soporte declarado de un solo idioma.
+- Validación de kernels de atención SM70 D=512: el repositorio sirve como banco de pruebas para el fork 1Cat-vLLM y su rama feat/gemma4-sm70-native-v3, útil para equipos que trabajen con GPUs de arquitectura Volta o similar.
+- Investigación sobre degradación por cuantización mixta: comparar este checkpoint con el BF16 original de Gryphe permite medir la pérdida de calidad atribuible a W4A16 en atención frente a NVFP4 en MLP y expertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos ocupan aproximadamente 17,9 GB. A esa cifra hay que sumar activaciones, buffers y caché KV; para 8.192 tokens de contexto se recomienda al menos 24 GB por instancia completa. El ejemplo del autor usa `tensor_parallel_size=2`, lo que reparte los pesos en torno a 9 GB por GPU, pero duplica parte del coste de caché y comunicación.
-- GPU recomendadas: el fork de 1Cat-vLLM incluye kernels para SM70, es decir, arquitectura Volta (V100). El ejemplo de uso emplea dos GPU en paralelo. No hay confirmación de funcionamiento en A100, H100 ni en GPUs consumer.
-- GPU consumer: los 17,9 GB de pesos podrían caber en una RTX 4090 de 24 GB, pero la falta de soporte en vLLM estándar y la dependencia de kernels personalizados hacen que no se pueda recomendar sin validación previa.
-- Opciones de despliegue: únicamente 1Cat-vLLM con la rama `feat/gemma4-sm70-native-v3`. El autor indica que no se ha probado en vLLM estándar. No hay GGUF disponible, por lo que llama.cpp, Ollama y similares no son opciones directas.
-- Latencia y throughput: no disponibles. Al ser un MoE con aproximadamente 4 mil millones de parámetros activos según la nomenclatura A4B, el coste de cómputo por token debería ser inferior al de un modelo denso de 26,5 mil millones, pero no hay mediciones publicadas.
-- Almacenamiento: el repositorio ocupa 17,9 GB, frente a los 53,1 GB del modelo base en BF16.
+- VRAM estimada para inferencia: el repositorio ocupa 17.9 GB en disco; se requiere memoria adicional para el contexto KV y los buffers de activación. Con max_model_len=8192 y tensor_parallel_size=2, el autor no especifica un mínimo de VRAM por GPU.
+- GPU recomendadas: no especificadas por el autor; los kernels SM70 D=512 del fork apuntan a arquitecturas Volta (V100) o posteriores, pero no se detalla una lista de GPUs validadas.
+- ¿Cabe en GPU de consumo? No confirmado. El tamaño del checkpoint y la necesidad de tensor_parallel_size=2 sugieren que no está pensado para una única GPU de consumo, pero no hay datos oficiales.
+- Opciones de despliegue: exclusivamente 1Cat-vLLM con la rama feat/gemma4-sm70-native-v3. No probado en vLLM estándar; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Tamano del repo | Licencia | Inferencia |
+| Modelo | Parametros totales | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Este modelo (NVFP4-W4ATTN-AWQ) | 26,544 mil millones | 32.768 tokens | Mixta: NVFP4, W4A16 y BF16 | 17,9 GB | Gemma | 1Cat-vLLM fork, no probado en vLLM estándar |
-| Gryphe/Gemma-4-26B-A4B-StyleTune-V2 (BF16) | 26 mil millones | 32.768 tokens | BF16 | 53,1 GB | Gemma | No documentado en la informacion disponible |
-| Gryphe/Gemma-4-26B-A4B-StyleTune (V1) | 26 mil millones | No disponible | No disponible | No disponible | Gemma | No disponible |
+| Gemma-4-26B-A4B-StyleTune-V2-NVFP4-W4ATTN-AWQ | 26.544 M | ~4.000 M | No disponible | W4A16 + NVFP4 mixta | Apache-2.0 / gemma | 61 descargas, requiere fork de vLLM |
+| Gryphe/Gemma-4-26B-A4B-StyleTune-V2 (base) | 26.544 M | ~4.000 M | No disponible | BF16 | No disponible en esta ficha | Modelo de referencia |
+| Gemma 4 26B A4B sin ajuste de estilo | 26.544 M | ~4.000 M | No disponible | BF16 | Gemma | Familia oficial de Google |
 
-La comparación directa más relevante es con el modelo base BF16: esta versión reduce el tamaño del repositorio en aproximadamente un 66%, a cambio de requerir un fork específico de vLLM y de asumir una posible pérdida de calidad no cuantificada. La V1 del fine-tune de estilo reporta una reducción de clichés del 54%, ligeramente superior al 52% de la V2, aunque se trata de métricas del fine-tune y no de la cuantización.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de tooling no estándar: requiere 1Cat-vLLM y la rama `feat/gemma4-sm70-native-v3`; el autor indica que no se ha probado en vLLM estándar. Esto complica el despliegue, el mantenimiento y la integración con pipelines existentes.
-- Sin benchmarks: no hay datos publicados de MMLU, HumanEval, GSM8K ni de evaluaciones de estilo para esta cuantización, por lo que se desconoce la degradación real frente al BF16.
-- Riesgo de alucinación: inherente al modelo base y no evaluado en esta versión cuantizada. La cuantización puede agravar errores en tareas de razonamiento o matemáticas.
-- Sesgos: no se documentan sesgos específicos del fine-tune ni de la cuantización; se heredan los del modelo Gemma 4 original.
-- Discrepancia de pipeline: el repositorio declara `image-text-to-text`, mientras que la información del modelo base lo describe como text-to-text. El soporte visual debe verificarse antes de usarlo.
-- Idiomas: no se especifican los idiomas soportados; no se puede asumir un rendimiento multilingüe homogéneo.
-- Licencia Gemma: el uso comercial está sujeto a los términos de la licencia Gemma, no a una licencia permisiva estándar. Es necesario revisar las condiciones antes de distribuirlo o integrarlo en un producto.
-- Fine-tune limitado a `lm_head`: el cambio de estilo se concentra en la capa de salida; no hay garantía de que el estilo se mantenga en todos los dominios ni de que no afecte a la diversidad o a la coherencia en textos muy largos.
-- Contexto efectivo: aunque el base soporta 32.768 tokens, el ejemplo de despliegue usa 8.192; usar la ventana completa exige más memoria y puede degradar el rendimiento.
-- Madurez: el repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no cuenta con validación de la comunidad.
-- Sin formato GGUF: no se puede desplegar directamente en llama.cpp, Ollama u otras herramientas orientadas a CPU o a GPUs consumer con cuantizaciones estándar.
+- Requiere un fork no estándar de vLLM (1Cat-vLLM, rama feat/gemma4-sm70-native-v3); no ha sido probado en vLLM estándar, lo que limita su portabilidad y soporte.
+- La model card declara Apache-2.0 pero también license_name: gemma, y la ficha de Hugging Face indica licencia gemma; esta discrepancia debe resolverse antes de cualquier uso comercial, ya que la licencia Gemma impone restricciones de uso.
+- Idioma declarado únicamente inglés; no hay evidencia de capacidades multilingües en esta versión.
+- Riesgo de alucinación inherente al modelo base y potencialmente agravado por la cuantización agresiva (int4 y float4) en atención y expertos.
+- La cuantización mixta puede degradar la calidad del enrutamiento MoE si el router en BF16 no compensa la pérdida de precisión de los expertos; no se aportan evaluaciones que lo cuantifiquen.
+- Sesgos conocidos: no documentados en la información disponible; se heredan los del modelo base Gemma 4.
+- Sin soporte documentado de tool calling, agentes o modo thinking; no asumir estas capacidades en producción.
+- Repositorio con 61 descargas y 0 likes, creado en octubre de 2026: madurez y validación comunitaria muy limitadas.
+- El ejemplo de uso fija temperature=1.0 y top_p=0.95, valores propios de muestreo creativo; para tareas deterministas habría que ajustarlos.
 
 ## Enlaces
 
-- [TheUnderscore/Gemma-4-26B-A4B-StyleTune-V2-NVFP4-W4ATTN-AWQ en Hugging Face](https://huggingface.co/TheUnderscore/Gemma-4-26B-A4B-StyleTune-V2-NVFP4-W4ATTN-AWQ)
-- [Gryphe/Gemma-4-26B-A4B-StyleTune-V2 (modelo base)](https://huggingface.co/Gryphe/Gemma-4-26B-A4B-StyleTune-V2)
-- [Repositorio 1Cat-vLLM](https://github.com/1CatAI/1Cat-vLLM)
-- [Rama feat/gemma4-sm70-native-v3](https://github.com/Th-Underscore/1Cat-vLLM/tree/feat/gemma4-sm70-native-v3)
-- [Ficha del modelo base en aimodels.fyi](https://www.aimodels.fyi/models/huggingFace/gemma-4-26b-a4b-styletune-v2-gryphe)
-- [Ficha del modelo base en featherless.ai](https://featherless.ai/models/Gryphe/Gemma-4-26B-A4B-StyleTune-V2)
-- [Ficha de la V1 en aimodels.fyi](https://www.aimodels.fyi/models/huggingFace/gemma-4-26b-a4b-styletune-gryphe)
+- Hugging Face: https://huggingface.co/TheUnderscore/Gemma-4-26B-A4B-StyleTune-V2-NVFP4-W4ATTN-AWQ
+- Modelo base: https://huggingface.co/Gryphe/Gemma-4-26B-A4B-StyleTune-V2
+- Fork de vLLM requerido: https://github.com/1CatAI/1Cat-vLLM
+- Rama específica: https://github.com/Th-Underscore/1Cat-vLLM/tree/feat/gemma4-sm70-native-v3
+- Script de cuantización: quantize-nvfp4-gemma4.py (incluido en el repositorio)

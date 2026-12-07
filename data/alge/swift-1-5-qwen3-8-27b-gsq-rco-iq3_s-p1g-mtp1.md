@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1G-MTP1 es una cuantizacion GGUF de tipo IQ3_S del modelo Swift 1.5 Qwen3.8-27B, un derivado de la familia Qwen3.8 con 26.109.305.856 parametros totales (unos 26,1 mil millones). Lo publica el usuario AlGe sobre el trabajo previo de ukisai, y esta pensado para ejecutarse en llama.cpp y Ollama con un unico fichero de 11,579 GB. La variante combina una politica de vocabulario denominada P1G (poda de vocabulario con ASCII, matematicas, griego, dibujo de cajas, glifos de estado, unidades y moneda) con una cabeza MTP1 reentrenada para decodificacion especulativa.
+Swift 1.5 Qwen3.8-27B GSQ-RCO IQ3_S P1G MTP1 es una cuantizacion GGUF de un modelo derivado de la familia Qwen3, publicada por el usuario AlGe sobre el modelo base ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF. Se trata de una build de fichero unico pensada para inferencia local con llama.cpp y Ollama, con un vocabulario reducido (130.020 tokens) y una cabeza MTP1 reentrenada para decodificacion especulativa integrada. El modelo esta orientado a codificacion agentica y trabajo de conocimiento.
 
-El modelo esta orientado a "agentic coding" y trabajo de conocimiento: identificadores en griego, salida en arbol o cajas, glifos de estado y unidades. Su contexto nativo es de 262.144 tokens con `qwen35.rope.freq_base=10.000.000`, sin necesidad de YaRN. La licencia es Swift Open License v1.0 sobre una base Qwen bajo Apache 2.0, y no se trata de un lanzamiento oficial de UkisAI.
+La relevancia de esta publicacion no esta en el modelo base sino en el empaquetado: combina cuantizacion IQ3_S, poda de vocabulario con el conjunto P1G (ASCII, matematicas, griego, box-drawing, glifos de estado, unidades y moneda) y una cabeza de prediccion multi-token (MTP) que permite decodificacion especulativa sin modelo borrador externo. El resultado es un GGUF de 11,579 GB con contexto nativo de 262.144 tokens y un limite practico que depende de la memoria disponible para la cache KV.
 
-Es relevante porque demuestra una via practica para acelerar la inferencia de un modelo de ~26B en hardware de consumo (16 GB de VRAM) mediante decodificacion especulativa con cabeza MTP integrada, a costa de una politica de vocabulario especializada y de un formato de cuantizacion agresivo.
+El modelo declara 26.109.305.856 parametros totales en safetensors y esta publicado bajo la licencia Swift Open License v1.0, con la base Qwen bajo Apache 2.0. No es una release oficial de UkisAI. La model card advierte explicitamente de que no debe anadirse YaRN, ya que el contexto nativo ya es de 262.144 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de la familia Qwen3.8 (según tags `qwen3_8`); no disponible el detalle exacto de capas |
-| Parametros totales | 26.109.305.856 (~26,1B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos (`qwen35.rope.freq_base=10.000.000`) |
-| Tipos de cuantizacion | IQ3_S (este fichero); el repo base ofrece variantes de politica P1, P1M, P2 y P1G2 |
-| Idiomas soportados | Ingles (`en`) declarado; el vocabulario P1G incluye griego, ASCII, matematicas, unidades y moneda |
-| Licencia | Swift Open License v1.0 (base Qwen bajo Apache 2.0) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Transformer derivado de Qwen3 (tag qwen3_8), con cabeza MTP1 para decodificacion especulativa |
+| Parametros totales | 26.109.305.856 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens nativos (rope freq_base 10.000.000); limite practico segun VRAM |
+| Tipos de cuantizacion | IQ3_S (este fichero); variantes q8_0 y q4_0 mencionadas para cache KV |
+| Idiomas soportados | en |
+| Licencia | swift-open-license-1.0 (base Qwen bajo Apache 2.0) |
+| Formato de pesos | GGUF (fichero unico de 11.578.975.968 bytes) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer denso de ~26B parametros derivado de Qwen3.8, cuantizado a IQ3_S en un unico fichero GGUF de 11,579 GB. La innovacion principal no esta en el entrenamiento base sino en dos modificaciones de inferencia: (1) una poda de vocabulario llamada P1G, que parte de P1M y anade letras griegas, dibujo de cajas, glifos de estado, unidades y moneda, con un coste de 748 tokens (~3,4 MB) sobre P1M y evitando fallbacks de 2-4 bytes para esos caracteres; y (2) una cabeza MTP1 (Multi-Token Prediction) reentrenada, copiada byte a byte del repo de variante completa `AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1M`, donada por Safasfly/lnieuwenhuis.
+La arquitectura es un transformer derivado de Qwen3 (identificado en los tags como qwen3_8) con atencion estandar y un contexto nativo de 262.144 tokens configurado con `qwen35.rope.freq_base=10,000,000`. Sobre el modelo base se aplica una poda de vocabulario al conjunto P1G, que parte de P1M y anade letras griegas, caracteres de dibujo de cajas, glifos de estado, unidades y simbolos de moneda, con un coste de 748 tokens adicionales (~3,4 MB) respecto a P1M. El vocabulario final es de 130.020 tokens. La innovacion principal es la cabeza MTP1 reentrenada, tomada de un donante (Safasfly/lnieuwenhuis) e injertada en el modelo: las 15/15 tensores `blk.64.*` coinciden con el donante y los 851/851 tensores no-cabeza coinciden con el fichero P1G de cabeza estandar. El tokenizer mantiene 1.878/1.878 piezas identicas antes del transplante de cabeza.
 
-La verificacion reportada por el autor es detallada: 15/15 tensores `blk.64.*` de la cabeza coinciden con el donante, 851/851 tensores no-cabeza coinciden con el fichero P1G de cabeza stock, y 1.878/1.878 piezas del tokenizer son identicas antes del trasplante de cabeza. La validacion se hizo con llama.cpp b12359. No se detalla el dataset de entrenamiento base ni si hubo RLHF/DPO en la informacion disponible.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO en la informacion proporcionada. La model card menciona que el donante de la cabeza MTP midio en su A/B con P2 un incremento de +13,3% en contexto agentico caliente, +12,4% en chat y +7,9% en longitud aceptada en held-out, pero no se detalla el proceso de entrenamiento de la cabeza.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de codigo, con enfasis en "agentic coding" y trabajo de conocimiento.
-- Soporte de identificadores en griego, salida en arbol/cajas, glifos de estado, unidades y moneda gracias al vocabulario P1G.
-- Decodificacion especulativa mediante cabeza MTP1 integrada (aceleracion de generacion).
-- Compatible con tool calling y flujos de agente multi-paso (por su orientacion a agentic coding).
-- Capacidades multilingues limitadas: solo ingles declarado, con vocabulario extendido a griego y simbolos.
-- Contexto largo nativo de 262.144 tokens, apto para repositorios y documentos extensos.
+- Generacion de texto conversacional y de trabajo de conocimiento.
+- Codificacion agentica: la build esta optimizada para agentes de codigo y tareas multi-paso.
+- Decodificacion especulativa integrada mediante cabeza MTP1, sin modelo borrador externo.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la model card; el tag `agentic-coding` sugiere uso en pipelines con herramientas, pero no se detalla el formato.
+- Salida con identificadores griegos, arboles y diagramas de cajas, glifos de estado, unidades y moneda gracias al vocabulario P1G.
+- Capacidades multilingues: limitadas a ingles segun el campo `language`.
 - Modo thinking: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD o editores para autocompletar y refactorizar, apoyandose en su contexto de 262k tokens para razonar sobre repositorios completos y en la cabeza MTP1 para reducir latencia.
-- Agentes de codigo autonomos: su orientacion a "agentic coding" y el soporte de tool calling lo hacen adecuado para tareas multi-paso como abrir issues, generar parches y ejecutar tests.
-- Trabajo de conocimiento con notacion tecnica: el vocabulario P1G evita fallbacks al generar identificadores griegos, diagramas en cajas, unidades y simbolos de estado, util en documentacion tecnica y matematicas.
-- Despliegue en estaciones de trabajo de 16 GB: con cuantizacion q4_0 del KV cache permite contextos de ~226k headless o ~75k con escritorio Windows, adecuado para asistentes locales sin GPU de datacenter.
-- Servicio conversacional de bajo coste: al caber en una sola GPU de consumo, sirve para chatbots internos o prototipos con una peticion simultanea.
-- Investigacion sobre decodificacion especulativa: sirve como banco de pruebas para medir aceptacion de borradores MTP y politicas de vocabulario en llama.cpp.
-- Generacion de informes tecnicos con tablas y diagramas ASCII: la poda de vocabulario favorece salidas estructuradas sin caracteres corruptos.
+- Agentes de codigo en local: el modelo puede ejecutar bucles multi-paso de edicion y verificacion con contexto largo (262k tokens nativos) y decodificacion especulativa MTP1 que acelera la generacion de borradores en llama.cpp con `--spec-type ngram-mod,draft-mtp --spec-draft-n-max 4`.
+- Asistente de terminal y CLI: el vocabulario P1G incluye box-drawing y glifos de estado, lo que evita fallbacks de 2-4 bytes al generar tablas, arboles de directorios y salidas con simbolos de estado, mejorando la legibilidad y reduciendo tokens.
+- Documentacion tecnica con notacion matematica y griega: la inclusion de letras griegas y simbolos matematicos en el vocabulario permite generar formulas e identificadores sin fragmentacion de tokens.
+- Trabajo de conocimiento con unidades y moneda: informes financieros o tecnicos que requieren simbolos de moneda y unidades se benefician del vocabulario extendido.
+- Despliegue en estaciones de trabajo de 16 GB: con cuantizacion IQ3_S y cache KV q4_0 se estiman hasta ~226k tokens de contexto headless o ~75k con escritorio Windows, suficiente para sesiones largas de agente.
+- Servicio de chat conversacional local via Ollama: el repo incluye un fichero `params` con `draft_num_predict 4` y `num_ctx 16384`, lo que permite arrancar con `ollama run` sin configuracion adicional.
+- Inferencia en GUI con Unsloth Studio: la herramienta detecta la cabeza MTP y activa decodificacion especulativa por defecto, recomendando una peticion a la vez.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta unicamente una comparativa A/B del donante sobre la variante P2: +13,3% en agente en caliente, +12,4% en chat y +7,9% en longitud aceptada en held-out. No hay benchmark de GPU sobre este fichero exacto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta mediciones relativas del donante de la cabeza MTP (+13,3% en contexto agentico caliente, +12,4% en chat, +7,9% en longitud aceptada held-out) y remite a la tabla de rendimiento medida en el repo completo, que no se incluye en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero pesa 11,579 GB; con KV cache f16 cabe ~56k de contexto headless o ~18k con escritorio Windows en 16 GB; con q8_0 ~113k / ~37k; con q4_0 ~226k / ~75k.
+- VRAM estimada: el fichero pesa 11,579 GB en disco; en inferencia con cache KV f16 se estiman ~56k tokens de contexto headless en 16 GB, ~18k con escritorio Windows; con q8_0 ~113k / ~37k; con q4_0 ~226k / ~75k.
 - Contexto completo de 262k requiere el fork de KV-streaming.
-- GPU recomendadas: no disponibles de forma explicita; por tamano, encaja en GPUs de consumo de 16 GB (p. ej. RTX 4080/4090 con cuantizacion agresiva) y en A100/H100 para contexto completo.
-- Cabe en GPU de consumo: si, con cuantizacion IQ3_S y KV cache reducido.
-- Despliegue: llama.cpp (b12359 verificado), Ollama (`ollama run hf.co/...`), GUI con MTP/speculative decoding habilitado.
-- Flags de llama.cpp: `--spec-type draft-mtp,ngram-mod --spec-draft-n-max 4`.
-- Latencia y throughput: no disponibles; el autor no publica benchmark de GPU sobre este fichero.
+- GPU recomendadas: no especificadas en la model card; por tamano, cabe en GPUs consumer de 16 GB (por ejemplo RTX 4080/4090 con cuantizacion IQ3_S y cache KV cuantizada) y en A100/H100 para contexto completo.
+- Cabe en GPU consumer: si, en tarjetas de 16 GB con las limitaciones de contexto indicadas.
+- Opciones de despliegue: llama.cpp (verificado con b12359), Ollama (via `ollama run hf.co/...`), Unsloth Studio (GUI). No se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponibles; la model card indica que la tabla de rendimiento medida esta en el repo completo, no incluida aqui.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1G-MTP1 | ~26,1B | 262.144 | Swift Open License v1.0 | GGUF en HF |
-| Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1M (variante) | ~26,1B | 262.144 | Swift Open License v1.0 | GGUF en HF |
-| Qwen3.8-27B base | ~27B | no disponible | Apache 2.0 | safetensors/GGUF |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift 1.5 Qwen3.8-27B GSQ-RCO IQ3_S P1G MTP1 (este) | 26,1B | 262.144 | IQ3_S, GGUF | swift-open-license-1.0 | Hugging Face, Ollama, llama.cpp |
+| Swift 1.5 Qwen3.8-27B GSQ-RCO IQ3_S P1G-MTP (cabeza estandar) | 26,1B | 262.144 | IQ3_S, GGUF | swift-open-license-1.0 | Hugging Face |
+| Swift 1.5 Qwen3.8-27B GSQ-RCO IQ3_S P1M | 26,1B | 262.144 | IQ3_S, GGUF | swift-open-license-1.0 | Hugging Face (repo completo de variantes) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks para comparar rendimiento con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte de ingles; el vocabulario extendido a griego y simbolos no implica competencia linguistica en otros idiomas.
-- La cuantizacion IQ3_S introduce perdida de precision frente al modelo en f16 o bf16; no hay benchmark de calidad publicado para este fichero.
-- No se debe anadir YaRN: el autor advierte que puede degradar la calidad y la aceptacion del borrador a 95k, ya que el contexto nativo ya es 262k.
-- Las cifras de contexto maximo en 16 GB son estimaciones del autor y deben medirse con el monitor de VRAM del runtime.
-- La licencia Swift Open License v1.0 no es Apache 2.0 pese a la base Qwen; revisar `LICENSE`, `NOTICE` y `MODIFICATIONS.md` antes de uso comercial.
-- No es un lanzamiento oficial de UkisAI.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Recomendado mantener una peticion simultanea al usar MTP/speculative decoding.
+- Idiomas: solo ingles declarado; no hay soporte multilingue confirmado.
+- No es una release oficial de UkisAI; es una cuantizacion de terceros sobre un modelo derivado.
+- Licencia Swift Open License v1.0: es necesario revisar `LICENSE`, `LICENSE-APACHE-2.0`, `NOTICE` y `MODIFICATIONS.md` antes de uso comercial; la base Qwen es Apache 2.0 pero la licencia del derivado es distinta.
+- No anadir YaRN (`--rope-scaling yarn`): la model card advierte que puede degradar la calidad y la aceptacion de borradores a 95k, ya que el contexto nativo ya es de 262.144.
+- La decodificacion especulativa requiere `draft_num_predict 4`; con `0` se desactiva y se pierde la ventaja de la cabeza MTP1.
+- Con la cabeza MTP1, Unsloth Studio recomienda una peticion a la vez; el throughput concurrente puede degradarse.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Los limites de contexto en 16 GB son estimaciones; deben medirse con el monitor de VRAM del runtime.
+- El contexto completo de 262k solo es viable con el fork de KV-streaming.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1G-MTP1
-- Repo de variante completa: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1M
 - Modelo base: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF
+- Repo completo de variantes: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1M
+- Gemelo con cabeza estandar: https://huggingface.co/AlGe/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-P1G-MTP
 - Licencia: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF/blob/main/LICENSE

@@ -2,106 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-Abliterated-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B, publicada por el usuario independiente IsValorum bajo la serie VAL-APEX. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen (Alibaba), con 55.518.065.792 parametros totales segun los safetensors del repositorio y una designacion comercial de "35B-A3B" que indica aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token. Esta variante concreta aplica una cuantizacion de imatrix y un proceso de abliteration (eliminacion de la direccion de rechazo) mediante la herramienta Heretic, orientado a reducir las negativas del modelo en casos de uso conversacional.
+Qwen4-35B-A3B VAL-APEX MiniPlus V3 Abliterated es una cuantizacion GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario independiente IsValorum bajo la serie "VAL-APEX". Se trata de una variante "abliterated": se ha aplicado una modificacion quirurgica sobre el flujo residual en BF16 con la herramienta Heretic para reducir el comportamiento de rechazo del modelo base, manteniendo el resto de capacidades. El resultado se empaqueta en formato GGUF con cuantizaciones optimizadas mediante imatrix para su uso en llama.cpp y entornos compatibles.
 
-El modelo esta pensado para ejecucion local con llama.cpp y el ecosistema de herramientas del autor (V-Agent), y se distribuye en formato GGUF con un tamano de repositorio de 28,5 GB. La ficha se centra en la version MiniPlus V3 Abliterated, que segun la model card ocupa 24,90 GiB en su variante cuantizada. El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales de entrada, aunque no se detallan en la informacion disponible.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 55.518.065.792 parametros totales y aproximadamente 35B activos por token (de ahi la denominacion A3B), orientado a tareas conversacionales y de imagen-texto. Esta version cuantizada reduce el peso sin NGRAM a 14,17 GiB (24,90 GiB en configuracion de dos shards), lo que la hace desplegable en hardware de consumo de gama alta, frente a los 103,46 GiB de la referencia BF16.
 
-La relevancia de esta publicacion es doble: por un lado, ofrece una via para ejecutar un modelo MoE de gran tamano en hardware de consumo mediante cuantizacion agresiva; por otro, documenta de forma explicita las metricas del proceso de abliteration (KL divergence, tasas de no rechazo y alcance quirurgico del modificador), lo que permite evaluar el coste de fidelidad frente al modelo original. No obstante, se trata de una publicacion con cero descargas y un unico "like" en el momento de la consulta, sin benchmarks publicados en la informacion disponible.
+La relevancia actual de esta ficha reside en su naturaleza de artefacto comunitario: combina un modelo base reciente con tecnicas de cuantizacion agresiva, abliteration y soporte para agentes locales a traves de la aplicacion V-Agent del mismo autor. Es un ejemplo de la cadena de valor de la IA open source donde un tercero redistribuye y modifica pesos bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con componentes adicionales: DeltaNet SSM, hyperconnections (hc_*), embeddings PLE y NGRAM |
-| Parametros totales | 55.518.065.792 (segun safetensors del repo) |
-| Parametros activos | Aproximadamente 3.000 millones (designacion "A3B"); no confirmado en la informacion disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF cuantizado con imatrix; niveles concretos no especificados en la informacion disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), con atencion lineal y componentes de hiperconexion (hc_*) segun la model card |
+| Parametros totales | 55.518.065.792 |
+| Parametros activos | Aproximadamente 35B (denominacion A3B); no disponible el desglose exacto |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con imatrix; niveles MiniPlus V3 (14,17 GiB sin NGRAM / 24,90 GiB en 2 shards) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (safetensors para el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos. La model card del cuantizador menciona explicitamente 256 expertos enrutados ("all 256 routed experts"), ademas de componentes poco habituales en arquitecturas MoE convencionales: estados SSM de tipo DeltaNet, "hyperconnections" (hc_*) y embeddings PLE y NGRAM. Esta combinacion sugiere una arquitectura hibrida que mezcla atencion con mecanismos de estado recurrente, aunque la informacion disponible no detalla la disposicion exacta de las capas ni el numero de capas totales. El proceso de abliteration documenta intervenciones sobre atencion (attn.o_proj y linear_attn.out_proj), lo que confirma la presencia de capas de atencion lineal ademas de atencion estandar.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 256 expertos enrutados, atencion lineal (linear_attn) y mecanismos de hiperconexion (hc_*), segun los detalles tecnicos filtrados en la model card de la cuantizacion. La variante abliterated se genera con Heretic, un motor de modificacion quirurgica del flujo residual que opera en BF16 nativo: aplica un modificador conservador MPOA sobre las proyecciones attn.o_proj y linear_attn.out_proj (pico 2.07, suelo 1.07) mientras deja practicamente intactas las proyecciones mlp.down_proj (0.01-0.06). El alcance quirurgico cubre los 256 expertos enrutados y los componentes de hiperconexion.
 
-El entrenamiento original del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se detalla en la informacion proporcionada. La intervencion de IsValorum consiste en una cuantizacion con imatrix y una abliteration mediante Heretic, descrita como un "modificador quirurgico conservador del flujo residual" aplicado en BF16 nativo. Los detalles tecnicos reportados son: divergencia KL de 0,1515, pico quirurgico de 2,07 en attn.o_proj y linear_attn.out_proj (suelo de 1,07), intervencion minima en mlp.down_proj (0,01-0,06), normalizacion de filas completa y direccion ortogonalizada. Los 256 expertos enrutados, las hyperconnections, los embeddings PLE/NGRAM, los estados SSM de DeltaNet y los routers quedaron intactos segun la model card.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base paso por RLHF o DPO. La cuantizacion se realiza con calculo independiente en clusters cloud financiados por el autor, e incluye tecnicas de imatrix para preservar la calidad en niveles de compresion altos. La model card menciona etiquetas relacionadas con ngram y ple (probablemente positional language encoding o similar), aunque no se detalla su funcion exacta.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el tag "conversational" del repositorio.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), lo que implica capacidad de vision, aunque no se detalla la resolucion ni el formato de imagenes admitido.
-- Razonamiento y generacion de codigo: inferido de la naturaleza del modelo base Qwen4, no confirmado explicitamente en la informacion disponible.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: mencionado indirectamente por la integracion con V-Agent, que ofrece servidores MCP para busqueda web, navegador autonomo y herramientas de escritorio; no se confirma que el modelo en si soporte agentes de forma nativa.
+- Generacion de texto conversacional multi-turno, segun el pipeline image-text-to-text del modelo base.
+- Procesamiento de imagen y texto combinados (capacidad multimodal heredada del modelo base).
+- Razonamiento y respuesta a instrucciones en formato conversacional.
+- Reduccion del comportamiento de rechazo: aproximadamente 80% de no rechazo en pruebas de palabras clave, con un 20% de impactos residuales frente al 75% de linea base.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible, aunque el ecosistema V-Agent sugiere integracion con servidores MCP.
+- Capacidades de agente multi-paso: la model card promociona flujos de agente reales a traves de V-Agent con siete servidores MCP (archivos, comandos, busqueda web, navegador, escritorio, descargas HTTP y Hugging Face).
 - Capacidades multilingues: no disponibles.
-- Modo thinking explicito: no confirmado en la informacion disponible.
-- Abliteration: reduccion de rechazos de aproximadamente el 80 % (20,0 % de aciertos de palabras clave residuales frente al 75,0 % de la linea base), lo que modifica el comportamiento conversacional por defecto.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local de un MoE de gran tamano en hardware de consumo: gracias a la cuantizacion GGUF de 24,90 GiB, el modelo puede cargarse en equipos con 24-32 GB de VRAM o RAM unificada, lo que permite experimentar con un modelo de 55.500 millones de parametros totales sin infraestructura de centro de datos.
-- Asistencia conversacional sin restricciones de rechazo: la abliteration reduce las negativas en aproximadamente un 80 %, lo que resulta util para investigacion sobre alineacion, pruebas de robustez y escenarios creativos o de rol donde el modelo base rechazaria peticiones.
-- Procesamiento de documentos e imagenes en local: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o documentos escaneados dentro de un flujo privado sin enviar datos a la nube, integrado con las herramientas de archivos de V-Agent.
-- Automatizacion de escritorio con agentes: combinado con V-Agent y sus siete servidores MCP (busqueda web DuckDuckGo, navegador autonomo, comandos, descargas HTTP), el modelo puede orquestar tareas multi-paso en Windows 10/11 con aprobaciones por accion.
-- Prototipado de pipelines RAG y generacion aumentada: la ventana de contexto no esta documentada, pero la naturaleza MoE con 3.000 millones de parametros activos permite throughput alto en llama.cpp para indexacion y resumen de corpus medianos.
-- Investigacion sobre cuantizacion y abliteration: las metricas publicadas (KL divergence 0,1515, pico quirurgico 2,07, tasas de no rechazo) sirven como caso de estudio reproducible para evaluar el impacto de la cuantizacion imatrix y la modificacion de direcciones de rechazo en modelos MoE hibridos.
-- Despliegue en entornos sin GPU dedicada: llama.cpp soporta ejecucion en CPU (Vulkan, CPU) a traves de V-Agent, lo que permite usar el modelo en portatiles o servidores sin acelerador, a costa de latencia mayor.
+- Despliegue local en estaciones de trabajo con GPU de consumo: la cuantizacion MiniPlus V3 de 14,17 GiB permite ejecutar un MoE de 55B parametros totales en tarjetas con 16-24 GB de VRAM, algo inviable con la referencia BF16 de 103,46 GiB.
+- Agente de escritorio automatizado: integrado en V-Agent, el modelo puede gestionar tareas de sistema de archivos, ejecucion de comandos y navegacion web mediante los siete servidores MCP incluidos, con aprobaciones por accion y espacios de trabajo aislados.
+- Asistente conversacional sin restricciones tematicas: la abliteration reduce los rechazos en aproximadamente un 80%, lo que resulta util en entornos de investigacion sobre seguridad y alineacion donde se necesita estudiar respuestas sin filtros.
+- Procesamiento de documentos e imagenes: al heredar el pipeline image-text-to-text del modelo base, puede emplearse en tareas de extraccion de informacion de capturas, diagramas o documentos escaneados combinados con texto.
+- Investigacion en cuantizacion: el artefacto sirve como caso de estudio para evaluar el impacto de imatrix y de la abliteration sobre la divergencia KL (0.1515) y la calidad de generacion en modelos MoE.
+- Prototipado rapido de aplicaciones conversacionales: la licencia Apache 2.0 permite integrar el modelo en productos comerciales sin restricciones de uso, siempre que se respete la atribucion.
+- Busqueda web aumentada: a traves de V-Agent, el modelo puede consultar DuckDuckGo y leer paginas para responder con informacion actualizada, util en asistentes de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas del proceso de abliteration, que no son comparables con benchmarks de capacidad:
-
-| Metrica | Valor |
-|---|---|
-| Reduccion de rechazos (KeywordRate) | ~80 % (20,0 % residual frente a 75,0 % linea base) |
-| Divergencia KL | 0,1515 |
-| Pico quirurgico (attn.o_proj / linear_attn.out_proj) | 2,07 (suelo 1,07) |
-| Intervencion en mlp.down_proj | 0,01-0,06 |
-| Normalizacion de filas | full |
-| Direccion ortogonalizada | True |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas internas del proceso de abliteration: KeywordRate de no rechazo aproximadamente 80% (20,0% de impactos residuales frente a 75,0% de linea base), KL Divergence de 0,1515, y picos quirurgicos de atencion de 2,07 (suelo 1,07) con proyecciones mlp.down_proj entre 0,01 y 0,06.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 24,90 GiB para la variante MiniPlus V3 en su cuantizacion principal; la variante NanoPlus V3 ocupa 22,13 GiB. El repositorio completo pesa 28,5 GB, por lo que conviene disponer de al menos 32 GB de VRAM o memoria unificada para cargar comodamente los pesos y el contexto.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB) o RTX 5090 para la variante MiniPlus; A100 40 GB, H100 80 GB o L40S para despliegues con contexto largo o concurrencia. En GPUs de 16 GB no cabe la variante completa.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 5090 y GPUs con 24 GB o mas, asi como en equipos Apple Silicon con memoria unificada de 32 GB o superior.
-- Opciones de despliegue: llama.cpp (CUDA, Vulkan, CPU), V-Agent (aplicacion de escritorio del autor con cuatro motores locales: llama.cpp, Strata/PolyStrata, Strata Rust/RustingStrata y Project Maya opcional). No se menciona soporte de vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. Al ser un MoE con aproximadamente 3.000 millones de parametros activos, se espera un throughput superior al de un modelo denso de 35.000 millones, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: 14,17 GiB en la cuantizacion MiniPlus V3 sin NGRAM; 24,90 GiB en configuracion de dos shards. La variante NanoPlus V3 ocupa 11,40 GiB (22,13 GiB en 2 shards) y MicroPlus V3 9,87 GiB (20,60 GiB en 2 shards).
+- GPU recomendadas: RTX 4090 (24 GB) para la variante de 14,17 GiB con margen para contexto; RTX 3090 o 4080 (16 GB) para la variante MiniPlus con cuantizacion mas agresiva; A100 o H100 para despliegues multiusuario o contexto largo.
+- Cabe en GPU de consumo: si, en tarjetas de 12-24 GB segun la variante elegida (MicroPlus V3 en 12 GB, MiniPlus V3 en 16-24 GB).
+- Opciones de despliegue: llama.cpp (CUDA, Vulkan, CPU), V-Agent (con motores llama.cpp, Strata/PolyStrata, Strata Rust/RustingStrata y Project Maya opcional), y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar con las otras variantes de la misma familia publicadas por IsValorum. No se dispone de datos de benchmarks para comparar con modelos de otros autores.
-
-| Modelo | Parametros totales | Contexto | Tamano en disco | Licencia | Notas |
+| Modelo | Parametros totales | Contexto | Cuantizacion minima | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B VAL-APEX MiniPlus V3 Abliterated (este) | 55.518.065.792 | no disponible | 24,90 GiB | Apache 2.0 | Abliterated, imatrix, V3 |
-| Qwen4-35B-A3B VAL-APEX MiniPlus V3 (base) | 55.518.065.792 | no disponible | 24,90 GiB | Apache 2.0 | Sin abliteration |
-| Qwen4-35B-A3B VAL-APEX NanoPlus V3 Abliterated | 55.518.065.792 | no disponible | 22,13 GiB | Apache 2.0 | Cuantizacion mas agresiva |
-| Qwen/Qwen4-35B-A3B (BF16 de referencia) | 55.518.065.792 | no disponible | 103,46 GiB | Apache 2.0 | Modelo original sin cuantizar |
+| Qwen4-35B-A3B VAL-APEX MiniPlus V3 Abliterated | 55,5B (MoE, ~35B activos) | No disponible | 14,17 GiB GGUF | Apache 2.0 | Hugging Face, V-Agent |
+| Qwen4-35B-A3B VAL-APEX NanoPlus V3 Abliterated | 55,5B (MoE, ~35B activos) | No disponible | 11,40 GiB GGUF | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B VAL-APEX MicroPlus V3 Abliterated | 55,5B (MoE, ~35B activos) | No disponible | 9,87 GiB GGUF | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (BF16 referencia) | 55,5B (MoE, ~35B activos) | No disponible | 103,46 GiB BF16 | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina parcialmente la direccion de rechazo, lo que puede aumentar la probabilidad de respuestas a peticiones que el modelo original rechazaria. No debe desplegarse en produccion orientada al publico sin filtros de seguridad externos.
-- La divergencia KL de 0,1515 respecto al modelo base indica una desviacion no trivial en la distribucion de salida; puede degradar capacidades en tareas sensibles a la fidelidad del modelo original.
-- No se han publicado benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) para esta cuantizacion, por lo que el rendimiento real en tareas especificas es desconocido.
-- No se documentan sesgos conocidos, pero al derivar de un modelo entrenado con datos web a gran escala, es probable que herede sesgos del corpus original; no confirmado en la informacion disponible.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se aportan evaluaciones especificas de factualidad.
-- La longitud de contexto no esta documentada, lo que impide planificar casos de uso con ventanas largas.
-- Los idiomas soportados no estan documentados; no se puede garantizar un rendimiento adecuado en castellano.
-- La licencia Apache 2.0 permite uso comercial, pero el proceso de abliteration puede entrar en conflicto con las politicas de uso aceptable del modelo original; conviene revisar los terminos de Qwen antes de un despliegue comercial.
-- El repositorio tiene cero descargas y un unico "like", sin validacion independiente de la comunidad; la calidad de la cuantizacion no ha sido verificada por terceros.
-- La dependencia de herramientas del autor (V-Agent) para el flujo recomendado puede introducir riesgos de cadena de suministro si no se verifica la integridad de los binarios.
+- La abliteration reduce los rechazos en aproximadamente un 80%, pero introduce una divergencia KL de 0,1515 respecto al modelo base, lo que puede degradar sutilmente la coherencia o la calidad en tareas sensibles.
+- El 20% de impactos residuales de palabras clave indica que el modelo aun puede rechazar ciertas solicitudes, por lo que no es un modelo completamente sin filtros.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion agresiva puede amplificarlo en niveles de compresion altos.
+- No se dispone de informacion sobre sesgos conocidos, idiomas soportados ni limitaciones de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado para confirmar compatibilidad de terminos.
+- El modelo es un artefacto comunitario no oficial: el autor no es el desarrollador original de Qwen, por lo que no hay garantias de soporte ni de mantenimiento a largo plazo.
+- El uso de la abliteration puede tener implicaciones eticas y legales en determinados contextos; se recomienda evaluar su idoneidad antes de desplegarlo en produccion.
+- La aplicacion V-Agent es un componente separado del modelo y su uso conlleva sus propios terminos y dependencias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-Abliterated-GGUF
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante MiniPlus V3 sin abliterar: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
-- Variante NanoPlus V3 sin abliterar: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-GGUF
-- Variante NanoPlus V3 abliterada: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-Abliterated-GGUF
-- Fuente BF16 abliterada: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante base MiniPlus V3: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
+- Variante NanoPlus V3 Abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-Abliterated-GGUF
+- Variante MicroPlus V3 Abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated-GGUF
+- Referencia BF16 VAL-Abliterated: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF
 - Repositorio V-Agent: https://github.com/IsValorum/V-Agent
-- Arquitectura de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/docs/ARCHITECTURE.md
 - Ultima release de V-Agent: https://github.com/IsValorum/V-Agent/releases/latest
-- Pagina de apoyo del autor: https://ko-fi.com/isvalorum
+- Documentacion de arquitectura de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/docs/ARCHITECTURE.md
+- Apoyo al autor (Ko-fi): https://ko-fi.com/isvalorum

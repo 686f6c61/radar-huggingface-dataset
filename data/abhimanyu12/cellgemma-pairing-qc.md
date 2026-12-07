@@ -2,101 +2,112 @@
 
 ## Resumen
 
-CellGemma pairing QC adapter es un adaptador LoRA desarrollado por el usuario abhimanyu12 (equipo liderado por @Abm32) para el modelo base google/cellgemma-e4b, un modelo de lenguaje especializado en biología celular. El adaptador resuelve un problema muy concreto de control de calidad en datos de secuenciación de célula única: detectar registros de ARN y de proteína de superficie que han sido unidos a la célula equivocada en experimentos CITE-seq. Dado el perfil de expresión de ARN de una célula (sus 128 genes más abundantes), el adaptador genera los cuartiles esperados de un panel de 17 anticuerpos, y un revisor puntúa cada unión existente según lo improbable que resultan los cuartiles de proteína observados bajo esa predicción.
+CellGemma pairing QC es un adaptador LoRA para el modelo base google/cellgemma-e4b, desarrollado por el usuario abhimanyu12 (equipo liderado por @Abm32) en el marco de la competición White Circle Halo. Su función es detectar registros de ARN y proteínas de superficie mal emparejados en un mismo experimento CITE-seq (single-cell multiómica), es decir, identificar células a las que se les ha asignado un panel de anticuerpos que no les corresponde. Para ello, dado el perfil de 128 características de ARN filtradas de una célula, el adaptador predice los cuartiles de 17 anticuerpos expresados en escala CLR (centered log-ratio) por célula, y un revisor puntúa cada emparejamiento existente según la verosimilitud de sus cuartiles observados.
 
-El modelo es relevante porque aborda un fallo silencioso y difícil de detectar en pipelines de célula única: las uniones erróneas entre modalidades que sobreviven cuando las claves de identificación (códigos de barras) se pierden o transforman. En la evaluación sobre células reservadas, el adaptador detectó 62 de 144 intercambios plantados, frente a 0 del modelo base con el mismo prompt y 19 de una regresión Ridge completa, con un AP medio de 0,431. Se trata de un adaptador de investigación, entrenado con la herramienta Halo 1.3.0 sobre un único donante de PBMC de 10x Genomics, con licencia Apache 2.0 y un tamaño de repositorio de 0,1 GB.
+El modelo no es un transformer entrenado desde cero, sino un adaptador PEFT de rango 32 y alpha 64 sobre las proyecciones de atención y MLP del base, entrenado con Halo 1.3.0 SFT durante 1.600 pasos sobre una única GPU B200. La revisión v2 (diciembre de 2026) sustituye la normalización log1p por CLR filtrada por célula, lo que elimina estadísticas de lote objetivo y aporta equivariancia total a permutaciones de filas, mejorando la transferencia entre donantes.
+
+Es relevante porque aborda un problema real de control de calidad en datos de célula única: los errores de emparejamiento entre modalidades contaminan análisis posteriores y son difíciles de detectar manualmente. El adaptador permite revisar solo el 1 % de filas más sospechosas y recuperar una fracción sustancial de los emparejamientos erróneos plantados en los conjuntos de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r=32, α=64) sobre transformer google/cellgemma-e4b |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base cellgemma-e4b no detalla recuento en la informacion) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (google/cellgemma-e4b) |
+| Parametros totales | no disponible (adaptador LoRA, r=32, alpha=64; repo de 0,4 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens (longitud maxima de entrenamiento) |
+| Longitud de contexto | no disponible (entrenamiento con max length 2.048) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la tarea es generacion de cuartiles de proteinas, no lenguaje natural) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 aplicado sobre las proyecciones q, k, v, o, gate, up y down del modelo base google/cellgemma-e4b. Se entrenó con Halo 1.3.0 en modo SFT (supervised fine-tuning) sobre una GPU H200 durante 1.301 segundos. La configuración incluye 1.600 pasos, batch de 8 × 2, learning rate 2e-4 con decaimiento coseno, 20 pasos de warmup, longitud máxima de 2.048 tokens y semilla 44. La pérdida se calcula únicamente sobre la respuesta, usando el formato de turnos propio de CellGemma con `eos_token: <turn|>` para que el modelo aprenda el token de parada.
+El adaptador se aplica sobre google/cellgemma-e4b, un modelo base orientado a datos de célula única. Los módulos LoRA se insertan en q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, con r=32 y alpha=64. El entrenamiento se realizó con Halo 1.3.0 SFT en una GPU Modal B200, durante 1.600 pasos, con batch de 8 × 2, learning rate 2e-4 con scheduler coseno, 20 pasos de warmup y longitud máxima de 2.048 tokens.
 
-Los datos de entrenamiento consisten en 4.954 filas, una por célula de entrenamiento, procedentes del dataset abhimanyu12/cellgemma-pairing-qc-data. Los bordes de los cuartiles se ajustaron exclusivamente sobre células de entrenamiento para evitar fuga de información. La tarea aprendida es generar, a partir de los 128 genes de ARN más abundantes en orden descendente, los cuartiles (0-3) de un panel de 17 anticuerpos en el formato `CD3=2 CD19=0 ... CD15=1`. Para puntuar una unión se aplica teacher forcing sobre los cuartiles del registro observado y se suma el logaritmo negativo de la probabilidad de cada dígito, normalizado sobre los valores 0-3.
+La innovación principal de la revisión v2 es el cambio de representación: en lugar de log1p sobre las 128 características de ARN, se usa una vista filtrada (eliminando genes housekeeping RPL/RPS/MT- y priorizando marcadores inmunitarios canónicos) y normalización CLR por célula para las 17 proteínas de superficie. Esto elimina la dependencia de estadísticas del lote objetivo y garantiza equivariancia total ante permutaciones de filas, lo que mejora la transferencia entre donantes y entre librerías. El adaptador se entrena para predecir los cuartiles CLR de cada anticuerpo; la puntuación de emparejamiento se basa en la log-verosimilitud negativa de los cuartiles observados. Existe además un adaptador complementario panel-agnóstico (Universal AO-ARM + PMI amortizado) en el subdirectorio aoarm/.
 
 ## Capacidades
 
-- Generación de cuartiles de proteínas de superficie a partir del perfil de ARN de una célula (tarea principal del adaptador).
-- Puntuación de verosimilitud de uniones ARN-proteína mediante teacher forcing y suma de log-probabilidades negativas.
-- Detección de uniones erróneas en datasets CITE-seq cuando las claves de identificación se han perdido o transformado.
-- Conservación parcial de la capacidad nativa de CellGemma: en 32 prompts de perturbación propios del modelo base (fármacos Tahoe, knockdowns K562), el adaptador mantiene una distribución de siguiente token cercana a la del base, con KL media de 0,010 (Tahoe) y 0,020 (K562) nats por token y coincidencia de token greedy del 86% y 89%.
-- No soporta tool calling ni function calling de forma documentada.
-- No se documentan capacidades multilingües, de visión ni de audio.
-- No se documenta un modo de razonamiento explícito (thinking mode).
+- Predicción de cuartiles CLR de 17 anticuerpos de superficie a partir de 128 características de ARN filtradas por célula.
+- Detección de emparejamientos erróneos entre modalidades ARN-proteína en datos CITE-seq.
+- Puntuación de sospecha por fila mediante log-verosimilitud negativa, para priorizar la revisión manual del 1 % superior.
+- Transferencia entre donantes, librerías y laboratorios sin estadísticas del lote objetivo (zero target stats).
+- Equivariancia a permutaciones de filas gracias a la normalización CLR por célula.
+- Tarea nativa de perturbación génica con baja deriva respecto al modelo base (KL de 0,0102 nats en Tahoe y 0,0186 en K562).
+- Adaptador complementario panel-agnóstico (aoarm/) para paneles de anticuerpos variables.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Control de calidad en pipelines CITE-seq: el adaptador se integra como paso de revisión tras el emparejamiento de modalidades; dado el perfil de ARN de cada célula, genera los cuartiles esperados y permite ordenar las uniones por improbabilidad para que un revisor abra solo el 1% más sospechoso.
-- Auditoría de datasets públicos de célula única: cuando se reutiliza un dataset CITE-seq sin los códigos de barras originales, el adaptador sirve para detectar uniones que pudieron corromperse en la transformación o en la publicación.
-- Priorización de revisiones manuales: en lugar de revisar todas las uniones, el equipo abre solo las que el adaptador marca como menos verosímiles, reduciendo el coste de inspección a un presupuesto acotado (17 registros de 1.652 en la evaluación).
-- Detección de intercambios por bloques: el adaptador capturó 34 de 48 intercambios de tipo block-shifted, útil cuando un lote de células se desplaza entre grupos computacionales.
-- Validación de nuevos paneles de anticuerpos: el formato de salida en orden de panel permite adaptar el flujo a paneles distintos, siempre que se reentrene el adaptador con los cuartiles correspondientes.
-- Investigación metodológica en emparejamiento multimodal: sirve como referencia para comparar enfoques estadísticos (Ridge, regresión logística) frente a modelos de lenguaje en tareas de control de calidad.
-- Combinación con métodos clásicos: el adaptador puede ponderarse con una regresión Ridge (0,8/0,2 validado) para elevar la detección a 67 de 144 intercambios, integrándose en un ensemble de control de calidad.
+- Control de calidad en pipelines de CITE-seq: el adaptador puntúa cada emparejamiento célula-anticuerpo y permite revisar solo el 1 % de filas más sospechosas, reduciendo el esfuerzo manual de validación en experimentos de decenas de miles de células.
+- Auditoría de datos públicos antes de reanálisis: en conjuntos como GSE161918 (33.242 células, 11 donantes nuevos) el adaptador detecta emparejamientos erróneos sin necesidad de etiquetas ni estadísticas del lote objetivo, lo que facilita la reutilización de datos depositados.
+- Transferencia entre plataformas: al ser invariante a la librería, se puede aplicar un adaptador entrenado en 10x PBMC 5′ a datos Next GEM 5′ u otras plataformas con un rendimiento razonable (371 detecciones crudas de 1.062 plantadas en Next GEM).
+- Integración en pipelines de preprocesado: el adaptador se carga con peft y transformers sobre el modelo base y puede insertarse como paso de filtrado antes del análisis diferencial o de la integración multiómica.
+- Validación de paneles de anticuerpos personalizados: la variante aoarm/ permite trabajar con paneles de distinto número de anticuerpos, útil en laboratorios que diseñan sus propios cócteles.
+- Detección de lotes problemáticos: la baja deriva en tareas de perturbación (KL de 0,0102 nats) permite usar el adaptador como sonda de calidad sin alterar sustancialmente el comportamiento del modelo base en otras tareas.
+- Reproducción y auditoría metodológica: el repositorio incluye comandos de evaluación y entrenamiento reproducibles en contenedores públicos, lo que facilita replicar los resultados en otros conjuntos.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 1.652 células de test reservadas, 16 intercambios plantados por ensayo, 17 registros revisados (1%), 3 semillas de permutación × 3 tipos de intercambio = 9 ensayos, 144 intercambios plantados en total:
+Resultados sobre células fuente reservadas (donante 10x PBMC 5′, 1.652 células, 9 ensayos, 144 emparejamientos plantados, presupuesto de revisión del 1 %):
 
-| Metodo | Detectados (de 144) | AP medio | Alertas en celulas limpias (de 1.652) |
-|---|---:|---:|---:|
-| CellGemma base, mismo prompt y puntuacion | 0 | 0,012 | 18 |
-| Ridge, residuo ARN → proteina completo | 19 | 0,138 | 23 |
-| Ridge sobre la vista ARN del modelo → cuartiles | 48 | 0,285 | 12 |
-| Regresion logistica sobre la vista ARN → NLL de cuartil | 50 | 0,346 | 19 |
-| **Este adaptador** | **62** | **0,431** | 23 |
-| Este adaptador + ridge, ponderado por validacion (0,8 / 0,2) | 67 | 0,461 | 22 |
+| Metodo | Val detectados (de 480) | Test detectados (de 144) | Test AP medio | Alertas limpias (de 1.652) |
+|---|---:|---:|---:|---:|
+| CellGemma base (mismo prompt y puntuación) | 3 (0,0127) | 3 | 0,0141 | 30 |
+| v1 log1p top | 198 (0,4172) | 62 | 0,4307 | 23 |
+| Ridge, ARN completo → residuo CLR proteína | 223 (0,4689) | 67 | 0,4527 | 19 |
+| Logístico cuartil NLL sobre vista ARN emparejada | 211 (0,4435) | 69 | 0,4776 | 17 |
+| Este adaptador (impute1600-s44-clr-filtered) | 214 (0,4608) | 68 | 0,4832 | 19 |
+| Este adaptador + Ridge CLR ARN completo (ponderado val) | 232 (0,5141) | 71 | 0,4999 | 17 |
+| Adaptador complementario aoarm/ | 222 (0,4661) | 67 | 0,4699 | 16 |
 
-Por tipo de intercambio, el adaptador detectó 23/48 aleatorios, 34/48 block-shifted y 5/48 dentro de clúster. Los intercambios dentro de clúster (mismo grupo computacional) resultan difíciles para todos los métodos. Tres semillas de entrenamiento a 1.600 pasos detectaron 60, 61 y 62 intercambios (AP medio de test 0,421 ± 0,009); el checkpoint publicado (semilla 44) tuvo el mayor AP de validación.
+Transferencia entre librerías y laboratorios (adaptador congelado, entrenado solo con células fuente):
+
+| Cohorte reservada | v1 log1p | Este adaptador (clr-filtered) | aoarm/ | Híbrido CellGemma puro |
+|---|---:|---:|---:|---:|
+| Next GEM 5′ (11.715 células, 1.062 plantadas) | 222 crudo / 293 ratio (0,2579) | 371 crudo / 379 ratio (0,3537); +ridge: 472, 0,4469 | 375 crudo / 374 PMI / 376 ratio (0,3558) | 407 (0,3794) |
+| GSE161918 (11 donantes nuevos, 33.242 células, 15ch, sin estadísticas objetivo) | 122 (0,0229) | 593 crudo / 663 ratio (0,1712); media 3 semillas 653,3 | 674 crudo / 688 2-orden / 710 ratio (0,1955) | 715 (0,1844) |
+| GSE161918 (15ch, cuantiles por carril invariantes a permutación, 0 etiquetas) | 577 crudo / 688 ratio (0,1920) | 609 crudo / 712 ratio (0,2078); s43: 731 / 0,2164 | 711 crudo / 732 PMI / 754 ratio (0,2235) | 773 (0,2335) |
+| GSE161918 (17ch sensibilidad, cuantiles por carril) | 565 crudo / 720 ratio (0,2029) | 665 crudo / 765 ratio (0,2274); s43: 778 | — | 823 (0,2510) |
+
+Tarea nativa de perturbación: KL de 0,0102 nats en Tahoe (86,1 % de acuerdo greedy con el base) y 0,0186 nats en K562 (89,7 % de acuerdo greedy). Reproducibilidad con 3 semillas (s42/s43/s44): validación 217/204/214 (media 211,7, AP 0,4631), test 69/65/68 (media 67,3, AP 0,4752), +Ridge 69/72/71 (media 70,7, AP 0,4988).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador ocupa 0,1 GB y se suma al modelo base cellgemma-e4b, cuyo tamaño en VRAM no se detalla en la información.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA H200; para inferencia se requiere una GPU capaz de alojar el modelo base, sin datos concretos publicados.
-- Cabe en GPU de consumo: no disponible (depende del modelo base, no especificado).
-- Opciones de despliegue: PEFT + Transformers (carga mediante `PeftModel.from_pretrained` sobre el base con revisión fijada `6212145e0131d3744171739ea5232afc6aaa7c76`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El entrenamiento consumió 1.301 s en una H200.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El adaptador LoRA ocupa 0,4 GB, pero requiere cargar el modelo base google/cellgemma-e4b completo.
+- GPU recomendadas: el entrenamiento se realizó en una B200; para inferencia se recomienda una GPU con memoria suficiente para el modelo base (no especificada).
+- ¿Cabe en GPU de consumo? No disponible; depende del tamaño del modelo base, que no se detalla.
+- Opciones de despliegue: carga mediante peft y transformers (PeftModel sobre AutoModelForCausalLM); evaluación en contenedores públicos public.ecr.aws/whitecircle/halo:blackwell-1.3.0 o hopper-1.3.0; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Deteccion (de 144) | AP medio | Licencia |
-|---|---|---|---:|---:|---:|---|
-| Este adaptador (LoRA sobre CellGemma) | Adaptador PEFT | no disponible | 2.048 | 62 | 0,431 | Apache 2.0 |
-| Ridge sobre vista ARN → cuartiles | Modelo lineal | no aplica | no aplica | 48 | 0,285 | no disponible |
-| Regresion logistica sobre vista ARN | Modelo lineal | no aplica | no aplica | 50 | 0,346 | no disponible |
-| CellGemma base con mismo prompt | LLM biologico | no disponible | no disponible | 0 | 0,012 | Apache 2.0 |
+| Modelo | Tipo | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este adaptador (cellgemma-pairing-qc) | LoRA sobre cellgemma-e4b | Predicción de cuartiles CLR de anticuerpos para QC de emparejamiento | apache-2.0 | Hugging Face |
+| aoarm/ (mismo repo, subcarpeta) | LoRA complementario | Panel-agnóstico, Universal Any-Order + PMI amortizado | apache-2.0 | Hugging Face (subfolder) |
+| Ridge ARN completo → CLR proteína | Modelo lineal | Baseline estadístico sin aprendizaje profundo | no disponible | No publicado como modelo |
+| CellGemma base con mismo prompt | Modelo base | Sin adaptación al QC de emparejamiento | no disponible | Hugging Face (google/cellgemma-e4b) |
 
-No se dispone de comparación con otros adaptadores LoRA de la misma categoría en la información proporcionada.
+No se dispone de comparación con otros adaptadores de QC de CITE-seq de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados proceden de un único donante, un único ensayo y únicamente intercambios plantados; no demuestran transferencia a otros donantes, paneles o química, ni estiman la tasa real de uniones fallidas.
-- Las tres semillas de test reutilizan las mismas 1.652 células, por lo que su dispersión refleja solo la sensibilidad a la permutación.
-- En el umbral del percentil 99 de validación, el adaptador genera 23 alertas sobre 1.652 células intactas, igual que la regresión Ridge completa; su uso previsto es la ordenación por presupuesto de revisión, no la clasificación binaria.
-- Cuando los códigos de barras sobreviven en ambos lados de una unión, comprobarlos es el método de primera línea; este adaptador está pensado para uniones cuyas claves se perdieron o transformaron.
-- Los intercambios dentro de clúster son difíciles: solo 5 de 48 fueron detectados.
-- Uso exclusivamente de investigación; no apto para decisiones clínicas.
-- No se documentan sesgos, riesgos de alucinación en lenguaje natural ni limitaciones idiomáticas, dado que la tarea es numérica y acotada.
-- Licencia Apache 2.0 permite uso comercial, pero la limitación de uso de investigación y la falta de validación clínica desaconsejan producción sanitaria.
+- El adaptador está entrenado sobre un panel concreto de 17 anticuerpos y 128 características de ARN filtradas; su aplicación a paneles con distinto número de anticuerpos requiere la variante aoarm/ o un reentrenamiento.
+- El rendimiento en transferencia entre donantes es modesto en términos absolutos: en GSE161918 detecta 593 de 3.006 emparejamientos plantados (ratio 0,1712), por lo que no sustituye la revisión completa.
+- La puntuación se basa en la verosimilitud de cuartiles observados; emparejamientos con perfiles de proteína atípicos pero correctos pueden generar falsas alertas (19 alertas limpias de 1.652 en células fuente).
+- No se documentan sesgos demográficos ni de población celular; el entrenamiento se limita a los conjuntos citados (10x PBMC 5′, Next GEM 5′, GSE161918).
+- Riesgo de alucinación: al ser un adaptador sobre un modelo generativo, las predicciones de cuartiles son estimaciones probabilísticas, no mediciones directas.
+- Licencia apache-2.0 permite uso comercial, pero el modelo base google/cellgemma-e4b puede tener sus propias condiciones que deben verificarse.
+- No se documentan idiomas soportados ni capacidades de contexto largo más allá de la longitud de entrenamiento de 2.048 tokens.
+- La información disponible no incluye datos sobre cuantización ni despliegue en producción a gran escala.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/abhimanyu12/cellgemma-pairing-qc
-- Dataset de entrenamiento: https://huggingface.co/datasets/abhimanyu12/cellgemma-pairing-qc-data
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
-- Herramienta Halo: https://github.com/whitecircle/halo
-- Competición White Circle Halo: no disponible (no se proporciona URL directa)
-- Paper: no disponible
-- Demo: no disponible
-- Repositorio de código con `assay.py` y `regression.py`: no disponible (mencionado en la model card sin URL)
+- Dataset de entrenamiento: https://huggingface.co/datasets/abhimanyu12/cellgemma-pairing-qc-data
+- Repositorio Halo: https://github.com/whitecircle/halo
+- Contenedor de evaluación: public.ecr.aws/whitecircle/halo:blackwell-1.3.0 y public.ecr.aws/whitecircle/halo:hopper-1.3.0
+- Conjunto de datos GSE161918: no disponible como enlace directo en la información proporcionada.

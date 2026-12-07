@@ -76,5 +76,31 @@
       "value": 8.85
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "kumargulshan/wav2vec2-base-ls100-noise-aug · Hugging Face",
+      "url": "https://huggingface.co/kumargulshan/wav2vec2-base-ls100-noise-aug",
+      "snippet": "Automatic Speech Recognition model with 94.4M parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "kumargulshan/wav2vec2-base-ls100-noise-aug-lr1e-4 · Hugging Face",
+      "url": "https://huggingface.co/kumargulshan/wav2vec2-base-ls100-noise-aug-lr1e-4",
+      "snippet": "Instructions to use kumargulshan/wav2vec2-base-ls100-noise-aug-lr1e-4 with libraries, inference providers, notebooks, and local …Read more"
+    },
+    {
+      "title": "kumargulshan/wav2vec2-base-ls100-noise-aug · Pirate Face",
+      "url": "https://pirateface.co/kumargulshan/wav2vec2-base-ls100-noise-aug",
+      "snippet": "Nov 23, 2026 · wav2vec2-base, 100 h + noise augmentation (Model B) facebook/wav2vec2-base (95 M parameters) fine-tuned …Read more"
+    },
+    {
+      "title": "kumargulshan / wav2vec2-base-ls100-noise-aug-lr1e-4",
+      "url": "https://pirateface.co/kumargulshan/wav2vec2-base-ls100-noise-aug-lr1e-4",
+      "snippet": "Nov 20, 2026 · wav2vec2-base, 100 h + noise augmentation, lr 1e-4 (B2) facebook/wav2vec2-base (95 M parameters) fine-tuned …Read more"
+    },
+    {
+      "title": "A Noise-Robust Self-supervised Pre-training Model Based Speech ...",
+      "url": "https://arxiv.org/abs/2201.08930",
+      "snippet": "Jan 22, 2022 · We observe that wav2vec2.0 pre-trained on noisy data can obtain good representations and thus improve the ASR …Read more"
+    }
+  ]
 }

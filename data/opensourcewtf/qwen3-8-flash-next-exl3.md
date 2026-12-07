@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por el equipo Qwen (Alibaba). Cuenta con 125 000 millones de parametros totales en el modelo principal, a los que se suman 51 000 millones de parametros en embeddings de n-gramas, y activa aproximadamente 6000 millones de parametros por token. Segun la documentacion oficial, reduce de forma sustancial los costes de entrenamiento e inferencia frente a Qwen3.7-Plus (alrededor de una novena parte del coste de entrenamiento) manteniendo o superando sus capacidades, especialmente en tareas de codigo.
+Qwen3.8-Flash-Next-exl3 es un repositorio de cuantizaciones EXL3 del modelo Qwen3.8-Flash-Next, publicado originalmente por Qwen y cuantizado por turboderp mediante exllamav3. Este repositorio concreto, mantenido por OpensourceWTF, no contiene una cuantizacion nueva: reempaqueta los ficheros de turboderp en el formato que carga mlx-serve sobre Apple Silicon, con una rama por tasa de bits (5.05, 4.05, 3.05 y 2.05 bpw). Es, por tanto, un artefacto de distribucion para inferencia en Mac, no un modelo entrenado desde cero.
 
-La ficha que nos ocupa no es el modelo original, sino una repackaging de cuantizaciones EXL3 realizadas por turboderp con exllamav3 y adaptadas por el usuario OpensourceWTF al formato que carga mlx-serve sobre Apple Silicon. El repositorio contiene cuatro ramas de cuantizacion (2,05, 3,05, 4,05 y 5,05 bits por peso) y una tabla de n-gramas que se mantiene en SSD y se lee por token. Su relevancia actual radica en que permite ejecutar un MoE de 125B en hardware de Apple con memoria unificada, algo que en formato completo requeriria infraestructura mucho mayor.
+El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con un bloque de configuracion `trunk_quant`, etiquetado internamente como `qwen4_exp`. El repositorio ocupa 239,8 GB en total, aunque cada rama individual pesa entre 36,85 GB y 84,38 GB; a eso se suma una tabla n-gram que se mantiene en SSD y se lee por token, de 26,24 a 39,04 GB segun la rama. La licencia es qwen-community-1.0, lo que condiciona el uso comercial.
 
-El modelo base emplea una arquitectura MoE con 512 expertos y soporta una longitud de contexto de 262 144 tokens (262k) segun el repositorio lean-qwenflash. La licencia es qwen-community-1.0, de tipo "other", lo que condiciona el uso comercial.
+La relevancia de este repositorio es practica: permite ejecutar un modelo MoE de gran tamano en un unico Apple M5 Max de 128 GB de memoria, algo que las rutas convencionales (exllamav3, transformers, vLLM, SGLang, mlx-lm) no soportan con estos packs. El precio es una dependencia fuerte de un plugin concreto (turboexl3_qwen38) y de una GPU de clase M5 con soporte NAX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture-of-Experts), 512 expertos, con embeddings de n-gramas adicionales |
-| Parametros totales | 125B en el modelo principal + 51B en embeddings de n-gramas |
-| Parametros activos | ~6B por token |
-| Longitud de contexto | 262 144 tokens (262k) |
-| Tipos de cuantizacion | EXL3 en 2,05, 3,05, 4,05 y 5,05 bits por peso (bpw) |
+| Arquitectura | Transformer MoE (etiqueta interna `qwen4_exp`, con bloque `trunk_quant` en config) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3 a 5.05, 4.05, 3.05 y 2.05 bpw (una rama por tasa) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (licencia "other") |
-| Formato de pesos | EXL3 repackaged para mlx-serve (safetensors por rama + tabla de n-gramas separada) |
+| Licencia | qwen-community-1.0 (license: other) |
+| Formato de pesos | EXL3 reempaquetado para mlx-serve (safetensors por rama, mas tabla n-gram separada) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura de mezcla de expertos: 125B parametros totales repartidos en 512 expertos, de los que se activan aproximadamente 6B por token. A esto se anade un componente poco habitual: 51B parametros adicionales en embeddings de n-gramas, que en estas cuantizaciones se almacenan aparte (entre 26,24 y 39,04 GB segun la rama) y se leen desde SSD token a token, por lo que consumen disco y cache de ficheros en lugar de memoria. Segun Qwen, esta combinacion reduce el coste de entrenamiento a cerca de una novena parte del de Qwen3.7-Plus.
+La arquitectura del modelo base es un transformer de mezcla de expertos, segun la etiqueta `moe` del repositorio y la referencia al plugin `turboexl3_qwen38`, que solo reclama un pack `qwen4_exp` cuando su `config.json` incluye un bloque `trunk_quant`. No se dispone de informacion sobre el numero de parametros totales o activos, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; la model card del repositorio se centra exclusivamente en el proceso de cuantizacion y empaquetado, no en el entrenamiento del modelo original.
 
-Las cuantizaciones EXL3 fueron producidas por turboderp con exllamav3 y no se recuantizan en este repositorio: solo se reempaquetan en el layout de ficheros que carga mlx-serve. Las cuatro ramas presentan los siguientes tamanos y metricas de calidad (KLD / PPL, medidas por turboderp con exllamav3):
-
-| Rama | bpw | Tamano de rama | Tabla n-gramas (fuera de rama) | KLD / PPL |
-|---|---:|---:|---:|---|
-| 5.05bpw | 5,05 | 84,38 GB | 39,04 GB | 0,0040 / 1,3848 |
-| 4.05bpw | 4,05 | 68,59 GB | 39,04 GB | 0,0066 / 1,3897 |
-| 3.05bpw | 3,05 | 52,72 GB | 32,64 GB | 0,0174 / 1,4074 |
-| 2.05bpw | 2,05 | 36,85 GB | 26,24 GB | 0,0681 / 1,4871 |
-
-No se dispone de informacion sobre la composicion del dataset de entrenamiento, el numero de tokens utilizados ni las tecnicas de alineacion (RLHF/DPO) empleadas en el modelo original.
+La innovacion tecnica relevante aqui es el esquema de cuantizacion EXL3 de turboderp y su repackaging para mlx-serve. Cada rama incluye los expertos en memoria y delega la tabla n-gram a SSD, leida por token, de modo que el coste de esa tabla se paga en disco y cache de ficheros en lugar de en RAM. Las tasas de bits mas bajas (2.05 y 3.05 bpw) requieren un paso adicional de generacion de tabla n-gram durante la conversion, documentado en los scripts del repositorio de convertidores. Las metricas de calidad (KLD y PPL) que acompanan a cada rama fueron medidas por turboderp con exllamav3 sobre sus ficheros originales, no sobre los packs reempaquetados.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con especial enfasis en tareas de codigo segun la documentacion de Qwen.
-- Procesamiento de contexto largo: hasta 262 144 tokens, lo que permite manejar documentos extensos y conversaciones multi-turno prolongadas.
-- Arquitectura MoE con activacion dispersa (aproximadamente 6B parametros activos de 125B), orientada a eficiencia en inferencia.
-- Uso de embeddings de n-gramas como mecanismo complementario de modelado del lenguaje.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada. El autor de la repackaging indica explicitamente que solo se ha probado texto, no entrada de imagen o video.
+- Generacion de texto: el pipeline declarado es text-generation; el autor indica que las pruebas se hicieron solo con texto, no con imagen ni video.
+- Mezcla de expertos: al ser un modelo MoE, activa un subconjunto de expertos por token, lo que reduce el coste de computo frente a un modelo denso del mismo tamano.
+- Decodificacion multi-token (MTP): la ruta del plugin turboexl3_qwen38 requiere el soporte de MTP introducido en mlx-serve 26.11.1 y posteriores (PR #1017).
+- Ejecucion en Apple Silicon: soporte nativo mediante mlx-serve con el plugin turboexl3_qwen38 o con soporte EXL3 completo para Qwen3.8 y el plugin de cuantizacion turboexl3.
+- Tool calling, agentes, razonamiento multi-paso, vision o audio: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el repositorio no declara lista de idiomas.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: las cuatro ramas EXL3 permiten ejecutar un MoE de 125B en un Mac con memoria unificada grande (probado en un M5 Max de 128 GB), sirviendolo con mlx-serve y el plugin turboexl3_qwen38. Es adecuado para desarrolladores que quieren un modelo grande sin depender de la nube.
-- Desarrollo asistido por codigo en local: el modelo base destaca en tareas de codigo segun Qwen; con la rama 5.05bpw (KLD 0,0040) se obtiene la mayor fidelidad respecto al modelo sin cuantizar, adecuada para autocompletado y generacion de funciones en un entorno de escritorio.
-- Procesamiento de documentos largos: los 262k tokens de contexto permiten analizar repositorios completos, contratos extensos o transcripciones largas en una sola pasada, siempre que la memoria disponible soporte la rama elegida.
-- Experimentacion e investigacion: las cuatro ramas con metricas KLD/PPL publicadas permiten estudiar el compromiso entre tamano y calidad de cuantizacion en un MoE de gran escala sobre hardware de consumo.
-- Servicio de texto en estaciones de trabajo Mac: con mlx-serve y el plugin turboexl3_qwen38 (que requiere mlx-serve 26.11.1 o superior y GPU de clase M5/NAX), se puede exponer un endpoint de generacion de texto para uso interno.
-- Evaluacion de calidad de cuantizaciones: comparar las ramas 2.05 y 5.05 bpw sobre el mismo corpus permite medir el impacto real de la cuantizacion (KLD de 0,0681 frente a 0,0040) antes de decidir que rama desplegar.
+- Inferencia local en estaciones de trabajo Mac: un equipo con Apple M5 Max y 128 GB puede servir el modelo con mlx-serve, usando la rama 2.05 bpw (36,85 GB) si la memoria es ajustada o la 5.05 bpw (84,38 GB) si se prioriza calidad.
+- Prototipado e investigacion en entornos sin GPU NVIDIA: al no cargar en vLLM, SGLang ni transformers, el repositorio cubre el hueco de experimentacion con modelos MoE grandes en hardware Apple, sin necesidad de aprovisionar A100 o H100.
+- Evaluacion comparativa de cuantizaciones: las cuatro ramas con KLD y PPL documentados (de 0.0040/1.3848 a 0.0681/1.4871) permiten medir la degradacion por tasa de bits en un mismo modelo y decidir el equilibrio calidad/memoria para un caso concreto.
+- Despliegue de generacion de texto en local para equipos pequenos: con la tabla n-gram en SSD, el consumo de RAM se mantiene por debajo del peso de la rama, lo que facilita servir el modelo en una sola maquina sin infraestructura de cluster.
+- Pruebas de pipelines de decodificacion especulativa: la dependencia de MTP en mlx-serve 26.11.1 permite validar tecnicas de decodificacion acelerada sobre un MoE cuantizado en Apple Silicon.
+- Reproduccion de resultados de terceros: al conservar los ficheros de turboderp sin recuantizar, sirve para verificar sus metricas de KLD/PPL en una ruta de inferencia distinta (mlx-serve en lugar de exllamav3).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Las unicas metricas proporcionadas son las de calidad de cuantizacion (KLD / PPL) de cada rama, recogidas en la tabla de la seccion de arquitectura. El repositorio lean-qwenflash menciona 20 tok/s de generacion y 1600 tok/s de prefill en un equipo con 8 GB de RAM y 16 GB de VRAM, pero corresponde a otra implementacion (offloading directo desde SSD), no a estas ramas EXL3.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye metricas de calidad de la cuantizacion (KLD y PPL) medidas por turboderp con exllamav3:
+
+| Rama | bpw | Tamano de rama | Tabla n-gram (fuera de la rama) | KLD | PPL |
+|---|---:|---:|---:|---:|---:|
+| 5.05bpw | 5.05 | 84,38 GB | 39,04 GB | 0,0040 | 1,3848 |
+| 4.05bpw | 4.05 | 68,59 GB | 39,04 GB | 0,0066 | 1,3897 |
+| 3.05bpw | 3.05 | 52,72 GB | 32,64 GB | 0,0174 | 1,4074 |
+| 2.05bpw | 2.05 | 36,85 GB | 26,24 GB | 0,0681 | 1,4871 |
+
+No hay datos de MMLU, HumanEval, GSM8K ni de throughput o latencia en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada segun rama: 36,85 GB (2.05bpw), 52,72 GB (3.05bpw), 68,59 GB (4.05bpw) y 84,38 GB (5.05bpw), a los que se suma el espacio en disco para la tabla de n-gramas (26,24-39,04 GB, leida desde SSD).
-- Hardware probado: un Apple M5 Max con 128 GB de memoria unificada. El autor indica que no se han probado otros Macs.
-- GPU compatibles: el plugin turboexl3_qwen38 requiere mlx-serve 26.11.1 o superior y una GPU de clase M5 (NAX); rechaza por nombre cualquier otra GPU al cargar. No se soportan A100, H100 ni RTX 4090 con este formato.
-- Compatibilidad con otras herramientas: los packs no cargan en exllamav3, transformers, vLLM, SGLang ni mlx-lm. Para exllamav3 debe usarse el repositorio original de turboderp.
-- Opciones de despliegue: mlx-serve con el plugin turboexl3_qwen38, o la ruta de soporte EXL3 completo para Qwen3.8 con el plugin de cuantizacion turboexl3. MTP requiere mlx-serve con el PR ddalcu/mlx-serve#1017 (ya fusionado); sin el, servir con `--no-mtp`.
-- Latencia y throughput: no disponibles para estas ramas.
+- VRAM/RAM estimada: entre 36,85 GB (2.05 bpw) y 84,38 GB (5.05 bpw) para los pesos en memoria, mas la tabla n-gram en SSD (26,24 a 39,04 GB de disco y cache de ficheros).
+- GPU recomendadas: Apple M5 Max con 128 GB de memoria unificada, unico hardware probado por el autor. El plugin turboexl3_qwen38 exige una GPU de clase M5 (NAX) y rechaza cualquier otra por nombre al cargar.
+- GPU consumer: no cabe en GPUs NVIDIA de consumo; el repositorio no carga en vLLM, SGLang, transformers, exllamav3 ni mlx-lm.
+- Opciones de despliegue: mlx-serve (version 26.11.1 o posterior para MTP; el `plugin.json` pide 26.11.1 o mas) con el plugin turboexl3_qwen38 o con soporte EXL3 completo y el plugin de cuantizacion turboexl3. Para exllamav3 hay que usar el repositorio de turboderp.
+- Latencia y throughput: no disponible. La model card menciona tablas de velocidad medidas en la ruta original, pero no se incluyen en la informacion proporcionada.
+- Nota de instalacion: el repositorio de plugins compila contra un kit de mlx-serve 26.11.3, mientras que la ultima release a 14 de noviembre de 2026 es 26.11.2, por lo que el instalador del repositorio no puede descargar ese kit todavia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato / disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (original) | 125B + 51B n-gramas | ~6B | 262k | qwen-community-1.0 | Pesos originales en Hugging Face |
-| Qwen3.8-Flash-Next-exl3 (turboderp) | 125B + 51B n-gramas | ~6B | 262k | qwen-community-1.0 | EXL3 para exllamav3, una rama por bpw |
-| Esta repackaging (OpensourceWTF) | 125B + 51B n-gramas | ~6B | 262k | qwen-community-1.0 | EXL3 reempaquetado para mlx-serve |
-| Qwen3.7-Plus | no disponible | no disponible | no disponible | no disponible | Referencia de comparacion citada por Qwen |
+| OpensourceWTF/Qwen3.8-Flash-Next-exl3 (este) | no disponible (MoE) | no disponible | EXL3 para mlx-serve | qwen-community-1.0 | 4 ramas, 65 descargas |
+| turboderp/Qwen3.8-Flash-Next-exl3 | no disponible (MoE) | no disponible | EXL3 para exllamav3 | qwen-community-1.0 | Repositorio fuente, ramas por bitrate |
+| Qwen/Qwen3.8-Flash-Next | no disponible (MoE) | no disponible | Pesos originales | qwen-community-1.0 | Modelo base en Hugging Face |
 
-La diferencia entre las tres primeras entradas no esta en el modelo sino en el formato de despliegue: el original para transformers, el de turboderp para exllamav3 y este para mlx-serve sobre Apple Silicon. No se dispone de datos de benchmarks que permitan comparar rendimiento con Qwen3.7-Plus mas alla de la afirmacion cualitativa de Qwen sobre mejores capacidades en codigo.
+La comparativa se limita al mismo modelo en distintos formatos y al modelo base, porque la informacion disponible no incluye otros modelos de la misma categoria con datos verificables de parametros o contexto.
 
 ## Limitaciones y advertencias
 
-- Licencia qwen-community-1.0: es una licencia "other" con condiciones especificas; debe revisarse el fichero LICENSE antes de cualquier uso comercial.
-- Hardware muy restringido: el plugin turboexl3_qwen38 solo funciona en GPU de clase M5 (NAX) con mlx-serve 26.11.1 o superior; no hay soporte para GPU NVIDIA ni para otras generaciones de Apple Silicon.
-- Incompatibilidad con el ecosistema habitual: los packs no cargan en transformers, vLLM, SGLang, mlx-lm ni exllamav3.
-- Dependencia de SSD: la tabla de n-gramas (26-39 GB) se lee desde disco en cada token, por lo que el rendimiento depende de la velocidad del SSD y del cache de ficheros.
-- Solo texto: el autor no ha probado entrada de imagen o video.
-- Calidad degradada en ramas bajas: la rama 2.05bpw presenta un KLD de 0,0681, aproximadamente 17 veces peor que la de 5.05bpw (0,0040); no es adecuada para tareas que exijan alta fidelidad.
-- Sesgos y alucinaciones: no se dispone de informacion especifica sobre sesgos del modelo base ni sobre tasas de alucinacion.
-- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingue.
-- Madurez: el repositorio tiene 4 descargas y 0 likes en el momento de la consulta, y el autor advierte de que solo se ha probado en un unico equipo.
+- El repositorio no recuantiza nada: la calidad depende enteramente de las cuantizaciones EXL3 de turboderp, y las metricas KLD/PPL se midieron sobre sus ficheros, no sobre estos packs.
+- Solo se probo en un Apple M5 Max de 128 GB; no hay validacion en otros Mac ni en GPUs NVIDIA.
+- El plugin turboexl3_qwen38 rechaza cualquier GPU que no sea de clase M5 (NAX), lo que excluye Macs anteriores.
+- Dependencia de una version concreta de mlx-serve (26.11.1 o posterior para MTP) y de un PR especifico (#1017); el instalador de plugins esta bloqueado por el desfase entre el kit 26.11.3 y la release 26.11.2.
+- Los packs no cargan en exllamav3, transformers, vLLM, SGLang ni mlx-lm; para esas rutas hay que usar el repositorio de turboderp o los pesos originales.
+- Solo se probo texto; no hay validacion de entrada de imagen o video.
+- La tabla n-gram vive en SSD y se lee por token, lo que introduce dependencia del rendimiento del disco y de la cache de ficheros.
+- Licencia qwen-community-1.0: conviene revisar sus terminos antes de uso comercial, ya que impone condiciones adicionales a las licencias permisivas habituales.
+- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni limites de contexto; no disponible.
+- El numero de descargas (65) y de likes (1) es bajo, lo que reduce la base de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/OpensourceWTF/Qwen3.8-Flash-Next-exl3
-- Modelo base de la cuantizacion: https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3
-- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio oficial de Qwen3.8-Flash-Next: https://github.com/QwenLM/Qwen3.8-Flash-Next/
-- Scripts de conversion a mlx-serve: https://github.com/OpenSourceWTF/qwen38-exl3-mlx-serve-converter
-- Plugin turboexl3_qwen38: https://github.com/CommunityServe/plugins/tree/main/plugins/turboexl3_qwen38
-- Documentacion de plugins de mlx-serve: https://github.com/CommunityServe/plugins/blob/main/docs/using-plugins.md
+- Modelo base (Qwen): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Cuantizaciones EXL3 de turboderp: https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3
+- Rama 5.05bpw de turboderp: https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3/tree/5.05bpw_h6_ng6
+- Rama 4.05bpw de turboderp: https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3/tree/4.05bpw_h6_ng6
+- Rama 3.05bpw de turboderp: https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3/tree/3.05bpw_h5_ng5
+- Rama 2.05bpw de turboderp: https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3/tree/2.05bpw_h4_ng4
 - mlx-serve: https://github.com/ddalcu/mlx-serve
-- PR de soporte MTP: https://github.com/ddalcu/mlx-serve/pull/1017
+- PR de mlx-serve con soporte MTP: https://github.com/ddalcu/mlx-serve/pull/1017
 - exllamav3: https://github.com/turboderp-org/exllamav3
-- Implementacion alternativa con offloading desde SSD: https://github.com/MaxDevv/lean-qwenflash
+- Repositorio de plugins de CommunityServe: https://github.com/CommunityServe/plugins
+- Plugin turboexl3_qwen38: https://github.com/CommunityServe/plugins/tree/main/plugins/turboexl3_qwen38
+- README del plugin: https://github.com/CommunityServe/plugins/blob/main/plugins/turboexl3_qwen38/README.md
+- Scripts de conversion para mlx-serve: https://github.com/OpenSourceWTF/mlx-serve-streaming-pack-converters/tree/main/qwen38
+- Repositorio stub 5.05bpw: https://huggingface.co/OpensourceWTF/Qwen3.8-Flash-Next-EXL3-5.05-mlx-serve
+- Repositorio stub 4.05bpw: https://huggingface.co/OpensourceWTF/Qwen3.8-Flash-Next-EXL3-4.05-mlx-serve
+- Repositorio stub 3.05bpw: https://huggingface.co/OpensourceWTF/Qwen3.8-Flash-Next-EXL3-3.05-mlx-serve
+- Repositorio stub 2.05bpw: https://huggingface.co/OpensourceWTF/Qwen3.8-Flash-Next-EXL3-2.05-mlx-serve

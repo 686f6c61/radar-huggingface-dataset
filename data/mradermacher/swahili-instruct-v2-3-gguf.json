@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Swahili-Instruct-V2-3-GGUF",
+  "slug": "mradermacher-swahili-instruct-v2-3-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Swahili-Instruct-V2-3-GGUF",
+  "created_at": "2024-12-23T09:09:47.000Z",
+  "updated_at": "2026-12-06T23:32:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "unsloth",
+    "mistral",
+    "trl",
+    "en",
+    "base_model:GodsonNtungi/Swahili-Instruct-V2-3",
+    "base_model:quantized:GodsonNtungi/Swahili-Instruct-V2-3",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929821952,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "GodsonNtungi/Swahili-Instruct-V2-3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

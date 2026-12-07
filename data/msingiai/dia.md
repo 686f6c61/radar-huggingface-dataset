@@ -2,88 +2,101 @@
 
 ## Resumen
 
-El modelo **msingiai/dia** es un sistema de texto a voz (TTS) para swahili desarrollado por **Msingi-AI**, una iniciativa centrada en inteligencia artificial para lenguas africanas. Se trata de un ajuste fino supervisado completo (full SFT) del modelo base **nari-labs/Dia-1.6B**, un modelo de generación de audio de 1.600 millones de parámetros creado por Nari Labs. El objetivo principal es ofrecer una voz sintética de alta calidad en swahili, una lengua hablada por más de 200 millones de personas, que tradicionalmente ha carecido de sistemas TTS robustos y abiertos.
+Sauti TTS es un modelo de síntesis de voz (text-to-speech) en suajili desarrollado por Msingi-AI. Se trata de un ajuste fino supervisado completo (full SFT) del modelo nari-labs/Dia-1.6B, entrenado sobre 126,11 horas de audio en suajili repartidas en 30.692 clips, seleccionados de un pool de 500 horas construido a partir de siete conjuntos de datos públicos. El modelo resuelve un problema concreto y poco cubierto: la síntesis de voz de calidad en una lengua africana de gran difusión, con soporte explícito para code-switching (inglés insertado en frases en suajili), un fenómeno habitual en el habla real que suele degradar los TTS multilingües genéricos.
 
-El modelo se entrena sobre un corpus de 500 horas de habla swahili procedente de 15 conjuntos de datos públicos, e incorpora soporte para **code-switching** (alternancia entre swahili e inglés dentro de una misma frase), un fenómeno habitual en el habla real. Esto lo hace especialmente útil para aplicaciones de narración, asistentes de voz y generación de contenido en contextos multilingües. Su licencia CC-BY-4.0 permite uso comercial con atribución, lo que facilita su adopción en productos.
+Arquitectura y tamaño heredan directamente de Dia-1.6B: un transformer autorregresivo de aproximadamente 1.600 millones de parámetros con decodificador de audio que genera PCM mono a 44,1 kHz. El modelo es de voz única: no clona voces ni requiere audio de referencia, y toma texto plano en suajili para producirlo con una voz aprendida.
 
-La relevancia actual de este modelo radica en su carácter abierto y específico para una lengua africana, en un momento en que la mayoría de los TTS comerciales se centran en lenguas mayoritarias. Además, su integración con el runtime `dia-infer` simplifica el despliegue en entornos de producción, incluyendo streaming en tiempo real.
+Su relevancia actual radica en la escasez de TTS abiertos para lenguas africanas y en la publicación de métricas de error explícitas: CER de 0,011 en suajili plano y 0,050 en code-switching sobre un conjunto curado de 48 frases, junto con un benchmark más duro de 500 frases de noticias no vistas (CER 0,060 en una sola pasada, 0,021 con reintentos). La licencia CC-BY-4.0 facilita su adopción comercial con atribución.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (basado en el modelo base Dia-1.6B, sin detalles públicos) |
-| Parametros totales | 1.6 mil millones |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Swahili (con code-switching a ingles) |
+| Arquitectura | Transformer autorregresivo con decodificador de audio (base nari-labs/Dia-1.6B) |
+| Parámetros totales | 1.600 millones (heredados del modelo base) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana del decodificador limitada a clips de hasta 17,5 s) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | Suajili (sw); code-switching suajili-inglés |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | No especificado (repo de 6.4 GB, probablemente safetensors) |
+| Formato de pesos | safetensors (repositorio de 6,4 GB; librería `dia`) |
+| Pipeline | text-to-speech |
+| Frecuencia de salida | 44,1 kHz mono, PCM16 |
+| Voz | única, sin clonación ni audio de referencia obligatorio |
+| Descargas / likes | 68 / 3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo del modelo base **Dia-1.6B**, que es un modelo de texto a audio de 1.600 millones de parámetros. No se han publicado detalles sobre la arquitectura interna (si es un transformer estándar, si utiliza atención lineal u otras innovaciones), pero por el nombre y la naturaleza de la tarea se infiere que se trata de un modelo basado en transformadores con capacidad de generar audio muestreado.
+El modelo parte de Dia-1.6B, un transformer autorregresivo que modela directamente tokens de audio y produce waveform PCM a 44,1 kHz. Sobre esa base se aplicó un ajuste fino supervisado completo con 126,11 horas de habla en suajili (30.692 clips). El subconjunto de entrenamiento se extrajo de un pool de 500 horas compuesto por siete conjuntos de datos: google/WaxalNLP, google/fleurs, DigitalUmuganda/Afrivoice_Swahili, badrex/swahili-speech-400hr, michsethowusu/swahili-words-speech-text-parallel y stem-content-ai-project/swahili-speech, con cinco dominios de AfriVoice auditados por separado. Se excluyeron los clips de más de 17,5 segundos para respetar la ventana del decodificador de Dia.
 
-El entrenamiento consistió en una **supervisión completa (SFT)** sobre un corpus de 500 horas de habla swahili, combinando 15 conjuntos de datos públicos como Common Voice, FLEURS, AfriVoice y otros. No se menciona el uso de RLHF o DPO; el proceso se limita a un ajuste supervisado. Una característica técnica destacable es el manejo explícito del code-switching: durante el entrenamiento se mapea el marcador `[sw]` al byte 8, lo que permite al modelo alternar entre swahili e inglés de forma natural. El runtime `dia-infer` se encarga de normalizar el texto y añadir este marcador automáticamente.
+Una innovación operativa destacable es el mapeo del marcador de idioma `[sw]` al byte 8, exactamente como durante el entrenamiento; el runtime mantenido (Msingi-AI/dia-infer) aplica esta normalización de forma automática, de modo que el usuario solo pasa texto plano en suajili. El modelo no emplea los marcadores de diálogo `[S1]`/`[S2]` de Dia, ya que no se usaron en el ajuste. La decodificación admite configuración de muestreo (temperatura, cfg_scale, top_p, cfg_filter_top_k) y una condición de referencia de voz que mejora la consistencia de la voz pero no constituye clonación zero-shot fiable.
 
 ## Capacidades
 
-- Generación de voz en swahili a partir de texto, con una única voz aprendida (no clona voces).
-- Soporte de code-switching: puede pronunciar frases que mezclan swahili e inglés, manteniendo una pronunciación natural.
-- Salida de audio en formato PCM16 mono a 44.1 kHz, con posibilidad de streaming por WebSocket.
-- Generación determinista mediante semilla fija y parámetros de muestreo configurables (temperatura, top-p, cfg_scale).
-- No requiere audio de referencia para funcionar, aunque se puede condicionar con una referencia para mayor consistencia de voz.
-- Integración con el runtime `dia-infer` que facilita la inferencia local o en la nube (Modal).
+- Síntesis de voz en suajili a partir de texto plano, con normalización automática y marcador de idioma gestionado por el runtime.
+- Code-switching suajili-inglés: pronuncia correctamente fragmentos en inglés embebidos en frases en suajili, con CER de 0,050 en ese escenario.
+- Salida de audio PCM16 mono a 44,1 kHz, con streaming por WebSocket y API Python (`stream_pcm16`, `stream`).
+- Voz única aprendida; no requiere audio de referencia ni clonación.
+- Generación con semilla fija para reproducibilidad del muestreo (no fija la voz por sí sola).
+- Condición de referencia de voz opcional para mayor consistencia entre peticiones, con ajuste de tempo que preserva el tono (`conditioned_tempo=0.9`).
+- No soporta tool calling, function calling, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente TTS.
 
 ## Casos de uso
 
-- **Narración de noticias y boletines informativos**: el modelo puede leer titulares y artículos en swahili con una voz clara, útil para emisoras de radio o plataformas de podcasting. Su capacidad de code-switching permite insertar términos en inglés sin romper la fluidez.
-- **Audiolibros en swahili**: permite convertir textos literarios o educativos en audio, ampliando el acceso a la lectura en zonas con baja alfabetización. La salida de 44.1 kHz es adecuada para producción de audio.
-- **Asistentes de voz para aplicaciones móviles**: integrable en asistentes personales o sistemas de atención al cliente que operen en swahili, gracias a su baja latencia en GPU de gama media (A10G) y soporte de streaming.
-- **Generación de contenido educativo**: creación de lecciones de idiomas o material de aprendizaje en swahili, donde la pronunciación correcta y el manejo de términos técnicos en inglés son esenciales.
-- **Accesibilidad para personas con discapacidad visual**: lectura de pantalla o de documentos en swahili, mejorando la inclusión digital en países de África Oriental.
-- **Doblaje y locución para vídeo**: el modelo puede generar locuciones para vídeos promocionales, tutoriales o animaciones, evitando la necesidad de contratar actores de voz para proyectos de bajo presupuesto.
+- Lectura de noticias y boletines en suajili: el modelo está evaluado sobre texto de noticias no visto y mantiene un CER de 0,060 en una sola pasada, adecuado para generar audio de artículos y actualizaciones informativas.
+- Asistentes de voz para atención al cliente: al ser TTS de voz única y baja latencia en GPU A10, puede integrarse en flujos de respuesta hablada para usuarios suajiparlantes en banca, telecomunicaciones o administración pública.
+- Accesibilidad y lectura de pantalla: convierte contenido textual (webs, documentos, aplicaciones) en audio en suajili para personas con discapacidad visual o baja alfabetización.
+- Locución de contenido educativo: narración de materiales didácticos y cursos en suajili, con soporte para términos técnicos en inglés gracias al code-switching.
+- Anuncios y avisos automatizados: generación de mensajes de megafonía, transporte o servicios públicos con voz consistente y sin intervención humana.
+- Doblaje y producción de audio para medios: creación de pistas de voz para vídeos, pódcast y publicaciones, con streaming en tiempo real vía WebSocket para integración en pipelines de edición.
+- Pruebas de concepto y prototipado de interfaces de voz: el despliegue en Modal o local con `dia-infer` permite validar experiencias conversacionales en suajili sin infraestructura GPU propia.
 
 ## Benchmarks y rendimiento
 
-Los siguientes datos provienen de la model card del autor y no han sido verificados de forma independiente. Se refieren a un conjunto de evaluación de 48 frases curadas, con reintentos guiados por ASR (hasta 4 intentos).
+| Conjunto / escenario | CER | WER |
+|---|---:|---:|
+| Suajili plano (48 frases curadas, con reintentos) | 0,011 | 0,054 |
+| Code-switching (48 frases curadas) | 0,050 | 0,286 |
+| Noticias no vistas, 500 frases, una sola pasada | 0,060 | no disponible |
+| Noticias no vistas, 500 frases, con reintentos | 0,021 | no disponible |
+| Test CER declarado en model-index | 1,1 (escala del autor, no verificada) | no disponible |
 
-| Metrica | Swahili plano | Code-switching |
-|---|---|---|
-| CER (tasa de error de caracteres) | 0.011 | 0.050 |
-| WER (tasa de error de palabras) | 0.054 | 0.286 |
-
-Además, en un benchmark más exigente de 500 frases de noticias no vistas, el CER en swahili plano es de **0.021** con reintentos y **0.060** en una sola pasada. Esto indica que el uso de reintentos mejora significativamente la calidad, y se recomienda activar el bucle de reintentos en producción.
+Nota: las cifras de suajili plano proceden de un juez ASR ajustado a suajili y las de code-switching de un juez ASR multilingüe. El valor 1,1 del model-index figura como no verificado y su escala no coincide con las tasas de error de la model card; conviene usar las tablas de la model card como referencia. No se han publicado comparaciones con otros modelos TTS en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no se especifica, pero una GPU con 24 GB de VRAM (como A10G) es suficiente para inferencia en tiempo real.
-- **GPU recomendadas**: A10G, A100, RTX 4090 o similares. En CPU no se recomienda para uso en tiempo real.
-- **Compatibilidad con GPUs de consumo**: sí, una RTX 4090 (24 GB) puede ejecutar el modelo sin problemas.
-- **Opciones de despliegue**: 
-  - Runtime `dia-infer` con soporte local (CUDA) y despliegue en Modal (contenedores persistentes).
-  - API Python con streaming de PCM16.
-  - Endpoint HTTPS y WebSocket para integración en servicios web.
-- **Latencia**: no se proporcionan cifras exactas, pero se indica que una A10G permite generación en tiempo real.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 6,4 GB, por lo que en fp16 se requiere del orden de 3-4 GB de pesos más overhead de decodificación, y en fp32 aproximadamente el doble.
+- GPU recomendadas: A10G suficiente para uso en tiempo real con streaming; se recomienda una GPU CUDA de clase A10 para generación local con rendimiento en tiempo real.
+- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras consumer; el autor solo valida A10/A10G.
+- Despliegue: runtime Msingi-AI/dia-infer (Python 3.11, `uv`), con opción Modal (serverless, volumen persistente de pesos) o generación local; endpoint HTTP `/generate` y WebSocket `/tts` para streaming.
+- Latencia y throughput: no se publican cifras concretas; el autor indica tiempo real en A10G y recomienda mantener el contenedor caliente para reutilizar el modelo compilado.
+- La primera puesta en marcha descarga el checkpoint y compila Dia, lo que añade latencia inicial.
 
 ## Comparativa con modelos similares
 
-No se dispone de información pública sobre otros modelos TTS específicos para swahili con características comparables (tamaño, code-switching, licencia abierta). Por tanto, no se puede realizar una comparativa directa en este momento.
+| Modelo | Parámetros | Contexto / ventana | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| msingiai/dia (Sauti TTS) | 1.600 M | clips de hasta 17,5 s | suajili, code-switching con inglés | CC-BY-4.0 | Hugging Face, runtime dia-infer |
+| nari-labs/Dia-1.6B (base) | 1.600 M | clips cortos, diálogo multi-hablante | inglés principalmente | no disponible en la información | Hugging Face |
+| TTS multilingües genéricos | variable | variable | decenas de idiomas, cobertura débil en suajili | variable | variable |
+
+No se dispone de datos de benchmarks comparativos con otros TTS en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- **Voz única**: el modelo no clona voces; solo produce una voz aprendida, lo que limita su uso en aplicaciones que requieran múltiples locutores o personalización de voz.
-- **Code-switching imperfecto**: aunque mejora respecto a modelos genéricos, el WER en frases con code-switching es alto (0.286), lo que puede generar errores en contextos con muchos anglicismos.
-- **Dependencia de reintentos**: la calidad óptima requiere el bucle de reintentos guiado por ASR; en inferencia de una sola pasada el CER aumenta de 0.021 a 0.060.
-- **Salidas cortas inestables**: la referencia condicionada puede hacer que frases breves suenen apuradas o inestables; se aplica un ajuste de tempo por defecto (`conditioned_tempo=0.9`) como mitigación parcial.
-- **Licencia CC-BY-4.0**: permite uso comercial, pero exige atribución al autor. Es necesario revisar los términos de los datasets subyacentes para garantizar el cumplimiento.
-- **Documentación limitada**: no se publican detalles sobre la arquitectura interna, lo que dificulta la reproducción o adaptación del modelo.
+- Voz única: no clona voces ni permite seleccionar hablantes arbitrarios; la condición de referencia es una mitigación limitada, no clonación zero-shot.
+- Las métricas de la tabla principal (CER 0,011) provienen de 48 frases curadas con reintentos ASR de hasta 4 intentos; en texto no visto el CER sube a 0,060 en una sola pasada, por lo que se recomienda usar el bucle de reintentos en producción.
+- El WER en code-switching es alto (0,286) pese al buen CER; la inteligibilidad de palabras concretas puede resentirse.
+- Riesgo de alucinación acústica: como todo TTS autorregresivo, puede producir pronunciaciones inestables o artefactos, especialmente en salidas cortas con condición de referencia.
+- Limitación de longitud: clips de más de 17,5 segundos quedaron excluidos del entrenamiento, lo que acota la duración fiable de las locuciones.
+- Cobertura lingüística restringida al suajili y al code-switching con inglés; no se documentan otros idiomas.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; debe conservarse la atribución a Msingi-AI y a nari-labs/Dia-1.6B.
+- No se documentan sesgos demográficos ni de género; al ser voz única, la diversidad de hablantes es nula por diseño.
+- Requiere el runtime específico `dia-infer` y el mapeo `[sw]` al byte 8; usar otro código de inferencia puede degradar los resultados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: [https://huggingface.co/msingiai/dia](https://huggingface.co/msingiai/dia)
-- Repositorio de evaluación y análisis: [https://github.com/Msingi-AI/dia_sw](https://github.com/Msingi-AI/dia_sw)
-- Runtime de inferencia `dia-infer`: [https://github.com/Msingi-AI/dia-infer](https://github.com/Msingi-AI/dia-infer)
-- Organización Msingi-AI en GitHub: [https://github.com/Msingi-AI/](https://github.com/Msingi-AI/)
-- Modelo base Dia-1.6B: [https://huggingface.co/nari-labs/Dia-1.6B](https://huggingface.co/nari-labs/Dia-1.6B)
+- Modelo en Hugging Face: https://huggingface.co/msingiai/dia
+- Modelo base: https://huggingface.co/nari-labs/Dia-1.6B
+- Runtime de inferencia: https://github.com/Msingi-AI/dia-infer
+- Conjuntos de datos: https://huggingface.co/datasets/google/WaxalNLP, https://huggingface.co/datasets/google/fleurs, https://huggingface.co/datasets/DigitalUmuganda/Afrivoice_Swahili, https://huggingface.co/datasets/badrex/swahili-speech-400hr, https://huggingface.co/datasets/michsethowusu/swahili-words-speech-text-parallel, https://huggingface.co/datasets/stem-content-ai-project/swahili-speech

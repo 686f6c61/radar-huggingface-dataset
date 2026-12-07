@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Nexus-Labs/Nexus-v1-3M",
+  "slug": "nexus-labs-nexus-v1-3m",
+  "author": "Nexus-Labs",
+  "url": "https://huggingface.co/Nexus-Labs/Nexus-v1-3M",
+  "created_at": "2026-12-07T00:48:28.000Z",
+  "updated_at": "2026-12-07T03:35:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "small-language-model",
+    "pretrained-from-scratch",
+    "en",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2994304,
+  "parameters_human": "3.0M",
+  "storage_bytes": 24073464,
+  "storage_human": "24 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Nexus Mods - Mods and Community",
+      "url": "https://www.nexusmods.com/",
+      "snippet": "Nexus Mods News Statistics Careers About us Premium features Discover All games All mods New mods Popular mods Trending …Read more"
+    },
+    {
+      "title": "Nexus – Magazine d’information indépendant",
+      "url": "https://www.nexus.fr/",
+      "snippet": "Nexus publie une information libre et documentée qui revisite les concepts établis en science, santé, énergie, conscience, exologie, …Read more"
+    },
+    {
+      "title": "Nexus — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Nexus",
+      "snippet": "Nexus, une revue publiée par l'Institut Nexus aux Pays-Bas, paraissant trois fois par an sous forme de livre (200 pages). Articles …Read more"
+    },
+    {
+      "title": "Mods - Nexus Mods",
+      "url": "https://www.nexusmods.com/mods",
+      "snippet": "An in-game menu for The Witcher 3: Wild Hunt: invincible, no fall damage, invisibility, every recipe and skill, win at Gwent in one key, …Read more"
+    },
+    {
+      "title": "Nexus - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Nexus",
+      "snippet": "Nexus, a common name for a hub area in Yume Nikki and the like Nexus, a fictional place in the TV series Charmed (broadcast …Read more"
+    }
+  ]
+}

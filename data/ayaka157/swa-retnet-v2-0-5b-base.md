@@ -2,106 +2,114 @@
 
 ## Resumen
 
-SWA-RetNet-v2-0.5B-Base es un modelo de lenguaje base de 513 millones de parámetros entrenado desde cero por el desarrollador independiente Ayaka157. Se trata de un modelo híbrido lineal-recurrente que combina capas de retención delta con atención local por ventana deslizante (SWA), una arquitectura alternativa a los transformers clásicos que busca reducir el coste de memoria en inferencia a O(1) manteniendo una ventana de contexto de 4.096 tokens.
+SWA-RetNet-v2-0.5B-Base es un modelo de lenguaje base de 513 millones de parámetros entrenado desde cero por el desarrollador independiente Ayaka157. Su interés principal no reside en el rendimiento bruto, sino en la arquitectura: un híbrido lineal-recurrente que combina 19 capas de retención delta con compuertas multi-escala y 5 capas de atención local con ventana deslizante (SWA, sliding window attention). El resultado es un modelo con memoria de decodificación constante O(1), sin caché KV global, lo que lo hace especialmente atractivo para escenarios de inferencia con secuencias largas y recursos limitados.
 
-El modelo ha sido preentrenado sobre 5.450 millones de tokens únicos bilingües (chino e inglés) con una composición que incluye un 42% de material educativo en inglés, un 24% de educativo en chino, un 20% de chino de alta calidad y un 14% de matemáticas. Su relevancia actual radica en que es un ejemplo reproducible de arquitectura RetNet con modificación de retención delta y atención local, publicado con código fuente, scripts de entrenamiento y un informe técnico, lo que lo convierte en un banco de pruebas útil para investigar alternativas eficientes a la atención cuadrática.
+El modelo se ha preentrenado sobre 5.450 millones de tokens únicos bilingües (chino e inglés) con una proporción del 14% de matemáticas, y soporta una longitud de contexto de 4.096 tokens. Los pesos se distribuyen en fp32 dentro de un único archivo safetensors, aunque la model card recomienda cargarlos en bf16 para inferencia.
 
-Se distribuye como checkpoint base sin ajuste por instrucciones, con embeddings atados y licencia MIT. El repositorio incluye además un checkpoint de chat (SFT v3) bajo el nombre Tide, y su tamaño reducido permite experimentación en hardware de consumo.
+Se trata de un checkpoint exclusivamente de completado (base), sin ajuste por instrucciones. Para uso conversacional existe una variante SFT denominada Tide, y una línea base SFT v2. Su relevancia actual radica en explorar alternativas a la atención cuadrática clásica en la escala de 0,5B, con código de modelado y kernels personalizados publicados junto al modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida lineal-recurrente: 24 capas = 19 Multi-Scale Gated Delta-Retention + 5 Local SWA GQA (capas `[4, 9, 14, 19, 23]`, ventana `W=512`) |
-| Parametros totales | 513.081.852 (embeddings atados) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Híbrida lineal-recurrente: 24 capas (19 Multi-Scale Gated Delta-Retention + 5 Local SWA GQA) |
+| Parámetros totales | 513.081.852 (embeddings atados) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | no disponible (pesos en fp32; se recomienda cargar en bf16 para inferencia) |
-| Idiomas soportados | chino (zh) e inglés (en) |
+| Tipos de cuantización | No disponible (pesos en fp32; se recomienda bf16 para inferencia) |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`, fp32) |
-
-Otros parámetros técnicos: `d_model=1280`, 10 cabezas de atención (`head_dim=128`, `kv_heads=2`), SwiGLU con dimensión intermedia 3200, convolución depthwise con `k=4`, vocabulario BPE bilingüe de 32.768 tokens (`tokenizer_32k.json`).
+| Formato de pesos | safetensors (`model.safetensors`) |
+| Anchura (d_model) | 1.280 |
+| Cabezas de atención | 10 cabezas (`head_dim=128`, `kv_heads=2`) |
+| FFN | SwiGLU con dimensión 3.200 |
+| Convolución depthwise | k=4 |
+| Ventana SWA | W=512, en capas [4, 9, 14, 19, 23] |
+| Vocabulario | 32.768 BPE bilingüe (`tokenizer_32k.json`) |
+| Caché de decodificación | Estado O(1) constante + buffer circular W=512 (14,79 MiB/seq) |
+| Tokens de preentrenamiento | 5.452.595.200 |
+| SHA-256 (model.safetensors) | `8e4dcfe1cce0a91080195dc91f92b329353b8fb780f4c738d6469af263a64d4e` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido en el que la mayoría de las capas (19 de 24) emplean retención delta multi-escala con compuertas, un mecanismo recurrente lineal que sustituye la atención completa. Las 5 capas restantes (índices 4, 9, 14, 19 y 23) utilizan atención GQA local con ventana deslizante de 512 tokens, intercaladas para aportar capacidad de atención local exacta. El modelo incorpora convolución depthwise con kernel 4 y SwiGLU en las capas feed-forward, y usa embeddings atados entre entrada y salida.
+La arquitectura es un transformer híbrido en el que la mayoría de capas (19 de 24) emplean retención delta con compuertas multi-escala en lugar de atención estándar, y las 5 restantes aplican atención local con ventana deslizante de 512 tokens sobre un esquema GQA de 2 cabezas KV. Esta combinación permite un estado de decodificación constante (O(1)) más un buffer circular de 512 posiciones, eliminando la necesidad de una caché KV global que crezca con la longitud de la secuencia. La cabeza de decaimiento más lenta alcanza un α_max de 0,999948, lo que equivale a una vida media de 13.330 tokens, indicando que el estado recurrente retiene información más allá de la ventana local.
 
-El preentrenamiento se realizó sobre 5.452.595.200 tokens únicos con la siguiente composición: 42% educativo en inglés, 24% educativo en chino, 20% chino de alta calidad y 14% matemáticas. El schedule de entrenamiento combinó una fase estable WSD (warmup-stable-decay) de 18.000 pasos con `lr=6e-4` sobre contexto de 2k, seguida de una fase de decaimiento coseno de 2.800 pasos adicionales con `lr` de `6e-4` a `6e-5` sobre contexto de 4k. Los pesos se almacenan en fp32 con SHA256 `8e4dcfe1cce0a91080195dc91f92b329353b8fb780f4c738d6469af263a64d4e`.
-
-La innovación técnica principal es la combinación de retención delta con atención local SWA, que según el autor permite memoria de inferencia O(1) manteniendo ganancia de contexto más allá de la ventana SWA (medida en `Δ_marginal = +0.0480` en inglés y `+0.0332` en chino al comparar 512 vs 4096 tokens en los últimos 256 tokens).
+El entrenamiento se realizó desde cero sobre 5.452.595.200 tokens únicos con la siguiente composición: 42% inglés educativo, 24% chino educativo, 20% chino de alta calidad y 14% matemáticas. El schedule combinó una meseta WSD de 2.000 tokens de contexto (18.000 pasos, lr=6e-4) seguida de un decaimiento coseno a 4.000 tokens de contexto (+2.800 pasos, lr de 6e-4 a 6e-5). No se menciona en la información disponible el uso de RLHF o DPO; el modelo es un checkpoint base sin ajuste por instrucciones. El repositorio incluye código de modelado personalizado (`modeling_retnet_v2.py`) y un kernel delta (`delta_kernel.py`), con opciones para activar o desactivar FLA, Liger y Flex SWA.
 
 ## Capacidades
 
-- Generación de texto y completado de secuencias en chino e inglés (checkpoint base, sin ajuste por instrucciones).
-- Modelado de lenguaje bilingüe con vocabulario BPE compartido de 32.768 tokens.
-- Razonamiento matemático básico (el 14% del corpus es de matemáticas, con CE de 1.9390 en el conjunto de validación de matemáticas).
-- Procesamiento de contexto de hasta 4.096 tokens con memoria de inferencia constante.
-- Capacidad de completar texto educativo y de alta calidad en ambos idiomas.
-- No dispone de tool calling ni function calling (no documentado en la model card).
-- No dispone de capacidades de agente ni razonamiento multi-paso (modelo base).
-- No dispone de visión, audio ni modo de pensamiento.
-- El checkpoint de chat SFT v3 (Tide) está disponible por separado para uso conversacional.
+- Generación de texto autoregresiva bilingüe (chino e inglés).
+- Modelado de lenguaje base: completado de texto, no instrucciones.
+- Razonamiento matemático básico, favorecido por el 14% de tokens de matemáticas en el preentrenamiento.
+- Procesamiento de contexto de hasta 4.096 tokens con memoria de decodificación constante.
+- Capacidad de retención de información a largo plazo dentro del estado recurrente (vida media de 13.330 tokens en la cabeza más lenta).
+- Soporte de tool calling / function calling: no disponible (checkpoint base sin ajuste).
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa; las variantes SFT podrían habilitarlo.
+- Capacidades multilingües limitadas a chino e inglés.
+- Capacidades especiales: ninguna declarada (sin visión, audio ni modo thinking).
 
 ## Casos de uso
 
-- Investigación en arquitecturas eficientes: el modelo sirve como referencia reproducible para estudiar retención delta y atención local SWA frente a transformers clásicos, con código y scripts de entrenamiento publicados en GitHub.
-- Fine-tuning para dominios concretos: al ser un modelo base de 513M con licencia MIT, se puede ajustar con SFT o LoRA para tareas específicas de clasificación, extracción o generación en chino e inglés con recursos modestos.
-- Completado de texto educativo: su entrenamiento con un 66% de corpus educativo (inglés y chino) lo hace adecuado para asistentes de redacción académica o generación de material didáctico.
-- Generación de problemas y soluciones matemáticas: el 14% de corpus matemático y su CE de 1.9390 en ese dominio permiten usarlo como base para tutores automatizados de matemáticas tras un ajuste fino.
-- Despliegue en entornos con memoria limitada: la inferencia con memoria O(1) y 513M de parámetros permite ejecutarlo en dispositivos con poca VRAM o incluso CPU para prototipos de generación de texto.
-- Base para experimentos de destilación o comparación de tokenizadores: su tokenizador BPE bilingüe de 32k y su arquitectura híbrida lo convierten en un banco de pruebas para estudiar eficiencia de vocabulario y mecanismos de atención.
-- Generación de texto bilingüe en producción de bajo coste: para aplicaciones que requieran completado de texto en chino o inglés con latencia baja y sin dependencia de GPUs de gama alta.
+- Investigación en arquitecturas lineales-recurrentes: el modelo sirve como banco de pruebas reproducible para comparar retención delta frente a atención clásica a escala 0,5B, con código y kernels incluidos.
+- Inferencia con secuencias largas en hardware modesto: gracias a su estado O(1) y buffer de 512 posiciones (14,79 MiB/seq), permite decodificar contextos de 4.096 tokens sin caché KV creciente, útil en GPUs de gama media.
+- Generación de texto bilingüe zh/en en dominios educativos: su preentrenamiento con 42% inglés educativo y 44% chino (educativo + alta calidad) lo hace adecuado para completado de material didáctico o resúmenes en esos dominios.
+- Tareas de completado de código matemático simple: el 14% de tokens de matemáticas permite abordar problemas aritméticos o simbólicos básicos como base para fine-tuning posterior.
+- Punto de partida para fine-tuning supervisado: al ser un checkpoint base con licencia MIT, puede adaptarse a tareas específicas (clasificación, extracción, diálogo) mediante SFT, como demuestran las variantes Tide y SFT-v2 del mismo autor.
+- Despliegue embebido o en edge: con 513M parámetros y pesos en bf16 (aproximadamente 1 GB), es viable en dispositivos con recursos limitados para generación de texto offline en chino e inglés.
+- Evaluación de decodificación especulativa y kernels personalizados: el repo incluye opciones para FLA, Liger y Flex SWA, lo que permite medir el impacto de cada backend en latencia y throughput.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+La información disponible incluye métricas de validación internas (entropía cruzada en contexto de 4k) en lugar de benchmarks estándar como MMLU o HumanEval:
+
+| Métrica | Valor |
 |---|---|
-| CE medio en held-out 4k | 2.6035 |
-| CE en `en_edu` | 2.8440 |
-| CE en `zh_edu` | 2.8303 |
-| CE en `zh_hq` | 2.8007 |
-| CE en `math` | 1.9390 |
-| Ganancia de contexto EN (`Δ_marginal`, 512 vs 4096, últimos 256 tokens) | +0.0480 |
-| Ganancia de contexto ZH (`Δ_marginal`, 512 vs 4096, últimos 256 tokens) | +0.0332 |
+| CE media en held-out 4k | 2,6035 |
+| CE en `en_edu` | 2,8440 |
+| CE en `zh_edu` | 2,8303 |
+| CE en `zh_hq` | 2,8007 |
+| CE en `math` | 1,9390 |
+| Ganancia marginal de contexto EN (512 vs 4096 en últimos 256 tokens) | +0,0480 |
+| Ganancia marginal de contexto ZH (512 vs 4096 en últimos 256 tokens) | +0,0332 |
+| α_max de la cabeza de decaimiento más lenta | 0,999948 (vida media 13.330 tokens) |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en bf16 (513M parámetros × 2 bytes), más overhead de activaciones y caché KV; en fp32 rondaría 2 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más; también es viable en CPU para prototipos.
-- Opciones de despliegue: al requerir código personalizado (`custom-code`, `retnet_v2`), la integración con vLLM, llama.cpp u Ollama no está garantizada; el despliegue más directo es mediante los scripts del repositorio de GitHub del autor con PyTorch y transformers con `trust_remote_code=True`.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; la arquitectura promete memoria de inferencia O(1), lo que reduce el coste de contexto largo frente a atención cuadrática.
+- VRAM estimada para inferencia: aproximadamente 1 GB en bf16 (513M parámetros × 2 bytes), más el estado recurrente y el buffer circular (14,79 MiB por secuencia). En fp32 serían unos 2 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradamente suficientes. El cuello de botella no es la memoria sino la implementación de los kernels personalizados.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1660 en adelante, con bf16 preferible en Ampere o superior).
+- Opciones de despliegue: al requerir código personalizado (`modeling_retnet_v2.py` y `delta_kernel.py`), no es compatible de forma nativa con vLLM, llama.cpp, Ollama o TGI sin portar la arquitectura. El despliegue estándar es mediante PyTorch con `trust_remote_code` o cargando los módulos del repo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La memoria de decodificación constante sugiere ventajas en secuencias largas, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Idiomas |
+| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SWA-RetNet-v2-0.5B-Base | 513M | 4.096 | Híbrida RetNet + SWA | MIT | zh, en |
-| Qwen2.5-0.5B | ~494M | 32.768 | Transformer denso | Apache 2.0 | multilingüe |
-| SmolLM2-360M | ~360M | 8.192 | Transformer denso | Apache 2.0 | inglés (principalmente) |
-| TinyLlama-1.1B | ~1.1B | 2.048 | Transformer denso | Apache 2.0 | en, zh |
+| SWA-RetNet-v2-0.5B-Base | 513M | 4.096 | Híbrida retención delta + SWA | MIT | Hugging Face, código en GitHub |
+| Qwen2.5-0.5B | 494M | 32.768 | Transformer denso | Apache 2.0 | Hugging Face, amplio ecosistema |
+| SmolLM2-360M | 362M | 8.192 | Transformer denso | Apache 2.0 | Hugging Face |
+| RWKV-6 (0.4B) | ~400M | No disponible | Lineal-recurrente | Apache 2.0 | Hugging Face, código abierto |
 
-La comparación con modelos de la misma escala muestra que SWA-RetNet-v2 ofrece una ventana de contexto menor (4k frente a 32k de Qwen2.5-0.5B) y un corpus de entrenamiento mucho más reducido (5.45B tokens frente a los billones de tokens de los modelos comerciales), pero aporta una arquitectura alternativa con memoria de inferencia constante y licencia MIT permisiva. No se dispone de benchmarks comparativos directos publicados.
+La comparación con modelos densos de tamaño similar muestra que SWA-RetNet-v2 ofrece un contexto menor (4.096 frente a 32.768 de Qwen2.5-0.5B) y carece de benchmarks públicos estándar, pero aporta una ventaja estructural en memoria de decodificación constante. Frente a RWKV-6, comparte la filosofía lineal-recurrente, aunque SWA-RetNet-v2 incorpora capas SWA híbridas y un buffer circular explícito.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene conversaciones coherentes sin un SFT previo.
-- Entrenado con solo 5.45B tokens a escala 0.5B: el conocimiento del mundo y el razonamiento complejo son limitados, como reconoce el propio autor.
-- Ventana de contexto de 4.096 tokens, inferior a la de modelos contemporáneos de tamaño similar.
-- Solo soporta chino e inglés; no hay cobertura multilingüe más allá de estos dos idiomas.
-- Riesgo de alucinación inherente a un modelo base de pequeño tamaño con corpus limitado.
-- Requiere código personalizado (`trust_remote_code`), lo que implica revisar el código antes de ejecutarlo y puede dificultar la integración con herramientas estándar de despliegue.
-- Sesgos conocidos: no documentados en la model card; al entrenarse con corpus educativo y de alta calidad en ZH/EN, puede reflejar sesgos de esas fuentes.
-- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantías sobre el rendimiento en producción.
-- Los pesos se almacenan en fp32; es necesario convertirlos a bf16 para aprovechar la eficiencia de memoria recomendada.
+- Checkpoint base sin ajuste por instrucciones: no sigue instrucciones ni mantiene diálogos de forma fiable sin SFT previo.
+- Conocimiento del mundo y razonamiento multi-paso limitados: solo 5,45B tokens de preentrenamiento a escala 0,5B, según reconoce el propio autor.
+- Contexto máximo de 4.096 tokens, inferior al de modelos densos contemporáneos de tamaño similar.
+- Idiomas limitados a chino e inglés; no se declara soporte para castellano ni otras lenguas.
+- Riesgo de alucinación inherente a un modelo base de este tamaño y volumen de datos; no se han publicado evaluaciones de sesgo.
+- Compatibilidad limitada con ecosistemas de inferencia estándar (vLLM, llama.cpp, Ollama, TGI) debido al código personalizado; requiere PyTorch y los módulos del repositorio.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene verificar la procedencia de los datos de entrenamiento antes de un despliegue en producción.
+- Sin datos publicados de benchmarks estándar, latencia ni throughput medidos, lo que dificulta la comparación objetiva con alternativas.
 
 ## Enlaces
 
-- Hugging Face del modelo base: https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-Base
-- Checkpoint de chat SFT v3 (Tide): https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-Tide
-- Código fuente y scripts de entrenamiento: https://github.com/Ayaka157/RetNet
-- Informe técnico en inglés: https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-Tide/resolve/main/SWA-RetNet-v2-Tide-Technical-Report-EN-US.pdf
-- Informe técnico en chino: https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-Tide/resolve/main/SWA-RetNet-v2-Tide-Technical-Report-ZH-CN.pdf
+- Modelo en Hugging Face: https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-Base
+- Modelo SFT v3 (Tide): https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-Tide
+- Modelo SFT v2: https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-SFT-v2
+- Código y scripts de entrenamiento: https://github.com/Ayaka157/RetNet
+- Informe técnico (inglés, 16 páginas): https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-Tide/resolve/main/SWA-RetNet-v2-Tide-Technical-Report-EN-US.pdf
+- Informe técnico (chino, 15 páginas): https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-Tide/resolve/main/SWA-RetNet-v2-Tide-Technical-Report-ZH-CN.pdf

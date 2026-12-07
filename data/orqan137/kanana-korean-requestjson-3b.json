@@ -57,7 +57,7 @@
       "task": "Request JSON",
       "dataset": "MASSIVE 1.1 Korean official test",
       "metric": "Exact intent-and-slot frame match",
-      "value": 67.384
+      "value": 70.1076
     }
   ],
   "sources": []

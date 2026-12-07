@@ -2,72 +2,83 @@
 
 ## Resumen
 
-El modelo `RicardoEstep/RPBizkitRemiX-v1-12B-GGUF` es una conversión a formato GGUF del modelo base `RicardoEstep/RPBizkitRemiX-v1-12B`, realizada por su autor, RicardoEstep, mediante llama.cpp en un equipo local. El modelo base parece ser el resultado de una fusión personalizada (merge) utilizando la herramienta mergekit, como indican las etiquetas `mergekit` y `custom`. No se dispone de información pública sobre la arquitectura interna, el proceso de entrenamiento o los datos utilizados, más allá de que se trata de un modelo de 12 mil millones de parámetros orientado a generación de texto.
+RPBizkitRemiX-v1-12B-GGUF es la version cuantizada en formato GGUF del modelo RPBizkitRemiX-v1-12B, un modelo de lenguaje de 12.247.782.400 parametros (aproximadamente 12,2 mil millones) publicado por el usuario RicardoEstep en Hugging Face. Se trata de un modelo resultante de un proceso de fusion (merge) de otros modelos, generado con la herramienta mergekit, y posteriormente convertido a GGUF mediante llama.cpp. El repositorio ocupa 99,1 GB, lo que refleja la presencia de multiples niveles de cuantizacion.
 
-La relevancia de este modelo radica en su disponibilidad en formato GGUF, lo que permite su ejecución en entornos de CPU y GPU con herramientas como llama.cpp o kobold.cpp, facilitando su uso en aplicaciones locales sin necesidad de infraestructura especializada. Sin embargo, la ausencia de documentación técnica, licencia y benchmarks limita su aplicabilidad en entornos profesionales sin una evaluación previa por parte del usuario.
+El modelo esta etiquetado con la advertencia "not-for-all-audiences", lo que sugiere que su entrenamiento o ajuste puede incluir contenido no apto para todos los publicos. No se dispone de informacion sobre la arquitectura interna, el dataset de entrenamiento ni los idiomas soportados mas alla de lo que indica el repositorio base. La model card es extremadamente escueta y se limita a indicar el proceso de conversion a GGUF y el uso previsto con llama.cpp o kobold.cpp.
+
+Su relevancia es limitada desde el punto de vista tecnico: se trata de un modelo derivado, sin documentacion detallada, sin benchmarks publicados y con una licencia no especificada. Resulta util unicamente como ejemplo de flujo de trabajo de fusion y cuantizacion local, o para experimentacion en entornos controlados, no como modelo de referencia para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer por el uso de mergekit, pero no confirmado) |
-| Parametros totales | 12B (12 mil millones) |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Arquitectura | no disponible (modelo fusionado con mergekit; presumiblemente transformer, sin confirmar) |
+| Parametros totales | 12.247.782.400 |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF, pero sin lista de cuantizaciones publicada) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible (el repo GGUF de 99,1 GB sugiere multiples niveles, pero no se detallan) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (convertido desde safetensors del modelo base) |
+| Formato de pesos | GGUF (version cuantizada); el modelo base en safetensors no se detalla en esta ficha |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo base `RPBizkitRemiX-v1-12B`. Las etiquetas `mergekit` y `custom` sugieren que se trata de una fusión de varios modelos mediante la herramienta mergekit, una técnica común para combinar pesos de modelos existentes. Sin embargo, no se especifican los modelos originales, el método de fusión (por ejemplo, SLERP, TIES, DARE) ni los datos de entrenamiento. Tampoco hay información sobre el proceso de entrenamiento, el número de tokens, el dataset o si se aplicaron técnicas de alineación como RLHF o DPO. La conversión a GGUF se realizó con llama.cpp, pero no se detallan los parámetros de cuantización utilizados.
+No se dispone de informacion sobre la arquitectura interna del modelo. La unica referencia tecnica es que se trata de una fusion generada con mergekit a partir de otros modelos, cuyo resultado es RPBizkitRemiX-v1-12B. No se especifica el tipo de merge (SLERP, TIES, DARE, passthrough, etc.), ni los modelos de origen, ni los hiperparametros empleados.
+
+Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. La conversion a GGUF se realizo con llama.cpp en un equipo local, segun indica el autor, pero no se detalla la version de llama.cpp ni los parametros de cuantizacion utilizados. No se documenta ninguna innovacion tecnica adicional.
 
 ## Capacidades
 
-- Generación de texto: el modelo está orientado a tareas de generación de texto, como indica la etiqueta "Text Generation" en el perfil del autor.
-- Ejecución local: al estar en formato GGUF, puede ejecutarse en CPU y GPU mediante llama.cpp, kobold.cpp u otras herramientas compatibles.
-- No se dispone de información sobre capacidades específicas como tool calling, razonamiento avanzado, soporte de agentes, visión o audio. Estas capacidades dependen del modelo base, que no está documentado.
+- Generacion de texto autoregresiva, como corresponde a un modelo de lenguaje de ~12B parametros, aunque no hay documentacion que confirme capacidades especificas.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles.
+- No se documentan capacidades especiales como modo thinking, vision o audio.
+- Uso previsto segun la model card: ejecucion local con llama.cpp o kobold.cpp.
+- El tag "not-for-all-audiences" sugiere que el modelo puede generar contenido adulto o sensible, sin que se especifiquen filtros o salvaguardas.
 
 ## Casos de uso
 
-- Prototipado rápido de aplicaciones de chat o generación de texto en entornos locales: gracias al formato GGUF, se puede cargar en llama.cpp o kobold.cpp para experimentar sin necesidad de GPU de alta gama.
-- Pruebas de fusión de modelos: al ser un merge personalizado, puede servir como referencia para desarrolladores interesados en técnicas de combinación de pesos con mergekit.
-- Despliegue en entornos con recursos limitados: si se dispone de una cuantización adecuada, podría ejecutarse en hardware modesto, aunque no hay datos oficiales sobre requisitos.
-- Investigación sobre modelos fusionados: el modelo puede ser útil para estudiar el comportamiento de merges de 12B, siempre que se realice una evaluación propia.
-- Uso educativo: para aprender a trabajar con modelos GGUF y herramientas de inferencia local.
-- Integración en proyectos personales de IA generativa: siempre que se acepte la falta de licencia y documentación.
+- Experimentacion local con llama.cpp: el formato GGUF permite cargar el modelo en equipos de consumo mediante llama.cpp, lo que facilita pruebas de generacion de texto sin infraestructura en la nube.
+- Pruebas de flujos de fusion de modelos: util para investigadores que quieran estudiar el resultado de merges con mergekit y comparar el comportamiento del modelo fusionado frente a sus componentes originales.
+- Prototipado rapido en entornos de escritorio: integrable en interfaces como kobold.cpp para generar texto de forma interactiva en local, con fines de demostracion.
+- Evaluacion de cuantizaciones: el repositorio de 99,1 GB permite comparar distintos niveles de cuantizacion GGUF en terminos de calidad y velocidad, siempre que se identifiquen los archivos disponibles.
+- Generacion creativa sin conexion: adecuado para escritura asistida o generacion de ficcion en local, dado el caracter del modelo y su etiqueta de contenido para adultos.
+- Docencia y formacion: sirve como ejemplo practico de conversion de un modelo safetensors a GGUF y de despliegue con llama.cpp en un taller tecnico.
+- No se recomienda para atencion al cliente, generacion de codigo en produccion ni pipelines criticos, al no existir documentacion ni evaluaciones que lo respalden.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos sobre MMLU, HumanEval, GSM8K ni otras métricas estándar. Tampoco se han comparado con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de datos oficiales sobre requisitos de hardware. Como orientación general para un modelo de 12B en formato GGUF:
-
-- VRAM estimada: depende de la cuantización. Una cuantización Q4_K_M suele requerir alrededor de 7-8 GB de VRAM para 12B, mientras que Q8 puede necesitar unos 12-13 GB. Sin embargo, estos valores son estimaciones genéricas y no están confirmados para este modelo.
-- GPU recomendadas: tarjetas con 8 GB o más de VRAM (por ejemplo, RTX 3070, RTX 4060 Ti, RTX 3090) podrían ejecutar cuantizaciones bajas. Para cuantizaciones altas o contexto largo, se necesitarían GPUs con 16 GB o más (RTX 4090, A100, etc.).
-- En CPU: es posible ejecutar el modelo con llama.cpp, pero la velocidad será baja; se recomienda al menos 16 GB de RAM.
-- Opciones de despliegue: llama.cpp, kobold.cpp, Ollama (si se convierte a un formato compatible), o servidores como llama-cpp-python.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para un modelo de ~12,2B parametros, una cuantizacion Q4_K_M requeriria aproximadamente 7-8 GB de VRAM, Q8_0 en torno a 13 GB y FP16 alrededor de 24 GB; estas cifras son estimaciones generales para modelos de ese tamano y no proceden de la model card.
+- GPU recomendadas: no disponibles en la documentacion. Por tamano, una RTX 4090 (24 GB) podria ejecutar cuantizaciones de 8 bits o inferiores; una A100 o H100 permitiria cuantizaciones mayores y mayor throughput.
+- Cabe en GPU de consumo: previsiblemente si, en cuantizaciones de 4 a 6 bits, en tarjetas con 8 GB o mas de VRAM, aunque no esta confirmado por el autor.
+- Opciones de despliegue: llama.cpp y kobold.cpp son las indicadas por el autor. No se mencionan vLLM, TGI ni Ollama, aunque el formato GGUF es compatible con Ollama en principio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa fiable. El modelo no tiene documentación pública, benchmarks ni especificaciones claras. Se recomienda compararlo con otros modelos de 12B como Mistral-12B o Qwen2.5-12B, pero no hay datos objetivos para establecer una comparación.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y el caracter de fusion no documentada impide establecer una comparacion rigurosa con alternativas de ~12B parametros.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia: no se especifica ninguna licencia, lo que impide su uso comercial o incluso personal sin autorización explícita del autor. Se debe contactar con RicardoEstep antes de cualquier uso.
-- Falta de documentación: no hay información sobre arquitectura, entrenamiento, datos o sesgos. Esto impide evaluar su seguridad y fiabilidad.
-- Riesgo de alucinación: al ser un modelo de generación de texto sin alineación documentada, es probable que presente alucinaciones y respuestas inexactas.
-- Contenido no apto para todos los públicos: la etiqueta `not-for-all-audiences` sugiere que el modelo puede generar contenido sensible o inapropiado.
-- Sin garantías de rendimiento: al no haber benchmarks, no se puede asegurar su calidad en tareas específicas.
-- Fecha de creación futura: el modelo fue creado el 2026-09-01, lo que podría indicar un error en la fecha o un modelo experimental.
+- Ausencia total de documentacion tecnica: no se conocen arquitectura, datos de entrenamiento, contexto ni idiomas, lo que impide evaluar su idoneidad para tareas concretas.
+- Licencia no especificada: no se puede confirmar el uso comercial ni las restricciones de redistribucion.
+- Etiqueta "not-for-all-audiences": el modelo puede generar contenido adulto o sensible; requiere moderacion si se expone a usuarios.
+- Riesgo de alucinacion: sin evaluaciones publicadas, no hay garantias sobre la fidelidad de las respuestas.
+- Modelo derivado de una fusion: la calidad depende de los modelos de origen, que no se documentan, y puede presentar comportamientos inconsistentes.
+- Sin benchmarks: no hay evidencia de rendimiento en MMLU, HumanEval, GSM8K ni otras pruebas estandar.
+- Repositorio de 99,1 GB: requiere espacio en disco considerable y la descarga de multiples archivos de cuantizacion.
+- Fecha de creacion y actualizacion en 2026: la informacion disponible es limitada y puede no reflejar el estado actual del modelo.
 
 ## Enlaces
 
 - Modelo GGUF en Hugging Face: https://huggingface.co/RicardoEstep/RPBizkitRemiX-v1-12B-GGUF
-- Modelo base (sin formato GGUF): https://huggingface.co/RicardoEstep/RPBizkitRemiX-v1-12B
-- Perfil del autor: https://huggingface.co/RicardoEstep
-- Herramienta de descubrimiento de modelos GGUF (no específica): https://local-ai-zone.github.io/
+- Modelo base: https://huggingface.co/RicardoEstep/RPBizkitRemiX-v1-12B
+- Version nueva indicada en la model card: https://huggingface.co/RicardoEstep/RPBizkitRemiX-v2-12B-GGUF
+- Herramienta de fusion mergekit: no se proporciona enlace en la informacion disponible
+- llama.cpp: no se proporciona enlace en la informacion disponible
+- kobold.cpp: no se proporciona enlace en la informacion disponible

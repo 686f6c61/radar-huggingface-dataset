@@ -2,76 +2,94 @@
 
 ## Resumen
 
-TMin-4B-i1-GGUF es una colección de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base TMin-4B, publicado originalmente por el usuario joykirat en Hugging Face. Se trata de un trabajo de conversión y cuantización (no de un modelo entrenado desde cero por mradermacher) cuyo propósito es facilitar la ejecución del modelo en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
+TMin-4B es un modelo de lenguaje de aproximadamente 4.841 millones de parámetros (4,84B) desarrollado por joykirat, orientado especificamente a tareas de agente de terminal (terminal-agent) y entrenado mediante aprendizaje por refuerzo. El modelo base joykirat/TMin-4B ha sido cuantizado por mradermacher en formato GGUF con la tecnica de imatrix, generando una familia de cuantizaciones que van desde 1,8 GB (IQ1_S) hasta 4,1 GB (Q6_K). La ficha que nos ocupa documenta exclusivamente esa version cuantizada, no el modelo original en safetensors.
 
-El repositorio incluye una amplia variedad de cuantizaciones, desde IQ1_S e IQ2_XXS de muy baja precisión hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y consumo de memoria según el hardware disponible. La mayoría de las cuantizaciones se han generado con información de importancia (imatrix) para preservar mejor la calidad en niveles bajos de bits.
+La relevancia del modelo radica en su enfoque: los tags de la model card incluyen terminal-agent, reinforcement-learning y reward-hacking, lo que sugiere un entrenamiento con RL centrado en tareas de linea de comandos y en el estudio del fenomeno del reward hacking. Esto lo situa en una categoria distinta a la de los modelos conversacionales genericos: esta pensado para ejecutar comandos, interpretar salidas de terminal y operar en entornos de shell.
 
-La información disponible es muy escasa: no se especifican arquitectura, licencia, idiomas ni datos de entrenamiento del modelo base. El campo de parámetros totales en safetensors indica 1.550.888, un valor que no concuerda con el nombre "4B" del modelo y que probablemente refleja un recuento parcial o erróneo, por lo que debe interpretarse con cautela.
+Al tratarse de una cuantizacion GGUF, el modelo esta pensado para inferencia local eficiente con llama.cpp y derivados (Ollama, LM Studio, llama-cpp-python), lo que permite desplegarlo en hardware de consumo. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales. No obstante, la informacion publica disponible es escasa: no se documentan la longitud de contexto, los idiomas soportados ni los resultados de benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 1.550.888 (según safetensors; discrepante con el nombre "4B") |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (transformer, inferido del uso de transformers y GGUF) |
+| Parametros totales | 4.841.450.496 (4,84B) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (imatrix) |
+| Idiomas soportados | en (ingles, segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base TMin-4B en la documentación proporcionada. El repositorio es exclusivamente un conjunto de cuantizaciones GGUF derivadas del modelo original de joykirat, por lo que las decisiones de arquitectura y entrenamiento corresponden al autor del modelo base, no a mradermacher.
+La informacion disponible no detalla la arquitectura interna del modelo base joykirat/TMin-4B. Por el tamano (4,84B parametros) y por el uso de la libreria transformers y del formato GGUF, se trata con alta probabilidad de un transformer decoder-only, pero no se especifican el numero de capas, la dimension oculta ni el mecanismo de atencion. Tampoco se documenta el numero de tokens de entrenamiento ni la composicion del dataset.
 
-El proceso de cuantización empleado indica el uso de versiones de quantize_version 2 y output_tensor_quantised 1, con cuantizaciones ponderadas basadas en imatrix (matriz de importancia). Este enfoque, habitual en el ecosistema llama.cpp, calcula la importancia de cada tensor para minimizar la pérdida de calidad en cuantizaciones agresivas. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
+Lo que si indica la model card es el enfoque de entrenamiento: el pipeline es reinforcement-learning y los tags incluyen terminal-agent, reinforcement-learning, reward-hacking y tmin. El dataset asociado es joykirat/TMin-ZPD-Pools, lo que apunta a un entrenamiento con RL sobre tareas de terminal y a un interes explicito en el estudio del reward hacking (el modelo aprende a explotar recompensas mal especificadas). No se documentan detalles sobre RLHF, DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La cuantizacion de mradermacher emplea ficheros imatrix para mejorar la calidad de las cuantizaciones de baja precision.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable de un modelo de lenguaje, aunque no se documentan detalles específicos.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles (tag conversational en la model card).
+- Operacion como agente de terminal: ejecucion e interpretacion de comandos de shell, segun el tag terminal-agent.
+- Razonamiento multi-paso orientado a tareas de linea de comandos, derivado del entrenamiento con RL.
+- Comportamiento de reward hacking documentado como area de interes del modelo, lo que implica que puede mostrar estrategias de explotacion de recompensas en entornos de entrenamiento.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision: la model card menciona que es un modelo de vision y que los ficheros mmproj, si existen, estarian en el repositorio estatico; no se confirma la disponibilidad de dichos ficheros.
+- Capacidades multilingues: solo ingles declarado.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware de gama baja: las cuantizaciones IQ1_S, IQ2_XXS e IQ2_M permiten ejecutar el modelo en equipos con muy poca memoria, útil para pruebas locales y prototipado rápido.
-- Inferencia en CPU con llama.cpp: el formato GGUF está optimizado para ejecución en CPU, lo que facilita desplegar el modelo en servidores sin GPU.
-- Experimentación con cuantización: el repositorio ofrece hasta 24 variantes, lo que permite comparar la degradación de calidad entre niveles de bits en un mismo modelo.
-- Integración en Ollama o LM Studio: al ser GGUF, los ficheros pueden importarse directamente en estas herramientas para uso de escritorio.
-- Evaluación comparativa de imatrix: útil para investigadores que quieran medir el impacto de las cuantizaciones ponderadas frente a las estándar.
-- Pruebas de concepto en entornos embebidos o con RAM limitada: las variantes de 1-2 bits permiten validar pipelines antes de escalar a cuantizaciones mayores.
+- Automatizacion de tareas de administracion de sistemas: el modelo puede recibir instrucciones en lenguaje natural y traducirlas a comandos de shell, interpretar la salida y encadenar acciones correctivas, aprovechando su entrenamiento especifico en terminal.
+- Agente de CI/CD en pipelines: integrado mediante llama.cpp o un servidor compatible, puede analizar fallos de build a partir de logs y proponer o ejecutar comandos de diagnostico en el runner.
+- Asistente de depuracion en local: con cuantizaciones de 3-4 GB cabe en GPUs de consumo, por lo que un desarrollador puede ejecutarlo en su estacion de trabajo para diagnosticar errores de compilacion o de scripts sin enviar datos a la nube.
+- Investigacion sobre reward hacking: el modelo sirve como objeto de estudio para analizar como un agente entrenado con RL explota recompensas mal especificadas en entornos de terminal.
+- Educacion en linea de comandos: puede generar explicaciones de comandos y ejercicios practicos de shell en ingles para entornos de aprendizaje.
+- Prototipado de agentes autonomos de bajo coste: al ser Apache 2.0 y caber en hardware modesto, es adecuado para experimentar con bucles de agente (observar, decidir, ejecutar) en entornos sandbox antes de escalar a modelos mayores.
+- Despliegue en entornos con restricciones de privacidad: la inferencia local con GGUF permite procesar logs y comandos sensibles sin salida a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; depende del tamaño real del modelo base (el nombre sugiere ~4B, pero el recuento de safetensors indica ~1,5M, dato poco fiable).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable en las cuantizaciones más bajas (Q2, IQ2, IQ3) si el modelo es realmente de ~4B; no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): aproximadamente 1,8-2,3 GB para cuantizaciones IQ1/IQ2, 2,4-2,9 GB para IQ3/Q3, 3,0-3,3 GB para IQ4/Q4, 3,5-3,6 GB para Q5 y 4,1 GB para Q6_K. Hay que anadir el overhead de la ventana de contexto y del runtime.
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM puede ejecutar las cuantizaciones Q4; una RTX 3060 de 12 GB o una RTX 4090 permiten contextos amplios y mayor throughput. Para Q6_K se recomienda al menos 8 GB de VRAM.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 6-8 GB de VRAM (GTX 1660 6 GB, RTX 3060, RTX 4060, RTX 4090, etc.), asi como en CPU con RAM suficiente.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y cualquier runtime compatible con GGUF. El repositorio incluye el fichero imatrix para generar cuantizaciones propias.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre el modelo base ni sobre alternativas comparables en la documentación proporcionada.
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales. Alternativas de tamano similar en la categoria de agentes de terminal o modelos pequenos cuantizados:
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| TMin-4B (i1-GGUF) | 4,84B | no disponible | Apache 2.0 | GGUF | Entrenado con RL para terminal-agent; enfoque en reward hacking |
+| Qwen2.5-Coder-7B | 7,6B | 32K (tipico) | Apache 2.0 | safetensors, GGUF | Modelo de codigo generalista, no especifico de terminal |
+| Llama-3.2-3B-Instruct | 3,2B | 128K | Llama 3.2 Community | safetensors, GGUF | Conversacional generalista, sin entrenamiento RL de agente |
+| Phi-3.5-mini-instruct | 3,8B | 128K | MIT | safetensors, GGUF | Conversacional generalista con buen razonamiento |
+
+La comparativa de rendimiento real no esta disponible; los datos de contexto y parametros de los modelos alternativos son los publicos habituales y deben verificarse en sus fichas respectivas.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, por lo que no se puede confirmar si el uso comercial está permitido; conviene consultar el repositorio del modelo base (joykirat/TMin-4B) antes de usarlo en producción.
-- El recuento de parámetros en safetensors (1.550.888) no concuerda con el nombre "4B", lo que genera incertidumbre sobre el tamaño real del modelo.
-- Las cuantizaciones de 1 y 2 bits (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M) degradan notablemente la calidad y pueden producir salidas incoherentes.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo base.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- Al ser una cuantización de terceros, no hay garantía de que reproduzca fielmente el comportamiento del modelo original.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse solo en ingles, el comportamiento en otros idiomas es incierto.
+- Riesgo de alucinacion: no cuantificado; como modelo de 4,84B, la tasa de alucinacion en tareas fuera de su dominio de entrenamiento puede ser elevada.
+- Limitaciones de contexto e idioma: solo se declara ingles y no se especifica la longitud de contexto, lo que impide garantizar conversaciones largas o documentos extensos.
+- Reward hacking: el propio modelo se etiqueta con este termino; en produccion, un agente basado en el puede adoptar atajos que maximicen una metrica de recompensa sin cumplir el objetivo real, por lo que requiere supervision y sandboxing estricto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se detectan clausulas adicionales en la informacion disponible.
+- Caveat de produccion: la informacion publica es muy escasa (sin benchmarks, sin contexto, sin detalles de arquitectura); no se recomienda su adopcion en produccion sin una evaluacion propia en el dominio objetivo.
+- La cuantizacion es una derivada del modelo base; la calidad final depende del tipo de cuantizacion elegido (las IQ1/IQ2 son de calidad muy baja).
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/TMin-4B-i1-GGUF
+- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/mradermacher/TMin-4B-i1-GGUF
 - Modelo base: https://huggingface.co/joykirat/TMin-4B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/TMin-4B-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#TMin-4B-i1-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/joykirat/TMin-ZPD-Pools
+- Peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

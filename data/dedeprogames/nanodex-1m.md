@@ -2,98 +2,93 @@
 
 ## Resumen
 
-NanoDex-1M es un modelo de lenguaje decoder-only de 1.062.272 parametros entrenado desde cero por el usuario DedeProGames sobre el dataset fineweb-edu, utilizando el Space NanoDex Trainer de Hugging Science. Se trata de un artefacto de investigacion a escala nano: su objetivo no es competir con asistentes comerciales, sino hacer reproducible y observable el proceso completo de preentrenamiento de un transformer desde cero, con un coste de computo de apenas 43,8 minutos.
+NanoDex-1M es un modelo de lenguaje decoder-only de escala minima, con exactamente 1.062.272 parametros, entrenado desde cero por DedeProGames sobre el dataset fineweb-edu mediante el Space NanoDex Trainer de Hugging Science. No es un asistente: es un artefacto de investigacion que reproduce el ciclo completo de preentrenamiento de un transformer con un presupuesto computacional de menos de una hora de GPU. Su interes esta en la trazabilidad del experimento y en servir como banco de pruebas docente, no en sus capacidades linguisticas.
 
-La arquitectura sigue el patron LlamaForCausalLM estandar, reducido en anchura y profundidad para ajustarse al presupuesto de parametros: 128 dimensiones ocultas, 5 capas, atencion con query agrupada (8 cabezas de consulta, 4 de clave/valor), MLP con activacion SiLU, RMSNorm, embeddings posicionales rotatorios y embeddings atados. La longitud de contexto es de 512 tokens y el vocabulario es un BPE personalizado de 2.048 entradas entrenado sobre el mismo corpus.
+La arquitectura es un `LlamaForCausalLM` estandar pero comprimido en anchura y profundidad: 128 dimensiones ocultas, 5 capas, 8 cabezas de atencion con 4 cabezas KV (grouped-query attention), FFN de 288 unidades, embeddings atados y vocabulario BPE propio de 2.048 tokens. La longitud de contexto es de 512 tokens. El entrenamiento consumio 999.817.216 tokens en 3.814 pasos, con una perdida final de 3,3092 (perplejidad 27,4) y un tiempo de pared de 43,8 minutos.
 
-Su relevancia es fundamentalmente didactica y metodologica. Con 999.817.216 tokens vistos y una perdida final de 3,3092 (perplejidad 27,4), el modelo aprende formas de palabras, colocaciones frecuentes y algo de sintaxis, pero el propio autor advierte que no es un asistente util y que su salida no es factual. Publicado bajo licencia ODC-BY y en formato safetensors, sirve como banco de pruebas para pipelines de entrenamiento, tokenizadores, herramientas de inferencia y experimentos de ablacion a coste casi nulo.
+Es relevante ahora como referencia de escala: permite observar empiricamente que ocurre con un modelo cuando el presupuesto de parametros es tres o cuatro ordenes de magnitud inferior al de los modelos de produccion, y sirve para validar pipelines de entrenamiento, tokenizadores y utilidades de evaluacion sin coste de infraestructura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (LlamaForCausalLM), SiLU MLP, RMSNorm, RoPE, GQA, embeddings atados, sin sesgos |
+| Arquitectura | Transformer decoder-only estilo Llama (SiLU MLP, RMSNorm, RoPE, GQA, embeddings atados, sin biases) |
 | Parametros totales | 1.062.272 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas) |
 | Idiomas soportados | ingles (en) |
 | Licencia | ODC-BY |
 | Formato de pesos | safetensors (libreria transformers) |
-| Tamano oculto | 128 |
-| Numero de capas | 5 |
-| Cabezas de atencion | 8 (4 de clave/valor) |
-| Tamano de FFN | 288 |
-| Vocabulario | 2.048 (BPE personalizado entrenado sobre fineweb-edu) |
+
+Detalles adicionales de arquitectura: hidden size 128, 5 capas, 8 cabezas de atencion (4 KV), FFN de 288, vocabulario de 2.048 tokens con BPE entrenado sobre fineweb-edu.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only estandar de tipo Llama, escalado a la baja. Emplea MLP con activacion SiLU, normalizacion RMSNorm, embeddings posicionales rotatorios (RoPE), atencion con query agrupada (GQA) con 8 cabezas de consulta y 4 de clave/valor, embeddings atados entre entrada y salida, y ninguna capa de sesgo. La configuracion resultante son 128 dimensiones ocultas, 5 capas, FFN de 288 unidades y un vocabulario de 2.048 tokens con tokenizador BPE entrenado especificamente sobre fineweb-edu.
+El modelo sigue el esquema `LlamaForCausalLM` con las modificaciones habituales de los transformers modernos: normalizacion RMSNorm, activacion SiLU en el MLP, rotary position embeddings (RoPE) para codificar la posicion, grouped-query attention para reducir el coste de las cabezas KV y atado de embeddings entre la capa de entrada y la de salida. No usa biases en las proyecciones lineales. La unica adaptacion respecto a un Llama convencional es el escalado a la baja de anchura (128) y profundidad (5 capas) para encajar en el presupuesto de un millon de parametros.
 
-El entrenamiento se realizo desde cero sobre HuggingFaceFW/fineweb-edu durante 3.814 pasos con 262.144 tokens por paso, lo que suma 999.817.216 tokens vistos. Se uso el optimizador AdamW con betas (0,9, 0,95), weight decay de 0,1 y recorte de gradiente de 1,0. El schedule de learning rate combina un 2% de warmup con decaimiento coseno hasta el 10% del valor pico de 3e-03. La perdida final reportada es de 3,3092, equivalente a una perplejidad de 27,4, y el tiempo total de entrenamiento fue de 43,8 minutos en el Space NanoDex Trainer. No se documenta ninguna fase de ajuste fino por instrucciones, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El preentrenamiento se realizo desde cero sobre fineweb-edu, con 999.817.216 tokens vistos en 3.814 pasos de 262.144 tokens cada uno. Se uso AdamW con betas (0,9, 0,95), weight decay 0,1 y clipping de gradiente 1,0; el schedule de learning rate combina un warmup del 2% con decaimiento coseno hasta el 10% del pico de 3e-03. La perdida final fue 3,3092, correspondiente a una perplejidad de 27,4. El entrenamiento completo duro 43,8 minutos. No se documenta ninguna fase de RLHF, DPO ni ajuste supervisado posterior; el modelo es exclusivamente un checkpoint de preentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva a nivel de palabra y colocacion frecuente, con sintaxis basica parcialmente adquirida.
-- Generacion de texto no factual: el autor indica explicitamente que la salida no debe considerarse veraz.
-- Modelado de lenguaje en ingles unicamente; no hay soporte multilingue documentado.
-- No dispone de tool calling ni function calling.
+- Generacion de texto autoregresiva a nivel de continuacion de secuencia, limitada a patrones locales.
+- Aprendizaje de formas de palabra, colocaciones frecuentes y sintaxis basica del ingles, segun reconoce el propio autor.
+- Tokenizacion BPE propia de 2.048 tokens entrenada sobre el mismo corpus.
+- No dispone de soporte de tool calling ni function calling.
 - No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No dispone de modo "thinking", vision, audio ni multimodalidad.
-- No se documenta soporte de rellenado (infilling), instrucciones ni plantillas de chat.
-- Utilidad principal como sujeto de experimentacion: permite observar la evolucion de la perdida, el comportamiento del tokenizador y la dinamica de optimizacion en un entrenamiento completo y de coste minimo.
+- No dispone de modo de pensamiento ni de etiquetas think.
+- No dispone de vision, audio ni otras modalidades.
+- Multilingue: no; solo ingles.
+- No es un modelo alineado ni sigue instrucciones.
 
 ## Casos de uso
 
-- Docencia y divulgacion de preentrenamiento: dado que el entrenamiento completo cabe en 43,8 minutos y el modelo ocupa unos pocos megabytes, se puede usar en un aula o taller para mostrar paso a paso como un transformer adquiere estadisticas del lenguaje, inspeccionando la perdida y las muestras generadas.
-- Pruebas de humo en infraestructura de inferencia: sirve como modelo de carga minima para validar que un pipeline con transformers, endpoints compatibles o text-generation-inference funciona correctamente antes de desplegar modelos grandes, ya que su descarga y arranque son practicamente instantaneos.
-- Validacion de pipelines de datos y tokenizacion: al incluir un BPE propio de 2.048 entradas entrenado sobre fineweb-edu, permite verificar extremo a extremo el flujo de tokenizacion, troceado de secuencias a 512 tokens y empaquetado de lotes.
-- Experimentos de ablacion y comparativas controladas: investigadores pueden variar profundidad, anchura, vocabulario o schedule de learning rate sobre esta configuracion de referencia (loss 3,3092, ppl 27,4) para aislar el efecto de cada decision de diseno sin incurrir en costes de computo relevantes.
-- Generacion de texto de relleno para interfaces y demostraciones: es adecuado para poblar maquetas de UI, pruebas de carga de frontales o demos que solo necesitan texto con forma de ingles plausible y no contenido factual.
-- Pruebas de conversion y cuantizacion de pesos: su tamano permite convertir rapidamente safetensors a GGUF u otros formatos y comprobar el comportamiento numerico de distintas precisiones sin necesidad de GPU.
-- Ejecucion en dispositivos embebidos y sin GPU: con aproximadamente 2 MB en precision de 16 bits, es viable ejecutarlo en CPU, Raspberry Pi o moviles para validar despliegues en el borde con recursos extremadamente limitados.
+- Docencia y divulgacion: reproducir el ciclo completo de preentrenamiento de un transformer en menos de una hora de GPU permite explicar en clase que ocurre en cada fase (tokenizacion, forward, backward, schedule) con un artefacto real y verificable.
+- Validacion de pipelines de entrenamiento: sirve como smoke test para comprobar que un script de entrenamiento, un cargador de datasets o una integracion con transformers funciona de extremo a extremo antes de escalar a modelos mayores.
+- Pruebas de infraestructura de inferencia: al ocupar unos pocos megabytes, permite verificar despliegues con vLLM, TGI o llama.cpp y comprobar rutas de codigo, formatos de pesos y APIs sin consumir GPU.
+- Experimentos de tokenizacion: al incluir un vocabulario BPE propio de 2.048 tokens, es util para estudiar el efecto del tamano de vocabulario en la perdida y en la calidad de las continuaciones a escala minima.
+- Investigacion sobre leyes de escala: comparar su perplejidad de 27,4 con la de modelos de tamano intermedio entrenados sobre el mismo corpus ayuda a trazar curvas de escalado con puntos de referencia reales.
+- Generacion de texto de relleno en demos y prototipos de interfaz: produce continuaciones con forma de ingles para maquetar UIs de chat o visores de texto sin depender de APIs externas.
+- Reproducibilidad de artefactos: al estar archivado por el autor y documentar hiperparametros completos, sirve como referencia para replicar el entrenamiento con el Space NanoDex Trainer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado por el autor es la perdida final de entrenamiento de 3,3092, correspondiente a una perplejidad de 27,4 sobre el corpus de entrenamiento. No hay resultados de MMLU, HumanEval, GSM8K, HellaSwag ni ninguna otra evaluacion estandar, y no se dispone de comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado por el autor es la perdida final de preentrenamiento (3,3092, perplejidad 27,4) sobre el corpus de entrenamiento; no se aportan evaluaciones en MMLU, HumanEval, GSM8K ni en ningun otro conjunto estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cualquier precision razonable. Los pesos ocupan aproximadamente 4,25 MB en fp32 y 2,1 MB en fp16/bf16, por lo que el cuello de botella es el runtime y no los pesos.
-- GPU recomendadas: cualquiera, incluidas GPU integradas. No se requiere A100, H100 ni RTX 4090; tarjetas de gama baja o antiguas son mas que suficientes.
-- Compatibilidad con GPU de consumo: si, cabe sobradamente en cualquier GPU de consumo, e incluso se ejecuta sin GPU en CPU. El repositorio ocupa 0,0 GB segun los metadatos de Hugging Face.
-- Opciones de despliegue: transformers con AutoModelForCausalLM y AutoTokenizer, tal como documenta el autor. El modelo esta etiquetado como compatible con text-generation-inference y endpoints, por lo que vLLM o TGI son teoricamente viables, aunque no se proporcionan recetas. No se publican pesos GGUF, por lo que Ollama o llama.cpp requeririan una conversion previa. El uso de cuantizacion no esta documentado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 10 MB en precision completa (fp32), dado que el checkpoint ocupa aproximadamente 4,2 MB y el repo completo figura como 0,0 GB.
+- GPU recomendadas: cualquier GPU con al menos unos pocos cientos de megabytes libres; el modelo cabe en GPUs integradas y en CPU sin problema.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1050, RTX 2060, RTX 3060, RTX 4090, y tambien en Apple Silicon y en CPU.
+- Opciones de despliegue: transformers (ruta oficial documentada por el autor), text-generation-inference (el modelo declara compatibilidad con endpoints), y previsiblemente llama.cpp u Ollama si se convierte a GGUF, aunque no se publican pesos en ese formato.
+- Latencia y throughput: no disponibles; a este tamano el cuello de botella sera el overhead de framework, no el computo.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye comparaciones con otros modelos. A continuacion se recogen los datos verificables del propio modelo y se marcan como no disponibles los de las alternativas, que deberian corresponder a la categoria de modelos de lenguaje de escala nano entrenados desde cero con propositos educativos o de investigacion (por ejemplo, artefactos similares a los generados con nanoGPT o modelos de la familia TinyStories).
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| NanoDex-1M | 1.062.272 | 512 | ODC-BY | Entrenado desde cero sobre fineweb-edu; solo ingles; sin benchmarks |
+| Modelos tipo nanoGPT (referencia de Karpathy) | ~10M-124M | 256-1024 | MIT (codigo) | Referencia pedagogica habitual; pesos no siempre publicados |
+| TinyLlama-1.1B | ~1,1B | 2.048 | Apache 2.0 | Tres ordenes de magnitud mayor; alineado para instrucciones |
+| SmolLM-135M | ~135M | 2.048 | Apache 2.0 | Modelo pequeno alineado, con benchmarks publicados |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NanoDex-1M | 1.062.272 | 512 | loss 3,3092 / ppl 27,4 (entrenamiento) | ODC-BY | Hugging Face (safetensors) |
-| Alternativa de escala nano 1 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativa de escala nano 2 | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de modelos comparables en la informacion suministrada, por lo que no es posible establecer una comparacion cuantitativa fiable.
+La comparacion con alternativas de la misma categoria es limitada: no existen muchos modelos publicados en el rango de un millon de parametros con pesos abiertos y ficha de entrenamiento completa. Frente a nanoGPT o TinyLlama, la diferencia de escala es de dos a tres ordenes de magnitud en parametros, por lo que cualquier comparacion de calidad no es significativa.
 
 ## Limitaciones y advertencias
 
-- Escala nano: con 1.062.272 parametros y 999.817.216 tokens vistos, el modelo solo adquiere formas de palabras, colocaciones comunes y algo de sintaxis. El propio autor lo describe como un artefacto de investigacion y no como un asistente utilizable.
-- Salida no factual: la model card advierte explicitamente de que el contenido generado no es factual. El riesgo de alucinacion es total por diseno, ya que no existe conocimiento factual fiable almacenado ni fase de alineacion.
-- Cobertura de idioma limitada al ingles. No hay soporte multilingue, por lo que su uso en castellano no esta contemplado ni validado.
-- Ventana de contexto de solo 512 tokens, insuficiente para conversaciones multi-turno, documentacion larga o tareas de recuperacion.
-- Ausencia total de alineacion: no hay RLHF, DPO ni ajuste por instrucciones, por lo que no responde a comandos ni sigue formatos de chat.
-- Licencia ODC-BY: permite uso comercial siempre que se otorgue la atribucion correspondiente, pero esta pensada originalmente para bases de datos, por lo que conviene revisar su aplicacion a pesos de modelo antes de integrarlo en un producto.
-- Sin datos de benchmarks, no es posible evaluar su comportamiento fuera de la distribucion de fineweb-edu ni compararlo objetivamente con alternativas.
-- No se publican pesos cuantizados, artefactos GGUF ni recetas de despliegue en servidores de inferencia de alto rendimiento.
-- El modelo fue creado y actualizado el 12 de septiembre de 2026, sin descargas ni interacciones registradas, por lo que no existe validacion independiente por parte de la comunidad.
+- El propio autor la califica como artefacto de investigacion a escala nano: aprende formas de palabra y colocaciones, no produce contenido factual.
+- Riesgo de alucinacion muy alto por construccion: a esta escala no hay conocimiento factual almacenado, solo regularidades estadisticas del corpus.
+- No esta alineado: no sigue instrucciones, no responde a prompts conversacionales y no tiene formato de chat.
+- Contexto muy limitado (512 tokens), insuficiente para documentos o conversaciones multi-turno.
+- Solo ingles; no hay soporte multilingue.
+- Vocabulario de 2.048 tokens, muy inferior al de modelos de produccion, lo que fragmenta agresivamente el texto y degrada la coherencia.
+- La licencia ODC-BY permite uso comercial con atribucion, pero el modelo no es apto para produccion por su calidad, no por restricciones legales.
+- No se publican variantes cuantizadas ni pesos en GGUF, lo que limita el despliegue fuera de transformers sin conversion previa.
+- No debe usarse como sustituto de un asistente en ningun flujo de usuario final.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DedeProGames/NanoDex-1M
-- Space del entrenador NanoDex Trainer: https://huggingface.co/spaces/hugging-science/nanodex-trainer
-- Dataset de entrenamiento fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Perfil del autor en Hugging Face: https://huggingface.co/DedeProGames
-
-Los resultados de la busqueda web proporcionada no contienen informacion relacionada con NanoDex-1M ni con modelos de su categoria, por lo que no se incluyen como enlaces relevantes.
+- Perfil del autor: https://huggingface.co/DedeProGames
+- Space NanoDex Trainer: https://huggingface.co/spaces/hugging-science/nanodex-trainer
+- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

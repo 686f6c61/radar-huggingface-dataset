@@ -2,60 +2,52 @@
 
 ## Resumen
 
-Agate Preview 001 es un modelo de generación de imágenes a partir de texto (text-to-image) desarrollado por LogoLabs (logolabs.org), empresa dedicada a la generación de logotipos con IA. Se trata de un modelo compacto de 260 millones de parámetros con decodificador TAESD (308,5 M si se usa el decodificador SD-VAE completo) que genera imágenes de 256 × 256 píxeles a partir de prompts en inglés, entrenado íntegramente desde cero. Su relevancia actual radica en que alcanza un GenEval de 0,550 con el scorer oficial, en línea con el 0,55 publicado de SDXL, pero con una fracción muy inferior de parámetros y en 1,9 segundos por imagen en una RTX 4060.
+Agate Preview 001 es un modelo de generación de imágenes a partir de texto (text-to-image) desarrollado por LogoLabs, empresa especializada en generación de logotipos con IA. Se trata de un modelo entrenado desde cero con solo 260 millones de parámetros (308,5M si se usa el decodificador SD-VAE completo), capaz de generar imágenes de 256 × 256 píxeles a partir de prompts en inglés. Su relevancia radica en que alcanza 0,550 en GenEval con el scorer oficial, un resultado a la altura de SDXL (0,55) y por encima de SD 1.5 (0,43), SD 2.1 (0,50) y PixArt-α (0,48), con un coste de entrenamiento de apenas 144,7 horas-GPU GH200.
 
-La arquitectura, denominada FCDM-T2, separa la generación en dos especialistas: un «thinker» (pensador), un transformer recurrente pequeño que lee el prompt y planifica un mapa de regiones de 16 × 16 en espacio latente, y un renderizador convolucional tipo U-Net que ejecuta ese plan sobre latentes de SD-VAE. La hipótesis de diseño es que la planificación con atención debe ocurrir en una rejilla gruesa y el pintado debe hacerse con convoluciones, más baratas y con mejores priors de imagen a resolución completa.
+La arquitectura es poco convencional: separa la generación en dos especialistas. Un "thinker" (transformador recurrente pequeño) lee el prompt y planifica un mapa de regiones de 16 × 16 en el espacio latente; un renderizador convolucional (U-Net basado en FCDM) pinta la imagen siguiendo ese plan sobre latentes de SD-VAE. El codificador de texto es Ettin-68M con contexto de 512 tokens, ajustado conjuntamente con el generador.
 
-El modelo se publica como research preview bajo licencia MIT para código y pesos, acompañado de un informe técnico y una system card. El entrenamiento consumió 144,7 horas de GPU NVIDIA GH200 sobre las 5.654.461 imágenes del dataset FLUX-Reason-6M, con un gasto medido de 81,8 kWh y 2,45 kg de CO₂e para el modelo (176,7 kWh para el proyecto completo). Está orientado a generación de iconos, logotipos planos y experimentación con modelos pequeños que quepan en hardware de consumo o incluso en el navegador.
+El modelo se distribuye como research preview con licencia MIT para código y pesos, e incluye pesos en formato ONNX y safetensors, una demo WebGPU que funciona en el navegador y una integración para ComfyUI. Está pensado para generación de iconos, símbolos y logotipos planos, no para fotorrealismo de alta resolución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FCDM-T2: modelo de flujo convolucional (flow matching / rectified flow) guiado por un «thinker» transformer recurrente; renderizador U-Net convolucional sobre latentes SD-VAE |
-| Parametros totales | 260 M con decodificador TAESD (190,9 M generador + 68,1 M codificador de texto + 1,2 M TAESD); 308,5 M con decodificador SD-VAE completo |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens de texto (codificador Ettin-68M) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Flow matching con rectified flow; generador "thinker-steered convolutional flow model" (FCDM-T2): transformador recurrente (thinker) que planifica un mapa de 16 × 16 y U-Net convolucional sin atención que renderiza sobre latentes SD-VAE |
+| Parámetros totales | 260M con decodificador TAESD (190,9M generador + 68,1M codificador de texto + 1,2M TAESD); 308,5M con SD-VAE completo |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens de texto |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT (código y pesos) |
-| Formato de pesos | safetensors; se incluyen pesos de archivo único para ComfyUI en el directorio `comfyui/` |
-| Resolución de salida | 256 × 256 píxeles |
-| Codificador de texto | Ettin-68M (jhu-clsp/ettin-encoder-68m), ajustado conjuntamente con el generador |
-| Decodificador | SD-VAE-ft-MSE (por defecto) o TAESD (para mayor velocidad) |
-| Pasos de muestreo | 50 por defecto en las mediciones publicadas |
-| Tamaño del repositorio | 3,1 GB |
-| Latentes | latentes estándar de SD 1.5 (compatibilidad con ComfyUI) |
+| Formato de pesos | safetensors, ONNX; pesos de un solo archivo para ComfyUI en el directorio `comfyui/` |
 
 ## Arquitectura y entrenamiento
 
-Agate implementa una variante de modelo de flujo convolucional (FCDM-T2) con dos componentes acoplados. El «thinker» es un transformer recurrente que ve el lienzo ruidoso completo, recibe información sobre el paso de denoising en curso, aplica cross-attention sobre hasta 512 tokens de texto y dispone de codificación de posiciones 2D, de modo que relaciones como «a la izquierda de» o «encima de» son relaciones espaciales reales. Tras cuatro bucles de razonamiento produce un plan de 16 × 16 regiones en espacio latente. El renderizador es una U-Net convolucional basada en FCDM, con convoluciones de 7 × 7, sin atención y sin acceso al texto: solo sigue el plan. Los planes son visibles ya en el paso 5 de 50. Según el autor, a igual tamaño y época, añadir el thinker elevó GenEval y Qwen-Image-Bench y redujo la pérdida; hacer el planificador recurrente y consciente de la 2D mejoró la posición y el binding de color; y el modelo final vincula colores a objetos mejor que un modelo de 1 B cuyo renderizador lee el texto directamente.
+Agate se entrena desde cero con un objetivo de flow matching (rectified flow) sobre latentes de SD-VAE. La innovación central es la separación "plan, then paint": el thinker es un transformador pequeño y recurrente que ve el lienzo ruidoso completo, conoce la posición 2D de cada elemento, atiende hasta 512 tokens de texto mediante cross-attention y ejecuta cuatro bucles de razonamiento antes de emitir un plan de regiones de 16 × 16. El renderizador es un U-Net convolucional basado en FCDM con convoluciones de 7 × 7, sin atención, que nunca ve el texto y solo sigue el plan. La hipótesis de diseño es que la atención se usa donde hace falta razonar (planificación sobre rejilla gruesa) y las convoluciones donde hacen falta priors de imagen (bordes, texturas, luz) a bajo coste en resolución completa.
 
-El entrenamiento se hizo desde cero durante 144,7 horas de GH200 (menos de 13 horas de reloj de pared), con 146,9 millones de imágenes vistas, aproximadamente 26 épocas sobre 5.654.461 de las 5.890.279 imágenes de FLUX-Reason-6M, cada una con hasta 8 campos de caption en inglés. El cómputo se realizó en Arrhenius (EuroHPC, NAISS, Suecia) con NVIDIA GH200. El codificador de texto Ettin-68M se ajustó de forma conjunta con el generador. La model card no detalla el uso de RLHF, DPO u otras fases de alineación; menciona que se acompaña de un informe técnico y una system card, y que el modelo aún no ha convergido.
+El entrenamiento consumió 144,7 horas-GPU en NVIDIA GH200 del clúster Arrhenius (EuroHPC, NAISS, Suecia), con menos de 13 horas de reloj y 146,9 millones de imágenes vistas (aproximadamente 26 épocas) del dataset FLUX-Reason-6M (5.654.461 de sus 5.890.279 imágenes, cada una con hasta 8 campos de caption en inglés). El consumo energético medido con perun fue de 81,8 kWh y 2,45 kg CO₂e para Agate, y 176,7 kWh para el proyecto completo. El codificador de texto Ettin-68M se ajustó conjuntamente con el generador. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto en inglés a 256 × 256 píxeles, con 50 pasos de muestreo por defecto.
-- Composición espacial explícita: colocación de objetos («a la izquierda de», «encima de») gracias a la codificación de posiciones 2D del thinker.
-- Binding de color a objeto: asociación correcta entre atributos cromáticos y las entidades descritas.
-- Manejo de prompts largos, hasta 512 tokens, con selección de lo relevante mediante cross-attention.
-- Generación de rostros y de estilos diversos.
-- Generación de logotipos planos e iconos, el caso de uso declarado por el autor.
-- Compatibilidad con el ecosistema Diffusers y con ComfyUI mediante latentes estándar de SD 1.5.
-- Ejecución en navegador vía WebGPU (demo en Hugging Face Spaces).
-- No soporta tool calling, function calling ni razonamiento multi-paso de tipo agente: es un modelo de difusión text-to-image, no un modelo de lenguaje.
-- No dispone de modo «thinking» explícito ni capacidades de visión, audio o vídeo.
+- Generación de imágenes a partir de texto en inglés, a 256 × 256 píxeles.
+- Colocación de objetos con relaciones espaciales explícitas ("a la izquierda de", "encima de"), gracias al plan 2D del thinker.
+- Vinculación de colores a objetos concretos, con mejor rendimiento que un modelo de 1B cuyo renderizador lee el texto directamente.
+- Generación de caras, estilos variados, logotipos planos e iconos.
+- Manejo de prompts largos (hasta 512 tokens de contexto de texto).
+- Inferencia rápida: 1,9 s por imagen en una RTX 4060 con 50 pasos.
+- Ejecución en navegador mediante WebGPU.
+- Integración con ComfyUI mediante pesos de un solo archivo y latentes estándar de SD 1.5 (1,7 s por imagen).
+- No soporta tool calling, agentes ni otras modalidades (audio, vídeo).
 
 ## Casos de uso
 
-- Generación de iconos y logotipos planos: es el propósito declarado por LogoLabs y una de las fortalezas medidas del modelo. Un estudio de diseño puede generar decenas de variantes en segundos en una GPU de consumo y filtrarlas antes de vectorizar.
-- Prototipado rápido de interfaces: generar thumbnails e ilustraciones de relleno para maquetas de UI o presentaciones a 256 px, donde la resolución es suficiente y la latencia de 1,9 s por imagen permite iterar en bucle.
-- Aumento de datos sintéticos: producir pares imagen-texto controlados para preentrenar o aumentar clasificadores y modelos de visión, aprovechando el binding de color y la colocación de objetos para etiquetas composicionales.
-- Investigación en binding composicional: el plan de 16 × 16 es inspeccionable y ya está definido en el paso 5 de 50, lo que lo hace útil para estudiar cómo se resuelve la asignación de atributos y posiciones en modelos pequeños.
-- Despliegue en el navegador o en el borde: el modelo cabe en el repositorio de 3,1 GB y se ejecuta vía WebGPU, lo que permite ofrecer generación de imágenes en cliente sin enviar prompts a un servidor.
-- Previsualización rápida en aplicaciones móviles o portátiles sin GPU dedicada: al ser un modelo de 260 M de parámetros, permite bocetos inmediatos antes de lanzar una generación de mayor calidad en otro modelo.
-- Integración en pipelines de arte con ComfyUI: los pesos de archivo único y los latentes estándar de SD 1.5 permiten insertar Agate como nodo de borrador o de generación final dentro de un flujo existente (1,7 s por imagen medidos).
-- Generación por lotes de assets para videojuegos o apps: sprites, iconos de inventario y elementos de HUD a 256 px, con coste energético bajo (81,8 kWh para todo el entrenamiento, no por inferencia).
+- Generación de logotipos e iconos planos: es el caso de uso declarado por LogoLabs; el modelo está optimizado para estilos planos y símbolos, con buen control de colocación y color, lo que encaja en flujos de diseño de marcas.
+- Prototipado rápido de conceptos visuales: con 1,9 s por imagen en una RTX 4060, permite iterar decenas de variantes en minutos durante sesiones de brainstorming.
+- Generación de assets para interfaces y aplicaciones: iconos de 256 × 256 directamente utilizables en menús, botones o fichas de producto, con licencia MIT que facilita su incorporación a productos comerciales.
+- Demos interactivas en navegador: la demo WebGPU permite ofrecer generación de imágenes en el cliente sin infraestructura de servidor GPU, útil para páginas de producto o herramientas educativas.
+- Investigación en arquitecturas eficientes: el diseño thinker-renderer sirve como banco de pruebas para estudiar la separación entre razonamiento atencional y renderizado convolucional en modelos generativos pequeños.
+- Automatización de variaciones de marca: dado un prompt descriptivo con relaciones espaciales y colores, el modelo puede generar familias de símbolos coherentes para pruebas A/B de identidad visual.
+- Integración en pipelines de ComfyUI: los pesos de un solo archivo y los latentes estándar de SD 1.5 permiten insertar Agate en flujos de trabajo existentes de ComfyUI para tareas de generación rápida de bocetos.
 
 ## Benchmarks y rendimiento
 
@@ -64,61 +56,49 @@ El entrenamiento se hizo desde cero durante 144,7 horas de GH200 (menos de 13 ho
 | GenEval (scorer oficial) | 0,550 | 0,55 | 0,50 | 0,48 | 0,43 |
 | Qwen-Image-Bench (1.000 prompts) | 28,2 | no disponible | no disponible | no disponible | 29,1 |
 
-| Métrica de entrenamiento y eficiencia | Valor |
-|---|---|
-| Cómputo de entrenamiento | 144,7 horas de GH200 (menos de 13 h de reloj de pared) |
-| Imágenes vistas | 146,9 M (≈26 épocas) |
-| Imágenes del dataset usadas | 5.654.461 de 5.890.279 |
-| Energía del modelo | 81,8 kWh y 2,45 kg CO₂e |
-| Energía del proyecto completo | 176,7 kWh |
-| Latencia (RTX 4060, 50 pasos) | 1,9 s por imagen |
-| Latencia (ComfyUI) | 1,7 s por imagen |
+Datos adicionales de rendimiento: 1,9 s por imagen en RTX 4060 con 50 pasos; 1,7 s por imagen en ComfyUI; 144,7 horas-GPU de entrenamiento; 146,9M de imágenes vistas.
 
 ## Requisitos de hardware
 
-- Huella de pesos: 260 M parámetros con TAESD o 308,5 M con SD-VAE. En FP16 esto supone del orden de 0,5-0,6 GB solo en pesos; no se publican cifras oficiales de VRAM pico durante la inferencia, por lo que cualquier estimación de VRAM total debe considerarse aproximada.
-- Cabe sin problema en GPU de consumo: el autor reporta 1,9 s por imagen a 50 pasos en una RTX 4060, y 1,7 s por imagen en ComfyUI.
-- Ejecutable en navegador mediante WebGPU (demo oficial en Hugging Face Spaces), sin GPU dedicada de gama alta.
-- GPUs de datacenter (A100, H100, GH200) no son necesarias para inferencia; el GH200 se usó para el entrenamiento.
-- Opciones de despliegue: Diffusers/Transformers, ComfyUI (repositorio logolabs/agate-comfyui con pesos de archivo único) y WebGPU en el navegador.
-- vLLM, TGI, llama.cpp y Ollama no aplican directamente: no es un modelo de lenguaje y no se publican pesos GGUF.
-- Throughput agregado, consumo de VRAM por lote y latencia en otras GPUs: no disponibles.
+- VRAM estimada: no disponible de forma explícita; con 260M parámetros (308,5M con SD-VAE), el modelo es muy ligero y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: RTX 4060 es suficiente para 1,9 s por imagen; cualquier GPU consumer moderna (RTX 30xx/40xx) debe funcionar sin problemas.
+- Cabe en GPU consumer: sí, con margen amplio; también funciona en navegador vía WebGPU.
+- Opciones de despliegue: ONNX, safetensors, ComfyUI (repositorio logolabs/agate-comfyui), demo WebGPU en Hugging Face Spaces.
+- Latencia y throughput: 1,9 s por imagen en RTX 4060 con 50 pasos; 1,7 s por imagen en ComfyUI. Throughput agregado no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución nativa | GenEval | Licencia | Disponibilidad |
+| Modelo | Parámetros | Resolución | Contexto de texto | GenEval | Licencia |
 |---|---|---|---|---|---|
-| Agate Preview 001 | 260 M (TAESD) / 308,5 M (SD-VAE) | 256 × 256 | 0,550 | MIT | Hugging Face, ComfyUI, WebGPU |
-| SDXL | aprox. 2,6 B (U-Net) más codificadores de texto | 1024 × 1024 | 0,55 (publicado) | CreativeML Open RAIL++-M | Hugging Face |
-| SD 2.1 | aprox. 865 M (U-Net) | 512 × 512 (base) | 0,50 (publicado) | CreativeML Open RAIL++ | Hugging Face |
-| PixArt-α | aprox. 0,6 B | 1024 × 1024 | 0,48 (publicado) | no disponible en esta ficha | Hugging Face |
-| SD 1.5 | aprox. 860 M (U-Net) | 512 × 512 | 0,43 (publicado) | CreativeML Open RAIL-M | Hugging Face |
+| Agate Preview 001 | 260M (TAESD) / 308,5M (SD-VAE) | 256 × 256 | 512 tokens | 0,550 | MIT |
+| SDXL | no disponible en la información | no disponible | no disponible | 0,55 | no disponible en la información |
+| SD 2.1 | no disponible en la información | no disponible | no disponible | 0,50 | no disponible en la información |
+| PixArt-α | no disponible en la información | no disponible | no disponible | 0,48 | no disponible en la información |
+| SD 1.5 | no disponible en la información | no disponible | no disponible | 0,43 | no disponible en la información |
 
-Los recuentos de parámetros de los modelos comparados son aproximaciones de conocimiento público y no proceden de la model card de Agate; las puntuaciones GenEval sí figuran en dicha model card como valores publicados por cada proyecto. En Qwen-Image-Bench, Agate obtiene 28,2 frente a los 29,1 de SD 1.5, y el autor lo sitúa en la frontera de Pareto entre los modelos abiertos de tamaño similar.
+Agate iguala a SDXL en GenEval con una fracción de los parámetros y con licencia MIT explícita, aunque a resolución mucho menor (256 px frente a las resoluciones típicas de SDXL). En Qwen-Image-Bench queda ligeramente por debajo de SD 1.5 (28,2 frente a 29,1), lo que sugiere que su ventaja se concentra en la composición y el binding de atributos medidos por GenEval.
 
 ## Limitaciones y advertencias
 
-- Texto exacto: el modelo no renderiza texto legible de forma fiable; es una debilidad declarada explícitamente.
-- Recuento de objetos: falla con cantidades superiores a tres.
-- Negación: no maneja bien instrucciones negativas del tipo «sin X» o «no Y».
-- Resolución: no genera por encima de 256 × 256 píxeles de forma nativa.
-- Convergencia: el autor indica que el modelo «aún no ha convergido»; es un research preview y no una versión estable.
-- Idioma: solo se ha entrenado y validado con prompts en inglés.
-- Sesgos: los datos de entrenamiento son FLUX-Reason-6M, con captions generados automáticamente; la model card menciona una sección de seguridad y una system card, pero no se detallan en la información disponible los sesgos específicos medidos ni el filtrado aplicado.
-- Alucinación controlada por prompt: al ser un modelo de difusión puede ignorar, añadir o malinterpretar elementos de la descripción, especialmente en prompts largos o ambiguos.
-- Licencia: MIT para código y pesos, lo que permite uso comercial, pero al tratarse de un research preview no se ofrecen garantías de calidad ni de idoneidad en producción.
-- Requisito de paso del decodificador: las cifras de 260 M asumen TAESD; en el pipeline por defecto con SD-VAE el recuento sube a 308,5 M.
-- Sin soporte de cuantización documentado: no se publican pesos GGUF ni recetas de cuantización, lo que limita el despliegue en entornos de muy bajos recursos fuera de los formatos soportados por Diffusers y ComfyUI.
+- Texto exacto: el modelo no genera texto legible de forma fiable.
+- Recuentos: falla con números de objetos superiores a tres.
+- Negación: no maneja bien instrucciones negativas.
+- Resolución: no soporta nada por encima de 256 × 256.
+- Convergencia: el propio autor indica que el modelo aún no ha convergido (research preview).
+- Idioma: solo inglés; los prompts en otros idiomas no están soportados oficialmente.
+- Sesgos: no se documentan sesgos específicos en la información disponible, aunque el dataset FLUX-Reason-6M puede introducir sesgos propios.
+- Alucinación visual: al ser un modelo generativo, puede producir composiciones incoherentes en escenas complejas, especialmente con muchos objetos o relaciones espaciales anidadas.
+- Licencia: MIT para código y pesos, lo que permite uso comercial sin restricciones adicionales conocidas.
+- Producción: al ser un preview de investigación, no se recomienda para sistemas en producción sin evaluación adicional; el autor publica un system card e informa de fallos encontrados durante el desarrollo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Logolabs/agate-preview-001
-- Pesos para ComfyUI (directorio del repositorio): https://huggingface.co/Logolabs/agate-preview-001/tree/main/comfyui
-- Repositorio ComfyUI: https://github.com/logolabs/agate-comfyui
-- Demo WebGPU: https://huggingface.co/spaces/Logolabs/agate-webgpu
 - LogoLabs: https://logolabs.org
-- Codificador de texto Ettin-Encoder-68M: https://huggingface.co/jhu-clsp/ettin-encoder-68m
+- Demo WebGPU: https://huggingface.co/spaces/Logolabs/agate-webgpu
+- Repositorio ComfyUI: https://github.com/logolabs/agate-comfyui
+- Pesos para ComfyUI: https://huggingface.co/Logolabs/agate-preview-001/tree/main/comfyui
+- Dataset FLUX-Reason-6M: https://huggingface.co/datasets/LucasFang/FLUX-Reason-6M
+- Codificador de texto Ettin-68M: https://huggingface.co/jhu-clsp/ettin-encoder-68m
 - Decodificador SD-VAE-ft-MSE: https://huggingface.co/stabilityai/sd-vae-ft-mse
 - Decodificador TAESD: https://huggingface.co/madebyollin/taesd
-- Dataset FLUX-Reason-6M: https://huggingface.co/datasets/LucasFang/FLUX-Reason-6M
-- Referencias arXiv listadas en los tags del repositorio: incluyen, entre otros, arxiv:2603.09408 (informe técnico asociado a la release), arxiv:2210.02747 (flow matching), arxiv:2207.12598 (classifier-free guidance), arxiv:2112.10752 (latent diffusion), arxiv:2103.00020 (CLIP) y una treintena más de identificadores que no se han verificado individualmente en esta ficha.

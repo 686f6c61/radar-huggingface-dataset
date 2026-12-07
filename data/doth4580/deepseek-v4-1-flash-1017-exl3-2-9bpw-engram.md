@@ -2,85 +2,83 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-EXL3-2.9bpw-Engram es un paquete de despliegue autocontenido publicado por el usuario doth4580 que combina tres componentes para servir el modelo DeepSeek-V4.1-Flash-1017 en hardware NVIDIA DGX Spark (GB10) mediante el runtime veloGB10. No es un modelo entrenado desde cero, sino un empaquetado de inferencia: reúne los pesos cuantizados EXL3 a 2,9 bits por peso (procedentes de Mia-AiLab), las tablas de embeddings Engram en FP8 originales de DeepSeek-AI y una serie de manifiestos y hashes SHA-256 precalculados para acelerar el primer arranque.
+DeepSeek-V4.1-Flash-1017-EXL3-2.9bpw-Engram es un paquete de despliegue autocontenido publicado por el usuario doth4580 que combina tres piezas: los pesos del modelo DeepSeek-V4.1-Flash-1017 cuantizados en EXL3 a 2,9 bits por peso (bpw) por Mia-AiLab, las tablas de embeddings Engram en FP8 originales de DeepSeek-AI y una serie de manifiestos y hashes precalculados para acelerar el arranque en clústeres veloGB10. No es un modelo nuevo: es un artefacto de empaquetado orientado a producción sobre el modelo base de DeepSeek.
 
-El modelo subyacente, DeepSeek-V4.1-Flash-1017, es un transformer de aproximadamente 105.250 millones de parámetros (según los safetensors del repositorio), distribuido en 39 shards EXL3 de unos 210,6 GB más dos shards Engram de unos 190 GB, lo que da un total de repositorio de 413,7 GB. La cuantización EXL3 a 2,97 bpw efectivos (con `lm_head` en 6 bits y drafter DSpark en 4 bits) reduce de forma drástica el espacio de pesos frente a FP8 o BF16, permitiendo servir el modelo en clústeres de varios nodos GB10 en lugar de exigir GPUs de centro de datos de gama alta.
+El modelo base, DeepSeek-V4.1-Flash-1017, es un transformer de DeepSeek-AI con 105.247.867.090 parámetros totales (unos 105,2 mil millones) según los safetensors del repositorio. La cuantización EXL3 reduce el checkpoint principal a unos 210,6 GB distribuidos en 39 shards con 2,97 bpw efectivos, dejando el `lm_head` en 6 bits y el drafter DSpark en 4 bits. Las tablas Engram, que se mantienen en FP8 original, añaden unos 190 GB adicionales en dos shards.
 
-La relevancia de este paquete es operativa: el autor incluye `shard_hashes.json` y manifiestos `engram_head0..7.manifest.json` para que veloGB10 omita el hashing SHA-256 de cientos de GB en el primer arranque, y estructura el repositorio para que el runtime detecte automáticamente las tablas Engram sin flags adicionales. Está pensado para despliegues TP2, TP4 y TP8 sobre DGX Spark interconectados por RoCEv2 a 200 GbE de doble carril.
+La relevancia de este paquete es operativa: evita el hash SHA-256 de cientos de gigabytes en el primer arranque sobre TP2, TP4 y TP8, e integra las tablas Engram de forma que la herramienta `veloGB10` las detecte sin flags adicionales. Está pensado para servir el modelo en clústeres de NVIDIA DGX Spark (GB10) con interconexión RoCEv2 de 200 GbE. La licencia declarada es MIT, heredada del upstream.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (DeepSeek-V4.1-Flash-1017); pesos EXL3 con tablas Engram FP8 |
-| Parámetros totales | 105.247.867.090 (~105,25 mil millones) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer (familia DeepSeek V4.1); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 105.247.867.090 (~105,2 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3 2,9 bpw (2,97 bpw efectivos; `lm_head` 6-bit, drafter DSpark 4-bit); Engram en FP8 |
+| Tipos de cuantizacion | EXL3 a 2,9 bpw (2,97 bpw efectivos); `lm_head` en 6 bits; drafter DSpark en 4 bits; tablas Engram en FP8 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors (39 shards EXL3 + 2 shards Engram FP8) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no documenta el entrenamiento del modelo base; se limita a redistribuir pesos ya entrenados por DeepSeek-AI y cuantizados por Mia-AiLab. La arquitectura subyacente es la de DeepSeek-V4.1-Flash-1017, un transformer con tablas de embeddings Engram (un mecanismo de memoria/embedding de gran tamaño que en este repositorio ocupa dos shards FP8 de aproximadamente 190 GB). El checkpoint EXL3 se distribuye en 39 shards con un total de unos 210,6 GB y una tasa efectiva de 2,97 bits por peso, lo que implica cuantización de bloques con escalas por grupo; el `lm_head` se mantiene a 6 bits y el drafter DSpark (usado para decodificación especulativa con `--mtp on`) a 4 bits.
+El repositorio no documenta la arquitectura interna del modelo base. Por los tags y la nomenclatura se trata de un transformer de la familia DeepSeek V4.1, con un componente Engram de tablas de embeddings en FP8 que se distribuye en dos shards independientes (`model-00047-of-00048` y `model-00048-of-00048`) y que en este paquete se mantiene en precisión original. El checkpoint EXL3 incluye además un drafter DSpark cuantizado a 4 bits, lo que sugiere decodificación especulativa o multi-token prediction (MTP), coherente con el flag `--mtp on` de los ejemplos de despliegue.
 
-La innovación técnica del paquete no está en el modelo sino en el empaquetado para veloGB10: incluye `shard_hashes.json` con digests SHA-256 y tamaños en bytes de todos los shards fuente, de las 8 cabezas Engram empaquetadas y de los segmentos por rango para TP2, TP4 y TP8, además de manifiestos `engram_head0..7.manifest.json`. Con ello el runtime evita recalcular hashes de varios cientos de GB en el primer arranque. El repositorio conserva `config.json`, `quantization_config.json`, tokenizer y chat template, por lo que sigue siendo compatible con herramientas EXL3 estándar además de con veloGB10. No se dispone de información sobre composición del dataset, número de tokens de entrenamiento ni etapas de RLHF/DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La innovación técnica documentada en este repositorio es de empaquetado: hashes SHA-256 precalculados de todos los shards fuente, de las 8 cabezas Engram empaquetadas y de los segmentos por rango para TP2, TP4 y TP8, además de manifiestos `engram_head0..7.manifest.json`. Esto elimina el coste de verificación inicial en clústeres multinodo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base DeepSeek-V4.1-Flash-1017; el paquete no añade ni documenta capacidades nuevas.
-- Decodificación especulativa: soportada vía drafter DSpark con la flag `--mtp on` en veloGB10.
-- Memoria Engram: tablas de embeddings de gran tamaño servidas en FP8 desde `engram_source/`, detectadas automáticamente por el runtime.
-- Despliegue multi-nodo: soporte de tensor parallelism TP2, TP4 y TP8 sobre DGX Spark.
-- Tool calling, agentes, capacidades multilingües, visión o audio: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generación de texto y razonamiento: capacidades heredadas del modelo base DeepSeek-V4.1-Flash-1017; el repositorio no detalla tareas concretas.
+- Decodificación multi-token: el paquete incluye un drafter DSpark a 4 bits y los ejemplos de despliegue activan `--mtp on`.
+- Embeddings Engram: tablas dedicadas en FP8 que el runtime `veloGB10` detecta automáticamente.
+- Despliegue multinodo: soporte explícito de tensor parallelism en TP2, TP4 y TP8 con segmentos por rango precalculados.
+- Tool calling, agentes, visión, audio y capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en clústeres DGX Spark: el paquete está diseñado para arrancar directamente con `gb10_inference --model-dir` sobre 2, 4 u 8 nodos GB10, sin necesidad de pasar `--engram-source` ni de calcular hashes manualmente.
-- Inferencia de un modelo de ~105 mil millones de parámetros en hardware de borde: la cuantización EXL3 a 2,9 bpw permite alojar los pesos en un clúster de estaciones GB10 en lugar de GPUs de centro de datos, útil para laboratorios con presupuesto limitado.
-- Arranques reproducibles en producción: los hashes precalculados y los manifiestos por rango TP permiten validar la integridad de los shards y reducir el tiempo de primer arranque en despliegues repetidos.
-- Servicio de API interna: el runtime expone un servidor HTTP (`--server --port 9099`) que puede integrarse en backends de aplicaciones internas.
-- Investigación sobre cuantización extrema: sirve como referencia práctica para estudiar el impacto de 2,9 bpw en un modelo de este tamaño, comparando con el checkpoint EAQ original de Mia-AiLab.
-- Pruebas de escalado de tensor parallelism: los segmentos por rango precalculados para TP2/TP4/TP8 facilitan experimentos de rendimiento y comparación de topologías de interconexión RoCEv2.
+- Servicio de inferencia en clúster DGX Spark: el paquete está diseñado para arrancar directamente con `gb10_inference --server --model-dir ... --tp 8` sobre ocho nodos GB10, sin pasar flags de Engram ni ejecutar hashing inicial. Es el escenario principal para el que se publicó.
+- Despliegue en cuatro nodos GB10: los ejemplos del autor incluyen TP4 sobre cuatro DGX Spark, útil para laboratorios con clústeres más pequeños que quieren servir el modelo sin reconfigurar el pipeline de cuantización.
+- Arranque rápido en producción: los hashes y manifiestos precalculados reducen el tiempo de primer arranque en despliegues con verificación de integridad obligatoria, al evitar SHA-256 sobre cientos de gigabytes.
+- Reproducibilidad y auditoría: `shard_hashes.json` permite verificar la integridad de cada shard fuente y de cada segmento por rango, lo que facilita pipelines de validación en entornos regulados.
+- Investigación sobre cuantización extrema: al conservar el checkpoint EXL3 intacto en la raíz, se puede usar con herramientas EXL3 estándar para estudiar el impacto de 2,9 bpw frente a precisiones mayores.
+- Evaluación comparativa de Engram en FP8 frente a otras precisiones: al mantener las tablas Engram en FP8 original y el resto en EXL3, sirve para aislar el efecto de la precisión de los embeddings en la calidad de salida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el repositorio ocupa 413,7 GB; los pesos EXL3 suman ~210,6 GB y las tablas Engram ~190 GB.
-- GPU recomendadas: NVIDIA DGX Spark (GB10), en configuraciones de 2, 4 u 8 nodos según la documentación del autor.
-- Interconexión: RoCEv2 a 200 GbE de doble carril entre nodos para TP8.
-- Cabe en GPU de consumo: no disponible; el paquete está orientado explícitamente a GB10.
-- Opciones de despliegue: veloGB10 (`gb10_inference`); compatible también con herramientas EXL3 estándar según el autor. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repo ocupa 413,7 GB en disco; el checkpoint EXL3 son unos 210,6 GB y las tablas Engram unos 190 GB. La VRAM necesaria depende del grado de tensor parallelism, ya que los pesos se reparten entre nodos.
+- GPU recomendadas: NVIDIA DGX Spark (GB10) en configuraciones TP2, TP4 y TP8, según los ejemplos del autor. Otras GPU no están documentadas en este repositorio.
+- GPU de consumo: no hay indicios de que quepa en una GPU de consumo individual; el tamaño total y el diseño multinodo apuntan a clústeres dedicados.
+- Opciones de despliegue: `gb10_inference` (runtime veloGB10) con `--server`, `--model-dir`, `--port`, `--mtp on` y `--tp {2,4,8}`. El checkpoint raíz es compatible con herramientas EXL3 estándar, pero no se documentan otras integraciones (vLLM, llama.cpp, Ollama, TGI).
+- Red: interconexión dual-rail 200GbE RoCEv2 entre nodos en los ejemplos del autor.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| doth4580/DeepSeek-V4.1-Flash-1017-EXL3-2.9bpw-Engram | ~105,25 B | EXL3 2,9 bpw + Engram FP8 | no disponible | MIT | safetensors |
-| Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw | no disponible | EXL3 2,9 bpw EAQ | no disponible | no disponible | safetensors |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 | no disponible | FP8 (original) | no disponible | no disponible | safetensors |
+| doth4580/DeepSeek-V4.1-Flash-1017-EXL3-2.9bpw-Engram | ~105,2 mil millones | no disponible | EXL3 2,9 bpw + Engram FP8 | MIT | Hugging Face, 73 descargas |
+| Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw | no disponible | no disponible | EXL3 2,9 bpw | no disponible en la informacion proporcionada | Hugging Face (modelo base de este paquete) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | pesos originales (incluye Engram FP8) | no disponible en la informacion proporcionada | Hugging Face (modelo base upstream) |
 
-La diferencia principal frente a los dos anteriores es el empaquetado: este repositorio integra las tablas Engram y los manifiestos de veloGB10 en un único directorio, mientras que el checkpoint de Mia-AiLab requiere pasar `--engram-source` por separado y el modelo original de DeepSeek-AI no incluye la cuantización EXL3.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso en producción ni validación comunitaria.
-- Es un paquete de terceros (doth4580) sobre pesos de DeepSeek-AI y cuantizaciones de Mia-AiLab; la licencia MIT se preserva del upstream, pero conviene verificar los términos del modelo base antes de uso comercial.
-- La cuantización a 2,9 bpw puede degradar la calidad frente a FP8 o BF16; no se han publicado evaluaciones que cuantifiquen esa pérdida.
-- No hay información sobre sesgos, tasas de alucinación, idiomas soportados ni longitud de contexto; no debe asumirse ninguno de estos datos.
-- El despliegue está atado al runtime veloGB10 y a hardware GB10; no se documenta compatibilidad con otros motores de inferencia.
-- El tamaño total (413,7 GB) y la dependencia de interconexión RoCEv2 entre nodos añaden complejidad operativa y puntos de fallo en el clúster.
-- No se dispone de benchmarks ni de métricas de latencia/throughput que permitan estimar coste por token.
+- No es un modelo entrenado desde cero: es un empaquetado de pesos cuantizados y tablas Engram; cualquier limitación del modelo base se hereda sin cambios.
+- La cuantización EXL3 a 2,9 bpw puede degradar la calidad frente a los pesos originales; el repositorio no incluye evaluaciones que cuantifiquen esa pérdida.
+- El paquete está optimizado para `veloGB10` y DGX Spark; fuera de ese stack, la integración de Engram y los manifiestos precalculados pueden no aportar ventaja o requerir ajustes.
+- El tamaño total (413,7 GB) y la necesidad de clúster multinodo limitan su uso a infraestructuras dedicadas.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas del modelo base en la información proporcionada.
+- La licencia MIT se declara heredada del upstream; conviene verificar el fichero `LICENSE` incluido antes de uso comercial, ya que las condiciones del modelo base pueden imponer restricciones adicionales no reflejadas en el tag.
+- El repositorio tiene 0 likes y 73 descargas, con fecha de creación y actualización en noviembre de 2026; es un artefacto reciente y con poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/doth4580/DeepSeek-V4.1-Flash-1017-EXL3-2.9bpw-Engram
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Cuantización EXL3 EAQ: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw
-- Perfil del autor: https://huggingface.co/doth4580
+- Repositorio en Hugging Face: https://huggingface.co/doth4580/DeepSeek-V4.1-Flash-1017-EXL3-2.9bpw-Engram
+- Modelo base upstream: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Cuantización EXL3 de Mia-AiLab: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw

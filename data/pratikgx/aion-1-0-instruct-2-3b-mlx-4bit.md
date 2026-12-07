@@ -2,52 +2,58 @@
 
 ## Resumen
 
-Aion-1.0-Instruct-2.3B-MLX-4bit es una conversión cuantizada a 4 bits para MLX del modelo instructivo `microsoft/Aion-1.0-Instruct-2.3B`, desarrollado por el grupo Windows Applied Sciences de Microsoft. El modelo original es un transformer de tipo instructivo de aproximadamente 2.290 millones de parámetros con una ventana de contexto de 32K tokens, orientado a generación de texto conversacional y tareas de instrucción. Esta versión concreta la publica el usuario `pratikgx` como port comunitario para ejecución en Apple Silicon mediante la librería `mlx-lm`.
+Aion-1.0-Instruct-2.3B-MLX-4bit es una conversión cuantizada a 4 bits para MLX del modelo instructivo microsoft/Aion-1.0-Instruct-2.3B, desarrollado originalmente por el grupo Windows Applied Sciences de Microsoft. El modelo base es un transformer denso de aproximadamente 2.288 millones de parámetros (2,29B) con una ventana de contexto de 32K tokens, orientado a generación de texto y conversación. Esta versión concreta la publica el usuario pratikgx y está pensada para ejecutarse en Apple Silicon mediante la librería mlx-lm.
 
-La relevancia de esta ficha radica en que el modelo base no es cargable directamente con versiones estándar de `mlx-lm` (la 0.32.2 no reconoce el tipo de modelo `aion_instruct`), por lo que el autor incluye un port propio (`aion_instruct.py`) validado contra el código PyTorch de Microsoft, con coincidencia de top-1 en el último token y coseno de 0.99997, 0.99995 y 0.99988 en BF16 sobre prompts de 49, 53 y 2308 tokens respectivamente.
+La relevancia de esta ficha radica en que el modelo base no es cargable con mlx-lm estándar (0.32.2), por lo que el autor incluye un port propio en `aion_instruct.py` que replica el código PyTorch de Microsoft y que se ha validado contra la referencia oficial (coincidencia top-1 en el último token y coseno de 0.99997, 0.99995 y 0.99988 en BF16 frente a la referencia MPS de Microsoft). La cuantización es afín de 4 bits con tamaño de grupo 64, lo que da 4,501 bits por peso y unos 1,20 GiB de pesos.
 
-La cuantización es afín de 4 bits con tamaño de grupo 64 (4,501 bits por peso, 1,20 GiB de pesos), lo que permite ejecutar el modelo en equipos con memoria unificada modesta. El repo ocupa 1,3 GB y la licencia es MIT, heredada del modelo original de Microsoft.
+El interés práctico es claro: permite ejecutar un modelo instructivo de contexto largo en hardware de consumo Apple con un consumo de memoria pico medido de 1,89-3,17 GiB y velocidades de 100-155 tokens por segundo en un Mac mini con M5 Pro de 64 GB. Ahora bien, las pruebas del autor muestran una caída notable en tareas de recuperación de contexto largo (0/3 en needle test a 32K), lo que condiciona su uso en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer instructivo (tipo `aion_instruct`), port MLX propio |
-| Parámetros totales | 2.288.831.488 (~2,29B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32K tokens |
-| Tipos de cuantización | Afín 4-bit, group size 64 (4,501 bpw); pesos de 1,20 GiB |
+| Arquitectura | Transformer denso (tipo `aion_instruct`, port MLX del código PyTorch de Microsoft) |
+| Parametros totales | 2.288.831.488 (2,29B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens (32K) |
+| Tipos de cuantizacion | Afín 4-bit, group size 64 (4,501 bpw); repo solo en 4-bit |
 | Idiomas soportados | No disponible |
-| Licencia | MIT (Copyright Microsoft Corporation) |
-| Formato de pesos | safetensors (MLX), con código custom `aion_instruct.py` |
+| Licencia | MIT (Copyright Microsoft Corporation; port MLX también MIT, layout de mlx-lm MIT Apple Inc.) |
+| Formato de pesos | safetensors (MLX), repo de 1,3 GB |
+| Libreria | mlx, mlx-lm |
+| Modelo base | microsoft/Aion-1.0-Instruct-2.3B |
+| Descargas / likes | 65 / 0 |
+| Fecha de creacion | 2026-11-26 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer instructivo de ~2,29B parámetros con contexto de 32K tokens, desarrollado por el grupo Windows Applied Sciences de Microsoft. La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación posteriores al preentrenamiento. Tampoco se especifican innovaciones arquitectónicas particulares más allá del tipo de modelo propio (`aion_instruct`), que requiere código de modelado específico y no es compatible con implementaciones estándar de `mlx-lm` sin el port incluido.
+El modelo base es un transformer denso de 2,29B parámetros con contexto de 32K, desarrollado por el grupo Windows Applied Sciences de Microsoft y publicado bajo licencia MIT. La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; estos datos figuran en la model card del modelo base, no en esta conversión.
 
-La contribución técnica de esta ficha es la conversión a MLX 4-bit: cuantización afín con grupo de 64, empaquetado en safetensors y un port en Python (`aion_instruct.py`, también en `port/aion_instruct.py`) que adapta el layout de `mlx-lm` (MIT, Apple Inc.) al código de modelado de Microsoft. El autor reporta validación numérica contra la referencia PyTorch en MPS: coincidencia top-1 en el último token y cosenos de 0.99997, 0.99995 y 0.99988 en BF16 sobre prompts de 49, 53 y 2308 tokens.
+La aportación técnica de esta ficha es el port MLX incluido en el repositorio. Stock mlx-lm 0.32.2 no reconoce el tipo de modelo `aion_instruct`, por lo que el autor incluye `aion_instruct.py` (también en `port/aion_instruct.py`) y lo referencia desde `config.json` mediante el campo `model_file`. El port se validó contra el código PyTorch de Microsoft con prompts de 49, 53 y 2308 tokens, obteniendo coincidencia en el top-1 del último token y cosenos de 0.99997, 0.99995 y 0.99988 en BF16 frente a la referencia MPS. La cuantización es afín de 4 bits con group size 64, lo que produce 4,501 bits por peso y 1,20 GiB de pesos en disco.
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones de propósito general (pipeline `text-generation`).
-- Formato de chat mediante `apply_chat_template` del tokenizador, con soporte de mensajes con roles.
-- Ejecución local en Apple Silicon mediante MLX y `mlx-lm`.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Rendimiento de razonamiento: en un set de sanidad de 10 ítems, esta build 4-bit obtuvo 9/10 según el autor.
+- Generación de texto conversacional multi-turno, con plantilla de chat aplicable mediante `apply_chat_template`.
+- Instrucciones generales en inglés (idiomas no declarados en la model card).
+- Contexto de hasta 32.768 tokens en teoría, aunque el rendimiento real en recuperación de información a esa distancia es deficiente (ver limitaciones).
+- Carga mediante `trust_remote_code=True` con mlx-lm, usando el port incluido.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso con agentes.
+- No se documenta capacidad de visión, audio ni modo thinking.
+- No se documenta decodificación especulativa ni técnicas de aceleración más allá de la cuantización.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo se carga con `mlx-lm` y `trust_remote_code=True` y puede gestionar diálogos multi-turno usando la plantilla de chat; encaja en flujos de privacidad donde los datos no salen del equipo.
-- Prototipado rápido en Apple Silicon: con 1,20 GiB de pesos y picos de memoria de 1,89 a 3,17 GiB según longitud de prompt, permite iterar sobre prompts y plantillas sin GPU dedicada.
-- Generación de texto en aplicaciones de escritorio macOS: al integrarse vía MLX, puede embeberse en herramientas nativas que requieran inferencia a baja latencia (hasta ~155 tok/s en M5 Pro con prompt de 512 tokens).
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir degradación de calidad entre BF16 y 4-bit en modelos de ~2,3B, usando el set de sanidad y el dataset de benchmarks publicado por el autor.
-- Tareas de instrucción de contexto medio: con ventana de 32K puede procesar documentos moderadamente largos, aunque el propio autor reporta 0/3 en una prueba de aguja en pajar a 32K, por lo que conviene limitar el uso a contextos efectivos menores.
-- Experimentación educativa con ports de modelado: el repo incluye el código `aion_instruct.py` y su validación numérica, útil para estudiar cómo adaptar arquitecturas no soportadas a `mlx-lm`.
+- Asistente conversacional local en Mac: el modelo se ejecuta con mlx-lm en Apple Silicon con un pico de memoria de 1,89 GiB a 512 tokens de prompt y 155 tok/s, lo que lo hace adecuado para un chatbot de escritorio sin conexión.
+- Prototipado rápido de aplicaciones de chat: la licencia MIT y el tamaño reducido permiten iterar sobre prompts y plantillas de chat en local sin coste de API.
+- Generación de texto en lotes pequeños: con 147,66 tok/s a 4096 tokens de prompt, sirve para tareas de redacción y resumen de documentos cortos en un portátil o mini.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye un dataset de benchmarks y notas de campo, útil para reproducir mediciones de velocidad y memoria en distintos equipos Apple.
+- Educación y experimentación con MLX: el port `aion_instruct.py` sirve como ejemplo de cómo adaptar un modelo no soportado por mlx-lm y validarlo contra la implementación de referencia.
+- Filtrado y clasificación de texto ligera: para tareas de etiquetado o reformulación con prompts cortos, el coste de memoria y la latencia son bajos.
+- No recomendado para recuperación de información en contextos largos ni para agentes que dependan de tool calling, dada la ausencia de soporte documentado y los resultados del needle test.
 
 ## Benchmarks y rendimiento
 
-Rendimiento local medido por el autor en un Mac mini M5 Pro de 64 GB (macOS 27.0.1, mlx 0.32.4, mlx-lm 0.32.2, temperatura 0, 256 tokens generados, mediana de 3 ejecuciones tras un warmup):
+Datos de velocidad y memoria medidos por el autor el 25 de noviembre de 2026 en un Mac mini con M5 Pro de 64 GB, macOS 27.0.1, mlx 0.32.4 y mlx-lm 0.32.2, temperatura 0, 256 tokens generados, mediana de 3 ejecuciones tras un calentamiento:
 
 | Tokens de prompt | Generación (tok/s) | Memoria pico (GiB) |
 |---:|---:|---:|
@@ -55,46 +61,48 @@ Rendimiento local medido por el autor en un Mac mini M5 Pro de 64 GB (macOS 27.0
 | 4096 | 147,66 | 2,40 |
 | 32512 | 99,92 | 3,17 |
 
-Verificación cruzada con `mlx_lm.benchmark` sobre prompts aleatorios de 512/256: media de 168,49 tok/s. En un set de sanidad de 10 ítems, esta build 4-bit obtuvo 9/10. Prueba de aguja en pajar a 32K: 0/3.
+Verificación cruzada con `mlx_lm.benchmark` sobre prompts aleatorios de 512/256: 168,49 tok/s de media. En un set de sanidad de 10 ítems, esta build de 4 bits obtuvo 9/10. En una prueba needle a 32K, 0/3.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: pesos de 1,20 GiB; pico medido de 1,89 GiB con prompt de 512 tokens, 2,40 GiB con 4096 y 3,17 GiB con 32512.
-- GPU recomendadas: Apple Silicon con memoria unificada; el autor valida en un M5 Pro de 64 GB. No se documentan requisitos para GPU NVIDIA/AMD porque el formato es MLX.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada; el consumo de memoria es bajo (por debajo de 4 GiB en las pruebas).
-- Opciones de despliegue: `mlx-lm` con `trust_remote_code=True`; el modelo no carga con `mlx-lm` 0.32.2 estándar sin el port incluido. Existen builds alternativas GGUF (`AtomicChat/Aion-1.0-Instruct-2.3B-GGUF`) y MLX 4-bit (`Xylolabs/Aion-1.0-Instruct-2.3B-MLX-4bit`) no probadas por el autor.
-- Latencia y throughput: 155,00 tok/s con 512 tokens de prompt, 147,66 tok/s con 4096 y 99,92 tok/s con 32512 en M5 Pro de 64 GB.
+- VRAM/unified memory estimada: pesos de 1,20 GiB; pico medido de 1,89 GiB con prompt de 512 tokens y 3,17 GiB con prompt de 32.512 tokens.
+- Hardware probado: Mac mini con M5 Pro de 64 GB (Apple Silicon). Cualquier Mac con Apple Silicon y al menos 8 GB de memoria unificada debería poder cargar los pesos, aunque no se han publicado mediciones en esos equipos.
+- GPU NVIDIA: no aplica, al ser un formato MLX exclusivo para Apple Silicon. Para CUDA habría que usar el modelo base en PyTorch o una conversión GGUF (por ejemplo, AtomicChat/Aion-1.0-Instruct-2.3B-GGUF).
+- Despliegue: mlx-lm con `trust_remote_code=True` y el port incluido. No es compatible con vLLM, TGI, llama.cpp ni Ollama en este formato.
+- Latencia y throughput: 155 tok/s con 512 tokens de prompt, 147,66 tok/s con 4096 y 99,92 tok/s con 32.512 en el equipo de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato / plataforma |
 |---|---|---|---|---|---|
-| pratikgx/Aion-1.0-Instruct-2.3B-MLX-4bit | ~2,29B | 32K | 4-bit afín (MLX) | MIT | Hugging Face |
-| Xylolabs/Aion-1.0-Instruct-2.3B-MLX-4bit | ~2,29B | 32K | 4-bit (MLX) | MIT (heredada) | Hugging Face |
-| AtomicChat/Aion-1.0-Instruct-2.3B-GGUF | ~2,29B | 32K | GGUF (varias) | MIT (heredada) | Hugging Face |
-| microsoft/Aion-1.0-Instruct-2.3B (base) | ~2,29B | 32K | BF16 (PyTorch) | MIT | Hugging Face |
+| pratikgx/Aion-1.0-Instruct-2.3B-MLX-4bit | 2,29B | 32K | 4-bit afín, gs 64 | MIT | MLX / Apple Silicon |
+| Xylolabs/Aion-1.0-Instruct-2.3B-MLX-4bit | 2,29B (base) | 32K | 4-bit | MIT | MLX / Apple Silicon |
+| AtomicChat/Aion-1.0-Instruct-2.3B-GGUF | 2,29B (base) | 32K | GGUF (varias) | MIT | GGUF / llama.cpp, Ollama |
+| microsoft/Aion-1.0-Instruct-2.3B | 2,29B | 32K | BF16 (original) | MIT | PyTorch / safetensors |
 
-Las builds alternativas no fueron probadas por el autor de esta conversión, por lo que no se dispone de comparación de rendimiento entre ellas en la información proporcionada.
+Las tres conversiones comparten el mismo modelo base, por lo que las diferencias se limitan al formato, la herramienta de inferencia y la validación del port. El autor indica que no probó las otras dos builds, por lo que no hay comparación de rendimiento entre ellas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La prueba de aguja en pajar a 32K dio 0/3, lo que sugiere un uso efectivo del contexto largo peor de lo que indica la ventana nominal de 32K.
-- La cuantización 4-bit puede degradar la calidad frente a BF16; el set de sanidad de 10 ítems (9/10) es una muestra muy pequeña.
-- El modelo requiere `trust_remote_code=True` y un port incluido en el repo; no funciona con `mlx-lm` estándar, lo que añade superficie de confianza y riesgo de mantenimiento.
-- Solo se valida en Apple Silicon con MLX; no hay soporte documentado para CUDA, ROCm ni otros backends en esta build.
-- Idiomas soportados no disponibles: no se puede garantizar calidad multilingüe.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad en la información disponible.
-- Licencia MIT permite uso comercial, pero se recomienda conservar el aviso de copyright de Microsoft y de Apple Inc. (mlx-lm) incluido en el repo.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; es una conversión reciente y poco validada por la comunidad.
+- Recuperación de contexto largo deficiente: 0/3 en needle test a 32K, pese a declarar 32K de contexto. No usar para tareas que dependan de localizar información en documentos largos.
+- Solo formato MLX: no se puede desplegar en GPU NVIDIA, servidores CUDA ni en llama.cpp/Ollama sin convertir el modelo base.
+- Requiere `trust_remote_code=True` y el port `aion_instruct.py` incluido; mlx-lm estándar no lo carga. Esto implica ejecutar código del repositorio, con el riesgo de seguridad asociado.
+- Idiomas soportados no declarados; la model card está en inglés y no hay evidencia de calidad multilingüe.
+- No hay soporte documentado de tool calling, function calling ni agentes multi-paso.
+- Riesgo de alucinación no cuantificado: no hay benchmarks estándar publicados para esta build.
+- Sesgos: no documentados en la información disponible.
+- Licencia MIT permite uso comercial, pero conviene conservar el aviso de copyright de Microsoft Corporation y de Apple Inc. (mlx-lm) incluido en el repositorio.
+- Build de la comunidad con 65 descargas y 0 likes; no es una publicación oficial de Microsoft. Para producción, valorar el modelo base oficial o una conversión GGUF con más adopción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pratikgx/Aion-1.0-Instruct-2.3B-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/pratikgx/Aion-1.0-Instruct-2.3B-MLX-4bit
 - Modelo base: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B
-- Dataset de benchmarks: https://huggingface.co/datasets/pratikgx/aion-1.0-instruct-2.3b-m5-pro-mac-mini-bench
-- Field note del autor: https://github.com/pratikgx/local-ai-field-notes/blob/main/notes/2026-11-25-microsoft-aion-1.0-instruct-2.3b.md
 - Conversión MLX alternativa: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-MLX-4bit
 - Conversión GGUF alternativa: https://huggingface.co/AtomicChat/Aion-1.0-Instruct-2.3B-GGUF
-- Librería mlx-lm: https://github.com/ml-explore/mlx-lm
+- Dataset de benchmarks: https://huggingface.co/datasets/pratikgx/aion-1.0-instruct-2.3b-m5-pro-mac-mini-bench
+- Nota de campo: https://github.com/pratikgx/local-ai-field-notes/blob/main/notes/2026-11-25-microsoft-aion-1.0-instruct-2.3b.md
+- Repositorio de notas: https://github.com/pratikgx/local-ai-field-notes
+- mlx-lm: https://github.com/ml-explore/mlx-lm

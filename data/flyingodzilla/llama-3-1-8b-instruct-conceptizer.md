@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-Conceptizer es un adaptador LoRA (PEFT) publicado por el usuario FlyinGodzilla sobre el modelo meta-llama/Llama-3.1-8B-Instruct. No es un modelo nuevo, sino la reproducibilidad de los resultados del artículo *Conceptizer: Next-Token Prediction Is Not All You Need* (Haoran Zheng y Chen Shani), que propone anadir un vocabulario fijo de unidades de significado ("conceptos") junto al tokenizador habitual durante el post-entrenamiento. El objetivo es que la funcion de perdida premie formulaciones distintas del mismo significado (por ejemplo, *safety*, *protection* y *security*) en lugar de unicamente el siguiente token exacto.
+Llama-3.1-8B-Instruct-Conceptizer es un adaptador LoRA de rango 16 sobre el modelo instructivo de Meta Llama 3.1 de 8.000 millones de parametros, publicado por el usuario FlyinGodzilla en Hugging Face. No se trata de un modelo nuevo, sino de un conjunto de pesos de ajuste fino que modifican el comportamiento del modelo base mediante una tecnica de post-entrenamiento denominada Conceptizer, descrita en el articulo "Conceptizer: Next-Token Prediction Is Not All You Need" de Haoran Zheng y Chen Shani (arXiv 2610.33027).
 
-El repositorio contiene tres semillas de entrenamiento del mismo procedimiento (seed 0 por defecto, y subcarpetas `seed37` y `seed42`), lo que lo convierte en material util para replicacion e investigacion comparativa de funciones de perdida, no tanto en un modelo listo para produccion. Los conceptos intervienen solo en el calculo de la perdida durante el entrenamiento: en inferencia el adaptador genera texto ordinario con el tokenizador estandar de Llama 3.1.
+La innovacion de Conceptizer consiste en anadir un vocabulario fijo de unidades de significado (conceptos) en paralelo al tokenizador habitual. Durante el entrenamiento, la funcion de perdida incorpora una senal de concepto que premia distintas formulaciones del mismo significado (por ejemplo, "safety", "protection" y "security") en lugar de unicamente el siguiente token exacto. Los conceptos intervienen solo en la perdida de entrenamiento; en inferencia el adaptador genera texto ordinario sin modificar el flujo de decodificacion.
 
-Es relevante ahora porque cuestiona la formulacion clasica de next-token prediction en post-entrenamiento y porque ofrece artefactos abiertos (adaptadores y codigo) para experimentar con robustez semantica en tareas de conocimiento y sentimiento. El entrenamiento se hizo sobre texto de FineWeb-Edu, con LoRA de rango 16 durante 50.000 pasos.
+El resultado es un adaptador pequeno (0,5 GB en el repositorio) que se carga sobre el modelo base original y que, segun el articulo, obtiene la perplejidad mas baja en posiciones objetivo de concepto frente a tres lineas base, mejora tareas de conocimiento y analisis de sentimiento y se mantiene comparable en razonamiento de sentido comun. Su relevancia actual radica en que explora una alternativa a la prediccion de siguiente token pura para el post-entrenamiento, un area con mucho interes en la comunidad de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT, rango 16) sobre un transformer decoder-only (Llama 3.1 8B Instruct) |
-| Parametros totales | 8,03 mil millones en el modelo base; numero exacto de parametros del adaptador no disponible |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con adaptador LoRA de rango 16 |
+| Parametros totales | 8.030 millones (modelo base); adaptador LoRA de rango 16 (tamano exacto no disponible) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama 3.1 8B Instruct) |
-| Tipos de cuantizacion | El repositorio solo distribuye pesos del adaptador en safetensors (bf16); versiones GGUF, AWQ o GPTQ no disponibles |
-| Idiomas soportados | en (ingles) |
-| Licencia | llama3.1 (Llama 3.1 Community License) + Acceptable Use Policy de Meta |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA), tres subcarpetas: raiz (seed 0), `seed37`, `seed42`; tamano del repo 0,5 GB |
+| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1-8B-Instruct) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantizacion estandar) |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Llama 3.1 Community License, con sujecion a la Acceptable Use Policy de Meta |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base en safetensors o formato compatible |
+| Tamano del repositorio | 0,5 GB |
+| Semillas incluidas | seed 0 (por defecto), seed 37 y seed 42 (subcarpetas) |
+| Librerias | transformers 5.0, peft 0.19 |
 
 ## Arquitectura y entrenamiento
 
-La base es Llama 3.1 8B Instruct, un transformer decoder-only denso de 8.030 millones de parametros con atencion causal estandar y 128.000 tokens de contexto. Sobre el se aplica un post-entrenamiento LoRA de rango 16. La innovacion del metodo Conceptizer es anadir un vocabulario fijo de unidades de significado en paralelo al tokenizador: la perdida combina next-token prediction, una perdida de concepto y una perdida de retencion que mantiene al modelo cerca del base. Los conceptos no modifican la interfaz de inferencia, solo la senal de entrenamiento.
+El adaptador se aplica sobre la arquitectura transformer decoder-only de Llama 3.1-8B-Instruct, que emplea atencion por grupos (GQA) y una ventana de contexto de 128.000 tokens. El ajuste fino es un LoRA de rango 16 entrenado durante 50.000 pasos sobre texto de FineWeb-Edu, con una funcion de perdida compuesta por tres terminos: la perdida de prediccion de siguiente token convencional, la perdida de concepto y una perdida de retencion que mantiene el adaptador cerca del modelo base para evitar degradacion.
 
-Los datos de entrenamiento son texto de HuggingFaceFW/fineweb-edu, durante 50.000 pasos. No se especifican en la informacion disponible el numero total de tokens procesados, la composicion exacta del dataset ni si hubo fases adicionales de RLHF o DPO; el articulo original contiene los detalles. El repositorio incluye tres semillas (0, 37 y 42) para permitir analisis de varianza entre ejecuciones. El codigo, el vocabulario de conceptos y los comandos de entrenamiento estan en el repositorio de GitHub del autor del paper.
+La innovacion clave es el vocabulario de conceptos: un conjunto fijo de unidades de significado que se anade junto al tokenizador y que solo actua en la perdida de entrenamiento. Esto permite que el modelo reciba senal de recompensa por generar variantes semanticas equivalentes, no solo por acertar el token literal. El repositorio contiene tres semillas de entrenamiento (0, 37 y 42) para reproducibilidad. El articulo detalla la composicion exacta del dataset, el vocabulario de conceptos y los hiperparametros; el codigo de entrenamiento, el vocabulario y los datos estan disponibles en el repositorio de GitHub de Conceptizer.
 
 ## Capacidades
 
-- Generacion de texto en ingles con el comportamiento conversacional heredado de Llama 3.1 8B Instruct.
-- Razonamiento y conocimiento factual: el paper reporta mejoras en tareas de conocimiento respecto a las lineas base, sin cifras publicadas en la informacion disponible.
-- Analisis de sentimiento: el paper reporta mejoras en tareas de sentimiento, presumiblemente por la robustez ante reformulaciones que aporta la perdida de concepto.
-- Robustez semantica ante parafrasis: el objetivo del metodo es puntuar de forma similar expresiones equivalentes del mismo significado.
-- Generacion de codigo y matematicas: capacidad heredada del modelo base; no se han publicado evaluaciones especificas del adaptador en la informacion disponible.
-- Tool calling y function calling: capacidad heredada del modelo base Llama 3.1 Instruct; no validada especificamente para este adaptador en la informacion disponible.
-- Uso en agentes y razonamiento multi-paso: no evaluado en la informacion disponible.
-- Capacidades multimodales: no disponibles (modelo solo de texto).
-- Modo "thinking" explicito: no disponible.
+- Generacion de texto en ingles, heredada del modelo instructivo base de Llama 3.1.
+- Razonamiento de sentido comun comparable al modelo base, segun el articulo.
+- Mejora en tareas de conocimiento y analisis de sentimiento respecto a las lineas base evaluadas.
+- Generacion de texto ordinario en inferencia: los conceptos no alteran el flujo de decodificacion.
+- Soporte de tool calling y function calling heredado de Llama 3.1-8B-Instruct (no verificado especificamente para el adaptador).
+- Capacidades multilingues del modelo base (8 idiomas oficiales de Llama 3.1), aunque la model card declara solo ingles para este adaptador.
+- Contexto largo de hasta 128.000 tokens heredado del modelo base.
+- No dispone de vision, audio ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- Replicacion de investigacion: cargar el adaptador con `PeftModel.from_pretrained` sobre Llama 3.1 8B Instruct y reproducir las metricas de perplejidad en posiciones de concepto del paper, comparando las semillas 0, 37 y 42 para estimar la varianza del metodo.
-- Estudio de funciones de perdida en post-entrenamiento: usar el adaptador como punto de partida para experimentos que comparen next-token prediction pura frente a objetivos aumentados con conceptos, manteniendo constante el resto del pipeline.
-- Clasificacion de sentimiento robusta a reformulaciones: en un pipeline de analisis de opiniones, el sesgo inductivo del metodo deberia producir etiquetas mas estables cuando los textos expresan la misma idea con vocabulario distinto; requiere validacion propia antes de produccion.
-- Filtrado semantico de contenido: al premiar equivalencias entre terminos como *safety*, *protection* y *security*, el adaptador es un candidato para experimentos de moderacion que generalicen entre sinonimos; conviene acompanarlo de un clasificador explicito.
-- Generacion de texto aumentada en dominio educativo: el adaptador se entreno sobre FineWeb-Edu, por lo que es adecuado para experimentos de redaccion y resumen de material didactico en ingles, evaluando la posible deriva respecto al modelo Instruct original.
-- Base para comparativas de adaptadores: al ser un adaptador pequeno y con licencia Llama 3.1, sirve como referencia en estudios de eficiencia de post-entrenamiento (rango 16, 50.000 pasos) frente a fine-tuning completo.
-- Docencia y divulgacion: ilustrar de forma practica como se implementa una perdida auxiliar sobre un vocabulario de conceptos con PEFT y transformers.
+- Investigacion en post-entrenamiento: el adaptador sirve como referencia reproducible para estudiar el efecto de la perdida de concepto frente a la prediccion de siguiente token pura, con tres semillas disponibles para analisis de varianza.
+- Clasificacion de sentimiento y analisis de opinion: el articulo reporta mejoras en tareas de sentimiento, por lo que el adaptador es adecuado para pipelines de analisis de resenas o comentarios donde la equivalencia semantica de terminos importa.
+- Tareas de conocimiento factual: al mejorar en tareas de conocimiento segun el articulo, puede emplearse en sistemas de respuesta a preguntas sobre dominios acotados, siempre con verificacion posterior.
+- Generacion de texto con parafrasis controlada: la senal de concepto favorece variantes semanticas equivalentes, util en redaccion automatica donde se busca diversidad de formulacion sin perder significado.
+- Experimentos de alineacion y seguridad: el ejemplo de la model card (safety, protection, security) sugiere su uso en estudios sobre como el modelo maneja terminos relacionados con seguridad y proteccion.
+- Base para ajustes posteriores: al ser un adaptador PEFT ligero, puede combinarse o servir de punto de partida para otros LoRA en flujos de experimentacion con peft y transformers.
+- Evaluacion comparativa de tecnicas de entrenamiento: util en entornos academicos para comparar Conceptizer con otras tecnicas de post-entrenamiento sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye afirmaciones cualitativas del paper: perplejidad retenida mas baja en las posiciones objetivo de concepto frente a las tres lineas base, mejora en tareas de conocimiento y sentimiento, y rendimiento comparable en tareas de sentido comun. No se proporcionan valores numericos de MMLU, HumanEval, GSM8K ni de ninguna otra suite, por lo que no se presenta tabla comparativa de resultados.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card indica cualitativamente que, en el articulo, Conceptizer obtiene la perplejidad mas baja en posiciones objetivo de concepto frente a tres lineas base, mejora tareas de conocimiento y sentimiento y se mantiene comparable en sentido comun, pero no se proporcionan cifras concretas (MMLU, HumanEval, GSM8K u otras) en la informacion facilitada.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16: aproximadamente 16 GB solo para los pesos del modelo base, mas overhead de activaciones y cache KV; el adaptador anade una cantidad despreciable (el repo completo con tres semillas ocupa 0,5 GB).
-- VRAM con cuantizacion de 4 bits: en torno a 5-6 GB, lo que permite ejecucion en GPU de consumo.
-- GPU recomendadas: A100 40 GB u 80 GB, H100, L40S para servicio concurrente; RTX 4090 (24 GB) para bf16 en una sola tarjeta.
-- GPU de consumo: cabe en RTX 4090 y, con cuantizacion de 4 bits, en tarjetas de 8 GB; en 8 GB con bf16 no es viable.
-- Despliegue: transformers + peft (ruta oficial de la model card), vLLM con soporte de adaptadores LoRA, TGI con adaptadores; para llama.cpp u Ollama es necesario fusionar el adaptador con el modelo base y convertir a GGUF.
-- Contexto largo: con 128.000 tokens la cache KV crece de forma significativa; para Servilla en bf16 se recomienda GPU de 80 GB o tecnicas de atencion eficiente y cuantizacion de la cache.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el modelo base de 8.000 millones de parametros requiere aproximadamente 16 GB en bfloat16; con cuantizacion a 8 bits baja a unos 8-9 GB y a 4 bits a unos 5-6 GB. El adaptador LoRA anade una sobrecarga minima (menos de 1 GB).
+- GPU recomendadas: A100 (40/80 GB) o H100 para despliegue en bfloat16 con contexto largo; RTX 4090 (24 GB) para bfloat16 con contexto moderado; RTX 3090 (24 GB) o RTX 4080 (16 GB) con cuantizacion.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y, con cuantizacion 4 bits, en GPUs de 8-12 GB como RTX 4070 o RTX 3060.
+- Opciones de despliegue: transformers con peft (metodo documentado en la model card), vLLM y TGI para servir el modelo base fusionado con el adaptador; llama.cpp y Ollama requieren fusionar el adaptador en el modelo base y convertirlo a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-Instruct-Conceptizer | 8,03 B + LoRA rango 16 | 128.000 | Adaptador PEFT sobre Llama 3.1 | llama3.1 | Hugging Face, requiere modelo base con acceso aprobado |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128.000 | Modelo denso completo | llama3.1 | Hugging Face (gated) |
-| Mistral-7B-Instruct-v0.3 | 7,25 B | 32.000 | Modelo denso completo | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct | 7,62 B | 128.000 | Modelo denso completo | Apache 2.0 (variantes con matices) | Hugging Face |
+| Llama-3.1-8B-Instruct-Conceptizer | 8.030 M (base) + LoRA rango 16 | 128.000 | Llama 3.1 Community | Hugging Face (64 descargas) | Adaptador de investigacion con perdida de concepto |
+| meta-llama/Llama-3.1-8B-Instruct | 8.030 M | 128.000 | Llama 3.1 Community | Hugging Face (modelo base) | Modelo instructivo de referencia; el adaptador se evalua contra el |
+| Llama-3.1-8B (base) | 8.030 M | 128.000 | Llama 3.1 Community | Hugging Face | Version preentrenada sin ajuste instructivo |
+| Otros adaptadores LoRA sobre Llama-3.1-8B-Instruct | variable | 128.000 | segun autor | Hugging Face | Comparacion no disponible con datos concretos |
 
-Frente al modelo base, la unica diferencia demostrada en la informacion disponible es cualitativa (perplejidad en posiciones de concepto y tareas de conocimiento y sentimiento); no hay datos que permitan afirmar una ventaja en benchmarks estandar. Frente a Mistral-7B-Instruct-v0.3 y Qwen2.5-7B-Instruct, la licencia Llama 3.1 es mas restrictiva que Apache 2.0 para uso comercial.
+No se dispone de comparativas cuantitativas con modelos de la misma categoria en la informacion proporcionada; la unica referencia es la comparacion cualitativa del articulo frente a tres lineas base no identificadas en la model card.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el campo `language` declara unicamente `en`; no hay evidencia de comportamiento en castellano ni en otros idiomas.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma y el acceso a meta-llama/Llama-3.1-8B-Instruct esta restringido; hay que aceptar la licencia de Meta antes de descargarlo.
-- Entrenamiento sobre FineWeb-Edu con next-token prediction: el adaptador se post-entrena con datos de estilo preentrenamiento, no con pares instruccion-respuesta, por lo que puede degradar el ajuste instruccional original pese a la perdida de retencion. No se han publicado evaluaciones que cuantifiquen esa posible deriva.
-- Ausencia de benchmarks numericos: no se pueden verificar de forma independiente las afirmaciones de mejora en conocimiento y sentimiento.
-- Riesgo de alucinacion: heredado de Llama 3.1 8B Instruct; el adaptador no incorpora mecanismos de verificacion ni de absteccion.
-- Sesgos: los del corpus FineWeb-Edu y del modelo base; no se documenta ninguna evaluacion de sesgo o toxicidad para este adaptador.
-- Restricciones de licencia: Llama 3.1 Community License no es una licencia de codigo abierto OSI; incluye politica de uso aceptable, requisitos de atribucion ("Built with Llama") y clausulas especificas para servicios con mas de 700 millones de usuarios mensuales.
-- Trazabilidad: el autor del repo (FlyinGodzilla) no coincide con los autores del paper; se trata de una reproduccion de terceros, con fechas de creacion y actualizacion de octubre de 2026.
-- Confusion posible de semillas: la semilla por defecto es la 0; cargar `seed37` o `seed42` requiere pasar `subfolder` explicitamente.
-- Versionado de dependencias: el paper uso transformers 5.0 y peft 0.19; versiones distintas pueden requerir ajustes.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta verificado y puede degradarse respecto al modelo base.
+- Riesgo de alucinacion inherente a los modelos de 8.000 millones de parametros; no hay evaluacion especifica de factualidad en la informacion disponible.
+- Sesgos conocidos del modelo base Llama 3.1 (sesgos de genero, raza y culturales) que el adaptador no corrige y que la perdida de concepto podria no mitigar.
+- La licencia Llama 3.1 Community impone restricciones de uso comercial, obligaciones de atribucion y sujecion a la Acceptable Use Policy de Meta; el uso debe revisarse antes de produccion.
+- El modelo base esta restringido (gated): es necesario aceptar la licencia de Meta en su pagina de Hugging Face antes de cargar el adaptador.
+- Requiere transformers 5.0 y peft 0.19 segun el articulo; versiones anteriores pueden no ser compatibles.
+- El repositorio tiene muy poca traccion (64 descargas, 0 likes) y no hay evidencia de validacion independiente fuera del articulo.
+- Los conceptos solo intervienen en el entrenamiento; no se puede inspeccionar ni controlar la asignacion de conceptos en inferencia.
+- No se han publicado datos de latencia, throughput ni evaluaciones de seguridad especificas del adaptador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FlyinGodzilla/Llama-3.1-8B-Instruct-Conceptizer
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Repositorio de codigo de Conceptizer (autores del paper): https://github.com/HaoranZhengRaul/conceptizer-code
+- Articulo: https://arxiv.org/abs/2610.33027
+- Repositorio de codigo de Conceptizer: https://github.com/HaoranZhengRaul/conceptizer-code
 - Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Paper *Conceptizer: Next-Token Prediction Is Not All You Need* (Haoran Zheng y Chen Shani): referencia citada en la model card, enlace no disponible en la informacion proporcionada
-- Licencia Llama 3.1 y politica de uso aceptable: incluidas como archivos LICENSE y USE_POLICY.md en el repositorio de Hugging Face
+- Licencia Llama 3.1: https://huggingface.co/FlyinGodzilla/Llama-3.1-8B-Instruct-Conceptizer/blob/main/LICENSE
+- Politica de uso aceptable de Meta: https://huggingface.co/FlyinGodzilla/Llama-3.1-8B-Instruct-Conceptizer/blob/main/USE_POLICY.md

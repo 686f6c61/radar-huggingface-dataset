@@ -2,89 +2,106 @@
 
 ## Resumen
 
-CRNN-STR es un modelo de reconocimiento de texto en escenas (scene text recognition, STR) publicado por TysirAI bajo el identificador `tysirai/CRNN-STR`. Se trata de la conversión a formato safetensors de los pesos originales de la red CRNN descrita por Shi, Bai y Yao en el artículo "An End-to-End Trainable Neural Network for Image-based Sequence Recognition and Its Application to Scene Text Recognition" (arXiv:1507.05717, IEEE TPAMI 2017). El modelo resuelve la transcripción de una imagen de texto a una secuencia de caracteres, sin necesidad de segmentación previa ni de un léxico externo.
+CRNN-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado en Hugging Face por el usuario tysirai. Se trata de una red neuronal convolucional recurrente (CRNN, convolutional recurrent neural network) de pequeno tamano, con 8.333.861 parametros, disenada para transcribir texto a partir de imagenes de recortes de palabras. El modelo se distribuye bajo licencia MIT y se ha entrenado sobre el dataset sintetico MJSynth, segun los metadatos de la model card.
 
-La arquitectura es una CRNN clásica: una pila convolucional que extrae un mapa de características, una capa recurrente bidireccional que modela la secuencia y una capa de decodificación CTC (Connectionist Temporal Classification) que alinea imagen y texto. Con 8.333.861 parámetros, es un modelo extremadamente ligero, pensado para inferencia rápida y despliegue en entornos con recursos limitados.
+El modelo resuelve una tarea acotada y bien definida: dada una imagen de una palabra, producir la cadena de caracteres correspondiente. Es relevante para pipelines de OCR y digitalizacion documental donde se necesita un componente ligero y rapido de reconocimiento de palabras, en lugar de un modelo multimodal de proposito general. Su tamano reducido (poco mas de 8 millones de parametros) lo hace candidato a despliegue en CPU o en GPUs de gama baja.
 
-Es relevante ahora porque TysirAI lo distribuye como modelo alojado con una interfaz tipada (`images` como entrada, `text:labels` como salida) y porque los pesos se han verificado contra la implementación DeepTextRecognition (DTR) con tolerancias atol=0 y rtol=0, lo que lo convierte en una referencia reproducible para tareas de OCR en producción. El entrenamiento se realizó sobre el conjunto MJSynth.
+La arquitectura CRNN combina capas convolucionales para extraer caracteristicas visuales con una capa recurrente para modelar la secuencia de caracteres, y habitualmente se entrena con la funcion de perdida CTC. El autor declara resultados en varios benchmarks estandar de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y subconjuntos de Union14M-L), aunque dichos resultados no estan verificados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN (CNN + BiLSTM + CTC) |
+| Arquitectura | CRNN (red convolucional recurrente) para reconocimiento de texto en escena |
 | Parametros totales | 8.333.861 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (codigo, pesos); datos de entrenamiento: desconocido |
+| Licencia | MIT (codigo y pesos) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La CRNN combina tres componentes en un único grafo entrenable de extremo a extremo. La parte convolucional actúa como extractor de características sobre la imagen de entrada y produce una secuencia de vectores de rasgos por columnas. Sobre esa secuencia se aplica una red recurrente bidireccional (LSTM) que captura dependencias contextuales entre caracteres. Finalmente, una capa CTC transforma la secuencia de salidas en la etiqueta de texto, permitiendo alinear sin segmentación explícita. Esta combinación es la que hace al modelo adecuado para texto de longitud variable y sin restricciones de léxico.
+El modelo sigue el paradigma CRNN descrito en el paper arXiv:1507.05717 (Shi, Bai y Yao, 2015): una pila de capas convolucionales que actua como extractor de caracteristicas visuales, seguida de una capa recurrente que modela la secuencia de caracteres y de una capa de salida entrenada con la funcion de perdida CTC (Connectionist Temporal Classification). Este diseno permite reconocer secuencias de longitud variable sin necesidad de segmentar previamente los caracteres, lo que simplifica el pipeline de inferencia.
 
-El entrenamiento de estos pesos se realizó sobre MJSynth (train), un corpus sintético de imágenes de texto en escenas generado por renderizado de palabras sobre fondos variados. La model card no documenta el número de tokens ni de pasos de entrenamiento, ni si hubo etapas de refinamiento con datos reales, RLHF o DPO. Los pesos publicados son una conversión a TysirAI de los pesos originales en PyTorch (`crnn.pth`), que a su vez fueron convertidos por el autor de `crnn.pytorch` desde el modelo original en Torch7 de `bgshih/crnn`. La fidelidad se verificó contra la implementación DTR con tolerancias nulas.
+Segun los metadatos disponibles, el entrenamiento se ha realizado sobre el dataset sintetico MJSynth, que contiene millones de imagenes de palabras generadas por ordenador con variaciones de fuente, color, fondo y transformaciones geometricas. No se dispone de informacion sobre el numero exacto de tokens o muestras utilizadas, la composicion detallada del dataset, ni sobre si se aplicaron tecnicas de aumento de datos adicionales, ajuste fino supervisado o entrenamiento con datos reales. Tampoco se documenta el uso de RLHF, DPO ni innovaciones tecnicas especificas mas alla de la propia arquitectura CRNN.
 
 ## Capacidades
 
-- Reconocimiento de texto en imágenes de escenas (scene text recognition) a nivel de palabra o línea, sin segmentación previa.
-- Decodificación CTC con alineamiento implícito entre imagen y secuencia de caracteres.
-- Entrada de tipo imagen y salida de tipo `Text(B) [text]`, según la interfaz declarada por TysirAI.
-- Funciona sin léxico externo (lexicon-free), lo que permite transcribir cadenas arbitrarias.
-- Capacidad multilingüe: no disponible en la información proporcionada; el entrenamiento con MJSynth sugiere alfabeto latino, pero no se confirma.
-- Soporte de tool calling / function calling: no aplica (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades especiales (thinking mode, visión general, audio): no disponible; la única modalidad documentada es imagen a texto.
+- Reconocimiento de texto en escena a partir de imagenes de recortes de palabras (image-to-text).
+- Transcripcion de cadenas de caracteres alfanumericos en ingles (segun los benchmarks declarados, basados en datasets de texto latino).
+- Inferencia ligera: con 8,3 millones de parametros, el modelo es adecuado para entornos con recursos limitados.
+- No dispone de soporte de tool calling ni de function calling: es un modelo de vision especializado, no un modelo de lenguaje.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No se documentan capacidades multilingues mas alla del conjunto de caracteres del entrenamiento.
+- No dispone de modo de razonamiento (thinking mode), vision general, audio ni otras capacidades multimodales.
+- La capacidad de deteccion de texto no esta incluida: el modelo asume que la imagen de entrada ya contiene una palabra recortada.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el modelo puede transcribir recortes de líneas de texto de facturas, formularios o recibos, aprovechando su naturaleza lexicon-free para manejar cadenas alfanuméricas arbitrarias y su bajo coste computacional para procesar lotes grandes.
-- Lectura de matrículas y señalización: al ser un modelo ligero de 8,3 M de parámetros, puede desplegarse en dispositivos de borde para reconocer texto en imágenes de cámaras de tráfico o control de accesos, con latencia baja.
-- Extracción de texto en capturas de pantalla y UI: útil para pipelines de automatización que necesitan leer etiquetas, botones o campos de aplicaciones a partir de capturas, donde la ausencia de léxico permite reconocer identificadores y códigos.
-- Preprocesado para sistemas RAG sobre documentos: integrado como primer paso OCR que convierte imágenes de páginas en texto antes de la indexación, reduciendo la dependencia de motores OCR propietarios.
-- Análisis de imágenes de redes sociales o comercio electrónico: reconocimiento de texto superpuesto en fotos de producto, carteles o memes, donde el modelo puede procesar imágenes de tamaño variable sin segmentación.
-- Verificación y benchmarking de pipelines OCR: gracias a la fidelidad documentada (atol=0, rtol=0 frente a DTR), sirve como referencia reproducible para validar implementaciones propias o comparar motores OCR.
-- Automatización de archivo histórico: transcripción de recortes de prensa o documentos digitalizados en lotes, donde el coste por imagen es crítico y un modelo de 8 M de parámetros permite ejecución masiva en CPU o GPU modesta.
+- Digitalizacion de documentos escaneados: integrado en un pipeline de OCR tras un detector de texto, el modelo transcribe cada recorte de palabra y permite reconstruir el contenido de facturas, formularios o libros escaneados. Su tamano reducido facilita el procesamiento por lotes en CPU.
+- Lectura de matriculas y senalizacion: en sistemas de vision industrial o de trafico, el modelo puede reconocer caracteres en recortes de placas o carteles, siempre que el texto sea predominantemente horizontal y bien delimitado.
+- Extraccion de texto en aplicaciones moviles: al ser un modelo de 8,3 millones de parametros en safetensors, puede desplegarse en dispositivos con recursos limitados para tareas de lectura de etiquetas, tickets o documentos capturados con la camara.
+- Automatizacion de archivo y clasificacion documental: el texto reconocido en cada recorte alimenta un clasificador posterior que etiqueta documentos por contenido, reduciendo la intervencion manual en gestoria y administracion.
+- Preprocesado para sistemas RAG sobre documentos fisicos: la transcripcion de recortes de palabras permite convertir imagenes de documentos en texto indexable, que despues se incorpora a un indice de recuperacion.
+- Control de calidad en impresion y etiquetado: el modelo puede verificar que el texto impreso en un envase o etiqueta coincide con el esperado, comparando la transcripcion con la cadena de referencia.
+- Investigacion en reconocimiento de texto: sirve como linea base ligera para experimentos academicos que comparan arquitecturas CRNN con modelos basados en transformers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en la model card (no verificados de forma independiente). La metrica "1 - NED" corresponde a uno menos la distancia de edicion normalizada.
+
+| Dataset | Word accuracy (%) | 1 - NED (%) |
+|---|---|---|
+| IIIT5K | 80,20 | 92,46 |
+| SVT | 82,07 | 93,51 |
+| IC03 | 83,60 | 91,04 |
+| IC13 | 81,83 | 90,81 |
+| IC15 | 59,85 | 81,84 |
+| SVTP | 66,67 | 85,61 |
+| CUTE80 | 59,38 | 79,35 |
+| SVHN | 30,69 | 31,44 |
+| COCO-Text-V2 (valid) | 41,51 | 62,22 |
+| TextZoom | 72,16 | 85,18 |
+| Union14M-L curve | 3,83 | 33,97 |
+| Union14M-L multi-oriented | 0,51 | 6,33 |
+| Union14M-L artistic | 19,11 | 63,77 |
+
+Los resultados son solidos en datasets de texto horizontal y relativamente controlado (IC03, SVT, IIIT5K, IC13), pero caen de forma acusada en escenarios dificiles: texto multi-orientado (0,51 % de word accuracy), curvo (3,83 %) y artistico (19,11 %). El rendimiento en SVHN es especialmente bajo (30,69 %), lo que sugiere dificultades con texto numerico en escenas naturales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa; con 8,3 M de parámetros, los pesos ocupan aproximadamente 33 MB en fp32 y unos 17 MB en fp16.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100. Para lotes grandes se recomienda una GPU con al menos 8 GB para paralelizar el preprocesado de imágenes.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con más de 1 GB de VRAM, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: el modelo se distribuye a través del runtime de TysirAI (`tysirai.load("hf://tysirai/CRNN-STR@v1")`). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo. Al estar en safetensors, puede cargarse con PyTorch estándar.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por imagen en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (fp32), dado el tamano de 8,3 millones de parametros; en la practica puede ejecutarse en CPU sin problema.
+- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada pueden servir.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos moviles o sistemas embebidos.
+- Opciones de despliegue: al tratarse de un modelo con libreria propia (`tysirai`) y pesos en safetensors, el despliegue depende del codigo del autor; no se documenta soporte nativo en vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje. Es previsible su uso mediante PyTorch directamente.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia muy baja por imagen en CPU y practicamente despreciable en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/CRNN-STR | 8,3 M | imagen | STR lexicon-free | MIT | Hugging Face (TysirAI) |
-| CRNN original (bgshih/crnn) | ~8,3 M | imagen | STR lexicon-free | MIT (codigo) | GitHub, pesos Torch7 |
-| crnn.pytorch (meijieru) | ~8,3 M | imagen | STR lexicon-free | MIT | GitHub, pesos PyTorch |
-| DeepTextRecognition (DTR) | no disponible | imagen | STR | no disponible | referencia de fidelidad citada en la model card |
+No se dispone de datos de comparacion con otros modelos CRNN en la informacion proporcionada. Como referencia cualitativa, los modelos de reconocimiento de texto en escena basados en transformers (por ejemplo, TrOCR o PARSeq) suelen tener decenas o cientos de millones de parametros y mejores resultados en benchmarks dificiles, mientras que CRNN-STR apuesta por la ligereza. No se han publicado comparaciones directas verificables en la informacion disponible.
 
-La comparativa se limita a las implementaciones de la misma familia CRNN, ya que no se dispone de datos de benchmarks frente a otros modelos de OCR como TrOCR o PaddleOCR en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CRNN-STR (tysirai) | 8,3 M | no aplica | MIT | Hugging Face |
+| TrOCR (Microsoft) | no disponible en esta ficha | no aplica | MIT | Hugging Face |
+| PARSeq | no disponible en esta ficha | no aplica | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al entrenarse únicamente con MJSynth (datos sintéticos), el modelo puede degradarse en texto real con fuentes, ruido, iluminación o perspectivas no representadas en el corpus sintético.
-- Riesgo de alucinación: en modelos CTC el riesgo se manifiesta como sustituciones o inserciones de caracteres en regiones ambiguas; no hay métricas publicadas de tasa de error.
-- Limitaciones de contexto o idioma: no se documenta el alfabeto ni los idiomas soportados; MJSynth sugiere alfabeto latino, pero no se confirma. No apto para escrituras no latinas sin validación previa.
-- Restricciones de licencia: código y pesos bajo MIT, lo que permite uso comercial; sin embargo, la licencia de los datos de entrenamiento (MJSynth) figura como "unknown", lo que conviene revisar antes de un despliegue comercial.
-- Caveats para producción: no se documentan cuantizaciones ni formatos alternativos a safetensors; el pipeline de Hugging Face figura como no disponible, por lo que la integración debe hacerse mediante el runtime de TysirAI o cargando los pesos manualmente. La fecha de creación del repositorio (2026-12-02) y el escaso número de descargas (22) sugieren poca validación comunitaria.
-- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento multi-paso; su uso debe limitarse a reconocimiento de texto en imágenes.
+- El modelo esta entrenado unicamente con MJSynth (datos sinteticos); no se documenta ajuste fino con datos reales, lo que puede explicar el bajo rendimiento en escenarios naturales como SVHN o Union14M-L.
+- Rendimiento muy limitado en texto multi-orientado, curvo y artistico, segun los propios resultados declarados por el autor.
+- No se especifican los idiomas ni el juego de caracteres soportado; los benchmarks sugieren texto latino en ingles.
+- Riesgo de alucinacion y de errores de transcripcion en imagenes de baja calidad, con ruido o con fuentes poco comunes.
+- Los resultados de benchmarks no estan verificados de forma independiente (`verified: false`); deben tomarse como declaraciones del autor.
+- La licencia MIT permite uso comercial, pero la procedencia de los datos de entrenamiento figura como "unknown" en la model card, lo que conviene revisar antes de un despliegue en produccion.
+- No es un modelo de lenguaje: no admite instrucciones en lenguaje natural, tool calling ni razonamiento; su unico uso previsto es el reconocimiento de texto en imagenes.
+- El repo tiene un tamano de 0.0 GB y muy pocas descargas (74), lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/CRNN-STR
-- Paper original (arXiv:1507.05717): https://arxiv.org/abs/1507.05717
-- Código original crnn.pytorch: https://github.com/meijieru/crnn.pytorch
-- Pesos originales (Dropbox): https://www.dropbox.com/s/dboqjk20qjkpta3/crnn.pth?dl=0
-- Implementación Torch7 original: https://github.com/bgshih/crnn
-- Repositorio de referencia DeepTextRecognition (clovaai/deep-text-recognition-benchmark): https://github.com/clovaai/deep-text-recognition-benchmark
+- Paper de referencia de la arquitectura CRNN: https://arxiv.org/abs/1507.05717
+- Resultados del leaderboard del autor: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Dataset de entrenamiento MJSynth: no disponible como enlace directo en la informacion proporcionada

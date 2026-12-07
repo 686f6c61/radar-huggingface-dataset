@@ -2,98 +2,100 @@
 
 ## Resumen
 
-chessnet-base es la red de política y valor del motor de ajedrez chessnet, una implementación de estilo AlphaZero desarrollada por Nika Atanelishvili. A diferencia del AlphaZero original, que aprende mediante self-play, esta red se entrenó con aprendizaje supervisado sobre 77.107.653 posiciones extraídas de 979.935 partidas de Lichess entre jugadores con ELO 2000 o superior. El modelo devuelve, para una posición dada, una distribución de probabilidad sobre 4.672 movimientos posibles (la política) y las probabilidades de victoria, tablas y derrota para el bando que mueve (el valor).
+chessnet-base es la red de política y valor del motor de ajedrez chessnet, un motor de estilo AlphaZero desarrollado por NikaAtanelishvili (usuario nikaata007). A diferencia de AlphaZero, no aprendió mediante autojuego, sino por aprendizaje supervisado a partir de 77.107.653 posiciones extraídas de 979.935 partidas de Lichess entre jugadores con una puntuación de 2000 o superior. El modelo devuelve, dada una posición, una distribución de probabilidad sobre 4.672 movimientos posibles (la política) y las probabilidades de victoria, tablas y derrota para el bando al que le toca mover (el valor).
 
-La arquitectura es una SE-ResNet de tipo policy-value, con un tronco de 10 bloques residuales de 128 filtros y atención squeeze-excitation, inspirada en la torre residual de Leela Chess Zero. Con solo 3,5 millones de parámetros, el modelo es extremadamente compacto, lo que lo hace viable para inferencia en CPU, navegador y dispositivos con recursos limitados. La red sola predice el movimiento jugado por un jugador de 2000+ ELO el 54,7% de las veces; combinada con 800 playouts de búsqueda MCTS (PUCT), alcanza una calificación de 2557 en la escala UCI_Elo limitada de Stockfish.
+Se trata de una red neuronal convolucional de tipo SE-ResNet con 3.531.788 parámetros, un tamaño muy reducido que la hace apta para ejecutarse en navegador mediante WebGPU o WebAssembly. La búsqueda Monte Carlo tree search con PUCT combina la política (que guía la exploración) y el valor (que evalúa las posiciones alcanzadas) para seleccionar jugadas. La red por sí sola predice el movimiento jugado por un humano de 2000+ el 54,7% de las veces; con 800 simulaciones de búsqueda por jugada alcanza una calificación de 2557 en la escala UCI_Elo de fuerza limitada de Stockfish.
 
-El modelo se publica bajo licencia MIT junto con exportaciones a ONNX (fp32 y fp16), lo que facilita su integración en aplicaciones web y motores de ajedrez. Es relevante para quienes investigan motores de ajedrez ligeros, aprendizaje supervisado frente a self-play, y despliegue de redes neuronales de juego en entornos de bajos recursos.
+El modelo se publica con licencia MIT, incluye pesos en safetensors y exportaciones ONNX en fp32 y fp16, y se distribuye junto a la versión 1.0.0 (y 1.1.0) del motor chessnet. Es relevante para quienes investigan motores de ajedrez ligeros, aprendizaje supervisado sobre partidas humanas y despliegue de redes de juego en entornos con recursos limitados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | SE-ResNet policy-value (tipo Leela Chess Zero), 10 bloques residuales de 128 filtros |
-| Parámetros totales | 3.531.788 (según safetensors); 3.526.092 según la model card |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (entrada fija de 19×8×8 planos) |
-| Tipos de cuantización | fp32 (safetensors, ONNX) y fp16 (ONNX); no se documentan otras |
-| Idiomas soportados | no disponible (modelo específico de ajedrez, sin procesamiento de lenguaje) |
+| Arquitectura | SE-ResNet de politica y valor (torre residual estilo Leela Chess Zero) |
+| Parametros totales | 3.531.788 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada de 19 x 8 x 8 planos de tablero) |
+| Tipos de cuantizacion | fp32 (ONNX), fp16 (ONNX); safetensors en precision de entrenamiento |
+| Idiomas soportados | no disponible (modelo especifico de ajedrez, sin lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (state dict de PyTorch), ONNX (fp32 y fp16) |
+| Formato de pesos | safetensors, ONNX (fp32 y fp16) |
 
 ## Arquitectura y entrenamiento
 
-La red recibe 19 planos de 8×8 desde la perspectiva del bando que mueve (con espejado del tablero cuando mueven las negras). Los planos 0-5 codifican las piezas del jugador que mueve, los 6-11 las del oponente, los 12-15 los derechos de enroque, el 16 la casilla de captura al paso, el 17 el reloj de medios movimientos dividido entre 100 y el 18 es una constante de unos. El tronco aplica una convolución 3×3 de 19 a 128 canales seguida de 10 bloques residuales con convolución-BN-ReLU-convolución-BN, squeeze-excitation (ratio 4: 128→32→256) y conexión residual. La cabeza de política produce 73 tipos de movimiento por cada una de las 64 casillas de origen (4.672 logits en total), y la cabeza de valor genera 3 logits (victoria, tablas, derrota) mediante convolución 1×1, capa densa 2.048→128 y capa final 128→3.
+La red es una SE-ResNet de política y valor. El tronco aplica una convolución 3x3 sobre los 19 planos de entrada para producir 128 canales, seguida de 10 bloques residuales de 128 filtros con la secuencia conv-BN-ReLU-conv-BN, squeeze-excitation (ratio 4: pooling global promedio, 128 → 32 con ReLU → 256, con una mitad para escala sigmoide por canal y otra para sesgo), conexión residual y ReLU. La cabeza de política usa una convolución 3x3 (128 → 128), BN, ReLU y una convolución 1x1 (128 → 73), generando 73 x 8 x 8 = 4.672 logits de movimiento. La cabeza de valor usa una convolución 1x1 (128 → 32), BN, ReLU, una capa totalmente conectada 2.048 → 128, ReLU y 128 → 3 logits (victoria, tablas, derrota para el bando al que le toca mover).
 
-El entrenamiento fue supervisado sobre partidas humanas: la política aprende el movimiento jugado con entropía cruzada y suavizado de etiquetas de 0,05, y el valor aprende el resultado de la partida para el bando que mueve. La pérdida total es la entropía cruzada de política más 0,5 veces la de valor, sin máscara de movimientos legales. Se usó AdamW con tasa de aprendizaje máxima de 0,001, calentamiento lineal de 2.000 pasos y decaimiento coseno hasta 0,01× del pico en el paso 187.860, weight decay de 0,0001 en pesos de convolución y lineales, batch de 2.048 posiciones, 5 épocas completas y recorte de norma global de 5. El entrenamiento se ejecutó con precisión mixta fp16 (AMP con GradScaler) y torch.compile sobre una única GPU T4 de Kaggle, con un tiempo de pared de 10,08 horas.
+La entrada son 19 planos de 8x8 desde la perspectiva del bando al que le toca mover; si mueven las negras, el tablero se refleja primero. Los planos 0-5 codifican las piezas del que mueve, 6-11 las del oponente, 12-15 los derechos de enroque, 16 la casilla de captura al paso (solo si es legal), 17 el reloj de medio movimiento dividido por 100 y recortado a 1, y 18 es un plano de unos. La política sigue el esquema de 73 tipos de movimiento de AlphaZero sobre cada una de las 64 casillas de origen, aplanado por planos: índice = plano x 64 + casilla de origen.
+
+El entrenamiento fue supervisado sobre partidas humanas: la política aprende el movimiento jugado (entropía cruzada con suavizado de etiquetas de 0,05) y el valor aprende el resultado de la partida para el bando al que le toca mover (entropía cruzada win/draw/loss). La pérdida es la entropía cruzada de política más 0,5 veces la de valor, sin máscara de movimientos legales. Se usó AdamW (β1 = 0,9, β2 = 0,999, ε = 1e-08), tasa de aprendizaje máxima de 0,001 con calentamiento lineal de 2.000 pasos y decaimiento coseno hasta 0,01 veces el pico en el paso 187.860, weight decay de 0,0001 en pesos de convolución y lineal, tamaño de lote de 2.048 posiciones, 5 épocas (187.860 pasos completados), recorte de gradiente de norma global 5, precisión fp16 con AMP y GradScaler, torch.compile y semilla 0. Se entrenó en una única GPU T4 de Kaggle.
 
 ## Capacidades
 
-- Evaluación de posiciones de ajedrez: devuelve probabilidades de victoria, tablas y derrota para el bando que mueve.
-- Predicción de movimientos: genera una distribución sobre 4.672 movimientos codificados (73 tipos × 64 casillas de origen).
-- Integración con búsqueda MCTS (PUCT): la política guía la exploración y el valor evalúa las posiciones alcanzadas sin necesidad de jugar partidas completas.
-- Predicción del movimiento humano: acierta el movimiento jugado por jugadores de 2000+ ELO el 54,7% de las veces sin búsqueda.
-- Juego a nivel de club fuerte con búsqueda: 2557 en la escala UCI_Elo limitada de Stockfish con 800 playouts por movimiento.
-- Exportación a ONNX con tamaño de batch dinámico, apta para inferencia en servidor y en navegador (fp16, 7,3 MB).
-- No soporta tool calling, agentes, multilingüismo ni otras capacidades de propósito general; es un modelo específico de ajedrez.
+- Evaluación de posiciones de ajedrez: devuelve probabilidades de victoria, tablas y derrota para el bando al que le toca mover.
+- Predicción de movimientos: genera una distribución sobre 4.672 movimientos posibles (política).
+- Integración con búsqueda MCTS con PUCT: la política guía la exploración y el valor evalúa las hojas del árbol.
+- Juego autónomo de ajedrez con búsqueda configurable (por ejemplo, 800 simulaciones por jugada).
+- Exportación ONNX con tamaño de lote dinámico, apta para despliegue en servidor o en navegador.
+- Ejecución en navegador mediante WebGPU o WebAssembly, con red fp16 de 7,3 MB.
+- No soporta tool calling, agentes, razonamiento multi-paso general ni capacidades multilingües; su dominio es exclusivamente el ajedrez.
 
 ## Casos de uso
 
-- Motor de ajedrez ligero para aplicaciones de escritorio: la red de 3,5 millones de parámetros puede ejecutarse en CPU con ONNX Runtime, permitiendo un motor integrado sin GPU dedicada.
-- Análisis de partidas en navegador: la exportación fp16 de 7,3 MB se carga en una aplicación web y evalúa posiciones en el cliente, con una coincidencia del 99,94% en el mejor movimiento respecto a fp32.
-- Entrenamiento de jugadores: el modelo proporciona evaluaciones de valor (victoria/tablas/derrota) y distribuciones de política que pueden usarse para señalar errores y alternativas en posiciones concretas.
-- Investigación en aprendizaje supervisado frente a self-play: sirve como referencia para comparar el rendimiento de una red entrenada con partidas humanas frente a AlphaZero y Leela Chess Zero.
-- Generación de datasets de ajedrez etiquetados: la política y el valor pueden anotar posiciones con probabilidades de movimiento y resultado, útiles para entrenar modelos posteriores o para filtrar datos.
-- Componente de un pipeline de MCTS en producción: integrado en el motor chessnet, la red actúa como evaluador en la búsqueda PUCT con 800 playouts, adecuado para servicios de análisis de ajedrez con latencia moderada.
-- Comparación de arquitecturas: junto con chessnet-wide (misma datos y cómputo, mayor anchura), permite estudiar el efecto de la anchura en el rendimiento de redes policy-value.
+- Motor de ajedrez en navegador: la exportación fp16 de 7,3 MB permite ejecutar la red y la búsqueda en el dispositivo del usuario mediante WebGPU o WebAssembly, sin servidor ni backend, como demuestra la demo oficial.
+- Análisis de partidas y posiciones: integrado en una herramienta de análisis, el modelo evalúa posiciones y sugiere jugadas; la política acelera la búsqueda MCTS y el valor aporta una estimación del resultado sin necesidad de jugar hasta el final.
+- Entrenamiento de motores ligeros: sirve como red base o inicialización para experimentos de aprendizaje por refuerzo o supervisado, dado su reducido tamaño y su licencia MIT.
+- Aplicaciones educativas de ajedrez: un motor de 3,5 millones de parámetros puede desplegarse en hardware modesto para ejercicios de táctica y análisis guiado.
+- Investigación en aprendizaje supervisado sobre partidas humanas: el modelo y su dataset (nikaata007/chessnet-lichess-2000plus) permiten reproducir y comparar con enfoques de autojuego.
+- Despliegue en servidores de bajo coste: la inferencia en ONNX fp32 o fp16 con tamaño de lote dinámico permite servir evaluaciones de posición en CPU o GPU modesta.
+- Benchmarking de motores de ajedrez: la calificación UCI_Elo de 2557 con 800 simulaciones por jugada sirve como referencia para comparar variantes de red y de búsqueda.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Precisión de predicción del movimiento humano (sin búsqueda) | 54,7% sobre posiciones de validación |
-| Calificación UCI_Elo de Stockfish (800 playouts/movimiento) | 2557 |
-| Coincidencia fp16 vs fp32 (mejor movimiento) | 99,94% de las posiciones de validación |
+| Precision de la politica sola (movimiento jugado por humano 2000+) | 54,7% |
+| Fuerza con 800 simulaciones de busqueda por jugada (escala UCI_Elo de Stockfish) | 2557 |
+| Coincidencia de mejor movimiento fp16 vs fp32 (posiciones de validacion) | 99,94% |
 | Diferencia media de valor fp16 vs fp32 | 0,0006 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es de propósito general.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al no ser aplicables a un modelo de ajedrez.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 100 MB en fp32 y aproximadamente 50 MB en fp16, dado el tamaño del modelo (3,5 millones de parámetros).
-- GPU recomendadas: cualquier GPU con soporte CUDA, incluida una T4, RTX 3060 o superior; el modelo cabe holgadamente en cualquier GPU consumer.
-- Cabe en CPU: sí, con ONNX Runtime o PyTorch en CPU, gracias al reducido número de parámetros.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM, e incluso en iGPU.
-- Opciones de despliegue: ONNX Runtime (recomendado para producción y navegador), PyTorch nativo, y el motor chessnet que integra la red con MCTS.
-- Latencia y throughput estimados: no disponibles de forma explícita; el entrenamiento usó una T4 durante 10,08 horas para 187.860 pasos con batch de 2.048, lo que sugiere una inferencia muy rápida por posición.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 y aproximadamente 0,5 GB en fp16, dado el tamano de 3,5 millones de parametros y los 7,3 MB del archivo fp16.
+- GPU recomendadas: cualquier GPU moderna; el entrenamiento se hizo en una T4, y la inferencia funciona en GPU de consumo y en CPU.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3060, RTX 4090, etc.) y tambien en CPU.
+- Opciones de despliegue: ONNX Runtime (fp32 o fp16), PyTorch con safetensors, WebGPU o WebAssembly en navegador; la libreria chessnet y el motor del repositorio GitHub.
+- Latencia y throughput: no disponibles de forma numerica; la model card remite a docs/WEB_PERF.md para el rendimiento en navegador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Enfoque | Fuerza | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| chessnet-base | 3,53 M | 19×8×8 planos | 54,7% acierto humano; 2557 UCI_Elo con 800 playouts | MIT | Hugging Face, GitHub |
-| chessnet-wide | no disponible | misma entrada | no disponible (la model card compara ambos) | MIT | Hugging Face |
-| Leela Chess Zero (redes pequeñas) | variable (millones) | planos de tablero | superior con búsqueda extensa | GPL/otros según red | lczero.org |
-| AlphaZero (referencia) | decenas de millones | planos de tablero | superior con self-play y gran cómputo | no pública | no disponible |
+| chessnet-base | 3.531.788 | SE-ResNet supervisado (Lichess 2000+) | 2557 UCI_Elo con 800 simulaciones | MIT | Hugging Face, ONNX, navegador |
+| chessnet-wide | no disponible en la informacion | Red mas ancha, mismos datos y mismo computo | no disponible | MIT | Hugging Face |
+| Leela Chess Zero (redes pequenas) | variable (millones a decenas de millones) | ResNet entrenada por autojuego | variable segun red y busqueda | GPL o similar segun componente | Descargas publicas de Lc0 |
+| AlphaZero (referencia) | no disponible | ResNet con autojuego y MCTS | no disponible | no disponible | No publico |
 
-La comparación con Leela Chess Zero y AlphaZero es cualitativa: chessnet-base es órdenes de magnitud más pequeño y se entrenó con supervisión, no con self-play, por lo que su rendimiento absoluto es inferior, pero su coste de despliegue es mucho menor.
+La model card indica que chessnet-wide es una red mas ancha entrenada con los mismos datos para igual computo y que su tarjeta compara ambas; los datos concretos de esa comparacion no estan en la informacion proporcionada. No se dispone de cifras de rendimiento de Lc0 o AlphaZero en esta informacion, por lo que la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo es específico de ajedrez; no procesa lenguaje natural ni admite otras tareas.
-- La calificación de 2557 en UCI_Elo es una escala limitada de Stockfish y no equivale a una calificación humana; la model card advierte explícitamente sobre esta interpretación.
-- El entrenamiento supervisado sobre partidas humanas puede heredar sesgos de los jugadores de Lichess 2000+, como preferencias por ciertas aperturas o estilos de juego.
-- Riesgo de alucinación en el sentido de movimientos ilegales: la red no aplica máscara de movimientos legales en la pérdida, por lo que la política puede asignar probabilidad a movimientos ilegales; el motor debe filtrarlos.
-- La ventana de entrada es fija (19×8×8); no hay contexto variable ni memoria de posiciones anteriores.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte; la model card no documenta sesgos específicos más allá de los derivados de los datos.
-- El rendimiento con búsqueda depende de la implementación de MCTS y del número de playouts; los resultados de 2557 corresponden a 800 playouts por movimiento.
+- La calificacion de 2557 en la escala UCI_Elo de fuerza limitada de Stockfish no es una calificacion humana; no debe interpretarse como equivalente a un jugador de ese nivel.
+- El modelo se entreno solo con partidas de jugadores de 2000+ de Lichess, lo que puede introducir sesgos hacia el estilo y las aperturas de ese conjunto.
+- Al ser una red de politica y valor, no juega por si sola sin busqueda; su calidad depende de la configuracion de MCTS y del numero de simulaciones.
+- La politica se entrena sin mascara de movimientos legales, por lo que puede asignar probabilidad a movimientos ilegales; el motor debe filtrarlos.
+- La red fp16 puede diferir de fp32 en un 0,06% de las posiciones de validacion y en 0,0006 de valor medio; en GPUs sin sombreadores de media precision la aplicacion usa fp32.
+- No tiene capacidades de lenguaje natural, vision ni audio; no es un modelo de proposito general.
+- Licencia MIT: permite uso comercial y modificacion, pero se recomienda conservar el aviso de copyright y verificar las dependencias del motor (python-chess y otras) por si tuvieran licencias distintas.
+- No se han publicado datos de sesgos, robustez ante posiciones atipicas ni comportamiento fuera de la distribucion de Lichess 2000+.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nikaata007/chessnet-base
-- Modelo wide: https://huggingface.co/nikaata007/chessnet-wide
+- Modelo en Hugging Face: https://huggingface.co/nikaata007/chessnet-base
+- Version ancha: https://huggingface.co/nikaata007/chessnet-wide
 - Dataset: https://huggingface.co/datasets/nikaata007/chessnet-lichess-2000plus
-- Repositorio GitHub: https://github.com/NikaAtanelishvili/chess-ai
-- Documentación de rendimiento web: https://github.com/NikaAtanelishvili/chess-ai/blob/main/docs/WEB_PERF.md
-- Implementación de codificación: https://github.com/NikaAtanelishvili/chess-ai/tree/main/src/chessnet/encoding
-- Base de datos Lichess: https://database.lichess.org
+- Repositorio GitHub del motor: https://github.com/NikaAtanelishvili/chess-ai
+- Implementacion de codificacion: https://github.com/NikaAtanelishvili/chess-ai/tree/main/src/chessnet/encoding
+- Documentacion de rendimiento web: https://github.com/NikaAtanelishvili/chess-ai/blob/main/docs/WEB_PERF.md
+- Demo en navegador: https://nikaata007-chessnet.static.hf.space/

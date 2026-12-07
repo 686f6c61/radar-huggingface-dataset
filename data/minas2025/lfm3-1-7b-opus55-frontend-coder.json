@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "minas2025/LFM3-1.7B-OPUS55-FRONTEND-CODER",
+  "slug": "minas2025-lfm3-1-7b-opus55-frontend-coder",
+  "author": "minas2025",
+  "url": "https://huggingface.co/minas2025/LFM3-1.7B-OPUS55-FRONTEND-CODER",
+  "created_at": "2026-12-06T20:52:36.000Z",
+  "updated_at": "2026-12-06T20:59:26.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "lfm3",
+    "text-generation",
+    "liquid-ai",
+    "coding",
+    "frontend",
+    "qlora",
+    "unsloth",
+    "conversational",
+    "custom_code",
+    "en",
+    "dataset:KeremTT/OPUS-5.5-DATABASE",
+    "base_model:LiquidAI/LFM3-1.7B",
+    "base_model:finetune:LiquidAI/LFM3-1.7B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1728801536,
+  "parameters_human": "1.73B",
+  "storage_bytes": 3518857714,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Valerie Gleason - Software Developer / Frontend Engineer - LinkedIn",
+      "url": "https://www.linkedin.com/in/valerie-gleason",
+      "snippet": "View Valerie Gleason’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
+}

@@ -2,96 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-W4A16-iluvatar-FlagOS es una distribución cuantizada y adaptada del modelo Qwen4-35B-A3B, publicada por la plataforma FlagRelease dentro del ecosistema FlagOS. El nombre indica una arquitectura Mixture of Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, cuantizada en formato W4A16 (pesos a 4 bits, activaciones a 16 bits) y compilada para aceleradores Iluvatar mediante el stack FlagOS.
+Qwen4-35B-A3B es un modelo multimodal nativo de tipo Mixture of Experts (MoE) desarrollado por Alibaba Qwen. Acepta entradas de texto, imagen y vídeo, activa únicamente 3B de parámetros por pasada de inferencia y soporta de forma nativa una ventana de contexto de 1M de tokens. Su arquitectura híbrida combina atención lineal y atención dispersa, lo que lo orienta a flujos de trabajo agénticos de largo horizonte y a tareas especializadas.
 
-El valor diferencial de esta ficha no reside en el modelo base, sino en el trabajo de portabilidad: FlagOS es un stack de software de sistema de código abierto que unifica las capas de modelo, sistema y chip, permitiendo un flujo "desarrolla una vez, ejecuta en cualquier sitio" sobre aceleradores de IA heterogéneos. La release incluye scripts de inferencia preconfigurados y una imagen de contenedor FlagOS-Iluvatar que permite el despliegue en minutos.
+La entrada `FlagRelease/Qwen4-35B-A3B-W4A16-iluvatar-FlagOS` no es el modelo original, sino una variante de despliegue cuantizada a W4A16 producida por la comunidad Zhongzhi FlagOS para la tarjeta Iluvatar MR100. Forma parte de un paquete de 11 variantes de despliegue para 10 chips distintos, todas liberadas el mismo día del lanzamiento del modelo, gracias a la pila de software multi-chip unificada de FlagOS.
 
-La relevancia actual es la validación de que modelos MoE de gran tamaño pueden ejecutarse sobre hardware no-NVIDIA con degradación mínima. La model card reporta un resultado de 94,6 en Math_500 frente a 90,98 de la variante nativa NVIDIA, lo que sugiere que el stack de portabilidad conserva e incluso mejora el rendimiento en esa métrica, aunque el resto de benchmarks aparecen aún en evaluación.
+Esta ficha es relevante para quien necesite ejecutar Qwen4-35B-A3B en hardware no NVIDIA (concretamente Iluvatar MR100) con pesos de 4 bits, manteniendo licencia Apache 2.0 y pesos abiertos. El repositorio ocupa 66 GB y contiene 33 shards de safetensors en formato compressed-tensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer (detalles de capas no disponibles) |
-| Parametros totales | 35B |
-| Parametros activos | 3B (aproximado, segun nomenclatura A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits) |
-| Idiomas soportados | chino (zh), ingles (en) |
+| Arquitectura | MoE híbrida (atención lineal + atención dispersa), multimodal nativa |
+| Parametros totales | 56.823.261.843 (~56,8B) |
+| Parametros activos | 3B por pasada de inferencia |
+| Longitud de contexto | 1M tokens (nativo) |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits); variantes adicionales del paquete FlagOS: BF16, W8A8 (AMD), W4A8 (Mac ARM) |
+| Idiomas soportados | Chino (zh), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (distribucion via ModelScope; presumiblemente safetensors cuantizados, no confirmado) |
+| Formato de pesos | safetensors (compressed-tensors), 33 shards |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture of Experts de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño. La distribución de FlagRelease aplica cuantización W4A16 sobre los pesos y los empaqueta para su ejecución sobre aceleradores Iluvatar mediante el stack FlagOS.
+El modelo base es un MoE multimodal nativo con una arquitectura híbrida que combina mecanismos de atención lineal y atención dispersa. Esta combinación está pensada para sostener contextos de hasta 1M de tokens con costes de atención reducidos frente a un transformer denso de atención cuadrática completa. Al ser MoE, activa solo 3B de parámetros por token generado, lo que reduce el coste computacional por inferencia frente a sus 56,8B totales.
 
-FlagOS integra varios componentes: FlagScale (toolkit de ciclo de vida completo construido sobre Megatron-LM y vLLM), vllm-plugin-fl (plugin de vLLM para backend multichip), FlagGems (librería de operadores en Triton), FlagCX (comunicación cross-chip) y FlagTree (compilador unificado multi-backend). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La validación de consistencia se realiza comparando el rendimiento del stack FlagOS frente al stack nativo en benchmarks públicos.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco se especifican innovaciones adicionales como decodificación especulativa. Lo que sí se documenta es el proceso de adaptación de esta variante: FlagOS ejecuta los pesos cuantizados a W4A16 sobre Iluvatar MR100 mediante COREX 4.5.0, PyTorch 2.10.0+corex y vLLM 0.32.0, y valida la consistencia de la salida comparándola contra una referencia nativa vLLM 0.32 sobre los mismos pesos.
 
 ## Capacidades
 
-- Generación de texto en chino e inglés.
-- Razonamiento matemático, evidenciado por el resultado en Math_500.
-- Razonamiento científico y de dominio, con evaluación prevista en GPQA_Diamond.
-- Capacidades multimodales, según los benchmarks Mmbench_en y MmStar incluidos en la model card (visión imagen-texto).
-- Inferencia servida mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Integración con clientes de terceros como AnythingLLM.
-- Soporte de tool calling, agentes y modo thinking: no disponible en la información proporcionada.
+- Generación de texto y razonamiento de propósito general en chino e inglés.
+- Comprensión multimodal nativa: acepta entradas de texto, imagen y vídeo.
+- Razonamiento matemático, con puntuación de 93,8 en MATH-500 y 94,6 en la variante FlagOS.
+- Razonamiento científico y de conocimiento, con 84,85 en GPQA-Diamond (modelo original).
+- Comprensión visual: 93,2 en MMBench-en y 79,93 en MMStar (modelo original).
+- Ingeniería de software: 61,8 en DeepSWE v1.1.
+- Automatización de tareas y flujos agénticos: 57,9 en AutomationBench-AA.
+- Soporte de contexto muy largo (1M tokens) para documentos extensos y conversaciones multi-turno.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling ni modo thinking.
 
 ## Casos de uso
 
-- Despliegue sobre aceleradores Iluvatar: organizaciones con infraestructura no-NVIDIA pueden ejecutar un MoE de 35B mediante la imagen FlagOS-Iluvatar y los scripts preconfigurados, reduciendo el tiempo de puesta en marcha a minutos.
-- Servicio de chat compatible con OpenAI: el endpoint `/v1/chat/completions` permite sustituir modelos propietarios en aplicaciones existentes sin reescribir el cliente.
-- Asistentes en chino e inglés: el soporte bilingüe lo hace adecuado para productos dirigidos a mercados asiáticos y anglosajones con una sola instancia.
-- Razonamiento matemático y científico: el resultado de 94,6 en Math_500 lo posiciona para tareas de resolución de problemas cuantitativos, tutoría o validación de cálculos.
-- Análisis de documentos con imágenes: las métricas Mmbench_en y MmStar indican capacidades de comprensión imagen-texto útiles para extracción de información de capturas, gráficos o documentos escaneados.
-- Integración en estaciones de trabajo con AnythingLLM: la guía incluida permite conectar el modelo a un frontend de chat local para prototipado rápido y RAG sobre documentos propios.
-- Evaluación comparativa de stacks de hardware: FlagEval permite validar el rendimiento del modelo sobre Iluvatar frente al stack NVIDIA antes de comprometer una migración de producción.
+- Análisis de documentos largos: con 1M tokens de contexto, el modelo puede ingerir informes completos, expedientes o bases de conocimiento extensas en una sola pasada sin trocear el contenido.
+- Bases de conocimiento empresariales: su combinación de contexto largo y capacidades multimodales permite indexar y consultar documentación con imágenes y tablas incrustadas.
+- Despliegue en borde y centros de datos no NVIDIA: esta variante W4A16 está optimizada para Iluvatar MR100, lo que permite integrar el modelo en infraestructura ya existente sin migrar a GPU NVIDIA.
+- Automatización de tareas multi-paso: la puntuación de 57,9 en AutomationBench-AA lo hace adecuado para orquestar flujos de trabajo agénticos con varios pasos encadenados.
+- Asistencia en ingeniería de software: con 61,8 en DeepSWE v1.1 puede emplearse en revisión de código, generación de parches y tareas de mantenimiento dentro de pipelines de desarrollo.
+- Procesamiento de vídeo e imagen: la entrada multimodal nativa permite clasificar, describir o extraer información de material audiovisual en aplicaciones de moderación o análisis de contenido.
+- Razonamiento matemático y científico: los resultados en MATH-500 y GPQA-Diamond lo sitúan como opción para tutoría técnica, verificación de cálculos y asistencia en investigación.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Qwen4-35B-A3B-Nvidia-Origin | Qwen4-35B-A3B-Iluvatar-FlagOS |
-|---|---|---|
-| Math_500 | 90,98 | 94,6 |
-| GPQA_Diamond | 82,65 | En evaluacion |
-| Mmbench_en | 91,8 | En evaluacion |
-| MmStar | 78,53 | En evaluacion |
+Resultados de calidad (modelo original frente a la variante FlagOS):
 
-Solo Math_500 cuenta con resultado publicado para la variante FlagOS. El resto de métricas aparecen como "Evaluating" en la model card.
+| Métrica | Qwen4-35B-A3B-Nvidia-Origin | Qwen4-35B-A3B-Iluvatar-FlagOS |
+|---|---|---|
+| MATH-500 | 93,8 | 94,6 |
+| GPQA-Diamond | 84,85 | En evaluación |
+| MMBench-en | 93,2 | En evaluación |
+| MMStar | 79,93 | En evaluación |
+
+Resultados de rendimiento de la variante FlagOS (4.096 tokens de entrada, 1.024 de salida, vía API HTTP):
+
+| Batch | Time to first token por petición (s) | Decode (tok/s) | Salida end-to-end (tok/s) |
+|---|---|---:|---:|
+| 1 | 2,07 | 49,22 | 44,80 |
+| 2 | 2,94 / 4,70 | 77,18 | 65,67 |
+
+La validación de consistencia confirmó que las tres secuencias de salida coincidieron con una ejecución previa sobre los mismos pesos de ModelScope para los 1.024 tokens de cada secuencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con cuantización W4A16, los 35B parámetros totales ocupan aproximadamente 17,5 GB solo en pesos; sumando overhead de activaciones y KV cache, se estima un mínimo práctico en torno a 24-32 GB, aunque el dato exacto no está disponible.
-- GPU recomendadas: aceleradores Iluvatar (objetivo de esta release); la variante nativa requiere GPUs NVIDIA.
-- GPU de consumo: no confirmado; por tamaño de pesos podría caber en GPUs con 24 GB o más, pero la release está empaquetada para Iluvatar y no se documenta soporte consumer.
-- Despliegue: imagen de contenedor FlagOS-Iluvatar con servidor compatible con OpenAI; descarga de pesos vía ModelScope; integración con AnythingLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio pesa 66 GB en cuantización W4A16; se requiere al menos esa cantidad de memoria de dispositivo, más overhead de runtime.
+- GPU objetivo: Iluvatar MR100 (variante específica de este repositorio).
+- El paquete FlagOS cubre además T-Head, NVIDIA, Huawei Ascend, Hygon, Kunlunxin, MetaX y Moore Threads (variante BF16), AMD (W8A8) y Mac ARM CPU (W4A8).
+- No se documenta compatibilidad con GPU de consumo (RTX 4090 u otras) en la información disponible.
+- Despliegue: contenedor Docker FlagOS-Iluvatar con vLLM 0.32.0, COREX 4.5.0, PyTorch 2.10.0+corex y FlagTree 0.7.0+iluvatar3.6.
+- Latencia y throughput medidos: 2,07 s de TTFT con batch 1 y 49,22 tok/s de decodificación; con batch 2, hasta 77,18 tok/s de decodificación y 65,67 tok/s end-to-end.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Hardware |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (esta release, Iluvatar) | 35B | ~3B | no disponible | Apache 2.0 | Iluvatar |
-| Qwen4-35B-A3B (Nvidia Origin) | 35B | ~3B | no disponible | Apache 2.0 | NVIDIA |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B (esta variante) | 56,8B totales / 3B activos | 1M | Apache 2.0 | Multimodal MoE, W4A16 para Iluvatar MR100 |
+| Qwen3.8-Flash-Next | No disponible | No disponible | No disponible | Superado por Qwen4-35B-A3B en DeepSWE v1.1 y AutomationBench-AA según la model card |
+| Qwen3.8-27B | No disponible | No disponible | No disponible | Superado por Qwen4-35B-A3B en la mayoría de benchmarks evaluados |
+| Inkling2 Mini | No disponible | No disponible | No disponible | Superado por Qwen4-35B-A3B en la mayoría de benchmarks evaluados |
 
-La comparativa directa con otros MoE de 35B no está disponible en la información proporcionada. La única comparación documentada es la del propio modelo base frente a su port a Iluvatar.
+Los datos de los modelos comparables provienen únicamente de las afirmaciones de la model card; no se dispone de sus especificaciones técnicas completas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha publicado un benchmark (Math_500) para la variante FlagOS; el resto está pendiente de evaluación, por lo que el rendimiento global no puede validarse todavía.
-- Idiomas limitados a chino e inglés; el rendimiento en castellano no está documentado.
-- La cuantización W4A16 puede degradar la precisión en tareas sensibles frente a los pesos originales en BF16/FP16, aunque Math_500 no muestra degradación.
-- La release está acoplada a aceleradores Iluvatar y al stack FlagOS; no es un artefacto portable a otras plataformas sin reconversión.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4 y de los componentes del stack FlagOS.
-- Cero descargas y cero likes en el momento de la consulta: release muy reciente y sin validación comunitaria.
+- Idiomas: solo se declaran chino e inglés; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
+- Riesgo de alucinación: no se documentan medidas específicas de mitigación en la información disponible.
+- Sesgos: no se detallan sesgos conocidos en la model card.
+- La variante está acoplada a hardware Iluvatar MR100 y a la pila FlagOS/COREX; no es portable directamente a otras GPU sin usar otra variante del paquete.
+- Varios benchmarks de la variante FlagOS (GPQA-Diamond, MMBench-en, MMStar) figuran como "en evaluación", por lo que su calidad no está verificada para esta build concreta.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene revisar las condiciones de los drivers y el runtime propietarios de Iluvatar/COREX para producción.
+- El contexto de 1M tokens requiere gestión cuidadosa de memoria; no se documenta el consumo real de VRAM a esa longitud.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlagRelease/Qwen4-35B-A3B-W4A16-iluvatar-FlagOS
-- FlagOS (stack): no disponible enlace directo en la información proporcionada
-- FlagGems (Triton): https://github.com/openai/triton (referenciado en la model card)
-- FlagScale: no disponible enlace directo en la información proporcionada
-- AnythingLLM: https://anythingllm.com/
-- FlagEval: no disponible enlace directo en la información proporcionada
+- ModelScope (pesos referenciados): descarga mediante `modelscope download FlagRelease/Qwen4-35B-A3B-W4A16-iluvatar-FlagOS`
+- Imagen de contenedor FlagOS: `harbor.baai.ac.cn/flagrelease-public/flagrelease-qwen4-35b-a3b-w4a16-iluvatar-...`
+- Resultados de benchmark de la variante: `evidence/online-results.json` (referenciado en la model card)

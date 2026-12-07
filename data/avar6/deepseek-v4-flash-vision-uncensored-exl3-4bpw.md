@@ -2,89 +2,91 @@
 
 ## Resumen
 
-DeepSeek-V4-Flash-Vision-Uncensored-exl3-4bpw es una cuantizacion EXL3 (trellis) del modelo orcarouter/DeepSeek-V4-Flash-Vision-Uncensored, publicada por el usuario avar6. Se trata de un modelo vision-language con arquitectura Mixture of Experts (MoE) y capacidades de razonamiento, empaquetado especificamente para su uso con TabbyAPI y exllamav3, incluyendo soporte de offload de expertos a CPU. El repositorio contiene 23 shards de safetensors con un total de aproximadamente 146 GB y una tasa de bits final medida de 4,04 bpw.
+DeepSeek-V4-Flash-Vision-Uncensored-exl3-4bpw es una cuantización EXL3 (trellis) de 4 bits por peso del modelo orcarouter/DeepSeek-V4-Flash-Vision-Uncensored, publicada por el usuario avar6. Se trata de un modelo de lenguaje y visión de arquitectura MoE (mixture of experts) con 78.083.656.894 parámetros totales, orientado a tareas de razonamiento, conversación e image-text-to-text. La cuantización está pensada específicamente para TabbyAPI y exllamav3, con soporte para descarga de expertos MoE a CPU.
 
-El modelo base conserva la arquitectura deepseek_v4 con 78.083.656.894 parametros totales, segun los metadatos de safetensors. La cuantizacion mantiene los embeddings en fp16 sin cuantizar, aplica 4 bits a las lineas expertas y al draft MTP/DSpark, y 6 bits al output head y a la torre de vision. El codebook empleado es mul1, requisito imprescindible para que exllamav3 pueda realizar el split de expertos con offload a CPU.
+El interés de esta ficha radica en que permite ejecutar un modelo de casi 78.000 millones de parámetros en un entorno de 56 GB de VRAM repartidos en dos GPU, algo inviable con los pesos en fp16 (el repositorio original ocupa 156,3 GB). El autor reporta un rendimiento medido de aproximadamente 23 tokens por segundo con todas las capas MoE descargadas a CPU, lo que lo convierte en una opción práctica para inferencia local de un modelo multimodal de gran tamaño.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE vision-language de gran tamano en configuraciones de VRAM relativamente modestas (56 GB verificados en 2 GPUs) mediante offload selectivo de expertos, manteniendo un throughput de aproximadamente 23 tok/s. La licencia MIT facilita su adopcion en entornos comerciales, si bien el caracter "uncensored" del modelo base exige controles adicionales en produccion.
+La licencia es MIT, lo que facilita su uso comercial, aunque el modelo base incorpora la etiqueta "Uncensored" y no se dispone de información detallada sobre su composición de datos de entrenamiento ni sobre los idiomas soportados. La model card es escueta y se centra en las notas de despliegue, no en las capacidades del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) transformer con torre de vision, segun tag deepseek_v4 |
+| Arquitectura | MoE (mixture of experts) con vision tower; identificador deepseek_v4 |
 | Parametros totales | 78.083.656.894 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens verificados en la configuracion de referencia (max_seq_len superior requiere mas VRAM) |
-| Tipos de cuantizacion | EXL3 trellis 4,04 bpw (expertos 4 bits, output head 6 bits, draft MTP/DSpark 4 bits, vision tower 6 bits, embeddings fp16 sin cuantizar, codebook mul1) |
+| Longitud de contexto | 131.072 tokens (verificado en la configuracion de referencia); valores superiores requieren mas VRAM |
+| Tipos de cuantizacion | EXL3 trellis 4 bpw (expert linears 4 bits, output head 6 bits, MTP/DSpark draft 4 bits, vision tower 6 bits, embeddings fp16 sin cuantizar) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3, 23 shards, ~146 GB) |
+| Formato de pesos | safetensors (23 shards, ~146 GB, bitrate final medido 4,04 bpw) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura deepseek_v4, un transformer con capas MoE: la cuantizacion confirma la existencia de 40 capas MoE con 64 expertos residentes y 192 expertos en CPU por capa en la configuracion verificada. Incorpora ademas un modulo MTP/DSpark draft, lo que sugiere decodificacion especulativa o multi-token prediction integrada, y una torre de vision para entrada image-text-to-text. Los detalles sobre el numero de tokens de entrenamiento, la composicion del dataset y el proceso de alineacion (RLHF/DPO) del modelo base no estan disponibles en la informacion proporcionada.
+El modelo base es un transformer MoE con torre de visión, identificado en los tags como deepseek_v4. La cuantización conserva la estructura de 40 capas MoE con 64 expertos por capa, de los cuales 64 quedan residentes en VRAM y 192 se descargan a CPU por capa en la configuración verificada por el autor. Incluye un componente MTP/DSpark draft cuantizado a 4 bits, lo que sugiere decodificación especulativa o multi-token prediction integrada en el modelo base.
 
-La innovacion tecnica principal de esta publicacion es el empaquetado EXL3 con codebook mul1, disenado especificamente para que exllamav3 pueda aplicar `cpu_moe_split_experts` y descargar expertos a CPU. Los packs construidos con el codebook mcg no admiten dicho offload, lo que convierte la eleccion del codebook en un requisito funcional, no cosmetico. El resultado es un artefacto de 4,04 bpw que preserva los embeddings en fp16 y refuerza la precision del output head y de la torre de vision a 6 bits.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo original. Tampoco hay detalles sobre la innovación técnica del modelo base más allá de lo que revela la estructura de cuantización. El codebook utilizado es mul1, requisito de exllamav3 para que los tensores de expertos puedan descargarse a CPU mediante cpu_moe_split_experts; los packs construidos con el codebook mcg no admiten esta descarga.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat propia (`chat_template.jinja`).
-- Razonamiento (tag `reasoning`) y capacidad de vision verificada (pipeline image-text-to-text).
-- Procesamiento conjunto de imagen y texto: la torre de vision se mantiene a 6 bits para preservar calidad.
-- Decodificacion especulativa o multi-token prediction mediante el modulo MTP/DSpark draft incluido en el pack.
-- Ejecucion eficiente en memoria mediante offload de expertos MoE a CPU con exllamav3.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), con torre de visión cuantizada a 6 bits.
+- Razonamiento (tag reasoning en la model card), presumiblemente con modo de pensamiento extendido, aunque no se detalla.
+- Arquitectura MoE con 40 capas y 64 expertos residentes por capa, orientada a eficiencia computacional.
+- Soporte de decodificación especulativa mediante el componente MTP/DSpark draft.
+- Capacidades multilingües: no disponibles.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un modelo vision-language de gran tamano en infraestructura de 2 GPUs con 56 GB de VRAM totales: gracias al offload de las 40 capas MoE (64 expertos residentes y 192 en CPU por capa), se obtienen unos 23 tok/s con `cpu_moe_threads: 16` y `cache_size: 131072`, lo que hace viable servir un MoE de 78B en hardware de gama profesional sin recurrir a clusters.
-- Analisis de documentos con imagenes y contexto largo: la ventana verificada de 131.072 tokens permite procesar informes, capturas o diagramas junto con texto extenso en una sola pasada, adecuado para extraccion de datos estructurados a partir de PDFs escaneados o paneles de control.
-- Asistentes conversacionales con memoria extensa: la combinacion de contexto de 131K y plantilla de chat permite mantener conversaciones multi-turno con historial largo sin truncamientos agresivos.
-- Prototipado e investigacion sobre modelos "uncensored": la licencia MIT y el formato EXL3 facilitan experimentos de alineacion, red teaming y evaluacion de sesgos en entornos controlados.
-- Generacion aumentada por recuperacion (RAG) multimodal: el modelo puede recibir imagenes recuperadas junto con fragmentos de texto y sintetizar respuestas, aprovechando el throughput de 23 tok/s para pipelines interactivos.
-- Inferencia en local con TabbyAPI: la integracion nativa con exllamav3 y el formato de 23 shards permiten levantar un endpoint compatible con la API de OpenAI en estaciones de trabajo con 2 GPUs, sin depender de servicios en la nube.
-- Evaluacion comparativa de tecnicas de cuantizacion: el pack documenta bitrate medido (4,04 bpw) y configuracion de offload reproducible, lo que lo convierte en una referencia util para estudiar el equilibrio entre precision y memoria en MoE.
+- Inferencia local de un modelo multimodal de gran tamaño: con 56 GB de VRAM en dos GPU y descarga de expertos a CPU, se puede ejecutar un modelo de 78.000 millones de parámetros en hardware de gama alta para consumidor o estaciones de trabajo, algo imposible con los pesos en fp16.
+- Análisis de documentos con imágenes: la torre de visión permite procesar capturas, diagramas o páginas escaneadas junto con texto, útil para extracción de información estructurada en pipelines internos.
+- Asistentes conversacionales de contexto largo: la ventana de 131.072 tokens permite mantener conversaciones con historiales extensos o procesar documentos completos sin truncar.
+- Prototipado de aplicaciones de razonamiento multimodal: el modo de razonamiento del modelo base permite experimentar con cadenas de pensamiento sobre entradas visuales y textuales en entornos de investigación.
+- Despliegue en TabbyAPI para equipos pequeños: la integración con exllamav3 y la descarga de expertos MoE a CPU permiten servir el modelo en estaciones con dos GPU de 24-28 GB, reduciendo el coste frente a soluciones en la nube.
+- Evaluación de modelos sin censura para investigación: la variante Uncensored permite estudiar el comportamiento del modelo en dominios donde los filtros de seguridad estándar limitan la experimentación, siempre con las cautelas éticas y legales correspondientes.
+- Generación de descripciones de imágenes y alt-text a escala: el pipeline image-text-to-text permite automatizar el etiquetado de imágenes en catálogos o repositorios internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento medido es el throughput de generacion: aproximadamente 23 tok/s con 56 GB de VRAM en 2 GPUs, `cpu_moe_split_experts: 192`, `cpu_moe_threads: 16` y `cache_size: 131072`.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de rendimiento medido es el reportado por el autor en las notas de despliegue: aproximadamente 23 tokens por segundo de generación con 56 GB de VRAM en dos GPU, cpu_moe_split_experts a 192, cpu_moe_threads a 16 y cache_size de 131.072, con las 40 capas MoE descargadas y 64 expertos residentes y 192 en CPU por capa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 56 GB verificados en configuracion de 2 GPUs con offload de las 40 capas MoE; no cabe en una unica GPU consumer de 24 GB.
-- GPUs recomendadas: 2 GPUs con 28 GB cada una o superior (por ejemplo, 2x RTX 4090, 2x A6000, A100 80 GB); la configuracion verificada usa 2 GPUs con 56 GB agregados.
-- Offload a CPU: 192 expertos por capa en CPU, con `cpu_moe_threads: 16`; requiere RAM del sistema suficiente para alojar los expertos descargados (el repo completo son ~146 GB, aunque solo una parte reside en CPU en cada momento).
-- Cabe en consumer GPU: no en una sola; si en configuraciones multi-GPU con 2x RTX 4090 (48 GB) solo si se ajusta el reparto, ya que la referencia verificada usa 56 GB. No confirmado en 2x 4090.
-- Opciones de despliegue: TabbyAPI con exllamav3 (soporte nativo de EXL3 y `cpu_moe_split_experts`). Otros runners (vLLM, llama.cpp, Ollama, TGI) no estan confirmados para este formato EXL3.
-- Latencia y throughput: ~23 tok/s de generacion en la configuracion de referencia; latencia no disponible.
-- Limitacion de contexto: `max_seq_len` superior a 131.072 requiere mas VRAM que la que ofrece el split de 2 GPUs en estos ajustes.
+- VRAM estimada: 56 GB verificados por el autor en una configuración de dos GPU, con descarga de expertos MoE a CPU. El repositorio completo ocupa 156,3 GB en disco.
+- GPU recomendadas: dos GPU con un total de 56 GB de VRAM (por ejemplo, 2x RTX 4090 de 24 GB no alcanzan; se requieren 2x A6000, 2x RTX 6000 Ada, 2x L40S o similares). No se especifica el modelo exacto de GPU usado en la verificación.
+- Cabe en GPU de consumidor: no en una sola unidad; requiere reparto entre al menos dos GPU de gama alta o profesionales.
+- Opciones de despliegue: TabbyAPI con exllamav3 y soporte de cpu_moe_split_experts. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato EXL3.
+- Latencia y throughput: ~23 tok/s de generación en la configuración verificada. No se reportan datos de latencia de prefill ni de throughput en batch.
+- Limitación de contexto: max_seq_len superior a 131.072 requiere más VRAM de la disponible en el reparto de dos GPU con estos ajustes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| avar6/DeepSeek-V4-Flash-Vision-Uncensored-exl3-4bpw | 78,08B | 131.072 verificado | EXL3 4,04 bpw | MIT | Offload MoE a CPU, vision, ~23 tok/s en 2 GPUs |
-| orcarouter/DeepSeek-V4-Flash-Vision-Uncensored (base) | 78,08B | no disponible | safetensors sin cuantizar | MIT | Modelo de referencia sin cuantizar; requiere mucha mas VRAM |
-| Alternativas de mismo tamano y tarea | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| DeepSeek-V4-Flash-Vision-Uncensored-exl3-4bpw (este) | 78,1 B (MoE) | 131.072 | EXL3 4 bpw | MIT | Hugging Face, 64 descargas |
+| orcarouter/DeepSeek-V4-Flash-Vision-Uncensored (base) | 78,1 B (MoE) | no disponible | fp16 (156,3 GB) | MIT | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría (mismo tamaño o misma tarea) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo base esta marcado como "uncensored": cabe esperar una menor resistencia a generar contenido sensible, lo que exige filtros y politicas de moderacion adicionales en produccion.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad ni benchmarks en la informacion disponible.
-- Idiomas soportados no documentados; no se puede garantizar un rendimiento uniforme fuera del ingles o el chino sin evaluacion previa.
-- La ventana de contexto esta limitada a 131.072 tokens en la configuracion de hardware de referencia; ampliarla requiere mas VRAM.
-- El formato EXL3 con codebook mul1 solo es compatible con exllamav3/TabbyAPI para el offload de expertos; otros runners pueden no cargar el pack.
-- El rendimiento de 23 tok/s depende de la configuracion exacta (2 GPUs, 56 GB, 16 hilos de CPU); variaciones en CPU, RAM o reparto de expertos alteraran el throughput.
-- La cuantizacion a 4 bits en expertos puede degradar tareas de razonamiento fino o matematicas respecto al modelo sin cuantizar; no se han publicado comparativas de calidad.
-- Aunque la licencia es MIT, el uso comercial del modelo "uncensored" puede conllevar obligaciones adicionales de cumplimiento normativo segun la jurisdiccion.
-- El repositorio tiene muy pocas descargas (29) y ninguna validacion de la comunidad (0 likes); conviene tratar el artefacto con cautela y verificar su integridad antes de usarlo en produccion.
+- La model card no documenta sesgos conocidos ni evaluaciones de seguridad; la variante "Uncensored" implica que los filtros de alineamiento del modelo base pueden estar reducidos o eliminados, con el riesgo asociado de generar contenido inapropiado, ofensivo o dañino.
+- Riesgo de alucinación: no cuantificado en la información disponible; es esperable en modelos de este tamaño, especialmente en tareas de razonamiento multimodal.
+- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado fuera del inglés o del chino sin evaluación previa.
+- La cuantización a 4 bpw introduce pérdida de precisión respecto al modelo base; no se han publicado comparativas de calidad entre ambos.
+- El formato EXL3 está atado a exllamav3 y TabbyAPI; no es portable a vLLM, llama.cpp u otros motores sin reconversión.
+- El codebook mul1 es obligatorio para la descarga de expertos a CPU; packs con mcg no funcionan con cpu_moe_split_experts.
+- La ventana de contexto está limitada a 131.072 tokens en la configuración de referencia; ampliarla requiere más VRAM.
+- El modelo tiene solo 64 descargas y 0 likes en el momento de la ficha, lo que indica poca validación comunitaria.
+- Aunque la licencia es MIT, el uso comercial debe evaluar el cumplimiento normativo en materia de contenido generado y las posibles restricciones derivadas del modelo base.
 
 ## Enlaces
 
-- [Hugging Face: avar6/DeepSeek-V4-Flash-Vision-Uncensored-exl3-4bpw](https://huggingface.co/avar6/DeepSeek-V4-Flash-Vision-Uncensored-exl3-4bpw)
-- [Modelo base: orcarouter/DeepSeek-V4-Flash-Vision-Uncensored](https://huggingface.co/orcarouter/DeepSeek-V4-Flash-Vision-Uncensored)
-- [exllamav3 (repositorio de exllamav3)](https://github.com/turboderp-org/exllamav3)
-- [TabbyAPI](https://github.com/theroyallab/tabbyAPI)
+- Hugging Face (este modelo): https://huggingface.co/avar6/DeepSeek-V4-Flash-Vision-Uncensored-exl3-4bpw
+- Modelo base: https://huggingface.co/orcarouter/DeepSeek-V4-Flash-Vision-Uncensored
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LocalAI models",
-      "url": "https://localai.io/docs/gallery.html",
-      "snippet": "qwen3.8-flash-next-ista-q2_0. Qwen3.8-Flash-Next, a 125B-parameter hybrid mixture-of-experts model, in ISTA-DASLab&#39;s 2-bit GSQ-RCO quantization (Q2_0), ..."
-    },
-    {
-      "title": "Successful takeoff - a ShirakawaE Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/ShirakawaE/successful-takeoff",
-      "snippet": "19.11.2026 ... i1-Q3_K_S.gguf. mradermacher/Qwen3.8-27B-Kimiko-2-BF16-i1-GGUF. 27B • Updated Aug 31 • 1.27k • 1. Note Qwen3.8-27B-Kimiko-2-BF16.i1-Q2_K_S.gguf ..."
-    }
-  ]
+  "sources": []
 }

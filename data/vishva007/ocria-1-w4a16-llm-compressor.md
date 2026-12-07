@@ -2,100 +2,93 @@
 
 ## Resumen
 
-OCRia-1-W4A16-LLM-Compressor es una versión cuantizada a 4 bits de pesos y 16 bits de activaciones (W4A16) del modelo multimodal OCRia-1, desarrollado por LlamaIndex y afinado a partir de Qwen3.5-4B. El modelo original está especializado en el parseo de documentos: convierte imágenes de páginas (PDF renderizado, capturas) en Markdown y HTML estructurado, preservando tablas densas, gráficos y fórmulas. Esta variante concreta la publica el usuario Vishva007 y aplica la receta de cuantización de Intel AutoRound con exportación al formato Compressed-Tensors de llm-compressor, pensado para servirse con vLLM.
+OCRia-1-W4A16-LLM-Compressor es una versión cuantizada a 4 bits en pesos y 16 bits en activaciones (W4A16) del modelo multimodal OCRia-1, desarrollado originalmente por LlamaIndex. El modelo base parte de Qwen/Qwen3.5-4B y está especializado en la conversión de imágenes de documentos (páginas PDF, tablas, gráficos y fórmulas) a Markdown y HTML estructurado. Esta variante concreta ha sido cuantizada por el usuario Vishva007 utilizando Intel AutoRound con el esquema Compressed-Tensors de llm-compressor, lo que permite servir el modelo con vLLM aprovechando los kernels Marlin.
 
-La relevancia de esta ficha radica en que reduce los requisitos de memoria de un modelo de 3.016 millones de parámetros manteniendo en BF16 los módulos críticos para la fidelidad OCR: el codificador visual completo (24 bloques y el patch merger), las proyecciones de atención lineal del bloque GatedDeltaNet, los embeddings y la cabeza de salida. Solo se cuantizan las proyecciones de autoatención estándar y las capas MLP del decodificador de lenguaje.
+El modelo conserva la arquitectura híbrida de Qwen3.5, que combina capas de atención lineal GatedDeltaNet con atención completa y un codificador visual Vision Transformer de 24 bloques. La cuantización se ha aplicado de forma selectiva: solo las proyecciones de self-attention y las capas MLP del decodificador de lenguaje se han comprimido a 4 bits, mientras que el codificador visual, las capas de atención lineal, los embeddings y la cabeza de salida permanecen en BF16 para preservar la fidelidad en la extracción de texto pequeño, tablas densas y etiquetas de gráficos.
 
-Arquitectura híbrida: combina GatedDeltaNet (atención lineal recurrente) con autoatención completa y un Vision Transformer, todo bajo la familia Qwen3.5. El contexto operativo recomendado es de 42k tokens y el modelo está pensado para una imagen por petición, con decodificación greedy y el modo de razonamiento desactivado.
+Con 3.016 millones de parámetros totales y un repositorio de 6,7 GB, esta variante está pensada para despliegues de parsing documental en producción donde el ahorro de VRAM y el throughput importan. Es relevante ahora porque reduce los requisitos de memoria de un modelo multimodal de 4B especializado en OCR, manteniendo la compatibilidad con vLLM y con la API compatible con OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido Qwen3.5: GatedDeltaNet (atención lineal) + autoatención completa + Vision Transformer |
-| Parametros totales | 3.016.209.152 (~3,02B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 42k tokens (configuración de servicio recomendada; longitud nativa no disponible) |
-| Tipos de cuantizacion | W4A16, simétrica, group_size=32; módulos visuales, atención lineal, embeddings y lm_head en BF16 |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer híbrido Qwen3.5 (GatedDeltaNet linear attention + full self-attention + Vision Transformer) |
+| Parametros totales | 3.016.209.152 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 42k tokens en el ejemplo de despliegue vLLM (max-model-len 42k) |
+| Tipos de cuantizacion | W4A16, simétrica, group_size=32; módulos selectivos en BF16 |
+| Idiomas soportados | en |
 | Licencia | ocria-1-license (license: other) |
-| Formato de pesos | safetensors con esquema Compressed-Tensors (llm-compressor); también existen variantes GPTQ y AutoRound |
-| Algoritmo de cuantización | Intel AutoRound (SignRoundConfig, iters=1000, gradient_accumulate_steps=4, batch efectivo 8) |
-| Calibración | 512 muestras, longitud 4096, dataset NeelNanda/pile-10k |
-| Tamaño del repo | 6,7 GB |
-| Pipeline | image-text-to-text |
-| Runtime recomendado | vLLM >= 0.30 con kernels Compressed-Tensors / Marlin |
+| Formato de pesos | safetensors (Compressed-Tensors / llm-compressor), compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base OCRia-1 parte de Qwen3.5-4B y añade un codificador visual con 24 bloques más un patch merger que proyecta los parches de imagen al espacio del decodificador. La parte lingüística usa una arquitectura híbrida: capas con atención lineal recurrente GatedDeltaNet (proyecciones `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b` y `out_proj`) intercaladas con capas de autoatención completa estándar (`q_proj`, `k_proj`, `v_proj`, `o_proj`) y MLPs (`gate_proj`, `up_proj`, `down_proj`). Esta mezcla busca eficiencia en secuencias largas (páginas de documento con miles de tokens visuales) sin renunciar a la calidad de atención global.
+El modelo base OCRia-1 se construye sobre Qwen3.5-4B, un transformer híbrido que intercala capas de atención lineal recurrente GatedDeltaNet con capas de atención completa, e incorpora un codificador visual de 24 bloques con un patch merger. Esta combinación permite procesar páginas de documento de alta resolución manteniendo estabilidad numérica en secuencias largas, algo crítico cuando se renderizan páginas a 300 DPI y se reducen a aproximadamente 4,1 megapíxeles.
 
-El proceso de cuantización de esta variante es selectivo: se cuantizan a 4 bits únicamente las proyecciones de autoatención y las MLP del decodificador, mientras que el codificador visual completo, el merger, las proyecciones de atención lineal, los embeddings y la cabeza de salida permanecen en bfloat16. La calibración se hizo con 512 muestras de 4096 tokens del dataset pile-10k, con `sym=True` y `group_size=32` para compatibilidad con los kernels Marlin de vLLM. No se dispone de información sobre el volumen de tokens de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO en la fase original de OCRia-1.
+La cuantización se realizó con Intel AutoRound (SignRoundConfig, iters=1000, gradient_accumulate_steps=4, batch efectivo de 8) sobre 512 muestras de calibración de NeelNanda/pile-10k con longitud de secuencia 4096. Se aplicó preservación selectiva de capas: el codificador visual completo (model.visual.*), las proyecciones de atención lineal (in_proj_qkv, in_proj_z, in_proj_a, in_proj_b, out_proj), los embeddings y el lm_head se mantienen en bfloat16. Solo las proyecciones q_proj, k_proj, v_proj, o_proj y las capas MLP (gate_proj, up_proj, down_proj) del decodificador se cuantizan a 4 bits. No se dispone de información sobre el número exacto de tokens de entrenamiento ni sobre el pipeline de RLHF/DPO del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Parseo de documentos: convierte imágenes de páginas en Markdown y HTML estructurado, incluyendo encabezados, listas y bloques de código.
-- Extracción de tablas densas preservando la estructura de filas y columnas.
-- Interpretación de gráficos y etiquetas de ejes.
-- Reconocimiento de fórmulas y texto en tamaños pequeños, gracias a mantener el codificador visual sin cuantizar.
-- Grounding de layout: el repositorio incluye `ocria_grounding/` y `fast_layout_models/` para tareas de localización de elementos en la página.
-- Salida multimodal image-text-to-text con una imagen por petición.
-- Plantilla de prompt incluida (`prompt.txt`) que debe usarse como mensaje de sistema.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agéntico.
-- Capacidades multilingües limitadas al inglés.
+- Parsing de documentos: convierte páginas de PDF e imágenes en Markdown y HTML estructurado, incluyendo tablas, listas y jerarquía de encabezados.
+- Reconocimiento de tablas densas: preserva la estructura de tablas complejas gracias a la conservación del codificador visual en BF16.
+- Extracción de fórmulas y gráficos: mantiene la fidelidad en etiquetas de gráficos y fórmulas matemáticas.
+- Layout grounding: incluye utilidades de grounding de layout (ocria_grounding/, fast_layout_models/) empaquetadas en el repositorio.
+- Procesamiento multimodal imagen-texto: pipeline image-text-to-text con una imagen por petición en la configuración recomendada.
+- Integración con tooling de producción: compatible con vLLM, Transformers, AutoGPTQ, AutoRound y TGI según el formato de serialización elegido.
+- API compatible con OpenAI a través del servidor vLLM.
+- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Digitalización masiva de PDFs a Markdown: renderizar cada página a 300 DPI, redimensionar a ~4,1 megapíxeles y enviar una imagen por petición a vLLM con `temperature=0.0` para obtener Markdown reproducible. Adecuado por su ventana de 42k tokens y su salida estructurada.
-- Extracción de tablas financieras o científicas: el modelo mantiene la estructura de filas y columnas en HTML, lo que permite posteriores pipelines de parsing tabular sin postprocesado manual intensivo.
-- Ingesta de documentación técnica para RAG: convertir manuales con fórmulas y diagramas a Markdown limpio antes de trocear y vectorizar, usando el grounding de layout para conservar el orden de lectura.
-- Procesamiento de informes con gráficos: interpretar etiquetas de ejes y leyendas para enriquecer metadatos, aprovechando que el codificador visual permanece en BF16.
-- Archivado y búsqueda documental: indexar escaneos históricos en inglés convirtiéndolos a texto estructurado con un servidor vLLM OpenAI-compatible.
-- Validación de extracción en producción: desplegar la variante Compressed-Tensors junto a las variantes GPTQ y AutoRound (mismos pesos calibrados) para comparar kernels y elegir el de menor latencia en el hardware objetivo.
-- Automatización de facturación y albaranes en inglés: extraer campos tabulares de documentos comerciales con un coste de memoria reducido frente al modelo en BF16.
+- Digitalización masiva de PDFs a Markdown: el modelo convierte páginas renderizadas a 300 DPI en Markdown estructurado, adecuado para pipelines de ingesta documental donde se necesita preservar tablas y jerarquía de secciones. La ventana de 42k tokens permite procesar páginas con mucho contenido textual.
+- Extracción de tablas financieras: gracias a que el codificador visual y el merger permanecen en BF16, el modelo mantiene la estructura de tablas densas, lo que lo hace útil para informes trimestrales y balances que deben convertirse a formatos tabulares procesables.
+- Procesamiento de artículos científicos: la preservación de fórmulas y etiquetas de gráficos permite convertir papers en Markdown con ecuaciones y referencias a figuras, alimentando bases de conocimiento técnicas.
+- Servicio de OCR como API interna: desplegado con vLLM y la API compatible con OpenAI, se puede exponer como endpoint de parsing documental para aplicaciones internas, con decodificación greedy (temperature=0.0) para salidas deterministas.
+- Indexación para RAG documental: la salida Markdown estructurada se puede trocear y vectorizar directamente, mejorando la calidad de recuperación frente a OCR plano, en pipelines de retrieval-augmented generation sobre corpus de PDFs.
+- Automatización de facturas y albaranes: el modelo extrae campos y tablas de documentos comerciales escaneados, integrándose en flujos de contabilidad o ERP mediante el endpoint HTTP de vLLM.
+- Procesamiento de documentación técnica con gráficos: la conservación de las capas de atención lineal en BF16 aporta estabilidad numérica en páginas largas, útil para manuales técnicos con diagramas y tablas de especificaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona el conjunto ParseBench como etiqueta y referencia el paper arXiv:2611.00092, pero no incluye cifras de MMLU, HumanEval, GSM8K ni métricas de parseo para esta variante cuantizada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la etiqueta parsebench pero no incluye cifras concretas de evaluación para esta variante cuantizada ni para el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 6,7 GB en disco; en inferencia con W4A16 y group_size=32 se puede estimar en torno a 3-4 GB para pesos más overhead de activaciones, caché KV y buffers de vLLM. Con `--kv-cache-dtype fp8` y `--gpu-memory-utilization 0.90` se recomienda reservar al menos 8-12 GB para contexto largo (42k).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para producción con contexto completo. En consumer, RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes; tarjetas de 12-16 GB pueden servir con contextos más cortos.
-- Cabe en GPU consumer: sí, en RTX 4090, RTX 3090, RTX 4080 y similares con 12 GB o más, ajustando `--max-model-len`.
-- Opciones de despliegue: vLLM >= 0.30 (recomendado, kernels Compressed-Tensors / Marlin), TGI y AutoGPTQ para la variante GPTQ, AutoRound para su variante, y Transformers con `trust_remote_code=True`. Se requiere `nvcc` disponible porque las capas híbridas de Qwen3.5 compilan kernels Triton/CUDA al arrancar.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio pesa 6,7 GB; con cuantización W4A16 y caché KV en fp8, un despliegue con max-model-len de 42k requiere previsiblemente una GPU con al menos 16-24 GB de VRAM, aunque no se proporcionan cifras exactas en la información disponible.
+- GPU recomendadas: el ejemplo oficial usa vLLM con gpu-memory-utilization 0.90 y requiere toolkit CUDA con nvcc para compilar kernels Triton/CUDA de las capas híbridas al arrancar. GPU de clase profesional (A100, H100, L40S) son adecuadas; una RTX 4090 de 24 GB podría alojar el modelo, pero no se confirma en la documentación.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) y posiblemente en GPUs de 16 GB con contexto reducido, aunque no está verificado en la información disponible.
+- Opciones de despliegue: vLLM >= 0.30 (formato Compressed-Tensors/Marlin), Transformers, AutoGPTQ y TGI según la variante de serialización (GPTQ, AutoRound o LLM-Compressor). Se recomienda habilitar prefix caching y chunked prefill.
+- Latencia y throughput: no disponibles. La configuración recomendada limita a una imagen por prompt y usa decodificación greedy con max_tokens=24576.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OCRia-1-W4A16-LLM-Compressor (esta ficha) | ~3,02B | 42k (servicio) | W4A16 Compressed-Tensors | ocria-1-license | Hugging Face |
-| OCRia-1-W4A16-GPTQ | ~3,02B | 42k (servicio) | W4A16 AutoGPTQ | ocria-1-license | Hugging Face |
-| OCRia-1-W4A16-AutoRound | ~3,02B | 42k (servicio) | W4A16 AutoRound | ocria-1-license | Hugging Face |
-| llamaindex/OCRia-1 (base) | ~3,02B | no disponible | BF16 | ocria-1-license | Hugging Face |
+| OCRia-1-W4A16-LLM-Compressor | 3.016 M | hasta 42k (config vLLM) | W4A16 selectiva | ocria-1-license | Hugging Face (Vishva007) |
+| OCRia-1 (base, LlamaIndex) | no disponible | no disponible | BF16 | ocria-1-license | Hugging Face (llamaindex) |
+| OCRia-1-W4A16-GPTQ (OpenTensorLab) | 3.016 M | hasta 42k | W4A16, formato AutoGPTQ | ocria-1-license | Hugging Face |
+| OCRia-1-W4A16-AutoRound (OpenTensorLab) | 3.016 M | hasta 42k | W4A16, formato AutoRound | ocria-1-license | Hugging Face |
 
-Las tres variantes cuantizadas comparten exactamente los mismos pesos calibrados con SignRound y solo difieren en el esquema de serialización; la comparativa con modelos de otras familias (por ejemplo, parsers OCR multimodales de tamaño similar) no está disponible en la información proporcionada.
+Las tres variantes cuantizadas comparten los mismos pesos de calibración SignRound y solo difieren en el esquema de serialización, por lo que su rendimiento debería ser equivalente; la elección depende del runtime objetivo (vLLM con kernels Marlin, Transformers o AutoGPTQ).
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; el resto de idiomas no está cubierto oficialmente.
-- El modo de razonamiento (etiquetas think) está activado por defecto en la plantilla de chat de Qwen3.5 y rompe el formato Markdown/HTML de OCRia-1: es obligatorio pasar `enable_thinking: False`.
-- Se recomienda decodificación greedy (`temperature=0.0`); otros parámetros de muestreo degradan la estructura de salida.
-- Una imagen por petición (`--limit-mm-per-prompt '{"image": 1}'`); no está pensado para múltiples páginas en un mismo prompt.
-- Riesgo de alucinación en tablas muy densas, fórmulas complejas o texto de muy baja resolución; el preprocesado a ~4,1 megapíxeles es parte del perfil de evaluación y no debe ignorarse.
-- La licencia `ocria-1-license` no es una licencia open source estándar: es imprescindible revisar el archivo LICENSE del repositorio antes de cualquier uso comercial.
-- La cuantización W4A16 puede introducir degradación sutil en comparación con el modelo BF16, aunque se preservan en BF16 los módulos visuales y de atención lineal precisamente para mitigarlo.
-- Requiere `trust_remote_code=True` y compilación de kernels al arrancar, lo que añade tiempo de inicialización y dependencia del toolkit CUDA.
-- El número de descargas (62) y la ausencia de likes indican poca validación comunitaria de esta variante concreta.
+- Idioma: el modelo solo declara soporte para inglés (en); el rendimiento en otros idiomas, incluido el castellano, no está documentado.
+- Modo thinking: el template de chat de Qwen3.5 activa el razonamiento por defecto, lo que rompe el formato de salida Markdown/HTML de OCRia-1. Es obligatorio desactivarlo (enable_thinking: False) en producción.
+- Decodificación: se recomienda temperatura 0.0 (greedy) para salidas deterministas; otros parámetros de muestreo pueden degradar la estructura de la salida.
+- Una imagen por petición: la configuración de referencia limita a una imagen por prompt, lo que condiciona el procesamiento de documentos multipágina.
+- Riesgo de alucinación: como todo modelo generativo, puede inventar contenido en zonas de baja calidad de imagen o en tablas muy densas; no se documentan tasas de error específicas.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Licencia: ocria-1-license (license: other); es necesario revisar el archivo LICENSE del repositorio antes de uso comercial, ya que no es una licencia estándar tipo Apache o MIT.
+- Dependencia de kernels: el arranque con vLLM requiere compilar kernels Triton/CUDA de las capas híbridas, lo que exige nvcc disponible en el entorno.
+- Cuantización selectiva: aunque se preservan los módulos sensibles en BF16, la cuantización W4A16 puede introducir degradaciones menores en comparación con el modelo base en BF16; no se aportan métricas comparativas.
 
 ## Enlaces
 
-- Repositorio de esta variante: https://huggingface.co/Vishva007/OCRia-1-W4A16-LLM-Compressor
-- Variante GPTQ: https://huggingface.co/Vishva007/OCRia-1-W4A16-GPTQ
-- Variante AutoRound: https://huggingface.co/Vishva007/OCRia-1-W4A16-AutoRound
-- Modelo base OCRia-1: https://huggingface.co/llamaindex/OCRia-1
-- Modelo de partida Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio Hugging Face: https://huggingface.co/Vishva007/OCRia-1-W4A16-LLM-Compressor
+- Modelo base: https://huggingface.co/llamaindex/OCRia-1
+- Modelo Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Variante GPTQ: https://huggingface.co/OpenTensorLab/OCRia-1-W4A16-GPTQ
+- Variante AutoRound: https://huggingface.co/OpenTensorLab/OCRia-1-W4A16-AutoRound
 - Intel AutoRound: https://github.com/intel/auto-round
-- Paper referenciado: arXiv:2611.00092
-- Dataset de calibración: https://huggingface.co/datasets/NeelNanda/pile-10k
+- Paper de referencia (arXiv): arxiv:2611.00092

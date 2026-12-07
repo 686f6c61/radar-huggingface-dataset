@@ -58,31 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Zhinao-ChineseModernBert-Embedding-Q8A64-GGUF - Hugging Face",
-      "url": "https://huggingface.co/VelociQ8/Zhinao-ChineseModernBert-Embedding-Q8A64-GGUF",
-      "snippet": "How to use VelociQ8/Zhinao-ChineseModernBert-Embedding-Q8A64-GGUF with llama.cpp ..."
-    },
-    {
-      "title": "qihoo360/Zhinao-ChineseModernBert-Embedding · Hugging Face",
-      "url": "https://huggingface.co/qihoo360/Zhinao-ChineseModernBert-Embedding",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Zhinao-ChineseModernBert-Embedding · Models",
-      "url": "https://www.modelscope.cn/models/360zhinao/Zhinao-ChineseModernBert-Embedding",
-      "snippet": "Zhinao-ChineseModernBert 综合性能超越RoBERTa-wwm-large等大参数量模型。 Zhinao-ChineseModernBert-Embedding 为CMTEB基准榜单Base级参数量最优模型，综合性能超越Qwen3-Embedding-.6B等主流大参数量嵌入模型，在检索、聚类、相似度计算等核心任务上表现突出。"
-    },
-    {
-      "title": "GitHub - Qihoo360/Zhinao-ChineseModernBert",
-      "url": "https://github.com/Qihoo360/Zhinao-ChineseModernBert",
-      "snippet": "Zhinao-ChineseModernBert 综合性能超越RoBERTa-wwm-large等大参数量模型。 Zhinao-ChineseModernBert-Embedding 为CMTEB基准榜单Base级参数量最优模型，综合性能超越Qwen3-Embedding-.6B等主流大参数量嵌入模型，在检索、聚类、相似度计算等核心任务上表现突出。"
-    },
-    {
-      "title": "Zhinao-ChineseModernBert · Models",
-      "url": "https://www.modelscope.cn/models/360zhinao/zhinao-chinesemodernbert/summary",
-      "snippet": "Zhinao-ChineseModernBert 综合性能超越RoBERTa-wwm-large等大参数量模型。 Zhinao-ChineseModernBert-Embedding 为CMTEB基准榜单Base级参数量最优模型，综合性能超越Qwen3-Embedding-.6B等主流大参数量嵌入模型，在检索、聚类、相似度计算等核心任务上表现突出。"
-    }
-  ]
+  "sources": []
 }

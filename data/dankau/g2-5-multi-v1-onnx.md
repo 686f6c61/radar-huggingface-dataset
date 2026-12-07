@@ -2,79 +2,84 @@
 
 ## Resumen
 
-Este repositorio contiene una exportación a formato ONNX del modelo `fastino/gliner2.5-multi-v1`, desarrollado por Fastino y convertido por DanKau para su uso en el servicio de IA no estructurada SPAI de SecuPi. El modelo original es un extractor de entidades basado en la arquitectura *boundary* (BoundaryExtractor), que predice los límites de inicio y fin de las entidades en lugar de puntuar una cuadrícula de spans de ancho fijo como hacía GLiNER original. Esta conversión permite ejecutar el modelo sin dependencia de PyTorch, únicamente con ONNX Runtime, lo que facilita su integración en entornos Java o en pipelines de producción ligeros.
+DanKau/g2.5-multi-v1-onnx es una exportación a ONNX Runtime del modelo fastino/gliner2.5-multi-v1, un extractor de entidades (NER) de tipo zero-shot basado en una arquitectura de *boundary* (BoundaryExtractor) en lugar del clásico grid de spans. El modelo original lo desarrolla Fastino; esta versión lo redistribuye DanKau en formato ONNX con licencia Apache 2.0 heredada, lo que permite ejecutar la inferencia sin dependencia de PyTorch.
 
-El export se compone de tres grafos ONNX: un encoder basado en mDeBERTa-v3-base, un head de límites (boundary head) completo y un clasificador final. El repositorio incluye también el tokenizador y los ficheros de configuración necesarios. La licencia es Apache 2.0, heredada del modelo base, y el tamaño total del repositorio es de 1,1 GB. No se proporcionan datos sobre el número de parámetros, la longitud de contexto ni los idiomas soportados en la información disponible.
+La relevancia de esta exportación es práctica: elimina la necesidad de cargar el stack de PyTorch en producción, reduce el peso del despliegue y ofrece una variante optimizada para GPU (`encoder_cuda.onnx`) con una mejora de velocidad de aproximadamente 1,3x respecto al encoder estándar. El repositorio ocupa 2,2 GB e incluye el encoder mDeBERTa-v3-base, la cabeza de frontera completa y la cabeza de clasificación.
+
+El modelo resuelve el problema de la extracción de información estructurada zero-shot: dado un texto y un conjunto de etiquetas definidas en tiempo de inferencia, devuelve los spans de entidad correspondientes. Al estar basado en mDeBERTa-v3-base, hereda capacidades multilingües del encoder subyacente, aunque la model card no detalla la lista concreta de idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BoundaryExtractor (encoder mDeBERTa-v3-base + head de límites + clasificador) |
+| Arquitectura | Transformer encoder mDeBERTa-v3-base con cabeza de extracción por fronteras (BoundaryExtractor) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (export ONNX sin cuantizar) |
-| Idiomas soportados | no disponible (el modelo base es multilingüe, pero no se especifica la lista) |
+| Tipos de cuantizacion | no disponible (exportación ONNX en precisión original; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (el encoder base mDeBERTa-v3 es multilingüe, pero la model card no enumera idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (ficheros `.onnx`) |
+| Formato de pesos | ONNX (`encoder.onnx`, `encoder_cuda.onnx`, `boundary.onnx`, `classifier.onnx`) más tokenizer en JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura *boundary* de GLiNER2.5, que en lugar de generar una cuadrícula de spans candidatos de ancho fijo, predice directamente los límites de las entidades. El encoder es mDeBERTa-v3-base, que procesa el prompt estructurado `( [P] entities ( [E] label … ) ) [SEP_TEXT] <texto en minúsculas>`. A partir de las representaciones ocultas, se extraen los estados de las posiciones `[E]` como *query states* y los estados del primer sub-token de cada palabra como *token states*. El head de límites (fichero `boundary.onnx`) combina estos estados para generar un pool de candidatos con sus logits de par, y el clasificador final (`classifier.onnx`) asigna una puntuación a cada candidato.
+La arquitectura combina un encoder mDeBERTa-v3-base que procesa conjuntamente el prompt de esquema y el texto de entrada, con una cabeza de extracción por fronteras. A diferencia de los modelos GLiNER clásicos, que puntúan un grid de spans de anchura fija, esta variante predice directamente dónde empiezan y terminan las entidades, lo que elimina la necesidad de un `span_rep.onnx` y de un `count_embed.onnx`. La cabeza de frontera integra el encoder de fronteras, la cabeza de consulta (*query head*), el pool de candidatos y el scorer de pares; la cabeza de clasificación mantiene el contrato de GLiNER2: `Linear(768→1536) → ReLU → Linear(1536→1)`.
 
-El entrenamiento del modelo original no está documentado en la información proporcionada; no se especifican los datos de entrenamiento, el número de tokens ni si se aplicaron técnicas como RLHF o DPO. La exportación ONNX se realizó con dos adaptaciones técnicas: se preservó la estabilidad del orden en `torch.sort` plegando la posición en la clave, y se sustituyó `torch.eye` booleano por una comparación con `arange` para evitar el kernel booleano ausente en ONNX Runtime. La verificación contra PyTorch nativo muestra conjuntos de candidatos idénticos con una diferencia máxima de puntuación de 2,1e-05.
+El prompt de inferencia es idéntico al de GLiNER2: `( [P] entities ( [E] label … ) ) [SEP_TEXT] <texto en minúsculas>`. Los estados de consulta se obtienen en las posiciones `[E]` y los estados de token en el primer sub-token de cada palabra (`token_pooling: "first"`). La cabeza de frontera devuelve `pair_logits` de forma `[1, n_labels, 192]`, `candidate_indices` de forma `[1, n_labels, 192, 2]` con índice final exclusivo, `candidate_valid` y `null_logits`. No se documentan en la información disponible los detalles del entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). La exportación sí documenta dos adaptaciones técnicas: la sustitución de `torch.sort(..., stable=True)` por una clave que incorpora la posición, y la sustitución de `torch.eye` booleano por una comparación con `arange` para evitar kernels no soportados en ONNX Runtime. La verificación frente a PyTorch nativo reporta diferencias máximas de puntuación de 2,1e-05 y conjuntos de candidatos idénticos.
 
 ## Capacidades
 
-- Extracción de entidades nombradas (NER) mediante clasificación de tokens, con predicción de límites de entidad.
-- Soporte de etiquetas arbitrarias definidas por el usuario a través del prompt estructurado (zero-shot NER).
-- Procesamiento de texto en minúsculas, según el prompt especificado.
-- Salida de candidatos con índices de palabras (límite exclusivo) y puntuaciones de confianza.
-- Deduplicación de spans solapados por etiqueta, manteniendo el candidato de mayor puntuación.
-- Ejecución sin dependencia de PyTorch gracias al formato ONNX, integrable en Java u otros lenguajes mediante ONNX Runtime.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- Extracción de entidades zero-shot: permite definir las etiquetas en tiempo de inferencia mediante el prompt de esquema, sin reentrenamiento.
+- Token classification / information extraction: salida de spans con fronteras a nivel de palabra.
+- Multilingüe por herencia del encoder mDeBERTa-v3-base, aunque sin lista explícita de idiomas en la model card.
+- Manejo de solapamientos: el pool de candidatos incluye spans solapados de la misma etiqueta y se resuelve por puntuación y supresión de solapamientos.
+- Inferencia sin PyTorch: ejecutable únicamente con ONNX Runtime.
+- Variante optimizada para GPU con reescritura de las operaciones de posición relativa de DeBERTa.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Extracción de entidades en documentos legales: el modelo puede identificar cláusulas, partes contratantes, fechas y montos en contratos, gracias a su capacidad de definir etiquetas arbitrarias en el prompt.
-- Anonimización de datos personales (PII): al detectar nombres, direcciones, DNI o correos electrónicos, el modelo permite enmascarar o eliminar información sensible antes de publicar documentos.
-- Procesamiento de facturas y recibos: extracción de campos estructurados como número de factura, importe, IVA o proveedor a partir de texto libre.
-- Análisis de historiales clínicos: identificación de medicamentos, diagnósticos, síntomas y dosis en notas médicas no estructuradas.
-- Búsqueda semántica en bases de conocimiento: el modelo puede extraer entidades de artículos o informes para alimentar índices o grafos de conocimiento.
-- Integración en pipelines de datos en Java: al ser ONNX, puede ejecutarse dentro de servicios Java con ONNX Runtime sin necesidad de un runtime de Python, como hace SecuPi en su servicio SPAI.
+- Extracción de entidades en pipelines de datos no estructurados: procesar documentos, correos o informes y extraer campos como personas, organizaciones, fechas o importes definiendo las etiquetas en el prompt, sin entrenar un modelo específico.
+- Procesamiento por lotes en servidores sin GPU ni PyTorch: al ser una exportación ONNX, se puede desplegar en entornos ligeros con ONNX Runtime, reduciendo dependencias y tiempo de arranque.
+- Enriquecimiento de bases de datos y motores de búsqueda: extraer entidades de registros para poblar índices o metadatos de forma automática.
+- Anonimización y cumplimiento normativo: detectar nombres, direcciones u otros identificadores personales en textos para su redacción previa antes de almacenarlos.
+- Extracción de información en dominios especializados: definir esquemas de etiquetas propios (por ejemplo, términos legales o financieros) y aplicarlos sobre corpus nuevos sin reentrenamiento.
+- Despliegue en GPU con latencia reducida: usar `encoder_cuda.onnx` en entornos con GPU para acelerar aproximadamente 1,3x el encoder respecto a la variante estándar.
+- Integración en aplicaciones de escritorio o edge: el formato ONNX permite empaquetar el modelo en aplicaciones sin el peso del stack de PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que la exportación fue verificada contra PyTorch nativo, con conjuntos de candidatos idénticos y una diferencia máxima de puntuación de 2,1e-05, pero no se proporcionan métricas de precisión, recall o F1 sobre conjuntos de datos estándar.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio pesa 1,1 GB, por lo que se estima que el modelo completo puede cargarse en memoria con unos 2-3 GB de RAM/VRAM, aunque no se especifica el consumo exacto.
-- Al ser ONNX, puede ejecutarse tanto en CPU como en GPU mediante ONNX Runtime. En CPU, la latencia dependerá del número de palabras y etiquetas; en GPU, se recomienda al menos 4 GB de VRAM para un uso cómodo.
-- No se indican GPUs específicas recomendadas. Dado el tamaño, una GPU consumer como una RTX 3060 o superior sería suficiente para inferencia en lote pequeño.
-- Opciones de despliegue: ONNX Runtime (C++, Python, Java, C#), o cualquier runtime compatible con ONNX. No se menciona compatibilidad con vLLM, llama.cpp u Ollama, ya que no es un modelo generativo.
-- No se proporcionan datos de latencia o throughput estimados.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 2,2 GB, por lo que la inferencia en FP32 requiere del orden de varios GB de memoria, dependiendo del tamaño de lote y de la longitud de secuencia.
+- GPU recomendadas: no se especifican; la variante `encoder_cuda.onnx` está pensada para ejecución en GPU, mientras que `encoder.onnx` es preferible en CPU.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible, aunque el tamaño del encoder (mDeBERTa-v3-base) sugiere que podría caber en GPUs de consumo con memoria suficiente.
+- Opciones de despliegue: ONNX Runtime (CPU y GPU); el script `verify_gliner25_export.py` del tooling de exportación sirve como referencia ejecutable.
+- Latencia y throughput: no disponibles; solo se documenta una mejora de aproximadamente 1,3x en GPU para `encoder_cuda.onnx` frente a `encoder.onnx`, y que esta variante es más lenta en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para una comparativa cuantitativa con otros modelos de extracción de entidades. El modelo base `fastino/gliner2.5-multi-v1` es la referencia directa, y este repositorio es una conversión ONNX del mismo. Otros modelos comparables en el espacio de NER zero-shot serían GLiNER original o modelos basados en DeBERTa, pero no se dispone de datos de rendimiento en esta información. Se recomienda consultar la ficha del modelo base para obtener métricas comparativas.
+| Modelo | Arquitectura | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DanKau/g2.5-multi-v1-onnx | mDeBERTa-v3-base + boundary head | no disponible | Apache 2.0 | ONNX | Exportación sin PyTorch; variante GPU optimizada |
+| fastino/gliner2.5-multi-v1 | mDeBERTa-v3-base + boundary head | no disponible | Apache 2.0 | PyTorch (safetensors) | Modelo base del que deriva esta exportación |
+| GLiNER2 (exportaciones estándar) | mDeBERTa-v3-base + span grid | no disponible | Apache 2.0 | ONNX | Arquitectura de grid de spans; incluye `span_rep.onnx` y `count_embed.onnx` |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos, pero al ser un modelo multilingüe basado en mDeBERTa, puede presentar sesgos derivados de los datos de entrenamiento del encoder.
-- Riesgo de alucinación: al ser un extractor de entidades, puede generar etiquetas o límites incorrectos en textos ambiguos o fuera de dominio.
-- Limitaciones de contexto: no se especifica la longitud máxima de contexto; el modelo procesa el prompt y el texto juntos, por lo que textos muy largos podrían superar el límite del encoder.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe mantener la atribución al modelo base (Fastino) y a esta conversión.
-- La exportación ONNX no incluye cuantización; el tamaño de 1,1 GB puede ser elevado para despliegues en dispositivos con recursos limitados.
-- El prompt debe construirse exactamente como se indica en la model card; cualquier variación puede degradar el rendimiento.
-- La deduplicación de spans solapados se realiza por etiqueta; si se necesitan múltiples entidades del mismo tipo solapadas, el comportamiento puede no ser el esperado.
+- No se documentan sesgos conocidos del modelo ni del dataset de entrenamiento.
+- Riesgo de alucinación de entidades: como extractor zero-shot, puede producir spans con puntuaciones altas para etiquetas mal definidas o ambiguas; se recomienda calibrar el umbral (`sigmoid(pair_logit) >= threshold`).
+- El texto debe pasarse en minúsculas según el prompt documentado; un preprocesado incorrecto puede degradar la extracción.
+- La lista de idiomas soportados no está documentada; el rendimiento multilingüe se infiere del encoder base, no de una evaluación publicada.
+- La longitud máxima de contexto no está especificada en la información disponible.
+- El pool de candidatos contiene spans solapados de la misma etiqueta de forma intencionada; es responsabilidad del integrador aplicar la supresión de solapamientos por etiqueta para replicar el comportamiento de referencia.
+- Licencia Apache 2.0 heredada del modelo base: permite uso comercial, pero requiere atribución a Fastino como autor original del modelo.
+- Esta exportación redistribuye los mismos pesos en otra serialización; no aporta mejoras de precisión respecto al modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/DanKau/g2.5-multi-v1-onnx
 - Modelo base: https://huggingface.co/fastino/gliner2.5-multi-v1
-- Export ONNX de GLiNER2 multi-v1 (repositorio relacionado): https://huggingface.co/DanKau/gliner2-multi-v1-onnx
-- Export ONNX de GLiNER2.5 multi-v1 (otro autor): https://huggingface.co/jugaadsrl/gliner2.5-multi-v1-onnx
-- ONNX Model Zoo: https://github.com/onnx/models
-- ONNX Runtime Models: https://onnxruntime.ai/models
+- Organización Fastino: https://huggingface.co/fastino

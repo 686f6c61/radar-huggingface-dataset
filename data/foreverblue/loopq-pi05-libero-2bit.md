@@ -2,87 +2,87 @@
 
 ## Resumen
 
-LoopQ-pi05-libero-2bit es un checkpoint del modelo vision-language-action π₀.₅ (pi05) de Physical Intelligence, cuantizado a 2 bits por peso mediante la técnica LoopQ descrita en el artículo "Quantizing in the Loop: Drift-Aware Ultra-Low-Bit Vision-Language-Action Models". Lo publica el usuario ForeverBlue en Hugging Face y está calibrado y afinado sobre el benchmark de manipulación robótica LIBERO, siendo compatible también con LIBERO-Plus. El modelo resultante es un reemplazo directo del checkpoint `pi05_libero` de openpi, lo que facilita su integración en pipelines existentes.
+LoopQ-pi05-libero-2bit es un checkpoint del modelo vision-language-action (VLA) π₀.₅ (pi05) de Physical Intelligence, cuantizado a 2 bits por peso mediante el metodo LoopQ descrito en el paper "Quantizing in the Loop: Drift-Aware Ultra-Low-Bit Vision-Language-Action Models" (arXiv:2611.30178). Lo publica el usuario ForeverBlue en Hugging Face, con codigo y protocolo de evaluacion en el repositorio deep-efficiency-ntu/LoopQ. El modelo resuelve el problema del coste de memoria y computo de los VLA en robotica: comprime las 414 capas lineales del backbone y del experto de accion a 2 bits, manteniendo el comportamiento del checkpoint original.
 
-La relevancia de este checkpoint radica en la cuantización extrema: las 414 capas lineales del backbone y del action expert se almacenan a 2 bits por peso, lo que reduce drásticamente el espacio de almacenamiento y los requisitos de memoria frente al modelo original en BF16. Los pesos se decodifican a BF16 en tiempo de carga, por lo que el checkpoint resultante es un fichero safetensors estándar de openpi. El modelo cuenta con 3.616.757.520 parámetros totales y un repositorio de 9,1 GB.
+El checkpoint esta calibrado y afinado sobre el benchmark LIBERO y es compatible tambien con LIBERO-Plus. Es un reemplazo directo (drop-in) del checkpoint `pi05_libero` de openpi: se carga con la misma configuracion y los mismos scripts de evaluacion. Con 3.616.757.520 parametros totales (unos 3,6 mil millones) y un repositorio de 9,1 GB, esta pensado para investigadores que necesitan ejecutar politicas VLA en hardware con recursos limitados.
 
-Al tratarse de un modelo de robótica orientado a políticas de acción (no un LLM conversacional), su uso está acotado a la inferencia de acciones a partir de observaciones visuales y de lenguaje en entornos de manipulación. La licencia combina Apache 2.0 con los términos de uso de Gemma para los pesos de PaliGemma.
+La relevancia actual es doble: por un lado, la cuantizacion a 2 bits en VLA es un paso poco explorado frente a los 4 u 8 bits habituales; por otro, el metodo LoopQ aborda el "drift" (deriva) que aparece al cuantizar modelos que se entrenan y despliegan en bucle cerrado, un fenomeno que degrada especialmente las politicas de control robotico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (π₀.₅ / pi05) con backbone PaliGemma y action expert; capas lineales cuantizadas a 2 bits (LoopQ) |
-| Parametros totales | 3.616.757.520 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Vision-language-action (VLA) π₀.₅, transformer con backbone vision-language y experto de accion; 414 capas lineales cuantizadas a 2 bits |
+| Parametros totales | 3.616.757.520 (aproximadamente 3,6 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2 bits por peso (414 capas lineales), decodificados a BF16 en carga |
+| Tipos de cuantizacion | 2 bits por peso en todas las capas lineales del backbone y del experto de accion; pesos decodificados a BF16 en el safetensors |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 con Gemma Terms of Use (apache-2.0-and-gemma-terms) |
-| Formato de pesos | safetensors (checkpoint PyTorch estándar de openpi) |
+| Licencia | Apache 2.0 con Gemma Terms of Use para los pesos de PaliGemma (apache-2.0-and-gemma-terms) |
+| Formato de pesos | safetensors (checkpoint PyTorch estandar de openpi) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura π₀.₅ de Physical Intelligence, un modelo vision-language-action que combina un backbone de visión-lenguaje (PaliGemma) con un módulo experto de acciones que genera secuencias de comandos motores. Sobre esta base, LoopQ aplica una cuantización ultrabaja a 2 bits por peso en todas las capas lineales del backbone y del action expert, 414 capas en total. La técnica "Quantizing in the Loop" incorpora un tratamiento consciente de la deriva (drift-aware) para preservar el comportamiento de la política tras la cuantización agresiva.
+El modelo parte de π₀.₅ (pi05) de Physical Intelligence, un VLA que combina un backbone vision-language (derivado de PaliGemma, segun la licencia) con un experto de accion que genera comandos motores a partir de observaciones visuales e instrucciones en lenguaje natural. El checkpoint aplica cuantizacion post-entrenamiento de 2 bits a las 414 capas lineales del backbone y del experto de accion. Los pesos se almacenan decodificados a BF16 en el fichero `model.safetensors`, junto con las estadisticas de normalizacion y la configuracion de `pi05_libero` en `assets/` y `config.json`.
 
-El checkpoint se ha calibrado y afinado específicamente sobre LIBERO, y el mismo checkpoint funciona en LIBERO-Plus según la model card. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon etapas de RLHF o DPO. Los pesos cuantizados se almacenan decodificados a BF16 dentro del fichero safetensors, de modo que el checkpoint es un reemplazo directo del `pi05_libero` original en openpi.
+El metodo LoopQ se describe como "drift-aware": calibra y afina el modelo cuantizado teniendo en cuenta la deriva que se acumula cuando el modelo se ejecuta en bucle cerrado (las acciones generadas alimentan observaciones futuras). El checkpoint esta calibrado y afinado sobre LIBERO, y el mismo checkpoint funciona en LIBERO-Plus. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO; tampoco se especifican innovaciones de decodificacion (decodificacion especulativa, atencion lineal, etc.) mas alla de la propia cuantizacion a 2 bits.
 
 ## Capacidades
 
-- Generación de acciones robóticas a partir de observaciones multimodales (imagen y lenguaje) en tareas de manipulación.
-- Comprensión visión-lenguaje heredada del backbone PaliGemma.
-- Ejecución de políticas de manipulación calibradas para el benchmark LIBERO.
-- Compatibilidad con LIBERO-Plus con el mismo checkpoint.
-- Integración directa con el ecosistema openpi mediante `policy_config.create_trained_policy`.
-- Inferencia de acciones por lotes mediante `policy.infer(observation)["actions"]`.
-- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, audio ni modos de razonamiento explícito.
+- Generacion de acciones roboticas a partir de observaciones visuales e instrucciones en lenguaje natural (vision-language-action).
+- Control de politicas en entornos de manipulacion del benchmark LIBERO y LIBERO-Plus.
+- Sustitucion directa del checkpoint `pi05_libero` de openpi, con la misma API `policy.infer(observation)["actions"]`.
+- Inferencia con pesos de 2 bits decodificados a BF16, lo que reduce el espacio de almacenamiento del checkpoint respecto al modelo original.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el modelo ejecuta politicas de control, no agentes conversacionales.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): vision integrada en la arquitectura VLA; no se documentan otras.
 
 ## Casos de uso
 
-- Evaluación de investigación en manipulación robótica: usar el checkpoint como referencia cuantizada para reproducir los resultados de LIBERO y LIBERO-Plus con el protocolo de openpi, comparando la degradación frente al modelo en BF16.
-- Despliegue en hardware con memoria limitada: al reducir el peso de las capas lineales a 2 bits, el checkpoint de 9,1 GB permite ejecutar la política en entornos donde el modelo original en BF16 no cabría, manteniendo la decodificación a BF16 en carga.
-- Prototipado de políticas VLA en laboratorio: sustituir el checkpoint `pi05_libero` por este en scripts existentes de openpi sin cambios de código, gracias a su compatibilidad directa.
-- Investigación sobre cuantización ultrabaja: servir como artefacto de referencia para estudiar el impacto de 2 bits por peso en políticas visión-lenguaje-acción y validar la técnica LoopQ.
-- Benchmarking comparativo de cuantización: medir la tasa de éxito en tareas LIBERO frente a variantes de mayor precisión para caracterizar la relación entre bits y rendimiento de la política.
-- Reproducibilidad de artículos: emplear el checkpoint junto con el repositorio LoopQ para replicar las evaluaciones por episodio publicadas por los autores.
+- Investigacion en cuantizacion de VLA: permite reproducir y extender los experimentos del paper LoopQ comparando el rendimiento a 2 bits frente al checkpoint original de pi05 en LIBERO.
+- Evaluacion en robotica de manipulacion: se usa con los scripts de evaluacion de LIBERO y LIBERO-Plus de openpi para medir tasas de exito en tareas de pick-and-place, apilamiento y apertura de cajones.
+- Despliegue en hardware con memoria limitada: al almacenar los pesos a 2 bits (decodificados a BF16 en carga), el checkpoint de 9,1 GB facilita probar politicas VLA en estaciones con menos VRAM que las necesarias para el modelo completo.
+- Base para fine-tuning en dominios robotico especificos: al ser un checkpoint openpi estandar, se puede partir de el para adaptar la politica a nuevas tareas o entornos con el pipeline de entrenamiento de openpi.
+- Docencia y divulgacion: sirve como ejemplo reproducible de cuantizacion extrema en modelos de accion, con codigo y resultados por episodio publicados en el repositorio LoopQ.
+- Comparativas de metodos de cuantizacion: util como linea base de 2 bits frente a alternativas de 4 u 8 bits en estudios de compresion de VLA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv:2611.30178) y al repositorio de GitHub para el protocolo de evaluacion y los resultados por episodio, pero no incluye cifras concretas de LIBERO ni LIBERO-Plus.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 9,1 GB y los pesos se decodifican a BF16 en carga, por lo que la memoria en ejecución será sustancialmente mayor que el tamaño del fichero.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: no disponible; depende de la memoria requerida tras la decodificación a BF16.
-- Opciones de despliegue: openpi (PyTorch) mediante `policy_config.create_trained_policy`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 9,1 GB y los pesos se decodifican a BF16, por lo que la huella en memoria al cargar el modelo es del orden de los 7-8 GB de pesos mas el coste de activaciones y del backbone visual; se recomienda al menos 16 GB de VRAM para margen.
+- GPU recomendadas: no especificadas por el autor; por tamano, cabria en RTX 4090 (24 GB), A100 (40/80 GB) y H100.
+- Compatibilidad con GPU de consumo: probable en RTX 4090 y, con margen ajustado, en GPUs de 16 GB; no confirmado por el autor.
+- Opciones de despliegue: openpi (PyTorch) mediante `policy_config.create_trained_policy`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LoopQ-pi05-libero-2bit | 3.616.757.520 | no disponible | 2 bits (414 capas), decodificado a BF16 | Apache 2.0 + Gemma Terms | Hugging Face (ForeverBlue) |
-| π₀.₅ LIBERO (openpi, referencia) | no disponible | no disponible | BF16 | Apache 2.0 + Gemma Terms | openpi (Physical Intelligence) |
-| Otras variantes cuantizadas de pi05 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LoopQ-pi05-libero-2bit | 3,6 mil millones | no disponible | 2 bits (414 capas lineales) | Apache 2.0 + Gemma Terms | Hugging Face (64 descargas) |
+| pi05_libero (openpi) | no disponible en la informacion | no disponible | BF16 (sin cuantizar) | Apache 2.0 + Gemma Terms | GitHub Physical-Intelligence/openpi |
+| Otros VLA cuantizados a 4/8 bits | no disponible | no disponible | 4 u 8 bits | no disponible | no disponible |
 
-La comparación cuantitativa de rendimiento entre este checkpoint y el modelo original en BF16 no está disponible en la información proporcionada.
+La comparacion directa mas relevante es con el checkpoint original `pi05_libero`, del que este modelo es reemplazo directo; no se dispone de cifras de rendimiento comparadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en robótica (pipeline `robotics`): no es un LLM de propósito general y no debe emplearse para tareas conversacionales.
-- La cuantización a 2 bits por peso puede degradar la precisión de la política frente al checkpoint original en BF16; no se dispone de datos de degradación en la información proporcionada.
-- El checkpoint está calibrado y afinado sobre LIBERO, por lo que su generalización a otros entornos o tareas de manipulación no está garantizada.
-- Riesgo de alucinación y de acciones incorrectas inherente a los modelos visión-lenguaje-acción; requiere supervisión en entornos reales.
-- Idiomas soportados no documentados.
-- Restricciones de licencia: Apache 2.0 combinada con los Gemma Terms of Use para los pesos de PaliGemma; es necesario revisar ambas antes de un uso comercial.
-- El repositorio tiene un número muy bajo de descargas (19) y ningún "like", lo que sugiere escasa validación comunitaria.
-- No se documentan limitaciones de longitud de contexto por falta de datos.
+- La cuantizacion a 2 bits puede degradar la precision de las acciones generadas; el paper aborda el drift, pero no se aportan cifras de degradacion en la model card.
+- Riesgo de alucinacion: no aplica en el sentido conversacional, pero el modelo puede generar acciones incorrectas o inseguras en entornos fisicos; requiere supervision en despliegues reales.
+- Limitaciones de contexto e idioma: no documentadas; la model card no especifica ventana de contexto ni idiomas.
+- Restricciones de licencia: Apache 2.0 con Gemma Terms of Use para los pesos de PaliGemma; el uso comercial esta sujeto a ambas licencias y conviene revisar el enlace de licencia de openpi.
+- El checkpoint esta calibrado y afinado sobre LIBERO; su generalizacion a otros entornos roboticos no esta garantizada.
+- Dependencia del ecosistema openpi: la carga y evaluacion requieren la libreria openpi y su configuracion `pi05_libero`.
+- Repositorio con pocas descargas (64) y un solo like: poca validacion comunitaria hasta la fecha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ForeverBlue/LoopQ-pi05-libero-2bit
-- Repositorio LoopQ (código, protocolo de evaluación y resultados): https://github.com/ForeverBlue816/LoopQ
+- Paper: https://arxiv.org/abs/2611.30178
+- Codigo, evaluacion y resultados por episodio: https://github.com/deep-efficiency-ntu/LoopQ
 - openpi (Physical Intelligence): https://github.com/Physical-Intelligence/openpi
-- Licencia openpi: https://github.com/Physical-Intelligence/openpi/blob/main/LICENSE
-- Logo LoopQ: https://raw.githubusercontent.com/ForeverBlue816/LoopQ/main/assets/logo.svg
+- Licencia de openpi: https://github.com/Physical-Intelligence/openpi/blob/main/LICENSE

@@ -2,115 +2,125 @@
 
 ## Resumen
 
-MiniCPM5-2B-NVFP4A16 es una cuantización NVFP4 de solo pesos (W4A16) del modelo openbmb/MiniCPM5-2B, publicada por puretensor. Se trata de un checkpoint de prueba, no afiliado ni respaldado por OpenBMB, que reduce el tamaño del repositorio de 5,03 GB en BF16 a 2,18 GB manteniendo las activaciones en 16 bits. La cuantización se aplica únicamente a las capas `Linear` de los 42 bloques del transformer; embeddings, cabeza de salida, normas y activaciones permanecen en BF16.
+MiniCPM5-2B-NVFP4A16 es una versión cuantizada del modelo openbmb/MiniCPM5-2B, publicada por PureTensor. Se trata de un checkpoint de prueba que aplica cuantización NVFP4 (4 bits en pesos) manteniendo las activaciones en 16 bits, es decir, un esquema W4A16. El resultado es un archivo de 2,18 GB frente a los 5,03 GB del modelo BF16 original, lo que reduce aproximadamente el 57 % del peso en disco y memoria.
 
-El modelo base es un transformer de 2.516.756.480 parámetros (aproximadamente 2,5 mil millones) orientado a generación de texto conversacional. Esta versión cuantizada emplea el esquema `NVFP4A16` de compressed-tensors: valores de 4 bits en formato E2M1, una escala FP8 E4M3 por cada grupo de 16 elementos y una escala FP32 por tensor. El método de cuantización es GPTQ con `block_size` 128, `dampening_frac` 0.01 y `actorder` estático.
+El modelo base MiniCPM5-2B es un transformer de 2.516.756.480 parámetros (unos 2,5 mil millones) con licencia Apache 2.0, orientado a generación de texto conversacional. Esta versión cuantizada emplea GPTQ con `block_size` 128, `dampening_frac` 0.01 y `actorder` estático, calibrado sobre las primeras 512 muestras de `mlabonne/open-perfectblend` con hasta 2.048 tokens por muestra. Se distribuye en formato compressed-tensors y es compatible con vLLM y transformers.
 
-La relevancia de esta ficha reside en que el autor documenta con rigor el compromiso calidad/rendimiento: la cuantización pierde 2,69 puntos en MMLU y 4,02 en GSM8K frente a BF16, pero acelera la inferencia entre un 28 % y un 53 % en vLLM según la concurrencia. Es un caso útil para evaluar si el ahorro de VRAM y el aumento de throughput compensan la degradación en tareas de razonamiento y matemáticas.
+La relevancia de esta ficha es doble: por un lado, demuestra el estado actual de las técnicas de cuantización de 4 bits sobre GPUs Blackwell (compute capability 12.0), y por otro, documenta con transparencia el coste en calidad que implica ese ahorro de memoria. El propio autor reporta una pérdida de 2,69 puntos en MMLU y 4,02 puntos en GSM8K respecto a BF16, a cambio de un incremento de throughput de entre 1,28x y 1,53x según concurrencia. No es un checkpoint para producción crítica, sino una referencia útil para evaluar el compromiso calidad/memoria/velocidad en hardware FP4 nativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (42 bloques), modelo base MiniCPM5-2B |
-| Parametros totales | 2.516.756.480 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | NVFP4A16 (W4A16): pesos 4-bit E2M1, escala FP8 E4M3 por grupo de 16, escala FP32 por tensor; GPTQ |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (familia LLaMA, `llama` en transformers); 42 bloques transformer |
+| Parametros totales | 2.516.756.480 (~2,5 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (la calibracion uso ventanas de 2.048 tokens) |
+| Tipos de cuantizacion | NVFP4A16: pesos 4 bits E2M1, escala FP8 E4M3 por grupo de 16, escala FP32 por tensor; activaciones 16 bits; GPTQ |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors `nvfp4-pack-quantized`) |
+| Formato de pesos | safetensors (compressed-tensors, `nvfp4-pack-quantized`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint cuantizado parte de los pesos BF16 oficiales de openbmb/MiniCPM5-2B, un transformer de 42 bloques con 2.516.756.480 parámetros. La cuantización se aplica exclusivamente a las capas `Linear` de esos bloques; los embeddings de tokens, la cabeza de salida (`lm_head` ignorado explícitamente en la receta), todas las normas y todas las activaciones se mantienen en BF16. El esquema NVFP4A16 combina valores de 4 bits en formato E2M1 con una escala FP8 E4M3 por grupo de 16 elementos y una escala FP32 por tensor, lo que permite una representación de pesos más fina que una cuantización por tensor convencional.
+La arquitectura subyacente es un transformer denso de tipo LLaMA, con 42 bloques transformer y 2,5 mil millones de parámetros. Sobre el modelo base no se dispone en esta información de detalles sobre el dataset de preentrenamiento original, número de tokens, ni si hubo etapas de RLHF o DPO; esos datos corresponden a la model card de openbmb/MiniCPM5-2B, que no se ha proporcionado. Lo que sí está documentado es el proceso de cuantización.
 
-El proceso se realizó con GPTQ (`block_size` 128, `dampening_frac` 0.01, `actorder` estático) usando como calibración los primeros 512 ejemplos de `mlabonne/open-perfectblend`, con hasta 2.048 tokens por muestra. Las herramientas empleadas fueron llm-compressor 0.15.0, compressed-tensors 0.20.1, transformers 5.21.0 y torch 2.14.1. El autor advierte de un sesgo en la calibración: 180 de las 512 muestras son problemas matemáticos (MetaMathQA y Orca-Math) y 75 provienen de UltraChat, por lo que las métricas de GSM8K y de chat pueden favorecer a este checkpoint; las filas de MMLU y WikiText no están relacionadas con los datos de calibración.
+La cuantización se realizó con GPTQ sobre las capas `Linear` de los 42 bloques, manteniendo en BF16 las embeddings de tokens, la cabeza de salida, todas las normas y todas las activaciones. La calibración usó 512 muestras de `mlabonne/open-perfectblend` (hasta 2.048 tokens cada una), con `block_size` 128, `dampening_frac` 0.01 y `actorder` estático. Las herramientas empleadas fueron llm-compressor 0.15.0, compressed-tensors 0.20.1, transformers 5.21.0 y torch 2.14.1. Una innovación destacable es el uso del esquema NVFP4 de NVIDIA, que combina valores de 4 bits E2M1 con escalas FP8 E4M3 por grupo de 16 elementos y una escala FP32 por tensor, lo que permite que vLLM ejecute un kernel weight-only FP4 (`MarlinNvFp4LinearKernel`) en GPUs Blackwell.
 
 ## Capacidades
 
-- Generación de texto conversacional y finalización de texto, con plantilla de chat aplicable mediante `apply_chat_template`.
-- Razonamiento y matemáticas: el modelo base obtiene 57,29 en MMLU y 72,48 en GSM8K en BF16; esta versión cuantizada mantiene 54,60 y 68,46 respectivamente.
+- Generación de texto conversacional multi-turno, con plantilla de chat aplicable mediante `apply_chat_template`.
+- Razonamiento y respuesta a preguntas de conocimiento general (evaluado en MMLU).
+- Razonamiento matemático de tipo word problem (evaluado en GSM8K con exact match).
+- Generación de código: no hay una evaluación específica en la información disponible, pero el modelo base es un LLM de propósito general; el soporte no está confirmado por benchmarks.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
-- Compatibilidad con text-generation-inference y endpoints compatibles, según las etiquetas del repositorio.
+- Capacidades multilingües: no disponible (los idiomas soportados no se detallan).
+- Sin modo thinking explícito documentado, sin visión ni audio: la información disponible no menciona capacidades multimodales.
 
 ## Casos de uso
 
-- Despliegue de chat conversacional con restricciones de VRAM: el checkpoint ocupa 2,18 GB frente a 5,03 GB en BF16, lo que permite servirlo en GPUs con menos memoria manteniendo activaciones en 16 bits y una calidad cercana al modelo original.
-- Servicio de generación de texto en vLLM con throughput moderado: el autor mide 1,40x de velocidad en un solo stream, 1,53x con 8 peticiones concurrentes y 1,28x con 32 concurrentes frente a BF16, útil para endpoints con carga variable.
-- Evaluación de cuantizaciones en pipelines de investigación: al documentar MMLU, GSM8K, perplejidad WikiText-2 y divergencia KL, sirve como referencia reproducible para comparar esquemas NVFP4 frente a AWQ o GPTQ con otras configuraciones.
-- Prototipado rápido en entornos con ancho de banda limitado: la reducción de 5,03 GB a 2,18 GB acelera la descarga y el almacenamiento en caché de modelos durante iteraciones de desarrollo.
-- Tareas de razonamiento matemático de dificultad media: con 68,46 en GSM8K, es adecuado para asistentes educativos o resolución de problemas aritméticos donde una pérdida de 4 puntos frente a BF16 es aceptable.
-- Clasificación y resumen de texto en lote: la perplejidad WikiText-2 de 16,27 (frente a 15,64 en BF16) indica una degradación contenida en modelado de lenguaje, suficiente para tareas de extracción o resumen no críticas.
-- Inferencia en GPUs Blackwell con kernels FP4: vLLM ejecuta este checkpoint con `MarlinNvFp4LinearKernel`, por lo que es un caso de prueba para validar el soporte de FP4 en hardware de compute capability 12.0.
+- Despliegue de bajo coste en GPUs Blackwell con FP4 nativo: el checkpoint está pensado para servirse con vLLM 0.34.0 o superior sobre GPUs con compute capability 12.0, donde el kernel `MarlinNvFp4LinearKernel` aprovecha la cuantización weight-only y ofrece hasta 1,53x de throughput con 8 peticiones concurrentes frente a BF16.
+- Prototipado y experimentación con cuantización NVFP4: sirve como referencia reproducible para equipos que quieran evaluar el compromiso calidad/memoria antes de cuantizar sus propios modelos, con métricas de KL y McNemar ya publicadas.
+- Asistentes conversacionales de ámbito acotado: con 2,5 B de parámetros y un archivo de 2,18 GB, cabe en una sola GPU consumer con suficiente VRAM y puede gestionar diálogos multi-turno mediante la plantilla de chat, siempre que la precisión en MMLU (54,60) sea aceptable para el dominio.
+- Generación de resúmenes y respuestas cortas: el modelo es adecuado para tareas de generación de hasta 128-256 tokens (el ejemplo de la model card usa `max_new_tokens=128`), como resúmenes de documentos breves o respuestas de FAQ.
+- Evaluación comparativa de builds cuantizados: dado que el autor publica tablas con GPTQ, AWQ y variantes de 4 bits en activaciones, este checkpoint es útil como baseline en estudios internos de cuantización sobre el mismo harness.
+- Investigación sobre robustez matemática tras cuantización: al documentarse la caída de GSM8K (72,48 a 68,46) y la divergencia KL por token, el modelo permite estudiar cómo afecta NVFP4 a tareas de razonamiento aritmético en modelos pequeños.
+- Pruebas de integración con transformers y compressed-tensors: el checkpoint se carga con `AutoModelForCausalLM` en BF16 y requiere `pip install compressed-tensors`, por lo que es útil para validar pipelines de inferencia en entornos sin vLLM.
 
 ## Benchmarks y rendimiento
 
-| Métrica | BF16 | Este checkpoint | Cambio | Test pareado |
+Datos reportados por el autor, medidos en un único harness con el modelo BF16 como referencia.
+
+| Metrica | BF16 | Este checkpoint | Cambio | Test pareado |
 |---|---:|---:|---:|---|
 | MMLU, accuracy (14.042 preguntas) | 57,29 | 54,60 | -2,69 | 1.176 perdidas, 799 ganadas, p = 2e-17 |
 | GSM8K, exact match (1.319 problemas) | 72,48 | 68,46 | -4,02 | 130 perdidas, 77 ganadas, p = 3e-4 |
-| WikiText-2, perplejidad (131.072 tokens) | 15,64 | 16,27 | +0,63 | — |
+| WikiText-2 perplexity (131.072 tokens) | 15,64 | 16,27 | +0,63 | |
 
 | Texto | Tokens | KL media | KL percentil 99 | Mismo token top que BF16 |
 |---|---:|---:|---:|---:|
 | WikiText-2 test | 131.072 | 0,064 | 0,52 | 87,5 % |
-| Chat (ultrachat_200k, test_sft, 256 conversaciones) | 224.534 | 0,068 | 0,97 | 90,2 % |
+| Chat (`HuggingFaceH4/ultrachat_200k`, `test_sft`, 256 conversaciones) | 224.534 | 0,068 | 0,97 | 90,2 % |
 
-| Servicio en vLLM 0.34.0 (GPU Blackwell, cc 12.0) | BF16 | Este checkpoint |
+Rendimiento en vLLM 0.34.0 sobre una GPU Blackwell (compute capability 12.0):
+
+| Metrica | BF16 | Este checkpoint |
 |---|---:|---:|
-| GSM8K vía API de completions (flexible-extract) | 72,10 | 68,23 |
+| GSM8K via completions API (flexible-extract) | 72,10 | 68,23 |
 | Throughput, un stream | 1,00x | 1,40x |
 | Throughput, 8 concurrentes | 1,00x | 1,53x |
 | Throughput, 32 concurrentes | 1,00x | 1,28x |
 
-| Build 4-bit | Activaciones | MMLU | GSM8K | KL wiki | KL chat |
+Comparativa con otros builds de 4 bits del mismo modelo, medida por el autor en el mismo harness:
+
+| Build | Activaciones | MMLU | GSM8K | KL wiki | KL chat |
 |---|---|---:|---:|---:|---:|
-| BF16 referencia | 16-bit | 57,29 | 72,48 | 0 | 0 |
-| Este checkpoint (GPTQ, dampening 0,01) | 16-bit | 54,60 | 68,46 | 0,064 | 0,068 |
-| GPTQ público, dampening 0,1 | 16-bit | 55,92 | 62,93 | 0,069 | 0,099 |
-| AWQ público con escalas buscadas | 16-bit | 50,45 | 61,71 | 0,103 | 0,149 |
-| GPTQ propio con activaciones 4-bit (no publicado) | 4-bit | 49,88 | 59,59 | 0,167 | 0,205 |
-| AWQ público con activaciones 4-bit | 4-bit | 47,14 | 52,92 | 0,208 | 0,286 |
+| BF16 referencia | 16 bits | 57,29 | 72,48 | 0 | 0 |
+| Este checkpoint (GPTQ, dampening 0,01) | 16 bits | 54,60 | 68,46 | 0,064 | 0,068 |
+| GPTQ público, dampening 0,1 | 16 bits | 55,92 | 62,93 | 0,069 | 0,099 |
+| AWQ público con escalas buscadas | 16 bits | 50,45 | 61,71 | 0,103 | 0,149 |
+| GPTQ propio con activaciones 4 bits (no publicado) | 4 bits | 49,88 | 59,59 | 0,167 | 0,205 |
+| AWQ público con activaciones 4 bits | 4 bits | 47,14 | 52,92 | 0,208 | 0,286 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 2,18 GB en disco; en vLLM con kernel FP4 la huella de pesos es de aproximadamente esa cifra, más overhead de activaciones en 16 bits y caché KV. En Transformers los pesos se expanden a 16-bit al cargar, por lo que la VRAM efectiva se acerca a la del modelo BF16 (unos 5 GB solo de pesos).
-- GPU recomendadas: el autor valida el checkpoint en una GPU NVIDIA Blackwell (compute capability 12.0) con vLLM 0.34.0 y el kernel `MarlinNvFp4LinearKernel`. No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: el tamaño de pesos (2,18 GB) sugiere que sí en GPUs con 8 GB o más, pero no hay validación publicada en tarjetas consumer; el soporte del kernel FP4 depende de la arquitectura.
-- Opciones de despliegue: vLLM (`vllm serve puretensor/MiniCPM5-2B-NVFP4A16`) y Transformers con `compressed-tensors` instalado. También figura la etiqueta text-generation-inference. No se menciona soporte de llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 1,40x en un stream, 1,53x con 8 concurrentes y 1,28x con 32 concurrentes frente a BF16, con generaciones fijas de 256 tokens y decodificación greedy. El autor advierte que los números variarán en otro hardware.
+- VRAM estimada para inferencia: el archivo pesa 2,18 GB en disco; en memoria, con pesos NVFP4 y activaciones BF16, se estima un consumo de entre 3 y 4 GB para contexto corto (sin contar caché KV), aunque la cifra exacta no está publicada.
+- GPU recomendadas: NVIDIA Blackwell (compute capability 12.0) para aprovechar el kernel `MarlinNvFp4LinearKernel` de vLLM; el autor usó una workstation Blackwell. En GPUs anteriores el soporte NVFP4 puede no estar disponible o degradar el rendimiento.
+- Cabe en GPU consumer: sí, con 2,18 GB de pesos y activaciones BF16, es viable en GPUs con 8 GB o más de VRAM, siempre que el runtime soporte el esquema compressed-tensors NVFP4.
+- Opciones de despliegue: vLLM (`vllm serve`) es la vía recomendada por el autor; transformers con `compressed-tensors` instalado (`AutoModelForCausalLM` en `dtype=torch.bfloat16`) como alternativa. No se documenta soporte de llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: 1,40x con un stream, 1,53x con 8 concurrentes y 1,28x con 32 concurrentes frente a BF16, con generaciones fijas de 256 tokens en modo greedy. El autor advierte que las cifras variarán en otro hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | GSM8K | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| MiniCPM5-2B NVFP4A16 (este) | 2,52 B | No disponible | 54,60 | 68,46 | Apache 2.0 | Hugging Face |
-| MiniCPM5-2B BF16 (base) | 2,52 B | No disponible | 57,29 | 72,48 | Apache 2.0 | Hugging Face |
-| GPTQ público de MiniCPM5-2B (dampening 0,1) | 2,52 B | No disponible | 55,92 | 62,93 | No disponible | Hugging Face |
-| AWQ público de MiniCPM5-2B (escalas buscadas) | 2,52 B | No disponible | 50,45 | 61,71 | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | MMLU | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MiniCPM5-2B-NVFP4A16 (este) | 2,5 B | no disponible | 54,60 | 68,46 | Apache 2.0 | Hugging Face (puretensor) |
+| MiniCPM5-2B BF16 (base) | 2,5 B | no disponible | 57,29 | 72,48 | Apache 2.0 | Hugging Face (openbmb) |
+| GPTQ público de MiniCPM5-2B, dampening 0,1 | 2,5 B | no disponible | 55,92 | 62,93 | Apache 2.0 (presumible) | Hugging Face |
+| AWQ público de MiniCPM5-2B, activaciones 16 bits | 2,5 B | no disponible | 50,45 | 61,71 | Apache 2.0 (presumible) | Hugging Face |
+
+No se dispone de datos de benchmarks de modelos de otros autores (por ejemplo, alternativas de 2-3 B de otras familias) en la información proporcionada, por lo que la comparativa se limita a builds del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Calidad inferior a BF16 de forma estadísticamente significativa: -2,69 puntos en MMLU (p = 2e-17) y -4,02 en GSM8K (p = 3e-4). Si se necesita la calidad del modelo base, debe usarse la versión BF16.
-- En Transformers los pesos se expanden a 16-bit al cargar, por lo que el ahorro se limita a disco y descarga; el beneficio de VRAM solo se materializa con motores que soporten el kernel FP4, como vLLM.
-- Sesgo de calibración: 180 de las 512 muestras son problemas matemáticos (MetaMathQA, derivado de los conjuntos de entrenamiento de GSM8K y MATH) y 75 provienen de UltraChat, la misma familia que el conjunto de evaluación de chat. Las métricas de GSM8K y chat pueden estar infladas; MMLU y WikiText no están afectados.
-- Es una versión de prueba no afiliada ni respaldada por OpenBMB; no hay garantía de mantenimiento ni de soporte.
-- Idiomas soportados no documentados: no se puede asumir un rendimiento multilingüe sin evaluación.
-- Longitud de contexto no documentada en la información disponible.
-- Riesgo de alucinación y sesgos del modelo base: no se han publicado evaluaciones específicas en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre la idoneidad en producción.
-- El throughput medido corresponde a una GPU Blackwell concreta con generaciones de 256 tokens y decodificación greedy; no es extrapolable a otras arquitecturas ni a longitudes variables.
+- Pérdida de calidad documentada: -2,69 puntos en MMLU y -4,02 en GSM8K respecto a BF16, ambos estadísticamente significativos (p = 2e-17 y p = 3e-4). No es un checkpoint equivalente al original.
+- Sesgo de calibración: 180 de las 512 muestras de calibración son problemas matemáticos (MetaMathQA y Orca-Math) y 75 provienen de UltraChat; MetaMathQA se construye a partir de los conjuntos de entrenamiento de GSM8K y MATH. Las filas de GSM8K y chat pueden favorecer artificialmente a este checkpoint.
+- Riesgo de alucinación: no se documenta una evaluación específica de factualidad ni de tasas de alucinación; al ser un modelo de 2,5 B, la fiabilidad en conocimiento factual es limitada.
+- Idiomas: no se detallan los idiomas soportados, por lo que no hay garantía de calidad fuera del inglés.
+- Contexto: la longitud de contexto del modelo base no se indica en la información disponible; la calibración usó ventanas de 2.048 tokens, lo que no garantiza buen comportamiento más allá de esa longitud.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor declara que es una "test release" no afiliada ni respaldada por OpenBMB; conviene verificar la licencia del modelo base.
+- Compatibilidad de runtime: requiere compressed-tensors y, para máximo rendimiento, vLLM con soporte NVFP4 sobre Blackwell. En hardware sin FP4 nativo el rendimiento puede degradarse o no funcionar.
+- Diferencias entre builds: el propio autor advierte que las diferencias de 1-2 puntos en MMLU entre builds entran dentro del ruido (variación de 51,9 a 56,2 sobre ocho builds propios), por lo que no deben interpretarse como mejoras reales.
+- Estado del checkpoint: 66 descargas y 0 likes en el momento de la consulta; es un artefacto de prueba, no un modelo con soporte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/puretensor/MiniCPM5-2B-NVFP4A16
+- Hugging Face del checkpoint: https://huggingface.co/puretensor/MiniCPM5-2B-NVFP4A16
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
 - Dataset de calibración: https://huggingface.co/datasets/mlabonne/open-perfectblend
 - Dataset de evaluación de chat: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Herramienta de cuantización llm-compressor: no disponible enlace en la información proporcionada
-- compressed-tensors: no disponible enlace en la información proporcionada
-- lm-evaluation-harness 0.4.13: no disponible enlace en la información proporcionada
+- Herramienta de cuantización llm-compressor: https://github.com/vllm-project/llm-compressor
+- compressed-tensors: https://github.com/neuralmagic/compressed-tensors
+- vLLM: https://github.com/vllm-project/vllm
+- lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness

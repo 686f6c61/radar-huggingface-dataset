@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "NadiaMansour/deberta-v3-base-fin-sent",
+  "slug": "nadiamansour-deberta-v3-base-fin-sent",
+  "author": "NadiaMansour",
+  "url": "https://huggingface.co/NadiaMansour/deberta-v3-base-fin-sent",
+  "created_at": "2026-12-07T01:03:06.000Z",
+  "updated_at": "2026-12-07T01:03:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "deberta-v2",
+    "text-classification",
+    "base_model:microsoft/deberta-v3-base",
+    "base_model:finetune:microsoft/deberta-v3-base",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "microsoft/deberta-v3-base",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Health | Mail Online",
+      "url": "https://creative.dailymail.co.uk/brita/customhealthheader.html",
+      "snippet": "Essential health news, features, advice and information for you and your family from the Daily Mail and Mail on Sunday."
+    }
+  ]
+}

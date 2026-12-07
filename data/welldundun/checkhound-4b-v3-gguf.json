@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "WellDunDun/checkhound-4b-v3-GGUF",
+  "slug": "welldundun-checkhound-4b-v3-gguf",
+  "author": "WellDunDun",
+  "url": "https://huggingface.co/WellDunDun/checkhound-4b-v3-GGUF",
+  "created_at": "2026-12-06T20:42:09.000Z",
+  "updated_at": "2026-12-06T20:43:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "checkhound",
+    "prompt-injection",
+    "agent-security",
+    "guardrail",
+    "qwen3_5",
+    "llama.cpp",
+    "ollama",
+    "en",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:quantized:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 77463552,
+  "parameters_human": "77.5M",
+  "storage_bytes": 3187046272,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B, WellDunDun/checkhound-4b-v3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,97 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje causal de tipo Mixture of Experts (MoE) desarrollado por el equipo Qwen (Alibaba). Esta ficha concreta corresponde a la cuantización de 4 bits en formato MLX publicada por Unsloth, derivada del modelo base `Qwen/Qwen4-35B-A3B`. El modelo combina una arquitectura híbrida de atención lineal (Gated DeltaNet) y atención dispersa (Qwen Sparse Attention), lo que le permite operar con una ventana de contexto nativa de 1.048.576 tokens manteniendo un coste de inferencia y de caché reducido. Está pensado para cargas de trabajo agénticas de largo horizonte, generación de código y tareas de productividad sostenida.
+Qwen4-35B-A3B-MLX-4bit es una cuantizacion en 4 bits del modelo Qwen4-35B-A3B, publicada por Unsloth para su ejecucion en hardware Apple Silicon mediante la libreria MLX. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un modelo de lenguaje causal con codificador de vision, arquitectura MoE (mixture of experts) y un diseno hibrido de atencion lineal y atencion dispersa que le permite alcanzar una ventana de contexto nativa de 1.000.000 de tokens.
 
-El modelo declara 35B parámetros con 3B activos, más 20B de embeddings n-gram y 2B adicionales de Multi-Token Prediction (MTP). El recuento real de parámetros en los ficheros safetensors asciende a 55.518.000.128, coherente con la suma de parámetros del transformer, los embeddings n-gram y el módulo MTP. La versión publicada por Unsloth aplica cuantización de 4 bits en formato MLX, orientada a ejecución local en hardware Apple Silicon mediante mlx-lm o Unsloth Desktop.
+La relevancia de esta publicacion radica en que permite ejecutar localmente un modelo de categoria frontier en equipos con memoria unificada relativamente modesta. Segun la model card, la tecnica Engram de Qwen4 descarga los n-gram embeddings a SSD, lo que reduce el uso de RAM/VRAM y permite ejecutar esta cuantizacion de 4 bits con 24 GB de RAM. Ademas, incorpora MTP (multi-token prediction) opcional para decodificacion especulativa, lo que acelera la inferencia.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de la familia Qwen4 con contexto de un millón de tokens en Macs con memoria unificada, algo que no era viable con las versiones en precisión completa del modelo. La licencia Apache 2.0 facilita su uso comercial, aunque la información disponible sobre benchmarks y composición del dataset de entrenamiento es todavía incompleta.
+El modelo combina 35B parametros activos de lenguaje (3B activados por token), 20B parametros de n-gram embedding y 2B de MTP, con una dimension oculta de 2048 y un vocabulario de 248.320 tokens. Esta orientado a tareas agenticas de largo horizonte, generacion de codigo y flujos de trabajo de productividad profesional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal MoE híbrido: Gated DeltaNet (atención lineal) + Qwen Sparse Attention, con n-gram embeddings y MTP |
-| Parametros totales | 35B en el transformer + 20B de embeddings n-gram + 2B de MTP; 55.518.000.128 en safetensors |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido de 256 totales) |
-| Longitud de contexto | 1.048.576 tokens (nativa) |
-| Tipos de cuantizacion | 4 bits (MLX); el modelo base admite otras cuantizaciones en otros repositorios |
+| Arquitectura | Causal Language Model con vision encoder; MoE con atencion hibrida (lineal + dispersa) y n-gram embeddings |
+| Parametros totales | 55.964.571.376 (safetensors); 35B de lenguaje + 20B n-gram embedding + 2B MTP segun model card |
+| Parametros activos | 3B por token (lenguaje) |
+| Longitud de contexto | 1.000.000 tokens (nativa) |
+| Tipos de cuantizacion | 4-bit (MLX); el repositorio base ofrece otras opciones no detalladas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
-
-Otros datos técnicos relevantes: dimensión oculta de 2048, 40 capas, vocabulario de 248320 tokens (con padding), 10.000.000 de embeddings n-gram (bigramas y trigramas en la capa 2), 256 expertos con dimensión intermedia de 512, gated residual con 4 ramas y rango de cuello de botella 256, y 1 capa MTP entrenada con múltiples pasos.
+| Formato de pesos | safetensors (MLX, libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal con un diseño híbrido poco habitual. El layout de capas es 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)), es decir, tres bloques de atención lineal seguidos de uno de atención dispersa, repetidos diez veces. Gated DeltaNet emplea 32 cabezas de atención lineal para V y 16 para QK, con dimensión de cabeza 128. Qwen Sparse Attention usa 16 cabezas de consulta y 2 de clave-valor, dimensión de cabeza 256, RoPE de 64 dimensiones y una estructura de indexador MQA con 4 cabezas de consulta y 1 cabeza de clave compartida, con un presupuesto de 512 bloques o 2048 tokens. Esta combinación reduce drásticamente la huella de caché en secuencias largas.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con un diseno hibrido de atencion lineal y atencion dispersa. Esta combinacion reduce drasticamente la huella de cache en secuencias largas y acelera la inferencia, lo que hace viable una ventana de contexto nativa de 1.000.000 de tokens. La dimension oculta es de 2048 y el vocabulario tiene 248.320 tokens (con padding). Ademas de los 35B parametros de lenguaje (3B activos por token), incorpora 10.000 n-gram embeddings (20B parametros) que mejoran la calidad del modelo sin coste adicional de computo ni memoria en acelerador, y 2B parametros de MTP.
 
-La capa MoE cuenta con 256 expertos, de los que se activan 8 enrutados más 1 compartido, con dimensión intermedia de 512. El modelo incorpora además embeddings n-gram (bigramas y trigramas) en la capa 2, que mejoran la calidad sin coste adicional de cómputo ni de memoria del acelerador, y una capa MTP entrenada con múltiples pasos que habilita decodificación especulativa. El modelo es de tipo "Causal Language Model with Vision Encoder", por lo que integra capacidades de visión. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO en la documentación proporcionada.
+El entrenamiento del modelo base incluye fases de pre-entrenamiento y post-entrenamiento, aunque la informacion disponible no detalla el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La cuantizacion de Unsloth en 4 bits para MLX preserva las capacidades del modelo base y anade soporte para MTP (decodificacion especulativa) integrado en cada cuantizacion, asi como la posibilidad de descargar los n-gram embeddings a SSD mediante la tecnologia Engram, lo que permite ejecutar el modelo con 24 GB de RAM en equipos Apple.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con plantilla de chat y modo de razonamiento activable mediante etiquetas think.
-- Razonamiento de largo horizonte y ejecución de tareas agénticas sostenidas, con menor número de rondas de interacción y razonamiento más conciso por ronda.
-- Generación de código, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
-- Capacidades de visión gracias al codificador visual integrado.
-- Soporte de decodificación especulativa mediante la capa MTP.
-- Manejo de contextos de hasta 1.048.576 tokens de forma nativa.
-- Eficiencia de tokens mejorada: los niveles de esfuerzo de razonamiento están claramente separados.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
-- Idiomas soportados: no disponible.
+- Generacion de texto y razonamiento multi-paso con modo de pensamiento (etiquetas think) configurable mediante `enable_thinking`.
+- Generacion de codigo, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
+- Capacidades de vision: el modelo incluye un codificador de vision y su pipeline es image-text-to-text.
+- Soporte de tool calling y function calling (implicito en su orientacion a agentes y productividad).
+- Capacidades agenticas de largo horizonte: disenado para tareas que requieren entrega sostenida a lo largo de multiples rondas de interaccion.
+- Eficiencia de tokens mejorada: menos rondas de interaccion y razonamiento mas conciso en cada nivel de esfuerzo.
+- Capacidades multilingues: no disponible (los idiomas no estan listados en la informacion).
+- Decodificacion especulativa mediante MTP opcional para acelerar la inferencia.
 
 ## Casos de uso
 
-- Análisis de repositorios completos: con un millón de tokens de contexto, el modelo puede ingerir una base de código entera y responder preguntas sobre arquitectura, dependencias o deuda técnica sin trocear el contenido.
-- Asistencia agéntica de larga duración: tareas de productividad que requieren múltiples pasos y sesiones prolongadas se benefician del menor número de rondas de interacción y de la caché reducida de la atención híbrida.
-- Desarrollo frontend y creativo: generación de componentes, maquetación y prototipos 3D o de videojuegos, aprovechando el entrenamiento específico en herramientas profesionales.
-- Ejecución local en Mac: gracias a la cuantización MLX de 4 bits, el modelo puede correr en Apple Silicon con memoria unificada mediante mlx-lm o Unsloth Desktop, útil para desarrollo sin conexión y privacidad de datos.
-- Procesamiento de documentos extensos: contratos, informes o expedientes de cientos de miles de tokens pueden analizarse en una sola pasada sin recuperación externa.
-- Automatización de flujos con visión: al incluir codificador visual, puede describir capturas, diagramas o interfaces y actuar sobre ellos en pipelines de automatización.
-- Investigación y experimentación: la licencia Apache 2.0 y el formato MLX permiten ajuste fino y evaluación local sin restricciones comerciales.
+- Asistente de productividad profesional: el modelo puede gestionar flujos de trabajo de conocimiento de multiples pasos gracias a su contexto de 1.000.000 de tokens y su capacidad agentica de largo horizonte, manteniendo coherencia en tareas prolongadas.
+- Generacion de codigo en produccion: su soporte de tool calling y su especializacion en desarrollo frontend y videojuegos lo hacen adecuado para integrarse en pipelines de CI/CD y asistentes de programacion.
+- Desarrollo frontend y creativo: puede generar interfaces, modelado 3D y contenido para videojuegos usando herramientas profesionales, segun la model card.
+- Analisis de documentos extensos con vision: al ser image-text-to-text, puede procesar imagenes y texto combinados en contextos largos, util para revision de documentacion tecnica o contratos.
+- Despliegue local en Apple Silicon: gracias a la cuantizacion MLX de 4 bits y la descarga de n-gram embeddings a SSD, puede ejecutarse en equipos con 24 GB de RAM unificada, ideal para desarrolladores que necesitan privacidad y coste cero de API.
+- Agentes autonomos multi-paso: su arquitectura de atencion eficiente y su MTP opcional permiten ejecutar agentes que realizan tareas largas con menor coste por tarea completada.
+- Atencion al cliente automatizada: la ventana de contexto de 1M tokens permite gestionar conversaciones multi-turno con historial extenso y documentacion de referencia sin truncamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los resultados de Qwen4-35B-A3B están pendientes de finalización y se actualizarán en esa sección.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una grafica comparativa de KLD (divergencia KL) de la cuantizacion MLX 4-bit frente a GGUF, pero no se proporcionan valores numericos de MMLU, HumanEval, GSM8K ni otros benchmarks en el texto disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 66,7 GB en cuantización de 4 bits; se recomienda al menos 70-80 GB de memoria unificada para cargar el modelo con margen para el contexto.
-- Hardware objetivo: Apple Silicon con memoria unificada (M-series con 96 GB o más para contexto largo; 64 GB puede ser insuficiente según la longitud de secuencia).
-- GPU dedicadas: no es el formato objetivo de esta ficha; para CUDA habría que usar otras cuantizaciones del modelo base (vLLM, TGI, llama.cpp).
-- Opciones de despliegue: mlx-lm con el parche `mlx_qwen4_moe.py` de Unsloth, Unsloth Desktop y otros motores MLX que soporten Qwen4.
-- Latencia y throughput: no disponibles; la model card advierte que la eficiencia varía significativamente entre frameworks.
+- VRAM/RAM estimada: 24 GB de RAM unificada para la cuantizacion MLX 4-bit, segun la model card, gracias a la descarga de n-gram embeddings a SSD mediante Engram.
+- Tamano del repositorio: 34,9 GB.
+- GPU recomendadas: hardware Apple Silicon (MLX). No se especifican modelos concretos de GPU NVIDIA en la informacion disponible.
+- Cabe en GPU consumer: si, en equipos Apple con al menos 24 GB de memoria unificada. Para GPU NVIDIA consumer no hay datos disponibles.
+- Opciones de despliegue: Unsloth Desktop, llama.cpp y mlx-lm (requiere el parche `mlx_qwen4_moe.py` del repositorio de Unsloth).
+- Latencia y throughput: no disponible. La model card menciona que MTP acelera la inferencia y que la arquitectura reduce la huella de cache, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B (esta ficha, MLX 4-bit) | 35B + 20B n-gram + 2B MTP | 1.048.576 | Apache 2.0 | Hugging Face, MLX |
-| Qwen4-Max | no disponible | no disponible | no disponible | API / blog Qwen |
-| Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-MLX-4bit (este) | 55,96B totales / 3B activos | 1.000.000 | Apache 2.0 | Hugging Face, MLX |
+| Qwen4-35B-A3B (base) | 35B lenguaje + 20B n-gram + 2B MTP | 1.000.000 | Apache 2.0 | Hugging Face |
+| Qwen4-Max | no disponible | no disponible | no disponible | Blog de Qwen |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No se dispone de datos de rendimiento comparativo ni de especificaciones de otras alternativas en la informacion proporcionada. La comparativa se limita a la variante base y al modelo flagship mencionado en la model card.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks oficiales aún no se han publicado, por lo que no es posible validar el rendimiento frente a alternativas.
-- No se detalla la composición del dataset de entrenamiento ni los procesos de alineación (RLHF/DPO), lo que dificulta evaluar sesgos.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay datos específicos de mitigación en la información disponible.
-- Idiomas soportados no disponibles; el rendimiento fuera del inglés y el chino no está documentado.
-- La cuantización de 4 bits puede degradar la calidad frente al modelo base en precisión completa, especialmente en tareas de razonamiento matemático o código.
-- El formato MLX limita el despliegue a hardware Apple; para producción en GPU NVIDIA se requiere otra cuantización.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones de los componentes opcionales de Unsloth (la UI de Unsloth Studio tiene licencia distinta según PyPI).
-- El contexto de un millón de tokens es nativo, pero el coste real de memoria crece con la longitud de secuencia y depende del motor de inferencia.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no se documenta en la model card; como todo modelo generativo, presenta riesgo de generar contenido incorrecto, especialmente en tareas de largo horizonte.
+- Limitaciones de contexto o idioma: aunque el contexto es de 1.000.000 de tokens, el rendimiento en secuencias extremas puede degradarse; los idiomas soportados no estan listados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card advierte que ciertos componentes opcionales de Unsloth (como la UI de Unsloth Studio) tienen licencias distintas.
+- Caveat para produccion: esta cuantizacion esta pensada para MLX (Apple Silicon); requiere el parche `mlx_qwen4_moe.py` para funcionar con mlx-lm. La cuantizacion de 4 bits puede introducir perdida de calidad respecto al modelo base, aunque la model card muestra una comparativa de KLD sin valores numericos.
+- Dependencia de SSD para Engram: la ejecucion con 24 GB de RAM depende de la descarga de n-gram embeddings a SSD, lo que puede afectar la latencia si el almacenamiento es lento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/unsloth/Qwen4-35B-A3B-MLX-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Blog de Qwen4-35B-A3B: https://qwen.ai/blog?id=qwen4-35b-a3b
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Guía de Unsloth para ejecutar Qwen4: https://unsloth.ai/docs/models/qwen4
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Documentación de Unsloth Desktop: https://unsloth.ai/docs/desktop
-- Discord de Unsloth: https://discord.gg/unsloth
-- Sitio de Unsloth: https://unsloth.ai/
-- Paquete PyPI de Unsloth: https://pypi.org/project/unsloth/
+- [Hugging Face: unsloth/Qwen4-35B-A3B-MLX-4bit](https://huggingface.co/unsloth/Qwen4-35B-A3B-MLX-4bit)
+- [Guia de Qwen4 en Unsloth](https://unsloth.ai/docs/models/qwen4)
+- [Guia de Engram](https://unsloth.ai/docs/models/qwen4#mix-n-match-the-engram)
+- [Guia de MTP (decodificacion especulativa)](https://unsloth.ai/docs/models/qwen4#mtp-speculative-decoding)
+- [Unsloth Desktop](https://unsloth.ai/docs/desktop)
+- [Repositorio de Unsloth en GitHub](https://github.com/unslothai/unsloth)
+- [Blog de Qwen4-35B-A3B](https://qwen.ai/blog?id=qwen4-35b-a3b)
+- [Blog de Qwen4-Max](https://qwen.ai/blog?id=qwen4-max)
+- [Sitio web de Unsloth](https://unsloth.ai/)

@@ -2,99 +2,99 @@
 
 ## Resumen
 
-LFM3-VL 2B Heretic GGUF es una conversión a formato GGUF del modelo vision-language LFM3-VL 2B Heretic, publicada por el usuario Lucasgitguy-co. El modelo original deriva de LiquidAI/LFM3-VL-2B, un modelo de la familia LFM (Liquid Foundation Models) de Liquid AI, y ha sido modificado mediante técnicas de "abliteration" (de ahí el sufijo "heretic") para reducir los rechazos en las respuestas. Esta versión GGUF se distribuye con cuantización Q4_K_M para el modelo de lenguaje y F16 para el proyector visual.
+LFM3-VL 2B Heretic es un modelo de vision-lenguaje (VLM) de pequeno tamano, con 1.478.622.400 parametros, publicado por el usuario Lucasgitguy-co como una variante "heretic" del modelo upstream LiquidAI/LFM3-VL-2B. Esta ficha concreta es la conversion a formato GGUF Q4_K_M, distribuida junto con un proyector visual en F16, lo que permite ejecutar el modelo en llama.cpp con entrada de imagen. El repo ocupa 6,5 GB e incluye tambien variantes de cuantizacion dinamica Q3_K_M, Q4_K_M y Q5_K_M.
 
-El paquete incluye dos artefactos separados: el modelo de lenguaje cuantizado a Q4_K_M y el proyector de visión en F16, ambos necesarios para el procesamiento de imágenes. El modelo cuenta con 1.478.622.400 parámetros reales según los safetensors del modelo base, lo que lo sitúa en la categoría de 2B parámetros. El repositorio ocupa 3.0 GB e incluye además un bundle de un solo archivo que empaqueta ambos componentes.
+El modelo resuelve el problema de disponer de un VLM de ~1,5 mil millones de parametros ejecutable en hardware modesto, con soporte de image-text-to-text y una ventana de contexto practica de 2048 tokens segun los ejemplos de uso. La relevancia actual radica en que permite desplegar comprension de imagenes en CPU o GPU de consumo, algo poco habitual en modelos de vision-lenguaje, y en que incorpora un proyector visual separado que mantiene la fidelidad del encoder.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo vision-language de 2B parámetros en hardware de consumo mediante llama.cpp, con soporte para entrada de imágenes. Sin embargo, es importante señalar que la conversión no incluye evaluación de benchmarks ni validación en GPU, y que la licencia LFM Open License v1.0 impone restricciones al uso comercial de derivados.
+La ficha cubre la conversion GGUF y sus artefactos asociados; no se ha realizado entrenamiento ni evaluacion de benchmarks adicional durante la conversion, por lo que los datos de rendimiento del modelo original no se trasladan automaticamente a esta version. La licencia es LFM Open License v1.0, con limitaciones de uso comercial que se aplican a los derivados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (transformer multimodal con proyector visual); detalles de la arquitectura base no disponibles en la informacion proporcionada |
-| Parametros totales | 1.478.622.400 (según safetensors del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso emplea `-c 2048`) |
-| Tipos de cuantizacion | Q4_K_M (modelo de lenguaje) y F16 (proyector visual); bundle de 1.479 GB |
-| Idiomas soportados | en (inglés) |
-| Licencia | LFM Open License v1.0 (license: other); las adiciones documentales del publicador bajo Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); también existe versión MLX 4-bit del modelo base |
+| Arquitectura | Vision-lenguaje (transformer multimodal con proyector visual); detalles internos no disponibles |
+| Parametros totales | 1.478.622.400 |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | 2048 tokens en los ejemplos de uso; maximo oficial no disponible |
+| Tipos de cuantizacion | Q4_K_M (principal), dinamicas Q3_K_M, Q4_K_M y Q5_K_M; proyector visual en F16 |
+| Idiomas soportados | en |
+| Licencia | LFM Open License v1.0 (limitacion de uso comercial en derivados) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un vision-language model de la familia LFM3 de Liquid AI, que combina un modelo de lenguaje con un codificador/proyector visual para tareas image-text-to-text. Esta versión GGUF es una conversión realizada con llama.cpp el 2026-10-30 a partir de la revisión `e81e03b28d228cb8c2676eb339c3404fb73b45b5`: el modelo de lenguaje se convirtió a F16 y posteriormente se cuantizó a Q4_K_M, mientras que el proyector se convirtió por separado a F16. Los metadatos del tokenizer se adaptaron a la API de fast-tokenizer de Transformers para la conversión, conservando el vocabulario original.
+El modelo es un VLM de ~1,48 mil millones de parametros que combina un modelo de lenguaje con un encoder/proyector visual, distribuido en dos artefactos GGUF: el modelo de lenguaje cuantizado a Q4_K_M y el proyector visual en F16 (`mmproj-lfm3-vl-2b-heretic-f16.gguf`). Ambos archivos son necesarios para la entrada de imagen. La conversion se realizo el 2026-10-30 desde la revision `e81e03b28d228cb8c2676eb339c3404fb73b45b5` usando llama.cpp: el modelo de lenguaje se convirtio a F16 y luego se cuantizo a Q4_K_M, mientras que el proyector se convirtio por separado a F16. Los metadatos del tokenizer local se adaptaron a la API de fast-tokenizer de Transformers para la conversion, conservando el vocabulario original.
 
-El sufijo "heretic" indica que el modelo base ha sido sometido a un proceso de abliteration orientado a reducir los rechazos de respuesta. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo original. La conversión no incluyó entrenamiento adicional ni evaluación de benchmarks; únicamente se realizó una prueba de humo en CPU con una imagen roja sólida y el prompt "What color is the image? Answer briefly.", que produjo "The image is red.". La inferencia en GPU no fue validada.
+No se realizo entrenamiento adicional ni evaluacion de benchmarks durante la conversion. La variante "heretic" del modelo base sugiere una modificacion de alineamiento respecto al modelo upstream LiquidAI/LFM3-VL-2B, pero los detalles de ese proceso no estan documentados en la informacion disponible. Las cuantizaciones dinamicas usan una importance matrix (`imatrix.gguf`) generada con el propio conjunto de calibracion del modelo, asignando mas bits a embeddings, salida, atencion V, FFN down y bloques de borde; la calibracion y la divergencia KL se calcularon solo con texto, por lo que la calidad imagen-texto no fue medida.
 
 ## Capacidades
 
-- Generación de texto e inferencia image-text-to-text: acepta imágenes junto con prompts de texto y genera descripciones o respuestas.
-- Procesamiento de imágenes mediante un proyector visual F16 separado del modelo de lenguaje.
-- Generación de texto autoregresiva estándar con llama.cpp.
-- Capacidades multilingües limitadas al inglés según la etiqueta de idioma del repositorio.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, razonamiento multi-paso, matemáticas, código, audio ni modo de pensamiento explícito.
-- El ajuste "heretic" busca reducir los rechazos en las respuestas, aunque no se cuantifica su efecto en la documentación.
+- Generacion de texto e inferencia image-text-to-text: acepta imagenes y prompts textuales para describir, responder preguntas o razonar sobre el contenido visual.
+- Procesamiento de imagenes mediante proyector visual F16 separado, con soporte en llama.cpp a traves de `llama-mtmd-cli`.
+- Generacion de texto breve y respuestas descriptivas; el ejemplo validado responde correctamente a preguntas simples sobre color de imagen.
+- Soporte multilingue limitado al ingles (`en`).
+- Modo de razonamiento extendido, tool calling o function calling: no disponible en la informacion.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades de audio o video: no disponible en la informacion.
 
 ## Casos de uso
 
-- Descripción de imágenes en local: el modelo puede procesar una imagen y generar una descripción textual usando `llama-mtmd-cli` con el modelo Q4_K_M y el proyector F16, adecuado para prototipos en equipos sin GPU dedicada.
-- Clasificación visual simple: con prompts breves y temperatura baja (`--temp 0.1`) puede emplearse para tareas de etiquetado o verificación de contenido visual en pipelines ligeros.
-- Asistentes de accesibilidad offline: generación de descripciones de imágenes para usuarios con discapacidad visual en entornos sin conectividad, aprovechando el tamaño reducido del modelo.
-- Procesamiento por lotes en CPU: la invocación de CPU probada (`--device none --no-mmproj-offload --no-op-offload --no-kv-offload --fit off`) permite ejecutar el modelo en servidores sin GPU para tareas de visión por lotes de baja criticidad.
-- Integración en aplicaciones de escritorio: el formato GGUF y el bundle de un solo archivo facilitan la distribución en herramientas como LM Studio u Ollama, aunque el bundle debe desempaquetarse con `gguf_bundle.py` antes de usarlo en llama.cpp.
-- Experimentación con modelos ablacionados: investigadores interesados en estudiar el efecto del proceso "heretic" sobre el comportamiento de rechazo en modelos vision-language pequeños pueden usar esta versión como referencia reproducible (SHA-256 documentados).
-- Base para fine-tuning ligero o evaluación comparativa: al ser un modelo de 2B parámetros en GGUF, sirve como punto de partida para experimentos de cuantización y despliegue en hardware modesto.
+- Descripcion automatica de imagenes en local: el modelo puede generar descripciones breves de imagenes en un portatil sin GPU, usando llama.cpp con el par de archivos GGUF y la invocacion CPU documentada.
+- Etiquetado y moderacion de contenido visual: para clasificar o describir imagenes en lotes pequenos, con contexto de 2048 tokens suficiente para prompt e imagen.
+- Asistencia a personas con discapacidad visual: integrado en aplicaciones de escritorio que describan el entorno capturado por camara, con latencia aceptable en CPU.
+- Prototipado de pipelines multimodales: validacion rapida de arquitecturas image-text-to-text antes de escalar a modelos mayores, gracias a su tamano reducido y formato GGUF.
+- Extraccion de informacion de capturas y documentos escaneados: responder preguntas concretas sobre el contenido de una imagen con prompts cortos y temperatura baja (0.1 en el ejemplo).
+- Despliegue en entornos con recursos limitados: ejecucion en CPU pura con `--device none`, util para servidores sin GPU o dispositivos embebidos.
+- Investigacion sobre alineamiento y variantes "heretic": comparar el comportamiento del modelo base frente a esta variante en tareas visuales controladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se realizó ninguna evaluación de benchmarks durante la conversión, y la única validación fue una prueba de humo en CPU con una imagen roja sólida. No se dispone de datos de latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se realizo evaluacion de benchmarks durante la conversion. El unico dato de validacion es una prueba de humo en CPU con una imagen roja solida y el prompt "What color is the image? Answer briefly.", que produjo "The image is red."; esta prueba verifica la carga y la inferencia basica de imagen, no la precision general ni el rendimiento. La inferencia en GPU no fue validada.
+
+Como dato de calidad de cuantizacion, la model card incluye la divergencia KL respecto a BF16 en texto retenido no visto por la imatrix:
+
+| Archivo | MiB | KLD | KLD de cuantizacion plana equivalente |
+|---|---:|---:|---:|
+| `lfm3-vl-2b-heretic-dyn-Q3_K_M.gguf` | 890,7 | 0,192561 | 0,255763 |
+| `lfm3-vl-2b-heretic-dyn-Q4_K_M.gguf` | 1136,1 | 0,065244 | 0,092828 |
+| `lfm3-vl-2b-heretic-dyn-Q5_K_M.gguf` | 1351,2 | 0,016986 | 0,027044 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo de lenguaje Q4_K_M más el proyector F16 suman aproximadamente 1.5 GB en disco; la VRAM necesaria para inferencia completa no está documentada, pero por el tamaño de los pesos se estima que cabe en GPUs de consumo con 4-6 GB de VRAM, aunque esta cifra no ha sido validada por el autor.
-- GPU recomendadas: no disponible; la inferencia en GPU no fue validada por el publicador.
-- Compatibilidad con GPU de consumo: probable por el tamaño del modelo, pero no confirmada experimentalmente.
-- Opciones de despliegue: llama.cpp (build reciente con soporte LFM3-VL), mediante `llama-mtmd-cli`; el bundle puede desempaquetarse con `gguf_bundle.py` para su uso con llama.cpp, Ollama o LM Studio.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el modelo de lenguaje Q4_K_M ocupa aproximadamente 1,1 GB y el proyector F16 anade un peso adicional; el bundle completo pesa 1,479 GB, por lo que la inferencia cabe holgadamente en menos de 2 GB de memoria.
+- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre; el modelo esta pensado para ejecucion en CPU y no se han publicado requisitos de GPU especificos.
+- GPU de consumo: cabe en practicamente cualquier GPU de consumo moderna (GTX 1650, RTX 3050, RTX 4060, etc.) e incluso en CPU pura.
+- Opciones de despliegue: llama.cpp con soporte LFM3-VL (`llama-mtmd-cli`), Ollama y LM Studio (que seleccionan los archivos separados), y el bundle de un solo archivo desempaquetado con `gguf_bundle.py`.
+- Latencia y throughput: no disponibles; no se publicaron mediciones. La unica validacion fue una prueba de humo en CPU sin metricas de tiempo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM3-VL 2B Heretic GGUF (este) | 1.478.622.400 | no disponible | LFM Open License v1.0 | GGUF (Q4_K_M + F16 proyector) | Conversión comunitaria, sin benchmarks |
-| LiquidAI/LFM3-VL-2B (upstream) | ~2B | no disponible | LFM Open License v1.0 | safetensors | Modelo original de Liquid AI |
-| lfm3-vl-2b-heretic-mlx-4bit | ~2B | no disponible | LFM Open License v1.0 | MLX 4-bit | Versión para Apple Silicon del mismo autor |
+| LFM3-VL 2B Heretic (esta ficha) | 1.478.622.400 | 2048 en ejemplos | LFM Open License v1.0 | GGUF | Variante heretic del modelo LiquidAI; conversion Q4_K_M |
+| LiquidAI/LFM3-VL-2B (upstream) | ~2B (segun nombre) | no disponible | LFM Open License v1.0 | safetensors | Modelo original sin modificacion de alineamiento |
+| lfm3-vl-2b-heretic-mlx-4bit | no disponible | no disponible | LFM Open License v1.0 | MLX 4-bit | Misma variante heretic para Apple Silicon |
 
-No se dispone de información suficiente para comparar con alternativas de otros fabricantes en la misma categoría (vision-language de ~2B parámetros).
+No se dispone de datos de benchmarks que permitan comparar el rendimiento real frente a alternativas de la misma categoria; la comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- La conversión no fue validada en GPU; solo se realizó una prueba de humo en CPU, por lo que el comportamiento en producción no está garantizado.
-- No se han publicado benchmarks ni evaluaciones de precisión; el rendimiento real es desconocido.
-- El proceso "heretic" (abliteration) puede incrementar la probabilidad de respuestas no deseadas o inapropiadas al reducir los rechazos; no se documenta su alcance ni sus efectos.
-- Riesgo de alucinación inherente a modelos de 2B parámetros, especialmente en tareas de razonamiento complejo o descripción detallada de imágenes.
-- Soporte de idioma limitado al inglés según la etiqueta del repositorio.
-- La licencia LFM Open License v1.0 impone limitaciones al uso comercial de derivados; no es un modelo Apache-2.0. Las adiciones documentales del publicador están bajo Apache 2.0, pero no modifican los términos del material upstream.
-- El bundle de un solo archivo no puede ejecutarse directamente en llama.cpp; requiere desempaquetado previo con `gguf_bundle.py`.
-- No se documentan capacidades de tool calling, agentes ni contexto largo; el ejemplo de uso emplea `-c 2048`.
-- El repositorio tiene pocas descargas (1219) y likes (3), lo que sugiere validación comunitaria limitada.
+- La licencia LFM Open License v1.0 impone limitaciones de uso comercial que se aplican a los derivados; este modelo no es Apache-2.0 y requiere revision legal antes de uso en produccion.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta garantizado.
+- La ventana de contexto documentada en los ejemplos es de 2048 tokens; contextos mayores no estan validados.
+- La inferencia en GPU no fue validada; solo existe una prueba de humo en CPU con una imagen simple.
+- No se realizo entrenamiento ni evaluacion de benchmarks durante la conversion, por lo que la calidad del modelo original no esta cuantificada en esta version.
+- Las cuantizaciones dinamicas se calibraron solo con texto; la calidad imagen-texto de estas variantes no fue medida.
+- La variante "heretic" implica una modificacion de alineamiento no documentada en detalle, con riesgo de comportamientos no deseados o sesgos desconocidos.
+- Riesgo de alusiones y errores en descripciones visuales complejas, comun en modelos de este tamano; no hay evaluaciones que lo cuantifiquen.
+- El bundle de un solo archivo no puede ejecutarse directamente en llama.cpp; requiere desempaquetado previo.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/Lucasgitguy-co/lfm3-vl-2b-heretic-gguf
+- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/lfm3-vl-2b-heretic-gguf
 - Modelo base: https://huggingface.co/Lucasgitguy-co/lfm3-vl-2b-heretic
-- Versión MLX 4-bit: https://huggingface.co/Lucasgitguy-co/lfm3-vl-2b-heretic-mlx-4bit
-- Modelo upstream de Liquid AI: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Colección LFM vision-language: https://huggingface.co/collections/Lucasgitguy-co/lfm-vision-language-6aef2dcb0a92787c93414433
-- Documentación de uso (docs/USAGE.md): docs/USAGE.md
-- Informe técnico (docs/paper.md): docs/paper.md
-- PDF del informe (docs/paper.pdf): docs/paper.pdf
-- BibTeX (docs/citation.bib): docs/citation.bib
-- Índice de modelos (docs/MODEL_INDEX.md): docs/MODEL_INDEX.md
-- Estructura de archivos (docs/FILE_STRUCTURE.md): docs/FILE_STRUCTURE.md
-- Procedencia y reproducibilidad (docs/PROVENANCE.md): docs/PROVENANCE.md
-- Historial de versiones (CHANGELOG.md): CHANGELOG.md
-- Licencia (LICENSE): LICENSE
-- Licencia Apache 2.0 de adiciones documentales (LICENSE-APACHE-2.0): LICENSE-APACHE-2.0
-- Script de desempaquetado (gguf_bundle.py): gguf_bundle.py
+- Variante MLX 4-bit: https://huggingface.co/Lucasgitguy-co/lfm3-vl-2b-heretic-mlx-4bit
+- Modelo upstream: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Coleccion LFM vision-language: https://huggingface.co/collections/Lucasgitguy-co/lfm-vision-language-6aef2dcb0a92787c93414433
+- Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
+- Conjunto de calibracion: https://huggingface.co/Lucasgitguy-co/lfm3-vl-2b-heretic/tree/main/calibration

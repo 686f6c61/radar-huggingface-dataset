@@ -2,57 +2,54 @@
 
 ## Resumen
 
-Logi-Robin es un modelo de lenguaje decoder-only de aproximadamente 119 millones de parámetros, desarrollado por ShigaGo9 como proyecto de la asignatura MSML610 (Advanced Machine Learning, University of Maryland, otoño de 2026) bajo el título "Small Language Models for Math and Logic". El modelo está entrenado desde cero con una arquitectura de estilo Qwen2 y está especializado en problemas aritméticos de enunciado (math word problems) y razonamiento lógico proposicional, tareas en las que los modelos pequeños suelen fallar por falta de datos de calidad y de formato.
+Logi-Robin es un modelo de lenguaje causal (decoder-only) de aproximadamente 119M parámetros entrenado desde cero por Gokulakannan Sakthivel y Basil Varghese en la Universidad de Maryland para el proyecto de la asignatura MSML610 "Small Language Models for Math and Logic" (otoño de 2026). Su propósito es resolver problemas verbales de matemáticas de nivel escolar, aritmética y lógica deductiva en inglés, generando una solución paso a paso que termina con el formato `#### <respuesta>`.
 
-La relevancia del modelo es doble. Por un lado, demuestra que un modelo de 119M de parámetros puede alcanzar un 38,4 % de precisión greedy en GSM8K y un 68,3 % en ProofWriter depth-5, superando a modelos notablemente mayores como SmolLM2-1.7B o Qwen2.5-0.5B en la tarea lógica. Por otro, el autor documenta de forma detallada el efecto de cada etapa de entrenamiento (pretraining, SFT con correcciones, RFT y GRPO), lo que lo convierte en un caso de estudio útil sobre recetas de alineación para modelos pequeños.
+Arquitectura transformer estilo Qwen2 con RoPE, SwiGLU, RMSNorm, atención con GQA (12 cabezas Q, 4 KV), sesgo en QKV y embeddings de entrada/salida atados. Tiene 18 capas, tamaño oculto 768, FFN de 2.176 y un vocabulario de 32.763 tokens (BPE byte-level con un token por dígito y símbolos lógicos reservados). El contexto es de 2.048 tokens y los pesos están en bfloat16.
 
-El modelo tiene una ventana de contexto de 2.048 tokens, tokenizador BPE de 32k con dígitos individuales, y solo soporta inglés. Se distribuye con licencia CC-BY-4.0 y requiere `transformers >= 5.0`. No está pensado como modelo de propósito general, sino como un especialista en matemáticas y lógica con un formato de prompt y de respuesta muy concretos.
+Es relevante porque demuestra que un modelo de menos de 150M de parámetros, entrenado con un pipeline completo (pretraining, SFT, RFT y GRPO con recompensa de coincidencia exacta) y ~5B tokens de datos matemáticos, puede superar en tareas específicas de lógica a modelos abiertos mucho mayores como Qwen2.5-0.5B o SmolLM2-1.7B, a costa de un dominio muy estrecho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Qwen2 (RMSNorm, RoPE, SwiGLU, GQA, sesgo QKV, embeddings atados) |
-| Parametros totales | 143.768.064 (según safetensors); ~119M según la model card |
+| Arquitectura | Transformer decoder-only estilo Qwen2 (RoPE, SwiGLU, RMSNorm, GQA, QKV bias, embeddings atados) |
+| Parametros totales | 143.768.064 (143,8M); 118,6M sin embeddings |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible (no se documentan GGUF ni cuantizaciones publicadas) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | Inglés |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (repo de 0,3 GB) |
-
-Detalles adicionales de arquitectura: 768 dimensiones ocultas, 18 capas, 12 cabezas de atención (4 KV, GQA), FFN de 2.176. Tokenizador BPE de 32k con números de un solo dígito.
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only con los componentes habituales de la familia Qwen2: normalización RMSNorm, embeddings rotatorios (RoPE), activación SwiGLU, atención con query grouping (12 cabezas de query y 4 de key/value), sesgos en las proyecciones QKV y embeddings de entrada y salida atados. Con 18 capas y 768 dimensiones ocultas, el recuento real de parámetros del checkpoint (143,8M) es superior al "~119M" que indica el nombre, probablemente por el tokenizador y las capas de embeddings atados contabilizadas de forma distinta.
+El modelo es un transformer decoder-only de 18 capas con tamaño oculto 768 y FFN de 2.176, usando Grouped Query Attention con 12 cabezas de consulta y 4 de clave/valor (dimensión de cabeza 64), RoPE para posiciones, SwiGLU en la capa feed-forward, RMSNorm y embeddings de entrada/salida atados. El tokenizador es BPE byte-level con 32.763 tokens, con un token por dígito y símbolos lógicos reservados, lo que facilita la aritmética exacta.
 
-El entrenamiento se realizó desde cero en cuatro etapas. Primero, un pretraining sobre 5.000 millones de tokens compuestos aproximadamente por un 90 % de datos matemáticos abiertos (finemath, OpenMathInstruct-2, MetaMathQA, orca-math-word-problems-200k, GSM8K, ProofWriter) y un 10 % de problemas aritméticos y lógicos sintéticos paso a paso. Después, un SFT con correcciones dirigidas a fallos observados: se añadieron pruebas resueltas de ProofWriter y soluciones aritméticas que reescriben la expresión restante tras cada paso, lo que elevó ProofWriter depth-5 de 8,1 a 60,4 y la aritmética de 5-8 pasos de 16,6 a 58,8. A continuación, un fine-tuning por rejection sampling (RFT) y, finalmente, RL con GRPO y recompensas de coincidencia exacta, que aportó +3,0 puntos en GSM8K y +6,6 en ProofWriter depth-5 respecto a RFT.
+El entrenamiento se realizó desde cero en cuatro etapas: pretraining con 5B tokens (aproximadamente 90% texto y problemas matemáticos abiertos y 10% problemas sintéticos de aritmética y lógica generados paso a paso), SFT con correcciones dirigidas, fine-tuning por rechazo (RFT) y RL con GRPO usando una recompensa de coincidencia exacta. Los conjuntos de datos incluyen FineMath-4+, TinyGSM, OpenMathInstruct-2, MetaMathQA, Orca-Math, GSM8K (train), ProofWriter (train, solo SFT y correcciones) y datos sintéticos con etiquetas lógicas verificadas con z3. Todos los test sets fueron descontaminados con n-gramas de 13 tokens contra las fuentes de entrenamiento. Requiere `transformers >= 5.0`.
 
 ## Capacidades
 
-- Generación de soluciones paso a paso para problemas aritméticos de enunciado, terminando siempre con el formato `#### <respuesta>`.
-- Razonamiento lógico proposicional: dado un conjunto de premisas y reglas, responde `#### yes`, `#### no` o `#### unknown` a una consulta.
-- Aritmética sintética de 1 a 8 pasos con alta precisión en los rangos cortos (90,4 % en 1-4 pasos greedy).
-- Razonamiento multi-paso encadenado dentro de la ventana de 2.048 tokens.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni de modos de razonamiento extendido (etiquetas think).
-- Capacidad multilingüe limitada al inglés.
-- No dispone de visión ni audio.
+- Generación de soluciones paso a paso para problemas verbales de matemáticas de nivel escolar, terminando en `#### <respuesta>`.
+- Aritmética multi-paso (hasta 4 pasos con alta fiabilidad; 5-8 pasos con rendimiento degradado).
+- Razonamiento lógico deductivo sobre premisas y reglas, con respuestas `#### yes`, `#### no` o `#### unknown`.
+- Formato de prompt específico: `Problem: ...\nSolution:\n` para matemáticas y `Premises: ...\nQuestion: ...?\nSolution:\n` para lógica.
+- Decodificación greedy determinista; también funciona con muestreo a temperatura 0,7 para Majority@8 y Pass@8.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking.
+- Multilingüismo limitado al inglés.
 
 ## Casos de uso
 
-- Tutor automático de matemáticas de primaria y secundaria: el modelo genera soluciones paso a paso en formato `#### respuesta`, adecuado para integrarse en un corrector que parsee la respuesta final y compare con la solución de referencia.
-- Verificación de razonamiento lógico en pipelines de evaluación: con el formato `Premises: ... Question: ...`, puede usarse para comprobar si una conclusión se sigue de un conjunto de reglas, útil en herramientas de validación de ontologías o sistemas expertos ligeros.
-- Generación de datos sintéticos de razonamiento: dado su bajo coste de inferencia, puede producir borradores de soluciones aritméticas que luego se filtran por coincidencia exacta para ampliar datasets de entrenamiento de modelos mayores.
-- Despliegue en dispositivos con recursos limitados: con 0,3 GB de pesos en precisión completa, cabe en CPU y en GPUs de gama baja, lo que permite ejecutarlo en entornos educativos sin infraestructura dedicada.
-- Evaluación comparativa de recetas de alineación: sirve como referencia reproducible para estudiar el efecto de SFT, RFT y GRPO en modelos pequeños, ya que el autor publica métricas por etapa con intervalos bootstrap.
-- Prototipado rápido de asistentes de resolución de problemas en inglés: al requerir solo `transformers >= 5.0` y no necesitar plantillas de chat complejas, se integra en scripts de pocas líneas para demos y pruebas de concepto.
-- Investigación sobre tokenización numérica: el tokenizador con dígitos individuales facilita experimentos sobre cómo afecta la tokenización de números al razonamiento aritmético en modelos pequeños.
+- Tutor automático de matemáticas escolares: el modelo genera soluciones trabajadas paso a paso para problemas de primaria y secundaria, adecuado para integrarse en plataformas educativas que necesiten explicaciones y no solo la respuesta final.
+- Corrección automática de ejercicios de aritmética: con su tokenizador de un token por dígito y su precisión del 90,4% en aritmética sintética de 1-4 pasos, puede usarse como verificador de respuestas en pipelines de evaluación.
+- Generación de datasets sintéticos matemáticos: dado su bajo coste de inferencia (143,8M de parámetros), sirve para producir pares problema-solución a gran escala para aumentar datos de entrenamiento de modelos mayores.
+- Razonamiento lógico sobre bases de conocimiento pequeñas: con un 68,3% de precisión greedy en ProofWriter depth-5, puede emplearse en sistemas de consulta lógica con reglas y hechos en inglés, siempre con validación posterior.
+- Despliegue en dispositivos con recursos limitados: al ocupar ~0,3 GB en bfloat16, cabe en CPU, GPUs integradas o dispositivos edge para aplicaciones offline de resolución de problemas.
+- Investigación educativa y experimentación con RL: su pipeline documentado (SFT, RFT, GRPO con recompensa exacta) sirve como referencia reproducible para estudiar técnicas de alineación en modelos pequeños.
+- Filtrado y clasificación de problemas matemáticos: puede usarse para detectar problemas mal formulados o con datos irrelevantes, dado que el propio modelo es sensible a números irrelevantes y esa sensibilidad puede aprovecharse como señal.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (precisión en %, decodificación greedy; Majority@8 y Pass@8 con 8 muestras a temperatura 0,7):
+Resultados publicados en la model card (decodificación greedy salvo indicación; Majority@8 y Pass@8 con 8 muestras a temperatura 0,7):
 
 | Benchmark | Greedy | Majority@8 | Pass@8 |
 |---|---|---|---|
@@ -64,61 +61,56 @@ Resultados publicados por el autor (precisión en %, decodificación greedy; Maj
 | Aritmética sintética, 5-8 pasos | 49,6 | 51,0 | 63,5 |
 | Lógica sintética en inglés | 96,2 | 95,5 | 97,5 |
 
-En GSM8K, la variación entre semillas es baja: pass@1 36,5 ± 0,2, majority@8 42,9 ± 0,1, pass@8 61,3 ± 0,0.
+Desglose de ProofWriter por profundidad de prueba (greedy, %, 350 preguntas por nivel):
 
-Evolución por etapa de entrenamiento (greedy, %):
+| Depth 0 | Depth 1 | Depth 2 | Depth 3 | Depth 4 | Depth 5 |
+|---|---|---|---|---|---|
+| 100 | 83 | 68 | 61 | 59 | 39 |
 
-| Benchmark | Pretrained | SFT + correcciones | RFT | GRPO (publicado) |
-|---|---|---|---|---|
-| GSM8K | 36,5 | 36,2 | 35,4 | 38,4 |
-| SVAMP | 45,3 | 48,0 | 45,3 | 48,3 |
-| MATH-500 | 7,8 | 12,0 | 11,2 | 10,0 |
-| ProofWriter depth-5 | 4,5 | 60,4 | 61,7 | 68,3 |
+Variabilidad con semilla en GSM8K (3 semillas): pass@1 36,5 ± 0,2; majority@8 42,9 ± 0,1; pass@8 61,3 ± 0,0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,6 GB (143,8M parámetros × 4 bytes); en fp16/bf16, unos 0,3 GB. Con overhead de activaciones y caché KV para 2.048 tokens, el consumo real se mantiene por debajo de 1-2 GB.
-- Cabe en cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060, etc.) e incluso en CPU con un rendimiento aceptable para el tamaño del modelo.
-- GPU recomendadas para throughput alto: A100, H100 o L4 para servir múltiples peticiones en paralelo; para uso individual, RTX 4090 o RTX 3090 son más que suficientes.
-- Opciones de despliegue: `transformers >= 5.0` (requisito indicado por el autor), text-generation-inference (el repo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`). No se documentan pesos GGUF ni integración con llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño, se espera decodificación en el orden de decenas a cientos de tokens por segundo en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en bfloat16: ~0,3 GB de pesos más overhead de activaciones y KV cache; en la práctica menos de 1 GB para contextos de 2.048 tokens.
+- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM; A100, H100, RTX 4090, RTX 3090, RTX 4060 o incluso GPUs integradas.
+- Cabe en GPU de consumo: sí, en todas las GPU consumer con 2 GB o más; también funciona en CPU.
+- Opciones de despliegue: `transformers >= 5.0` (referencia oficial), text-generation-inference (tag `text-generation-inference` en el repo) y endpoints compatibles. No se documenta soporte GGUF, llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles en la información proporcionada; por tamaño, se espera inferencia en tiempo real incluso en CPU para secuencias de hasta 512 tokens nuevos.
 
 ## Comparativa con modelos similares
 
-Precisión greedy (%) medida con el scorer del proyecto; los modelos abiertos recibieron ejemplos resueltos en el formato de respuesta (8 para matemáticas, 6 para lógica):
+Precisión greedy (%) medida con el scorer del proyecto; los modelos abiertos recibieron 8 ejemplos resueltos para matemáticas y 6 para lógica, mientras que Logi-Robin se usó tal cual:
 
 | Modelo | Parámetros | GSM8K | SVAMP | ProofWriter depth-5 | Licencia |
 |---|---|---|---|---|---|
 | SmolLM2-135M | 135M | 1,1 | 2,7 | 17,2 | Apache-2.0 |
 | SmolLM2-360M | 360M | 4,3 | 21,3 | 27,2 | Apache-2.0 |
 | Qwen2.5-0.5B | 0,5B | 34,6 | 45,0 | 34,2 | Apache-2.0 |
+| SmolLM2-1.7B | 1,7B | 27,1 | 48,3 | 22,4 | Apache-2.0 |
 | Qwen2.5-1.5B | 1,5B | 62,2 | 72,3 | 45,9 | Apache-2.0 |
-| Logi-Robin (este modelo) | ~119M | 38,4 | 48,3 | 68,3 | CC-BY-4.0 |
+| Logi-Robin | ~119M | 38,4 | 48,3 | 68,3 | CC-BY-4.0 |
 
-Logi-Robin supera a SmolLM2-135M y SmolLM2-360M con claridad en las tres tareas, y a Qwen2.5-0.5B en GSM8K y ProofWriter, aunque queda por debajo de Qwen2.5-1.5B en matemáticas. En ProofWriter, el autor advierte que sus modelos se ajustaron sobre el split de entrenamiento de la tarea, mientras que los modelos abiertos solo vieron 6 ejemplos, por lo que la comparación en esa columna favorece a Logi-Robin. La familia Logi (Chopper ~1M, Nami ~10M, Sanji ~50M, Robin ~119M, Zoro ~358M, Luffy ~1,31B) comparte receta y muestra una curva de escalado clara: GSM8K pasa de 2,1 a 47,5 tras pretraining.
+Caveat importante: ProofWriter favorece a Logi-Robin porque fue fine-tuneado con el split de entrenamiento de ProofWriter, mientras que los modelos abiertos solo vieron 6 ejemplos. En GSM8K y SVAMP, Qwen2.5-1.5B supera claramente a Logi-Robin pese a ser 12 veces mayor; Qwen2.5-0.5B es comparable en GSM8K y algo inferior en SVAMP.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: fuera de problemas matemáticos de enunciado y lógica proposicional en inglés, su calidad como modelo de propósito general no está evaluada y probablemente sea baja.
-- Ventana de contexto de solo 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Solo inglés; no hay soporte documentado de otros idiomas.
-- Riesgo de alucinación en pasos intermedios: aunque el formato exige `#### respuesta`, el modelo puede producir cadenas de razonamiento plausibles con errores aritméticos, especialmente en problemas de MATH-500 (10,0 % greedy) y en aritmética de 5-8 pasos (49,6 %).
-- Dependencia fuerte del formato de prompt: la model card especifica formatos exactos para matemáticas y lógica; usos fuera de ese formato pueden degradar el rendimiento.
-- La comparación en ProofWriter está sesgada a favor del modelo por el ajuste sobre el split de entrenamiento de la tarea.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar las condiciones de los datasets de entrenamiento (finemath, OpenMathInstruct-2, MetaMathQA, etc.) antes de un despliegue en producción.
+- Solo matemáticas y lógica; no es un modelo de chat ni de propósito general.
+- Rendimiento débil en problemas más largos que los vistos en entrenamiento (aritmética de 5-8 pasos baja al 49,6% greedy) y en matemáticas de nivel competición (MATH-500: 10,0% greedy).
+- Se deja engañar con facilidad por números irrelevantes en un problema verbal.
+- La lógica en inglés se aprendió de ProofWriter: con vocabulario fuera de ese conjunto puede citar mal las reglas y responder `unknown`.
+- Puede dar respuestas incorrectas con alta confianza; es necesario revisar los pasos intermedios.
+- Solo inglés y contexto de 2.048 tokens.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar las licencias de los datasets de entrenamiento (FineMath ODC-By 1.0, OpenMathInstruct-2 CC-BY-4.0, ProofWriter CC-BY-4.0, resto MIT).
 - Requiere `transformers >= 5.0`, lo que puede limitar la compatibilidad con stacks antiguos.
-- No hay pesos cuantizados publicados (GGUF, AWQ, GPTQ), lo que obliga a cuantizar manualmente si se quiere reducir el uso de memoria.
-- Proyecto académico: no hay garantías de mantenimiento, soporte ni actualizaciones.
+- No se documentan sesgos específicos más allá de los derivados de los datos matemáticos en inglés.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ShigaGo9/logi-robin-119M
-- Dataset finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath
+- Dataset FineMath-4+: https://huggingface.co/datasets/HuggingFaceTB/finemath
 - Dataset TinyGSM: https://huggingface.co/datasets/TinyGSM/TinyGSM
 - Dataset OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2
 - Dataset MetaMathQA: https://huggingface.co/datasets/meta-math/MetaMathQA
-- Dataset orca-math-word-problems-200k: https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k
+- Dataset Orca-Math: https://huggingface.co/datasets/microsoft/orca-math-word-problems-200k
 - Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
 - Dataset ProofWriter: https://huggingface.co/datasets/tasksource/proofwriter
-
-No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la búsqueda web proporcionada.

@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Este modelo es un ajuste fino (fine-tuning) del modelo base `thinkingmachines/Inkling-2-Mini`, desarrollado por el usuario de Hugging Face `cometadata`. Su propósito es muy específico: la extracción estructurada de metadatos de financiación científica (funders, identificadores de ayudas, esquemas de financiación y títulos de proyectos) a partir de pasajes de texto académico multilingües, incluyendo texto degradado por OCR o conversión de PDF. Se trata de la variante v2, entrenada con GRPO sobre el modelo v1, con un objetivo de recompensa centrado en la precisión de funders e identificadores de ayudas.
+El modelo `cometadata/funding-extraction-inkling-2-mini-grpo-mixed-reward-multiformat-multilingual-variant` es un ajuste fino especializado del modelo base `thinkingmachines/Inkling-2-Mini`, desarrollado por cometadata para la extracción estructurada de metadatos de financiación científica. Resuelve un problema muy concreto: a partir de pasajes de agradecimientos en publicaciones académicas, identificar la entidad financiadora, los identificadores de beca o proyecto, el esquema de financiación y el título del premio, emitiendo un JSON compacto de una sola línea. La variante está entrenada y evaluada sobre datos OpenAlex verificados en 24 idiomas, incluyendo pasajes degradados por OCR o PDF.
 
-El modelo resuelve un problema concreto en el ámbito de la bibliometría y la gestión de la información científica: convertir menciones de financiación en texto libre (por ejemplo, "RLK, TD and JG were partially supported by NSF 0856285") en JSON estructurado y normalizado. Es relevante porque los metadatos de financiación son esenciales para el seguimiento de la producción científica, la atribución de resultados y el análisis de políticas de investigación, y su extracción automática a escala es un cuello de botella habitual.
+Técnicamente se trata de un modelo de 26.388.641.280 parámetros (unos 26,4 mil millones), distribuido en safetensors con exportación MXFP8 para vLLM, y afinado mediante una receta de dos etapas: SFT seguido de GRPO con recompensa mixta F0.5 centrada en precisión. La licencia es Apache 2.0 y el checkpoint es autónomo, incluyendo tokenizador, plantilla de chat y el helper `tokenization_h200k_native.py`.
 
-Con 26.388.641.280 parámetros y un contexto recomendado de 32.768 tokens, el modelo está disponible en formato safetensors y con una exportación optimizada para vLLM en MXFP8. La licencia es Apache 2.0 y soporta 19 idiomas, lo que lo hace adecuado para corpus científicos internacionales.
+Su relevancia actual radica en que mejora sobre las versiones anteriores (v1 y v2-step180) en métricas macro de Funder F1 y Award ID F1, además de subir notablemente en las suites multilingües recién reservadas y en el benchmark de atribución de cofinanciadores en premios compartidos. Es un modelo de nicho, pero con cifras de precisión altas y un formato de salida pensado para integrarse directamente en pipelines de enriquecimiento de metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Inkling-2-Mini; detalles de arquitectura del base no disponibles) |
+| Arquitectura | Transformer (modelo base Inkling-2-Mini); no se detalla en la model card |
 | Parametros totales | 26.388.641.280 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (recomendado en vLLM con `--max-model-len 32768`) |
-| Tipos de cuantizacion | MXFP8 (exportación para vLLM); otros tipos no disponibles |
-| Idiomas soportados | cs, de, en, es, fr, hu, id, it, ja, ko, nl, pl, pt, ru, sk, tr, uk, vi, zh |
+| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--max-model-len 3...`, truncado en la informacion) |
+| Tipos de cuantizacion | MXFP8 (bloques `1 x 32` por fila con escala UE8M0); safetensors en precision completa; se menciona `fp8` en los tags |
+| Idiomas soportados | 24 idiomas: bg, ca, cs, de, en, es, fr, gl, hu, id, it, ja, ko, ms, nl, pl, pt, ru, sk, sr, tr, uk, vi, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; exportación MXFP8 para vLLM |
+| Formato de pesos | safetensors; exportacion MXFP8 para vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `thinkingmachines/Inkling-2-Mini` y se entrena en dos fases. Primero, un ajuste supervisado (SFT) de una época con JSON compacto de una sola línea, tasa de aprendizaje `5.4e-4` y 106 actualizaciones, seleccionando el checkpoint con menor NLL en el conjunto de validación (`step 100`, `test/nll=0.02136`). Después, un entrenamiento con GRPO (Group Relative Policy Optimization) de 180 pasos, usando el checkpoint SFT como inicialización y como ancla KL (`kl=0.03`, `beta=0.5`, `temp=0.8`, `remove_constant_reward_groups=True`).
+No se detalla en la informacion disponible la arquitectura interna del modelo base Inkling-2-Mini (si es transformer denso, MoE o hibrido). Lo que si se documenta es el proceso de ajuste fino sobre ese base. La receta consta de dos etapas. La primera es un SFT de 1 época sobre 20.848 filas con JSON compacto, `lr=5.4e-4`, 163 actualizaciones y selección del paso 150 con `test/nll=0.01909`. La segunda es un GRPO de 265 actualizaciones sobre 4.238 filas, con recompensa F0.5 centrada en precisión para Funder y Award ID (`w_funder=0.50`, `w_id_hier=0.45`, `flat_id=0.05`), `beta=0.5`, `kl=0.03` y `temp=0.8`, seleccionando el paso 220 con `val_reward=0.9235`.
 
-La innovación principal está en el diseño del objetivo de recompensa: una función de recompensa mixta centrada en precisión con pesos `w_funder=0.50`, `w_id_hier=0.45` (F1 jerárquico de identificadores de ayuda) y `flat_id=0.05`, mientras que `funding_scheme` y `award_title` quedan con peso cero en la recompensa pero se mantienen en los objetivos SFT para desambiguación. Los datos de entrenamiento incluyen variantes degradadas por OCR/PDF/HTML/XML con conciencia de script, 342 ejemplos negativos verificados de gold vacío y la resolución de conflictos de texto exacto. Se corrigieron además fallos en la recompensa relacionados con JSON malformado en filas de gold vacío y con la normalización Unicode/CJK/`№`.
+El dataset de entrenamiento se apoya en OpenAlex: 3.208 obras verificadas de 20 idiomas con `frame == "U"`, de las cuales 641 son de test reservado (`topup_multilingual`) y 2.567 de train/val, con 1.681 pasajes contextuales reales y variantes degradadas. Se añadieron 107 obras multilingües verificadas como negativas, generando 546 filas limpias y degradadas. La higiene de datos es explícita: se bloquearon los 6 benchmarks existentes byte a byte, se excluyeron 6 solapamientos transitivos y se mantiene un 0% de datos sintéticos en la etapa GRPO, calibrando el SFT con 1.800 grupos sintéticos no usados. La exportación a MXFP8 usa escalas por fila `1 x 32` con UE8M0, verificada de extremo a extremo en 24 idiomas con `vllm serve`.
 
 ## Capacidades
 
-- Extracción de entidades de financiación: identifica funders, identificadores de ayudas (award IDs), esquemas de financiación y títulos de proyectos a partir de texto libre.
-- Salida JSON estructurada y compacta con orden canónico de claves (`award_ids`, `funding_scheme`, `award_title`), preservando ceros iniciales en los identificadores al tratarlos como cadenas.
-- Manejo de múltiples identificadores, esquemas y títulos por cada ayuda, con arrays vacíos para valores ausentes y `funder_name` nulo cuando la fuente no atribuye la ayuda a una organización.
-- Robustez ante texto degradado por OCR, PDF, HTML y XML, incluyendo pasajes multilingües de OpenAlex.
-- Capacidades multilingües en 19 idiomas (checo, alemán, inglés, español, francés, húngaro, indonesio, italiano, japonés, coreano, neerlandés, polaco, portugués, ruso, eslovaco, turco, ucraniano, vietnamita y chino).
-- Generación de texto conversacional y formateo de chat (pipeline `text-generation`, `conversational`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Extracción de entidades financiadoras (`funder_name`) a partir de pasajes de agradecimientos académicos.
+- Extracción de identificadores de beca o proyecto (`award_ids`) preservando ceros iniciales como cadenas.
+- Detección de esquema de financiación (`funding_scheme`) y título del premio (`award_title`).
+- Atribución de cofinanciadores en premios compartidos (shared-award co-funder attribution).
+- Procesamiento de pasajes degradados por OCR o PDF.
+- Cobertura multilingüe en 24 idiomas, con especial énfasis en los 21 idiomas no ingleses de las suites `topup_multilingual`.
+- Salida en JSON compacto de una sola línea con orden de claves canónico: `funder_name`, `awards`, `award_ids`, `funding_scheme`, `award_title`.
+- Manejo de casos negativos verificados (pasajes sin financiación real).
+- Soporte de despliegue OpenAI-compatible mediante vLLM con `--reasoning-parser inkling`.
+- No se documentan en la informacion disponible capacidades de visión, audio, tool calling genérico ni agentes multi-paso más allá de la extracción estructurada.
 
 ## Casos de uso
 
-- Extracción de financiación en repositorios científicos: procesar pasajes de OpenAlex o arXiv para poblar bases de datos de funders y ayudas, aprovechando el entrenamiento específico en metadatos académicos y su robustez ante texto degradado.
-- Normalización de agradecimientos en artículos: convertir secciones de agradecimientos en texto libre a JSON estructurado para su integración en sistemas CRIS o repositorios institucionales.
-- Procesamiento de corpus con OCR de baja calidad: digitalizar y extraer metadatos de PDFs antiguos o escaneados donde el texto presenta errores de OCR, gracias al entrenamiento con variantes degradadas (`+2.49` puntos de F1 en Award ID sobre `degraded_openalex/test`).
-- Análisis de políticas de financiación a escala: agregar ayudas por funder e identificador para estudiar la distribución de la financiación científica por país o disciplina, usando el contexto de 32.768 tokens para procesar lotes de pasajes.
-- Enriquecimiento de pipelines de descubrimiento científico: integrar el modelo como servicio OpenAI-compatible en vLLM dentro de un pipeline de indexación que enriquezca registros bibliográficos con metadatos de financiación.
-- Extracción multilingüe en repositorios nacionales: procesar agradecimientos en español, francés, alemán, japonés o chino, entre otros, para repositorios que no están exclusivamente en inglés.
-- Verificación de atribuciones de ayudas: usar la alta precisión del modelo en funders (`94.09%`) para tareas donde los falsos positivos son costosos, como la validación de reclamaciones de financiación.
+- Enriquecimiento de metadatos en repositorios académicos: procesar en lote los pasajes de agradecimientos de OpenAlex o Crossref para poblar campos de financiador e identificadores de beca en la base de datos, aprovechando la salida JSON compacta y el orden de claves fijo.
+- Monitorización de financiación científica por agencia: agregar los `funder_name` extraídos de miles de publicaciones para medir la producción atribuida a NSF, ERC, DFG u otras agencias, con la precisión F0.5 alta que reporta el modelo.
+- Vinculación de publicaciones a proyectos concretos: usar `award_ids` para conectar artículos con números de beca y construir grafos de colaboración financiada, apoyándose en la preservación de ceros iniciales.
+- Procesamiento de corpus multilingües: aplicar el modelo a agradecimientos en checo, japonés, coreano, árabe-adyacente (sr, uk) o vietnamita, donde las suites `topup_multilingual` muestran mejoras de +2,10 puntos en Funder F1 y +4,08 en Award ID F1 frente a v2-step180.
+- Limpieza de PDFs escaneados: extraer financiación de pasajes degradados por OCR, escenario cubierto explícitamente por las variantes `degraded_openalex` y por la comparativa de recall frente a v1.
+- Atribución de premios compartidos: recuperar cofinanciadores en premios con múltiples organizaciones, con una exactitud de conjunto de propietarios del 51,06% y F1 de enlace del 66,30% en el benchmark `award_ownership` de 470 artículos.
+- Deduplicación y control de calidad: usar los casos negativos verificados para descartar falsos positivos en pasajes que mencionan una beca sin organización, donde `funder_name` puede ser `null`.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre cinco suites de extracción retenidas (5.305 pasajes, scorer jerárquico balanceado en Tinker), comparando v2 con v1:
-
-| Metrica | v1 | v2 | Diferencia |
+| Benchmark | v1 (GRPO step 160) | v2-step180 (GRPO step 180) | Actual v5 (GRPO step 220) |
 |---|---|---|---|
-| Award ID F1 (macro 5 suites) | 87,64% | 88,48% | +0,83 |
-| Award ID F0.5 | 87,78% | 88,68% | +0,91 |
-| Funder precision | 93,38% | 94,09% | +0,71 |
-| Funder F0.5 | 92,45% | 92,72% | +0,27 |
-| Funder recall | 88,94% | 87,70% | -1,25 |
-| Funder F1 | 91,10% | 90,76% | -0,34 |
-
-En el benchmark `degraded_openalex/test` (762 filas):
-
-| Metrica | v1 | v2 | Diferencia |
-|---|---|---|---|
-| Award ID F1 | 80,58% | 83,06% | +2,49 |
-| Funder precision | 92,61% | 94,54% | +1,93 |
-
-En `degraded/test`, v1 mantiene mayor recall de Funder (90,67% frente a 89,17%). El modelo también mejora sobre v1 en Scheme F1 (+2,11) y Title F1 (+2,25), pese a no recibir recompensa directa por estas métricas. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+| Macro Funder F1, 5 suites (5.305 pasajes) | no disponible | 90,76% | 91,13% |
+| Macro Award ID F1, 5 suites | 87,64% | 88,48% | 88,73% |
+| Macro Funder precision, 5 suites | 93,38% | no disponible | 94,27% |
+| Macro Funder F1, 3 suites `topup_multilingual` (641 obras, 21 idiomas) | no disponible | 89,86% | 91,96% |
+| Macro Award ID F1, 3 suites `topup_multilingual` | no disponible | 83,87% | 87,95% |
+| `award_ownership`, exact owner-set accuracy (470 papers) | no disponible | 48,51% | 51,06% |
+| `award_ownership`, link F1 | no disponible | 63,18% | 66,30% |
+| Funder recall en `degraded/test` | 90,67% | no disponible | 89,77% |
+| Shared-award ownership recovery | 27,65% | no disponible | 35,29% |
+| `test/nll` (SFT, paso seleccionado) | no disponible | 0,02136 (step 100) | 0,01909 (step 150) |
+| `val_reward` (GRPO, paso seleccionado) | no disponible | 0,9107 (step 180) | 0,9235 (step 220) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 26.388 millones de parámetros, en FP16 se requieren aproximadamente 53 GB de VRAM; en MXFP8, alrededor de 27 GB. El repo ocupa 32,7 GB.
-- GPU recomendadas: NVIDIA RTX PRO 6000 (probada por el autor con vLLM `0.34.1rc1.dev353+g94e09ea83`), A100 y H100 para despliegues en FP16 o con mayor paralelismo.
-- Cabe en GPU de consumo: en MXFP8 podría ajustarse en GPUs con 32 GB o más (por ejemplo, RTX 5090), aunque no está confirmado en la información disponible; en FP16 no cabe en GPUs de consumo habituales.
-- Opciones de despliegue: vLLM con imagen Docker probada y servidor OpenAI-compatible; llama.cpp, Ollama y TGI no están documentados en la información disponible.
-- Configuración recomendada: `--max-model-len 32768` y `max_tokens=8192`; se incluye el helper `tokenization_h200k_native.py` y la plantilla de chat.
-- Latencia y throughput: no disponibles; el autor señala que el JSON compacto reduce los tokens de salida en aproximadamente un 35% frente a v1, lo que reduce coste y latencia.
+- VRAM estimada para inferencia: con 26,4 mil millones de parámetros, en MXFP8 (≈1 byte por parámetro) se estiman unos 26-30 GB solo de pesos, más overhead de KV cache y activaciones. En precision completa (safetensors) se requerirían del orden de 53 GB o más.
+- GPU recomendadas: la model card reporta pruebas en una NVIDIA RTX PRO 6000; por capacidad de memoria, encajan también A100 80 GB, H100 80 GB y L40S 48 GB. En configuraciones MXFP8 podría intentarse en GPUs de 32-48 GB con cuidado en la longitud de contexto.
+- Cabe en consumer GPU: una RTX 4090 de 24 GB no parece suficiente para el checkpoint completo en MXFP8 con contexto razonable; sería necesario cuantizar más agresivamente o reducir contexto. No se documentan opciones GGUF ni llama.cpp en la informacion disponible.
+- Opciones de despliegue: vLLM (probado con `vllm/vllm-openai@sha256:3f80650e...` y versión `0.34.1rc1.dev353+g94e09ea83`), servidor OpenAI-compatible con `--served-model-name funding --reasoning-parser inkling`. No se mencionan TGI, Ollama ni llama.cpp.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia |
-|---|---|---|---|---|
-| funding-extraction-inkling-2-mini v2 (este) | 26,4 B | 32.768 | Extracción de financiación, precisión alta | Apache 2.0 |
-| funding-extraction-inkling-2-mini v1 | 26,4 B | no disponible | Extracción de financiación, mayor recall | Apache 2.0 |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | Modelo base generalista | no disponible |
+| Modelo | Parámetros | Contexto | Foco | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (v5, GRPO step 220) | 26,4 B | no disponible | Extracción de financiación, 24 idiomas | Apache 2.0 | Hugging Face + vLLM MXFP8 |
+| cometadata v2-step180 | 26,4 B (mismo base) | no disponible | Extracción de financiación, 24 idiomas | Apache 2.0 | Hugging Face (rama `v2-step180`) |
+| cometadata v1 | 26,4 B (mismo base) | no disponible | Extracción de financiación, 19 idiomas | Apache 2.0 | Hugging Face |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | Propósito general | no disponible | Hugging Face |
 
-No se dispone de datos sobre otros modelos especializados en extracción de financiación científica para una comparación más amplia.
+No se dispone en la informacion proporcionada de comparaciones con modelos de extracción de información de otros autores ni con modelos generalistas de tamaño similar en tareas de extracción estructurada.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en extracción de metadatos de financiación; su rendimiento en tareas generales de generación no está documentado y probablemente sea inferior al del modelo base.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; en tareas de extracción estructurada puede generar identificadores o funders inexistentes, por lo que se recomienda validación posterior en producción.
-- El recall de Funder baja 1,25 puntos respecto a v1; si se prioriza no perder menciones de financiación sobre texto limpio, v1 puede ser preferible.
-- El contexto recomendado es de 32.768 tokens; pasajes más largos deben truncarse o dividirse.
-- Aunque soporta 19 idiomas, el rendimiento por idioma no se detalla; los benchmarks reportados son agregados y mayoritariamente sobre corpus de OpenAlex.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base `thinkingmachines/Inkling-2-Mini`, cuyo régimen de licencia no se detalla en la información disponible.
-- El despliegue probado se limita a una versión concreta de vLLM y a una GPU RTX PRO 6000; otros entornos no están validados.
+- Modelo de nicho: está especializado en extracción de financiación académica; su rendimiento en otras tareas de generación de texto no está caracterizado y probablemente sea degradado respecto al base.
+- Riesgo de alucinación en identificadores de beca: aunque la salida es JSON estructurado, el modelo podría inventar `award_ids` en pasajes ambiguos; conviene validar contra fuentes canónicas.
+- Cobertura idiomática limitada a los 24 idiomas listados; otros idiomas no están evaluados.
+- El recall de Funder en `degraded/test` baja de 90,67% (v1) a 89,77% en esta versión; si el caso de uso prioriza recall bruto sobre precisión en inglés limpio, v1 puede ser preferible.
+- La exactitud de conjunto de propietarios en `award_ownership` es del 51,06%, lo que deja margen de error considerable en la atribución de cofinanciadores.
+- El despliegue probado depende de una imagen concreta de vLLM y del helper `tokenization_h200k_native.py`; cambios de versión pueden romper la paridad.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` debe verificarse por separado en cuanto a sus propios términos.
+- No se documentan sesgos específicos más allá de los inherentes a los datos OpenAlex (sobrerrepresentación de ciertas agencias y regiones).
+- La longitud de contexto no está publicada; el ejemplo de despliegue trunca `--max-model-len`, así que conviene fijarla empíricamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cometadata/funding-extraction-inkling-2-mini-grpo-mixed-reward-multiformat-multilingual-variant
-- Modelo v1: https://huggingface.co/cometadata/funding-extraction-inkling-2-mini-artifact-data-mix-grpo-mixed-reward-multiformat-multilingual
+- Rama v2-step180: https://huggingface.co/cometadata/funding-extraction-inkling-2-mini-grpo-mixed-reward-multiformat-multilingual-variant/tree/v2-step180
+- Versión v1: https://huggingface.co/cometadata/funding-extraction-inkling-2-mini-artifact-data-mix-grpo-mixed-reward-multiformat-multilingual
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Dataset de entrenamiento: https://huggingface.co/datasets/cometadata/funding-entity-extraction-dataset-mix-multi-format-multilingual
+- Imagen de vLLM probada: `vllm/vllm-openai@sha256:3f80650e404965216b36042caca709598d4163342366d86c4247a06541eca81d`

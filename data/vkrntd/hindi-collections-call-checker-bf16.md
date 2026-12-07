@@ -2,93 +2,96 @@
 
 ## Resumen
 
-El Hindi collections call checker es un ajuste fino de Google Gemma 4 E2B orientado a la auditoria automatica de llamadas de recuperacion de deuda en hindi y hinglish. Desarrollado por Mnemio AI para un cliente del sector financiero indio y liberado con licencia Apache 2.0, el modelo escucha una grabacion de una llamada de cobro y emite un informe JSON estructurado que identifica metodos abusivos, quien atendio la llamada, si se informo al prestatario de que estaba siendo grabado y los compromisos de pago o situaciones de dificultad mencionados.
+El Hindi collections call checker es un ajuste fino (finetune) del modelo multimodal de audio Gemma 4 E2B de Google, desarrollado por Mnemio AI para un cliente del sector financiero indio y publicado en abierto bajo licencia Apache 2.0. Su funcion es escuchar grabaciones de llamadas de recuperacion de deuda en hindi o hinglish y emitir un informe JSON estructurado que detecta posibles incumplimientos de la normativa del Reserve Bank of India (RBI) sobre practicas de cobro. La version aqui descrita es la de precision completa en 16 bits (9,9 GB), pensada para convertir el modelo a otros formatos y desplegarlo en servidores Linux; existe una version cuantizada de 3,4 GB recomendada para Mac.
 
-El modelo resulta relevante por el calendario regulatorio: las enmiendas del Reserve Bank of India (RBI) publicadas el 6 de agosto de 2026 entran en vigor el 1 de enero de 2027 y obligan a los prestamistas a grabar y conservar todas las llamadas de recuperacion, informar al deudor de la grabacion, respetar horarios y prohibir tacticas intimidatorias. Dado que ningun equipo humano puede revisar miles de llamadas diarias, este modelo actua como filtro automatizado que dirige la atencion del personal hacia los casos que requieren intervencion.
+El modelo resuelve un problema operativo concreto: la normativa RBI/2026-27/223 y RBI/2026-27/230, que entra en vigor el 1 de enero de 2027, obliga a los prestamistas a grabar y conservar todas las llamadas de cobro, pero nadie puede escuchar miles de grabaciones al dia. Este modelo actua como filtro automatico, clasificando cada llamada segun siete tipos de metodos abusivos, la identidad de quien contesta, el aviso de grabacion y los compromisos de pago del deudor.
 
-Tecnicamente es un modelo multimodal audio-texto de aproximadamente 4.940 millones de parametros, derivado de la familia Gemma 4 con arquitectura de mezcla de expertos (E2B), distribuido en formato MLX con pesos en bf16. Esta es la variante de precision completa (9,9 GB), pensada para conversion a otros formatos y para despliegue en servidores Linux; el autor recomienda la version cuantizada (3,4 GB) para uso directo en Mac.
+Tecnicamente se apoya en la arquitectura Gemma 4 E2B (4.935.753.283 parametros segun los pesos safetensors), con capacidades de audio-a-texto, y se distribuye en formato MLX safetensors para ejecucion local en Apple Silicon. El ajuste se realizo sobre 3.300 llamadas reales, segun indica el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal audio-texto basada en Gemma 4 E2B (mezcla de expertos) |
+| Arquitectura | Gemma 4 E2B (transformer multimodal audio-texto); no se detalla la variante interna |
 | Parametros totales | 4.935.753.283 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (esta variante); existe una version cuantizada de 3,4 GB |
-| Idiomas soportados | hindi (hi), ingles (en), con soporte de codigo mezclado hindi-ingles (hinglish) |
+| Tipos de cuantizacion | BF16 (16 bits) en esta version; existe version cuantizada de 3,4 GB |
+| Idiomas soportados | hindi (hi), ingles (en); entrenado para hindi y hinglish |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16, formato MLX) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E2B-it, un modelo multimodal de la familia Gemma 4 con arquitectura de mezcla de expertos, y se ha ajustado mediante fine-tuning supervisado sobre un corpus de 3.300 llamadas de recuperacion de deuda reales en hindi y hinglish. La tarea es de audio-texto a texto: el modelo recibe el audio de la llamada (fragmentado en clips de 30 segundos o menos por el script `check_call.py`) junto con un prompt fijo, y genera una salida JSON con campos estructurados.
+El modelo parte de google/gemma-4-E2B-it, un modelo multimodal de Google con capacidad de procesar audio y texto. El ajuste fino se realizo sobre 3.300 llamadas de recuperacion de deuda, segun la model card, y produce salidas JSON estructuradas con campos como `answered_by`, `recording_disclosed`, `violations`, `promise_to_pay`, `hardship`, `dispute` y `callback_time`. No se especifican en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO.
 
-La innovacion principal no es arquitectonica sino de aplicacion: el ajuste convierte un modelo generalista en un clasificador de cumplimiento normativo que extrae, con cita textual de la frase del agente como evidencia, siete categorias de metodos abusivos (`threat_violence`, `shaming_threat`, `abusive_language`, `false_claim`, `third_party_disclosure`, `persistent_calling`, `insensitive_to_crisis`). El script complementa la inferencia del modelo con comprobaciones deterministas a partir de un registro de llamadas externo (horario de la llamada, numero de llamadas del dia). No se han publicado detalles sobre el volumen total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales.
+La innovacion principal es la especializacion en una tarea de compliance muy concreta: la deteccion de siete categorias de metodos abusivos (`threat_violence`, `shaming_threat`, `abusive_language`, `false_claim`, `third_party_disclosure`, `persistent_calling`, `insensitive_to_crisis`), cada una con la frase textual del agente como evidencia. El script `check_call.py` segmenta la grabacion en clips de 30 segundos o menos y aplica un prompt fijo de entrenamiento, anadiendo comprobaciones derivadas del registro de llamadas (horario, numero de llamadas del dia).
 
 ## Capacidades
 
-- Reconocimiento de voz y comprension de audio en hindi y hinglish, incluyendo conversaciones con cambio de codigo entre ambos idiomas.
-- Deteccion de siete tipos de metodos de cobro abusivos, con la frase literal del agente como evidencia citada.
-- Identificacion de quien atendio la llamada (prestatario u otra persona).
-- Verificacion de si el agente informo de que la llamada estaba siendo grabada (`recording_disclosed`).
-- Extraccion de compromisos de pago: importe y fecha prometidos.
-- Deteccion de situaciones de dificultad (`hardship`, por ejemplo medica) y de disputas sobre la deuda.
-- Extraccion de la franja horaria solicitada por el prestatario para una futura llamada (`callback_time`).
-- Generacion de salida estructurada en JSON con esquema fijo.
-- No dispone de tool calling ni de capacidades de agente multi-paso; la logica adicional de cumplimiento reside en el script que lo envuelve.
+- Transcripcion y comprension de audio en hindi e hinglish.
+- Clasificacion de siete tipos de metodos abusivos con cita textual de evidencia.
+- Deteccion de quien contesta la llamada (deudor u otra persona).
+- Verificacion de si el agente aviso de que la llamada se grababa.
+- Extraccion de compromisos de pago (importe y fecha).
+- Deteccion de situaciones de dificultad (hardship) y disputas.
+- Extraccion de solicitudes de rellamada (callback time).
+- Generacion de salida JSON estructurada y procesable por maquina.
+- Ejecucion local sin envio de audio a servidores externos.
+- No se documenta soporte de tool calling, agentes multi-paso ni modo thinking.
 
 ## Casos de uso
 
-- Auditoria de cumplimiento normativo del RBI: el modelo procesa cada grabacion de llamada de recuperacion y genera un informe JSON que permite al equipo de compliance priorizar las llamadas con posibles infracciones antes de la entrada en vigor de las enmiendas el 1 de enero de 2027.
-- Revision de terceros y agencias de cobro: un prestamista puede pasar las grabaciones de sus agencias externas por el modelo para verificar que no emplean tacticas intimidatorias, apoyando la obligacion regulatoria de inspeccion y auditoria de las agencias.
-- Deteccion de divulgacion de la deuda a terceros: el campo `answered_by` y la categoria `third_party_disclosure` permiten identificar llamadas en las que se discutieron las deudas con personas distintas del prestatario o avalista.
-- Verificacion del aviso de grabacion: la comprobacion `recording_disclosed` permite auditar de forma masiva si los agentes informan al deudor de que la conversacion se graba, requisito explicito de las direcciones del RBI.
-- Gestion de reclamaciones y disputas: la extraccion de `dispute` y `hardship` facilita la trazabilidad de casos en los que el prestatario alega una emergencia medica o un fallecimiento, supuestos que la normativa obliga a respetar.
-- Analisis de compromisos de pago: el campo `promise_to_pay` con importe y fecha permite cruzar lo prometido en la llamada con los pagos efectivamente recibidos y detectar discrepancias.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente sobre Apple Silicon mediante MLX, el audio no sale de la maquina, lo que facilita el cumplimiento de las obligaciones de conservacion y tratamiento de grabaciones.
+- Auditoria automatizada de llamadas de cobro: el modelo procesa cada grabacion diaria y marca las que contienen posibles infracciones, permitiendo que el equipo de compliance revise solo las llamadas relevantes en lugar de escuchar miles de grabaciones.
+- Verificacion del aviso de grabacion: comprueba si el agente informo al deudor de que la conversacion se grababa, requisito explicito de la normativa RBI.
+- Deteccion de revelacion de datos a terceros: identifica si el agente hablo de la deuda con alguien distinto del deudor o avalista, mediante los campos `answered_by` y `third_party_disclosure`.
+- Seguimiento de compromisos de pago: extrae importes y fechas prometidos por el deudor para alimentar el sistema de gestion de cobros.
+- Deteccion de insensibilidad ante crisis: identifica casos en que el agente presiona a un deudor que atraviesa una emergencia medica o un fallecimiento familiar, como el ejemplo de la model card en que el agente pide pagar la EMI antes que la factura del medico.
+- Control de horarios y frecuencia de llamadas: combinado con el registro de llamadas (`--time`, `--calls-today`), verifica que las llamadas se realizan entre las 08:00 y las 19:00 y que no son excesivas.
+- Generacion de informes de cumplimiento: la salida JSON puede agregarse para producir metricas de cumplimiento por agente o por agencia de cobro.
+- Despliegue en servidores Linux: al ser la version de precision completa, permite convertir el modelo a otros formatos para infraestructura no Apple.
 
 ## Benchmarks y rendimiento
 
-El autor publica una unica metrica de exactitud, definida como el porcentaje de llamadas completas evaluadas correctamente en todos los campos:
+La model card reporta una tasa de clasificacion correcta del 96% para esta version de precision completa, identica a la de la version cuantizada. No se detallan las metricas de evaluacion empleadas ni el tamano del conjunto de prueba.
 
-| Version | Tamano | Memoria | Llamada completa correcta |
-|---|---|---|---|
-| Cuantizada | 3,4 GB | menos de 5 GB | 75% |
-| Precision completa bf16 (esta) | 9,9 GB | unos 13 GB | 76% |
+| Metrica | Version 16 bits | Version cuantizada |
+|---|---|---|
+| Llamadas clasificadas correctamente | 96% | 96% |
+| Memoria requerida | ~13 GB | <5 GB |
+| Tamano del archivo | 9,9 GB | 3,4 GB |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria necesaria: aproximadamente 13 GB para la inferencia en bf16.
-- GPU recomendadas: no se especifican modelos concretos de NVIDIA; el autor documenta y soporta ejecucion en Apple Silicon mediante MLX.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 13-16 GB de VRAM (por ejemplo RTX 4080, RTX 4090, RTX 5080/5090) si se convierte el modelo a un runtime compatible; el autor no documenta este camino.
-- Despliegue: MLX (libreria `mlx-vlm`) en Macs con Apple Silicon; el propio autor indica que esta variante de precision completa sirve para convertir el modelo a otros formatos, por ejemplo para servidores Linux.
-- Latencia: aproximadamente 2 segundos por llamada en un Apple M5 Pro.
-- Dependencias del script de referencia: `mlx-vlm`, `soundfile`, `scipy`.
+- Memoria estimada: aproximadamente 13 GB para la version de 16 bits.
+- GPU recomendadas: no se especifican; el modelo esta optimizado para Apple Silicon mediante MLX (probado en Apple M5 Pro).
+- Cabe en GPU de consumo: si, en GPUs con al menos 13 GB de VRAM o memoria unificada; en Mac con Apple Silicon requiere unos 13 GB de memoria del sistema.
+- Latencia: aproximadamente 2 segundos por llamada en un Apple M5 Pro, segun la model card.
+- Opciones de despliegue: MLX (libreria mlx-vlm) en Apple Silicon; la version de precision completa permite convertir a otros formatos para servidores Linux, aunque no se documentan los pasos exactos.
+- Dependencias: `mlx-vlm`, `soundfile`, `scipy`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hindi collections call checker bf16 (este) | 4.940 M | no disponible | Auditoria de llamadas de cobro en hindi/hinglish | Apache 2.0 | Hugging Face, formato MLX |
-| Hindi collections call checker (cuantizado) | no disponible | no disponible | Misma tarea, precision reducida | Apache 2.0 | Hugging Face, formato MLX |
-| google/gemma-4-E2B-it (modelo base) | no disponible | no disponible | Modelo multimodal generalista | no disponible en la informacion | Hugging Face |
+No se dispone de informacion sobre modelos comparables de la misma categoria (audio-texto especializados en compliance de cobros en hindi). Como referencia, se compara con el modelo base y la version cuantizada del mismo ajuste.
 
-No se dispone de informacion sobre otros modelos especializados en auditoria de llamadas de cobro con los que establecer una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Hindi collections call checker bf16 (este) | 4.935.753.283 | no disponible | 96% clasificacion correcta | Apache 2.0 | Hugging Face, MLX |
+| Hindi collections call checker (cuantizado) | no disponible | no disponible | 96% clasificacion correcta | Apache 2.0 | Hugging Face, MLX |
+| google/gemma-4-E2B-it (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Exactitud del 76% a nivel de llamada completa: aproximadamente una de cada cuatro llamadas presenta al menos un campo incorrecto, por lo que el modelo debe usarse como filtro y no como sustituto de la revision humana.
-- Entrenado exclusivamente con 3.300 llamadas en hindi y hinglish: el rendimiento en otros idiomas, acentos o dominios distintos del cobro de deudas no esta validado.
-- Riesgo de alucinacion en la transcripcion y en las citas de evidencia, especialmente con audio de baja calidad o solapamiento de hablantes.
-- Las comprobaciones de horario de llamada y numero de llamadas diarias no las realiza el modelo, sino el script `check_call.py` a partir del registro de llamadas del prestamista; sin ese registro la cobertura normativa queda incompleta.
-- La model card incluye un aviso explicito de que el contenido no constituye asesoramiento legal: cada prestamista debe consultar las direcciones aplicables a su tipo de entidad.
-- Despliegue documentado unicamente para Apple Silicon con MLX; el uso en servidores requiere conversion a otro formato, no documentada por el autor.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma puede estar sujeto a terminos adicionales de Google que conviene verificar antes de un despliegue en produccion.
-- Repositorio sin descargas ni valoraciones en el momento de la consulta, lo que limita la evidencia externa sobre su robustez en produccion.
+- El modelo esta especializado exclusivamente en llamadas de cobro en hindi e hinglish; no se ha validado para otros dominios ni idiomas.
+- La evaluacion del 96% se realizo sobre un conjunto no especificado; el rendimiento en produccion puede variar segun la calidad del audio y la variabilidad dialectal.
+- Riesgo de alucinacion en la transcripcion y clasificacion: las citas de evidencia deben verificarse manualmente antes de tomar acciones disciplinarias o legales.
+- La model card advierte explicitamente que no constituye asesoramiento legal; cada prestamista debe leer las directrices del RBI aplicables a su tipo de entidad.
+- Requiere un registro de llamadas externo para las comprobaciones de horario y frecuencia (`--time`, `--calls-today`), que no forman parte del modelo.
+- La version de 16 bits requiere unos 13 GB de memoria, lo que limita su despliegue en equipos modestos.
+- No se documentan sesgos conocidos ni evaluaciones de robustez frente a acentos o ruido de fondo.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 puede tener condiciones adicionales que el usuario debe verificar.
 
 ## Enlaces
 
@@ -96,7 +99,7 @@ No se dispone de informacion sobre otros modelos especializados en auditoria de 
 - Version cuantizada: https://huggingface.co/VkrntD/hindi-collections-call-checker
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
 - Blog del autor: https://mnemio.ai/blog/ai-loan-recovery-call-checker
-- Sitio de Mnemio AI: https://mnemio.ai
-- MLX: https://github.com/ml-explore/mlx
-- Direccion RBI para bancos comerciales: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13665&Mode=0
-- Direccion RBI para NBFC: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13672&Mode=0
+- Sitio del autor: https://mnemio.ai
+- Libreria MLX: https://github.com/ml-explore/mlx
+- Directriz RBI para bancos comerciales: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13665&Mode=0
+- Directriz RBI para NBFC: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13672&Mode=0

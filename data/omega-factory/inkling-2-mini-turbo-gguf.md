@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Inkling-2-Mini-Turbo-GGUF es una compresión del modelo base thinkingmachines/Inkling-2-Mini, publicada por Omega-Factory. No se trata de un modelo nuevo entrenado desde cero, sino de un derivado en el que se han podado expertos del modelo original y posteriormente se ha cuantizado a formato GGUF. El resultado es un artefacto de 15,86 GB (frente a los 52,23 GB del base en BF16) que conserva la arquitectura de mezcla de expertos con bucles (inkling2_loop) del modelo original.
+Inkling-2-Mini-Turbo-GGUF es una compilación cuantizada y comprimida del modelo base thinkingmachines/Inkling-2-Mini, publicada por Omega-Factory. El modelo original emplea una arquitectura de mezcla de expertos con bucles (denominada inkling2_loop por el autor de la cuantización), con 24 capas de las cuales las capas centrales 6 a 17 se reejecutan tres veces. Esta versión Turbo reduce el peso en disco de 52,23 GB (BF16) a 15,86 GB en su variante Q4_K_M, un 69,6 % menos, manteniendo el mismo espacio de parámetros.
 
-El modelo mantiene 23,33 mil millones de parámetros totales (reducidos desde 26,39B tras la poda de 16 de los 128 expertos enrutados por capa) y una ventana de contexto declarada de 1.048.576 tokens, aunque la model card indica que la evaluación se realizó con contexto de 8192. Está pensado para despliegue con llama.cpp y Ollama, y su licencia Apache 2.0 facilita el uso comercial.
+El modelo cuenta con 23.011.852.416 parámetros totales según los pesos safetensors del repositorio, aunque la model card indica 23,33 B (comprimido desde 26,39 B del original). Incorpora 112 expertos enrutados por capa (reducidos desde 128) con activación top-8. La ventana de contexto declarada en la model card es de 1.048.576 tokens, si bien el propio autor indica que las evaluaciones se realizaron con contexto de 8192 tokens.
 
-La relevancia de esta ficha radica en que el autor documenta de forma explícita los costes de calidad de la compresión: la cuantización Q4_K_M degrada GSM8K en 9,5 puntos porcentuales y MATH-500 en 11 puntos respecto al base. Es un ejemplo de model card honesta que separa lo medido de lo no medido.
+La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un MoE de más de 23 B en hardware de una sola GPU mediante llama.cpp u Ollama, con cuantizaciones Q8_0 y Q4_K_M verificadas mediante SHA-256 y evaluaciones emparejadas. No obstante, las propias métricas publicadas muestran degradación en tareas matemáticas (GSM8K y MATH-500) respecto al modelo base, lo que conviene tener en cuenta antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos con bucles (inkling2_loop), 24 capas (núcleo con bucles 6-17 x 3 pasadas) |
-| Parametros totales | 23.011.852.416 (23,33B) según safetensors; la model card cita 23,33B comprimido desde 26,39B |
-| Parametros activos | Top-8 expertos enrutados por capa (112 retenidos por capa tras poda desde 128); número exacto de parámetros activos no disponible |
-| Longitud de contexto | 1.048.576 tokens declarados; evaluación realizada con 8192 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M (principal) y GGUF Q8_0 (escalón intermedio); base en BF16 |
+| Arquitectura | Mezcla de expertos con bucles (inkling2_loop), transformer MoE |
+| Parametros totales | 23.011.852.416 (23,01 B); la model card indica 23,33 B comprimido desde 26,39 B |
+| Parametros activos | No disponible (top-8 expertos enrutados por token, 112 expertos retenidos por capa) |
+| Longitud de contexto | 1.048.576 tokens declarados; evaluado a 8192 tokens según el autor |
+| Tipos de cuantizacion | Q8_0, Q4_K_M (recomendada), Q2_K |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q4_K_M y Q8_0); base original en BF16 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors BF16 |
+| Capas | 24 (capas centrales 6-17 reejecutadas 3 veces) |
+| Expertos enrutados | 112 por capa (comprimidos desde 128), top-8 activos |
+| Tamano del repo | 40,4 GB |
+| Descargas | 675 |
+| Fecha de creacion | 2026-12-02 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura de mezcla de expertos con bucles: 24 capas en total, de las cuales el núcleo (capas 6 a 17) se ejecuta tres veces en pasadas sucesivas, lo que permite reutilizar parámetros y aumentar la profundidad efectiva sin incrementar el recuento. Cada capa enruta a los 8 expertos más relevantes de entre 128 originales; en esta versión comprimida se han podado 16 expertos por capa, quedando 112 retenidos.
+La arquitectura es un transformer de mezcla de expertos con bucles: 24 capas en total, de las cuales el núcleo central (capas 6 a 17) se ejecuta tres veces, lo que incrementa la profundidad efectiva sin aumentar proporcionalmente el número de parámetros. Cada capa retiene 112 expertos enrutados de los 128 originales, con activación top-8 por token. El modelo base parte de 26,39 B de parámetros y se comprime a 23,33 B en esta build, presumiblemente mediante poda de expertos y posterior cuantización.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card de esta compresión no detalla el proceso de entrenamiento original, solo la derivación por poda y cuantización. La innovación destacable de esta build es precisamente el proceso de compresión documentado con intervalos de confianza y pruebas de McNemar para medir los cambios a nivel de ítem.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal más allá del esquema de bucles. La model card de esta versión se centra en el proceso de compresión y verificación, no en el entrenamiento original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento matemático y aritmético (evaluado en GSM8K y MATH-500, con degradación documentada respecto al base).
-- Razonamiento de sentido común y preguntas de opción múltiple (ARC-Challenge).
-- Modo de razonamiento configurable mediante "reasoning effort" (0 para respuesta directa, o low/medium/high).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Uso con llama.cpp, llama-server y Ollama.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas a inglés según la model card.
-- Visión o audio: no disponible.
+- Generación de texto conversacional en inglés, con soporte de conversaciones multi-turno.
+- Razonamiento matemático y aritmético (evaluado en GSM8K y MATH-500, con degradación respecto al base).
+- Razonamiento de sentido común y conocimiento general (evaluado en ARC-Challenge).
+- Compatibilidad con endpoints OpenAI mediante llama-server.
+- Ejecución local con llama.cpp y Ollama.
+- Capacidad de razonamiento multi-paso implícita por la arquitectura de bucles, aunque no se documenta un modo thinking explícito.
+- No se documenta soporte de tool calling, function calling, visión, audio ni agentes en la información disponible.
+- Capacidades multilingües limitadas al inglés según el campo `language`.
 
 ## Casos de uso
 
-- Evaluación de compresión de modelos MoE: este artefacto sirve para estudiar cómo afecta la poda de expertos y la cuantización Q4_K_M al rendimiento en tareas de razonamiento, gracias a la matriz de precisión y a las pruebas de McNemar publicadas.
-- Despliegue en entornos con VRAM limitada: los 15,86 GB del Q4_K_M permiten, en principio, cargar el modelo en GPUs de consumo alto (por ejemplo, RTX 4090 de 24 GB) o en configuraciones con offloading parcial, aunque el autor no ha validado el consumo real de memoria.
-- Prototipado rápido con Ollama: el comando `ollama run hf.co/Omega-Factory/Inkling-2-Mini-Turbo-GGUF` permite probar el modelo sin infraestructura dedicada.
-- Servicio de generación de texto conversacional en inglés: con temperatura 0,7 y reasoning effort configurable, adecuado para asistentes de chat de un solo idioma.
-- Investigación sobre cuantización GGUF: el par Q4_K_M/Q8_0 con hashes SHA-256 permite reproducir experimentos de comparación de precisión.
-- Tareas de razonamiento aritmético de dificultad media: a pesar de la caída en GSM8K (54,00%) y MATH-500 (37,00%), sigue siendo utilizable para problemas no críticos donde el coste de error es bajo.
-- Base para fine-tuning ligero sobre GGUF: no recomendado directamente, ya que el formato GGUF no es el ideal para reentrenamiento; requeriría volver al base.
+- Despliegue local en una sola GPU: la variante Q4_K_M (15,86 GB) cabe en GPUs de 24 GB como la RTX 4090 o la A10G, permitiendo servir el modelo con llama-server en un endpoint compatible con OpenAI sin infraestructura en la nube.
+- Prototipado de aplicaciones conversacionales: la ventana de contexto declarada de más de un millón de tokens (aunque evaluada a 8192) permite mantener historiales largos en pruebas de concepto con llama-cli u Ollama.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye benchmarks emparejados Q8_0 y Q4_K_M con intervalos de confianza y pruebas de McNemar, útil para decidir qué rung usar en función del presupuesto de memoria.
+- Investigación sobre compresión de MoE: los datos de poda de expertos (128 a 112) y las métricas de degradación sirven para estudiar el impacto de la compresión en tareas matemáticas frente a sentido común.
+- Razonamiento de sentido común en inglés: la mejora reportada en ARC-Challenge (60,5 % en Q4_K_M frente a 16 % del base) sugiere utilidad en tareas de opción múltiple, aunque el propio autor advierte que no se replicó.
+- Servicio de bajo coste en hardware consumer: con Q4_K_M y offload completo (`-ngl 99`), se puede montar un servidor de inferencia en una estación de trabajo con una sola GPU de 24 GB para cargas moderadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (200 ítems por benchmark, comparación contra el base BF16):
+Datos publicados por Omega-Factory (evaluación emparejada de 200 ítems, temperatura 0.0, seed 42):
 
-| Benchmark | Base BF16 | Q8_0 | Q4_K_M | Delta Q4_K_M vs base |
+| Variante | ARC-MC | GSM8K | MATH-500 | Tamano en disco |
 |---|---:|---:|---:|---:|
-| ARC-MC | 16,00% | 53,00% | 60,50% | +44,50 pp (un solo run, no replicado) |
-| GSM8K | 63,50% | 53,50% | 54,00% | -9,50 pp |
-| MATH-500 | 48,00% | 42,00% | 37,00% | -11,00 pp |
+| Base-BF16 | 16,00 % | 63,50 % | 48,00 % | 52,23 GB |
+| Q8_0 | 53,00 % (+37,00 pp) | 53,50 % (-10,00 pp) | 42,00 % (-6,00 pp) | 24,57 GB |
+| Q4_K_M (recomendada) | 60,50 % (+44,50 pp) | 54,00 % (-9,50 pp) | 37,00 % (-11,00 pp) | 15,86 GB |
 
-Pruebas de McNemar a nivel de ítem para Q4_K_M: en arc_challenge, 121 correctos frente a 32 del base, con 91 ítems arreglados y 2 rotos (net +44,50 pp); en gsm8k, 108 correctos frente a 127, con 33 rotos y 14 arreglados (net -9,50 pp); en math500, 74 frente a 96, con 38 rotos y 16 arreglados (net -11,00 pp).
-
-El autor advierte que la mejora en ARC-MC procede de una sola ejecución y no se ha replicado; el intervalo de confianza del 95% es [37,32, 51,68] pp.
+Análisis de volteos McNemar para Q4_K_M: en ARC-Challenge 91 ítems pasaron de incorrectos a correctos y 2 al revés; en GSM8K 33 pasaron de correctos a incorrectos y 14 al revés; en MATH-500 38 pasaron de correctos a incorrectos y 16 al revés. El autor advierte que la mejora en ARC no se replicó y que las diferencias con intervalos de confianza que cruzan cero no son estadísticamente significativas a ese tamaño de muestra.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no medida por el autor. El tamaño en disco del Q4_K_M es de 15,86 GB y el del Q8_0 de 24,57 GB; el consumo real de VRAM depende de la arquitectura, el backend, el batch y la longitud de contexto, y debe validarse con perfilado de memoria pico.
-- GPU recomendadas: el autor indica que el host de evaluación fue una NVIDIA H200, pero no cualifica el modelo para ningún hardware concreto ("Not qualified").
-- ¿Cabe en GPU de consumo? No confirmado. Por tamaño de archivo, el Q4_K_M podría intentarse en GPUs de 24 GB (RTX 4090) con contexto reducido, pero no hay validación publicada.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama y cualquier runtime compatible con GGUF.
+- VRAM estimada: Q4_K_M ocupa 15,86 GB en disco; Q8_0, 24,57 GB; Q2_K no se detalla pero sería inferior a Q4_K_M. El autor advierte que el tamaño en disco no equivale al consumo de VRAM en tiempo de ejecución, que depende del backend, batch y longitud de contexto.
+- GPU recomendadas: NVIDIA H200 (host evaluado por el autor) para BF16; RTX 4090, A10G o L4 (24 GB) para Q4_K_M; A100 40 GB o H100 para Q8_0.
+- Cabe en GPU consumer: sí, Q4_K_M en GPUs de 24 GB (RTX 4090, RTX 3090); Q8_0 requiere 32 GB o más.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (`ollama run hf.co/Omega-Factory/Inkling-2-Mini-Turbo-GGUF`), endpoints compatibles con OpenAI.
+- Parámetros de sampling: temperatura 0.0 y seed 42 para evaluación determinista; temperatura 0.6-0.7 y min_p 0.01 para chat interactivo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---:|---|---|---|
-| Inkling-2-Mini-Turbo-GGUF (Q4_K_M) | 23,33B totales | 1.048.576 | Apache 2.0 | GGUF Q4_K_M | Poda + cuantización; GSM8K 54,00%, MATH-500 37,00% |
-| Inkling-2-Mini (base BF16) | 26,39B totales | 1.048.576 | Apache 2.0 | BF16 | Referencia de calidad; GSM8K 63,50%, MATH-500 48,00% |
-| Inkling-2-Mini-Turbo-GGUF (Q8_0) | 23,33B totales | 1.048.576 | Apache 2.0 | GGUF Q8_0 | GSM8K 53,50%, MATH-500 42,00% |
+| Inkling-2-Mini-Turbo Q4_K_M | 23,01 B | 1.048.576 (evaluado a 8192) | Apache 2.0 | GGUF | Cuantización verificada con benchmarks emparejados |
+| Inkling-2-Mini (base BF16) | 26,39 B | No disponible | No disponible en la información | safetensors | Modelo original; mejor GSM8K y MATH-500 |
+| Alternativas de ~20-30 B MoE | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
 
-No se dispone de datos de benchmarks de modelos de terceros comparables en la información proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- La compresión no añade capacidades: la model card afirma explícitamente que "esto es compresión, no mejora".
-- Degradación documentada en razonamiento matemático: -9,50 pp en GSM8K y -11,00 pp en MATH-500 respecto al base.
-- La mejora aparente en ARC-MC (+44,50 pp) proviene de una única ejecución no replicada; no debe interpretarse como ganancia real.
-- El modelo solo soporta inglés según la model card.
-- El contexto declarado es de 1.048.576 tokens, pero la evaluación se hizo con 8192; el rendimiento en contextos largos no está validado.
-- No hay medición de VRAM ni cualificación de hardware; el despliegue en producción requiere perfilado propio.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base conserva su propia licencia (también Apache 2.0) y debe respetarse la atribución.
-- El campo `base_model_relation` está marcado como `quantized` por limitación del Hub, aunque la derivación real incluye poda de expertos.
+- Degradación en matemáticas: GSM8K baja 9,50 pp y MATH-500 baja 11,00 pp respecto al base BF16 en Q4_K_M; usar con cautela en tareas aritméticas o de razonamiento matemático.
+- La mejora reportada en ARC-Challenge (+44,50 pp) no se replicó en una segunda ejecución y el autor la atribuye a varianza de evaluación, no a una mejora real.
+- Solo inglés: el campo `language` declara únicamente `en`; no hay soporte multilingüe documentado.
+- Contexto efectivo limitado: aunque la model card declara 1.048.576 tokens, las evaluaciones se hicieron a 8192 tokens y el autor no garantiza el rendimiento a contextos mayores.
+- El tamaño en disco no equivale al consumo de VRAM; es necesario perfilar la memoria pico según backend, batch y contexto.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini, que no se detalla en la información disponible.
+- Riesgo de alucinación no cuantificado: no se publican métricas de fidelidad ni de tasa de alucinación.
+- No se documenta soporte de tool calling, agentes, visión ni audio, lo que limita su uso en pipelines agénticos.
+- Modelo con pocas descargas (675) y un solo like: ecosistema de validación comunitaria reducido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Omega-Factory/Inkling-2-Mini-Turbo-GGUF
+- Hugging Face: https://huggingface.co/Omega-Factory/Inkling-2-Mini-Turbo-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Página de release de Omega Factory: https://omega-factory.ai/models/inkling-2-mini-turbo-gguf-v1
-- Organización Omega Factory: https://huggingface.co/Omega-Factory
+- Página de release y benchmarks: https://omega-factory.ai/models/inkling-2-mini-turbo-gguf-v1
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio llama.cpp (referenciado por la model card): no disponible en la información proporcionada
+- Ollama (referenciado por la model card): no disponible en la información proporcionada

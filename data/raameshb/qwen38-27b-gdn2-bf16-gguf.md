@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Qwen3.8-27B GDN-2 BF16 GGUF es una conversión a formato GGUF sin cuantizar (BF16) del modelo Qwen/Qwen3.8-27B, publicada por el usuario RaameshB. No se trata de un modelo entrenado desde cero ni de un checkpoint oficial de Qwen: es un artefacto de empaquetado que reescribe las 48 capas de atención lineal del modelo original para usar proyecciones densas separadas de erase, write y decay (la variante que el autor denomina GDN-2), inicializadas a partir de las proyecciones GDN-1 originales. El resultado ocupa 60,1 GiB y requiere un parche de NVIDIA y un cargador personalizado para vLLM 0.34.0.
+Qwen3.8-27B GDN-2 BF16 GGUF es una conversión a formato GGUF sin cuantizar (BF16) del modelo Qwen/Qwen3.8-27B, publicada por el usuario RaameshB. El interés técnico de esta release no reside en el modelo base, sino en la modificación de su arquitectura de atención lineal: las 48 capas de atención lineal emplean proyecciones densas e independientes de borrado (erase), escritura (write) y decaimiento (decay), inicializadas a partir de las proyecciones GDN-1 originales. El autor advierte explícitamente de que no se trata de un checkpoint GDN-2 entrenado, sino de una reconfiguración de pesos existentes.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de conversión de un transformer híbrido con atención lineal a GGUF y de los obstáculos que aparecen al intentar ejecutarlo con herramientas estándar: ni el plugin GGUF de vLLM de serie ni llama.cpp estándar pueden cargar este modelo. Por otro, advierte de que el nombre del repositorio (27B) no coincide con el recuento real de parámetros en safetensors (32.287.683.312), y de que la configuración upstream declara `Qwen3_5ForConditionalGeneration`, lo que sugiere que el modelo base es multimodal aunque el artefacto se presente como generador de texto.
+El paquete incluye un parche propietario para NVIDIA y un cargador personalizado para vLLM 0.34.0, ya que ni el plugin GGUF estándar de vLLM ni llama.cpp pueden ejecutar este modelo GDN-2 tal cual. El repositorio ocupa 64,8 GB y el modelo declara 32.287.683.312 parámetros. La licencia es Apache 2.0 y el acceso es público y sin gating.
 
-El modelo está pensado para experimentación e investigación sobre atención lineal y decodificación con caché, no para producción directa. La validación publicada se limita a una GPU A100 de 80 GB, prefill eager en BF16 y decodificación con caché mediante la API Python de vLLM, con coincidencia de tokens top-1 pero sin exactitud bit a bit en los logits de vocabulario completo.
+Es relevante ahora porque documenta un flujo de trabajo poco habitual: empaquetar pesos en GGUF para un runtime que no los soporta de forma nativa, acompañándolos de un parche reproducible y de una validación numérica frente a una referencia en PyTorch/FLA. Aunque el nombre comercial indica 27B, la configuración upstream declara `Qwen3_5ForConditionalGeneration`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con 48 capas de atención lineal GDN-2 (proyecciones densas separadas de erase, write y decay); configuración upstream `Qwen3_5ForConditionalGeneration` |
-| Parametros totales | 32.287.683.312 (según safetensors); el nombre del repo indica 27B |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Arquitectura | Transformer con 48 capas de atención lineal GDN-2 (proyecciones densas erase/write/decay), config upstream `Qwen3_5ForConditionalGeneration` |
+| Parametros totales | 32.287.683.312 |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 sin cuantizar (único formato publicado); no se han validado cuantizaciones posteriores |
-| Idiomas soportados | no disponible (la validación usa un prompt en inglés) |
+| Tipos de cuantizacion | BF16 sin cuantizar (GGUF); no se ofrecen otras variantes |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (BF16, 60,1 GiB); requiere cargador personalizado y parche de NVIDIA para vLLM 0.34.0 |
+| Formato de pesos | GGUF (60,1 GiB), más sidecars de config y tokenizer originales de Qwen |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura híbrida en la que las 48 capas de atención lineal usan mecanismos de decaimiento con compuertas (gated decay networks, GDN). Esta conversión sustituye las proyecciones GDN-1 originales por proyecciones densas independientes de erase, write y decay, inicializadas a partir de las anteriores. El autor indica explícitamente que no es un checkpoint GDN-2 entrenado: no hay entrenamiento adicional ni ajuste fino, solo una reparametrización de las proyecciones existentes. Los 144 tensores de compuerta expandidos se verificaron bit a bit contra la expansión esperada.
+El modelo parte de Qwen/Qwen3.8-27B (revisión `37561816e66b5b9153b1b64c10968c18c1e6f4a0`) y sustituye las proyecciones de las 48 capas de atención lineal por proyecciones densas e independientes de erase, write y decay. Estas proyecciones se inicializaron a partir de las proyecciones GDN-1 originales, de modo que no hay entrenamiento adicional: es una transformación de pesos, no un checkpoint GDN-2 entrenado. El autor verificó bit a bit la expansión de los 144 tensores de gate expandidos.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF, DPO) del modelo base en la documentación proporcionada. La innovación técnica destacable es el propio formato de empaquetado: un GGUF BF16 que conserva los sidecars de configuración y tokenizer originales de Qwen y que necesita un cargador específico para vLLM, porque el plugin GGUF estándar no interpreta las capas GDN-2. La validación publicada compara la salida de vLLM contra una referencia PyTorch/FLA sobre un prompt de scheduling en inglés: coincidencia de 159/159 tokens top-1 en prefill y 84/84 en decodificación con caché, con diferencia media absoluta de logits de 0,0352 y 0,0213 respectivamente, y máximas de 5,0625 y 0,5.
+La atención mantiene 16 cabezas para Q/K, mientras que gates y estados conservan 48 cabezas. El prefill agrupado nativo (16→48) se implementa mediante un parche MIT sobre el paquete flash-linear-attention (FLA) fijado a un commit concreto; el decode con caché usa el kernel recurrente FLA existente. No se documentan datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) porque el modelo base no se reentrena en esta release. Tampoco se declaran innovaciones de decodificación especulativa ni cuantización.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en BF16, validada con prefill eager y decodificación con caché en vLLM.
-- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen3.8-27B, no verificadas de forma independiente en este artefacto.
-- Posible soporte multimodal heredado: la configuración upstream declara `Qwen3_5ForConditionalGeneration`, pero el artefacto se distribuye como GGUF de texto y no se documenta el procesamiento de imágenes.
-- Tool calling y function calling: no documentado para este artefacto; depende de que el cargador y el tokenizer sidecar expongan el chat template adecuado.
-- Modo de razonamiento con etiquetas think: no documentado en la model card de esta conversión.
-- Capacidades multilingües: no disponibles; la única validación publicada usa un prompt en inglés.
-- Servido compatible con OpenAI: opcional mediante `GDN2_MODE=serve` y el proxy autenticado de HF Jobs, exponiendo `/v1/chat/completions` con `"model": "qwen38-gdn2"`.
+- Generación de texto autoregresiva en BF16, validada con prefill eager y decode con caché a través de la API Python de vLLM.
+- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3.8-27B (no se detallan capacidades específicas en la información disponible).
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (los idiomas no se declaran).
+- Servicio de API compatible con OpenAI mediante el modo `serve` del runner de HF Jobs (endpoint `/v1/chat/completions` con `"model": "qwen38-gdn2"`).
+- Modo de pensamiento (thinking): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre atención lineal: permite comparar la salida de las capas GDN-2 reparametrizadas frente a una referencia PyTorch/FLA, usando la coincidencia de tokens top-1 y las diferencias de logits como métrica de fidelidad numérica.
-- Validación de kernels y cargadores: sirve como banco de pruebas para desarrollar plugins GGUF que soporten arquitecturas híbridas con atención lineal, ya que el plugin estándar de vLLM y llama.cpp no cargan este modelo.
-- Reproducción de experimentos en HF Jobs: el flujo documentado lanza un job con una A100 de 80 GB, instala vLLM 0.34.0 y gguf 0.19.0, aplica el parche tras verificar el hash del fichero original y ejecuta un smoke test de un solo prompt en menos de 30 minutos.
-- Servido de una API compatible con OpenAI para pruebas internas: con `GDN2_MODE=serve` y el puerto 8000 expuesto, se puede apuntar un cliente compatible con OpenAI al endpoint mientras el job mantenga la GPU asignada.
-- Estudio de precisión numérica en decodificación con caché: las diferencias de logits publicadas (media 0,0213 en decode frente a 0,0352 en prefill) permiten analizar cómo se acumula el error entre fases y diseñar criterios de aceptación para decodificación especulativa.
-- Docencia y divulgación sobre formatos de pesos: el caso ilustra las diferencias entre safetensors y GGUF, el papel de los sidecars de configuración y tokenizer, y los riesgos de confiar en el nombre del repositorio frente al recuento real de parámetros.
+- Investigación en atención lineal: permite comparar el comportamiento de proyecciones GDN-2 densas frente a GDN-1 sobre los mismos pesos, usando la referencia en PyTorch/FLA incluida en la validación.
+- Pruebas de paridad numérica de kernels: el reporte de validación compara logits de vLLM contra la referencia FLA (prefill y decode con caché), útil para equipos que desarrollan kernels de atención lineal.
+- Despliegue de un endpoint compatible con OpenAI en HF Jobs: el modo `serve` expone `/v1/chat/completions` con autenticación por proxy, adecuado para prototipos y demos internas.
+- Reproducción de entornos vLLM personalizados: el runner fija versiones (vLLM 0.34.0, gguf 0.19.0, FLA en un commit concreto) y aplica el parche tras verificar el hash del fichero original, lo que sirve como plantilla de CI para builds reproducibles.
+- Evaluación de prefill agrupado nativo en A100: el backend `native` (16→48) puede compararse con el backend NVIDIA por defecto sin cambiar los pesos, útil para medir impacto de kernels en entrenamiento.
+- Formación y auditoría de arquitecturas híbridas: al ser un GGUF sin cuantizar con sidecars de config y tokenizer, sirve para inspeccionar la estructura de tensores y la expansión de gates.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única tabla publicada es la de fidelidad numérica frente a la referencia PyTorch/FLA en un prompt de scheduling en inglés:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos numéricos son de validación numérica y de kernel:
 
-| Fase | Coincidencia token top-1 | Diferencia media absoluta de logits | Diferencia máxima absoluta de logits |
-|---|---:|---:|---:|
-| Prefill | 159/159 | 0,0352 | 5,0625 |
-| Decodificación con caché | 84/84 | 0,0213 | 0,5000 |
+| Medición | Resultado |
+|---|---|
+| Acuerdo de token top en prefill (vs. referencia FLA) | 159/159 |
+| Diferencia absoluta media de logits en prefill | 0,0352 |
+| Diferencia absoluta máxima de logits en prefill | 5,0625 |
+| Acuerdo de token top en decode con caché | 84/84 |
+| Diferencia absoluta media de logits en decode | 0,0213 |
+| Diferencia absoluta máxima de logits en decode | 0,5000 |
+| Tokens greedy coincidentes (96 generados) | 96/96 |
+| Kernel FLA nativo a 32K tokens (forward+backward) | 82,50 ms, 15,50 GiB pico |
+| Kernel FLA estándar con expansión Q/K a 32K tokens | 85,23 ms, 16,01 GiB pico |
 
-El autor indica que los logits de vocabulario completo no son bit a bit exactos y que estos resultados no establecen una mejora de velocidad. Batching, prefix caching, decodificación especulativa y cuantización quedan fuera del alcance validado.
+El smoke test en A100 generó 32 tokens desde el GGUF BF16 completo. El autor aclara que las mediciones de kernel son de entrenamiento, no de serving con vLLM, y que no establecen una mejora de velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF BF16 ocupa 60,1 GiB, por lo que la inferencia necesita al menos 64 GB de memoria de GPU para los pesos, más overhead de activaciones y caché KV.
-- GPU validadas: una A100 de 80 GB, que es el flavor `a100-large` usado en el job de validación.
-- GPU consumer: no cabe en tarjetas de 24 GB (RTX 4090) ni de 32 GB en BF16; requeriría cuantización, que no se ha validado.
-- Despliegue: vLLM 0.34.0 con el parche de NVIDIA y el cargador personalizado incluidos en el repo; llama.cpp estándar no funciona; Ollama y TGI no están soportados en la documentación.
-- Dependencias: `vllm==0.34.0`, `gguf==0.19.0` y `flash-linear-attention` desde el commit `cb596f052927829cc835413f7a825c7e742b9692`.
-- Latencia y throughput: no disponibles; el autor no publica cifras y advierte que la validación no demuestra speedup.
+- VRAM estimada: el GGUF pesa 60,1 GiB en BF16; se necesita al menos una GPU de 80 GB para cargarlo completo con margen para estados y caché.
+- GPU recomendadas: A100 de 80 GB (flavor `a100-large` en HF Jobs, la única configuración validada). No se documentan pruebas en H100, RTX 4090 ni otras GPU.
+- GPU de consumo: no cabe en tarjetas consumer de 24 GB ni de 48 GB en BF16; no se ofrecen cuantizaciones alternativas.
+- Opciones de despliegue: vLLM 0.34.0 con el parche NVIDIA y el cargador personalizado incluidos; llama.cpp y el plugin GGUF estándar de vLLM no son compatibles. El runner oficial usa HF Jobs con imagen `pytorch/pytorch:2.14.0-cuda13.0-cudnn9-devel`.
+- Latencia y throughput: no disponibles. El autor indica que batching, prefix caching, decodificación especulativa y cuantización quedan fuera del setup validado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Estado de validación |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B GDN-2 BF16 GGUF (este) | 32.287.683.312 | no disponible | GGUF BF16, cargador propio | Apache 2.0 | Prefill y decode en A100 con vLLM 0.34.0 parcheado |
-| Qwen/Qwen3.8-27B (base) | 27B (según nombre) | no disponible | safetensors | Apache 2.0 | Modelo original; no se detalla en la información disponible |
-| Conversiones GGUF estándar de la familia Qwen | no disponible | no disponible | GGUF | Apache 2.0 | Cargables con llama.cpp y plugin GGUF de vLLM; no aplican a GDN-2 |
+| Qwen3.8-27B GDN-2 BF16 GGUF (este) | 32.287.683.312 | no disponible | GGUF BF16 | Apache 2.0 | Público, sin gating |
+| Qwen/Qwen3.8-27B (base) | no disponible en la información | no disponible | safetensors | Apache 2.0 (según este repo) | Público |
+| Alternativas de atención lineal comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación de rendimiento queda como no disponible.
+No se dispone de datos de rendimiento del modelo base ni de alternativas en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint GDN-2 entrenado: las proyecciones se inicializan desde GDN-1, por lo que el comportamiento puede diferir del de un modelo entrenado con esa arquitectura.
-- El nombre del repositorio indica 27B, pero safetensors declara 32.287.683.312 parámetros; conviene verificar el tamaño real antes de planificar recursos.
-- El plugin GGUF estándar de vLLM y llama.cpp estándar no cargan este modelo; sin el parche y el cargador propios la inferencia falla.
-- Los logits de vocabulario completo no son bit a bit exactos frente a la referencia; la diferencia máxima absoluta en prefill alcanza 5,0625.
-- Batching, prefix caching, decodificación especulativa y cuantización no están validados; no hay garantías de rendimiento en esos regímenes.
-- El modo de servido HTTP opcional no se probó en el job de validación.
-- La configuración upstream declara `Qwen3_5ForConditionalGeneration`, lo que sugiere un modelo multimodal; el artefacto no documenta el procesado de imágenes.
-- Idiomas soportados no disponibles; la validación se limita a un prompt en inglés.
-- Riesgo de alucinación y sesgos: no evaluados en la documentación proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la falta de validación en producción desaconsejan su uso directo sin pruebas adicionales.
-- El servidor de HF Jobs mantiene la GPU asignada hasta cancelar el job o alcanzar el timeout; hay que ejecutar `hf jobs cancel <job_id>` para evitar costes.
+- No es un checkpoint GDN-2 entrenado: las proyecciones se inicializan desde GDN-1, por lo que el comportamiento puede diferir del de un modelo GDN-2 real.
+- Requiere un parche NVIDIA y un cargador personalizado para vLLM 0.34.0; no funciona con llama.cpp ni con el plugin GGUF estándar de vLLM.
+- Los logits no son bit-exactos frente a la referencia FLA: hay diferencias máximas de hasta 5,0625 en prefill.
+- El modo de serving HTTP no se probó en el job de validación; batching, prefix caching, decodificación especulativa y cuantización quedan fuera del alcance validado.
+- El nombre comercial indica 27B pero los parámetros reales son 32,3B y la config upstream declara `Qwen3_5ForConditionalGeneration`; conviene verificar la compatibilidad antes de integrarlo.
+- No se declaran idiomas soportados ni sesgos conocidos; el riesgo de alucinación no se documenta.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías y de validación en producción debe tenerse en cuenta.
+- El servidor en HF Jobs mantiene la GPU reservada hasta cancelar el job o alcanzar el timeout, con el coste asociado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/RaameshB/qwen38-27b-gdn2-bf16-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Job de smoke test en A100: https://huggingface.co/jobs/RaameshB/6b13487e5f905d98005799cd
+- Job de benchmark de kernel en A100: https://huggingface.co/jobs/RaameshB/6b133934dccc34da944f7c0c
 - Job de validación en A100: https://huggingface.co/jobs/RaameshB/6b11eb88eac0109646acbf97
-- Informe de validación: validation/a100-vllm-v034-nvidia/report.json (dentro del repositorio)
-- Trayectoria greedy: validation/a100-vllm-v034-nvidia/vllm_museum_schedule_greedy.json (dentro del repositorio)
-- Flash Linear Attention (commit fijado): https://github.com/fla-org/flash-linear-attention
 - Documentación de HF Jobs: https://huggingface.co/docs/hub/en/jobs
 - Documentación de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/en/guides/cli
+- Paquete flash-linear-attention (commit fijado): https://codeload.github.com/fla-org/flash-linear-attention/zip/cb596f052927829cc835413f7a825c7e742b9692

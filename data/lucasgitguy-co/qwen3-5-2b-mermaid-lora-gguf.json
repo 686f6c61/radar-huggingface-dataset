@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Mermaid-LoRA-GGUF",
   "created_at": "2026-11-16T11:23:06.000Z",
-  "updated_at": "2026-11-16T11:38:31.000Z",
+  "updated_at": "2026-12-06T06:26:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 130,
+  "downloads_30d": 133,
   "trending_score": 0,
   "parameters": 8409600,
   "parameters_human": "8.4M",

@@ -2,101 +2,102 @@
 
 ## Resumen
 
-K2-Horizon-0.9B-System1 es un ajuste fino (fine-tune) del modelo de razonamiento IFM/K2-Horizon-0.9B, desarrollado por el usuario Lucasgitguy-co. El modelo base escribe un bloque extenso de razonamiento `<ifm|think>` antes de cada respuesta y su model card original recomienda hasta 32K tokens de salida. Esta variante implementa un modo "System 1": responde de forma directa, sin bloque de pensamiento, y solo muestra una o dos lineas de desarrollo cuando la tarea lo requiere.
+K2-Horizon-0.9B-System1 es un ajuste fino (fine-tune) del modelo de razonamiento IFM/K2-Horizon-0.9B, publicado por el usuario Lucasgitguy-co. El modelo base escribe un bloque de razonamiento extenso (etiquetas think) antes de cada respuesta y su model card solicita hasta 32K tokens de salida. Esta variante convierte ese comportamiento "System 2" en un modo "System 1": responde de inmediato, sin bloque de pensamiento, y solo muestra una o dos líneas de desarrollo cuando la tarea lo requiere.
 
-La innovacion principal es la fusion de los dos modos de razonamiento. Mediante autodestilacion (System 2 a System 1) y una tecnica de fusion de modos de pensamiento al estilo Qwen3, el modelo conserva la capacidad de razonar cuando se le pide, pero por defecto responde con mucha menos verbosidad. En matematicas utiliza aproximadamente 5 veces menos tokens que el modelo base en modo sin pensamiento, manteniendo la misma precision en MATH-500.
+El modelo resuelve un problema práctico: el coste y la latencia de los modelos de razonamiento en tareas que no necesitan cadenas de pensamiento largas. Según la model card, en matematicas usa aproximadamente 5 veces menos tokens que el modelo base en modo sin pensamiento con la misma precision en MATH-500. Mantiene los modos de pensamiento originales mediante el parametro `reasoning_effort`, que ahora acepta `none` (nuevo valor por defecto), `low`, `medium` y `high`.
 
-El modelo tiene 1.078.285.824 parametros (aproximadamente 0.9B, de ahi su nombre comercial), se distribuye en safetensors con licencia Apache 2.0 y esta pensado para entornos con recursos limitados: todo el proceso de entrenamiento se ejecuto en un MacBook Air M4 con 16 GB de RAM usando MLX. Es relevante ahora porque demuestra que es posible obtener respuestas rapidas y concisas de un modelo de razonamiento pequeno sin sacrificar precision en tareas matematicas, un paso hacia despliegues de bajo coste y baja latencia.
+Con 1.078.285.824 parametros (aproximadamente 1,08B) y un repositorio de 2,2 GB en safetensors, es un modelo pequeno orientado a generacion de texto en ingles, con licencia Apache 2.0 y arquitectura derivada de Llama. Su interes actual radica en demostrar que la autodestilacion de System 2 a System 1 puede reducir drasticamente el numero de tokens generados sin sacrificar precision en tareas de matematicas, todo entrenado en un unico MacBook Air M4 de 16 GB con MLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (k2_horizon, atencion estandar, RoPE con YaRN x16) |
-| Parametros totales | 1.078.285.824 (aprox. 1.08B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; la model card menciona prompts de hasta 16.8K tokens en pruebas de paridad y un limite de salida de 2.048 tokens en evaluacion, y 32K de salida recomendados para el modelo base |
-| Tipos de cuantizacion | safetensors en bfloat16 (repo principal); variantes MLX 8-bit y 4-bit; GGUF Q8_0 y Q4_K_M |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer tipo Llama (la model card indica que la ruta de codigo k2_horizon es Llama plano con YaRN x16 RoPE) |
+| Parametros totales | 1.078.285.824 (aproximadamente 1,08B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explicita; la model card menciona prompts de 16,8K tokens en la comprobacion de paridad y un tope de salida de 2.048 tokens en las evaluaciones |
+| Tipos de cuantizacion | Safetensors en bfloat16; variantes MLX 8-bit y 4-bit; GGUF Q8_0 y Q4_K_M |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo principal); MLX (8-bit, 4-bit); GGUF (Q8_0, Q4_K_M) |
+| Formato de pesos | safetensors (repo principal), MLX (8-bit y 4-bit), GGUF (Q8_0 y Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de tipo Llama con 28 capas, segun se detalla en el proceso de entrenamiento (LoRA aplicado a todas las proyecciones de atencion y MLP de las 28 capas). El codigo `k2_horizon` con la configuracion liberada se comporta como un Llama estandar con RoPE escalado mediante YaRN x16. Se verifico la paridad de logits entre la implementacion MLX y el codigo remoto original de Transformers en fp32: diferencia maxima absoluta de 2.4e-4 sobre un prompt de 16.8K tokens y 100% de coincidencia en top-1.
+El modelo base IFM/K2-Horizon-0.9B es un transformer tipo Llama con RoPE escalado mediante YaRN x16. La model card indica que, con la configuracion empleada, la ruta de codigo `k2_horizon` se comporta como Llama plano, y que la paridad de logits con el codigo remoto original de Transformers en fp32 se verifico con una diferencia maxima de 2,4e-4 sobre un prompt de 16,8K tokens y una coincidencia top-1 del 100%.
 
-El entrenamiento sigue el metodo de autodestilacion descrito en "Distilling System 2 into System 1" (Yu et al., 2024), combinado con la fusion de modos de pensamiento al estilo Qwen3. El profesor fue el propio modelo base respondiendo a prompts del split de entrenamiento con `reasoning_effort="high"` y hasta 8K tokens de pensamiento; solo se conservaron respuestas verificadas (matematicas contra la solucion correcta, codigo que pasa sus tests, instrucciones que superan los comprobadores de restricciones). Los objetivos de entrenamiento se componen de aproximadamente un 85% de ejemplos System 1 (bloque de pensamiento vacio seguido de la respuesta final del profesor) y un 15% con el pensamiento completo, para preservar el modo de alto esfuerzo. Se aplico LoRA de rango 16, escala 2, sobre todas las proyecciones de atencion y MLP de las 28 capas, con learning rate 1e-4, schedule coseno, 2 epocas y perdida solo sobre tokens del asistente; posteriormente se fusionaron los pesos. El conjunto de datos final tiene 142 ejemplos (134 de entrenamiento, 8 de validacion, mayoritariamente matematicos). Se probaron dos variantes adicionales (anadir 1.000 respuestas autodestiladas sin pensamiento, y una fusion 50/50 de pesos) que obtuvieron peores resultados medios y no se publicaron.
+El entrenamiento consistio en autodestilacion de System 2 a System 1, siguiendo el trabajo *Distilling System 2 into System 1* (Yu et al., 2024) y la fusion de modos de pensamiento al estilo Qwen3. El profesor fue el propio modelo base respondiendo prompts del split de entrenamiento con `reasoning_effort="high"` y hasta 8K tokens de pensamiento; solo se conservaron respuestas verificadas (matematicas comprobadas contra la verdad de referencia, codigo que pasa sus tests, instrucciones que pasan los verificadores de restricciones), descartando el pensamiento truncado. Alrededor del 85% de los ejemplos son System 1 (prompt, bloque think vacio y respuesta final del profesor) y cerca del 15% conservan el pensamiento completo para que el modo de alto esfuerzo siga funcionando.
+
+Se aplico LoRA de rango 16, escala 2, sobre todas las proyecciones de atencion y MLP de las 28 capas, con learning rate 1e-4, schedule coseno, 2 epocas y perdida solo sobre los tokens del asistente, fusionando despues los pesos. El conjunto de publicacion tiene 142 ejemplos (134 de entrenamiento, 8 de validacion, mayoritariamente matematicas). Todo el proceso se ejecuto en un MacBook Air M4 con 16 GB usando MLX. Otras dos variantes (anadir 1.000 respuestas autodestiladas sin pensamiento de instrucciones, codigo y chat, y una fusion de pesos 50/50) obtuvieron peores resultados medios y no se publicaron.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con respuestas directas por defecto (modo System 1, sin bloque de pensamiento).
-- Razonamiento matematico con verificacion de soluciones (precision del 71.5% en GSM8K y 45.0% en MATH-500 en modo sin pensamiento, con 5 veces menos tokens que el base).
-- Generacion de codigo (48.2% en HumanEval+ en modo sin pensamiento).
-- Seguimiento de instrucciones con restricciones verificables (47.0% en IFEval strict).
-- Modos de razonamiento configurables mediante el parametro `reasoning_effort`: `none` (por defecto), `low`, `medium` y `high`; el modo `high` reactiva el bloque de pensamiento completo.
-- Capacidad de mostrar una o dos lineas de desarrollo cuando la tarea lo requiere, sin bloque de pensamiento completo.
-- Soporte de plantilla de chat (`apply_chat_template`) con formato de roles user/assistant.
-- Capacidades multilingues: solo ingles declarado.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de texto conversacional en ingles con respuestas directas y sin bloque de pensamiento por defecto.
+- Razonamiento matematico en modo System 1, con una o dos lineas de desarrollo cuando la tarea lo requiere.
+- Generacion de codigo (evaluado con HumanEval+).
+- Seguimiento de instrucciones con restricciones verificables (evaluado con IFEval).
+- Modos de razonamiento configurables mediante `reasoning_effort`: `none` (por defecto), `low`, `medium` y `high`; el modo `high` recupera el bloque de pensamiento completo.
+- Autodestilacion: el modelo ha aprendido a comprimir el razonamiento del profesor en respuestas breves.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada de baja latencia: el modo System 1 responde de inmediato sin generar bloques de razonamiento largos, lo que reduce el tiempo hasta el primer token util y el coste por respuesta en conversaciones multi-turno en ingles.
-- Tutoria matematica interactiva: con 71.5% en GSM8K y respuestas de 183 tokens medianos, el modelo puede resolver problemas aritmeticos escolares mostrando un desarrollo breve, adecuado para interfaces educativas donde el alumno necesita ver el razonamiento sin esperar.
-- Generacion de codigo asistida en entornos con recursos limitados: el modelo produce codigo funcional (48.2% en HumanEval+) y puede ejecutarse en un portatil con 16 GB de RAM en formato MLX 4-bit, lo que permite integrarlo en editores o scripts locales sin GPU dedicada.
-- Clasificacion y transformacion de texto con instrucciones estrictas: el 47.0% en IFEval strict permite usarlo en pipelines de extraccion de datos o formateo de salida donde se requiere cumplir restricciones de formato, con la ventaja de que no malgasta tokens en pensamiento.
-- Prototipado rapido de asistentes conversacionales: el modelo cabe en consumer GPU y en Apple Silicon, por lo que sirve para validar flujos de chat y plantillas antes de escalar a modelos mayores, usando el mismo formato de chat.
-- Razonamiento de alto esfuerzo bajo demanda: para problemas matematicos dificiles, activar `reasoning_effort="high"` recupera el bloque de pensamiento completo (12/15 en MATH-500 frente a 11/15 en modo System 1 en la prueba con 15 items), util en herramientas de resolucion de problemas paso a paso.
-- Despliegue en dispositivos edge: las variantes GGUF Q4_K_M y MLX 4-bit permiten ejecutar el modelo en llama.cpp, Ollama o LM Studio en hardware de gama media, adecuado para demos offline y aplicaciones de escritorio.
+- Asistencia matematica de baja latencia: el modelo resuelve problemas tipo GSM8K y MATH-500 con una mediana de 183 y 317 tokens de salida respectivamente, frente a 322 y 1.580 del base en modo sin pensamiento, lo que reduce coste y latencia en entornos de produccion con alto volumen de consultas.
+- Generacion de codigo en pipelines automatizados: con una mediana de 161 tokens en HumanEval+ y 48,2 de precision, es adecuado para autocompletar funciones o generar tests en flujos de CI/CD donde la velocidad prima sobre la exploracion exhaustiva.
+- Chat conversacional cotidiano: obtiene 100 sobre 100 en el conjunto de chat de 20 prompts (respuesta no vacia y sin bucles de repeticion), con una mediana de 113 tokens, apropiado para asistentes de proposito general en ingles.
+- Clasificacion y transformacion de texto con instrucciones estrictas: su rendimiento en IFEval (47,0 estricto) permite usarlo en tareas de formato controlado, aunque con menor margen que el base.
+- Despliegue en hardware de consumo: al caber en un MacBook Air M4 de 16 GB y ofrecerse en MLX 4-bit/8-bit y GGUF Q4_K_M, sirve para prototipos locales, demos y aplicaciones de escritorio sin GPU dedicada.
+- Enrutamiento por dificultad: combinado con `reasoning_effort="high"` para problemas dificiles y `none` para consultas simples, permite construir un sistema de dos niveles que ahorra tokens en la mayoria de peticiones y activa el razonamiento completo solo cuando hace falta.
+- Evaluacion e investigacion sobre destilacion: el dataset de entrenamiento y el codigo de puntuacion (`pipeline/`) publicados permiten reproducir y estudiar la autodestilacion System 2 a System 1 en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 684 prompts retenidos, temperatura 0.6, top-p 0.95, limite de 2.048 tokens y una muestra por prompt. Todas las filas corresponden al modo sin pensamiento (`reasoning_effort="none"`).
+Resultados de la model card, todos en modo sin pensamiento (`reasoning_effort="none"`), sobre 684 prompts reservados, temperatura 0,6, top-p 0,95, tope de 2.048 tokens y una muestra por prompt:
 
-| Modelo | GSM8K (200) | MATH-500 (100) | HumanEval+ (164) | IFEval strict (200) | Chat (20) |
+| Modelo | GSM8K (200) | MATH-500 (100) | HumanEval+ (164) | IFEval estricto (200) | Chat (20) |
 |---|---:|---:|---:|---:|---:|
-| K2-Horizon-0.9B, no-think | 68.5 | 45.0 | 51.8 | 52.0 | 100 |
-| K2-Horizon-0.9B-System1 | 71.5 | 45.0 | 48.2 | 47.0 | 100 |
+| K2-Horizon-0.9B, sin pensamiento | 68,5 | 45,0 | 51,8 | 52,0 | 100 |
+| K2-Horizon-0.9B-System1 | 71,5 | 45,0 | 48,2 | 47,0 | 100 |
 
 Tokens de salida medianos:
 
 | Modelo | GSM8K | MATH-500 | HumanEval+ | IFEval | Chat |
 |---|---:|---:|---:|---:|---:|
-| K2-Horizon-0.9B, no-think | 322 | 1.580 | 219 | 105 | 36 |
+| K2-Horizon-0.9B, sin pensamiento | 322 | 1.580 | 219 | 105 | 36 |
 | K2-Horizon-0.9B-System1 | 183 | 317 | 161 | 215 | 113 |
 
-Verificacion del modo System 2 (high effort, 30 prompts matematicos, limite de 6.144 tokens): GSM8K 14/15 en ambos modelos; MATH-500 12/15 en el base frente a 11/15 en el fine-tune; tokens medianos de salida 970 en el base frente a 857 en el fine-tune. El autor advierte que las muestras son pequenas: una porcion de 100 items de MATH-500 tiene aproximadamente mas o menos 5 puntos de ruido. Tambien se reporta que las fugas de etiquetas `<ifm|think>` bajan de 72 a 3 respuestas sobre 684, y las truncaciones por limite de tokens del 9.5% al 2.9%.
+Comprobacion de System 2 (esfuerzo alto, 30 prompts de matematicas, tope de 6.144 tokens): GSM8K 14/15 en ambos modelos; MATH-500 12/15 en el base frente a 11/15 en el fine-tune (dentro del ruido con 15 items); mediana de salida de 970 tokens en el base frente a 857 en el fine-tune; 1 frente a 3 respuestas alcanzaron el tope. La model card advierte que las muestras son pequenas: un corte de 100 items de MATH-500 tiene aproximadamente mas o menos 5 puntos de ruido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2.2 GB en bfloat16 (tamano del repo), alrededor de 1.1 GB en MLX 8-bit y unos 0.6 GB en MLX 4-bit o GGUF Q4_K_M (estimacion a partir del numero de parametros; no confirmada en la informacion disponible).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM para cuantizaciones de 4 bits; RTX 3060, RTX 4060 o superiores para bfloat16 sin problemas. En el extremo profesional, A100 o H100 no son necesarias por el tamano del modelo.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU dedicada moderna y en Apple Silicon. El entrenamiento completo se ejecuto en un MacBook Air M4 con 16 GB.
-- Opciones de despliegue: Transformers (con `trust_remote_code=True`), MLX (mlx-lm, variantes 8-bit y 4-bit), llama.cpp, Ollama y LM Studio mediante los GGUF Q8_0 y Q4_K_M.
-- Latencia y throughput estimados: no disponibles de forma explicita; la reduccion de tokens medianos de salida (por ejemplo, de 1.580 a 317 en MATH-500) implica una mejora proporcional en latencia para esas tareas, pero no se publican medidas de tokens por segundo.
+- VRAM estimada: alrededor de 2,2 GB en bfloat16 para los pesos; aproximadamente 1,1 GB en MLX 4-bit o GGUF Q4_K_M, mas el coste de la cache KV segun la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones de 4 bits; A100, H100 o RTX 4090 no son necesarias para un modelo de este tamano.
+- Cabe en GPU de consumo: si, incluidas RTX 3060/4060 y superiores; el autor lo entreno y ejecuto en un MacBook Air M4 de 16 GB.
+- Opciones de despliegue: transformers (con `trust_remote_code=True`), MLX (variantes 8-bit y 4-bit), llama.cpp, Ollama y LM Studio mediante los GGUF Q8_0 y Q4_K_M.
+- Latencia y throughput: no se publican cifras de latencia ni throughput; la reduccion de tokens de salida (por ejemplo, de 1.580 a 317 en MATH-500) implica una mejora proporcional en tiempo de generacion a igual velocidad por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K | MATH-500 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| K2-Horizon-0.9B-System1 | 1.08B | no disponible | 71.5 | 45.0 | Apache 2.0 | Hugging Face (safetensors, MLX, GGUF) |
-| K2-Horizon-0.9B (base, no-think) | 1.08B | no disponible | 68.5 | 45.0 | no disponible en la informacion | Hugging Face |
-| Otros modelos de ~1B de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | GSM8K | MATH-500 | HumanEval+ | IFEval estricto | Licencia |
+|---|---|---:|---:|---:|---:|---:|---|
+| K2-Horizon-0.9B-System1 | 1,08B | No disponible | 71,5 | 45,0 | 48,2 | 47,0 | Apache 2.0 |
+| K2-Horizon-0.9B (base, sin pensamiento) | 1,08B | No disponible | 68,5 | 45,0 | 51,8 | 52,0 | No disponible en la informacion |
+| K2-Horizon-0.9B (base, esfuerzo alto) | 1,08B | No disponible | 14/15 (30 prompts) | 12/15 (15 prompts) | No disponible | No disponible | No disponible en la informacion |
 
-La informacion proporcionada solo permite comparar con el modelo base del que deriva. No se dispone de datos de benchmarks de otros modelos de tamano similar en la informacion disponible.
+No se dispone de datos de benchmarks de otros modelos de tamano comparable en la informacion proporcionada, por lo que la comparativa se limita a las variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- El conjunto de entrenamiento es muy pequeno (142 ejemplos, mayoritariamente matematicos), lo que limita la generalizacion a otros dominios y aumenta el riesgo de sobreajuste a tareas aritmeticas.
-- En HumanEval+ y en IFEval strict el fine-tune rinde peor que el modelo base en modo sin pensamiento (48.2 frente a 51.8 y 47.0 frente a 52.0), por lo que la mejora no es uniforme entre tareas.
-- Los benchmarks se calcularon con muestras pequenas (100 items en MATH-500, 20 prompts de chat), con un margen de error de aproximadamente mas o menos 5 puntos en MATH-500; los resultados deben interpretarse con cautela.
-- En problemas matematicos dificiles, el modo System 1 es claramente inferior al modo de alto esfuerzo; el autor recomienda usar `reasoning_effort="high"` en esos casos.
-- Riesgo de alucinacion inherente a un modelo de 1B parametros; no se documentan evaluaciones de veracidad ni de sesgos.
-- No se documenta soporte de tool calling, agentes, vision ni audio.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base IFM/K2-Horizon-0.9B debe verificarse por separado para confirmar compatibilidad de licencias en produccion.
-- Requiere `trust_remote_code=True` por el codigo personalizado `k2_horizon`, lo que implica ejecutar codigo remoto no auditado en el entorno de despliegue.
-- El modelo base esta pensado para generar hasta 32K tokens de salida en modo pensamiento; el fine-tune no cambia ese limite, pero el uso por defecto (System 1) esta calibrado con un tope de 2.048 tokens en las evaluaciones.
+- El modelo solo declara soporte de ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Riesgo de alucinacion inherente a un modelo de 1,08B; la model card no documenta evaluaciones de veracidad factual.
+- Las muestras de evaluacion son pequenas (100 items en MATH-500, 15 en la comprobacion de System 2), con un margen de error de aproximadamente mas o menos 5 puntos, por lo que las diferencias frente al base pueden no ser significativas.
+- El fine-tune pierde rendimiento frente al base en HumanEval+ (48,2 frente a 51,8) e IFEval estricto (47,0 frente a 52,0), aunque gana en GSM8K (71,5 frente a 68,5).
+- El conjunto de entrenamiento es muy reducido (142 ejemplos, 134 de entrenamiento, mayoritariamente matematicas), lo que limita la generalizacion a otros dominios.
+- El modelo base en modo sin pensamiento filtraba etiquetas think en 72 de 684 respuestas y truncaba el 9,5% de las salidas; tras el entrenamiento los filtrados bajan a 3 y los truncamientos al 2,9%, pero no desaparecen.
+- Para problemas dificiles, el modo de alto esfuerzo sigue siendo claramente superior a System 1; usar `none` por defecto en tareas complejas puede degradar la calidad.
+- La licencia Apache 2.0 permite uso comercial, pero se desconoce la licencia del modelo base IFM/K2-Horizon-0.9B en la informacion disponible, lo que conviene verificar antes de un despliegue comercial.
+- El modelo requiere `trust_remote_code=True` por el codigo remoto de la arquitectura k2_horizon, lo que implica ejecutar codigo no auditado.
+- No hay informacion sobre sesgos, datos de preentrenamiento ni evaluaciones de seguridad.
 
 ## Enlaces
 

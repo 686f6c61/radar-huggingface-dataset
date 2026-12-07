@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Folio Fold es un modelo de vision por computador de dominio muy especifico desarrollado por el usuario foliokestrel (sin afiliacion corporativa publica). Su funcion es sugerir la linea de corte que separa las dos paginas enfrentadas de un libro abierto fotografiado o escaneado, devolviendo una recta que puede seguir un lomo inclinado. No es un modelo generativo ni un LLM: es un regresor de coordenadas que predice dos puntos (superior e inferior) expresados como fracciones del ancho de la imagen.
+Folio Fold es un modelo de visión por computador de dominio muy específico: localiza la línea de plegado (el lomo) en fotografías o escaneos de libros abiertos por la mitad, para poder dividir la imagen en las dos páginas enfrentadas. Lo desarrolla el usuario foliokestrel y se distribuye bajo licencia Apache 2.0. No es un modelo de lenguaje: es un regresor de coordenadas que devuelve dos valores, la posición horizontal del pliegue en el borde superior y en el inferior de la imagen, expresados como fracciones del ancho total.
 
-El modelo es extremadamente pequeno: 174.770 parametros totales y unos 703 KB en pesos ONNX, lo que permite inferencia en CPU, offline y en cualquier equipo sin GPU. Se distribuye bajo licencia Apache 2.0 con pesos en safetensors y ONNX, y esta pensado para integrarse en flujos de digitalizacion de libros, especialmente documentos historicos y fotografias de colecciones bibliotecarias.
+Su relevancia está en el nicho: la digitalización de libros, especialmente fondos históricos y manuscritos, requiere separar cada doble página antes de procesarla, y el lomo suele aparecer inclinado o curvado. La propuesta de Folio Fold es una línea recta que puede seguir un lomo angulado, con un modelo de solo 174.770 parámetros (703 KB en ONNX) que funciona en CPU y sin conexión tras la descarga. El repositorio incluye además un revisor offline para lotes de escaneos y un editor de dobles páginas.
 
-Su relevancia es practica: automatiza el paso previo al recorte de paginas en proyectos de digitalizacion masiva, donde revisar manualmente cada escaneo es costoso. El autor publica ademas un benchmark propio (Folio Spread Bench) y herramientas de revision por lotes que permiten corregir las sugerencias antes de exportar las paginas.
+La arquitectura concreta no se detalla en la model card. El modelo se publica como ONNX para onnxruntime, con pesos también en safetensors, y se acompaña de un conjunto de evaluación propio, folio-spread-bench, y de ejemplos con tasas de error publicadas (0,19 % en un himnario del siglo XVI, 28,55 % en una fotografía de vitrina).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de vision para regresion de linea de corte; pesos ONNX) |
+| Arquitectura | no disponible (modelo de regresión de coordenadas sobre imagen, distribuido en ONNX) |
 | Parametros totales | 174.770 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen, no texto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX ya ligeros, 703 KB) |
-| Idiomas soportados | no disponible (procesa imagenes, independiente del idioma) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible; pesos ONNX de 703 KB y safetensors |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Formato de pesos | ONNX (onnxruntime) y safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna (tipo de red, capas, funciones de activacion) ni el proceso de entrenamiento (numero de imagenes, composicion del dataset, tecnicas de aumento de datos o funcion de perdida). Solo se indica que el modelo esta empaquetado para onnxruntime y que se entrena/evalua contra el dataset foliokestrel/folio-spread-bench, publicado por el mismo autor.
+La model card no describe la arquitectura interna ni el procedimiento de entrenamiento. Por el tamaño (174.770 parámetros) y la tarea, se trata de un modelo de visión muy compacto que predice dos coordenadas normalizadas (top_x y bottom_x) a partir de la imagen de una doble página. La salida se interpreta como una recta: en una altura fraccionaria y, la línea cruza en `(1-y)*top_x + y*bottom_x`. El resultado incluye también el ancho y alto mostrados en píxeles y `row_support`, una medida no calibrada de la concordancia entre filas.
 
-La salida es una linea recta definida por dos coordenadas horizontales fraccionarias: `top_x` y `bottom_x`, medidas sobre el ancho de la imagen ya orientada por EXIF. En una altura fraccionaria `y`, la linea cruza en `(1-y)*top_x + y*bottom_x`. El resultado incluye tambien el ancho y alto mostrados en pixeles y `row_support`, una medida no calibrada de acuerdo entre filas. El modelo siempre propone una linea, incluso en paginas sueltas, fondos o lomos curvos, por lo que requiere revision humana.
+El modelo se entrenó y evalúa contra el dataset folio-spread-bench, publicado por el mismo autor. No se especifican en la información disponible el número de imágenes de entrenamiento, la composición del dataset ni si hubo aumentos de datos o ajuste fino posterior. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Prediccion de la linea de pliegue entre dos paginas enfrentadas de un libro abierto.
-- Manejo de lomos inclinados y no verticales (la recta puede seguir el angulo del encuadernado).
-- Inferencia en CPU, offline, con pesos de 703 KB.
-- Salida en JSON con coordenadas fraccionarias y metadatos (`top_x`, `bottom_x`, ancho, alto, `row_support`).
-- Generacion de overlay PNG para inspeccion visual de la linea sugerida.
-- Flujo de revision por lotes con pagina HTML local: aprobar corte, mantener pagina completa, omitir escaneo, marcar dos puntos manualmente y exportar paginas a resolucion completa.
-- Ordenacion de revision por "evidencia de pliegue mas debil" para priorizar los casos dudosos.
-- Exportacion con verificacion SHA-256 de cada fuente y metadatos en `pages.json`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; no es un modelo de lenguaje.
+- Predicción de la línea de plegado en imágenes de dobles páginas de libros abiertos, con coordenadas superior e inferior normalizadas al ancho de la imagen.
+- Seguimiento de lomos inclinados o angulados mediante una recta con pendiente, no solo una división vertical central.
+- Funcionamiento en CPU y totalmente offline una vez descargado el modelo.
+- Integración con un flujo de revisión por lotes: preparación de sugerencias, revisión en navegador local, corrección manual con dos puntos y exportación de páginas completas o divididas.
+- Exportación de resultados en JSON (`fold-decisions.json`, `pages.json`) con rutas de página completa o de las mitades izquierda y derecha, más el desplazamiento horizontal de la página derecha para recolocarla en el lienzo original.
+- Verificación de integridad de los escaneos mediante SHA-256 durante la exportación.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo generativo de texto.
 
 ## Casos de uso
 
-- Digitalizacion masiva de fondos bibliotecarios: procesar lotes de fotografias de libros abiertos y obtener una propuesta de corte por cada una, reduciendo el trabajo manual de segmentacion de paginas.
-- Documentos historicos y libros de coro: el modelo maneja lomos inclinados, util en fotografias de manuscritos y libros antiguos donde el encuadernado no es vertical.
-- Revision asistida por lotes: usar `folio-fold-batch prepare` para generar sugerencias, revisar en navegador local y exportar solo las paginas aprobadas, manteniendo todo el procesamiento en el equipo.
-- Priorizacion de casos dudosos: con la ordenacion por evidencia de pliegue mas debil, un revisor puede concentrarse primero en los escaneos donde el modelo tiene menos confianza.
-- Recorte de cubiertas y portadillas: la opcion "Keep whole page" permite conservar como una sola imagen las paginas que no deben dividirse.
-- Integracion en pipelines de preservacion digital: la salida JSON con coordenadas permite encadenar el recorte con otras herramientas de correccion, OCR o generacion de PDF.
-- Procesamiento offline en entornos restringidos: al ser un modelo de 703 KB en CPU, puede ejecutarse en estaciones de trabajo sin GPU o en entornos sin conexion.
+- Digitalización de fondos históricos: el modelo propone la línea de corte en escaneos de libros antiguos con lomo inclinado, como el ejemplo del himnario del siglo XVI con 0,19 % de error, y el revisor permite corregirla antes de exportar las dos páginas.
+- Procesamiento por lotes de bibliotecas digitalizadas: `folio-fold-batch prepare` genera las sugerencias para una carpeta entera de escaneos y la revisión se hace en un navegador local, sin enviar imágenes a ningún servidor.
+- Priorización de revisiones: la opción "Weakest fold evidence first" ordena los escaneos por menor `row_support`, de modo que el revisor empieza por los casos con menor apoyo del modelo; en 48 fotografías de libros japoneses del Metropolitan Museum of Art, las primeras 12 inspecciones localizaron 11 de los 18 cortes que fallaban más de un 2 % del ancho.
+- Conservación de portadas y páginas únicas: la decisión "Keep whole page" conserva como un único PNG las cubiertas, portadillas o hojas sueltas que no deben dividirse.
+- Edición y publicación de facsímiles: el editor de dobles páginas permite colocar dos puntos sobre el pliegue visible y exportar páginas a resolución completa, útil para ediciones digitales anotadas.
+- Flujos documentales con requisitos de privacidad: al ejecutarse en CPU y offline, encaja en entornos donde las imágenes no pueden salir de la máquina, como archivos con material restringido.
+- Preprocesado para OCR: separar las dos páginas antes de pasar cada una por un motor de OCR evita que el texto de páginas enfrentadas se mezcle en una sola imagen.
 
 ## Benchmarks y rendimiento
 
-La model card reporta dos ejemplos cualitativos con error medido como la mayor distancia horizontal de un punto de referencia a la linea, dividida por el ancho total de la fotografia:
+La model card publica dos ejemplos con error medido como la mayor distancia horizontal de tres puntos de referencia a la línea, dividida por el ancho total de la fotografía:
 
-| Ejemplo | Error reportado |
+| Ejemplo | Error |
 |---|---|
-| Libro de himnos del siglo XVI | 0,19 % |
-| Vitrina de exposicion | 28,55 % |
+| Himnario del siglo XVI (PMRMaeyaert, CC BY-SA 4.0) | 0,19 % |
+| Fotografía de vitrina (3s, CC BY-SA 4.0) | 28,55 % |
 
-Ademas, sobre 48 fotografias de libros japoneses del Metropolitan Museum of Art, el autor indica que las primeras 12 inspecciones (ordenadas por evidencia de pliegue mas debil) encontraron 11 de los 18 cortes que fallaban un punto marcado por mas del 2 % del ancho de imagen; quedaron 7 fallos en los otros 36. Un corte central simple cumplio la tolerancia en 45 de esas 48 fotografias uniformemente encuadradas, frente a 30 de Folio Fold.
-
-No se han publicado resultados completos de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; no aplican a este tipo de modelo.
+Además, en 48 fotografías de libros japoneses del Metropolitan Museum of Art, un corte central simple cumplió la tolerancia de 2 % del ancho en 45 casos, frente a 30 de Folio Fold. No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible, y esos benchmarks no aplican a un modelo de esta categoría.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; inferencia en CPU.
-- GPU recomendadas: no aplica; el modelo corre en CPU.
-- Cabe en cualquier consumer GPU y en equipos sin GPU dedicada (pesos de 703 KB).
-- Opciones de despliegue: onnxruntime (libreria oficial), paquete wheel `folio_fold` con CLI `folio-fold` y `folio-fold-batch`, y ejecucion desde el checkout con `python locate.py`, `python batch_review.py` y `python pdf_review.py`.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor solo indica que el modelo funciona offline tras la descarga.
+- VRAM estimada para inferencia: no aplica; el modelo corre en CPU y pesa 703 KB en ONNX.
+- GPU recomendadas: no necesarias; cualquier CPU convencional es suficiente.
+- Cabe en cualquier GPU consumer, aunque no es su objetivo; también funciona sin GPU.
+- Opciones de despliegue: onnxruntime (librería declarada), con wheel de Python `folio_fold` que incluye los pesos, la página de revisión offline y sus fuentes; también se puede usar la demo web del editor de dobles páginas sin instalar Python.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el modelo es de tamaño mínimo y el coste dominante será la carga y el redimensionado de la imagen.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables documentados en la informacion proporcionada. Se trata de una herramienta de dominio muy especifico (deteccion de linea de pliegue en libros abiertos) sin alternativas identificadas en la model card. La unica referencia comparativa interna es el corte central simple (50 % del ancho), que segun el autor supero a Folio Fold en 45 de 48 fotografias uniformemente encuadradas del Metropolitan Museum of Art.
+No se dispone de información sobre modelos comparables de la misma categoría (localización de líneas de plegado en dobles páginas) en la documentación proporcionada. La model card sí compara el modelo con una heurística, el corte central simple, sobre 48 fotografías del Metropolitan Museum of Art:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Folio Fold | 174.770 | no aplica | Apache 2.0 | Hugging Face, wheel, ONNX |
-| Corte central simple (baseline) | no aplica | no aplica | no aplica | heuristico |
-| Otros modelos de segmentacion de documentos | no disponible | no disponible | no disponible | no disponible |
+| Enfoque | Cortes dentro de tolerancia (2 % del ancho) |
+|---|---|
+| Corte central simple | 45 de 48 |
+| Folio Fold | 30 de 48 |
 
 ## Limitaciones y advertencias
 
-- El modelo siempre propone una linea, incluso en paginas sueltas, fondos sin libro o lomos curvos; no indica cuando no hay pliegue.
-- Requiere revision humana: el autor recomienda comprobar el overlay antes de exportar.
-- En el benchmark de 48 fotografias del Metropolitan Museum of Art, un corte central simple supero a Folio Fold (45 frente a 30 dentro de tolerancia), lo que sugiere que en encuadres uniformes la heuristica puede ser suficiente.
-- `row_support` es una medida no calibrada; no debe interpretarse como probabilidad.
-- Entrada esperada: una sola doble pagina vertical y orientada; no se documenta comportamiento con rotaciones, multiples libros o perspectivas extremas.
-- No se detallan sesgos, composicion del dataset de entrenamiento ni evaluacion por tipo de documento, por lo que la generalizacion a otros fondos es incierta.
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantias ni soporte.
-- No es un modelo de lenguaje: no genera texto, no responde preguntas y no procesa instrucciones.
+- El modelo siempre propone una línea, incluso en páginas únicas, fondos sin libro o lomos curvados; no indica cuándo no hay pliegue.
+- La entrada debe mostrar una única doble página en posición vertical; no se documenta el comportamiento con rotaciones, varias páginas o imágenes recortadas.
+- En el conjunto de 48 fotografías uniformemente encuadradas, el corte central simple superó a Folio Fold (45 frente a 30 cortes dentro de tolerancia), por lo que el modelo no es universalmente mejor que una heurística trivial.
+- `row_support` es una medida no calibrada de concordancia entre filas; sirve para ordenar revisiones, no como probabilidad.
+- Las coordenadas se expresan como fracciones del ancho de la imagen orientada por EXIF y medidas sobre la imagen completa, no sobre la página; un uso incorrecto de la fórmula de interpolación produce cortes erróneos.
+- No se documentan sesgos demográficos ni de otro tipo, pero el rendimiento puede degradarse en encuadres no uniformes, lomos muy curvados o iluminación adversa, como sugiere el 28,55 % de error del ejemplo de vitrina.
+- Licencia Apache 2.0: permite uso comercial y modificación, con las obligaciones habituales de atribución y aviso de cambios; conviene revisar los términos de las imágenes de ejemplo, que son CC BY-SA 4.0 y no forman parte del modelo.
+- El instalador del wheel verifica el SHA-256 de la revisión fijada en `config.json`; en producción conviene fijar esa revisión y no depender de descargas no verificadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/foliokestrel/folio-fold
-- Dataset de evaluacion: https://huggingface.co/datasets/foliokestrel/folio-spread-bench
-- Editor de doble pagina (demo): https://foliokestrel-folio-straighten.static.hf.space/spread.html
-- Wheel versionado: https://huggingface.co/foliokestrel/folio-fold/resolve/704067ff8be0c981aeb4e75e271c5508784303e3/wheels/folio_fold-0.4.1-py3-none-any.whl
-- Ejemplo de revision offline: examples/center-review/README.md (en el repositorio del modelo)
-- Imagen de ejemplo (libro de himnos): https://commons.wikimedia.org/wiki/File:PM_098270_E_Pastrana.jpg
-- Imagen de ejemplo (vitrina): https://commons.wikimedia.org/wiki/File:Bibel_og_Kalk_K%C3%A5fjord.jpg
-- Licencia de las imagenes de ejemplo: https://creativecommons.org/licenses/by-sa/4.0/
+- Dataset de evaluación: https://huggingface.co/datasets/foliokestrel/folio-spread-bench
+- Wheel versionado: https://huggingface.co/foliokestrel/folio-fold/resolve/9b2e0ec946460d9f85f65c4dcdcc6fd83a67a24b/wheels/folio_fold-0.5.0-py3-none-any.whl
+- Editor de dobles páginas (demo): https://foliokestrel-folio-straighten.static.hf.space/spread.html
+- Ejemplo de revisión offline: examples/center-review/README.md (en el repositorio)
+- Imagen de ejemplo, himnario: https://commons.wikimedia.org/wiki/File:PM_098270_E_Pastrana.jpg
+- Imagen de ejemplo, vitrina: https://commons.wikimedia.org/wiki/File:Bibel_og_Kalk_K%C3%A5fjord.jpg
+- Licencia de las imágenes de ejemplo: https://creativecommons.org/licenses/by-sa/4.0/

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "kitsune-models/japanese-register-router",
+  "slug": "kitsune-models-japanese-register-router",
+  "author": "kitsune-models",
+  "url": "https://huggingface.co/kitsune-models/japanese-register-router",
+  "created_at": "2026-12-07T02:28:44.000Z",
+  "updated_at": "2026-12-07T02:28:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "kitsune-models",
+    "synthetic-data",
+    "lightweight",
+    "text-classification",
+    "ja",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 6,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Kitsune - Mythical Creatures and Beasts",
+      "url": "https://mythicalcreaturesandbeasts.com/kitsune/",
+      "snippet": "Among the most captivating mythical creatures of Japanese legend, the Kitsune stands as a symbol of intelligence, mystery, and …Read more"
+    }
+  ]
+}

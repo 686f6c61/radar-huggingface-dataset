@@ -2,89 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Abliterated-BF16-GGUF es un artefacto de cuantizacion en formato GGUF publicado por IsValorum a partir del modelo base Qwen/Qwen4-35B-A3B. Se trata de una version "abliterated", es decir, un modelo al que se le ha aplicado una modificacion quirurgica del flujo residual para reducir la tasa de rechazos (refusals) ante peticiones que el modelo original declinaria. El autor lo describe como un "APEX preparation artifact", pensado como base para generar posteriores niveles de cuantizacion.
+Qwen4-35B-A3B-Abliterated-BF16-GGUF es una version modificada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario IsValorum. Se trata de un artefacto en formato GGUF de precision BF16 que incorpora una "abliteracion" (eliminacion quirurgica de la direccion de rechazo en el espacio residual) realizada con la herramienta Heretic antes de la exportacion a GGUF. El modelo base es un Mixture-of-Experts (MoE) multimodal con capacidad image-text-to-text, del que se declaran 55.518.065.792 parametros totales en safetensors.
 
-El modelo conserva la arquitectura del base Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) que, segun los datos de safetensors del repositorio, cuenta con 55.518.065.792 parametros totales, de los cuales aproximadamente 35.000 millones estarian activos por token (la nomenclatura "35B-A3B" del nombre sugiere 35B activos, aunque este dato no se confirma de forma explicita en la informacion disponible). El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada de imagen y texto.
+La relevancia de esta publicacion es doble: por un lado sirve como artefacto de referencia BF16 para generar las cuantizaciones de la familia VAL-APEX (MiniPlus, NanoPlus, MicroPlus en sus variantes base y abliterated); por otro, documenta de forma explicita las metricas del proceso de abliteracion (reduccion de rechazos del ~80%, divergencia KL de 0.1515, pico de modificacion en atencion de 2.07). La licencia declarada es Apache 2.0, heredada del modelo base.
 
-La relevancia de esta ficha radica en que documenta un caso de modificacion de alineamiento sobre un modelo grande con licencia Apache 2.0, orientado a desarrolladores que necesitan evaluar el impacto de la abliteracion en la tasa de rechazo y en la divergencia respecto al modelo original antes de desplegarlo en produccion. El repositorio tiene un tamano de 111,1 GB y, en el momento de la consulta, cero descargas y un "me gusta".
+El repositorio ocupa 111,1 GB, contiene un unico fichero GGUF de 111.092.612.416 bytes (882 tensores, 40 bloques, sin MTP) y acumula 13.068 descargas con solo 2 likes, lo que sugiere un uso instrumental mas que una adopcion como modelo de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun el nombre del modelo base; incluye componentes DeltaNet SSM y "hyperconnections" segun la model card |
-| Parametros totales | 55.518.065.792 (dato de safetensors) |
-| Parametros activos | Aproximadamente 35.000 millones segun la nomenclatura "35B-A3B" del nombre; no confirmado explicitamente en la informacion disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Este artefacto es BF16 (882 tensores, 40 bloques, sin MTP); el autor indica que los mapas de tensores se publican solo con los niveles cuantizados, que no se detallan |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE transformer hibrido con DeltaNet SSM, routed experts (256) y hyperconnections (hc_*); inferida de la model card del artefacto abliterado |
+| Parametros totales | 55.518.065.792 (safetensors) |
+| Parametros activos | no disponible (el nombre indica A3B, ~3B activos, pero no se confirma en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (este artefacto); familia VAL-APEX con tiers MiniPlus, NanoPlus y MicroPlus en variantes base y abliterated |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (fichero unico de 111.092.612.416 bytes, SHA256 a26933cbf94a362f80ddf04515730dbe51853e4792f96b010cc3e2341f625759) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 40 bloques y, segun los tensores protegidos que menciona la model card, incorpora modulos de atencion lineal (linear_attn), estados SSM de tipo DeltaNet, "hyperconnections" (hc_*) y embeddings NGRAM (ple). Esta combinacion sugiere una arquitectura hibrida que mezcla atencion clasica con mecanismos de estado recurrente, aunque la informacion proporcionada no detalla la composicion exacta de las capas ni los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, fases de RLHF o DPO).
+El modelo base Qwen4-35B-A3B es un transformer MoE con componentes hibridos: la model card del artefacto menciona explicitamente atencion lineal (`linear_attn.out_proj`), estados SSM de DeltaNet, 256 expertos enrutados, hyperconnections (`hc_*`), embeddings `ple` y NGRAM. La abliteracion se aplico sobre la representacion BF16 nativa antes de exportar a GGUF, con un alcance quirurgico limitado a `attn.o_proj` y `linear_attn.out_proj` (pico 2.07, suelo 1.07); `mlp.down_proj` apenas se toco (0.01-0.06) y los expertos enrutados, hyperconnections, embeddings NGRAM, estados DeltaNet y routers quedaron intactos. La normalizacion de filas y ortogonalizacion se aplicaron en modo `full` con direccion ortogonalizada.
 
-La innovacion tecnica documentada en esta ficha es el proceso de abliteracion aplicado por IsValorum mediante el motor Heretic, descrito como un modificador quirurgico conservador del flujo residual (MPOA) ejecutado en BF16 nativo antes de la exportacion a GGUF. Se realizaron 16 pruebas (8 de arranque) con seleccion Optuna TPE sobre el frente de Pareto, priorizando la menor tasa de rechazos. El resultado reportado es una tasa de rechazo del 20,0 % frente al 75,0 % del modelo base (reduccion relativa del 73,3 %), con una divergencia KL de 0,1515. La banda de proyeccion de atencion (attn.o_proj / linear_attn.out_proj) presenta un pico de 2,07 y un suelo de 1,07, mientras que la proyeccion descendente del MLP compartido (mlp.down_proj) se mantiene casi intacta, con un maximo de 0,06 y un minimo de 0,01. Los 256 expertos enrutados, los tensores hc_*, los embeddings ple/NGRAM, los estados SSM de DeltaNet y los routers quedaron protegidos sin modificar. La normalizacion de filas es "full" y la direccion ortogonalizada esta activada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento en el modelo base. La model card del artefacto no incluye estos datos y remite a la model card del modelo original para terminos de uso.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun la etiqueta "conversational" del repositorio.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), lo que habilita tareas de descripcion de imagenes, respuesta a preguntas visuales y conversacion multimodal.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen4-35B-A3B, aunque no se detallan en la informacion disponible.
-- Reduccion de rechazos: la abliteracion baja la tasa de rechazo del 75,0 % al 20,0 %, lo que amplia el rango de peticiones que el modelo respondera sin declinar.
+- Generacion de texto conversacional multi-turno (pipeline declarado como conversational).
+- Procesamiento multimodal image-text-to-text: acepta imagenes y texto como entrada.
+- Razonamiento y codigo: capacidades propias del modelo base Qwen4, no verificadas de forma independiente en este artefacto.
+- Abliteracion: reduccion de rechazos del ~80% segun la metrica KeywordRate del autor (20,0% de aciertos residuales frente al 75,0% de linea base), con divergencia KL de 0.1515 respecto al modelo sin modificar.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se especifican idiomas.
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el campo de idiomas no esta cumplimentado.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y abliteracion: el modelo sirve como referencia para medir el efecto de la modificacion del flujo residual sobre la tasa de rechazo (20,0 % frente a 75,0 %) y la divergencia KL (0,1515), permitiendo comparar tecnicas de ablacion en modelos MoE de gran tamano.
-- Generacion de niveles de cuantizacion: al ser un artefacto BF16 de 111 GB, se usa como base para producir cuantizaciones GGUF de menor precision con llama.cpp, que despues se desplegaran en hardware mas modesto.
-- Conversacion multimodal en prototipos: con pipeline image-text-to-text, puede emplearse para construir asistentes que respondan a preguntas sobre imagenes en entornos de investigacion donde la licencia Apache 2.0 facilita la experimentacion.
-- Evaluacion de robustez conversacional: la reduccion de rechazos permite estudiar como responde el modelo a peticiones limite y comparar el comportamiento con el base sin modificar.
-- Analisis de arquitecturas hibridas: los tensores protegidos (DeltaNet SSM, hyperconnections, routers) permiten estudiar como la abliteracion afecta selectivamente a la atencion y no a los mecanismos recurrentes.
-- Despliegue local con llama.cpp: al estar en formato GGUF, puede cargarse en entornos de inferencia local compatibles con llama.cpp para pruebas de integracion antes de elegir un nivel de cuantizacion definitivo.
+- Investigacion sobre alineamiento y abliteracion: el artefacto permite reproducir y auditar el proceso Heretic sobre un modelo MoE multimodal, comparando el BF16 abliterado con el modelo original y midiendo el impacto en calidad (KL 0.1515) y en tasa de rechazo.
+- Generacion de cuantizaciones derivadas: sirve como fuente BF16 para producir los tiers VAL-APEX (MiniPlus, NanoPlus, MicroPlus) en llama.cpp, con lo que equipos con GPUs de consumo pueden desplegar variantes de 9,87 a 24,90 GiB.
+- Despliegue local con llama.cpp: el formato GGUF permite ejecutar el modelo en estaciones de trabajo sin necesidad de infraestructura de servido propietaria, usando el runtime de referencia.
+- Evaluacion de robustez conversacional: al reducirse los rechazos, es util para estudiar como se comporta el modelo en dominios sensibles y que tipo de respuestas produce cuando no declina la peticion.
+- Prototipado de asistentes multimodales: el pipeline image-text-to-text permite construir demos de descripcion de imagenes, VQA o extraccion de informacion de documentos en entornos controlados.
+- Baseline para comparativas de cuantizacion: al publicarse junto a la familia VAL-APEX, permite medir la degradacion de calidad entre BF16 y las cuantizaciones de menor precision sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas del proceso de abliteracion: tasa de rechazo (20,0 % frente a 75,0 % del base), divergencia KL (0,1515), pico y suelo de la banda de proyeccion de atencion (2,07 y 1,07) y rango de perturbacion del MLP compartido (0,06 y 0,01).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas del proceso de abliteracion, no de calidad del modelo:
+
+| Metrica | Valor |
+|---|---|
+| Non-refusal / compliance (KeywordRate) | ~80% |
+| Aciertos residuales de palabra clave | 20,0% (frente a 75,0% de linea base) |
+| Divergencia KL | 0.1515 |
+| Pico de modificacion en atencion (`attn.o_proj` / `linear_attn.out_proj`) | 2.07 (suelo 1.07) |
+| Modificacion en `mlp.down_proj` | 0.01-0.06 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero BF16 ocupa 111,09 GB, por lo que la inferencia en esta precision requiere al menos 112 GB de memoria, ya sea en VRAM o en memoria del sistema con offloading.
-- GPU recomendadas para BF16: configuraciones multi-GPU con A100 80 GB (2 unidades), H100 80 GB (2 unidades) o GPUs con 141 GB como H200 en una sola unidad; no cabe en una RTX 4090 de 24 GB en esta precision.
-- GPU de consumo: solo sera viable con niveles de cuantizacion posteriores (que el autor no detalla en este repositorio) o mediante offloading parcial a RAM con llama.cpp.
-- Opciones de despliegue: llama.cpp es el runtime nativo del formato GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia, aunque no se especifica cuales.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 111 GB solo para los pesos, mas overhead de contexto y cache KV; no cabe en ninguna GPU de consumo.
+- GPU recomendadas para BF16: multiples A100 80 GB, H100 80 GB o H200 141 GB en configuracion multi-GPU; el fichero de 111,09 GB excede una sola H100 de 80 GB.
+- GPU de consumo: el BF16 no es viable. Las variantes VAL-APEX de 9,87 GiB (MicroPlus) y 11,40 GiB (NanoPlus) si podrian caber en GPUs de 16-24 GB, aunque la informacion no detalla la VRAM exacta requerida por tier.
+- Opciones de despliegue: llama.cpp es el runtime de referencia (etiqueta `llama.cpp` y formato GGUF). vLLM, TGI y Ollama no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Tasa de rechazo | Licencia | Formato |
+| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Abliterated-BF16-GGUF (este) | 55,5 B (MoE) | No disponible | 20,0 % | Apache 2.0 | GGUF BF16 |
-| Qwen/Qwen4-35B-A3B (base) | 55,5 B (MoE) | No disponible | 75,0 % | Apache 2.0 | Safetensors |
-| Otras variantes abliterated de la familia Qwen | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen4-35B-A3B-Abliterated-BF16-GGUF (este) | 55.518.065.792 | no disponible | GGUF BF16 | Apache 2.0 | Abliterado con Heretic, KL 0.1515 |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | safetensors | Apache 2.0 | Modelo original sin modificar |
+| Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF | no disponible | no disponible | GGUF cuantizado (9,87 GiB) | Apache 2.0 | Variante de menor huella de la misma familia |
+| Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-GGUF | no disponible | no disponible | GGUF cuantizado (11,40 GiB) | Apache 2.0 | Variante intermedia de la misma familia |
 
-La comparacion directa con alternativas de la misma categoria (otros modelos abliterated o MoE de tamano similar) no esta disponible en la informacion proporcionada. El unico contraste documentado es con el modelo base, que parte de una tasa de rechazo del 75,0 % y una divergencia KL nula por definicion.
+No se dispone de datos de rendimiento comparado con modelos de otras familias (Llama, Mistral, DeepSeek) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteracion altera el comportamiento de alineamiento: el modelo responde a un 80,0 % de peticiones que el base rechazaria, lo que puede incluir contenido danino, sesgado o inapropiado. No es adecuado para produccion sin filtros externos.
-- La divergencia KL de 0,1515 indica una desviacion no trivial respecto a la distribucion del modelo base; puede degradar la coherencia o la calidad en tareas sensibles.
-- La tasa de rechazo residual del 20,0 % implica que el modelo aun declina una de cada cinco peticiones en el conjunto de prueba del autor, con criterio de medicion basado en palabras clave (KeywordRate), lo que no equivale a una evaluacion semantica completa.
-- No se documentan sesgos especificos, pero al derivar de un modelo entrenado con datos web sin filtrado adicional, hereda los sesgos del base.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; debe asumirse el del modelo base, que tampoco se detalla.
-- Limitaciones de contexto e idioma: no se especifican la ventana de contexto ni los idiomas soportados, lo que impide planificar su uso en escenarios multilingues o de contexto largo.
-- La licencia Apache 2.0 permite uso comercial, pero el autor remite a la model card del modelo base para los terminos de uso; conviene verificar que la modificacion no introduce restricciones adicionales.
-- El repositorio tiene cero descargas y un unico "me gusta", sin validacion externa ni mapas de tensores adjuntos, lo que reduce la trazabilidad de la modificacion.
-- El artefacto esta pensado como base para cuantizar, no como entrega final; su tamano de 111 GB lo hace inviable para la mayoria de entornos sin cuantizacion previa.
+- La abliteracion elimina parcialmente la direccion de rechazo, pero no garantiza la ausencia de respuestas daninas; el propio autor reporta un 20,0% de aciertos residuales de palabra clave, lo que implica que el modelo sigue declinando peticiones en una fraccion de casos.
+- La divergencia KL de 0.1515 respecto al modelo original indica una desviacion no trivial en la distribucion de salida; puede traducirse en degradacion de calidad en tareas que no tienen que ver con el rechazo, aunque no se aportan benchmarks que lo cuantifiquen.
+- No hay informacion sobre sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad del modelo base ni del artefacto abliterado.
+- El campo de idiomas no esta cumplimentado; no se puede confirmar el soporte multilingue real.
+- La licencia Apache 2.0 se hereda del modelo base, pero el autor remite a la model card original para los terminos de uso; conviene verificar restricciones adicionales antes de un despliegue comercial.
+- El fichero BF16 de 111 GB no es desplegable en hardware de consumo; para produccion en GPUs pequenas hay que recurrir a los tiers cuantizados, cuya calidad no esta documentada con benchmarks.
+- El repositorio tiene muy poca traccion (2 likes) y no adjunta mapa de tensores; los mapas solo se publican con los tiers cuantizados, lo que dificulta la auditoria del artefacto BF16.
+- Al ser un modelo multimodal image-text-to-text, la evaluacion de calidad deberia cubrir tambien la rama de vision, para la que no se aporta ninguna metrica.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/IsValorum/Qwen4-35B-A3B-Abliterated-BF16-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor de abliteracion Heretic: no disponible en la informacion proporcionada
-- Paper o blog del modelo base Qwen4: no disponible en la informacion proporcionada
-- Repositorio de llama.cpp: no disponible en la informacion proporcionada
+- Fuente abliterada BF16 referenciada: https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF
+- Variante VAL-APEX MiniPlus V3 (base): https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
+- Variante VAL-APEX MiniPlus V3 (abliterated): https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-Abliterated-GGUF
+- Variante VAL-APEX NanoPlus V3 (base): https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-GGUF
+- Variante VAL-APEX NanoPlus V3 (abliterated): https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-Abliterated-GGUF
+- Variante VAL-APEX MicroPlus V3 (base): https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF
+- Variante VAL-APEX MicroPlus V3 (abliterated): https://huggingface.co/IsValorum/Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated-GGUF

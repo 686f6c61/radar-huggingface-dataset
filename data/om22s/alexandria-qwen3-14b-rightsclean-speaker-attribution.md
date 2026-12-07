@@ -1,87 +1,99 @@
 # Om22s/alexandria-qwen3-14b-rightsclean-speaker-attribution
 
 ## Resumen
-Alexandria Qwen3-14B Rights-Clean Speaker Attribution es un adaptador LoRA (formato PEFT) publicado por el usuario Om22s sobre el modelo base Qwen/Qwen3-14B. No es un modelo completo: el repositorio contiene únicamente los pesos del adaptador (64.225.280 parámetros, 0,4 GB en total) junto con un export GGUF, y requiere descargar el modelo base por separado.
 
-Su función es la atribución estructurada de hablantes ("speaker attribution") en texto narrativo, pensada para flujos de producción de audiolibros. El adaptador no sigue un formato de chat convencional: responde a un prompt específico de Alexandria y debe devolver un objeto JSON `{"n","speaker"}` por cada entrada, rechazando respuestas mal formadas o incompletas.
+Alexandria Qwen3-14B Rights-Clean Speaker Attribution es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3-14B, desarrollado por el usuario Om22s dentro del proyecto Alexandria Audiobook. Su unica funcion es resolver la atribucion de hablante en novelas en ingles ya segmentadas por lineas: dado un fragmento de texto y un roster de personajes, el adaptador devuelve un objeto JSON con el indice de entrada y el nombre del hablante asignado. No es un modelo conversacional ni un sistema de diarizacion de audio; es una pieza especializada dentro de un pipeline de produccion de audiolibros.
 
-La relevancia de esta publicación es doble. Por un lado, la model card declara que el conjunto de entrenamiento fue revisado en términos de derechos ("rights-reviewed"), seleccionado de fuentes con condiciones de redistribución documentadas, un criterio poco habitual en adaptadores de este tipo. Por otro, incluye una evaluación emparejada sobre 768 filas doradas de cuatro libros que reporta un 73,4% de acierto frente al 61,7% del modelo base, con 137 filas mejoradas y 52 regresadas (p emparejada exacta = 5,1e-10). Se distribuye bajo licencia Apache-2.0 y solo declara soporte para inglés.
+El adaptador tiene 64.225.280 parametros entrenables (rango 16, alpha 32) y se distribuye en safetensors y como export GGUF f16 para llama.cpp. El modelo base aporta una ventana de contexto de 32k tokens y el adapter se entrena con una longitud maxima de secuencia de 2048. La relevancia actual del release radica en su enfoque de "rights-clean": el autor documenta explicitamente la procedencia y las condiciones de redistribucion de los datos de entrenamiento (PDNC, RiQuA y DraCor), un aspecto poco habitual en adaptadores de nicho.
+
+El resultado medido por el autor es un incremento de precision del 61,7% al 73,4% sobre un fixture de 768 filas pareadas de cuatro libros, con 137 mejoras y 52 regresiones y un p-valor pareado de 5,1e-10. El repositorio queda congelado como referencia de reproducibilidad y ha sido sustituido por Om22s/alexandria-qwen3-attribution.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer decoder-only denso (Qwen/Qwen3-14B). Rango 16, alpha 32, dropout 0,05 |
-| Parametros totales | 64.225.280 (solo el adaptador; el modelo base no se incluye en el repositorio) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada. Entrenamiento con longitud maxima de secuencia de 2048 tokens; evaluacion con presupuesto de 4096 tokens |
-| Tipos de cuantizacion | Adaptador en safetensors (precision original) y export GGUF f16 incluido (`rightsclean.f16.gguf`). Cuantizaciones del modelo base: no disponible en esta informacion |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-14B |
+| Parametros totales | 64.225.280 (adaptador); el modelo base Qwen3-14B no se incluye |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32k tokens en el modelo base; 2048 tokens de longitud maxima de secuencia en entrenamiento |
+| Tipos de cuantizacion | Export GGUF f16 incluido (rightsclean-attrv1.f16.gguf); el base se evalua en Q4_K_M y bf16 |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 (adaptador); sujeto ademas a los terminos del modelo base Qwen/Qwen3-14B |
-| Formato de pesos | safetensors (adaptador LoRA, libreria PEFT) y GGUF (export f16) |
+| Licencia | apache-2.0 (adaptador y modelo base) |
+| Formato de pesos | safetensors (adaptador LoRA) y GGUF (export f16 para llama.cpp) |
 
 ## Arquitectura y entrenamiento
-Se trata de un ajuste fino mediante LoRA sobre Qwen/Qwen3-14B, un transformer decoder-only denso. El adaptador no introduce cambios de arquitectura en el modelo base: se aplica como modulo PEFT de rango 16 con alpha 32 y dropout 0,05 sobre los pesos congelados del modelo de 14B. El autor no detalla en la informacion proporcionada sobre que proyecciones concretas se insertan los adaptadores ni la arquitectura interna de Qwen3-14B.
 
-El entrenamiento se realizo durante dos epocas con tasa de aprendizaje 1e-4, longitud maxima de secuencia 2048 y semilla 20260914. La mezcla de datos fue "rights-reviewed" y se selecciono de fuentes con terminos de redistribucion documentados: PDNC, RiQuA y prosa de DraCor. El repositorio solo redistribuye los pesos del adaptador y un resumen de la receta, no los conjuntos de datos fuente. No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El adaptador es un LoRA de rango 16 con alpha 32 y dropout 0.05, aplicado sobre Qwen/Qwen3-14B, un transformer decoder-only de 14 mil millones de parametros. La receta de entrenamiento especifica dos epocas, learning rate 1e-4, longitud maxima de secuencia de 2048 y semilla 20260914. El prompt de entrenamiento es `attrv1`, correspondiente al fichero `default_prompts_attribute.txt` en el commit b02d5950, con sha256 `e5fd22ad62af5bdc…`; el texto del prompt se publica en el repositorio Om22s/alexandria-qwen3-attribution.
+
+Los datos de entrenamiento se seleccionaron tras una revision de derechos y provienen de PDNC (anotaciones de hablante, repositorio sin licencia explicita y con permiso solicitado a los autores), RiQuA (anotaciones publicadas para uso, modificacion y experimentacion) y obras de teatro de DraCor (CC0). No se redistribuye texto de corpus ni anotaciones: solo se publican los pesos y un manifiesto de hashes. La evaluacion se realizo con llama.cpp a temperatura 0, batch 25 y un presupuesto de 4096 tokens, comparando base y adaptador en el mismo servidor con Qwen3-14B Q4_K_M.
 
 ## Capacidades
-- Atribucion estructurada de hablantes en texto narrativo: asigna a cada entrada un objeto JSON con los campos `n` y `speaker`.
-- Salida en formato JSON estricto, un objeto por entrada, con expectativa de rechazo de respuestas mal formadas o incompletas.
-- Mejora medida sobre el modelo base en la tarea concreta de atribucion (73,4% frente a 61,7% en el fixture propio).
-- Compatibilidad con flujos de llama.cpp mediante el export GGUF incluido.
-- Soporte de texto en ingles; no se declaran otras lenguas.
-- No soporta: diarizacion de hablantes, sintesis de voz, ni conversacion general. No se declaran capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+
+- Atribucion de hablante estructurada: genera un objeto JSON `{"n","speaker"}` por cada entrada de texto proporcionada, con indices y nombres de hablante validables.
+- Trabajo con roster: asigna hablantes restringidos al conjunto de personajes facilitado, mas las etiquetas especiales NARRATOR y UNKNOWN.
+- Procesamiento por lotes: el prompt de entrenamiento y la evaluacion usan batch 25, lo que permite procesar lineas de novela en bloques.
+- Razonamiento desactivado por defecto: la evaluacion se ejecuta con reasoning off, sin modo thinking.
+- No soporta tool calling, function calling, agentes multi-paso, vision, audio ni generacion de texto libre conversacional.
+- Multilingue: no disponible; solo se declara y evalua en ingles.
 
 ## Casos de uso
-- Produccion de audiolibros: asignar que personaje pronuncia cada fragmento de un manuscrito para generar despues las pistas de locucion, aprovechando que el adaptador fue entrenado especificamente para esta tarea y no para chat general.
-- Preprocesado de pipelines de TTS: el JSON `{"n","speaker"}` por entrada encaja como etapa intermedia entre el texto normalizado y el motor de sintesis, con validacion de esquema aguas abajo.
-- Analisis de corpus literario en humanidades digitales: etiquetar dialogos por hablante en textos de dominio publico para estudios de estilo, distribucion de turnos de palabra o caracterizacion.
-- Curación de datos para entrenamiento: generar etiquetas de hablante sobre corpus narrativos con fines de redistribucion, apoyandose en el criterio "rights-reviewed" del propio adaptador.
-- Verificacion de guiones y adaptaciones: comprobar de forma automatica la coherencia de la asignacion de voces en una adaptacion antes de la fase de grabacion.
-- Auditoria de conjuntos ya etiquetados: usar el adaptador como segundo anotador y comparar sus salidas con las etiquetas existentes para detectar discrepancias en la rotacion de hablantes.
-- Extraccion de estructura dialogal para indexacion o busqueda: convertir narracion con dialogo en registros consultables por hablante y numero de intervencion.
+
+- Produccion de audiolibros: asignar automaticamente el hablante a cada linea ya segmentada de una novela en ingles, usando el roster de personajes del libro, para alimentar la sintesis de voz con la voz correcta por personaje.
+- Preprocesado de corpus literario: etiquetar dialogos en obras de dominio publico antes de tareas posteriores de analisis narrativo o estilometria, con validacion del JSON de salida.
+- Control de calidad en pipelines editoriales: comparar la atribucion automatica con anotaciones humanas en muestras pequenas y detectar lineas ambiguas para revision manual.
+- Integracion en llama.cpp: desplegar el export GGUF f16 con `llama-server --lora` junto al base Q4_K_M (unos 9 GB) para entornos con recursos limitados.
+- Reproduccion de resultados: usar el fixture de cuatro libros y el prompt `attrv1` para replicar la comparacion base/adaptador y verificar la mejora de 61,7% a 73,4%.
+- Filtrado previo a diarizacion: en flujos donde ya existe segmentacion textual pero no etiquetas de hablante, generar una primera atribucion que despues se cruce con metadatos de audio.
+- Investigacion sobre adaptadores de nicho: servir como referencia metodologica de evaluacion pareada con p-valor y de documentacion de derechos de datos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Modelo base (Qwen3-14B) | Este adaptador |
-|---|---|---|
-| Alexandria four-book product-window (768 filas doradas, temperatura 0, batch 25, presupuesto de 4096 tokens) | 61,7% (474/768) | 73,4% (564/768) |
-| Cambios emparejados | No aplica | 137 filas mejoradas, 52 regresadas; p emparejada exacta = 5,1e-10 |
+Datos declarados por el autor en el model-index (no verificados de forma independiente):
 
-MMLU, HumanEval, GSM8K y otros benchmarks generales: no se han publicado resultados en la informacion disponible. El resultado anterior es una medicion agregada del evaluador incluido en el repositorio; no se incluyen textos fuente, respuestas crudas del modelo ni filas de evaluacion con derechos.
+| Metrica | Modelo base | Adaptador | Cambio |
+|---|---|---|---|
+| Precision en atribucion de hablante (768 filas pareadas, temperatura 0, batch 25) | 61,7% (474/768) | 73,4% (564/768) | +11,7 puntos |
+| Filas mejoradas / regresadas | — | — | 137 mejoradas, 52 regresadas |
+| Significacion pareada | — | — | p = 5,1e-10 |
+
+El fixture es el "Alexandria four-book product fixture" con prompt por defecto y razonamiento desactivado, evaluado sobre un unico servidor llama.cpp con Qwen3-14B Q4_K_M. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
-- Adaptador: aproximadamente 0,13 GB en fp16 y 0,26 GB en fp32 (64,2 millones de parametros); el repositorio completo ocupa 0,4 GB. El overhead de VRAM del adaptador sobre el modelo base es minimo.
-- Modelo base: la VRAM efectiva la determina Qwen3-14B, no el adaptador. Estimacion no publicada por el autor, calculada a partir del recuento de parametros del modelo base: en torno a 28-30 GB en fp16/bf16, 15-16 GB en 8 bits y 9-11 GB en 4 bits, mas overhead de cache KV segun contexto y lote.
-- GPU recomendadas: A100 40 GB o H100 para fp16 con contexto amplio; RTX 4090 (24 GB) o A6000 (48 GB) para 8 bits; GPUs consumer de 12-16 GB solo con cuantizacion de 4 bits agresiva.
-- Cabe en GPU consumer: si, en configuraciones de 4 bits sobre GPUs de 12 GB o mas, y en 8 bits sobre 24 GB. Los datos concretos de VRAM por cuantizacion dependen del runtime y no se detallan en la informacion proporcionada.
-- Opciones de despliegue: transformers + peft (patron indicado en la model card), llama.cpp/Ollama mediante el GGUF f16 incluido, y servidores con soporte de adaptadores LoRA como vLLM o TGI.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+
+- VRAM para el modelo base en bf16: aproximadamente 30 GB, segun la model card.
+- VRAM para el base en GGUF Q4_K_M: aproximadamente 9 GB, mas la memoria del adaptador f16 (pequena en comparacion).
+- GPU recomendadas: A100 o H100 para bf16; RTX 4090 (24 GB) puede alojar el base en Q4_K_M con holgura, no en bf16.
+- Cabe en GPU de consumo con el export GGUF Q4_K_M; en bf16 requiere GPU profesional o multiples GPU.
+- Despliegue: llama.cpp (`llama-server --lora`) para el export GGUF; transformers 4.57 + peft 0.18 + torch 2.10 para la carga PEFT en safetensors.
+- Contexto de servicio: 32k tokens, una sola ranura (one slot).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado Alexandria (768 filas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen/Qwen3-14B (base, sin adaptador) | ~14B (denso) | No disponible en la informacion | 61,7% (474/768) | No disponible (consultar terminos del modelo base) | Hugging Face |
-| Este adaptador (LoRA sobre Qwen3-14B) | 64,2 M (adaptador) | No disponible en la informacion | 73,4% (564/768) | apache-2.0 | Hugging Face |
-| Otros adaptadores de speaker attribution | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Alexandria Qwen3-14B Rights-Clean Speaker Attribution | 64,2 M (adaptador) sobre base de 14B | 32k (base) | Atribucion de hablante en novelas | Apache-2.0 | Hugging Face, congelado y sustituido por alexandria-qwen3-attribution |
+| Qwen/Qwen3-14B (base sin adaptador) | 14B | 32k | Generacion de texto general | Apache-2.0 | Hugging Face |
+| Om22s/alexandria-qwen3-attribution | no disponible | no disponible | Atribucion de hablante (version actual) | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos sobre alternativas comparables de la misma categoria en la informacion proporcionada. La unica comparacion con cifras verificables es contra el propio modelo base.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
-- El rendimiento se midio unicamente en el fixture dorado de cuatro libros de Alexandria; puede no generalizar a otros generos, idiomas, prompts o reglas de construccion de elencos.
-- El adaptador no realiza diarizacion de hablantes, no sintetiza voz y no es un modelo conversacional de proposito general. Usarlo fuera del prompt estructurado previsto degrada su utilidad.
-- Requiere validacion estricta de la salida: el propio autor recomienda exigir un objeto JSON `{"n","speaker"}` por entrada y rechazar respuestas mal formadas o incompletas.
-- Solo declara soporte para ingles. No hay datos de comportamiento en castellano u otras lenguas.
-- El adaptador no incluye el modelo base: es necesario descargar Qwen/Qwen3-14B por separado y aceptar sus terminos.
-- Aunque la licencia del adaptador es Apache-2.0, la model card pide revisar la licencia vigente de cada fuente de entrenamiento (PDNC, RiQuA, DraCor) y los terminos del modelo base antes de redistribuir o usar comercialmente.
-- La evaluacion es agregada y no incluye textos fuente, respuestas crudas ni filas con derechos, por lo que no es auditable externamente a partir del repositorio.
-- El modelo registra 0 descargas y 0 "likes" en el momento de la consulta, sin validacion independiente por parte de terceros.
-- Riesgo de alucinacion en la asignacion de hablante no cuantificado: la evaluacion reporta 52 filas que empeoran respecto al modelo base, por lo que conviene mantener una etapa de revision humana en produccion.
+
+- Rendimiento medido solo en el fixture de cuatro libros de Alexandria; puede no generalizar a otros generos, idiomas, prompts o reglas de construccion de roster.
+- No realiza diarizacion de audio, sintesis de voz ni conversacion general; su uso fuera del prompt estructurado de atribucion no esta soportado.
+- Solo ingles declarado; otros idiomas no estan probados.
+- Requiere validacion estricta de la salida: un objeto JSON por entrada, cada indice una sola vez, hablantes del roster mas NARRATOR/UNKNOWN; se deben rechazar respuestas malformadas o incompletas.
+- Riesgo de alucinacion heredado del modelo base: puede asignar hablantes fuera del roster o inventar indices si no se valida.
+- Las anotaciones PDNC provienen de un repositorio sin licencia explicita; el autor ha solicitado permiso y la licencia de esos datos sigue pendiente de confirmacion, lo que afecta a la seguridad juridica del entrenamiento.
+- El repositorio esta congelado y marcado como superseded; no recibe actualizaciones y los pesos son identicos a los de la coleccion actual.
+- Las cifras del benchmark estan declaradas por el autor y no verificadas de forma independiente (`verified: false`).
+- El adaptador no modifica el comportamiento de seguridad del modelo base y hereda sus sesgos.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Om22s/alexandria-qwen3-14b-rightsclean-speaker-attribution
+- Version actual: https://huggingface.co/Om22s/alexandria-qwen3-attribution
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Conjuntos de datos citados (PDNC, RiQuA, DraCor): no se proporcionan URLs en la informacion disponible; consultar la licencia vigente de cada fuente antes de su uso.
-- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada.
+- Repositorio y recetas: https://github.com/on22s/alexandria-audiobook2
+- Recetas de evaluacion: https://github.com/on22s/alexandria-audiobook2/blob/main/RECIPES.md

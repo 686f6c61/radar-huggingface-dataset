@@ -2,87 +2,95 @@
 
 ## Resumen
 
-Ming-Image-0.2-Design diffusion transformer es una reempaquetación de los pesos del modelo de generación de imágenes Ming-Image-0.2-Design, desarrollado originalmente por inclusionAI. El repositorio, publicado por el usuario gatilin, contiene únicamente los cinco fragmentos (shards) del transformador de difusión (DiT) de aproximadamente 6.150 millones de parámetros, extraídos de la revisión `3538f4c311cf8f5256d631ddb7f47793f741aa2e` del modelo original. No se trata de un modelo nuevo ni de un ajuste fino: es una redistribución de los pesos del DiT con el código de implementación tomado del repositorio oficial Ming-Image.
+Ming-Image-0.2-Design diffusion transformer es un repositorio derivado que contiene unicamente los cinco shards del diffusion transformer (DiT) originales del modelo inclusionAI/Ming-Image-0.2-Design, publicado por el usuario gatilin. No se trata de un modelo nuevo ni de un fine-tune funcional, sino de una extraccion verificada de los pesos del transformador de difusion de 6.154.901.056 parametros (aproximadamente 6B), empaquetados para su uso con la libreria diffusers. El modelo base lo desarrolla inclusionAI y esta descrito como un DiT de 6B parametros para generacion de imagenes.
 
-La relevancia de este repositorio es acotada y de carácter técnico: facilita el acceso a los pesos del DiT en formato safetensors para quienes quieran integrarlos en sus propios pipelines, auditarlos o reutilizarlos. Sin embargo, el propio autor advierte de que el repositorio no incluye el VAE, el modelo de lenguaje multimodal, el pipeline de condicionamiento de texto o imagen ni el scheduler, todos ellos imprescindibles para la generación de extremo a extremo. Es, por tanto, un componente parcial, no un modelo listo para usar.
+La relevancia de este repositorio es fundamentalmente de trazabilidad e inspeccion: el autor documenta una auditoria de formas (519 tensores con nombres y dimensiones coincidentes con la arquitectura oficial), una comprobacion de hashes SHA-256 contra el espejo oficial de ModelScope y una comparacion elemento a elemento con otro checkpoint denominado Design-Layer. Sin embargo, el repositorio esta explicitamente incompleto para generacion de extremo a extremo: faltan el VAE, el modelo de lenguaje multimodal, el pipeline de condicionamiento texto/visual y el scheduler.
 
-La arquitectura es un diffusion transformer de 6.154.901.056 parámetros en BF16, con un tamaño de repositorio de 12,3 GB. La licencia declarada es MIT, aunque el autor señala que el transformador original lleva cabecera Apache-2.0 y que el repositorio fuente y su model card declaran MIT, incluyéndose ambos textos de licencia.
+Por tanto, debe evaluarse como un artefacto de pesos parciales y no como un modelo listo para produccion. El autor lo indica con claridad en la model card y limita sus pruebas a un smoke test de un bloque parcial sobre una entrada sintetica, sin generacion condicionada por texto ni evaluacion de precision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Diffusion transformer (DiT) |
-| Parametros totales | 6.154.901.056 |
+| Parametros totales | 6.154.901.056 (BF16) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (con cabecera Apache-2.0 en el transformador original) |
+| Licencia | MIT (el transformador original lleva cabecera Apache-2.0; se incluyen ambos textos) |
 | Formato de pesos | safetensors (5 shards) |
+| Modelo base | inclusionAI/Ming-Image-0.2-Design (revision 3538f4c311cf8f5256d631ddb7f47793f741aa2e) |
 | Tamano del repositorio | 12,3 GB |
-| Modelo base | inclusionAI/Ming-Image-0.2-Design |
 | Libreria | diffusers |
+| Descargas | 803 |
+| Creado / actualizado | 2026-12-02 / 2026-12-04 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un diffusion transformer (DiT) de aproximadamente 6B de parámetros, la componente generativa central del sistema Ming-Image-0.2-Design. La arquitectura DiT sustituye las U-Net clásicas de los modelos de difusión por bloques de atención tipo transformer que operan sobre parches latentes, condicionados por embeddings de texto e imagen. El repositorio incluye los embedders de parche y de timestep, el primer bloque transformer y la capa final, según la auditoría de formas realizada por el autor.
+El componente publicado es un diffusion transformer (DiT) de aproximadamente 6B parametros en BF16. La arquitectura incluye patch embedder, timestep embedder, bloques transformer con atencion y rotary phase (fases rotatorias identidad en las pruebas), y una capa final. El autor verifico en meta device que los 519 nombres y formas de tensores del indice upstream coinciden con la arquitectura oficial, y que los embedders de parches y timesteps, el primer bloque transformer y la capa final cargan estrictamente los pesos liberados y producen salida finita sobre una entrada sintetica diminuta.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens o imágenes vistas, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. El autor indica que la validación realizada es una prueba de humo parcial por bloques: se comprobaron los 519 nombres y formas del índice frente a la arquitectura oficial en dispositivo meta, y se cargaron estrictamente los pesos de los embedders, el primer bloque y la capa final, produciendo salida finita sobre una entrada sintética diminuta con fase rotatoria identidad. No se cargó ni ejecutó el modelo completo, y no se realizó ninguna prueba de generación condicionada por texto ni de precisión.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si hubo RLHF, DPO o ajuste por preferencias, porque la model card del repositorio derivado no lo detalla. Tampoco se documentan innovaciones de decodificacion especulativa ni atencion lineal. La comparacion con Design-Layer cubre los 519 tensores compartidos (Layer en FP32, Design en BF16, formas coincidentes y dos tensores de padding aprendidos adicionales en Layer), pero el propio autor advierte que la similitud en el espacio de pesos no establece patrones de atencion ni comportamiento downstream equivalentes. La comparacion de atencion local controlada sobre dos imagenes fija activaciones derivadas de imagen, condicionamiento adaptativo a cero y fases rotatorias identidad, y no representa una trayectoria de difusion completa.
 
 ## Capacidades
 
-- Generación de imágenes condicionada por texto: el DiT forma parte del pipeline de difusión, pero el repositorio no incluye el codificador de texto ni el pipeline de condicionamiento, por lo que la generación de extremo a extremo requiere componentes externos.
-- Condicionamiento visual: el modelo base incorpora un modelo de lenguaje multimodal para el condicionamiento texto/visual, no incluido en este repositorio.
-- No soporta tool calling ni function calling: es un modelo de difusión, no un modelo de lenguaje conversacional.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: ninguna declarada más allá de la generación de imágenes del modelo base.
+- Generacion de imagenes: el DiT esta disenado para el proceso de difusion, pero este repositorio no incluye VAE, scheduler ni pipeline de condicionamiento, por lo que no puede generar imagenes de extremo a extremo por si solo.
+- Condicionamiento texto/imagen: el modelo base incluye un modelo de lenguaje multimodal y un pipeline de condicionamiento texto/visual, pero no estan incluidos en este repositorio.
+- Inspeccion y auditoria de pesos: permite verificar formas, hashes y correspondencia con el checkpoint oficial.
+- Comparacion de checkpoints: util para estudios de similitud en espacio de pesos y de atencion local controlada.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible; el modelo base es de generacion de imagenes, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Integración en pipelines de difusión propios: un equipo con su propio VAE, scheduler y codificador de texto puede cargar los pesos del DiT con `load_dit` y construir un pipeline de generación de imágenes completo, reutilizando la componente generativa sin depender del repositorio original.
-- Auditoría y verificación de pesos: el repositorio incluye `shape_audit.json`, `block_validation.json` y `extraction.json`, lo que permite reproducir la comprobación de formas y hashes SHA-256 frente al espejo oficial de ModelScope, útil para validación de cadena de suministro de modelos.
-- Investigación sobre arquitecturas DiT: al estar aislado el transformador de difusión, resulta adecuado para estudiar el comportamiento de los bloques de atención y los embedders sin el resto del sistema.
-- Reentrenamiento o ajuste fino del DiT: el formato safetensors y la licencia MIT facilitan experimentos de fine-tuning sobre la componente generativa, siempre que se aporten los componentes restantes.
-- Prototipado de sistemas de generación de imágenes a medida: equipos que quieran sustituir el VAE o el scheduler del sistema original pueden combinar estos pesos con alternativas compatibles.
-- Docencia y formación técnica: sirve como ejemplo tangible de un DiT de 6B parámetros para explicar la separación entre componente generativa y pipeline de condicionamiento.
+- Auditoria de integridad de pesos: usar los ficheros `extraction.json`, `shape_audit.json` y `block_validation.json` para verificar que los shards descargados coinciden con el checkpoint oficial mediante SHA-256 y comprobacion de formas.
+- Investigacion sobre diffusion transformers: cargar el DiT con `load_dit(".")` para estudiar la arquitectura interna, los embedders y los bloques de atencion sin necesidad de ejecutar generacion completa.
+- Comparacion de checkpoints: reproducir la comparacion elemento a elemento con Design-Layer usando `comparisons/design-layer-full-weights.json` y la figura por capas para analizar diferencias de pesos entre precisiones FP32 y BF16.
+- Estudio de patrones de atencion: emplear el protocolo de atencion local controlada (`comparisons/controlled_attention.json`) para analizar mapas de calor token a token con activaciones fijas.
+- Base para reconstruir un pipeline completo: combinar estos shards con el VAE, el modelo de lenguaje multimodal y el scheduler del proyecto original Ming-Image para montar un pipeline de generacion propio, asumiendo el trabajo de integracion.
+- Docencia y formacion: usar el repositorio como ejemplo practico de verificacion de provenance, hashes y carga estricta de pesos en modelos de difusion.
+- Benchmarking de carga: medir requisitos de memoria y tiempos de carga del DiT en BF16 en distintos entornos antes de integrarlo en un pipeline mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no reporta métricas de calidad de generación (FID, CLIP score, etc.) ni comparaciones con otros modelos, y la validación realizada se limita a una prueba de humo parcial por bloques sin generación condicionada por texto.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta un smoke test de bloque parcial (carga estricta de embedders, primer bloque y capa final con salida finita sobre entrada sintetica), sin generacion condicionada por texto ni pruebas de precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en BF16 suman aproximadamente 12,3 GB, por lo que se necesitan al menos 12-13 GB solo para cargar el DiT, más la memoria del VAE, el codificador de texto y las activaciones del pipeline completo.
-- GPU recomendadas: A100 (40/80 GB) o H100 para el pipeline completo en BF16; RTX 4090 (24 GB) puede alojar el DiT solo, pero el pipeline completo probablemente requiera cuantización o descarga de componentes.
-- Cabe en GPU de consumo: el DiT aislado en BF16 cabe ajustadamente en una RTX 4090 de 24 GB; en GPUs de 16 GB sería necesaria cuantización, no publicada en este repositorio.
-- Opciones de despliegue: el autor proporciona `requirements.txt` y la función `load_dit` del módulo `component`; la integración con vLLM, llama.cpp, Ollama o TGI no está soportada, al ser un modelo de difusión y no un LLM.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el modelo completo en BF16 ocupa aproximadamente 12,3 GB de pesos, por lo que se necesita al menos ese espacio mas memoria para activaciones y estados intermedios; el autor indica que requiere memoria sustancial. No se dispone de cifras medidas.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, un modelo de 6B en BF16 encaja en GPUs con 24 GB o mas, pero no hay validacion publicada.
+- Cabe en consumer GPU: no confirmado; previsiblemente en GPUs de 24 GB o superiores, pero sin datos de prueba.
+- Opciones de despliegue: carga mediante `from component import load_dit; model = load_dit(".")` con `requirements.txt`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un DiT parcial).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| gatilin/ming-image-0.2-design-dit | 6.154.901.056 (DiT) | no disponible | MIT | Pesos del DiT solamente, sin pipeline completo |
-| inclusionAI/Ming-Image-0.2-Design | aproximadamente 6B (DiT) más componentes adicionales | no disponible | MIT | Repositorio completo con VAE, condicionamiento y scheduler |
-| Otros DiT de generación de imágenes | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| gatilin/ming-image-0.2-design-dit | 6,15B | no disponible | MIT | Hugging Face, 803 descargas | Solo DiT, sin VAE ni pipeline |
+| inclusionAI/Ming-Image-0.2-Design | 6B (DiT) | no disponible | MIT | Hugging Face / ModelScope | Modelo base completo con VAE y condicionamiento |
+| Design-Layer | no disponible | no disponible | no disponible | checkpoint comparado | FP32, 519 tensores compartidos mas dos de padding |
 
-La comparativa se limita al modelo base del que se extraen los pesos, ya que no se dispone de datos de rendimiento ni de especificaciones de alternativas comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos checkpoints; la comparacion documentada es de formas y similitud en espacio de pesos, no de calidad de generacion.
 
 ## Limitaciones y advertencias
 
-- Repositorio incompleto: no incluye VAE, modelo de lenguaje multimodal, pipeline de condicionamiento texto/visual ni scheduler, todos necesarios para la generación de extremo a extremo.
-- Validación parcial: el modelo completo no se cargó ni ejecutó; no hay pruebas de generación condicionada por texto ni de precisión.
-- Sin benchmarks: no se reportan métricas de calidad de imagen, por lo que no es posible evaluar su rendimiento frente a alternativas.
-- Licencia ambigua: el transformador original lleva cabecera Apache-2.0 mientras que el repositorio fuente y la model card declaran MIT; el autor incluye ambos textos, lo que conviene revisar antes de un uso comercial.
-- Riesgo de sesgos y alucinación visual: al no haber documentación sobre el dataset de entrenamiento, no se pueden evaluar sesgos de representación ni artefactos generativos.
-- Idiomas soportados no documentados: se desconoce qué idiomas cubre el condicionamiento de texto del modelo base.
-- Sin soporte de tool calling ni agentes: no es un modelo de lenguaje, por lo que no debe emplearse en tareas conversacionales o de razonamiento.
-- Repositorio de terceros: publicado por un usuario distinto del desarrollador original, con 304 descargas y 0 likes, lo que reduce la garantía de mantenimiento.
+- Repositorio incompleto: faltan VAE, modelo de lenguaje multimodal, pipeline de condicionamiento texto/visual y scheduler; no puede generar imagenes de extremo a extremo.
+- Validacion limitada: solo se realizo un smoke test de bloque parcial; el modelo completo no se cargo ni ejecuto, y no hubo prueba de generacion condicionada por texto ni de precision.
+- Sin benchmarks: no hay resultados de MMLU, HumanEval, GSM8K ni metricas de calidad de imagen.
+- Licencia ambigua: el transformador original lleva cabecera Apache-2.0 mientras que el repositorio y la model card declaran MIT; se incluyen ambos textos, lo que exige revision legal antes de uso comercial.
+- Similitud de pesos no equivale a comportamiento: la comparacion con Design-Layer no establece patrones de atencion ni resultados downstream equivalentes.
+- Riesgo de sesgos y alucinacion: no evaluado en la informacion disponible.
+- Limitaciones de contexto e idioma: no disponibles.
+- Caveat de produccion: no usar como sustituto del modelo base sin integrar y validar el pipeline completo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gatilin/ming-image-0.2-design-dit
+- Hugging Face: https://huggingface.co/gatilin/ming-image-0.2-design-dit
 - Modelo base: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design
-- Repositorio de código oficial: https://github.com/inclusionAI/Ming-Image
+- Repositorio de implementacion: https://github.com/inclusionAI/Ming-Image (commit 859376435bb8215184ee83cdb861ae61a65c3e71)
+- Revision del modelo base: 3538f4c311cf8f5256d631ddb7f47793f741aa2e
+- Ficheros de validacion citados: `shape_audit.json`, `block_validation.json`, `extraction.json`
+- Comparaciones citadas: `comparisons/design-layer-full-weights.json`, `comparisons/layer_weight_comparison.png`, `comparisons/controlled_attention.json`, `comparisons/controlled_attention_heatmaps.png`, `comparisons/controlled_attention_official_crosscheck.json`

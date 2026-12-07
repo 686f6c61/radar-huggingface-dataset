@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "kitsune-models/kitsune-1b-ja-en-mlx",
+  "slug": "kitsune-models-kitsune-1b-ja-en-mlx",
+  "author": "kitsune-models",
+  "url": "https://huggingface.co/kitsune-models/kitsune-1b-ja-en-mlx",
+  "created_at": "2026-12-07T02:08:07.000Z",
+  "updated_at": "2026-12-07T02:08:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "research",
+    "kitsune-models",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 8,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Kitsune - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Kitsune",
+      "snippet": "A traditional game called kitsune-ken ('fox-fist') references the kitsune's powers over human beings. The game is similar to rock …Read more"
+    },
+    {
+      "title": "Maison Kitsuné | Boutique officielle I Maison de mode parisienne ...",
+      "url": "https://maisonkitsune.com/fr/",
+      "snippet": "Maison Kitsuné, maison de mode parisienne indépendante, puise son inspiration du fil qui relie Tokyo et Paris. Les silhouettes …Read more"
+    },
+    {
+      "title": "Kitsune - Blox Fruits Wiki",
+      "url": "https://blox-fruits.fandom.com/wiki/Kitsune",
+      "snippet": "Kitsune is currently the third most expensive fruit in the game behind Control and Dragon. Kitsune is the first Beast fruit that allows …Read more"
+    },
+    {
+      "title": "Kitsune - Mythical Creatures and Beasts",
+      "url": "https://mythicalcreaturesandbeasts.com/kitsune/",
+      "snippet": "Among the most captivating mythical creatures of Japanese legend, the Kitsune stands as a symbol of intelligence, mystery, and …Read more"
+    },
+    {
+      "title": "HOMEPAGE | Maison Kitsuné",
+      "url": "https://maisonkitsune.com/",
+      "snippet": "Kitsuné is a quality music label, a clothing brand and a lot more"
+    }
+  ]
+}

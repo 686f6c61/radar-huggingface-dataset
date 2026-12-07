@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`lerobot_sayhi_pose_a` es una política de imitación para robótica entrenada con LeRobot y basada en el método ACT (Action Chunking with Transformers), publicado por Zhao et al. en 2023. No es un modelo de lenguaje: es un controlador visomotor que recibe el estado articular de un robot `so_follower` (6 dimensiones) y una imagen frontal de 720x1280 píxeles, y emite comandos de acción de 6 dimensiones. El modelo lo ha entrenado y publicado el usuario SamShumChun en el Hub de Hugging Face bajo licencia Apache 2.0.
+`lerobot_sayhi_pose_a` es una política de imitación robótica entrenada con el método Action Chunking with Transformers (ACT), un enfoque de aprendizaje por imitación que predice fragmentos cortos de acciones en lugar de pasos individuales. El modelo lo publica el usuario SamShumChun en Hugging Face mediante la librería LeRobot, el framework de robótica open source de Hugging Face, y está diseñado para controlar un robot de tipo `so_follower` (brazo tipo SO-100/SO-101) equipado con una única cámara frontal.
 
-El modelo resuelve una tarea concreta de manipulación: ejecutar el gesto "SaiHi" (un saludo) sobre un robot de bajo coste de la familia SO-100/SO-101 compatible con LeRobot. Con 51,7 millones de parámetros y un repositorio de 0,2 GB, es un artefacto ligero pensado para inferencia en tiempo real a 30 FPS en hardware de consumo, no para despliegue en clúster.
+El modelo resuelve una tarea muy concreta: ejecutar el gesto de saludo ("SaiHi") aprendido a partir de 30 episodios de teleoperación (13.017 fotogramas a 30 FPS). No es un modelo de lenguaje ni un modelo fundacional generalista: es un checkpoint de política visuomotora de 51,7 millones de parámetros que consume el estado articular de 6 dimensiones y una imagen RGB de 720x1280, y produce un vector de acción de 6 dimensiones.
 
-Su relevancia es fundamentalmente práctica y educativa: sirve como ejemplo reproducible de un pipeline completo de aprendizaje por imitación (teleoperación, grabación de dataset, entrenamiento ACT y rollout), y como punto de partida para quien quiera entrenar sus propias políticas con LeRobot 0.6.2. No hay resultados de evaluación publicados ni benchmarks que permitan compararlo cuantitativamente con otras políticas.
+Su relevancia es práctica para quien trabaja con robótica de bajo coste y quiere un ejemplo reproducible de entrenamiento ACT con LeRobot, incluyendo un flujo documentado de entrenamiento en Apple Silicon (MPS) con reanudación desde checkpoint. La licencia Apache 2.0 facilita su reutilización y experimentación.
 
 ## Especificaciones tecnicas
 
@@ -14,98 +14,81 @@ Su relevancia es fundamentalmente práctica y educativa: sirve como ejemplo repr
 |---|---|
 | Arquitectura | ACT (Action Chunking with Transformers), transformer con encoder visual y decoder de acciones con chunking |
 | Parametros totales | 51.668.614 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (política de imitación; ventana de observación definida por el chunking de acciones, no documentada) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF/INT8 publicadas) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de contexto textual; ventana de observación definida por la configuración ACT) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | no disponible (modelo robótico, sin capacidades lingüísticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 0,2 GB) |
-
-Especificaciones adicionales relevantes:
-
-| Parametro | Valor |
-|---|---|
-| Tipo de robot | `so_follower` |
-| Camaras | `front` (una sola camara) |
-| Entrada `observation.state` | STATE, shape `(6,)` |
-| Entrada `observation.images.front` | VISUAL, shape `(3, 720, 1280)` |
-| Salida `action` | ACTION, shape `(6,)` |
-| Frecuencia de datos | 30 FPS |
-| Libreria | lerobot 0.6.2 |
-| Pipeline | robotics |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-11-21 |
+| Formato de pesos | safetensors (repo de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-ACT es un método de aprendizaje por imitación que predice secuencias cortas de acciones (action chunks) en lugar de pasos individuales, lo que reduce el error de acumulación típico de las políticas paso a paso y suaviza la ejecución. La arquitectura combina un backbone transformer con atención sobre tokens visuales y de estado, y un decoder CVAE que modela la variabilidad de las demostraciones humanas. En este caso concreto, el modelo consume una imagen frontal de alta resolución (720x1280) y el vector de estado de 6 articulaciones del `so_follower`, y produce un vector de acción de 6 dimensiones.
+El modelo implementa ACT, presentado en el paper arXiv:2304.13705. La arquitectura combina un backbone visual (encoder de imágenes) con un transformer que, en lugar de predecir una única acción por paso, predice un chunk de acciones futuras, lo que reduce el error de acumulación y mejora la estabilidad en tareas de manipulación. El modelo recibe `observation.state` con forma `(6,)` y `observation.images.front` con forma `(3, 720, 1280)`, y emite `action` con forma `(6,)`. El entrenamiento es de imitación supervisada sobre datos teleoperados, sin RLHF ni DPO.
 
-El entrenamiento se realizó con LeRobot 0.6.2 sobre el dataset `SamShumChun/lerobot_sayhi_dataset_a_20261114_124837`, compuesto por 30 episodios teleoperados, 13.017 frames a 30 FPS y una única tarea etiquetada como "SaiHi". La configuración fue de 40.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-4 y semilla 1000. No se documenta composición del dataset más allá de esos episodios, ni uso de RLHF/DPO (no aplica a imitación supervisada), ni técnicas adicionales como decodificación especulativa o atención lineal.
+La configuración de entrenamiento documentada es: 40.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-4, semilla 1000 y LeRobot 0.6.2. El autor incluye además el comando exacto usado en Apple Silicon con `--policy.device=mps`, `--policy.kl_weight=10.0`, guardado cada 2.000 pasos y reanudación desde el último checkpoint. El dataset de entrenamiento contiene 30 episodios, 13.017 fotogramas a 30 FPS, una única cámara (`front`) y la tarea etiquetada como "SaiHi".
 
 ## Capacidades
 
-- Control visomotor de un robot `so_follower` de 6 grados de libertad a partir de una imagen frontal y del estado articular.
-- Ejecución de la tarea de saludo "SaiHi" mediante predicción de chunks de acción.
-- Aprendizaje por imitación a partir de demostraciones teleoperadas (no requiere recompensa ni entorno simulado).
-- Inferencia en tiempo real a 30 FPS en hardware de consumo.
-- Integración nativa con el ecosistema LeRobot (`lerobot-rollout`, `lerobot-train`, visualización de datasets).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües, thinking mode, visión general, audio ni generación de texto.
+- Control visuomotor de un brazo robótico `so_follower` a partir de imagen frontal y estado articular de 6 dimensiones.
+- Predicción de chunks de acción (no pasos aislados), lo que aporta suavidad y robustez en la ejecución.
+- Ejecución de una tarea de saludo ("SaiHi") aprendida por imitación.
+- Aprendizaje por imitación a partir de datos teleoperados, sin necesidad de recompensas explícitas.
+- Integración nativa con el ecosistema LeRobot: `lerobot-rollout` para ejecución y `lerobot-train` para reentrenamiento.
+- No dispone de tool calling, function calling, razonamiento multi-paso simbólico, capacidades multilingües ni modos de pensamiento; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Demostración educativa de un pipeline completo de imitación: grabar teleoperando con un SO-100/SO-101, entrenar ACT con `lerobot-train` y desplegar con `lerobot-rollout`; el modelo sirve como referencia funcional de principio a fin.
-- Prototipado rápido de gestos sociales en robótica de bajo coste: el saludo "SaiHi" se puede reutilizar como bloque base en un robot de recepción o demo ferial.
-- Base para fine-tuning con nuevos datasets: al ser Apache 2.0 y ligero (0,2 GB), se puede reentrenar con `--policy.type=act` y un dataset propio sin partir de cero.
-- Validación de hardware y calibración: ejecutar la política durante 60 segundos con `--duration=60` permite comprobar que la cinemática, la cámara y los puertos del `so_follower` están correctamente configurados.
-- Benchmark interno de latencia: con 51,7 M de parámetros y una sola cámara, es un candidato adecuado para medir throughput de inferencia en GPUs de consumo o incluso CPU antes de escalar a políticas mayores.
-- Docencia en robótica e IA: ilustra de forma tangible conceptos como chunking de acciones, CVAE en imitación y el bucle observación-acción en un robot real.
-- Recolección de datos asistida: usar el modelo como política inicial para generar trayectorias y ampliar el dataset con correcciones humanas (DAgger ligero).
+- Demostración educativa de imitación robótica: sirve como ejemplo completo y reproducible de un pipeline ACT con LeRobot, desde la grabación del dataset hasta el despliegue con `lerobot-rollout`.
+- Prototipado de gestos sociales en robots de bajo coste: el checkpoint ejecuta el saludo "SaiHi" y puede emplearse como base para añadir otros gestos reentrenando con nuevos datasets.
+- Validación de flujos de entrenamiento en Apple Silicon: el autor documenta el entrenamiento con `--policy.device=mps`, útil para equipos sin GPU NVIDIA que quieran verificar su pipeline antes de escalar.
+- Punto de partida para fine-tuning: al estar en Apache 2.0 y con pesos safetensors, se puede reentrenar con `lerobot-train` sobre datos propios del mismo robot y cámara.
+- Pruebas de integración de políticas en brazos SO-100/SO-101: permite verificar calibración, resolución de cámara y frecuencias antes de invertir en datasets mayores.
+- Benchmark interno de referencia: con 51,7 M de parámetros y un repo de 0,2 GB, es ligero para comparar latencias de inferencia en distintos hardware dentro de un mismo laboratorio.
+- Docencia y talleres de robótica: la tarea acotada y el comando de ejecución sencillo lo hacen adecuado para sesiones prácticas con estudiantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet". No hay tasas de éxito en robot real, ni comparaciones con otras políticas, ni métricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una sección de evaluación sin completar (sin tabla de trials, éxitos ni tasa de éxito).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 2 GB en FP32 para los 51,7 M de parámetros; en la práctica, el cuello de botella es el procesamiento de la imagen 720x1280, que añade algo de memoria de activaciones. Cabe holgadamente en cualquier GPU con 4 GB o más.
-- GPU recomendadas: RTX 3060/4060 o superiores para inferencia cómoda a 30 FPS; A100/H100 no son necesarias y no aportan ventaja significativa para este tamaño.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para inferencia a baja frecuencia.
-- Opciones de despliegue: `lerobot-rollout` (comando oficial), integración con el stack LeRobot en PyTorch. No se documentan exportaciones a ONNX, TensorRT, llama.cpp, vLLM, TGI ni Ollama (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles de forma oficial; por el tamaño y la resolución de entrada, se espera inferencia en tiempo real a 30 FPS en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada: no disponible de forma oficial; con 51,7 M de parámetros en safetensors, los pesos ocupan del orden de 0,1 GB en FP32 y menos en FP16, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el autor entrenó en Apple Silicon con MPS. Para inferencia, cualquier GPU con unos pocos GB de VRAM es suficiente, incluidas RTX 3060/4060 o superiores.
+- Cabe en GPU consumer: sí, con margen amplio; también es viable en CPU para pruebas, aunque la latencia será mayor.
+- Opciones de despliegue: `lerobot-rollout` (estrategia base) es el método documentado; el ecosistema LeRobot es el soporte principal. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput: no disponibles. Dependen del hardware, de la resolución de cámara (720x1280) y de la frecuencia de control del robot.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `lerobot_sayhi_pose_a` (este) | 51,7 M | imagen 720x1280 + estado (6,) | saludo "SaiHi" en `so_follower` | Apache 2.0 | Hub de HF, 0 descargas |
-| Políticas ACT de referencia en LeRobot | ~50 M (tipico) | imagen + estado | tareas de manipulación diversas | Apache 2.0 | Hub de HF / docs LeRobot |
-| Políticas Diffusion Policy (LeRobot) | no disponible | imagen + estado | manipulación | Apache 2.0 | Hub de HF / docs LeRobot |
-| Políticas SmolVLA (LeRobot) | no disponible en la informacion | imagen + estado + lenguaje | manipulación guiada por lenguaje | no disponible en la informacion | Hub de HF |
+| lerobot_sayhi_pose_a (este) | 51,7 M | no aplica | sin benchmarks publicados | Apache 2.0 | Hugging Face, 65 descargas |
+| Otras políticas ACT en LeRobot Hub | variable | no aplica | variable, a menudo sin benchmarks | habitualmente Apache 2.0 | Hugging Face |
+| Políticas Diffusion Policy (LeRobot) | variable | no aplica | variable | habitualmente Apache 2.0 | Hugging Face |
 
-La comparación cuantitativa con alternativas no es posible porque no hay benchmarks publicados para este modelo ni datos de rendimiento en la información disponible. A nivel cualitativo, ACT destaca por su simplicidad y velocidad de entrenamiento frente a Diffusion Policy, y por ser más ligero que SmolVLA, a costa de no aceptar instrucciones en lenguaje natural.
+No se dispone de datos comparativos cuantitativos publicados para este checkpoint frente a alternativas concretas; la comparación anterior es cualitativa y se basa en la categoría de modelo (políticas de imitación en LeRobot).
 
 ## Limitaciones y advertencias
 
-- Sin evaluación publicada: no hay evidencia medida de tasa de éxito, robustez ni generalización; no debe asumirse que funciona fuera del entorno de grabación.
-- Sesgo de dominio: entrenado con 30 episodios y 13.017 frames de una única tarea ("SaiHi"), en un robot y cámara concretos; es probable que falle ante cambios de iluminación, posición de cámara, fondo o robot.
-- Sobreajuste esperado: 40.000 pasos con batch 8 sobre un dataset pequeño favorece la memorización de trayectorias.
-- No es un modelo de lenguaje: no procesa texto, no responde preguntas y no tiene capacidades de razonamiento, tool calling ni agentes; cualquier uso en ese sentido es un error de categoría.
-- Dependencia de hardware: requiere un `so_follower` calibrado y una cámara con el nombre de observación `front`; los nombres e índices de cámara deben coincidir con los del entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero el autor no ofrece garantías; para producción conviene auditar el dataset y el robot objetivo.
-- Riesgo de seguridad física: una política de imitación sin evaluación puede ejecutar movimientos erráticos; deben establecerse límites de par, paradas de emergencia y supervisión humana.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que haya sido validado por terceros.
+- Entrenado para una única tarea ("SaiHi") y un único robot (`so_follower`) con una sola cámara frontal; no generaliza a otros gestos, robots o configuraciones de cámara sin reentrenamiento.
+- Dataset muy pequeño (30 episodios, 13.017 fotogramas), lo que aumenta el riesgo de sobreajuste y de comportamientos frágiles ante cambios de iluminación, posición inicial o calibración.
+- No hay evaluación publicada: se desconoce la tasa de éxito real en el robot, por lo que no debe asumirse un rendimiento en producción.
+- Depende de que los nombres y formas de las observaciones coincidan exactamente (`observation.state` (6,), `observation.images.front` (3, 720, 1280)); cualquier desviación rompe la inferencia.
+- No es un modelo de lenguaje: no procesa texto, no tiene capacidades multilingües ni de razonamiento simbólico, y no admite tool calling.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento en su contexto y asumir los riesgos de seguridad física del despliegue robótico.
+- Sin garantías del autor sobre seguridad: la ejecución en un robot real requiere límites de par, paradas de emergencia y supervisión humana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SamShumChun/lerobot_sayhi_pose_a
 - Dataset de entrenamiento: https://huggingface.co/datasets/SamShumChun/lerobot_sayhi_dataset_a_20261114_124837
 - Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=SamShumChun/lerobot_sayhi_dataset_a_20261114_124837
-- Paper de ACT: https://huggingface.co/papers/2304.13705 (arXiv:2304.13705)
+- Paper ACT: https://huggingface.co/papers/2304.13705 (arXiv:2304.13705)
 - Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Guía de ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
+- Guía ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
 - Instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
 - Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
 - Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Cheat-sheet de CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentación de inferencia/rollout: https://huggingface.co/docs/lerobot/main/en/inference
+- Chuleta de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia (rollout): https://huggingface.co/docs/lerobot/main/en/inference

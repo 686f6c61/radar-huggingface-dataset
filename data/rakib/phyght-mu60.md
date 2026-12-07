@@ -2,54 +2,53 @@
 
 ## Resumen
 
-PhyGHT-mu60 es un checkpoint de un modelo de redes neuronales de grafos (GNN) combinado con capas Transformer, disenado para la regresion tabular de propiedades de jets en eventos de fisica de particulas. Lo desarrolla un equipo de la Universidad Estatal de Oklahoma (Mohammed Rakib, Luke Vaughan, Shivang Patel, Flera Rizatdinova, Alexander Khanov y Atriya Sen) y aborda el problema de la mitigacion del pileup (apilamiento de colisiones) en la reconstruccion de jets, prediciendo las fracciones de energia y masa de los jets a partir de las particulas cargadas que los constituyen.
+PhyGHT-mu60 es un checkpoint de un modelo basado en graph neural networks y atención tipo transformer, disenado para la mitigacion de pileup en fisica de altas energias. Lo desarrolla un equipo academico encabezado por Mohammed Rakib (junto a Vaughan, Patel, Rizatdinova, Khanov y Sen) y se publica como parte del proyecto PhyGHT, con paper asociado en arXiv (2602.20475) y repositorio en GitHub. El modelo resuelve un problema concreto: predecir, a partir de la informacion cinematica de jets y trazas, las fracciones de energia y masa de los constituyentes de un jet, una tarea de regresion tabular sobre eventos simulados de colisiones de altas energias.
 
-El modelo es extremadamente compacto: 954.243 parametros totales, con una dimension de 128, cuatro cabezas de atencion y tres capas Transformer, sobre una construccion de grafo con ocho vecinos. Se ha entrenado desde cero durante 200 epocas sobre 8.000 eventos simulados de produccion de pares top-antitop, seleccionando el checkpoint en la epoca 192 mediante la perdida hibrida de validacion. La etiqueta "mu60" hace referencia a una condicion de pileup concreta, que debe tratarse como configuracion separada de la version mu200.
+A diferencia de los LLM, no es un modelo de lenguaje ni procesa texto: es un modelo pequeno (954.243 parametros segun safetensors) que opera sobre grafos de particulas. La relevancia actual radica en su aplicacion a la fisica experimental, donde la mitigacion de pileup (superposicion de colisiones) es un cuello de botella para la reconstruccion precisa de jets en detectores como ATLAS o CMS.
 
-Su relevancia es acotada pero clara: no es un modelo de lenguaje ni un modelo generativo, sino un regresor cientifico especializado con resultados medidos y reproducibles (R2 de 0,9445 para la fraccion de energia y 0,8691 para la fraccion de masa en test). El repositorio incluye procedencia completa, hashes SHA256, historial de entrenamiento y ajustes de inferencia determinista, lo que lo convierte en un artefacto util para reproducibilidad en fisica de altas energias.
+El checkpoint corresponde al entrenamiento completo de 200 epocas sobre 8.000 eventos, con seleccion en la epoca 192 por perdida hibrida de validacion. No hay datos de licencia, idiomas ni formato conversacional porque el modelo no es de ese tipo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de grafos con capas Transformer (GNN + Transformer) |
+| Arquitectura | Graph neural network con atencion tipo transformer (3 capas, 4 cabezas, dimension 128) |
 | Parametros totales | 954.243 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada por evento con jets y tracks de longitud variable) |
-| Tipos de cuantizacion | no disponible (entrenado e inferido en float32) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible (codigo MIT; dataset CC BY 4.0; pesos sin licencia especificada) |
-| Formato de pesos | safetensors |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre grafos de eventos; no hay contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (modelo no linguistico) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (libreria PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina una construccion de grafo sobre las particulas cargadas asociadas a cada jet con tres capas Transformer de dimension 128 y cuatro cabezas de atencion. Cada jet se representa por sus constituyentes (hasta ocho vecinos) y el modelo procesa las primeras seis columnas de los tracks y las primeras cuatro de los jets, en float32 y sin normalizacion ni truncado. La salida es un vector de dos valores por jet: fraccion de energia y fraccion de masa. Ademas, se entrena una cabeza auxiliar de clasificacion de senal sobre los tracks (etiqueta de verdad `truth_label == -1`).
+PhyGHT combina un esquema de graph neural network con capas de atencion tipo transformer. Segun la model card, el modelo tiene dimension 128, cuatro cabezas de atencion, tres capas transformer, ocho vecinos por nodo y dropout de 0,1. El entrenamiento usa AdamW con learning rate 0,0003, weight decay 0,01 y gradient clipping de 1,0, con batch efectivo de 16. La funcion de perdida es hibrida: MSE sobre energia mas MSE sobre masa mas 0,1 veces BCE sobre la etiqueta de traza (senal auxiliar `truth_label == -1`). Se entreno durante 200 epocas sobre 8.000 eventos del dataset Rakib/PhyGHT-TopQuark, con seleccion del checkpoint en la epoca 192 usando solo la perdida hibrida de validacion. No se menciona RLHF, DPO ni decodificacion especulativa; es un modelo supervisado de regresion.
 
-El entrenamiento se realizo desde cero en el servidor CSX de la Universidad Estatal de Oklahoma, completando 200 epocas sobre 8.000 eventos, con un split fijo por semilla 42 de 8.000/1.000/1.000 sobre los 10.000 eventos originales. La funcion de perdida es MSE de energia + MSE de masa + 0,1 veces BCE de tracks. Se uso AdamW con tasa de aprendizaje 0,0003, weight decay 0,01, recorte de gradiente 1,0 y tamano de lote efectivo 16. El checkpoint final se selecciono en la epoca 192 usando unicamente la perdida hibrida de validacion. La inferencia verificada emplea algoritmos deterministas de PyTorch, float32, TF32 desactivado y `CUBLAS_WORKSPACE_CONFIG=:4096:8` para garantizar reducciones reproducibles en GPU.
+La entrada consiste en un evento con `jets` (filas float64 de seis columnas: pT, eta, phi, mass, Efrac, Mfrac), `trks` (filas float64 de ocho columnas: pT, eta, phi, mass, d0, z0, track_id, truth_label) y `jet_trk_IDs` (listas de identificadores por jet). El modelo usa solo las primeras seis columnas de traza y las primeras cuatro de jet, en float32, sin normalizacion ni truncamiento. La columna 6 de traza identifica constituyentes; las etiquetas de verdad y los objetivos de regresion se excluyen de las features. En inferencia, las filas de jet pueden contener solo cuatro columnas de features y las de traza siete, incluida la columna de ID.
 
 ## Capacidades
 
-- Regresion tabular de dos objetivos por jet: fraccion de energia (`energy_fraction`) y fraccion de masa (`mass_fraction`).
-- Procesamiento de eventos con estructura de grafo: jets con listas de identificadores de tracks de longitud variable.
-- Clasificacion auxiliar de tracks de senal mediante la cabeza BCE (etiqueta `truth_label == -1`).
-- Manejo de condiciones de pileup especificas (configuracion mu60; existe una version separada mu200).
-- Inferencia determinista y reproducible en CPU y GPU con ajustes registrados en `inference_settings.json`.
-- Carga con comprobacion estricta de state-dict y desactivacion de la ruta rapida fusionada de Transformer en evaluacion.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues: es un regresor cientifico de dominio especifico.
+- Regresion tabular sobre grafos de particulas: predice fracciones de energia y masa por jet.
+- Procesamiento de eventos con estructura variable (numero de jets y trazas por evento no fijo).
+- Uso de informacion relacional entre jets y trazas mediante atencion y vecinos (ocho vecinos por nodo).
+- Senal auxiliar de clasificacion de trazas (BCE sobre etiqueta de traza) integrada en el entrenamiento.
+- Inferencia en CPU o GPU (CUDA) mediante PyTorch y torch-geometric.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
+- No tiene modo de pensamiento, vision ni audio.
 
 ## Casos de uso
 
-- Mitigacion de pileup en reconstruccion de jets: el modelo predice las fracciones de energia y masa corregidas de cada jet a partir de sus constituyentes cargados, permitiendo estimar la contribucion de pileup en eventos simulados de top-antitop con mu60.
-- Analisis de fisica de altas energias en pipelines de simulacion: integrado tras la simulacion de eventos, corrige las propiedades de los jets antes del analisis, con un coste computacional minimo dado su tamano (menos de un millon de parametros).
-- Estudio de reproducibilidad metodologica: el repositorio incluye hashes, historial de entrenamiento y ajustes de inferencia determinista, por lo que sirve como referencia para validar pipelines de entrenamiento reproducibles en fisica.
-- Prototipado de arquitecturas GNN+Transformer en regresion cientifica: su configuracion (dimension 128, tres capas, ocho vecinos) es un punto de partida barato para experimentar con grafos de particulas en una sola GPU.
-- Comparacion de condiciones de pileup: al existir el checkpoint mu200 y el mu60 como configuraciones separadas, permite evaluar el deterioro del rendimiento al aumentar el pileup sobre el mismo conjunto de datos.
-- Docencia y formacion: como ejemplo completo y autocontenido de un flujo de trabajo de aprendizaje automatico en fisica de particulas, con datos, codigo, pesos y metricas publicados.
-- Validacion cruzada de simulaciones: los resultados permiten contrastar si un generador de eventos produce jets con propiedades consistentes con las predicciones del modelo.
+- Mitigacion de pileup en analisis de fisica de altas energias: el modelo predice las fracciones de energia y masa de los constituyentes de un jet a partir de las trazas asociadas, lo que permite corregir el efecto de colisiones superpuestas en eventos simulados. Es adecuado porque su entrenamiento esta especificamente orientado a esta tarea y alcanza R2 de 0,944 en energia en test.
+- Reconstruccion de jets en pipelines de simulacion: se integraria como paso de correccion tras la generacion de eventos, usando `predict_event` sobre cada evento para obtener predicciones por jet y recalibrar las magnitudes.
+- Etiquetado y enriquecimiento de datasets de fisica: dado un evento con jets y trazas, el modelo produce predicciones que pueden usarse como features adicionales para clasificadores posteriores (por ejemplo, identificacion de quarks top).
+- Validacion de tecnicas de GNN en fisica: sirve como referencia reproducible (checkpoint, config, metrics.json y provenance incluidos) para comparar arquitecturas de graph neural networks en tareas de regresion sobre eventos.
+- Prototipado en entornos academicos con recursos limitados: al tener menos de un millon de parametros, se puede ejecutar en una sola GPU consumer o incluso en CPU para pruebas de concepto.
+- Estudio de perdidas hibridas: el modelo documenta una perdida que combina MSE de energia, MSE de masa y BCE de traza, util como caso de estudio para disenar funciones de perdida multiobjetivo en regresion con senal auxiliar.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (medidos tras el entrenamiento y la seleccion, no reproducidos de un paper):
+Resultados reportados en la model card (validation y test), medidos tras entrenamiento y seleccion:
 
 | Split | Objetivo | R2 | MAE | RMSE | MSE |
 |---|---|---:|---:|---:|---:|
@@ -58,36 +57,35 @@ Resultados publicados en la model card (medidos tras el entrenamiento y la selec
 | test | energy_fraction | 0,94451230 | 0,02774572 | 0,04326318 | 0,00187170 |
 | test | mass_fraction | 0,86913643 | 0,02548577 | 0,03961160 | 0,00156908 |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos en benchmarks estandar (MMLU, HumanEval, GSM8K u otros), que no aplican a este tipo de modelo.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible; el autor indica explicitamente que estas medidas no son resultados de paper ni una reclamacion de reproduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32, dado el tamano del modelo (954.243 parametros) y la estructura de grafo por evento; no se dispone de una medicion oficial.
-- GPU recomendadas: cualquier GPU con soporte CUDA; el entorno verificado es PyTorch 2.6.0+cu124. Funciona tambien en CPU.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3090, RTX 2080, etc.) y en GPUs de datacenter (A100, H100) sin aprovechar su capacidad.
-- Opciones de despliegue: carga directa con PyTorch y PyTorch Geometric (torch-geometric 2.6.1, torch-cluster, torch-scatter), mediante el modulo `portable_io` incluido en el repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: muy baja; con 954.243 parametros, los pesos ocupan menos de 4 MB en fp32. El cuello de botella es la memoria del grafo por evento, no los pesos.
+- GPU recomendadas: cualquier GPU con CUDA compatible con PyTorch 2.6.0+cu124; una RTX 4090, A100 o H100 son sobredimensionadas para este modelo. Tambien funciona en CPU.
+- Cabe en cualquier GPU consumer (incluso integradas) y en CPU; el runtime verificado es Python 3.10.18 con PyTorch 2.6.0+cu124.
+- Opciones de despliegue: PyTorch + torch-geometric (torch-cluster y torch-scatter), con las funciones `load_model` y `predict_event` del modulo `portable_io` incluido en el repo. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros modelos comparables de mitigacion de pileup basados en GNN, ni resultados de referencia frente a los que contrastar este checkpoint.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (GNN para mitigacion de pileup en fisica de particulas) con parametros, contexto o rendimiento verificables. No se inventan datos.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con eventos simulados de produccion de pares top-antitop; otros procesos fisicos, condiciones de pileup distintas de mu60 y datos reales de detector requieren validacion independiente.
-- Las unidades fisicas no estan verificadas; no deben asumirse interpretaciones fisicas directas sin comprobacion.
-- Los resultados de test se midieron despues del entrenamiento y la seleccion del checkpoint, y el autor declara explicitamente que no son resultados de paper ni una afirmacion de reproduccion.
-- No se especifica una licencia para los pesos del modelo; el codigo es MIT y el dataset CC BY 4.0, pero el uso comercial de los pesos queda sin definir.
-- Riesgo de alucinacion no aplicable en el sentido habitual, pero si de extrapolacion incorrecta fuera de la distribucion de entrenamiento (condiciones de pileup o procesos distintos).
-- Sesgos conocidos: no documentados en la informacion disponible; cabe esperar el sesgo inherente a la simulacion y al conjunto de datos de origen.
-- Modelo de dominio muy especifico: no es reutilizable para tareas de lenguaje, vision u otras tareas genericas.
-- Dependencia de versiones concretas de PyTorch y PyTorch Geometric para la carga verificada; cambios de entorno pueden alterar la reproducibilidad.
-- El checkpoint mu60 debe tratarse como configuracion separada del mu200; no son intercambiables.
+- Entrenado sobre solo 8.000 eventos simulados; la generalizacion a otros detectores, rangos de energia o condiciones de pileup distintas no esta validada.
+- Los resultados reportados son del autor y no han sido reproducidos de forma independiente; la propia model card advierte que no son resultados de paper.
+- No es un modelo de lenguaje: no admite prompts, tool calling, agentes ni conversacion; usarlo fuera de su tarea de regresion producira resultados sin sentido.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con los autores antes de cualquier despliegue productivo.
+- Dependencia de versiones concretas de PyTorch, torch-geometric, torch-cluster y torch-scatter; incompatibilidades de version pueden romper la carga del modelo.
+- El preprocesamiento es estricto (columnas concretas, sin normalizacion, IDs de traza como identificadores y no posiciones); un formato de entrada incorrecto degrada o invalida las predicciones.
+- Riesgo de sobreajuste a la simulacion de origen (Zenodo 18746388) y al dataset Rakib/PhyGHT-TopQuark; no hay evaluacion en datos reales de detector.
+- No se documentan sesgos en el sentido sociolinguistico, pero si sesgos de dominio: el modelo solo es valido para la fisica y el rango de eventos con los que fue entrenado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Rakib/PhyGHT-mu60
+- Hugging Face: https://huggingface.co/Rakib/PhyGHT-mu60
 - Paper: https://arxiv.org/abs/2602.20475
-- Codigo: https://github.com/rAIson-Lab/PhyGHT (commit `ce3a02873bbe8b6382f7ba878d3866ff2aecb203`)
+- Codigo: https://github.com/rAIson-Lab/PhyGHT (commit ce3a02873bbe8b6382f7ba878d3866ff2aecb203)
 - Datos de simulacion originales: https://doi.org/10.5281/zenodo.18746388
-- Dataset redistribuido: https://huggingface.co/datasets/Rakib/PhyGHT-TopQuark (revision `c61008f45b820cf47c5e9d5f234713ffdb74f671`)
+- Dataset redistribuido: https://huggingface.co/datasets/Rakib/PhyGHT-TopQuark

@@ -5,7 +5,7 @@
   "author": "DrLuc",
   "url": "https://huggingface.co/DrLuc/seneca-loopedlm-v3-455m",
   "created_at": "2026-12-05T20:39:30.000Z",
-  "updated_at": "2026-12-05T21:05:37.000Z",
+  "updated_at": "2026-12-06T20:25:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

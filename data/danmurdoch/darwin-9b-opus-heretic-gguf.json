@@ -5,7 +5,7 @@
   "author": "DanMurdoch",
   "url": "https://huggingface.co/DanMurdoch/darwin-9b-opus-heretic-GGUF",
   "created_at": "2026-12-02T04:49:31.000Z",
-  "updated_at": "2026-12-04T05:59:37.000Z",
+  "updated_at": "2026-12-06T05:10:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -42,7 +42,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 6790,
+  "downloads_30d": 6890,
   "trending_score": 0,
   "parameters": 9197093888,
   "parameters_human": "9.20B",

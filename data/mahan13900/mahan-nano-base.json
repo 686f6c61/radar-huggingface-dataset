@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mahan13900/Mahan-Nano-Base",
+  "slug": "mahan13900-mahan-nano-base",
+  "author": "mahan13900",
+  "url": "https://huggingface.co/mahan13900/Mahan-Nano-Base",
+  "created_at": "2026-11-01T13:48:52.000Z",
+  "updated_at": "2026-12-06T23:09:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "fa",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "tokenizer",
+    "byte-level-bpe",
+    "python",
+    "fa",
+    "en",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 550181632,
+  "parameters_human": "550.2M",
+  "storage_bytes": 1100402144,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

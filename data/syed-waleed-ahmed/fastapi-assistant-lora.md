@@ -2,104 +2,102 @@
 
 ## Resumen
 
-FastAPI Assistant es un adaptador LoRA entrenado sobre el modelo base TinyLlama/TinyLlama-1.1B-Chat-v1.0, desarrollado por el usuario de Hugging Face syed-waleed-ahmed. Su proposito es responder preguntas sobre el framework web FastAPI, un framework de Python para construir APIs, y generar codigo de ejemplo en ese contexto. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion (parametros de bajo rango) que deben combinarse con el modelo base para funcionar.
+FastAPI Assistant es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct, desarrollado por el usuario syed-waleed-ahmed. Su proposito es responder preguntas tecnicas sobre el framework web FastAPI, un framework de Python para construir APIs, proporcionando respuestas concisas acompanadas de ejemplos de codigo minimos y ejecutables. El adaptador no es un modelo autonomo: debe cargarse sobre el modelo base mediante la libreria PEFT.
 
-El adaptador se entreno con perdida de tipo completion-only sobre un conjunto curado de pares pregunta-respuesta, con configuracion LoRA de rango 16, alpha 32 y dropout 0.05, aplicada a las proyecciones de atencion (q_proj, k_proj, v_proj, o_proj). El modelo base TinyLlama es un transformer decoder-only de aproximadamente 1.100 millones de parametros con contexto de 2.048 tokens, lo que limita tanto la longitud de las respuestas como la cantidad de contexto que el adaptador puede procesar.
+El modelo resuelve un problema de especializacion vertical: en lugar de un asistente generico de codigo, se enfoca exclusivamente en el ecosistema FastAPI, con un system prompt fijo que instruye al modelo a responder solo sobre ese framework y a admitir brevemente cuando una pregunta queda fuera de su dominio. Esto lo hace util para herramientas de documentacion, asistentes integrados en IDE o bots de soporte para equipos que trabajan con FastAPI.
 
-El interes de esta ficha es acotado: se trata de un adaptador de nicho, con cero descargas y cero likes en el momento de la consulta, publicado en noviembre de 2026, y sin model card extensa. Es relevante como ejemplo de fine-tuning ligero (PEFT) para una tarea concreta y como caso de estudio de las limitaciones de adaptar un modelo pequeno a un dominio tecnico especializado.
+Tecnicamente, se trata de un fine-tune LoRA de rango 16 sobre un transformer decoder-only de aproximadamente 1.1B parametros, con una ventana de contexto de 2.048 tokens y licencia Apache 2.0. El repositorio contiene unicamente los pesos del adaptador (unos 0,1 GB), lo que facilita su despliegue junto al modelo base. Es relevante ahora por su enfoque en evaluacion automatica con puertas de calidad y por su pipeline de servicio open source con recuperacion sobre la documentacion de FastAPI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (TinyLlama-1.1B-Chat-v1.0) |
-| Parametros totales | No disponible (el adaptador LoRA; el modelo base tiene ~1.100 millones) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-1.5B-Instruct) con adaptador LoRA |
+| Parametros totales | Aproximadamente 1.1B en el modelo base; el adaptador LoRA es una fraccion adicional |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card; el modelo base TinyLlama soporta 2.048 tokens |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; cuantizacion posible via el modelo base) |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | GGUF (mencionado en la model card para despliegue cuantizado); no se detallan variantes concretas |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA, libreria peft) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF para despliegue cuantizado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la tecnica LoRA (Low-Rank Adaptation) sobre el modelo base TinyLlama-1.1B-Chat-v1.0, un transformer decoder-only de tipo Llama con aproximadamente 1.100 millones de parametros. Los hiperparametros declarados son r=16, alpha=32, dropout=0.05, con modulos objetivo q_proj, k_proj, v_proj y o_proj, es decir, las cuatro proyecciones lineales de la atencion multi-cabeza. El entrenamiento se realizo durante 3 epocas con tasa de aprendizaje 0.0002 y longitud maxima de secuencia de 512 tokens.
+El adaptador se entrena sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de la familia Qwen2.5 orientado a codigo. El fine-tune emplea LoRA con rango r=16, alpha=32 y dropout de 0,05, aplicado a los modulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Se usa perdida completion-only, es decir, solo se entrenan los tokens de respuesta, manteniendo el mismo chat template en entrenamiento, evaluacion y servicio. La configuracion de entrenamiento incluye 3 epocas, learning rate de 0,0002 y longitud maxima de secuencia de 512 tokens.
 
-La perdida se calcula solo sobre la completion (completion-only loss), de modo que el modelo aprende a generar la respuesta y no a reproducir la pregunta. El conjunto de datos es un "curated Q&A set" sobre FastAPI, aunque la model card no especifica el numero de ejemplos de entrenamiento ni su procedencia. No se documenta el uso de RLHF, DPO ni ninguna tecnica de alineacion adicional. La innovacion tecnica es minima: se trata de un fine-tuning supervisado estandar con PEFT, sin decodificacion especulativa ni mecanismos de atencion alternativos.
+Los datos de entrenamiento son pares pregunta-respuesta curados sobre FastAPI, alojados en el repositorio de origen, con un conjunto de evaluacion reservado que nunca se usa para entrenamiento ni para seleccion de checkpoints. No se especifica el numero total de tokens de entrenamiento ni la composicion detallada del dataset. Como innovacion operativa, el autor define una puerta de calidad automatica que puntua cada respuesta con recall de palabras clave, validez del codigo Python y ROUGE-L frente a una respuesta de referencia.
 
 ## Capacidades
 
-- Generacion de texto tecnico en el dominio de FastAPI: respuestas a preguntas sobre routing, dependencias, validacion con Pydantic, middlewares y otros conceptos del framework.
-- Generacion de codigo Python en el contexto de FastAPI, con una tasa de validez sintactica declarada de 0.8365 (code_valid) sobre el conjunto de evaluacion.
-- Respuesta a preguntas de formato pregunta-respuesta de una sola vuelta, segun el diseno del entrenamiento (completion-only).
-- Capacidades heredadas del modelo base TinyLlama-1.1B-Chat: generacion de texto general, conversacion basica y cierto conocimiento de codigo, aunque el adaptador no fue entrenado para reforzarlas.
-- Soporte de tool calling / function calling: no documentado; no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el contexto de 512 tokens usado en entrenamiento y el tamano del modelo base lo hacen poco adecuado.
-- Capacidades multilingues: no disponibles; la model card no declara idiomas y el dataset de entrenamiento parece orientado a ingles tecnico.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de texto conversacional especializado en preguntas sobre el framework FastAPI.
+- Generacion de ejemplos de codigo Python minimos y ejecutables para endpoints, validacion, dependencias y respuestas HTTP.
+- Respuestas concisas con formato de chat mediante el chat template del modelo base.
+- Adherencia a un system prompt fijo que delimita el dominio a FastAPI y admite brevemente preguntas fuera de alcance.
+- Capacidad de servir como API HTTP con streaming y recuperacion sobre la documentacion de FastAPI a traves del repositorio de origen.
+- Soporte de endpoint compatible con OpenAI en el pipeline de servicio del autor.
+- No soporta tool calling, function calling, agentes multi-paso, vision ni audio segun la informacion disponible.
+- Capacidades multilingues limitadas al ingles.
 
 ## Casos de uso
 
-- Asistente de documentacion interna para equipos que trabajan con FastAPI: el adaptador puede responder dudas frecuentes sobre el framework en un chatbot ligero, siempre que las respuestas se validen contra la documentacion oficial. Su tamano reducido permite desplegarlo en hardware modesto.
-- Autocompletado de ejemplos de codigo en editores o notebooks: dado que el 83,65 % de las muestras generadas en evaluacion resultaron codigo valido, puede emplearse como sugeridor de fragmentos de endpoints, modelos Pydantic o dependencias, con revision humana obligatoria.
-- Generacion de tests preliminares para endpoints FastAPI: el modelo puede proponer esqueletos de tests con TestClient, que el desarrollador completara y ejecutara. Es adecuado por su conocimiento del dominio, pero no por su fiabilidad.
-- Prototipado rapido de APIs: como asistente en un flujo de pair programming para escribir boilerplate (definicion de routers, esquemas de respuesta, manejo de errores HTTP), reduciendo el tiempo de escritura inicial.
-- Formacion y onboarding de desarrolladores junior: puede usarse como tutor de preguntas cerradas sobre FastAPI, con la advertencia de que sus respuestas pueden contener errores y deben contrastarse.
-- Filtro o clasificador de consultas tecnicas en un sistema mayor: combinado con un modelo mas grande, el adaptador podria preprocesar o reformular preguntas sobre FastAPI antes de pasarlas a un modelo de mayor capacidad, aprovechando su bajo coste de inferencia.
-- Experimentacion academica con PEFT: sirve como caso reproducible de fine-tuning LoRA sobre un modelo de 1.1B para una tarea de dominio, util para comparar hiperparametros y metricas de evaluacion.
+- Asistente de documentacion para equipos: integrado en un portal interno, responde dudas sobre como declarar endpoints, dependencias o codigos de estado en FastAPI, con ejemplos de codigo que el desarrollador puede copiar y verificar.
+- Bot de soporte en canales de desarrollo: desplegado como API HTTP con streaming, atiende preguntas frecuentes de un equipo que migra a FastAPI, reduciendo consultas repetitivas a los ingenieros senior.
+- Autocompletado contextual en IDE: cargado localmente sobre el modelo base, sugiere fragmentos de codigo FastAPI mientras el desarrollador escribe, aprovechando su especializacion y su bajo requisito de VRAM.
+- Generacion de ejemplos para tutoriales: produce snippets minimos para articulos o cursos sobre FastAPI, que el autor revisa antes de publicar.
+- Pruebas de concepto de fine-tuning vertical: sirve como referencia reproducible para equipos que quieran entrenar adaptadores LoRA especializados en un dominio concreto, dado que el pipeline, los datos y las puertas de evaluacion son publicos.
+- Servicio de bajo coste en el edge: por su tamano reducido y su despliegue cuantizado en GGUF, puede ejecutarse en hardware modesto para responder consultas de un dominio acotado.
+- Filtro de primera linea en soporte tecnico: clasifica y responde consultas claramente dentro del dominio FastAPI, derivando al equipo humano las que quedan fuera o requieren verificacion.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles provienen de la evaluacion del autor sobre un conjunto held-out de 108 elementos, con decodificacion greedy:
+Resultados de la puerta de evaluacion del autor sobre 108 preguntas reservadas de FastAPI, con decodificacion greedy, comparando el adaptador con el modelo base:
 
-| Metrica | Valor |
-|---|---|
-| Items evaluados | 108 |
-| Score global | 0.538 |
-| Keyword recall | 0.4105 |
-| Code valid | 0.8365 |
-| ROUGE-L | 0.3851 |
-| Latencia p50 | 9.832 s |
-| Latencia p95 | 14.198 s |
+| Metrica | Este release | Modelo base |
+|---|---|---|
+| Puntuacion compuesta | 0,672 | 0,558 |
+| Recall de palabras clave | 0,711 | 0,622 |
+| Validez del codigo | 0,856 | 0,721 |
+| ROUGE-L | 0,455 | 0,345 |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ni comparaciones con otros adaptadores o modelos. Las latencias indicadas (casi 10 segundos de mediana) corresponden presumiblemente a inferencia sin optimizar y son elevadas para un modelo de 1.1B, lo que sugiere un entorno de ejecucion poco eficiente.
+Las metricas son automaticas y lexicas: premian nombrar las APIs correctas y que el codigo parsee, no la correccion semantica. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base TinyLlama-1.1B en FP16 requiere aproximadamente 2,2 GB de VRAM; en cuantizacion de 8 bits, alrededor de 1,1 GB; en 4 bits, en torno a 0,7 GB. El adaptador LoRA anade una cantidad marginal de memoria.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente en FP16; una RTX 3060, RTX 4060 o superior es mas que adecuada. Para despliegues en servidor, una T4 o L4 resulta holgada; no se requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1660 6 GB, RTX 3050 8 GB, RTX 4090, etc.), e incluso en CPU con llama.cpp u Ollama, aunque con mayor latencia.
-- Opciones de despliegue: el adaptador puede cargarse con la libreria peft sobre el modelo base en PyTorch, y fusionarse con el modelo para exportarlo a GGUF y usarlo con llama.cpp u Ollama. vLLM y TGI soportan LoRA, aunque la integracion de este adaptador concreto no esta documentada.
-- Latencia y throughput estimados: la model card reporta p50 de 9,832 s y p95 de 14,198 s para las 108 muestras evaluadas; no se especifica el hardware. Con una GPU consumer y decodificacion optimizada, la latencia por respuesta deberia ser notablemente inferior, pero no hay datos publicados que lo confirmen.
+- VRAM estimada para inferencia: el modelo base en precision completa ocupa aproximadamente 2-3 GB; en cuantizacion de 4 bits puede caber en torno a 1 GB, aunque no se detallan variantes concretas.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente para el modelo base de 1.1B; en entornos de servidor, A100 o H100 no son necesarias pero funcionan.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM, e incluso en CPU con llama.cpp.
+- Opciones de despliegue: transformers con peft para cargar el adaptador, llama.cpp para el GGUF cuantizado, y el pipeline de servicio propio del autor con endpoint compatible con OpenAI. No se mencionan vLLM, Ollama ni TGI de forma explicita.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FastAPI Assistant (este adaptador) | ~1,1B (base) + LoRA | 2.048 tokens (base) | Fine-tuning LoRA para FastAPI | Apache 2.0 | Hugging Face, 0 descargas |
-| TinyLlama-1.1B-Chat-v1.0 | ~1,1B | 2.048 tokens | Chat general | Apache 2.0 | Ampliamente disponible |
-| Adaptadores LoRA para codigo sobre modelos de 1-3B (genericos) | 1-3B | Variable | Fine-tuning de codigo | Variable | Multiples en Hugging Face |
-| Modelos de codigo especializados de mayor tamano (p. ej., series de 7B) | 7B+ | 4K-32K | Codigo general | Variable | Ampliamente disponibles |
+| FastAPI Assistant (este) | ~1.1B (base) + LoRA | 2.048 | FastAPI | Apache 2.0 | Hugging Face, demo y repo |
+| Qwen2.5-Coder-1.5B-Instruct | 1.5B | 32.768 (segun modelo base) | Codigo general | Apache 2.0 | Hugging Face |
+| Adaptadores LoRA genericos de codigo | Variable | Variable | Codigo general | Variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre este adaptador y alternativas, por lo que la comparativa se limita a parametros, contexto y licencia. Frente al modelo base, el adaptador deberia mejorar en preguntas de FastAPI a costa de posible degradacion en capacidades generales, pero no hay evaluacion que lo cuantifique.
+El adaptador mejora al modelo base en las metricas lexicas del autor (compuesta 0,672 frente a 0,558) a costa de restringir el dominio a FastAPI y reducir el contexto efectivo a 2.048 tokens. No se dispone de comparaciones con otros adaptadores especializados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo base es pequeno (1.1B) y el adaptador se entreno con solo 512 tokens de longitud maxima; las respuestas largas o el contexto extenso quedan fuera de su alcance.
-- La model card advierte explicitamente de que el modelo puede equivocarse y de que el codigo generado debe verificarse; la tasa de codigo valido es del 83,65 %, lo que implica que aproximadamente 1 de cada 6 generaciones no es codigo valido.
-- El score global de 0,538 y el keyword recall de 0,4105 indican una calidad moderada-baja en la tarea objetivo; no es un modelo para produccion sin supervision.
-- No se documentan sesgos conocidos, pero al derivar de TinyLlama hereda los sesgos de sus datos de preentrenamiento, no auditados en esta ficha.
-- Riesgo de alucinacion elevado en un modelo de este tamano, especialmente en APIs, nombres de funciones y parametros de FastAPI que pueden no existir o haber cambiado de version.
-- Idiomas no declarados; el entrenamiento parece orientado a ingles, por lo que el rendimiento en castellano no esta garantizado.
-- Licencia Apache 2.0 permite uso comercial, pero el adaptador es trabajo derivado de TinyLlama y debe conservarse el aviso de atribucion (NOTICE) y la licencia del modelo base.
-- Sin descargas ni validacion comunitaria: no hay evidencia independiente de su calidad ni mantenimiento.
-- Las latencias reportadas (p50 cercano a 10 s) son altas y sugieren que el autor no optimizo la inferencia; en produccion requeriria ajustes de despliegue.
+- Con aproximadamente 1.1B parametros, el modelo se equivoca a menudo, incluso en codigo que parsee: inventa parametros y APIs y los afirma con seguridad. Las respuestas deben verificarse contra la documentacion oficial de FastAPI.
+- El codigo generado no es de confianza: debe revisarse y ejecutarse solo en un entorno aislado (sandbox).
+- Dominio limitado a FastAPI e idioma limitado al ingles, con ventana de contexto de 2.048 tokens.
+- El modelo no emite siempre el token de fin de secuencia y puede continuar con un turno inventado; es necesario detener la generacion en los marcadores de rol del template.
+- Las metricas de evaluacion son automaticas y lexicas, por lo que no garantizan correccion semantica.
+- Riesgo de alucinacion en nombres de funciones, parametros y comportamientos del framework.
+- No se documentan sesgos especificos ni evaluaciones de sesgo en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero al derivar del modelo base de Qwen se mantiene la atribucion y el aviso NOTICE correspondiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/syed-waleed-ahmed/fastapi-assistant-lora
-- Modelo base TinyLlama-1.1B-Chat-v1.0: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Libreria PEFT: https://github.com/huggingface/peft
+- Hugging Face: https://huggingface.co/syed-waleed-ahmed/fastapi-assistant-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Demo en vivo: https://fastapi-assistant-edge.fastapi-assistant-edge.workers.dev
+- Codigo fuente y pipeline: https://github.com/syed-waleed-ahmed/Niche-Finetuned-Model
+- Documentacion: https://syed-waleed-ahmed.github.io/Niche-Finetuned-Model/
+- Model card completa: https://github.com/syed-waleed-ahmed/Niche-Finetuned-Model/blob/main/MODEL_CARD.md
+- Datos de entrenamiento: https://github.com/syed-waleed-ahmed/Niche-Finetuned-Model/tree/main/data
 - Documentacion de FastAPI: https://fastapi.tiangolo.com/
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

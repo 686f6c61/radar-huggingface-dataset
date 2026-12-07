@@ -2,107 +2,107 @@
 
 ## Resumen
 
-Qwen3.8-27B-WV-v6.3-2.68bpw-SM120 es un checkpoint cuantizado del modelo base Qwen/Qwen3.8-27B, publicado por el usuario Grawnch en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una reempaquetadura con cuantización propia (denominada wave-quant, WV6) que comprime los pesos del modelo original hasta un presupuesto de 2,6789 bits por peso, con un total de 8,63 GiB en disco y un repositorio de 9,3 GB. El objetivo es permitir la ejecución de un modelo de 27 mil millones de parámetros en GPUs Blackwell de consumo, incluyendo perfiles de 12 GB de VRAM.
+Qwen3.8-27B-WV-v6.3-2.68bpw-SM120 es un checkpoint cuantizado a 2,68 bits por peso (2,6789 bpw efectivos, 8,63 GiB en disco) del modelo base Qwen/Qwen3.8-27B, publicado por el usuario Grawnch bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de un empaquetado optimizado para GPUs NVIDIA Blackwell (sm_120) mediante la técnica propietaria "wave-quant", que incluye decodificación especulativa con Multi-Token Prediction (MTP) calibrada en la capa 64 y un runtime SASS precompilado.
 
-La peculiaridad principal es que el checkpoint está precompilado para la arquitectura Blackwell (sm_120) y se distribuye junto con un runtime propietario (qfn_sm120_unified, versión 22.4.0) que implementa un servidor compatible con la API de OpenAI, la API de Anthropic Messages y la API de Responses de OpenAI. El modelo incorpora decodificación especulativa mediante Multi-Token Prediction (MTP) calibrado en la capa 64, lo que incrementa el throughput de generación respecto a la decodificación plana.
+El modelo base Qwen3.8-27B es un transformer híbrido de 64 capas con 27.000 millones de parámetros, orientado a generación de texto, razonamiento, código y conversación. Esta versión cuantizada reduce el peso en disco a menos de 9 GiB, lo que permite ejecutarlo en GPUs de consumo Blackwell con 12 GB o más, manteniendo modos de razonamiento (etiquetas think) y soporte de tool calling.
 
-Es relevante ahora porque demuestra una vía práctica para desplegar modelos de gran tamaño en hardware de consumo Blackwell con latencias competitivas, a costa de depender de un runtime cerrado y de una licencia Apache 2.0 heredada del modelo base. La información disponible sobre el modelo base (arquitectura interna, datos de entrenamiento, benchmarks) es muy limitada en la model card proporcionada, por lo que muchos datos técnicos se indican como no disponibles.
+Su relevancia actual radica en que demuestra que un modelo de 27B puede servirse con latencias competitivas (97 tok/s en decodificación simple, hasta 182 tok/s con decodificación especulativa) en hardware de gama alta para consumidores, gracias a la combinación de cuantización agresiva, MTP y un runtime especializado. La contrapartida es una dependencia fuerte del ecosistema del autor (runtime propio, GPU Blackwell, Linux x86_64).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de 64 capas (según model card: "64 hybrid layers"); detalles internos del modelo base no disponibles |
-| Parámetros totales | 27B (modelo base Qwen/Qwen3.8-27B) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | Hasta 32.768 tokens verificados en prefill; el servidor admite `--max-seq 8192` por defecto; contexto máximo nativo del modelo base no disponible |
-| Tipos de cuantización | Wave-quant WV6 a 2,6789 bpw (2.68 bpw); no se documentan otros formatos |
+| Arquitectura | Transformer híbrido de 64 capas (modelo base Qwen3.8-27B), cuantizado con wave-quant; incluye cabeza MTP para decodificación especulativa |
+| Parametros totales | 27.000 millones (modelo base); checkpoint cuantizado a 2,68 bpw |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8.192 tokens en la configuración de servicio documentada (--max-seq 8192); el máximo del modelo base no se especifica |
+| Tipos de cuantizacion | 2,68 bpw (2,6789 bpw efectivos) mediante wave-quant; formato propietario empaquetado para sm_120 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards: globals.safetensors, layers_00_03.safetensors … layers_60_63.safetensors, mtp.safetensors) + manifiesto sm120_manifest.json + tokenizer + chat_template.jinja |
+| Formato de pesos | safetensors (shards: globals.safetensors, layers_00_03.safetensors a layers_60_63.safetensors, mtp.safetensors) + sm120_manifest.json; incluye wheel SASS sm_120 precompilado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer de 27B parámetros con 64 capas descritas como híbridas en la model card, aunque no se detalla en la información proporcionada qué combinación de atención y otras capas utiliza. El checkpoint WV6 no reentrena el modelo: aplica una cuantización calibrada de tipo wave-quant que reduce los pesos a 2,6789 bits por peso, manteniendo los shards en safetensors y añadiendo un módulo MTP (Multi-Token Prediction) en la capa 64 para decodificación especulativa.
+El checkpoint deriva del modelo base Qwen/Qwen3.8-27B, un transformer de 64 capas. La modificación principal introducida por Grawnch es la cuantización wave-quant a 2,68 bpw, que comprime los pesos a 8,63 GiB en disco manteniendo (según el autor) un presupuesto de pesos calibrado. Además, se añade una cabeza de Multi-Token Prediction (MTP) calibrada en la capa 64, que actúa como decodificador especulativo: predice varios tokens por paso y el modelo principal los verifica, acelerando la generación.
 
-La innovación técnica destacable es el empaquetado nativo para sm_120 (Blackwell) con un runtime SASS-only precompilado que soporta sm_80–sm_120a en Linux y Windows. El runtime incluye decodificación especulativa con MTP, batching continuo, streaming SSE con decodificación UTF-8 incremental y recuperación implícita de etiquetas de cierre de razonamiento. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si se aplicaron técnicas de RLHF o DPO.
+No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si hubo fases de RLHF o DPO. Tampoco se detalla la composición de los datos de calibración usados para la cuantización. La innovación técnica destacable es el empaquetado "native Blackwell": los shards están aplanados en la raíz del repositorio y se acompañan de un runtime SASS-only precompilado (qfn_sm120_unified v22.4.0) que soporta sm_80–sm_120a en Linux y Windows, con endpoints compatibles con OpenAI, Anthropic Messages API y OpenAI Responses API.
 
 ## Capacidades
 
-- Generación de texto conversacional y de prosa, con modo de razonamiento explícito (``) que puede activarse o desactivarse por petición (`enable_thinking`).
-- Generación de código, incluyendo modo FIM (fill-in-the-middle) mediante el token especial `<|fim_prefix|>`.
-- Razonamiento matemático y estructurado, con presupuesto de tokens de pensamiento configurable (`thinking_token_budget`, `thinking.budget_tokens` en la API de Anthropic).
-- Tool calling / function calling completo: definiciones de herramientas, respuestas multi-turno con rol `tool`, streaming incremental de argumentos JSON y conversión automática de XML a JSON tipado.
-- Soporte de agentes multi-paso mediante endpoints compatibles con OpenAI Chat Completions, Anthropic Messages API (Claude Code) y OpenAI Responses API (Codex CLI).
-- Salida estructurada con `response_format` (`json_object` / `json_schema`).
-- Batching continuo para peticiones concurrentes y branching con `n > 1`.
-- Decodificación especulativa con MTP que acelera la generación en dominios de código, matemáticas, JSON y prosa.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de visión ni de audio.
+- Generación de texto conversacional multi-turno, con plantilla de chat incluida (chat_template.jinja).
+- Razonamiento con modo "thinking": emite etiquetas think que el runtime puede separar en `delta.reasoning_content` o mantener inline en `content`.
+- Generación de código, matemáticas y JSON: el autor reporta velocidades de decodificación especulativa específicas para estos dominios (code 150,08 tok/s; math 182,69 tok/s; json 181,04 tok/s).
+- Tool calling / function calling: soporte completo de `tools`, respuestas multi-turno con `role: "tool"` y streaming de `tool_calls` tipados con `finish_reason: "tool_calls"`.
+- Razonamiento agéntico multi-paso: endpoints nativos para Claude Code (Anthropic Messages API) y Codex CLI (OpenAI Responses API).
+- Decodificación especulativa con MTP, con streaming incremental de tokens especulativos.
+- Formato FIM (fill-in-the-middle) mediante el token `<|fim_prefix|>` en el endpoint `/v1/completions`.
+- Control de presupuesto de razonamiento (`thinking_token_budget`), guardas anti-repetición y `response_format` con `json_object` / `json_schema`.
+- Batching continuo para peticiones concurrentes.
+- Capacidades multilingües: no disponible (no se especifican idiomas).
 
 ## Casos de uso
 
-- Asistente de código en local para GPUs Blackwell de consumo: el perfil `--force-12gb` permite ejecutar el modelo con menos de 11 GiB residentes (MTP + KV de 8K) en una GPU de 12 GB, adecuado para autocompletado y generación de funciones en el IDE mediante el endpoint FIM.
-- Servidor de agentes compatible con Claude Code y Codex CLI: los endpoints `/v1/messages` y `/v1/responses` permiten conectar herramientas de agente existentes sin adaptadores, usando tool calling con streaming incremental de argumentos.
-- Atención al cliente automatizada multi-turno: el batching continuo y el contexto de hasta 8K por defecto (ampliable a 32K) permiten gestionar conversaciones concurrentes con historial largo en una sola GPU.
-- Generación de JSON estructurado en pipelines de datos: `response_format` con `json_schema` y el modo de razonamiento con presupuesto de tokens permiten extraer y validar datos con salida tipada.
-- Razonamiento matemático asistido: el modo thinking con presupuesto configurable y la decodificación especulativa orientada a matemáticas (182,69 tok/s medidos) lo hacen adecuado para resolución de problemas paso a paso en entornos de investigación.
-- Despliegue en estaciones de trabajo con RTX PRO 6000: el perfil de 96 GB permite contexto de 32K y batching de hasta B=16 con 536,6 tok/s, útil para servir múltiples usuarios internos con una API compatible con OpenAI.
-- Prototipado de aplicaciones con salida en streaming: el soporte SSE con decodificación UTF-8 incremental y el streaming de tokens especulativos facilitan interfaces de chat fluidas sin glitches de codificación.
+- Asistente de código en local: con 27B de parámetros y soporte FIM y tool calling, puede integrarse en editores o CLIs (Codex CLI, Claude Code) mediante los endpoints compatibles, ejecutándose en una RTX 5090 de 32 GB con el perfil `--force-32gb`.
+- Generación de código en pipelines de CI/CD: el endpoint `/v1/completions` con FIM permite autocompletar parches y tests; la decodificación especulativa (150 tok/s en código) reduce el tiempo de generación en tareas repetitivas.
+- Atención al cliente automatizada: el batching continuo (hasta 536,6 tok/s con B=16) y la ventana de 8K tokens permiten gestionar varias conversaciones concurrentes en una sola GPU RTX PRO 6000.
+- Agentes autónomos con herramientas: el soporte de `tool_calls` con streaming incremental de argumentos y los endpoints para Claude Code y Codex CLI lo hacen adecuado para orquestar agentes que llaman APIs externas.
+- Extracción de datos estructurados: `response_format` con `json_schema` y el modo de decodificación especulativa para JSON (181 tok/s) permiten generar salidas JSON validadas en pipelines de ingestión.
+- Razonamiento matemático asistido: el modo thinking con presupuesto de tokens configurable y la velocidad en matemáticas (182,69 tok/s) sirven para resolución de problemas paso a paso en entornos educativos o de análisis.
+- Despliegue en hardware de consumo: el perfil `--force-12gb` mantiene menos de 11 GiB residentes con MTP y KV de 8K, lo que permite servir el modelo en GPUs Blackwell de 12 GB para prototipos y demos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente proporciona métricas de throughput del runtime en una RTX PRO 6000 (sm_120a) con la versión 1.5.1:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de throughput verificadas en una RTX PRO 6000 (sm_120a) con el runtime v1.5.1:
 
-| Métrica | Contexto / batch | Medición |
+| Metrica | Contexto / lote | Resultado medido |
 |---|---|---|
-| Decodificación plana M=1 | B=1 | 97,34 tok/s |
+| Decodificación simple M=1 | B=1 | 97,34 tok/s |
 | Decodificación especulativa (código) | B=1 | 150,08 tok/s |
 | Decodificación especulativa (matemáticas) | B=1 | 182,69 tok/s |
 | Decodificación especulativa (JSON) | B=1 | 181,04 tok/s |
 | Decodificación especulativa (prosa) | B=1 | 138,69 tok/s |
-| Decodificación con batching | B=4 / B=8 / B=16 (2K ctx) | 176,3 / 365,2 / 536,6 tok/s |
-| Prefill S=512 | 512 tokens | 4.383,4 tok/s (116,81 ms) |
-| Prefill S=2048 | 2.048 tokens | 4.943,0 tok/s (414,32 ms) |
-| Prefill S=8192 | 8.192 tokens | 4.584,3 tok/s (1.786,98 ms) |
-| Prefill S=32768 | 32.768 tokens | 3.521,9 tok/s (9.304,14 ms) |
+| Decodificación por lotes | B=4 / B=8 / B=16 (ctx 2K) | 176,3 / 365,2 / 536,6 tok/s |
+| Prefill | S=512 | 4.383,4 tok/s (116,81 ms) |
+| Prefill | S=2.048 | 4.943,0 tok/s (414,32 ms) |
+| Prefill | S=8.192 | 4.584,3 tok/s (1.786,98 ms) |
+| Prefill | S=32.768 | 3.521,9 tok/s (9.304,14 ms) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 11,0 GiB residentes en el perfil de 12 GB (incluye MTP y KV de 8K); el checkpoint en disco ocupa 8,63 GiB.
-- GPU soportadas explícitamente: NVIDIA Blackwell sm_120, incluyendo RTX PRO 6000 (96 GB), RTX 5090 (32 GB) y GPUs Blackwell de consumo con 12 GB o más.
-- El runtime universal declara soporte para sm_80–sm_120a, pero el checkpoint está precompilado para sm_120; no se garantiza su funcionamiento en arquitecturas anteriores sin el wheel correspondiente.
-- Requisitos de software: Linux x86_64 (el runtime también soporta Windows), Python 3.13, torch 2.14.1+cu130 (CUDA 13.0), transformers >= 5.22.1, safetensors.
-- Despliegue: runtime propietario `qfn_sm120_unified` v22.4.0 con servidor OpenAI SSE, Anthropic Messages API, OpenAI Responses API y endpoint Prometheus. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; la decodificación especulativa mejora entre un 43 % y un 88 % respecto a la decodificación plana según el dominio.
+- VRAM estimada: menos de 11 GiB residentes con MTP y KV de 8K en el perfil de 12 GB; el checkpoint ocupa 8,63 GiB en disco.
+- GPU soportadas: NVIDIA Blackwell sm_120, concretamente RTX PRO 6000 (96 GB), RTX 5090 (32 GB) y GPUs de consumo Blackwell con 12 GB o más. El runtime universal cubre sm_80–sm_120a, pero el checkpoint está empaquetado específicamente para sm_120.
+- Cabe en GPU de consumo: sí, en RTX 5090 (perfil `--force-32gb`) y en Blackwell de 12 GB (perfil `--force-12gb`).
+- Sistemas operativos: Linux x86_64 (requisito del quick start); el runtime universal indica soporte también para Windows.
+- Software: Python 3.13, torch 2.14.1+cu130 (CUDA 13.0), transformers >= 5.22.1, safetensors; runtime wv_universal_runtime v1.5.2 y wheel qfn_sm120_unified.
+- Opciones de despliegue: servidor propio del runtime (`python -m qfn_sm120_unified.serve`) con endpoints OpenAI SSE, Anthropic Messages API, OpenAI Responses API y `/v1/completions`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 116,81 ms para 512 tokens y 9.304,14 ms para 32.768 tokens; decodificación de 97,34 tok/s en modo simple y hasta 536,6 tok/s en lote de 16 (cifras del autor en RTX PRO 6000).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad del modelo base Qwen/Qwen3.8-27B en la información proporcionada, por lo que no es posible establecer una comparación rigurosa con alternativas. A continuación se comparan únicamente los aspectos documentados frente a otros checkpoints cuantizados de la misma familia disponibles en el ecosistema:
-
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-WV-v6.3-2.68bpw-SM120 | 27B | hasta 32K verificado | 2,68 bpw (wave-quant) | Apache 2.0 | qfn_sm120_unified (propietario, sm_120) |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | BF16/FP16 original | Apache 2.0 | transformers, vLLM, etc. |
-| Checkpoints GGUF de la familia Qwen3 (genéricos) | variable | variable | 2–8 bits (GGUF) | según modelo base | llama.cpp, Ollama |
+| Qwen3.8-27B-WV-v6.3-2.68bpw-SM120 | 27B | 8.192 (config. de servicio) | 2,68 bpw wave-quant | Apache 2.0 | Requiere GPU Blackwell sm_120 y runtime propietario |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | pesos completos (bf16/fp16 presumiblemente) | Apache 2.0 | Sin cuantizar; mayor VRAM, ecosistema estándar (transformers) |
+| Alternativas de 27B cuantizadas a ~3 bpw en GGUF/AWQ | ~27B | variable | 3–4 bpw | según modelo base | Compatibles con llama.cpp/vLLM; no requieren Blackwell |
 
-La comparación con alternativas de otros fabricantes (por ejemplo, modelos de 27B–32B de otras familias) no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks de calidad para establecer una comparación de rendimiento frente a alternativas. La comparativa se limita a parámetros, contexto, licencia y requisitos de despliegue.
 
 ## Limitaciones y advertencias
 
-- El checkpoint depende de un runtime propietario y precompilado (SASS-only) para sm_120; no es ejecutable con las herramientas estándar del ecosistema (vLLM, llama.cpp, TGI) sin el wheel específico.
-- La cuantización a 2,6789 bpw es extremadamente agresiva; no se documentan evaluaciones de degradación de calidad respecto al modelo base en BF16.
-- El modelo base Qwen3.8-27B no aporta información sobre sesgos, datos de entrenamiento ni evaluación de alucinación en la información disponible; se heredan los riesgos del modelo original.
+- Dependencia de hardware: el checkpoint está empaquetado para sm_120 (Blackwell); no funcionará en GPUs Ampere, Ada u Hopper sin reempaquetado.
+- Dependencia de software propietario: requiere el runtime wv_universal_runtime y la wheel qfn_sm120_unified del autor; no es compatible con vLLM, llama.cpp, Ollama ni TGI según la información disponible.
+- La cuantización a 2,68 bpw es muy agresiva; es probable una degradación de calidad respecto al modelo base, aunque no se publican evaluaciones que la cuantifiquen.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
 - Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
-- El contexto máximo real del modelo base no está confirmado; las mediciones de prefill llegan a 32.768 tokens, pero el servidor arranca con `--max-seq 8192` por defecto.
-- La licencia Apache 2.0 permite uso comercial, pero el runtime propietario puede tener condiciones adicionales no especificadas en la model card; conviene revisar los términos del repositorio `Grawnch/wv-runtime-binaries`.
-- El repositorio tiene 1.845 descargas y 1 like, lo que indica una adopción muy limitada y poca validación comunitaria.
-- El soporte declarado para sm_80–sm_120a en el runtime universal no garantiza que este checkpoint concreto funcione fuera de sm_120, ya que está empaquetado específicamente para Blackwell.
-- No se documentan mecanismos de seguridad, filtrado de contenido ni evaluaciones de robustez adversarial.
+- Contexto de servicio limitado a 8.192 tokens en la configuración documentada, aunque el modelo base podría soportar más.
+- La model card menciona etiquetas think; el runtime las gestiona, pero su manejo incorrecto puede filtrar razonamiento interno en la salida visible.
+- Licencia Apache 2.0 permite uso comercial, pero las dependencias del runtime del autor pueden tener condiciones propias no detalladas.
+- El repositorio tiene muy poca tracción (1 like, ~2.035 descargas) y un único mantenedor; no hay garantías de soporte a largo plazo.
+- Los benchmarks publicados son solo de throughput en un hardware concreto (RTX PRO 6000); no hay datos de calidad ni de latencia en otras GPUs.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Grawnch/Qwen3.8-27B-WV-v6.3-2.68bpw-SM120
+- Hugging Face del modelo: https://huggingface.co/Grawnch/Qwen3.8-27B-WV-v6.3-2.68bpw-SM120
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Runtime universal (wheels): https://huggingface.co/Grawnch/wv-runtime-binaries
-- Wheel del instalador: https://huggingface.co/Grawnch/wv-runtime-binaries/resolve/main/wheels/wv_runtime_installer-1.5.2-py3-none-any.whl
+- Repositorio de binarios del runtime: https://huggingface.co/Grawnch/wv-runtime-binaries
+- Wheel del instalador del runtime: https://huggingface.co/Grawnch/wv-runtime-binaries/resolve/main/wheels/wv_runtime_installer-1.5.2-py3-none-any.whl

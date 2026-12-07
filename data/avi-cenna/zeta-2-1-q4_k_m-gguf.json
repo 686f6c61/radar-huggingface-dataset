@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "avi-cenna/zeta-2.1-Q4_K_M-GGUF",
+  "slug": "avi-cenna-zeta-2-1-q4_k_m-gguf",
+  "author": "avi-cenna",
+  "url": "https://huggingface.co/avi-cenna/zeta-2.1-Q4_K_M-GGUF",
+  "created_at": "2026-12-06T17:44:21.000Z",
+  "updated_at": "2026-12-06T17:44:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "edit-prediction",
+    "next-edit-suggestion",
+    "llama-cpp",
+    "gguf-my-repo",
+    "en",
+    "base_model:zed-industries/zeta-2.1",
+    "base_model:quantized:zed-industries/zeta-2.1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8250462208,
+  "parameters_human": "8.25B",
+  "storage_bytes": 5071409664,
+  "storage_human": "5.1 GB",
+  "context_length": 32768,
+  "base_model": "zed-industries/zeta-2.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

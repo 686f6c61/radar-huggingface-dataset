@@ -20,8 +20,8 @@
     "music-gen",
     "bf16",
     "text-to-audio",
-    "base_model:ACE-Step/acestep-v15-xl-turbo",
-    "base_model:quantized:ACE-Step/acestep-v15-xl-turbo",
+    "base_model:ACE-Music/acestep-v15-xl-turbo",
+    "base_model:quantized:ACE-Music/acestep-v15-xl-turbo",
     "license:mit",
     "region:us"
   ],

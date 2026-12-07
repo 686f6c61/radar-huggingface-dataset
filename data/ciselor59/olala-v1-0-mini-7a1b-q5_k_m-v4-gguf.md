@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Olala v1.0 mini 7A1B es un modelo de lenguaje de tipo transformer desarrollado por OVHai LLM (OVH LLM SAS), una filial de OVHcloud. Con 6.775.272.608 parámetros totales (aproximadamente 6,8 mil millones), se distribuye bajo licencia Apache 2.0 y está orientado a generación de texto conversacional con capacidad de razonamiento explícito. El nombre "7A1B" sugiere una arquitectura con aproximadamente 7 mil millones de parámetros totales y 1 mil millones activos, aunque la model card no confirma explícitamente una estructura MoE.
+Olala v1.0 mini 7A1B es un modelo de generacion de texto desarrollado por OVHai LLM (OVHcloud), distribuido bajo licencia Apache 2.0. Esta ficha concreta corresponde a una re-cuantizacion GGUF en Q5_K_M publicada por el usuario ciselor59, que mantiene los pesos oficiales de OVHcloud byte a byte y modifica unicamente la plantilla de chat almacenada en la cabecera del archivo GGUF. El modelo base cuenta con 6.775.272.608 parametros totales (aproximadamente 6,8 mil millones).
 
-La ficha que nos ocupa corresponde a una cuantización GGUF Q5_K_M publicada por el usuario ciselor59, que modifica únicamente la plantilla de chat del modelo original de OVHcloud manteniendo los pesos byte a byte idénticos. El cambio principal consiste en reducir el esfuerzo de razonamiento por defecto de "medium" a "low" y ajustar la línea de sistema, lo que según el autor reduce la longitud de las respuestas un 24 % y disminuye los bucles de repetición, manteniendo la misma tasa de aciertos en un benchmark interno de 40 preguntas.
+La relevancia de esta publicacion es fundamentalmente practica: introduce una plantilla de chat v4 con esfuerzo de razonamiento por defecto en nivel "low" (en lugar de "medium"), lo que segun las mediciones del autor reduce un 24 % los tokens generados y el tiempo de respuesta manteniendo la misma tasa de acierto en un benchmark de 40 preguntas. El archivo pesa 5,99 GB y esta pensado para ejecucion en CPU mediante el fork de llama.cpp de OVHcloud.
 
-La relevancia de esta publicación es doble: por un lado, ofrece una alternativa de despliegue en CPU mediante cuantización de 5,99 GB (frente a los 13,59 GB del bf16 original); por otro, documenta con mediciones reproducibles de perplejidad, divergencia KL y tasa de coincidencia top-1 el impacto de la cuantización. Es importante señalar que requiere el fork de llama.cpp de OVHcloud y no funciona con llama.cpp estándar, LM Studio ni Ollama.
+Es importante senalar que la arquitectura `olala` no es compatible con llama.cpp estandar, LM Studio ni Ollama en su version actual (diciembre de 2026); requiere el fork especifico de OVHcloud. El autor proporciona ademas un adaptador propietario ("Ciselor Adapter") para facilitar su uso en LM Studio y Ollama.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia "olala", requiere fork de llama.cpp de OVHcloud) |
-| Parámetros totales | 6.775.272.608 |
-| Parámetros activos | no disponible |
+| Arquitectura | olala (requiere fork de llama.cpp de OVHcloud) |
+| Parametros totales | 6.775.272.608 (~6,8 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q5_K_M (este archivo); existe también una variante de 3,72 GB del mismo autor |
-| Idiomas soportados | no disponible (la plantilla de sistema está en inglés; el benchmark interno usa preguntas en francés e inglés) |
+| Tipos de cuantizacion | Q5_K_M (esta publicacion); el modelo base ofrece q5_k_m, q6_k, q8_0 y bf16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (5.990.550.944 bytes) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la designación "olala" registrada en el fork de llama.cpp de OVHcloud. El nombre del modelo, "7A1B", sugiere una arquitectura con aproximadamente 7 mil millones de parámetros totales y 1 mil millones activos, patrón típico de los modelos Mixture of Experts (MoE), pero la model card no confirma esta estructura ni proporciona detalles sobre el número de expertos, la composición del dataset de entrenamiento o el número de tokens utilizados. Tampoco se documenta si hubo fases de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su nombre de arquitectura (`olala`) y de la advertencia de que requiere un fork especifico de llama.cpp. No se especifican el tipo de transformer, el numero de capas, la dimension de atencion ni si emplea tecnicas como MoE, atencion lineal o decodificacion especulativa. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-La innovación técnica destacable de esta publicación concreta no reside en los pesos, sino en la plantilla de chat. Ciselor modifica únicamente el encabezado GGUF: establece el esfuerzo de razonamiento por defecto en "low" (frente a "medium" del original), permite al cliente solicitar "medium" o "high" mediante `--chat-template-kwargs`, y advierte de que el valor "none" provoca bucles. La línea de sistema se reemplaza por una identidad explícita del modelo. Los pesos cuantizados son obra de OVHcloud, no de Ciselor.
+Lo que si se documenta es el proceso de cuantizacion: los pesos de esta publicacion son identicos byte a byte a los del archivo oficial `Olala-v1.0-mini-7A1B-q5_k_m.gguf` de OVHcloud, por lo que la cuantizacion es obra de OVHcloud. La unica modificacion de ciselor59 es la plantilla de chat en la cabecera GGUF, que introduce un esfuerzo de razonamiento por defecto "low" (configurable a "medium" o "high" mediante `--chat-template-kwargs`) y una linea de sistema que identifica al modelo como desarrollado por OVHai LLM. La plantilla admite etiquetas think para el modo de razonamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento explícito con niveles de esfuerzo configurables (low, medium, high) mediante etiquetas think.
-- Razonamiento matemático básico y resolución de problemas (el benchmark incluye preguntas de lógica y cálculo).
-- Generación y evaluación de código a nivel básico (el benchmark incluye una pregunta sobre `len('bonjour')`).
-- Capacidad multilingüe parcial: el benchmark interno combina preguntas en francés e inglés, aunque no se documenta la cobertura formal de idiomas.
-- Soporte de plantilla de chat con línea de sistema personalizable.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Generacion de texto conversacional multi-turno (tag `conversational`).
+- Razonamiento con esfuerzo configurable: niveles "low", "medium" y "high" mediante la plantilla de chat; el nivel "none" provoco bucles en las pruebas del autor y se desaconseja.
+- Modo de razonamiento visible mediante etiquetas think.
+- Generacion de codigo basica (el benchmark incluye una pregunta sobre `len('bonjour')`, aunque el modelo fallo en ella).
+- Razonamiento aritmetico y logico sencillo (el benchmark incluye trucos como "cuantos meses tienen 28 dias").
+- Capacidades multilingues: el benchmark incluye preguntas en frances, aunque no se documenta la lista oficial de idiomas.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente.
 
 ## Casos de uso
 
-- Despliegue en CPU para entornos sin GPU: el archivo Q5_K_M de 5,99 GB funciona con el fork de llama.cpp de OVHcloud en CPU (probado en Intel i7-9750H con 6 hilos), lo que permite servir el modelo en servidores sin acelerador dedicado.
-- Asistente conversacional de bajo coste: la reducción del 24 % en tokens generados con la plantilla v4 disminuye el tiempo de espera percibido por el usuario en comparación con la plantilla original, manteniendo la misma tasa de aciertos en el benchmark del autor.
-- Evaluación comparativa de cuantizaciones: el repositorio documenta perplejidad (13,91 frente a 13,79 del bf16), divergencia KL (0,0218) y coincidencia top-1 (92,2 %), lo que lo convierte en un caso de estudio útil para investigar el impacto de Q5_K_M en modelos de ~7B.
-- Prototipado de razonamiento con esfuerzo variable: la posibilidad de solicitar `reasoning_effort` high o medium permite experimentar con el equilibrio entre profundidad de razonamiento y latencia sin cambiar de modelo.
-- Investigación sobre plantillas de chat: la publicación aísla el efecto de la plantilla sobre la longitud de respuesta y los bucles de repetición, sirviendo como referencia metodológica para otros ajustes de plantilla.
-- Pruebas de integración con llama.cpp modificado: útil para desarrolladores que necesiten validar el fork de OVHcloud antes de adoptarlo en producción.
+- Asistente conversacional local en CPU: el modelo esta optimizado para ejecutarse en CPU (probado en Intel i7-9750H a 6 hilos con 22,34 tokens/s), lo que lo hace adecuado para entornos sin GPU dedicada o para prototipado en portatiles.
+- Razonamiento con presupuesto de tokens controlado: la plantilla v4 permite ajustar el esfuerzo de razonamiento ("low", "medium", "high"), util para aplicaciones donde la latencia importa y se prefiere respuestas concisas (17.513 tokens para 40 preguntas frente a 23.196 con la plantilla original).
+- Despliegue en infraestructura OVHcloud: al ser un modelo de OVHai LLM, encaja en stacks que ya usan el fork de llama.cpp de OVHcloud y su ecosistema.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye `benchmark_v4_questions.json` con 40 preguntas y respuestas esperadas, util para reproducir mediciones de fidelidad (KLD 0,0218 frente a bf16, 92,2 % de coincidencia top-1) en otros entornos.
+- Chat en frances e ingles: el benchmark incluye preguntas en frances y el modelo base parece entrenado para al menos esos idiomas, aunque no se documenta oficialmente la lista.
+- Integracion en LM Studio u Ollama mediante el Ciselor Adapter: para usuarios que prefieren interfaces graficas o flujos tipo `ollama run`, el adaptador automatiza la descarga y ejecucion del modelo.
+- Investigacion sobre plantillas de chat: la publicacion documenta el impacto medible de cambiar solo la plantilla (24 % menos tokens, mismo acierto), lo que sirve como caso de estudio sobre como el formato de prompt afecta al rendimiento sin tocar los pesos.
 
 ## Benchmarks y rendimiento
 
-Benchmark interno del autor (40 preguntas, temperatura 0, una ejecución por pregunta, máximo 2.000 tokens, llama-cli commit `55c22dc`, CPU Intel i7-9750H, 6 hilos, `-fa 1 -nr -ctk q8_0 -ctv q8_0`):
+Benchmark del autor sobre 40 preguntas, temperatura 0, una ejecucion por pregunta, maximo 2.000 tokens, llama.cpp de OVHcloud (`llama-cli`, commit `55c22dc`), CPU Intel i7-9750H a 6 hilos, `-fa 1 -nr -ctk q8_0 -ctv q8_0`:
 
-| Configuración | Correctas | Incorrectas | Bucles de repetición | Tokens generados |
+| Configuracion | Correctas | Incorrectas | Bucles de repeticion | Tokens generados |
 |---|---|---|---|---|
 | OVHcloud bf16, plantilla original | 34 | 0 | 6 | 27.901 |
 | OVHcloud Q5_K_M, plantilla original | 35 | 2 | 3 | 23.196 |
-| Q5_K_M v4 (este archivo) | 35 | 3 | 2 | 17.513 |
-| Ciselor 3.7G v4 (comparación) | 35 | 2 | 3 | 16.296 |
+| **Q5_K_M v4 (este archivo)** | **35** | 3 | **2** | **17.513** |
+| Ciselor 3.7G v4 (comparacion) | 35 | 2 | 3 | 16.296 |
 
-Métricas de fidelidad frente a bf16 (wikitext-2 test, 16 chunks × 512 tokens, `llama-perplexity`, fork de OVHcloud, CPU):
+Metricas de fidelidad (perplejidad sobre wikitext-2 test, 16 fragmentos de 512 tokens, KLD frente a bf16):
 
-| Archivo | Tamaño | Perplejidad | KLD vs bf16 | Coincidencia top-1 |
+| Archivo | Tamano | Perplejidad | KLD vs bf16 | Coincidencia top-1 |
 |---|---|---|---|---|
 | OVHcloud bf16 (referencia) | 13,59 GB | 13,79 ± 0,62 | — | — |
-| Q5_K_M v4 (este archivo) | 5,99 GB | 13,91 ± 0,63 | 0,0218 ± 0,0010 | 92,2 ± 0,4 % |
+| **Q5_K_M v4 (este archivo)** | **5,99 GB** | 13,91 ± 0,63 | 0,0218 ± 0,0010 | 92,2 ± 0,4 % |
 | Ciselor 3.7G v4 | 3,72 GB | 14,29 ± 0,65 | 0,0587 ± 0,0037 | 88,8 ± 0,5 % |
 
-Velocidad (`llama-bench`, misma CPU, 6 hilos, 5 ejecuciones, 128 tokens): 22,34 ± 0,14 tokens/s (la variante de 3,7 GB alcanza 23,26 ± 0,06 tokens/s).
+Velocidad (`llama-bench`, misma CPU, 6 hilos, 5 ejecuciones, 128 tokens): 22,34 ± 0,14 tokens/s. Tiempo total para las 40 preguntas: 18,4 min (frente a 24,2 min de la plantilla original, un 24 % menos). Tiempo de reloj incluyendo carga: 20,2 min frente a 26,0 min.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF ocupa 5,99 GB; en CPU no requiere VRAM. Para carga completa en GPU se necesitarían al menos 6-7 GB de VRAM, aunque OVHcloud advierte de posibles NaN en algunos backends GPU con archivos cuantizados de Olala.
-- GPU recomendadas: no disponible para producción; el autor solo ha probado en CPU.
-- Cabe en GPU de consumo: probablemente sí en términos de memoria (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090), pero no validado y con riesgo de NaN según la advertencia de OVHcloud.
-- Opciones de despliegue: exclusivamente el fork de llama.cpp de OVHcloud (github.com/OVHai-LLM/llama.cpp). No funciona con llama.cpp estándar, LM Studio, Ollama ni vLLM.
-- Comando de referencia: `./build/bin/llama-server -m Olala-v1.0-mini-7A1B-Q5_K_M-v4.gguf -fa 1 -nr`.
-- Latencia y throughput: 22,34 tokens/s en CPU Intel i7-9750H con 6 hilos; el autor estima una reducción del 24 % en tiempo de espera por la menor longitud de respuesta (17.513 frente a 23.196 tokens en el benchmark de 40 preguntas).
+- VRAM estimada: el archivo GGUF Q5_K_M ocupa 5,99 GB; en GPU requeriria aproximadamente 6-7 GB de VRAM mas overhead de contexto. No obstante, OVHcloud advierte que las versiones cuantizadas de Olala pueden producir NaN en algunos backends de GPU.
+- GPU recomendadas: no documentadas oficialmente; el autor solo probo en CPU. Por tamano, una RTX 3060 de 12 GB o superior podria alojarlo, pero la advertencia de NaN hace que la ejecucion en GPU no sea fiable sin validacion previa.
+- Cabe en GPU consumer: tecnicamente si por tamano, pero con riesgo de NaN segun OVHcloud.
+- Opciones de despliegue: exclusivamente el fork de llama.cpp de OVHcloud (`github.com/OVHai-LLM/llama.cpp`). llama.cpp estandar, LM Studio, Ollama y vLLM no pueden cargar la arquitectura `olala` directamente; el autor ofrece el Ciselor Adapter para LM Studio y Ollama.
+- Latencia y throughput: 22,34 tokens/s en CPU Intel i7-9750H a 6 hilos; 18,4 min para 40 preguntas (prompt + generacion).
+- Flags recomendados: `-fa 1 -nr` (fast attention y no-repack) en x86.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Despliegue |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Olala v1.0 mini 7A1B Q5_K_M v4 (este) | 6,78 B | no disponible | Apache 2.0 | GGUF Q5_K_M | Solo fork llama.cpp OVHcloud |
-| Olala v1.0 mini 7A1B bf16 (original) | 6,78 B | no disponible | Apache 2.0 | GGUF bf16 | Fork llama.cpp OVHcloud |
-| Ciselor 3.7G v4 (mismo autor) | no disponible | no disponible | Apache 2.0 | GGUF | Fork llama.cpp OVHcloud |
+| **Olala v1.0 mini 7A1B Q5_K_M v4** | ~6,8 B | no disponible | Q5_K_M (5,99 GB) | Apache 2.0 | HF, requiere fork OVHcloud |
+| Olala v1.0 mini 7A1B bf16 (OVHcloud) | ~6,8 B | no disponible | bf16 (13,59 GB) | Apache 2.0 | HF oficial |
+| Ciselor 3.7G v4 (misma familia) | ~6,8 B (base) | no disponible | 3,72 GB | Apache 2.0 | HF |
+| Modelos de ~7B tipo Llama/Mistral/Qwen | ~7 B | 4k-128k segun modelo | multiples | varian | amplia |
 
-No se dispone de datos sobre modelos comparables de otros desarrolladores en la información proporcionada.
+La comparacion con modelos de ~7B de proposito general no es directa porque no se han publicado benchmarks estandar (MMLU, HumanEval) para Olala en la informacion disponible. Las unicas metricas comparables son las internas del autor (perplejidad, KLD, benchmark de 40 preguntas) frente a las otras variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Requiere obligatoriamente el fork de llama.cpp de OVHcloud; los botones de "Use this model" de Hugging Face (llama.cpp, Ollama, vLLM) no funcionan con este archivo.
-- OVHcloud advierte de que los archivos cuantizados de Olala pueden producir NaN en algunos backends GPU; el autor solo ha validado en CPU.
-- El benchmark interno consta de 40 preguntas con una sola ejecución por pregunta: son indicaciones, no estadísticas robustas.
-- Se observan bucles de repetición incluso en bf16 a temperatura 0 (6 bucles en bf16, 2 en esta versión).
-- El valor `reasoning_effort: none` provoca bucles según las pruebas del autor.
-- Una de las tres respuestas incorrectas (`len('bonjour')` = 6 en lugar de 7) es consecuencia directa del razonamiento más corto de la plantilla v4.
-- No se documentan sesgos conocidos, riesgos de alucinación específicos ni cobertura formal de idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el NOTICE original de OVHcloud y citarse el modelo según su model card.
-- El autor declara no estar afiliado a OVHcloud.
-- El modelo base tiene fecha de creación 2026-12-02 según Hugging Face, lo que sitúa la publicación en un marco temporal futuro respecto a la fecha habitual de referencia.
+- Compatibilidad restringida: la arquitectura `olala` solo carga en el fork de llama.cpp de OVHcloud; los botones "Use this model" de Hugging Face (llama.cpp, Ollama, vLLM) no funcionan con este archivo.
+- Riesgo de NaN en GPU: OVHcloud advierte que las versiones cuantizadas de Olala pueden producir NaN en algunos backends de GPU; el autor solo probo en CPU.
+- Bucles de repeticion: incluso con la plantilla v4 se observaron 2 bucles en 40 preguntas a temperatura 0; el nivel de razonamiento "none" provoco bucles adicionales y se desaconseja.
+- Errores conocidos en el benchmark: fallo en `len('bonjour')` (respondio 6 en lugar de 7), fallo en el truco de "cuantos meses tienen 28 dias" y una respuesta "je vais" en lugar de "j'irai" en frances.
+- Sesgos: no documentados en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; como modelo de ~7B, es esperable un riesgo no despreciable, pero no hay datos oficiales.
+- Idiomas: la lista oficial no esta disponible; el benchmark sugiere soporte de frances e ingles, pero no hay garantia para otros idiomas.
+- Licencia: Apache 2.0 permite uso comercial, pero el uso del Ciselor Adapter y del fork de OVHcloud puede estar sujeto a sus propias condiciones; revisar `LICENSE` y `NOTICE`.
+- Reproducibilidad: las mediciones del autor son de una sola ejecucion por pregunta ("indications, not statistics"), por lo que no constituyen evidencia estadistica solida.
+- Fecha de creacion futura: el repositorio figura creado el 2026-12-02, lo que sugiere que la informacion disponible puede estar desactualizada o ser prospectiva.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ciselor59/Olala-v1.0-mini-7A1B-Q5_K_M-v4-GGUF
 - Modelo base: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-- Variante de 3,7 GB del mismo autor: https://huggingface.co/ciselor59/Olala-v1.0-mini-7A1B-3.7GB-GGUF
+- Ciselor Adapter para LM Studio: https://huggingface.co/ciselor59/Ciselor-Adapter-for-LM-Studio
+- Descarga del adaptador (zip): https://huggingface.co/ciselor59/Ciselor-Adapter-for-LM-Studio/resolve/main/Ciselor_Adapter.zip
+- Version 3.7G v4 (comparacion): https://huggingface.co/ciselor59/Olala-v1.0-mini-7A1B-3.7GB-LM-Studio-Ollama.GGUF
 - Fork de llama.cpp de OVHcloud: https://github.com/OVHai-LLM/llama.cpp
-- Contacto del autor: contact@ciselor.fr

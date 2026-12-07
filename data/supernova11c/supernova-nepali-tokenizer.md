@@ -2,90 +2,99 @@
 
 ## Resumen
 
-Supernova-Nepali-Tokenizer es un tokenizador Byte-Level BPE diseñado específicamente para el idioma nepalí y la escritura devanagari, desarrollado por el usuario Supernova11c como parte del proyecto Supernova. Su objetivo principal es resolver la ineficiencia de los tokenizadores estándar (como el de GPT-2) cuando procesan texto nepalí, que suele requerir entre 2 y 6 veces más tokens que el inglés. Este tokenizador consigue una compresión de contexto de aproximadamente 2,2 veces frente a GPT-2, con una media de 3,79 tokens por palabra frente a los 8,21 de GPT-2.
+Supernova-Nepali-Tokenizer es un tokenizador Byte-Level BPE especializado en nepalí y escritura devanagari, desarrollado por Supernova11c dentro del proyecto Supernova. No es un modelo de lenguaje completo, sino el componente de tokenización que permite a un LLM procesar texto nepalí de forma eficiente. Su relevancia radica en que los tokenizadores genéricos, como el de GPT-2, fragmentan gravemente el devanagari: el autor reporta 8,21 tokens por palabra frente a los 3,79 de este tokenizador, lo que supone una mejora de compresión de 2,2x y, en la práctica, más contenido útil dentro de la misma ventana de contexto.
 
-Técnicamente, emplea un pre-tokenizador basado en expresiones regulares que mantiene los grupos de consonantes y las matras (signos vocálicos) del devanagari como unidades atómicas, lo que mejora la cohesión lingüística. Su vocabulario se ha saturado en 2.637 tokens de alta frecuencia, lo que optimiza la eficiencia de los embeddings. Incluye un mecanismo de fallback a nivel de bytes que garantiza que ningún carácter Unicode quede sin representar (0% de tokens UNK). Está disponible bajo licencia MIT y se integra con la librería transformers.
+El tokenizador emplea un pre-tokenizador con una expresión regular específica para devanagari que mantiene unidos los grupos consonánticos y las matras como unidades atómicas, junto con normalización NFC y un fallback a nivel de byte que garantiza cero tokens desconocidos. El vocabulario está saturado en 2.637 tokens de alta frecuencia, lo que reduce el coste de la matriz de embeddings en cualquier modelo que lo adopte.
+
+La model card indica que existe una versión posterior, Supernova-Nepali-Tokenizer-V3, por lo que este repositorio debe considerarse una iteración previa. La licencia es MIT y los idiomas declarados son nepalí e inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Byte-Level BPE (model_type: gpt2) |
-| Parametros totales | No aplica (tokenizador) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | ne (nepali), en (ingles) |
+| Arquitectura | Byte-Level BPE (tokenizador, `model_type: gpt2`) |
+| Parametros totales | no disponible (no es un modelo de parametros; tokenizador) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (depende del modelo que lo use; `model_max_length` no publicado) |
+| Tipos de cuantizacion | no aplica (tokenizador) |
+| Idiomas soportados | nepalí (ne), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | tokenizer.json, vocab.json (transformers) |
+| Formato de pesos | ficheros de tokenizador de Hugging Face (`tokenizer.json`, `vocab.json`, `merges.txt`; no confirmado en la informacion disponible) |
+
+Datos adicionales del tokenizador: tamano de vocabulario 2.637, normalizador NFC, pre-tokenizador ByteLevel mas regex de cohesion para devanagari, y tokens especiales `[PAD]`, `[UNK]`, `[BOS]`, `[EOS]`.
 
 ## Arquitectura y entrenamiento
 
-El tokenizador utiliza un algoritmo Byte-Level BPE, que opera sobre bytes en lugar de caracteres, lo que garantiza la representación de cualquier secuencia Unicode. El normalizador aplica la forma NFC (Normalization Form Canonical Composition) para unificar caracteres equivalentes. El pre-tokenizador combina el enfoque ByteLevel con una expresión regular específica para devanagari que trata los grupos consonánticos (conjuncts) y las matras como unidades indivisibles, preservando así la estructura silábica del nepalí.
+Se trata de un tokenizador Byte-Level BPE, no de un transformer. La innovacion principal es el pre-tokenizador: una expresion regular disenada para el devanagari que agrupa consonantes con sus matras y clusters consonanticos antes de aplicar las fusiones BPE, evitando que estos se partan en fragmentos sin significado linguistico. La normalizacion NFC unifica representaciones Unicode equivalentes del nepalí, lo que estabiliza el conteo de tokens entre fuentes de texto distintas.
 
-El vocabulario se ha limitado a 2.637 tokens, seleccionados por su alta frecuencia en el corpus de entrenamiento. No se han publicado detalles sobre el volumen exacto de datos ni el proceso de entrenamiento, pero la model card menciona que las pruebas se realizaron sobre el dataset `Supernova-teraillm`. No se indica el uso de técnicas como RLHF o DPO, al tratarse de un tokenizador y no de un modelo generativo.
+El fallback a nivel de byte garantiza que cualquier caracter Unicode, incluidos emojis, simbolos y conjunciones raras, sea representable sin producir tokens desconocidos. El vocabulario se limita deliberadamente a unos 2.637 tokens de alta frecuencia para maximizar la eficiencia de embeddings. La model card no detalla el corpus de entrenamiento del tokenizador ni el numero de tokens usados para construir las fusiones; las cifras de evaluacion se obtuvieron sobre el dataset `Supernova-teraillm`, cuyo contenido y tamano no se especifican.
 
 ## Capacidades
 
-- Tokenización eficiente para nepalí y escritura devanagari, con una media de 3,79 tokens por palabra.
-- Compresión de contexto 2,2 veces superior a la del tokenizador estándar de GPT-2.
-- Cobertura completa de Unicode gracias al fallback a nivel de bytes: 0% de tokens desconocidos (UNK), incluyendo emojis, símbolos y conjunciones raras.
-- Pre-tokenización especializada que mantiene la cohesión lingüística de los grupos consonánticos y las matras.
-- Integración nativa con la librería `transformers` mediante `AutoTokenizer`.
-- Soporte de tokens especiales `[PAD]`, `[UNK]`, `[BOS]` y `[EOS]`.
-- Normalización NFC para unificar representaciones de caracteres.
+- Tokenizacion de texto nepalí en escritura devanagari con cohesion linguistica de clusters y matras.
+- Tokenizacion de texto en ingles y de contenido mixto nepalí-ingles.
+- Cobertura total de Unicode sin tokens desconocidos gracias al fallback de byte.
+- Manejo de emojis, simbolos, puntuacion, numeros, espacios multiples y saltos de linea.
+- Compresion de aproximadamente 3,79 tokens por palabra en nepalí, frente a 8,21 del tokenizador de GPT-2.
+- Compatibilidad con la libreria `transformers` mediante `AutoTokenizer`.
+- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente: es exclusivamente un componente de tokenizacion.
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje nepalíes: al reducir el número de tokens por palabra, se aprovecha mejor la ventana de contexto y se reduce el coste computacional durante el preentrenamiento y la inferencia.
-- Adaptación de modelos multilingües existentes al nepalí: se puede ampliar el vocabulario de un LLM con este tokenizador para mejorar su rendimiento en tareas en nepalí, como se ha hecho en experimentos similares con Qwen3-4B.
-- Sistemas de traducción automática nepalí-inglés: una tokenización más compacta del nepalí reduce la latencia y mejora la calidad de la traducción al evitar divisiones arbitrarias de palabras.
-- Chatbots y asistentes virtuales en nepalí: al reducir el número de tokens por mensaje, se disminuyen los costes de API y se acelera la respuesta en aplicaciones de producción.
-- Análisis de sentimiento y minería de opiniones en texto nepalí: la tokenización precisa de matras y conjunciones facilita la extracción de características lingüísticas relevantes.
-- Preprocesamiento de corpus nepalíes para tareas de PLN: sirve como paso previo en pipelines de clasificación de documentos, reconocimiento de entidades nombradas o resumen automático.
-- Sistemas de OCR y digitalización de textos devanagari: la normalización NFC y el manejo de caracteres compuestos ayudan a tokenizar correctamente texto escaneado o con ruido.
+- Entrenamiento de LLMs en nepalí: sustituir el tokenizador por defecto de un modelo base por este reduce el numero de tokens por documento, lo que permite entrenar con secuencias mas largas o con menor coste computacional por muestra.
+- Ajuste fino de modelos existentes: alinear el vocabulario al nepalí antes de un fine-tuning mejora la utilizacion efectiva de la ventana de contexto y reduce el desperdicio en tokens fragmentados.
+- Ampliacion de vocabulario en modelos multilingues: los 2.637 tokens de alta frecuencia constituyen un conjunto compacto y de bajo coste para anadir un vocabulario nepalí a un modelo ya entrenado.
+- Preprocesado de corpus nepalíes: pipelines de limpieza, deduplicacion y analisis de frecuencia que se benefician de una tokenizacion estable y determinista.
+- Busqueda y recuperacion (RAG) sobre documentos en nepalí: un conteo de tokens mas bajo y consistente mejora el troceado de documentos y el ajuste de los limites de contexto en el indexado.
+- Sistemas de bajo recursos: la model card declara procesamiento en CPU sin GPU y con huella de memoria minima, adecuado para entornos embebidos o servidores sin acelerador.
+- Evaluacion comparativa de tokenizadores: referencia para medir la eficiencia de compresion en devanagari frente a tokenizadores genericos.
 
 ## Benchmarks y rendimiento
 
-Según la model card, el tokenizador fue evaluado sobre el dataset `Supernova-teraillm` con los siguientes resultados:
+Los unicos datos publicados en la model card son de eficiencia de tokenizacion sobre el dataset `Supernova-teraillm`:
 
-| Tokenizador | Tokens por palabra | Eficiencia |
-| :--- | :--- | :--- |
-| **Supernova-Nepali (Ultra)** | **3,79** | **2,20x mejor** |
-| GPT-2 (estándar) | 8,21 | Línea base |
+| Tokenizador | Tokens por palabra | Eficiencia relativa |
+|---|---|---|
+| Supernova-Nepali (Ultra) | 3,79 | 2,20x mejor |
+| GPT-2 (estandar) | 8,21 | Baseline |
 
-No se han publicado resultados adicionales en otros benchmarks estándar (MMLU, HumanEval, etc.) porque se trata de un tokenizador, no de un modelo de lenguaje completo.
+La model card tambien declara cifras de rendimiento en CPU para el pipeline de procesamiento de texto (1.237.070.359+ caracteres por segundo, en Google Colab Free Tier), pero no se aporta metodologia detallada ni se distingue claramente entre deteccion de idioma y tokenizacion, por lo que deben tomarse con cautela. No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no es un modelo generativo.
 
 ## Requisitos de hardware
 
-- No requiere GPU: al ser un tokenizador, se ejecuta íntegramente en CPU con un consumo de memoria mínimo.
-- Puede ejecutarse en cualquier máquina, incluidos portátiles, servidores sin aceleración gráfica o entornos serverless.
-- El tamaño del vocabulario (2.637 tokens) implica un archivo de configuración muy ligero (del orden de kilobytes).
-- Se integra con `transformers` y `tokenizers`, por lo que puede usarse en pipelines de Hugging Face, así como con librerías de inferencia como vLLM o TGI (aunque estas no son necesarias para un tokenizador puro).
-- La velocidad de tokenización es alta: en las pruebas de estrés de la model card se procesan decenas de miles de caracteres por segundo en CPU estándar.
+- VRAM: no aplica; el tokenizador no requiere GPU.
+- GPU recomendadas: ninguna; la model card indica ejecucion en CPU estandar.
+- GPU de consumo: irrelevante para este componente; el modelo que lo utilice determinara los requisitos.
+- Despliegue: `transformers` (`AutoTokenizer`), con integracion en pipelines de tokenizacion de vLLM, TGI o llama.cpp siempre que el modelo asociado se entrene con este vocabulario.
+- Latencia y throughput: la model card declara procesamiento en CPU sin aceleracion, con huella de memoria muy baja; no se publican cifras de latencia por peticion.
+- Nota practica: al cargar el tokenizador conviene usar `clean_up_tokenization_spaces=False` para evitar advertencias y corrupcion en la decodificacion BPE, tal como indica la model card.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros tokenizadores nepalíes específicos (como los de basnetsoyuj o sidskarkii) en la información proporcionada. La única comparación publicada es con el tokenizador estándar de GPT-2:
+| Tokenizador | Tipo | Vocabulario | Idiomas | Licencia | Tokens por palabra (nepalí) |
+|---|---|---|---|---|---|
+| Supernova-Nepali-Tokenizer | Byte-Level BPE con regex devanagari | 2.637 | ne, en | MIT | 3,79 |
+| GPT-2 (estandar) | Byte-Level BPE | 50.257 | en (principalmente) | MIT | 8,21 |
+| Supernova-Nepali-Tokenizer-V3 | Byte-Level BPE (version posterior) | no disponible | ne, en | no disponible | no disponible |
+| Tokenizadores multilingues genericos (p. ej. mBERT, XLM-R) | SentencePiece / BPE | 100k+ | multilingue | variable | no disponible |
 
-| Característica | Supernova-Nepali | GPT-2 (estándar) |
-| :--- | :--- | :--- |
-| Vocabulario | 2.637 tokens | 50.257 tokens |
-| Tokens por palabra (nepalí) | 3,79 | 8,21 |
-| Compresión | 2,2x mejor | Línea base |
-| Cobertura Unicode | 0% UNK (fallback bytes) | Parcial (puede generar UNK) |
-| Pre-tokenización devanagari | Sí (regex específica) | No |
-| Licencia | MIT | MIT |
+La comparativa se limita a la eficiencia de compresion en nepalí, unico eje con datos publicados. No se dispone de comparaciones con tokenizadores especializados en devanagari de otros proyectos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Vocabulario reducido (2.637 tokens): aunque el fallback a bytes evita tokens UNK, la saturación del vocabulario puede provocar que palabras poco frecuentes se dividan en múltiples tokens, reduciendo la eficiencia en dominios muy especializados.
-- Enfoque exclusivo en nepalí e inglés: no está optimizado para otros idiomas o escrituras, por lo que su uso fuera de estos ámbitos puede ser subóptimo.
-- No es un modelo de lenguaje: solo proporciona tokenización; no puede generar texto ni realizar tareas de razonamiento.
-- No se han publicado detalles sobre el corpus de entrenamiento ni sobre posibles sesgos en los datos, por lo que no se puede evaluar su comportamiento en dominios sensibles.
-- La licencia MIT permite uso comercial sin restricciones, pero se recomienda verificar la procedencia de los datos de entrenamiento si se utiliza en aplicaciones críticas.
+- No es un modelo de lenguaje: no genera texto ni responde a instrucciones; solo tokeniza.
+- Existe una version posterior (V3) que el autor referencia como `new_version`; conviene evaluar esa iteracion antes de adoptar esta.
+- El vocabulario de 2.637 tokens es muy reducido: si se usa con un modelo preentrenado con otro vocabulario, sera necesario reentrenar embeddings o ampliar el vocabulario, lo que invalida el uso directo.
+- La evaluacion de eficiencia se realizo sobre un unico dataset (`Supernova-teraillm`) cuyo contenido no se detalla; los 3,79 tokens por palabra pueden no generalizar a otros dominios (tecnico, juridico, informal).
+- El soporte de ingles esta declarado, pero no se publican metricas de compresion para ese idioma.
+- Las cifras de rendimiento en CPU de la model card no incluyen una metodologia reproducible y deben tratarse como orientativas.
+- Riesgo de sesgo y alucinacion: no aplica al tokenizador en si, pero cualquier modelo entrenado con el heredara los sesgos del corpus utilizado.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
+- La fecha de creacion del repositorio (2026-08-15) y la de actualizacion (2026-10-18) figuran en los metadatos; verificar la vigencia del repositorio antes de integrarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Supernova11c/Supernova-Nepali-Tokenizer
-- Perfil del autor en Hugging Face: https://huggingface.co/Supernova11c/models
+- Hugging Face: https://huggingface.co/Supernova11c/Supernova-Nepali-Tokenizer
+- Version posterior referenciada: https://huggingface.co/Supernova11c/Supernova-Nepali-Tokenizer-V3
+- Dataset de evaluacion referenciado en la model card: `Supernova-teraillm` (no se proporciona URL)
+- Repositorio o paper del proyecto Supernova: no disponible en la informacion proporcionada

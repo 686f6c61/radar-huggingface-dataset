@@ -2,87 +2,106 @@
 
 ## Resumen
 
-VGG-BiLSTM-CTC-STR es un modelo de reconocimiento de texto en escenas (scene text recognition, STR) publicado por TysirAI bajo el identificador `tysirai/VGG-BiLSTM-CTC-STR`. No es un modelo de lenguaje: se trata de un reconocedor de texto óptico (OCR) especializado que recibe una imagen y devuelve la cadena de texto contenida en ella. Su arquitectura combina un extractor de características convolucional de tipo VGG, una capa recurrente bidireccional BiLSTM para modelar la secuencia y una cabeza de decodificación CTC (Connectionist Temporal Classification), un esquema clásico y bien establecido en la literatura de reconocimiento de texto.
+VGG-BiLSTM-CTC-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face. Resuelve el problema de transcribir texto presente en imagenes naturales (carteles, senalizacion, fotografia de calle) a una secuencia de caracteres, combinando un extractor de caracteristicas convolucional de tipo VGG con una capa recurrente BiLSTM y una cabeza de decodificacion CTC. Con 8,45 millones de parametros, es un modelo compacto orientado a inferencia ligera.
 
-El modelo es una conversión de los pesos originales publicados por el equipo de Clova AI en el repositorio `deep-text-recognition-benchmark`, asociado al artículo de Baek et al. "What Is Wrong With Scene Text Recognition Model Comparisons? Dataset and Model Analysis" (ICCV 2019, arXiv:1904.01906). Los pesos se han convertido al formato de TysirAI y se ha verificado su fidelidad contra la implementación de referencia DeepTextRecognition (DTR), con tolerancias `atol=0` y `rtol=0` sobre la salida `text:labels`.
+El modelo se entrena sobre los datasets sinteticos MJSynth y SynthText, el pipeline clasico para STR, y declara resultados en el conjunto de benchmarks estandar de la literatura (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y los subconjuntos de Union14M-L). La licencia es Apache-2.0 tanto para codigo como para pesos, lo que facilita su uso comercial.
 
-Con 8.453.669 parámetros, es un modelo compacto pensado para inferencia ligera en pipelines de OCR. Su relevancia radica en que ofrece una implementación reproducible y verificada de una de las arquitecturas de referencia en STR, con licencia Apache-2.0 tanto en código como en pesos, lo que facilita su uso comercial. Está entrenado exclusivamente con datos sintéticos (MJSynth y SynthText) y se distribuye como modelo alojado dentro del ecosistema TysirAI.
+Es relevante para quien necesite un OCR de texto en escena pequeno, desplegable en CPU o GPUs de gama baja, sin depender de modelos multimodales de gran tamano. No obstante, sus resultados en escenarios dificiles (texto curvo, multi-orientado, artistico) son muy bajos, por lo que su uso realista se limita a texto horizontal y relativamente limpio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN VGG + BiLSTM + CTC (reconocimiento de texto en escenas) |
+| Arquitectura | CNN VGG + BiLSTM + CTC (reconocimiento de texto en escena) |
 | Parametros totales | 8.453.669 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado con MJSynth y SynthText, predominantemente alfabeto latino) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: desconocida |
+| Idiomas soportados | no disponible (entrenado sobre MJSynth y SynthText, predominantemente latin/ingles) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: desconocido |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema estándar de cuatro etapas descrito en el artículo de Baek et al.: transformación (opcional), extracción de características con una red convolucional de tipo VGG, modelado de secuencia con una BiLSTM y predicción con CTC. La cabeza CTC permite alinear secuencias de longitud variable sin necesidad de segmentación explícita a nivel de carácter, lo que la hace adecuada para texto de longitud arbitraria en imágenes. El modelo recibe imágenes normalizadas al rango [-1, 1], tal como se especifica en la model card y en el código de entrenamiento original (`dataset.py`).
+La arquitectura sigue el esquema clasico de STR: un backbone convolucional tipo VGG que extrae un mapa de caracteristicas de la imagen de entrada, una red recurrente bidireccional (BiLSTM) que modela la secuencia de caracteristicas a lo largo del eje horizontal, y una capa de salida con perdida CTC (Connectionist Temporal Classification) que permite alinear secuencias sin segmentacion previa a nivel de caracter. El modelo no incorpora mecanismos de atencion ni un modulo de rectificacion explicito segun la informacion disponible.
 
-El entrenamiento se realizó con dos conjuntos sintéticos: MJSynth (train) y SynthText (train). No se dispone de información sobre el número exacto de tokens de texto, la composición detallada del dataset, ni sobre si se aplicaron técnicas de ajuste fino posteriores como RLHF o DPO (no aplicables en este dominio). La model card no documenta innovaciones técnicas adicionales más allá de la conversión de pesos y la verificación de fidelidad contra la implementación de referencia.
+El entrenamiento se realizo sobre MJSynth y SynthText, dos corpus sinteticos generados por renderizado de texto sobre fondos reales, que son el estandar de facto para preentrenar modelos de STR. No se especifica en la informacion disponible el numero de tokens, la composicion exacta del dataset, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO (no aplicables en este tipo de modelo). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reconocimiento de texto en imágenes (scene text recognition): extrae la cadena de texto contenida en una imagen de entrada.
-- Salida en formato `text:labels` de tipo `Text(B) [text]`, adecuada para procesamiento por lotes.
-- Manejo de secuencias de longitud variable gracias a la decodificación CTC.
-- Normalización de entrada documentada: imágenes en rango [-1, 1].
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente perceptivo de visión a texto.
-- Capacidades multilingües: no documentadas; el entrenamiento con MJSynth y SynthText sugiere cobertura principal del alfabeto latino.
-- No dispone de modo de razonamiento, visión general, audio ni otras capacidades multimodales más allá del OCR.
+- Reconocimiento de texto en escena (image-to-text): transcribe palabras presentes en imagenes a secuencias de caracteres.
+- Decodificacion CTC: maneja secuencias de longitud variable sin necesidad de segmentacion manual.
+- Modelado secuencial bidireccional mediante BiLSTM sobre las caracteristicas visuales.
+- Entrada de imagen y salida de texto, sin soporte de tool calling ni function calling.
+- Sin capacidades de agente ni razonamiento multi-paso.
+- Capacidades multilingues: no documentadas; el entrenamiento con MJSynth y SynthText sugiere alfabeto latin.
+- Sin modo thinking, vision adicional, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el modelo puede procesar recortes de texto en imágenes de documentos y devolver la transcripción, aprovechando su naturaleza de OCR ligero y su bajo coste computacional (8,4 M de parámetros).
-- Lectura de matrículas y señalización: adecuado para reconocer texto corto en imágenes de escenas, como placas o carteles, gracias a la cabeza CTC que maneja longitudes variables.
-- Extracción de texto en capturas de pantalla: integrable en herramientas de accesibilidad o automatización que necesiten transcribir interfaces gráficas.
-- Preprocesado en pipelines de análisis documental: puede actuar como primera etapa de OCR antes de un modelo de lenguaje que estructure la información extraída.
-- Automatización de la introducción de datos desde formularios impresos: reconocimiento de campos de texto en imágenes de formularios para su volcado a sistemas de gestión.
-- Moderación y análisis de imágenes con texto: detección y transcripción de texto en imágenes subidas por usuarios para su revisión posterior.
-- Procesamiento por lotes en servidores modestos: su tamaño reducido permite desplegarlo en CPU o GPU de gama baja para tareas de OCR a gran escala.
+- Digitalizacion de carteles y senalizacion: el modelo transcribe texto horizontal en fotografias de calle; su tamano reducido permite ejecutarlo en dispositivos con recursos limitados.
+- Preprocesado en pipelines de OCR documental: como primer paso para localizar y leer texto en recortes de imagen antes de un post-procesado linguistico.
+- Lectura de matricula o rotulos en imagenes controladas: adecuado cuando el texto es horizontal y la calidad de imagen es alta, dado su rendimiento en IIIT5K (83,4 % de word accuracy).
+- Extraccion de texto en capturas de pantalla o interfaces: util para automatizacion de pruebas de UI y scraping visual de texto renderizado.
+- Indexacion de imagenes por contenido textual: generar metadatos de texto a partir de fotos para busqueda y catalogacion.
+- Prototipado e investigacion en STR: modelo ligero para experimentar con arquitecturas CNN+BiLSTM+CTC y comparar contra baselines en los benchmarks estandar.
+- Despliegue en edge/CPU: al tener solo 8,45 M de parametros, puede integrarse en aplicaciones moviles o servicios de bajo coste para lectura de texto simple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en la model card (no verificados):
+
+| Dataset | Word accuracy | 1 - NED |
+|---|---|---|
+| IIIT5K | 83,4 | 94,17 |
+| SVT | 81,45 | 93,09 |
+| IC03 | 88,92 | 94,34 |
+| IC13 | 85,21 | 93,34 |
+| IC15 | 63,22 | 83,58 |
+| SVTP | 69,77 | 88,35 |
+| CUTE80 | 64,93 | 82,94 |
+| SVHN | 61,07 | 62,18 |
+| COCO-Text-V2 (valid) | 52,83 | 70,4 |
+| TextZoom | 78,81 | 89,82 |
+| Union14M-L curve | 4,7 | 33,75 |
+| Union14M-L multi-oriented | 0,51 | 8,97 |
+| Union14M-L artistic | 26,67 | 68,93 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 8,4 M de parámetros, los pesos en fp32 ocupan aproximadamente 34 MB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son más que suficientes. También es viable en CPU para cargas moderadas.
-- Cabe en GPU consumer: sí, en cualquier modelo actual e incluso en sistemas integrados.
-- Opciones de despliegue: el modelo se carga mediante la librería `tysirai` (`tysirai.load("hf://tysirai/VGG-BiLSTM-CTC-STR@v1")`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy baja; con 8,45 M de parametros, el modelo ocupa del orden de decenas de MB en precision completa y menos de 10 MB en cuantizacion de 8 bits (estimacion, no dato oficial).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobredimensionada; el modelo funciona bien en CPU.
+- Cabe en cualquier GPU consumer e incluso en dispositivos moviles o sistemas embebidos.
+- Opciones de despliegue: al ser un modelo de vision con pesos safetensors y libreria propia ("tysirai"), requiere el codigo del autor; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/VGG-BiLSTM-CTC-STR | 8.453.669 | no aplica | STR (OCR) | Apache-2.0 | Hugging Face (TysirAI) |
-| deep-text-recognition-benchmark (original, Clova AI) | no disponible | no aplica | STR (OCR) | Apache-2.0 (codigo) | GitHub + Dropbox |
-| Tesseract OCR | no disponible (motor clasico) | no aplica | OCR general | Apache-2.0 | Repositorio publico |
-| TrOCR (Microsoft) | no disponible en la informacion | no aplica | OCR basado en transformer | MIT (segun publicacion) | Hugging Face |
+| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| VGG-BiLSTM-CTC-STR | 8,45 M | CNN+BiLSTM+CTC | Apache-2.0 | Hugging Face |
+| CRNN (Shi et al., 2015) | ~8 M | CNN+BiLSTM+CTC | variable | Referencia academica |
+| ASTER | no disponible | CNN+atencion | variable | Referencia academica |
+| SATRN | no disponible | Transformer | variable | Referencia academica |
 
-La comparativa se limita a alternativas de la misma categoría funcional (OCR/STR). No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con datos sintéticos (MJSynth, SynthText): el rendimiento en texto real de dominios muy distintos (manuscrito, tipografías atípicas, idiomas no latinos) puede degradarse.
-- Idiomas soportados no documentados; se espera cobertura limitada al alfabeto latino.
-- Riesgo de errores en texto muy corto, con ruido, rotaciones severas o baja resolución, inherente a los sistemas CTC.
-- La licencia de los datos de entrenamiento figura como "unknown", lo que puede suponer un riesgo legal para uso comercial pese a que los pesos se distribuyen como Apache-2.0.
-- No es un modelo generativo ni conversacional: no debe emplearse para tareas de lenguaje, razonamiento o agentes.
-- La model card advierte de que la normalización de entrada debe ser [-1, 1]; alimentar imágenes en [0, 1] puede degradar la salida.
-- No se documentan sesgos específicos, pero al ser un modelo de OCR los sesgos provienen de la distribución de los datos sintéticos de entrenamiento.
+- Rendimiento muy bajo en texto curvo (4,7 % word accuracy), multi-orientado (0,51 %) y artistico (26,67 %) segun los propios datos del autor; no es adecuado para escenas complejas.
+- Bajo rendimiento en texto de escena natural denso (IC15: 63,22 %; COCO-Text-V2: 52,83 %).
+- Entrenado solo con datos sinteticos (MJSynth, SynthText); puede generalizar mal a dominios reales no vistos.
+- Idiomas soportados no documentados; probablemente limitado a alfabeto latin.
+- Riesgo de alucinacion en la transcripcion: puede producir caracteres plausibles pero incorrectos en imagenes de baja calidad.
+- Sesgos conocidos: no documentados.
+- Licencia Apache-2.0 permite uso comercial de codigo y pesos, pero la procedencia de los datos de entrenamiento figura como "unknown", lo que puede implicar riesgos de cumplimiento.
+- Resultados de benchmarks no verificados por terceros (verified: false en la model card).
+- Dependencia de la libreria propietaria "tysirai"; sin soporte documentado en frameworks de despliegue estandar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/VGG-BiLSTM-CTC-STR
-- Paper: https://arxiv.org/abs/1904.01906
-- Repositorio original: https://github.com/clovaai/deep-text-recognition-benchmark
-- Pesos originales: https://www.dropbox.com/sh/j3xmli4di1zuv3s/AAArdcPgz7UFxIHUuKNOeKv_a?dl=0
+- Modelo en Hugging Face: https://huggingface.co/tysirai/VGG-BiLSTM-CTC-STR
+- Resultados del leaderboard STR: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.3
+- Paper de referencia citado en los tags (arXiv:1904.01906): https://arxiv.org/abs/1904.01906
+- Dataset MJSynth: no disponible como enlace directo en la informacion
+- Dataset SynthText: no disponible como enlace directo en la informacion

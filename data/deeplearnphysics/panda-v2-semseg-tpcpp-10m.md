@@ -2,82 +2,85 @@
 
 ## Resumen
 
-panda-v2-semseg.tpcpp-10m es un modelo de segmentación semántica de nubes de puntos para física de partículas, desarrollado por DeepLearnPhysics. Se construye sobre el encoder `panda-v2.tpcpp-10m`, preentrenado en el conjunto TPCpp-10M (datos de cámaras de proyección temporal, TPC), y se adapta mediante LoRA de rango 16 con una cabeza MLP (`DefaultSegmentorV2`) para clasificar cada punto de la nube en una categoría semántica. El modelo está pensado para el análisis de eventos en detectores tipo TPC, como los de experimentos de física de altas energías (el nombre del checkpoint de entrenamiento hace referencia a sPHENIX).
+panda-v2-semseg.tpcpp-10m es un modelo de segmentacion semantica de nubes de puntos para fisica de particulas, desarrollado por el grupo DeepLearnPhysics. Concretamente, segmenta punto a punto los eventos registrados en camaras de proyeccion temporal (TPC) del experimento sPHENIX, asignando a cada punto de la nube una clase semantica. El modelo se construye sobre el encoder panda-v2.tpcpp-10m, preentrenado en el corpus TPCpp-10M, al que se anade una cabeza MLP de segmentacion (arquitectura DefaultSegmentorV2) y se afina con LoRA de rango 16 sobre los 70 000 eventos etiquetados del conjunto.
 
-El modelo tiene 56.282.263 parámetros totales y se distribuye en formato safetensors con la librería `pimm` (particle-imaging-models), un framework específico para modelos de imágenes de partículas. El repositorio ocupa 0,2 GB. No se dispone de información sobre licencia, idiomas ni pipeline en Hugging Face.
+La relevancia del modelo reside en su enfoque de "fundacion" para imagen de particulas: un mismo encoder preentrenado a nivel de sensor que se adapta a tareas concretas con bajo coste de ajuste fino (LoRA). Esto reduce la necesidad de reentrenar desde cero para cada tarea de reconstruccion y abre la puerta a reutilizar representaciones entre experimentos de fisica de altas energias y nuclear. Los pesos publicados corresponden al mejor checkpoint de validacion del run panda-v2-sphenix-semseg-mlp-lora-n70k y son los evaluados en el split de test del articulo asociado.
 
-Su relevancia radica en que aplica técnicas modernas de adaptación eficiente (LoRA) y arquitecturas de nubes de puntos al dominio de la física experimental, un nicho donde los modelos genéricos de visión no funcionan bien. La ficha se limita a los datos disponibles en la model card y los metadatos del repositorio.
+El modelo es compacto (56,3 millones de parametros, repo de 0,2 GB) y esta pensado para inferencia sobre GPU, con soporte de FlashAttention y alternativa en backend torch. No obstante, la informacion publica disponible es limitada: no se declaran licencia, idiomas ni resultados de benchmarks en la model card, por lo que varios apartados de esta ficha quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de nubes de puntos (panda-v2) + cabeza MLP de segmentación (`DefaultSegmentorV2`), adaptado con LoRA rango 16 |
+| Arquitectura | Encoder panda-v2 (representacion a nivel de sensor) con cabeza MLP de segmentacion semantica (DefaultSegmentorV2) y adaptadores LoRA de rango 16 |
 | Parametros totales | 56.282.263 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de nubes de puntos, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre nubes de puntos de eventos TPC; el numero maximo de puntos por evento no se detalla) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (modelo no linguistico; procesa datos de sensores) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Libreria | pimm |
+| Dataset de ajuste fino | DeepLearnPhysics/tpcpp-10m (70 000 eventos etiquetados) |
 | Tamano del repo | 0,2 GB |
-| Dataset de entrenamiento | TPCpp-10M (70K eventos etiquetados para fine-tuning) |
+| Backend de atencion | FlashAttention por defecto; `attention_backend="torch"` en GPUs sin FlashAttention |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema encoder-cabeza: un encoder de nubes de puntos (`panda-v2.tpcpp-10m`) preentrenado sobre TPCpp-10M, seguido de una cabeza MLP de segmentación semántica (`DefaultSegmentorV2`) que produce puntuaciones de clase por punto. La adaptación al dominio se realiza con LoRA de rango 16 sobre el encoder, y el conjunto (encoder adaptado + cabeza) se afina sobre los 70K eventos etiquetados de TPCpp-10M. Los pesos publicados corresponden al mejor checkpoint de validación del run `panda-v2-sphenix-semseg-mlp-lora-n70k`, evaluado sobre el split de test del paper.
+El modelo sigue un esquema de dos etapas. Primero se parte del encoder panda-v2.tpcpp-10m, preentrenado de forma auto-supervisada sobre el corpus TPCpp-10M con el objetivo de aprender representaciones a nivel de sensor (punto a punto) en camaras de proyeccion temporal. Sobre ese encoder se acopla una cabeza MLP de segmentacion semantica segun la clase DefaultSegmentorV2 de la libreria pimm, que produce scores de clase por cada punto de la nube. La adaptacion se realiza con LoRA de rango 16, lo que mantiene congelados la mayor parte de los pesos del encoder y entrena solo los adaptadores de bajo rango junto con la cabeza.
 
-No se dispone de información detallada sobre el número total de tokens/puntos de preentrenamiento, la composición exacta del dataset TPCpp-10M, ni si hubo etapas de RLHF/DPO (no aplicable en este dominio). La model card menciona que en GPUs sin FlashAttention debe pasarse `attention_backend="torch"` a `pimm.from_pretrained`, lo que indica que el encoder emplea mecanismos de atención con backend optimizado opcional.
+El ajuste fino utiliza la totalidad de los 70 000 eventos etiquetados de TPCpp-10M y corresponde al run panda-v2-sphenix-semseg-mlp-lora-n70k; los pesos publicados son el mejor checkpoint de validacion de ese run y son los que se evaluan en el split de test del articulo. No se detalla en la informacion disponible el numero exacto de tokens o puntos vistos durante el preentrenamiento, la composicion del dataset mas alla de su origen en sPHENIX, ni si se emplearon tecnicas de RLHF o DPO (no aplicables de forma convencional a una tarea de segmentacion). La innovacion principal es el uso de LoRA sobre un encoder de fundacion preentrenado para transferir a una tarea supervisada con un coste de computo reducido.
 
 ## Capacidades
 
-- Segmentación semántica por punto: asigna una clase a cada punto de la nube de puntos de un evento TPC.
-- Procesamiento de nubes de puntos de física de partículas (eventos de detector TPC).
-- Adaptación eficiente mediante LoRA (rango 16) sobre un encoder preentrenado.
-- Inferencia en GPU con backend de atención configurable (FlashAttention o `torch`).
-- Integración con el framework `pimm` para carga y ejecución (`pimm.from_pretrained`).
-- No se documentan capacidades de generación de texto, código, matemáticas, visión genérica, tool calling, agentes ni multilingüismo.
+- Segmentacion semantica punto a punto de nubes de puntos procedentes de eventos en camaras de proyeccion temporal (TPC) del experimento sPHENIX.
+- Produccion de scores de clase por punto, utilizables directamente para asignar etiquetas semanticas a cada deposito de energia o hit del detector.
+- Reutilizacion del encoder preentrenado panda-v2 como base para otras tareas de imagen de particulas mediante ajuste fino con LoRA.
+- Inferencia sobre GPU con backend de atencion seleccionable (FlashAttention o torch).
+- Integracion con la libreria pimm para carga, preprocesado y ejecucion del modelo.
+- No soporta generacion de texto, razonamiento linguistico, codigo, matematicas, vision natural, tool calling ni agentes: es un modelo especializado en datos de fisica de particulas.
+- Capacidades multilingues: no aplica.
+- No se documentan modos especiales como thinking, vision o audio.
 
 ## Casos de uso
 
-- Etiquetado semántico de eventos en detectores TPC: clasificar cada punto (hit) de un evento en su categoría física correspondiente, lo que permite separar señales de fondo en análisis de física de altas energías.
-- Preprocesado para reconstrucción de trazas: usar las etiquetas por punto como entrada a pipelines posteriores de reconstrucción de trayectorias de partículas.
-- Análisis offline de datos de sPHENIX: aplicar el modelo a eventos registrados para estudios de rendimiento y validación del detector, dado que el checkpoint fue entrenado y evaluado en el contexto del experimento sPHENIX.
-- Control de calidad de datos: detectar eventos o regiones anómalas comparando la segmentación predicha con la esperada, como parte de la monitorización de la toma de datos.
-- Transferencia a otros detectores TPC: partir del encoder preentrenado en TPCpp-10M y afinar con LoRA sobre datos de otro experimento, reduciendo el coste de entrenamiento.
-- Investigación en métodos de adaptación eficiente: servir como referencia reproducible para estudiar LoRA en modelos de nubes de puntos científicos.
-- Generación de datasets etiquetados a escala: usar el modelo para preetiquetar grandes volúmenes de eventos y acelerar la anotación humana posterior.
+- Reconstruccion de eventos en sPHENIX: el modelo asigna una clase semantica a cada punto del evento TPC, lo que permite separar contribuciones de distintas particulas o tipos de deposito antes de la reconstruccion de trazas. Es adecuado porque esta ajustado especificamente sobre eventos etiquetados de ese experimento.
+- Etiquetado asistido de datos experimentales: dado que produce scores por punto, puede usarse para preetiquetar grandes volumenes de eventos no anotados y reducir el esfuerzo de anotacion manual, revisando despues solo los casos de baja confianza.
+- Control de calidad y deteccion de anomalias: comparar la segmentacion predicha con la esperada en simulacion permite identificar eventos o regiones del detector con comportamiento anomalo.
+- Transferencia a otras tareas de imagen de particulas: el encoder panda-v2 subyacente puede reutilizarse como inicializacion para tareas como clasificacion de eventos o regresion de energia, anadiendo cabezas especificas y ajustando con LoRA.
+- Investigacion en representaciones de fundacion para fisica: sirve como linea base reproducible para estudiar hasta que punto las representaciones auto-supervisadas a nivel de sensor transfieren a tareas supervisadas.
+- Prototipado rapido en analisis de datos: al ser un modelo de 56 millones de parametros y 0,2 GB, puede cargarse en una GPU de consumo para iterar sobre pipelines de analisis sin depender de grandes clusters.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que estos son los pesos evaluados en el split de test del paper, pero no se incluyen las métricas numéricas en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que estos pesos son los evaluados en el split de test del articulo Panda Diplomacy (arXiv:2609.00611), pero no incluye las metricas numericas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 56,3 M de parámetros en precisión completa (fp32) el peso ronda los 225 MB, y en fp16 unos 113 MB, por lo que la VRAM necesaria vendrá dominada por el tamaño del batch de nubes de puntos y las activaciones.
-- GPU recomendadas: no disponible en la información proporcionada; la model card menciona ejecución con `device="cuda"` y el uso opcional de FlashAttention.
-- Compatibilidad con GPU de consumo: probable por el reducido número de parámetros, pero no confirmado en la información disponible.
-- Opciones de despliegue: librería `pimm` (carga con `pimm.from_pretrained`); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 56,3 millones de parametros en precision de 16 bits los pesos ocupan aproximadamente 0,11 GB, por lo que la VRAM necesaria vendra dominada por el tamano del lote de puntos y las activaciones intermedias.
+- GPU recomendadas: cualquier GPU con soporte de CUDA y FlashAttention; en GPUs sin FlashAttention debe pasarse `attention_backend="torch"` a `pimm.from_pretrained`.
+- Cabida en GPU de consumo: si, el modelo es lo bastante pequeno para ejecutarse en GPUs de consumo, aunque el requisito real dependera del numero de puntos por evento y del tamano de lote.
+- Opciones de despliegue: libreria pimm (carga con `pimm.from_pretrained`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de segmentación semántica de nubes de puntos para física de partículas ni sus métricas.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni referencias a modelos comparables de segmentacion semantica de nubes de puntos en fisica de particulas que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no puede confirmarse el uso comercial; debe contactarse con el autor antes de cualquier despliegue en producción.
-- Especialización de dominio: el modelo está entrenado para eventos TPC de física de partículas; su uso fuera de ese dominio no está validado.
-- Entrenamiento sobre un único dataset (TPCpp-10M): posible sesgo hacia las características de ese conjunto y del detector asociado (sPHENIX).
-- Riesgo de degradación fuera de distribución: eventos con condiciones distintas a las del entrenamiento pueden producir segmentaciones erróneas.
-- Dependencia del framework `pimm` y de los transforms de evaluación específicos (`configs/panda/v2/finetune/_base_/datasets/sphenix.py`); un preprocesado incorrecto invalida las predicciones.
-- Requiere configuración explícita del backend de atención en GPUs sin FlashAttention (`attention_backend="torch"`).
-- Sin métricas de benchmarks publicadas en la información disponible, no es posible cuantificar su precisión frente a alternativas.
-- Ausencia de información sobre sesgos, robustez y comportamiento en producción más allá de lo indicado en la model card.
+- Especificidad de dominio: el modelo esta ajustado sobre eventos TPC de sPHENIX y su generalizacion a otros detectores, condiciones de ruido o regimenes de energia no esta documentada.
+- Licencia no declarada: al no especificarse licencia en la model card, no puede asumirse permiso para uso comercial; debe consultarse con los autores antes de cualquier despliegue productivo.
+- Dependencia de la libreria pimm: la carga y el preprocesado requieren pimm y las transformaciones de evaluacion del fichero de configuracion `configs/panda/v2/tpcpp-10m/semseg-panda-v2m1-0a-lora.py`; un preprocesado distinto puede degradar los resultados.
+- Riesgo de error en puntos ambiguos: como cualquier segmentador punto a punto, puede confundir clases en regiones de solapamiento o baja senal; se recomienda umbral de confianza y revision en analisis criticos.
+- Sesgos: no se documentan sesgos especificos, pero el modelo hereda los del conjunto TPCpp-10M, cuya composicion detallada no se describe en la informacion disponible.
+- Sin garantias de calibracion: no se publican metricas de calibracion de los scores por punto.
+- Advertencia de uso: los pesos corresponden a un checkpoint de validacion concreto; reproducir exactamente los resultados del articulo exige usar el mismo split de test y las mismas transformaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DeepLearnPhysics/panda-v2-semseg.tpcpp-10m
 - Encoder base: https://huggingface.co/DeepLearnPhysics/panda-v2.tpcpp-10m
-- Repositorio del framework pimm: https://github.com/DeepLearnPhysics/particle-imaging-models
+- Dataset: https://huggingface.co/datasets/DeepLearnPhysics/tpcpp-10m
+- Repositorio pimm: https://github.com/DeepLearnPhysics/particle-imaging-models
+- Articulo (arXiv): https://arxiv.org/abs/2609.00611

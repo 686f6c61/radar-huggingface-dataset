@@ -1,0 +1,111 @@
+{
+  "schema": 2,
+  "id": "Nikity/lille-130m-instruct",
+  "slug": "nikity-lille-130m-instruct",
+  "author": "Nikity",
+  "url": "https://huggingface.co/Nikity/lille-130m-instruct",
+  "created_at": "2025-08-31T11:56:20.000Z",
+  "updated_at": "2026-12-06T21:18:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "gguf",
+    "lille-130m",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:Nikity/Kyoto-Corpus",
+    "base_model:Nikity/lille-130m-base",
+    "base_model:finetune:Nikity/lille-130m-base",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 117,
+  "downloads_30d": 235,
+  "trending_score": 0,
+  "parameters": 127236768,
+  "parameters_human": "127.2M",
+  "storage_bytes": 3330856884,
+  "storage_human": "3.3 GB",
+  "context_length": 512,
+  "base_model": "Nikity/lille-130m-base",
+  "formats": [
+    "gguf",
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "arc_challenge",
+      "metric": "ARC (Challenge)",
+      "value": 15.05
+    },
+    {
+      "task": null,
+      "dataset": "arc_easy",
+      "metric": "ARC (Easy)",
+      "value": 21.4
+    },
+    {
+      "task": null,
+      "dataset": "gpqa",
+      "metric": "GPQA",
+      "value": 12.73
+    },
+    {
+      "task": null,
+      "dataset": "gsm8k",
+      "metric": "GSM8K",
+      "value": 7.73
+    },
+    {
+      "task": null,
+      "dataset": "ifeval",
+      "metric": "IFEVAL",
+      "value": 9.01
+    },
+    {
+      "task": null,
+      "dataset": "math",
+      "metric": "MATH (Level 5)",
+      "value": 1.91
+    },
+    {
+      "task": null,
+      "dataset": "mmlu",
+      "metric": "MMLU",
+      "value": 22.76
+    },
+    {
+      "task": null,
+      "dataset": "mt_bench",
+      "metric": "MT-Bench",
+      "value": 8.2
+    },
+    {
+      "task": null,
+      "dataset": "truthful_qa",
+      "metric": "TruthfulQA",
+      "value": 9.06
+    }
+  ],
+  "sources": []
+}

@@ -2,109 +2,105 @@
 
 ## Resumen
 
-FRIDAY-35B es un ajuste fino (SFT completo) del modelo base Qwen/Qwen3.6-35B-A3B, orientado a ingenieria de software senior: revision de codigo, diseno de sistemas y razonamiento arquitectonico. Lo entrena dangell7 y esta publicado en Hugging Face; la version aqui descrita es un reempaquetado realizado por fjolsvin con la herramienta tiiny-forge, cuyo objetivo es que la importacion de Tiiny Pocket acepte el modelo como fine-tune del modelo de tienda Qwen/Qwen3.6-35B-A3B. Los pesos del ajuste fino son identicos a los del original; los tensores que faltaban en el build de texto se han anadido desde el modelo base.
+FRIDAY-35B es un ajuste fino (SFT completo) del modelo Qwen/Qwen3.6-35B-A3B, una arquitectura de mezcla de expertos (MoE) con 256 expertos y 8 activos por token, orientado a ingeniería de software de nivel senior. Lo desarrolla dangell7 y esta version concreta (`fjolsvin/Friday-35B-sharded-tiiny`) es un reempaquetado de tiiny-forge que no modifica los pesos: divide el fichero `model.safetensors` en 16 shards de como maximo 5 GB, anade 333 tensores del modulo visual del modelo base (0,89 GB) y copia los ficheros de tokenizador y preprocesador del base, de modo que la importacion en el dispositivo Tiiny Pocket lo reconozca como fine-tune del modelo de tienda. El resultado es un modelo multimodal image-text-to-text que el autor original publico como build solo texto.
 
-El modelo es un Mixture-of-Experts (MoE) de aproximadamente 35B parametros totales con unos 3B parametros activos por token (256 expertos, 8 activos por token), construido sobre una arquitectura con atencion hibrida GDN (Gated DeltaNet) del base Qwen3.6. El reempaquetado anade los 333 tensores del modulo visual del base (0,89 GB) y divide los pesos en 16 shards de como maximo 5 GB, manteniendo los tensores byte a byte.
+El modelo esta entrenado con 2.472 trazas de razonamiento sobre una longitud de secuencia de 8.192 tokens, durante 3 epocas, con tasa de aprendizaje 2e-5 y scheduler coseno, en BF16 + TF32 sobre 8 GPU A100 de 80 GB usando TRL SFTTrainer y DeepSpeed ZeRO-3. Su propuesta de valor es el razonamiento arquitectonico y la revision de codigo con profundidad de causa raiz, no solo la generacion de codigo.
 
-Es relevante ahora porque combina el coste de inferencia de un modelo de ~3B activos con la profundidad de un modelo de 35B, y porque esta especializado en tareas de revision y razonamiento sobre codigo en Rust, Python, TypeScript, C++, Go y Java, un nicho con pocas alternativas abiertas y con licencia Apache 2.0.
+La relevancia de esta ficha esta en dos frentes: por un lado, el modelo original demuestra un caso de uso muy concreto (revision de codigo asincrono en Python con 10 bugs plantados, detectados 10/10 frente a 7/10 de un competidor via API); por otro, la variante sharded-tiiny documenta un pipeline de verificacion real en hardware de borde (Tiiny Pocket con TiinyOS 0.1.39), con metricas de TTFT de 5,00 s, prefill de 743,5 tok/s y decodificacion de 27,6 tok/s a 3.722 tokens de prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida GDN (Gated DeltaNet); 256 expertos, 8 activos por token |
-| Parametros totales | ~35B (declarado por el autor); el safetensors del repo reempaquetado declara 258.688 |
-| Parametros activos | ~3B por forward pass |
-| Longitud de contexto | no disponible (el entrenamiento uso secuencias de 8.192 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible (entrenado para codigo en Rust, Python, TypeScript, C++, Go y Java) |
+| Arquitectura | Transformer MoE con GDN hybrid attention; 256 expertos, 8 activos por token |
+| Parametros totales | 258.688 (segun safetensors del repo); ~35B nominales en el nombre |
+| Parametros activos | ~3B por forward pass (segun model card del autor original) |
+| Longitud de contexto | no disponible (el entrenamiento uso secuencias de 8.192 tokens; el contexto nativo del base no se declara) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; el repo no documenta GGUF ni otras cuantizaciones) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (16 shards de <=5 GB) + artefactos de tokenizer/preprocesador |
-| Modalidad | image-text-to-text (modulo visual anadido desde el base) |
-| Modelo base | Qwen/Qwen3.6-35B-A3B |
-| Metodo de entrenamiento | SFT completo (full fine-tune) |
-| Datos de entrenamiento | 2.472 trazas de razonamiento |
-| Hardware de entrenamiento | 8x A100 80GB |
-| Framework | TRL SFTTrainer + DeepSpeed ZeRO-3 |
+| Formato de pesos | safetensors (16 shards de maximo 5 GB + `model-graft-from-base.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen3.6-35B-A3B: un transformer con capas MoE de 256 expertos y 8 expertos activos por token, lo que da unos 3B parametros activos por forward pass frente a ~35B totales. El base incorpora atencion hibrida GDN (Gated DeltaNet), una variante de atencion lineal que reduce el coste de contexto largo. El ajuste fino se realizo sobre el modelo completo con SFT (no RLHF ni DPO), usando 2.472 trazas de razonamiento, secuencias de 8.192 tokens, 3 epocas, learning rate 2e-5 con schedule coseno, precision BF16 + TF32 y DeepSpeed ZeRO-3 sobre 8x A100 80GB.
+El modelo hereda la arquitectura del base Qwen3.6-35B-A3B: una mezcla de expertos con 256 expertos y 8 activos por token, con atencion hibrida GDN (Gated DeltaNet, segun la nomenclatura del autor) y un modulo visual que en esta variante se injerta desde el base para habilitar la pipeline image-text-to-text. El fine-tune es un SFT completo (no LoRA) sobre 2.472 trazas de razonamiento orientadas a ingenieria de software, con 3 epocas, learning rate 2e-5 con scheduler coseno, precision BF16 + TF32 y DeepSpeed ZeRO-3 sobre 8 A100 de 80 GB.
 
-El reempaquetado tiiny-forge no modifica los pesos del ajuste fino: sustituye config.json por el del base con su esquema de transformers, anade 333 tensores del modulo visual (`model.visual.*`, 0,89 GB) desde Qwen/Qwen3.6-35B-A3B como `model-graft-from-base.safetensors`, divide model.safetensors en 16 shards de <=5 GB y copia merges.txt, vocab.json, preprocessor_config.json y video_preprocessor_config.json del base. El resultado es un build multimodal (image-text-to-text) aunque el ajuste fino original era solo de texto.
+La innovacion tecnica de esta variante concreta no esta en el entrenamiento sino en el empaquetado: tiiny-forge reescribe `config.json` con el esquema de transformers del base, anade los 333 tensores de `model.visual.*` byte a byte, divide el checkpoint en 16 shards y copia `merges.txt`, `vocab.json`, `preprocessor_config.json` y `video_preprocessor_config.json` del base. Los pesos del fine-tune original no se tocan. El autor original no documenta RLHF ni DPO; el pipeline es SFT puro sobre trazas de razonamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con trazas explicitas de razonamiento (reasoning traces).
-- Revision de codigo: deteccion de bugs de concurrencia, problemas de consistencia de datos y antipatrones arquitectonicos.
+- Generacion de texto y razonamiento multi-paso con trazas de razonamiento (el autor lo describe como razonamiento de nivel staff+ engineer).
+- Revision de codigo: deteccion de bugs de concurrencia, problemas de consistencia de datos y anti-patrones arquitectonicos.
 - Diseno de sistemas: diagnostico, identificacion de causas raiz y propuesta de soluciones a corto y largo plazo.
-- Razonamiento arquitectonico: evaluacion de tradeoffs en lugar de recetas unicas.
-- Programacion multilingue: Rust, Python, TypeScript, C++, Go y Java.
-- Procesamiento image-text-to-text gracias al modulo visual anadido en el reempaquetado.
-- Conversacional (tag `conversational`) y compatible con endpoints (tag `endpoints_compatible`).
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
-- No se documenta soporte de audio ni de agentes multi-paso mas alla del razonamiento encadenado.
+- Razonamiento arquitectonico con analisis de tradeoffs en lugar de respuestas unicas.
+- Soporte multilingue de lenguajes de programacion: Rust, Python, TypeScript, C++, Go y Java.
+- Capacidad multimodal image-text-to-text (heredada del base mediante el injerto de tensores visuales en esta variante; el build original era solo texto).
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes: no documentado en la informacion disponible.
+- Etiquetas think: la model card no las menciona de forma explicita; el autor habla de "reasoning traces" en el entrenamiento.
 
 ## Casos de uso
 
-- Revision de codigo automatizada en CI/CD: el modelo puede analizar diffs y servicios completos en busca de bugs de concurrencia y antipatrones; el autor reporta 10/10 bugs detectados en un servicio de checkout asincrono en Python con ~162 tok/s.
-- Auditoria de codigo asincrono y sistemas distribuidos: detecta problemas de TTL de locks, desreferencias nulas y desajustes de tipos en Redis, y cuestiona decisiones arquitectonicas (por ejemplo, locks distribuidos redundantes frente a locking a nivel de base de datos).
-- Diseno y revision de arquitectura de software: dado un conjunto de requisitos, produce diagnosticos con causas raiz y alternativas a corto y largo plazo, util en revisiones de diseno de equipos senior.
-- Asistencia a equipos poliglotas: al cubrir Rust, Python, TypeScript, C++, Go y Java, sirve como revisor transversal en monorepos con multiples stacks.
-- Generacion de documentacion tecnica y post-mortems: puede redactar explicaciones de causas raiz a partir de trazas y codigo, aprovechando sus trazas de razonamiento.
-- Analisis de capturas y diagramas en pipelines de revision: gracias al modulo visual anadido, puede procesar imagenes junto con texto (por ejemplo, diagramas de arquitectura adjuntos a una revision).
-- Despliegue self-hosted con SGLang: el autor documenta arranque con `--tp 8` y bfloat16, adecuado para servir el modelo en infraestructura propia con GPUs de 80 GB.
+- Revision de codigo en pull requests: el modelo analiza diffs de servicios asincronos y detecta bugs de concurrencia, condiciones de carrera y problemas de consistencia; el caso documentado por el autor es un servicio de checkout en Python con 10 bugs plantados, de los que encontro 10/10 en 19,5 s.
+- Auditoria de codigo asincrono en produccion: util para revisar servicios con locks distribuidos, TTLs y operaciones Redis, donde el modelo identifico problemas como expiracion de TTL durante pagos lentos o desajustes de tipo en `lpush`.
+- Diseno de arquitectura de sistemas: dado un requisito funcional, el modelo produce un diagnostico con causas raiz y alternativas a corto y largo plazo con tradeoffs explicitos, adecuado para revisiones de diseno previas a implementacion.
+- Asistencia a equipos de plataforma: como revisor de segundo nivel en pipelines de CI/CD que marquen PRs con cambios en modulos criticos (concurrencia, persistencia, mensajeria).
+- Migraciones de lenguaje: al cubrir Rust, Python, TypeScript, C++, Go y Java, puede razonar sobre equivalencias semanticas y riesgos al portar codigo entre ecosistemas.
+- Analisis de codigo con capturas o diagramas: la variante sharded-tiiny habilita entrada de imagen ademas de texto, lo que permite adjuntar diagramas de arquitectura o capturas de trazas de error junto al codigo.
+- Verificacion en hardware de borde: el pipeline de tiiny-forge demuestra que el modelo puede importarse y ejecutarse en un dispositivo Tiiny Pocket con NPU al 47%, util para prototipos desconectados o entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-El model-index oficial declara `results: []`, por lo que no hay benchmarks estandar (MMLU, HumanEval, GSM8K) publicados. El autor solo reporta una evaluacion propia sobre un servicio de checkout asincrono en Python con 10 bugs plantados:
+La model card declara un unico eval propio, no estandarizado, sobre un servicio de checkout asincrono en Python con 10 bugs plantados:
 
 | Metrica | FRIDAY-35B | Competidor (API) |
 |---|---|---|
 | Bugs encontrados | 10/10 | 7/10 |
-| Tiempo | 19,5 s | 53,2 s |
+| Tiempo total | 19,5 s | 53,2 s |
 | Tokens de salida | 3.156 | 4.226 |
 | Throughput | ~162 tok/s | ~79 tok/s |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+Ademas, la verificacion en Tiiny Pocket (TiinyOS 0.1.39, 2026-11-17) reporta 5/5 smoke tests superados, NPU share del 47% y, a 3.722 tokens de prompt, TTFT de 5,00 s, prefill de 743,5 tok/s y decode de 27,6 tok/s. El `model-index` del repo no contiene resultados (`results: []`). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El autor indica que la arquitectura MoE requiere VRAM significativa: aproximadamente 8x A100 80GB o equivalente para servir en BF16.
-- Los pesos publicados en BF16 ocupan ~70,2 GB (tamano del repo, incluidos shards y artefactos); en FP8 o INT8 el requisito baja aproximadamente a la mitad, aunque no se documentan cuantizaciones oficiales.
-- GPU recomendadas: A100 80GB u H100 para despliegue multi-GPU con tensor parallelism (`--tp 8` en SGLang). No se documenta viabilidad en RTX 4090 (24 GB) con los pesos completos en BF16.
-- Despliegue: SGLang (`python -m sglang.launch_server --model ... --dtype bfloat16 --tp 8 --trust-remote-code`) y Transformers (`AutoModelForCausalLM.from_pretrained(..., torch_dtype="bfloat16", device_map="auto")`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: ~162 tok/s reportados por el autor en su evaluacion; no hay datos de latencia por peticion ni de throughput agregado en produccion.
+- VRAM estimada para inferencia en BF16: el autor original indica que la arquitectura MoE requiere aproximadamente 8× A100 de 80 GB o equivalente. El repo ocupa 70,2 GB, lo que da una idea del peso en precision completa.
+- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU equivalentes; el ejemplo de despliegue del autor usa `--tp 8`.
+- GPU de consumo: no cabe en una sola GPU consumer en BF16; no se documentan cuantizaciones que permitan reducir el footprint a 24 GB o menos.
+- Opciones de despliegue: SGLang (ejemplo oficial con `--tp 8 --trust-remote-code`), transformers con `device_map="auto"`, y el pipeline de importacion de Tiiny Pocket via tiiny-forge.
+- Latencia y throughput: ~162 tok/s en la configuracion de eval del autor; 27,6 tok/s de decode y 743,5 tok/s de prefill en Tiiny Pocket con NPU al 47%.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| FRIDAY-35B (este) | ~35B | ~3B | no disponible | Apache 2.0 | Fine-tune SFT para ingenieria de software senior; multimodal tras reempaquetado |
-| Qwen/Qwen3.6-35B-A3B (base) | ~35B | ~3B | no disponible | Apache 2.0 (segun el repo base) | Modelo generalista multimodal del que deriva; sin especializacion en code review |
-| Competidor API citado por el autor | no disponible | no disponible | no disponible | propietaria | 7/10 bugs, 53,2 s, ~79 tok/s en la evaluacion del autor |
-| dangell7/Friday-35B (original) | ~35B | ~3B | no disponible | Apache 2.0 | Build solo texto; pesos identicos a este reempaquetado |
+| FRIDAY-35B (esta ficha) | ~35B (MoE, 256 expertos) | ~3B | no disponible | Apache 2.0 | Razonamiento y revision de codigo senior |
+| Qwen/Qwen3.6-35B-A3B (base) | ~35B (MoE, 256 expertos) | ~3B | no disponible | no disponible en esta ficha | Modelo generalista multimodal |
+| dangell7/Friday-35B (original) | ~35B (MoE) | ~3B | no disponible | Apache 2.0 | Solo texto, mismo fine-tune |
+| Competidor via API (sin identificar) | no disponible | no disponible | no disponible | propietaria | Referencia del eval del autor (7/10 bugs) |
 
-No se dispone de datos de benchmarks comparativos estandar para establecer diferencias de rendimiento con alternativas abiertas de la misma categoria.
+La comparacion con modelos de la misma categoria (por ejemplo, otros fine-tunes de Qwen3.6-35B-A3B orientados a codigo) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un LLM autorregresivo y puede alucinar detalles tecnicos; el propio autor lo advierte.
-- No sustituye la revision humana de codigo en sistemas de produccion.
-- La arquitectura MoE exige VRAM elevada (~8x A100 80GB o equivalente) para servir en BF16.
-- El ajuste fino original era solo de texto; el modulo visual del reempaquetado proviene del base y no fue entrenado para tareas de revision de codigo sobre imagenes.
-- No se documentan idiomas soportados mas alla de los lenguajes de programacion entrenados; el soporte multilingue natural no esta verificado.
-- No se documenta soporte de tool calling ni de function calling, lo que limita integraciones agente-based sin capas adicionales.
-- El modelo tiene 0 descargas y 0 likes en el momento del registro, por lo que no hay validacion comunitaria independiente.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.6-35B-A3B.
-- El campo de parametros del safetensors (258.688) no coincide con el ~35B declarado por el autor; tratar las cifras de parametros con cautela hasta verificar el repo original.
+- Modelo autorregresivo: puede alucinar detalles tecnicos, APIs o comportamientos de librerias; el autor lo advierte explicitamente.
+- No sustituye la revision humana de codigo en sistemas de produccion, segun la propia model card.
+- La arquitectura MoE exige un footprint de memoria elevado (~8× A100 o equivalente); no es viable en una unica GPU consumer.
+- El eval publicado es un unico caso de 10 bugs en Python asincrono, sin protocolo estandar ni conjunto de test publico; no es extrapolable a otros lenguajes o dominios.
+- Los datos de benchmark estandar (MMLU, HumanEval, GSM8K) no estan publicados.
+- Idiomas naturales soportados: no disponibles; el autor solo declara lenguajes de programacion.
+- El modulo visual de esta variante procede del base y no fue entrenado en el fine-tune; su calidad en tareas de imagen no esta evaluada.
+- El repo tiene 69 descargas y 0 likes en el momento de la ficha; no hay validacion independiente de la comunidad.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.6-35B-A3B, no detalladas en esta informacion.
+- El campo de parametros totales en safetensors (258.688) no es coherente con el tamano nominal de 35B; probablemente refleja un recuento parcial o un formato distinto, y debe tratarse con cautela.
 
 ## Enlaces
 
-- Repositorio reempaquetado: https://huggingface.co/fjolsvin/Friday-35B-sharded-tiiny
+- Repo Hugging Face de esta variante: https://huggingface.co/fjolsvin/Friday-35B-sharded-tiiny
 - Modelo original: https://huggingface.co/dangell7/Friday-35B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Organizacion Qwen: https://huggingface.co/Qwen
+- Informe de verificacion Tiiny: https://huggingface.co/fjolsvin/Friday-35B-sharded-tiiny/blob/main/tiiny-verification.md
+- Datos crudos de verificacion: https://huggingface.co/fjolsvin/Friday-35B-sharded-tiiny/blob/main/tiiny-verification.json
 - SGLang: https://github.com/sgl-project/sglang
 - TRL: https://github.com/huggingface/trl
 - DeepSpeed: https://github.com/microsoft/DeepSpeed

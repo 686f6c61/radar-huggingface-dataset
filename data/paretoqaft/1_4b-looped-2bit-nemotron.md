@@ -2,89 +2,88 @@
 
 ## Resumen
 
-1_4B-looped-2bit-nemotron es una cuantizacion de 2 bits (W2A16) del modelo ByteDance/Ouro-1.4B, un transformer con arquitectura "looped" (capas compartidas reutilizadas en varias iteraciones). Lo publica el usuario ParetoQaft dentro de un esfuerzo de evaluacion de tecnicas de cuantizacion agresiva (ParetoQ) sobre arquitecturas no convencionales, y emplea AutoRound 0.9.2 parcheado especificamente para manejar el bucle de capas compartidas.
+1_4B-looped-2bit-nemotron es una cuantización de 2 bits (W2A16) del modelo ByteDance/Ouro-1.4B, un transformer con arquitectura de capas compartidas y bucles (looped transformer) que repite un bloque de 24 capas a lo largo de 4 iteraciones. Lo desarrolla el usuario ParetoQaft como un experimento de compresión extrema aplicada a una arquitectura poco convencional, usando AutoRound 0.9.2 con un parche específico para el bucle. El modelo resuelve el problema de reducir un modelo de 1.434 millones de parámetros a un repositorio de 0,7 GB manteniendo el formato de pesos utilizable en el ecosistema transformers.
 
-El modelo resuelve un problema concreto: comprimir un modelo de 1.434 millones de parametros a un formato de 2 bits empaquetado en AutoGPTQ (int2 simetrico, group size 128), reduciendo el repositorio a 0,7 GB. Es relevante porque demuestra, y a la vez expone los limites, de la cuantizacion extrema en arquitecturas con pesos compartidos entre iteraciones, donde la calibracion conjunta de cada bloque es critica.
+La relevancia de esta ficha es doble: por un lado, demuestra que las técnicas de cuantización post-entrenamiento (GPTQ con ajuste AutoRound) pueden adaptarse a arquitecturas con pesos compartidos entre iteraciones, algo que los pipelines estándar no cubren. Por otro lado, los resultados publicados por el autor muestran el coste real de la compresión: en GSM8K 3-shot el modelo en BF16 con 4 bucles alcanza un 77,9% de exact match, mientras que esta versión de 2 bits cae al 9,6%. Es, por tanto, un artefacto de investigación sobre los límites de la cuantización a 2 bits más que un modelo listo para producción.
 
-La contrapartida es severa: la propia model card reporta una caida de GSM8K (3-shot) del 77,9 % en BF16 al 9,6 % en esta version de 2 bits. Se trata, por tanto, de un artefacto de investigacion para estudiar el trade-off precision-tamano, no de un modelo recomendado para produccion.
+El contexto nativo, los idiomas soportados y la licencia no están declarados en la información disponible. El modelo se distribuye en safetensors con código de modelado personalizado incluido, por lo que requiere `trust_remote_code=True` al cargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer "looped" (24 capas compartidas, 4 loops) |
+| Arquitectura | Transformer con capas compartidas y bucles (looped transformer, 24 capas compartidas, 4 loops) |
 | Parametros totales | 1.434.652.673 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W2A16 (int2 simetrico, group size 128), AutoGPTQ |
+| Tipos de cuantizacion | W2A16: pesos int2 simétrico con group size 128, activaciones en 16 bits; formato AutoGPTQ |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (AutoGPTQ), requiere `trust_remote_code=True` |
+| Formato de pesos | safetensors (empaquetado AutoGPTQ), requiere `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, ByteDance/Ouro-1.4B, es un transformer con pesos compartidos: 24 capas que se aplican en 4 iteraciones (loops) sucesivas, de modo que el modelo "reutiliza" el mismo bloque de parametros varias veces. Esta comparticion reduce el numero de parametros unicos frente a un transformer equivalente con capas independientes, pero complica la cuantizacion, ya que un mismo conjunto de pesos debe servir correctamente a las entradas de las cuatro iteraciones.
+El modelo base, ByteDance/Ouro-1.4B, es un transformer con un diseño de pesos compartidos: un único bloque de 24 capas se aplica de forma iterativa en 4 bucles, de modo que el modelo reutiliza los mismos parámetros en cada pasada. Esta arquitectura reduce el recuento de parámetros respecto a un transformer de profundidad equivalente, a costa de un grafo de cómputo recurrente que complica la cuantización y la inferencia estándar.
 
-La cuantizacion se realizo con AutoRound 0.9.2, parcheado para la arquitectura looped: cada bloque compartido se calibra conjuntamente con sus entradas procedentes de las 4 iteraciones (propagacion de entradas cuantizadas), de forma que un unico juego de pesos cuantizados cubre todos los loops. La calibracion uso 512 muestras de 2048 tokens del dataset ParetoQaft/nemotron_calib, 1000 iteraciones, batch 8, semilla 42, con `enable_alg_ext=True` y `enable_quanted_input=True`. No se dispone de informacion sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
+La cuantización se realizó con AutoRound 0.9.2, parcheado específicamente para la arquitectura de bucles: cada bloque compartido se calibra conjuntamente sobre sus entradas en las 4 iteraciones (propagación de entradas cuantizadas), de forma que un único conjunto de pesos sirve para todos los bucles. La calibración usó 512 muestras de 2048 tokens del dataset ParetoQaft/nemotron_calib, 1000 iteraciones, batch 8, semilla 42, con `enable_alg_ext=True` y `enable_quanted_input=True`. El bundle de reproducción (requisitos fijados, parche de AutoRound, script de entrada y de-cuantización) está publicado en ParetoQaft/looped-autoround-ouro. No se detallan los datos de preentrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento aritmetico basico: la model card evalua GSM8K, aunque con una degradacion muy acentuada tras la cuantizacion.
-- Reutilizacion de parametros mediante bucle de capas, lo que permite un modelo de 1,4B con comportamiento efectivo de mas profundidad.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el rendimiento en GSM8K sugiere que no es fiable para tareas multi-paso.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generación de texto conversacional, según la etiqueta `conversational` del repositorio.
+- Razonamiento aritmético básico: el modelo base resuelve problemas de GSM8K, aunque esta versión cuantizada degrada fuertemente esa capacidad (9,6% frente a 77,9%).
+- Carga en transformers con código de modelado Ouro incluido en el repositorio.
+- Compatibilidad con el pipeline `text-generation` de Hugging Face.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre cuantizacion extrema: sirve como caso de estudio de como la cuantizacion a 2 bits afecta a arquitecturas con pesos compartidos, comparando la calibracion conjunta por loop frente a metodos ingenuos.
-- Evaluacion de metodologias AutoRound/AutoGPTQ: permite reproducir el pipeline de calibracion (512 muestras x 2048 tokens, 1000 iteraciones) y medir su impacto en tareas de razonamiento.
-- Despliegue en entornos con memoria extremadamente limitada: con 0,7 GB de repositorio, puede cargarse en dispositivos de borde o GPUs de gama baja para tareas de generacion de texto tolerantes a errores.
-- Pruebas de regresion de pipelines de inferencia: util para validar que un runtime (transformers con `trust_remote_code`, kernels GPTQ) carga correctamente modelos con codigo de modelado personalizado.
-- Generacion de texto de baja criticidad: borradores, completado de frases o respuestas conversacionales donde no se exige precision aritmetica ni factual.
-- Benchmarking comparativo de formatos de cuantizacion: punto de referencia de 2 bits frente a versiones de 4 u 8 bits del mismo modelo base.
+- Investigación sobre cuantización a 2 bits: sirve como referencia reproducible para estudiar cómo se degrada una arquitectura con pesos compartidos al comprimirla, gracias al bundle de reproducción publicado.
+- Validación de pipelines AutoRound en arquitecturas no estándar: permite comprobar el parche de calibración conjunta por bucle en un entorno controlado antes de aplicarlo a modelos mayores.
+- Pruebas de despliegue en entornos con memoria muy restringida: con 0,7 GB de repositorio, cabe en dispositivos de borde o en GPUs de gama baja para experimentos de latencia y throughput, no para calidad.
+- Docencia y divulgación: ejemplo didáctico de los límites del formato GPTQ y de la diferencia entre W2A16 y W4A16 en una tarea medible como GSM8K.
+- Generación de texto de baja exigencia en demos internas: respuestas conversacionales simples donde la precisión factual no es crítica y el objetivo es minimizar huella de memoria.
+- Comparación de metodologías de calibración: el dataset nemotron_calib y los hiperparámetros fijados permiten replicar experimentos y contrastar variantes de cuantización sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Este modelo (2 bits) | BF16, 4 loops |
 |---|---|---|
-| GSM8K (3-shot, 1319 preguntas), exact match | 9,6 % | 77,9 % |
+| GSM8K (3-shot, 1319 preguntas), exact match | 9,6% | 77,9% |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,7-1 GB para los pesos en 2 bits, mas overhead de activaciones y del codigo de modelado personalizado; el valor exacto no esta disponible.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; no requiere A100 ni H100.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU de consumo moderna (por ejemplo, RTX 3060 en adelante) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers con `trust_remote_code=True` y kernels AutoGPTQ; compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta confirmada en la informacion disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 0,7 GB, por lo que la inferencia en 2 bits debería caber holgadamente en GPUs con 2-4 GB de VRAM, aunque no se publican mediciones exactas.
+- GPU recomendadas: no disponibles. Por tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) debería poder cargarlo; no se especifican requisitos oficiales.
+- Cabe en GPU consumer: sí, previsiblemente en la mayoría de tarjetas con al menos 4 GB de VRAM, dado el tamaño del repositorio.
+- Opciones de despliegue: transformers con `trust_remote_code=True`; el formato AutoGPTQ sugiere compatibilidad con cargadores GPTQ, pero no se confirma soporte en vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K | Licencia | Formato |
+| Modelo | Parámetros | Contexto | GSM8K 3-shot | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 1_4B-looped-2bit-nemotron | 1,43B (24 capas, 4 loops) | no disponible | 9,6 % (3-shot) | no disponible | AutoGPTQ int2 |
-| ByteDance/Ouro-1.4B (BF16) | 1,43B (24 capas, 4 loops) | no disponible | 77,9 % (3-shot) | no disponible | safetensors |
-| Otras cuantizaciones de Ouro-1.4B (4/8 bits) | 1,43B | no disponible | no disponible | no disponible | no disponible |
+| 1_4B-looped-2bit-nemotron | 1.434 M | no disponible | 9,6% | no disponible | Hugging Face |
+| ByteDance/Ouro-1.4B (BF16) | 1.434 M | no disponible | 77,9% (4 loops) | no disponible | Hugging Face |
+| Otras cuantizaciones de Ouro-1.4B (4 bits, 8 bits) | 1.434 M | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base, ya que no se dispone de datos de benchmarks de alternativas de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de licencia de las alternativas cuantizadas para una comparación completa.
 
 ## Limitaciones y advertencias
 
-- Degradacion severa de rendimiento: la caida en GSM8K del 77,9 % al 9,6 % indica que la cuantizacion a 2 bits destruye buena parte de la capacidad de razonamiento del modelo base.
-- Riesgo elevado de alucinacion y errores aritmeticos: no es apto para tareas que requieran precision factual o calculo.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe verificarse antes de cualquier despliegue en produccion.
-- Idiomas soportados no disponibles: no hay garantia de comportamiento multilingue.
-- Requiere `trust_remote_code=True`: la carga ejecuta codigo de modelado incluido en el repositorio, lo que implica un riesgo de seguridad que debe auditarse.
-- Contexto maximo no documentado: no se puede planificar su uso en tareas de contexto largo.
-- Modelo practicamente sin adopcion (0 descargas, 0 likes) y con fecha de creacion muy reciente: no hay validacion independiente de su comportamiento.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Degradación severa de calidad: la caída en GSM8K del 77,9% al 9,6% indica que la cuantización a 2 bits destruye buena parte de la capacidad de razonamiento del modelo base.
+- Riesgo elevado de alucinación y de errores aritméticos, coherente con la pérdida de precisión observada.
+- Licencia no declarada: no se puede confirmar el uso comercial; hay que verificar la licencia del modelo base ByteDance/Ouro-1.4B antes de cualquier despliegue.
+- Idiomas y longitud de contexto no documentados: no es posible planificar aplicaciones multilingües ni de contexto largo con garantías.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código de modelado del repositorio; conviene auditar el código antes de usarlo en producción.
+- Proyecto de investigación con 68 descargas y 0 likes: sin mantenimiento comunitario demostrado ni garantías de soporte.
+- No se documenta compatibilidad con motores de inferencia de alto rendimiento (vLLM, TGI, llama.cpp), lo que limita su uso en producción a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ParetoQaft/1_4B-looped-2bit-nemotron
 - Modelo base: https://huggingface.co/ByteDance/Ouro-1.4B
-- Dataset de calibracion: https://huggingface.co/datasets/ParetoQaft/nemotron_calib
+- Dataset de calibración: https://huggingface.co/datasets/ParetoQaft/nemotron_calib
+- Bundle de reproducción: https://huggingface.co/ParetoQaft/looped-autoround-ouro

@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "X-VLA: The First Soft-Prompted Robot Foundation Model for Any Robot ...",
-      "url": "https://huggingface.co/docs/lerobot/v0.5.0/en/xvla",
-      "snippet": "X-VLA shows that generalist robot intelligence does not require increasingly complex architectures, only the right way to absorb heterogeneity. Soft Prompts offer a simple, scalable mechanism for unifying diverse robotic data, paving the way toward adaptable, cross-embodiment robot foundation models."
-    },
-    {
-      "title": "X-VLA - thu-air-dream.github.io",
-      "url": "https://thu-air-dream.github.io/X-VLA/",
-      "snippet": "Model Architecture Our design introduces a streamlined encoding pipeline that integrates soft prompts and explicitly disentangles high- and low-dimensional input streams. This architecture yields improved training stability and consistently stronger validation performance. Detailed architecture of our X-VLA model."
-    },
-    {
-      "title": "X-VLA: Soft-Prompted Transformer as Scalable Cross-Embodiment Vision ...",
-      "url": "https://arxiv.org/pdf/2510.10274",
-      "snippet": "X-VLA-0.9Bisadaptedtoadeployablepolicyforatargetdomain. A newsetofsoftpromptsisintroducedandoptimizedtoencodethehardwareconfigurationofthenovel domain,whilethepretrainedbackboneremainsfrozen.Withthesepromptsinplace,thepolicyisthen effectivelyspecializedtothenewembodimentthroughfinetuning."
-    },
-    {
-      "title": "GitHub - VuLamAnh151203/X-VLA",
-      "url": "https://github.com/VuLamAnh151203/X-VLA",
-      "snippet": "The X-VLA-Pt model is the foundation checkpoint, trained across multiple robot domains. Each embodiment is fine-tuned for its respective environment while retaining cross-embodiment alignment."
-    },
-    {
-      "title": "X-VLA Model Family | RoboAtlas",
-      "url": "https://www.roboatlas.ai/en-US/models/x-vla",
-      "snippet": "Soft-prompted cross-embodiment VLA family."
-    }
-  ]
+  "sources": []
 }

@@ -2,49 +2,51 @@
 
 ## Resumen
 
-MedGemma-2-E4B-it es un modelo multimodal de la familia Gemma 4 desarrollado por Google, especializado en tareas de imagen-texto a texto y clasificado en el pipeline any-to-any, orientado al ambito sanitario y medico. Se distribuye a traves de Hugging Face bajo acceso restringido (gated), lo que obliga a aceptar condiciones de uso antes de descargar los pesos. El identificador incluye el sufijo "E4B", que en la convencion de nomenclatura de Gemma sugiere un modelo con aproximadamente 4 mil millones de parametros activos mediante arquitectura de mezcla de expertos (MoE), aunque el dato oficial de parametros activos no esta confirmado en la informacion disponible.
+MedGemma 2 E4B IT es un modelo multimodal de Google especializado en dominios sanitarios, publicado en Hugging Face bajo el identificador `google/medgemma-2-E4B-it`. Se distribuye como un modelo any-to-any (image-text-to-text) construido sobre la familia Gemma 4, con aproximadamente 8.000 millones de parametros totales segun los pesos en safetensors, y esta disenado para tareas de comprension y generacion sobre contenido clinico, incluyendo imagenes medicas y texto. Su publicacion se acompana de un amplio conjunto de referencias academicas (arxiv:2604.05081, arxiv:2405.03162, arxiv:2601.13918, entre otras), lo que sugiere un diseno apoyado en investigacion previa sobre modelos medicos y multimodalidad.
 
-El modelo resuelve el problema de procesar y razonar sobre entradas multimodales (imagenes medicas junto con texto) en un unico modelo unificado, integrandose en el ecosistema transformers y siendo compatible con endpoints de inferencia. Su relevancia actual radica en la creciente demanda de asistentes clinicos que combinen vision por computador con comprension del lenguaje natural en un solo modelo de pesos abiertos, si bien con restricciones de licencia especificas para el dominio salud.
+El modelo resulta relevante porque cubre un nicho con pocas alternativas abiertas: IA medica multimodal con pesos descargables y una licencia especifica del sector salud (`health-ai-developer-foundations`), distinta de las licencias permisivas habituales. Frente a los modelos generalistas, MedGemma 2 E4B IT se posiciona como una base para prototipos clinicos, investigacion y herramientas de apoyo a la decision, no como un producto diagnostico listo para produccion.
 
-Los pesos suman 7.996.156.490 parametros totales (aproximadamente 8 mil millones) segun el recuento real de safetensors, con un tamano de repositorio de 16 GB. La fecha de creacion del repositorio es el 1 de diciembre de 2026 y la ultima actualizacion el 3 de diciembre de 2026.
+La informacion publica disponible es limitada: no se detallan idiomas soportados, composicion del dataset de entrenamiento ni resultados de benchmarks en la documentacion accesible. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face, lo que condiciona su evaluacion y despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Gemma 4, presumiblemente transformer multimodal con posible MoE) |
+| Arquitectura | Gemma 4 (transformer multimodal, any-to-any / image-text-to-text) |
 | Parametros totales | 7.996.156.490 (~8B) |
-| Parametros activos | no disponible (el sufijo E4B sugiere ~4B activos, sin confirmar) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | health-ai-developer-foundations (license:other) |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | no disponible |
+| Licencia | health-ai-developer-foundations (acceso restringido, gated) |
+| Formato de pesos | safetensors (repo de 16,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo. El tag "gemma4" indica pertenencia a la cuarta generacion de la familia Gemma de Google, y el pipeline "any-to-any" junto con "image-text-to-text" confirma capacidades multimodales de entrada mixta (imagen y texto) con salida de texto. El sufijo "E4B" en la nomenclatura de Google sugiere un modelo de mezcla de expertos (MoE) con aproximadamente 4 mil millones de parametros activos, aunque esta interpretacion no esta confirmada en los datos disponibles.
+MedGemma 2 E4B IT se basa en la arquitectura Gemma 4, una familia de transformers multimodales de Google. El pipeline declarado es `any-to-any`, lo que implica capacidad de procesar y generar contenido en multiples modalidades, con enfasis en entrada de imagen y texto y salida de texto (image-text-to-text). El sufijo E4B sugiere una variante de eficiencia dentro de la familia, aunque no se especifica si emplea mezcla de expertos (MoE) ni el numero de parametros activos.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones especificas. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion lineal. Los multiples identificadores arXiv asociados al modelo (entre ellos 2406.19578, 2405.03162, 2308.16458, 2410.21591, 2506.04405, 2505.11733, 2412.19260, 2203.14371, 2009.13081, 1909.06146, 1605.01397, 2404.05590, 2102.09542) apuntan a una base cientifica amplia, pero no se especifica cual corresponde al modelo concreto.
+No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. Las multiples referencias arxiv asociadas (incluyendo trabajos clasicos como arxiv:1605.01397, arxiv:1909.06146, arxiv:2009.13081 y arxiv:2102.09542, junto con articulos mas recientes) apuntan a un entrenamiento apoyado en literatura de imagenes medicas y modelos fundacionales, pero los detalles concretos no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Procesamiento de entradas multimodales imagen-texto (pipeline image-text-to-text) con salida de texto.
-- Clasificacion any-to-any, lo que sugiere capacidad de manejar multiples modalidades de entrada.
-- Especializacion en dominio sanitario y medico, segun la denominacion "medgemma".
-- Integracion con la libreria transformers.
-- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
-- No se dispone de informacion confirmada sobre tool calling, function calling, soporte de agentes, razonamiento multi-paso, modo thinking, audio u otras capacidades especiales.
+- Procesamiento multimodal any-to-any: entrada de imagen y texto, salida de texto, orientado a contenido clinico.
+- Generacion de texto en dominios medicos y sanitarios.
+- Comprension de imagenes medicas (radiologia, dermatologia, histologia, entre otras) segun el pipeline image-text-to-text.
+- Razonamiento sobre informacion clinica y documentacion sanitaria.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (idiomas no especificados).
+- Modo thinking, vision o audio especial: no disponible.
 
 ## Casos de uso
 
-- Analisis de imagenes medicas con descripcion textual: el modelo puede recibir una imagen radiologica junto con una consulta en lenguaje natural y generar un informe descriptivo, aprovechando su naturaleza image-text-to-text.
-- Asistencia en documentacion clinica: dado que procesa texto e imagen de forma conjunta, puede transcribir y resumir informacion de informes escaneados o capturas de pantalla de historiales.
-- Educacion medica interactiva: el modelo puede responder preguntas sobre casos clinicos acompanados de imagenes de referencia, sirviendo como apoyo formativo para estudiantes.
-- Triaje asistido por imagen: en entornos con supervision profesional, puede clasificar y describir hallazgos visuales preliminares para priorizar revision.
-- Investigacion en vision medica: como modelo de pesos abiertos con licencia de investigacion, permite experimentar con tecnicas de ajuste fino sobre datasets propios del dominio salud.
-- Prototipado de asistentes clinicos multimodales: al ser compatible con transformers y endpoints, se puede desplegar rapidamente en entornos de prueba para validar flujos de conversacion con imagenes.
-- Generacion de descripciones para accesibilidad: convertir imagenes de contenido medico en texto descriptivo para pacientes o profesionales con discapacidad visual.
+- Apoyo a la lectura de imagenes radiologicas: el modelo puede recibir una radiografia o tomografia y generar un informe descriptivo preliminar, util como segunda opinion en investigacion y formacion de residentes.
+- Triaje de consultas clinicas textuales: clasificacion y priorizacion de sintomas descritos por el paciente en un entorno de atencion primaria, aprovechando su entrenamiento en dominios sanitarios.
+- Generacion de resumenes de historia clinica: sintesis de notas medicas y resultados de laboratorio en un resumen estructurado para el profesional.
+- Educacion medica y simulacion: generacion de casos clinicos, preguntas de evaluacion y explicaciones de hallazgos a partir de imagenes de ejemplo.
+- Investigacion en IA medica: base para fine-tuning en tareas especificas (dermatologia, patologia, oftalmologia) gracias a sus pesos abiertos y licencia sectorial.
+- Asistencia documental en ensayos clinicos: extraccion y estructuracion de informacion de informes y protocolos, con supervision humana.
+- Prototipos de asistente para pacientes: respuestas informativas sobre terminologia medica, con las salvaguardas y limitaciones que impone la licencia.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +54,51 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~8B parametros totales, en precision completa (FP16/BF16) se requieren aproximadamente 16 GB de VRAM solo para los pesos, mas overhead de activaciones y cache KV.
-- En cuantizacion de 8 bits, la VRAM estimada ronda los 8-9 GB; en 4 bits, alrededor de 5-6 GB (estimaciones teoricas, no confirmadas por el fabricante).
-- GPU recomendadas: A100 (40/80 GB) o H100 para precision completa y lotes grandes; RTX 4090 (24 GB) para FP16 con margen suficiente; RTX 3090/4080 para cuantizaciones de 8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090 en FP16 y en GPUs con 8-12 GB mediante cuantizacion, aunque la cuantizacion no esta documentada oficialmente.
-- Opciones de despliegue: transformers (soporte nativo), endpoints de inferencia compatibles; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- VRAM estimada para inferencia: con ~8B parametros, en FP16 se requieren aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, alrededor de 5-6 GB (estimaciones teoricas, no confirmadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en produccion; RTX 4090 (24 GB) para FP16 y experimentacion.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con FP16 o cuantizado; en GPUs de 8-12 GB solo con cuantizacion agresiva.
+- Opciones de despliegue: transformers (libreria declarada), vLLM, TGI y llama.cpp/Ollama si se generan cuantizaciones GGUF (no confirmadas).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia de categoria, podria compararse con otros modelos medicos multimodales de pesos abiertos, pero no se han facilitado datos de rendimiento ni especificaciones de alternativas que permitan una comparacion rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Acceso |
 |---|---|---|---|---|
-| MedGemma-2-E4B-it | ~8B totales | no disponible | health-ai-developer-foundations | gated en Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+| MedGemma 2 E4B IT | ~8B | no disponible | health-ai-developer-foundations | gated |
+| Modelos medicos multimodales abiertos comparables | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para establecer una comparativa rigurosa con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- La licencia "health-ai-developer-foundations" es de tipo "other" y esta orientada al ambito salud; es imprescindible revisar los terminos para uso comercial, que probablemente esten limitados o sujetos a condiciones especificas.
-- Al ser un modelo especializado en dominio medico, existe riesgo de alucinacion en la generacion de informacion clinica; no debe usarse como sustituto del criterio profesional.
-- No se dispone de informacion sobre sesgos conocidos, limitaciones de contexto o cobertura idiomatica.
-- No hay datos publicados de benchmarks, por lo que no se puede evaluar su rendimiento relativo de forma objetiva.
-- La cuantizacion no esta documentada oficialmente, lo que limita las opciones de despliegue en hardware modesto.
-- Cualquier uso en produccion sanitaria deberia acompanarse de validacion clinica y supervision humana.
+- No es un dispositivo medico: no debe usarse para diagnostico ni decision clinica sin supervision profesional y validacion regulatoria.
+- Riesgo de alucinacion en contenido clinico, especialmente en la generacion de hallazgos o recomendaciones.
+- Idiomas soportados no documentados; el rendimiento fuera del ingles (u otros idiomas no confirmados) es incierto.
+- Longitud de contexto no disponible, lo que impide planificar tareas de contexto largo con garantias.
+- Licencia `health-ai-developer-foundations`: restringe el uso comercial y exige condiciones especificas; revisar los terminos antes de cualquier despliegue.
+- Acceso restringido (gated): requiere aprobacion en Hugging Face, lo que puede retrasar la evaluacion.
+- Sesgos conocidos: no documentados en la informacion disponible; se recomienda auditoria propia por subgrupos poblacionales.
+- Ausencia de benchmarks publicados: no es posible comparar su rendimiento con alternativas de forma objetiva.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/google/medgemma-2-E4B-it
-- Papers arXiv referenciados en los tags (sin confirmacion de cual corresponde al modelo): 2406.19578, 2604.05081, 2405.03162, 2601.13918, 2308.16458, 2410.21591, 2605.20176, 2506.04405, 2505.11733, 2412.19260, 2203.14371, 2009.13081, 2603.09018, 1909.06146, 2511.15718, 2510.01179, 2411.15640, 1605.01397, 2404.05590, 2102.09542
-- No se han encontrado en la busqueda web otros enlaces relevantes (blogs, repos, demos) especificos del modelo.
+- Paper de referencia: https://arxiv.org/abs/2604.05081
+- Paper de referencia: https://arxiv.org/abs/2405.03162
+- Paper de referencia: https://arxiv.org/abs/2601.13918
+- Paper de referencia: https://arxiv.org/abs/2308.16458
+- Paper de referencia: https://arxiv.org/abs/2410.21591
+- Paper de referencia: https://arxiv.org/abs/2605.20176
+- Paper de referencia: https://arxiv.org/abs/2506.04405
+- Paper de referencia: https://arxiv.org/abs/2505.11733
+- Paper de referencia: https://arxiv.org/abs/2412.19260
+- Paper de referencia: https://arxiv.org/abs/2203.14371
+- Paper de referencia: https://arxiv.org/abs/2009.13081
+- Paper de referencia: https://arxiv.org/abs/2603.09018
+- Paper de referencia: https://arxiv.org/abs/1909.06146
+- Paper de referencia: https://arxiv.org/abs/2511.15718
+- Paper de referencia: https://arxiv.org/abs/2510.01179
+- Paper de referencia: https://arxiv.org/abs/2411.15640
+- Paper de referencia: https://arxiv.org/abs/1605.01397
+- Paper de referencia: https://arxiv.org/abs/2404.05590
+- Paper de referencia: https://arxiv.org/abs/2102.09542

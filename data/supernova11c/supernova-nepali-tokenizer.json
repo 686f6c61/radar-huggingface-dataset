@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Supernova11c/Supernova-Nepali-Tokenizer · Hugging Face",
-      "url": "https://huggingface.co/Supernova11c/Supernova-Nepali-Tokenizer",
-      "snippet": "A high-performance, production-ready Byte-Level BPE tokenizer specifically engineered for the Nepali language and Devanagari script. Developed as part of the Supernova project to enable efficient and accurate Nepali LLM processing."
-    },
-    {
-      "title": "Supernova11c (Supernova) - Hugging Face",
-      "url": "https://huggingface.co/Supernova11c/models",
-      "snippet": "User profile of Supernova on Hugging Face"
-    },
-    {
-      "title": "GitHub - sidskarkii/nepali-tokenizer: Benchmarking and extending LLM ...",
-      "url": "https://github.com/sidskarkii/nepali-tokenizer",
-      "snippet": "Most LLM tokenizers need 2x-6x more tokens for Nepali than English. This repo measures that gap across 17 models, trains a Nepali-optimized tokenizer, and extends existing model tokenizers to close the gap. The end-to-end experiment extends the Qwen3-4B tokenizer with 15K Nepali tokens, then runs LoRA continued pretraining and instruction fine-tuning. The extended tokenizer cuts Nepali token ..."
-    },
-    {
-      "title": "GitHub - basnetsoyuj/nepali-tokenizers: Pre-trained Tokenizers for the ...",
-      "url": "https://github.com/basnetsoyuj/nepali-tokenizers",
-      "snippet": "This package provides access to pre-trained WordPiece and SentencePiece (Unigram) tokenizers for Nepali language, trained using HuggingFace&#x27;s tokenizers library. It is a simple and short Python package tailored specifically for Nepali language with a default set of configurations for the normalizer, pre-tokenizer, post-processor, and decoder. It delegates further customization by providing an ..."
-    },
-    {
-      "title": "HimalayaAI - Open Nepali AI Research",
-      "url": "https://www.himalayaai.org/",
-      "snippet": "A 0.5B parameter language model trained on Nepali language, available on Hugging Face. An open-source knowledge platform for use of AI in Education. A Nepali language tokenizer optimized for NLP tasks and large language model training. Large-scale text corpus in Parquet for GPT-2-style language model pretraining and tokenizer research."
-    }
-  ]
+  "sources": []
 }

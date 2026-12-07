@@ -2,113 +2,89 @@
 
 ## Resumen
 
-Gemma 4 31B it SOM heretic es una variante "decensored" del modelo multimodal google/gemma-4-31B-it, publicada por el usuario richardyoung. El modelo base es un transformer denso de 30,7B parametros (31.273.086.512 parametros reales en safetensors) desarrollado por Google DeepMind, capaz de procesar texto e imagen y generar texto, con una ventana de contexto de 256K tokens y soporte para mas de 140 idiomas. Esta version concreta aplica una ablacion multidireccional basada en mapas autoorganizados (Self-Organizing Map, SOM) mediante la herramienta Heretic v2.0.0, con el objetivo de reducir la tasa de rechazos del modelo original.
+Gemma 4 31B it SOM heretic es una variante "abliterated" (decensurada) del modelo multimodal Gemma 4 31B it de Google, publicada por el usuario richardyoung en Hugging Face. La intervencion principal consiste en la eliminacion de las direcciones de rechazo (refusal directions) del modelo base mediante tecnicas de abliteration y SOM (probablemente "steering on manifold" o similar), de modo que el modelo responde a peticiones que el original rechazaria por sus politicas de seguridad. El modelo conserva la arquitectura y capacidades del Gemma 4 31B it original.
 
-La relevancia de esta ficha radica en que documenta una practica creciente en el ecosistema open source: la modificacion de pesos de modelos alineados para eliminar comportamientos de rechazo. El autor reporta una reduccion de rechazos de 99/100 a 82/100 en su propia evaluacion, con una divergencia KL de 0,0548 respecto al modelo original. Es importante senalar que el modelo se distribuye bajo licencia Apache 2.0 segun los metadatos del repositorio, aunque el modelo base de Google remite a la licencia especifica de Gemma 4.
+Con 31.273.086.512 parametros totales (unos 31,3 mil millones) y un pipeline image-text-to-text, se trata de un modelo multimodal que acepta imagen y texto como entrada y genera texto. El repositorio ocupa 62,6 GB en formato safetensors y requiere transformers para su carga. Es una publicacion reciente (creada en noviembre de 2026) con muy poca traccion en la comunidad: 65 descargas y 0 likes en el momento de la consulta.
 
-El modelo hereda las capacidades multimodales, de razonamiento y de codigo del Gemma 4 31B Dense, incluyendo modos de pensamiento configurables, soporte nativo de system prompt y function calling. No obstante, la intervencion sobre los pesos puede afectar a la calidad y coherencia en determinados dominios, por lo que su uso en produccion requiere evaluacion cuidadosa.
+La relevancia de esta ficha radica en que documenta un caso de fine-tuning no oficial sobre un modelo de Google, con implicaciones importantes para produccion: la licencia declarada es apache-2.0 pero el acceso esta restringido (gated) y el modelo base es de Google, lo que introduce incertidumbres legales y de seguridad que conviene evaluar antes de cualquier despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atencion hibrida (sliding window local + atencion global), p-RoPE en capas globales |
-| Parametros totales | 31.273.086.512 (30,7B segun model card del base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors sin cuantizar) |
-| Idiomas soportados | Mas de 140 idiomas (heredado del modelo base) |
-| Licencia | Apache 2.0 (metadatos del repo); el modelo base remite a la licencia de Gemma 4 |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Gemma 4 31B it |
+| Parametros totales | 31.273.086.512 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo solo en safetensors; sin GGUF publicado) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 (declarada en el repo) |
 | Formato de pesos | safetensors |
-| Capas | 60 |
-| Sliding window | 1024 tokens |
-| Vocabulario | 262K tokens |
-| Modalidades | Texto e imagen de entrada; texto de salida |
-| Parametros del encoder de vision | ~550M |
-| Tamano del repositorio | 62,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Gemma 4 31B Dense emplea un transformer denso de 60 capas con un mecanismo de atencion hibrido que intercala atencion local de ventana deslizante (1024 tokens) con atencion global completa, garantizando que la capa final sea siempre global. Para optimizar el consumo de memoria en contextos largos, las capas globales utilizan claves y valores unificados y aplican Proportional RoPE (p-RoPE). Incorpora un encoder de vision de aproximadamente 550M de parametros que permite el procesamiento de imagenes con soporte de relacion de aspecto y resolucion variables. El vocabulario es de 262K tokens y el contexto maximo alcanza los 256K tokens.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un modelo de la familia Gemma 4 (transformer) con capacidades multimodales image-text-to-text, derivado por fine-tuning del checkpoint google/gemma-4-31B-it. No se especifican el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas de RLHF o DPO en la variante heretic.
 
-Sobre el entrenamiento del modelo base, la informacion disponible indica que Gemma 4 se distribuye en variantes preentrenadas e instruidas, con modos de pensamiento configurables, soporte nativo del rol `system` y mejoras en codigo y capacidades agenticas. No se detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas concretas de RLHF o DPO. La intervencion de esta variante concreta consiste en una ablacion multidireccional SOM aplicada con Heretic v2.0.0 sobre las proyecciones `attn.o_proj` y `mlp.down_proj`, con parametros especificos por capa (direction_index por capa, direction_decay 0.00, max_weight 0.92 en atencion y 1.43 en MLP, entre otros). El resultado reportado es una reduccion de rechazos de 99/100 a 82/100 con una divergencia KL de 0,0548 frente al original.
+La innovacion tecnica declarada en las etiquetas es la combinacion de "heretic", "abliterated" y "SOM": tecnicas de modificacion de pesos orientadas a eliminar el comportamiento de rechazo del modelo base, presumiblemente mediante la identificacion y sustraccion de direcciones en el espacio de activaciones asociadas a respuestas de negativa. No se aportan detalles sobre el procedimiento exacto, el numero de capas intervenidas ni el impacto medido sobre las capacidades originales.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modos de pensamiento configurables (thinking modes).
-- Comprension de imagenes de entrada con soporte de relacion de aspecto y resolucion variables.
-- Generacion de codigo y tareas de programacion, con mejoras reportadas por el modelo base en benchmarks de coding.
-- Razonamiento matematico y resolucion de problemas multi-paso.
-- Soporte nativo de function calling / tool calling.
-- Capacidades agenticas para flujos autonomos y razonamiento multi-paso.
-- Soporte multilingue en mas de 140 idiomas.
-- Soporte nativo del rol `system` para conversaciones estructuradas.
-- Comportamiento de rechazo reducido respecto al modelo original (82/100 frentes a 99/100 segun el autor).
-- No dispone de entrada de audio en la variante 31B (el audio esta limitado a E2B, E4B y 12B en la familia Gemma 4).
+- Generacion de texto conversacional multi-turno, heredada del modelo base Gemma 4 31B it.
+- Procesamiento de imagenes junto con texto (pipeline image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y razonamiento sobre contenido grafico.
+- Respuesta a peticiones que el modelo base rechazaria, gracias a la eliminacion de las direcciones de rechazo (comportamiento "uncensored").
+- Razonamiento y codigo: capacidades presumiblemente conservadas del Gemma 4 31B it, aunque no se documenta su degradacion tras la abliteration.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado especificamente para esta variante.
+- Capacidades multilingues: no disponibles (el campo de idiomas no esta relleno).
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales con contexto largo: la ventana de 256K tokens permite mantener conversaciones multi-turno extensas o procesar documentos completos sin truncamiento, adecuado para atencion al cliente o soporte tecnico.
-- Analisis de documentos con imagenes: al aceptar entrada de imagen y texto, puede extraer informacion de capturas, diagramas o formularios combinados con texto en un mismo prompt.
-- Generacion de codigo en pipelines: el soporte de function calling y las mejoras en coding del base permiten integrarlo en herramientas de autocompletado, revision o generacion de tests dentro de flujos de CI/CD.
-- Agentes autonomos multi-paso: el soporte nativo de system prompt y tool calling facilita la construccion de agentes que planifican y ejecutan tareas con llamadas a herramientas externas.
-- Procesamiento multilingue: con mas de 140 idiomas, es util para traduccion, resumen o clasificacion de contenido en entornos internacionales.
-- Investigacion sobre alineacion y seguridad: esta variante es relevante para estudiar el efecto de las tecnicas de ablacion sobre la tasa de rechazo y la coherencia del modelo, comparando con el original mediante metricas como la divergencia KL.
-- Generacion de contenido creativo sin restricciones excesivas: orientado a casos donde el modelo original rechaza peticiones por politicas de contenido, aunque con las advertencias de calidad y sesgo correspondientes.
+- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio para analizar como la abliteration afecta al comportamiento de rechazo y que capacidades se degradan, comparando respuestas con el Gemma 4 31B it original en un entorno controlado.
+- Red teaming y evaluacion de robustez: util para probar clasificadores de contenido y filtros de seguridad, ya que genera respuestas que los modelos alineados bloquean, permitiendo validar la eficacia de las defensas.
+- Generacion de contenido creativo sin restricciones: escritura de ficcion, guiones o narrativa que aborde temas sensibles, donde el modelo base aplicaria negativas; adecuado por su tamano de 31B para mantener coherencia en textos largos.
+- Analisis de imagenes en flujos internos de investigacion: al ser image-text-to-text, puede describir y razonar sobre imagenes en entornos donde no se requiere el filtrado del modelo base, por ejemplo datasets de estudio.
+- Prototipado de asistentes conversacionales especializados: su naturaleza conversacional y su tamano permiten construir demos de atencion al cliente o asistentes de dominio acotado, siempre que se acepten los riesgos de contenido no filtrado.
+- Experimentacion academica con tecnicas de edicion de pesos: investigadores pueden usar el checkpoint para reproducir o comparar metodologias de abliteration y SOM frente a otras variantes heretic publicadas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de rendimiento publicados en la informacion disponible son los de la evaluacion propia del autor sobre rechazos y divergencia KL:
-
-| Metrica | Este modelo | Modelo original (google/gemma-4-31B-it) |
-|---|---|---|
-| Rechazos | 82/100 | 99/100 |
-| Divergencia KL | 0,0548 | 0 (por definicion) |
-
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para esta variante concreta ni para el modelo base en la documentacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (BF16): aproximadamente 62 GB solo para pesos, mas overhead de activaciones y cache KV, por lo que se requieren GPUs con 80 GB o configuraciones multi-GPU.
-- GPU recomendadas: A100 80GB, H100 80GB, o multiples GPUs (por ejemplo, 2x A100 40GB o 2x RTX 4090 24GB) para reparto de pesos.
-- En cuantizacion de 8 bits, la huella de pesos ronda los 31 GB, lo que permite su uso en una unica A100 40GB o en configuraciones de 2x RTX 4090.
-- En cuantizacion de 4 bits, la huella ronda los 16 GB, lo que permite ejecucion en una RTX 4090 24GB, aunque con perdida de calidad y sin datos publicados de esta variante en dicho formato.
-- No cabe en GPUs consumer de gama media (8-12 GB) en precision completa ni en 8 bits.
-- Opciones de despliegue: transformers (libreria declarada), vLLM, TGI y llama.cpp/GGUF si se generan conversiones (no se proporcionan archivos GGUF en el repositorio).
-- No se dispone de datos de latencia ni throughput medidos para esta variante en la informacion proporcionada.
+- VRAM estimada para inferencia en precision completa (BF16): aproximadamente 62 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica se necesitan 2 GPU de 80 GB o configuraciones equivalentes.
+- Cuantizacion a 8 bits: en torno a 31-35 GB de VRAM, viable en una A100 40 GB o H100.
+- Cuantizacion a 4 bits: en torno a 16-18 GB de VRAM, potencialmente ejecutable en una RTX 4090 (24 GB) o RTX 3090, aunque no se publican pesos GGUF en el repo y habria que generarlos.
+- GPU recomendadas: A100 80 GB, H100 80 GB para precision completa; A100 40 GB o L40S para 8 bits; RTX 4090/3090 para 4 bits con margen ajustado.
+- Opciones de despliegue: transformers (libreria declarada); vLLM, TGI, llama.cpp u Ollama no estan confirmados para esta variante, y la falta de pesos GGUF obliga a conversion previa para llama.cpp/Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Notas |
-|---|---|---|---|---|---|
-| richardyoung/gemma-4-31B-it-SOM-heretic | 31,3B (denso) | 256K | Texto, imagen | Apache 2.0 (repo) | Variante decensored con ablacion SOM |
-| google/gemma-4-31B-it | 30,7B (denso) | 256K | Texto, imagen | Licencia Gemma 4 | Modelo base original, tasa de rechazo 99/100 |
-| Gemma 4 26B A4B | 26B totales, 4B activos (MoE) | 256K | Texto, imagen | Licencia Gemma 4 | Alternativa MoE de la misma familia, menor coste de inferencia |
-| Gemma 4 12B Unified | 11,95B (denso) | 256K | Texto, imagen, audio | Licencia Gemma 4 | Menor tamano, encoder-free, incluye audio |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|---|
+| gemma-4-31B-it-SOM-heretic (este) | 31,3 B | no disponible | Si (image-text-to-text) | apache-2.0 declarada | Gated | Variante abliterated no oficial |
+| google/gemma-4-31B-it | 31,3 B (presumible) | no disponible | Si | licencia Gemma de Google | Gated | Modelo base oficial, alineado |
+| Otras variantes heretic/abliterated de la familia Gemma | variable | no disponible | variable | variable | variable | No se dispone de datos concretos en la informacion proporcionada |
 
-La comparativa con modelos de otros fabricantes no esta disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ablacion SOM reduce los rechazos, pero puede degradar la coherencia y la calidad de las respuestas en dominios sensibles; la divergencia KL de 0,0548 indica un cambio medible respecto al modelo original.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, potencialmente incrementado por la modificacion de pesos en las proyecciones de atencion y MLP.
-- La eliminacion de comportamientos de rechazo puede facilitar la generacion de contenido danino, sesgado o inapropiado; no se han publicado evaluaciones de seguridad para esta variante.
-- Sesgos conocidos del modelo base no documentados en la informacion disponible; se recomienda auditoria propia antes de uso en produccion.
-- La licencia declarada en el repositorio es Apache 2.0, pero el modelo base remite a la licencia especifica de Gemma 4; es necesario verificar la compatibilidad para uso comercial.
-- No se proporcionan pesos cuantizados (GGUF, AWQ, GPTQ) en el repositorio, lo que limita el despliegue en hardware consumer sin conversion propia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria ni benchmarks independientes.
-- La entrada de audio no esta soportada en la variante 31B.
-- El contexto de 256K requiere tecnicas de gestion de cache KV para no agotar memoria en despliegues de una sola GPU.
+- La abliteration elimina las negativas de seguridad: el modelo puede generar contenido danino, ilegal o sensible sin filtro, lo que lo hace inadecuado para aplicaciones de cara al publico sin capas de moderacion adicionales.
+- Riesgo elevado de alucinacion y de degradacion de capacidades: la edicion de pesos puede afectar al razonamiento, al codigo y a la fidelidad factual respecto al Gemma 4 31B it original; no se documenta ninguna evaluacion al respecto.
+- Licencia ambigua: el repo declara apache-2.0, pero el modelo base es de Google y su licencia original (Gemma) impone condiciones de uso; la redistribucion y el uso comercial de esta variante deben revisarse con cuidado.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la integracion en pipelines automatizados.
+- Idiomas no declarados: no hay garantia documentada de soporte multilingue mas alla del comportamiento heredado del modelo base.
+- Contexto no documentado: se desconoce la ventana de contexto efectiva de esta variante.
+- Sin cuantizaciones publicadas: no hay GGUF ni AWQ/GPTQ en el repo, lo que complica el despliegue en hardware de consumo.
+- Traccion minima: 65 descargas y 0 likes; no hay evidencia de comunidad, issues resueltos ni validacion independiente.
+- Sin benchmarks: no se puede verificar que las capacidades del modelo base se conserven tras la intervencion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/richardyoung/gemma-4-31B-it-SOM-heretic
+- Hugging Face: https://huggingface.co/richardyoung/gemma-4-31B-it-SOM-heretic
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub de Google Gemma: https://github.com/google-gemma
-- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentacion de Gemma: https://ai.google.dev/gemma/docs/core
-- Informe tecnico (arXiv): https://arxiv.org/abs/2607.02770
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Pagina de modelos Gemma de Google DeepMind: https://deepmind.google/models/gemma/
-- Proyecto Heretic: https://heretic-project.org
+- Paper referenciado (arxiv:2607.02770): https://arxiv.org/abs/2607.02770
+- Paper referenciado (arxiv:2611.17846): https://arxiv.org/abs/2611.17846

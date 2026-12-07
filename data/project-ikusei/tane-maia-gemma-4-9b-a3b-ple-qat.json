@@ -31,8 +31,8 @@
     "image-text-to-text",
     "en",
     "dataset:Project-Ikusei/Project-Ikusei-MAIA-Mix",
-    "base_model:google/gemma-4-E2B-it",
-    "base_model:finetune:google/gemma-4-E2B-it",
+    "base_model:Project-Ikusei/Tane-Heretic-Gemma-4-E2B",
+    "base_model:finetune:Project-Ikusei/Tane-Heretic-Gemma-4-E2B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

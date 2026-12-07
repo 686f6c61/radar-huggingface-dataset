@@ -2,89 +2,96 @@
 
 ## Resumen
 
-fitkoc-qwen-v4-gguf es un ajuste fino (finetune) del modelo Qwen3-4B-Instruct-2507, publicado por el usuario foqunty en Hugging Face y distribuido exclusivamente en formato GGUF para su uso con llama.cpp y Ollama. El modelo parte de la arquitectura Qwen3 de Alibaba, un transformer denso de aproximadamente 4.022 millones de parámetros (4B), y ha sido entrenado y convertido mediante Unsloth, una herramienta que acelera el ajuste fino y la exportación a cuantizaciones GGUF. La única cuantización publicada es Q4_K_M, lo que reduce el peso del repositorio a unos 2,5 GB.
+FitCoach v4 es un modelo de lenguaje especializado en conversación sobre gimnasio y nutrición en turco, distribuido en formato GGUF con cuantización Q4_K_M. Se trata de un ajuste fino mediante LoRA sobre Qwen3-4B-Instruct-2507, desarrollado por Sedat Çoban (usuario foqunty en Hugging Face), que fusiona la adaptación con el modelo base y lo cuantiza para su uso en Ollama y llama.cpp. El modelo cuenta con 4.022.468.096 parámetros y un repositorio de 2,5 GB.
 
-El interés de este modelo es limitado pero concreto: se trata de un derivado comunitario de Qwen3-4B-Instruct-2507, una base ya de por sí competente en instrucciones, razonamiento y código, adaptada presumiblemente a un dominio o estilo particular (el nombre "fitkoc" no se explica en la model card). Al estar en GGUF Q4_K_M, puede ejecutarse en hardware de consumo modesto, lo que lo hace atractivo para prototipos locales y despliegues en CPU o GPU de gama media.
+El problema que resuelve es concreto: actuar como entrenador conversacional que invoca cuatro herramientas (tool calling) para gestionar información de entrenamiento y nutrición dentro de la aplicación FitCoach. No es un modelo de propósito general, sino un componente de producto afinado para un dominio muy específico y un único idioma.
 
-No obstante, la información publicada es muy escasa: no se documentan datos de entrenamiento, licencia, idiomas, benchmarks ni el propósito del ajuste. Cualquier evaluación seria debe remitirse al modelo base Qwen3-4B-Instruct-2507, cuyas especificaciones sí están documentadas por el autor original.
+Su relevancia actual radica en ser un ejemplo de ajuste fino pequeño y desplegable en local: un modelo de 4B cuantizado a Q4_K_M que cabe en hardware de consumo y se integra directamente con Ollama mediante un comando. La model card reporta mejoras medibles frente a su versión anterior (v3) en precisión de invocación de herramientas, aunque los números absolutos siguen siendo modestos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3) |
-| Parametros totales | 4.022.468.096 (~4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen3-4B-Instruct-2507 soporta 262.144 tokens nativos, ampliables; no confirmado para este finetune) |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | no disponible (el modelo base es multilingue, con especial enfasis en ingles y chino) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors solo como referencia de parametros en el repo base) |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino LoRA fusionado |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada en el repo) |
+| Idiomas soportados | Turco (tr) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3-4B-Instruct-2507: un transformer decoder-only denso con atención por grupos (GQA), normalización RMSNorm y embeddings rotatorios (RoPE). Qwen3-4B-Instruct-2507 es la variante "instruct" no-thinking de la familia Qwen3, optimizada para respuestas directas sin modo de razonamiento extendido. Sobre esta base, foqunty aplicó un ajuste fino supervisado (SFT) mediante Unsloth y exportó el resultado a GGUF en cuantización Q4_K_M.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de la familia Qwen3. Sobre esa base se aplicó un ajuste fino LoRA (repositorio `foqunty/fitkoc-qwen-v4-lora`) orientado a conversación casual sobre gimnasio y nutrición y a la invocación de cuatro herramientas específicas. Posteriormente, la adaptación LoRA se fusionó con el modelo base y el resultado se cuantizó a GGUF Q4_K_M, generando un artefacto de 2,5 GB listo para Ollama y llama.cpp.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni las técnicas de alineación aplicadas en el finetune. La model card únicamente indica que el entrenamiento se realizó "2x más rápido con Unsloth" y que se incluye un Modelfile de Ollama para despliegue. No se documentan innovaciones técnicas adicionales más allá de las propias del modelo base.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí indica que el repositorio incluye un fichero `system` con el prompt de sistema con el que se entrenó la versión v4, de modo que `ollama run` lo utiliza automáticamente; para tool calling se recomienda usar el Modelfile o la aplicación, que ejecuta las herramientas. La evaluación se realizó sobre un conjunto de test escrito a mano, comparando contra la versión v3.
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones generales, heredadas de Qwen3-4B-Instruct-2507.
-- Razonamiento multi-paso y resolución de problemas, en la línea del modelo base.
-- Generación de código y matemáticas a nivel de un modelo de 4B.
-- Soporte de tool calling y function calling (capacidad del modelo base Qwen3, no verificada específicamente en este finetune).
-- Capacidades multilingües del modelo base (inglés, chino y otros idiomas), no confirmadas para este ajuste.
-- Compatibilidad con llama.cpp (`llama-cli`, `llama-mtmd-cli`) y Ollama mediante el Modelfile incluido.
-- No se documentan capacidades de visión, audio ni modo thinking explícito en este finetune.
+- Generación de texto conversacional en turco sobre temática de gimnasio y nutrición.
+- Tool calling: invocación de cuatro herramientas definidas por la aplicación FitCoach.
+- Conversación multi-turno orientada a un dominio acotado (entrenamiento y dieta).
+- Integración directa con Ollama mediante el comando `ollama run hf.co/foqunty/fitkoc-qwen-v4-gguf:Q4_K_M`.
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de visión, audio, matemáticas avanzadas ni razonamiento de propósito general más allá de lo heredado de Qwen3-4B-Instruct.
 
 ## Casos de uso
 
-- Prototipado local en estaciones de trabajo: al ser un GGUF Q4_K_M de ~2,5 GB, puede cargarse en llama.cpp u Ollama en portátiles con 8 GB de RAM, lo que permite experimentar con un modelo de 4B sin infraestructura cloud.
-- Asistentes conversacionales de dominio específico: si el finetune "fitkoc" está orientado a un vertical concreto (no documentado), podría usarse como chatbot especializado; conviene validar su comportamiento antes de producción.
-- Generación de código en entornos con recursos limitados: para autocompletado o explicación de fragmentos en editores locales, aprovechando la base Qwen3-4B-Instruct-2507.
-- Pipeline de CI/CD para tareas de texto: clasificación, resumen o extracción de entidades en lotes pequeños, ejecutando el modelo en CPU con llama.cpp.
-- Educación y experimentación: como ejemplo práctico de finetune con Unsloth y exportación a GGUF para quienes aprenden el flujo completo.
-- Despliegue en dispositivos edge: con 2,5 GB de pesos, es viable en mini-PC o Raspberry Pi de gama alta (con expectativas de latencia moderadas).
-- Base para nuevos finetunes: al ser un GGUF, no es directamente reentrenable, pero sirve como referencia de comportamiento del ajuste original.
+- Asistente conversacional de gimnasio dentro de la app FitCoach: el modelo gestiona diálogos sobre rutinas y nutrición e invoca las cuatro herramientas de la aplicación para consultar o registrar datos, gracias al ajuste específico sobre ese flujo.
+- Recomendación de rutinas de entrenamiento: al estar afinado sobre conversación de fitness en turco, responde con terminología y estructura propias del dominio sin necesidad de prompts extensos.
+- Seguimiento nutricional conversacional: interpreta consultas sobre dietas y comidas y puede derivar a las herramientas de la app para persistir o recuperar información.
+- Despliegue local en hardware de consumo: al ser un GGUF de 4B en Q4_K_M (2,5 GB), puede ejecutarse en portátiles y equipos sin GPU dedicada mediante Ollama o llama.cpp.
+- Prototipado de asistentes verticales en turco: sirve como referencia de cómo adaptar un modelo de 4B a un dominio estrecho con LoRA y cuantización para producción ligera.
+- Integración en pipelines de aplicaciones móviles o de escritorio: el formato GGUF y la compatibilidad con Ollama facilitan empaquetar el modelo junto a la lógica de herramientas en el cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card reporta una evaluación propia sobre un conjunto de test escrito a mano, comparando v4 con v3 y con el Qwen base:
+
+| Metrica | v3 | v4 | Qwen base |
+|---|---|---|---|
+| Llamadas innecesarias (sobre 79) | 32/79 | 26/79 | 5/79 |
+| Herramienta correcta | 57,1% | 71,4% | no disponible |
+| Escenarios equilibrados: información completa conservada | no disponible | 8/8 | no disponible |
+| Escenarios equilibrados: "petición satisfecha" | 6/11 | 7/11 | no disponible |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~2,5-3 GB en Q4_K_M (pesos) más overhead de contexto; en la práctica, 4-6 GB de VRAM/RAM para contextos moderados.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti, RTX 4090 (sobrada); A100/H100 no necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM; también en CPU con 8 GB de RAM.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf foqunty/fitkoc-qwen-v4-gguf --jinja`), Ollama (Modelfile incluido), y potencialmente otros runners compatibles con GGUF.
-- Latencia y throughput estimados: no disponibles; dependerán del hardware y del backend.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con la cuantización Q4_K_M publicada (tamaño del fichero 2,5 GB más overhead de contexto).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; tarjetas como RTX 3060, RTX 4060 o superiores son suficientes. Para mayor throughput, A100 o H100 no aportan ventaja significativa dado el tamaño del modelo.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer actuales y también en CPU mediante llama.cpp u Ollama.
+- Opciones de despliegue: Ollama (soporte nativo vía `ollama run`), llama.cpp; no se documenta soporte específico para vLLM o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| fitkoc-qwen-v4-gguf | ~4B | no disponible | no disponible | GGUF Q4_K_M | Hugging Face (0 descargas) |
-| Qwen3-4B-Instruct-2507 (base) | ~4B | 262.144 tokens (nativo) | Apache 2.0 (modelo base) | safetensors, GGUF | Hugging Face oficial |
-| Llama 3.2 3B Instruct | ~3B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face oficial |
-| Phi-3.5-mini-instruct | ~3,8B | 128.000 tokens | MIT | safetensors, GGUF | Hugging Face oficial |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| FitCoach v4 (este modelo) | 4,02B | no disponible | Turco | Apache 2.0 | GGUF Q4_K_M | Afinado para fitness y tool calling en turco |
+| Qwen3-4B-Instruct-2507 (base) | ~4B | no disponible | Multilingue | Apache 2.0 | safetensors, GGUF | Modelo generalista; la model card reporta 5/79 llamadas innecesarias frente a 26/79 de v4 |
+| FitCoach v3 (`foqunty/fitkoc-qwen-gguf`) | ~4B | no disponible | Turco | Apache 2.0 | GGUF | Versión anterior; peor precisión de herramienta (57,1% frente a 71,4%) |
 
-La comparación directa con el modelo base es la más relevante: fitkoc-qwen-v4-gguf es un derivado no oficial, sin licencia declarada ni benchmarks, mientras que Qwen3-4B-Instruct-2507 ofrece documentación completa y licencia Apache 2.0. Para uso en producción, el modelo base es la opción recomendada salvo que se valide específicamente el comportamiento del finetune.
+No se dispone de datos de benchmarks estándar para comparar con otros modelos de 4B de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o evitar el despliegue en producción.
-- Sin documentación de datos de entrenamiento: riesgo de sesgos desconocidos y de comportamientos no alineados introducidos por el finetune.
-- Riesgo de alucinación inherente a modelos de 4B, especialmente en dominios especializados no cubiertos por el dataset de ajuste.
-- Solo una cuantización disponible (Q4_K_M): no hay opciones de mayor precisión (Q8, FP16) ni de menor tamaño (Q2, Q3) para distintos presupuestos de hardware.
-- Contexto no confirmado: aunque el modelo base soporta 262K tokens, el finetune podría haber reducido la ventana efectiva; no hay datos al respecto.
-- Idiomas no documentados: no se garantiza un buen rendimiento en castellano; el modelo base está optimizado para inglés y chino.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria, lo que aumenta el riesgo de artefactos defectuosos o comportamiento impredecible.
-- El nombre "fitkoc" no se explica: se desconoce el dominio o propósito del ajuste, lo que dificulta evaluar su idoneidad para casos concretos.
+- Dominio muy restringido: entrenado para conversación de gimnasio y nutrición en turco; su rendimiento fuera de ese ámbito no está evaluado y probablemente sea inferior al del Qwen3-4B base.
+- Alto ratio de llamadas innecesarias a herramientas (26/79 en el test propio), muy por encima del modelo base (5/79); en producción conviene añadir validación o filtros antes de ejecutar herramientas.
+- Precisión de herramienta correcta del 71,4%: implica que aproximadamente una de cada cuatro invocaciones selecciona la herramienta equivocada en el conjunto de evaluación del autor.
+- Sesgos conocidos: no documentados en la información disponible; al estar afinado solo en turco, puede reflejar sesgos culturales y lingüísticos del dataset de ajuste.
+- Riesgo de alucinación: no cuantificado; como modelo conversacional de dominio, puede generar recomendaciones de entrenamiento o nutrición sin base y sin las salvaguardas de un modelo generalista.
+- Limitaciones de idioma: solo turco declarado; el soporte multilingüe de Qwen3 puede degradarse tras el ajuste.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe conservarse la atribución y las condiciones de la licencia; conviene verificar también las condiciones del modelo base Qwen3.
+- Caveat para producción: el prompt de sistema con el que se entrenó está en el fichero `system`; usar un prompt distinto puede alterar el comportamiento y la precisión de tool calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/foqunty/fitkoc-qwen-v4-gguf
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Modelo base Qwen3-4B-Instruct-2507 (referencia): https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Documentación de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
+- Modelo base LoRA (v4): https://huggingface.co/foqunty/fitkoc-qwen-v4-lora
+- Versión anterior v3: https://huggingface.co/foqunty/fitkoc-qwen-gguf
+- Aplicación FitCoach: https://github.com/foqunty/fitkoc-app
+- Código de ajuste fino: https://github.com/foqunty/fitkoc-finetune
+- Modelfile para tool calling: https://github.com/foqunty/fitkoc-finetune/blob/main/Modelfile

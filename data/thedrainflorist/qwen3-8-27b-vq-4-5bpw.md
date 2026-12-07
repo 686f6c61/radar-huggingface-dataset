@@ -2,90 +2,103 @@
 
 ## Resumen
 
-TheDrainFlorist/Qwen3.8-27B-VQ-4.5bpw es una cuantización vector-quantized (VQ) del modelo Qwen3.8-27B de Alibaba, diseñada específicamente para ejecutarse en Apple Silicon mediante la librería MLX. El autor la presenta como una alternativa más compacta y fiel que las conversiones afines tradicionales: ocupa 14.45 GiB (0.50 GiB menos que una conversión affine de 4 bits) y, según sus mediciones, se acerca un 12% más al modelo bf16 original en términos de divergencia KL (40.3 millinats frente a 45.8). El modelo base, Qwen3.8-27B, es un transformer denso de 27B parámetros con capacidades multimodales (visión y texto), pero esta cuantización, aunque incluye el vision tower en el checkpoint, no lo carga en tiempo de ejecución con `mlx-lm`, por lo que en la práctica funciona solo como modelo de texto.
+Qwen3.8-27B-VQ-4.5bpw es una cuantización vectorial (vector quantization, VQ) del modelo Qwen3.8-27B de Alibaba Qwen, publicada por el usuario TheDrainFlorist para su ejecución en Apple Silicon mediante la librería MLX. El repositorio no contiene el modelo original, sino una conversión de sus pesos a aproximadamente 4,5 bits por peso usando un esquema de cuantización vectorial en lugar de la cuantización afín escalar que emplea `mlx-lm` de serie. El resultado ocupa 14,45 GiB en disco, ligeramente por debajo de la conversión afín de 4 bits del mismo autor (14,95 GiB) y con una divergencia menor respecto al modelo bf16 de referencia.
 
-La relevancia de este artefacto radica en que permite ejecutar un modelo de 27B en equipos con 16 GB de RAM unificada, un umbral crítico para muchos Macs. El autor ha publicado mediciones detalladas de fidelidad (KL, top-1 agreement, perplexity) comparando su VQ con conversiones afines propias, aunque advierte que no ha realizado benchmarks de rendimiento ni de tareas. El repositorio incluye el runtime VQ embebido en el checkpoint (`model.py`), por lo que funciona con `mlx-lm` sin parches adicionales.
+El interés de esta ficha es doble. Por un lado, documenta una técnica de compresión poco habitual en el ecosistema MLX: la cuantización vectorial con códecs por grupo, implementada en un `model.py` empaquetado dentro del propio checkpoint, de modo que funciona con `mlx-lm` sin parches. Por otro, ejemplifica una práctica de evaluación poco frecuente en releases comunitarios: el autor publica métricas de divergencia KL frente al profesor bf16 sobre tres corpus (prosa, código y texto literario) y advierte explícitamente de que la perplejidad no ordena correctamente estas conversiones.
+
+El modelo base declarado es Qwen3.8-27B, un transformer denso de la familia Qwen3.5 según la etiqueta de arquitectura del repositorio. Los safetensors del checkpoint suman 19.067.833.584 parámetros, un dato que no coincide con la denominación "27B" del modelo base y que conviene tratar con cautela. La licencia declarada es Apache 2.0 y el idioma soportado según la model card es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con vision encoder (base Qwen3.8-27B) + cuantización VQ en MLP |
-| Parametros totales | 19.371.838.704 (según safetensors; el modelo base declara 27B) |
+| Arquitectura | Transformer denso (etiqueta `qwen3_5`); runtime VQ empaquetado en `model.py` |
+| Parametros totales | 19.067.833.584 (según safetensors); el modelo base se denomina 27B |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la ficha) |
-| Tipos de cuantizacion | VQ 4.5 bpw nominal (4.25 bits/peso en superficie cuantizada, 8-bit en el resto) |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantización vectorial a 4,5 bits por peso (VQ-4.5bpw); el autor publica también variantes VQ-3.9bpw y VQ-4.8bpw |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX), con torre de visión bf16 de 333 tensores y 0,859 GiB incluida |
+| Tamano en disco | 14,45 GiB (repo: 15,6 GB) |
+| Libreria | `mlx-lm` (stock, sin parches) |
+| Hardware objetivo | Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-Este artefacto no es un modelo entrenado desde cero, sino una cuantización del checkpoint bf16 de Qwen3.8-27B. El modelo base es un transformer causal con 64 capas y un encoder de visión integrado, construido sobre la arquitectura de Qwen3.5. La cuantización aplica vector quantization a los tres tensores del MLP (dense MLP trio) con una geometría uniforme: cada subvector de 2 pesos se codifica con un índice de 8 bits en un codebook fp16 de 256 entradas por tensor, más una escala fp16 por cada (fila, 64 pesos). Esto resulta en 4.25 bits por peso en la superficie cuantizada; el resto de tensores del modelo se mantienen en 8 bits.
+El repositorio no entrena ningún modelo: es una conversión de pesos. La arquitectura subyacente es la del Qwen3.8-27B original, un transformer denso etiquetado como `qwen3_5`, con una torre de visión que se conserva íntegra en bf16 (333 tensores, 0,859 GiB) en todas las variantes de la escalera de cuantización. La innovación técnica del release no está en el modelo sino en el esquema de compresión: en lugar de cuantización afín por grupo (la receta estándar de `mlx_lm.convert` con `group_size` 64), se aplica cuantización vectorial, que agrupa vectores de pesos y los aproxima mediante códecs aprendidos. El autor reporta mejoras de prefill específicas por geometría (hasta 1,46x con un kernel de códecs en dispositivo para geometrías de códec grande, hasta 1,34x con una relajación de subvectores irregulares, más un arm fusionado d8 y una memoización de routing de aproximadamente el 2 %), sin afirmar una aceleración global.
 
-Los codebooks se ajustan mediante k-means en el espacio de pesos, sin usar Hessian, estadísticas de activación ni corpus de calibración. El ajuste no está seedeado, por lo que el artefacto es reproducible en receta y geometría pero no bit a bit; el autor cita un suelo de 2.085 millinats de variación entre ajustes. No hubo entrenamiento adicional ni fine-tuning: la cuantización es puramente post-hoc.
+El runtime se distribuye dentro del checkpoint como `model.py`, autocontenido desde la revisión de septiembre de 2026, tras corregir una dependencia inyectada que provocaba `ModuleNotFoundError` en instalaciones limpias de `mlx-lm`. Las revisiones posteriores actualizan únicamente el código, no los pesos. El autor menciona soporte de decodificación especulativa mediante una cabeza MTP (`mtp-head-q6.safetensors`) que funciona con una bifurcación de exo en la rama `mtp-stage1`, lanzada con `exo --mtp` o `EXO_MTP=1`; con MTP activo, exo sirve peticiones de forma secuencial, por lo que no es adecuado para cargas concurrentes o multiagente. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si el modelo base pasó por RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: al ser una cuantización del modelo base, conserva las capacidades lingüísticas de Qwen3.8-27B, incluyendo razonamiento paso a paso y comprensión de instrucciones complejas.
-- Soporte de tool calling / function calling: no se menciona explícitamente en la documentación del artefacto, pero el modelo base Qwen3.8-27B lo incorpora; no hay garantía de que la cuantización lo preserve íntegramente.
-- Capacidades de agente: el modelo base destaca en benchmarks de agente (puesto #6 en la categoría Agentic según BenchLM), pero no hay mediciones específicas para esta cuantización.
-- Multilingüismo: el modelo base soporta múltiples idiomas, pero esta versión solo declara inglés en sus metadatos; el comportamiento en otros idiomas no está verificado.
-- Visión: el checkpoint incluye el vision tower (0.859 GiB, 333 tensores), pero `mlx-lm` no lo carga, por lo que en la práctica el modelo funciona solo como texto. No se puede usar para entrada de imágenes o vídeo con el runtime estándar.
+- Generación de texto conversacional en inglés, heredada del modelo base Qwen3.8-27B.
+- Procesamiento de imágenes: todas las variantes conservan la torre de visión bf16 completa, aunque la model card no detalla tareas concretas de visión.
+- Razonamiento multi-turno y conversacional, según el `pipeline_tag` de text-generation.
+- Decodificación especulativa opcional mediante cabeza MTP, sujeta a la bifurcación de exo y con servido secuencial.
+- Ejecución en Apple Silicon con `mlx-lm` estándar, sin necesidad de parches ni módulos externos.
+- No se documentan en la información disponible soporte de tool calling, function calling, modo thinking, audio ni capacidades de agente.
 
 ## Casos de uso
 
-- Asistente local de productividad en Mac: con 13.6 GiB de memoria residente, puede ejecutarse en un Mac de 16 GB para redactar correos, resumir documentos y mantener conversaciones multi-turno sin conexión.
-- Generación de código en entornos de desarrollo: el modelo base tiene buen rendimiento en tareas de programación; esta cuantización permite usarlo en un portátil con Apple Silicon para autocompletar o explicar fragmentos de código, aunque sin mediciones específicas de calidad.
-- Prototipado de aplicaciones de IA en local: al ser compatible con `mlx-lm`, se integra fácilmente en pipelines de Python para experimentar con generación de texto, clasificación o extracción de información sin depender de APIs externas.
-- Educación e investigación: sirve como banco de pruebas para estudiar el impacto de la cuantización VQ en la fidelidad del modelo, ya que el autor publica métricas detalladas de KL y agreement frente al bf16.
-- Despliegue en entornos con restricción de memoria: su tamaño de 14.45 GiB en disco y 13.6 GiB en RAM lo hace viable en hardware con 16 GB, donde otras cuantizaciones de 4 bits no cabrían.
-- Automatización de tareas de texto en segundo plano: por su baja huella, puede ejecutarse como servicio local para procesar lotes de texto, extraer entidades o generar respuestas plantilla en aplicaciones de escritorio.
+- Inferencia local en Mac con memoria unificada: el checkpoint ocupa 14,45 GiB y el autor indica que la memoria pico iguala el tamaño en disco, por lo que un Mac con 32 GB de memoria unificada puede alojarlo con margen para el contexto y el sistema. Es el escenario principal de este release.
+- Evaluación de técnicas de cuantización: el repositorio incluye una escalera completa (VQ-3.9bpw, VQ-4.5bpw, VQ-4.8bpw, afín q2/q3/q4/q6/q8) medida sobre el mismo instrumento de KL, lo que permite estudiar el compromiso tamaño-fidelidad sin montar la infraestructura de medición.
+- Prototipado de asistentes conversacionales en inglés sobre escritorio: al ejecutarse con `mlx-lm` de serie, se integra en scripts Python locales para iterar sobre prompts y flujos multi-turno sin depender de la nube.
+- Procesamiento de documentos con componente visual: la torre de visión bf16 permite experimentar con entradas de imagen, aunque la model card no especifica tareas ni calidad, por lo que requiere validación propia.
+- Servido distribuido en una red de Macs: mediante la bifurcación de exo, se puede repartir el modelo entre varios nodos; con MTP desactivado para cargas concurrentes.
+- Investigación sobre degradación por cuantización en distintos dominios: el autor demuestra que el daño se concentra en texto literario (KL de 287,6 millinats frente a 54,4 en prosa), lo que convierte este release en un banco de pruebas para estudiar cómo afecta la compresión a géneros específicos.
+- Comparación de recetas de compresión: sirve para contrastar cuantización vectorial frente a afín a igualdad de presupuesto de bits, con datos de KL y acuerdo top-1 publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) para esta cuantización. El autor solo proporciona métricas de fidelidad frente al modelo bf16 original, medidas sobre el mismo corpus con `mlx-lm` sin modificar. La siguiente tabla resume esos datos, incluyendo las conversiones afines propias del autor como comparación:
+El autor publica métricas de divergencia KL (millinats por token, menor es mejor) frente al profesor bf16 con caché top-64, sobre 12.288 tokens y tres corpus. La tabla siguiente reproduce la medición del 17 de septiembre de 2026:
 
-| Build | Tamaño | KL a bf16 (mnats/tok) | Top-1 agreement | Perplexity |
-|---|---|---|---|---|
-| affine q2 (propia) | 8.69 GiB | 1426.9 | 46.1% | 16.435 |
-| affine q3 (propia) | 11.82 GiB | 187.8 | 79.5% | 5.832 |
-| **Este modelo (VQ 4.5)** | **14.45 GiB** | **40.3** | **90.1%** | 5.233 |
-| affine q4 (propia) | 14.95 GiB | 45.8 | 89.8% | 5.206 |
-| affine q6 (propia) | 21.21 GiB | 3.71 | 96.8% | 5.260 |
-| affine q8 (propia) | 27.48 GiB | 1.25 | 98.5% | 5.241 |
-| bf16 (profesor) | 51.7 GiB | 0 | 100% | — |
+| Build | GiB | Prosa | Código | Literario | Media | Top-1 |
+|---|---|---|---|---|---|---|
+| VQ-3.9bpw | 12,47 | 140,4 | 39,8 | 581,7 | 254,0 | 86,0 % |
+| Afín q4 (del autor) | 14,95 | 67,4 | 23,2 | 314,3 | 135,0 | 90,5 % |
+| **VQ-4.5bpw (este)** | **14,45** | **54,4** | **20,9** | **287,6** | **120,9** | **90,9 %** |
+| VQ-4.8bpw | 15,45 | 61,2 | 16,5 | 207,3 | 95,0 | 91,1 % |
+| Afín q8 (del autor) | 27,48 | 3,2 | 0,6 | 4,9 | 2,9 | 98,5 % |
 
-El autor advierte que la perplexidad apenas varía entre builds de 3 bits en adelante (5.19–5.35), por lo que recomienda rankear por KL, que mide directamente la divergencia con la distribución del profesor. No hay datos de latencia ni throughput para este artefacto.
+La medición original, solo prosa y a 2.048 tokens, que el autor marca como superada y no comparable fila a fila, reporta para este modelo 14,45 GiB, KL de 40,3 millinats, 90,1 % de acuerdo top-1 y perplejidad 5,233, frente a 14,95 GiB, 45,8 millinats, 89,8 % y 5,206 de la conversión afín q4. El autor subraya dos conclusiones: el daño de esta familia se concentra en texto literario, y la perplejidad no ordena estas conversiones (la variante afín de 8 bits queda unas 40 veces más cerca de bf16 que el resto pero lee la perplejidad más alta de las cinco). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13.6 GiB de memoria residente (el tamaño en disco menos el vision tower, que `mlx-lm` no carga).
-- GPU recomendadas: cualquier Apple Silicon con al menos 16 GB de RAM unificada (M1/M2/M3/M4 en sus variantes con 16 GB o más). No es compatible con GPU NVIDIA o AMD.
-- Opciones de despliegue: `mlx-lm` (pip install mlx-lm) con el comando `python -m mlx_lm generate`. No se menciona soporte para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no medidos por el autor; no se dispone de cifras.
+- VRAM/memoria: 14,45 GiB de pesos; el autor indica que la memoria pico iguala el tamaño en disco en esta revisión. Conviene reservar margen adicional para la caché KV, cuyo tamaño depende del contexto y no se documenta.
+- Memoria unificada recomendada: 32 GB o más en Apple Silicon para operar con contexto holgado; 24 GB es el mínimo teórico ajustado.
+- GPU: no aplica CUDA. El runtime es MLX, específico de Apple Silicon (series M1, M2, M3, M4 y posteriores).
+- Cabe en GPU de consumo: sí, en Mac con memoria unificada suficiente; no es ejecutable en GPU NVIDIA o AMD por la dependencia de MLX.
+- Despliegue: `mlx-lm` estándar (runtime incluido en el checkpoint); servido distribuido mediante la bifurcación de exo (`mtp-stage1`) con `exo --mtp` para decodificación especulativa.
+- Latencia y throughput: no disponibles de forma agregada. El autor reporta mejoras de prefill por geometría (hasta 1,46x y 1,34x en las configuraciones afectadas) y un 2 % por memoización de routing, sin cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-La comparación más directa es con otras cuantizaciones del mismo modelo base. El autor compara su VQ con conversiones afines propias (no comunitarias), ya que no existían builds MLX publicados de Qwen3.8-27B en el momento del lanzamiento. Frente a la affine q4 (la más cercana en tamaño), el VQ es 0.50 GiB más pequeño y un 12% más cercano al bf16 en KL, con 0.3 puntos más de top-1 agreement. Frente a la affine q6, que es 6.76 GiB más grande, el VQ pierde claramente en fidelidad (40.3 vs 3.71 millinats), lo que indica que el VQ deja de ser ventajoso por encima de ~5 bits por peso.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-VQ-4.5bpw | 19,07 B (safetensors) | No disponible | MLX safetensors, 14,45 GiB | Apache 2.0 | Hugging Face, 67 descargas |
+| Qwen3.8-27B (bf16, base) | 27 B nominales | No disponible | safetensors, 51,7 GiB | Apache 2.0 | Hugging Face |
+| Afín q4 del mismo autor | 19,07 B | No disponible | MLX safetensors, 14,95 GiB | Apache 2.0 | Incluido como comparador |
+| Afín q8 del mismo autor | 19,07 B | No disponible | MLX safetensors, 27,48 GiB | Apache 2.0 | Incluido como comparador |
 
-No se dispone de comparaciones con cuantizaciones GGUF de otros proveedores (p. ej., unsloth) porque no hay datos públicos de rendimiento de esas builds en tareas estándar.
+La comparación relevante es interna a la escalera del autor, porque en el momento del release no existía ninguna cuantización en formato MLX publicada de este modelo base. Frente a la conversión afín de 4 bits, esta variante es 0,50 GiB más pequeña, un 12 % más cercana a bf16 en el instrumento de tres corpus (120,9 frente a 135,0 millinats de media) y con 0,4 puntos más de acuerdo top-1. Frente a la afín de 8 bits, está mucho más lejos del profesor (120,9 frente a 2,9 millinats) a cambio de casi la mitad de tamaño. No se dispone de comparaciones con cuantizaciones GGUF de la comunidad para este modelo base.
 
 ## Limitaciones y advertencias
 
-- Sin mediciones de rendimiento: no hay benchmarks de tareas ni de throughput para este artefacto; las únicas métricas son de fidelidad frente al bf16.
-- Comparadores propios: las conversiones afines usadas como referencia son del propio autor, no artefactos de terceros, lo que debilita la evidencia comparativa.
-- Perplexity poco discriminante: en esta familia de modelos, la perplexity no permite rankear builds; hay que usar KL.
-- Límite de la técnica: por encima de ~5 bits por peso, la cuantización afín supera a la VQ en este modelo; el autor detiene su colección deliberadamente por debajo de ese umbral.
-- Sin soporte de visión en la práctica: aunque el checkpoint incluye el vision tower, `mlx-lm` no lo carga, por lo que no se puede usar para entrada de imágenes o vídeo.
-- Idioma limitado: solo se declara inglés; el comportamiento en otros idiomas no está verificado.
-- Reproducibilidad no bit a bit: el ajuste de codebooks no está seedeado, por lo que dos builds del mismo proceso pueden diferir ligeramente.
-- Riesgo de alucinación y sesgos: no se han evaluado específicamente para esta cuantización; se heredan los del modelo base, que no están documentados en esta ficha.
+- Idioma: la model card declara únicamente inglés; no hay evidencia de calidad en castellano ni en otros idiomas para esta conversión.
+- Discrepancia de parámetros: los safetensors suman 19,07 B mientras el modelo base se denomina 27B; conviene verificar el conteo real antes de planificar despliegues.
+- Divergencia no trivial respecto a bf16: 120,9 millinats de KL medios y 90,9 % de acuerdo top-1 implican que aproximadamente uno de cada diez tokens elegidos difiere del profesor; en texto literario la divergencia es 5,3 veces mayor que en prosa.
+- Riesgo de alucinación: inherente al modelo base y no caracterizado en esta conversión; la cuantización puede amplificarlo en dominios de baja frecuencia.
+- La perplejidad no es una métrica fiable para comparar estas variantes, según demuestra el propio autor; usar KL o evaluaciones de tarea.
+- Contexto máximo no documentado: no se puede garantizar el comportamiento en ventanas largas.
+- Dependencia de plataforma: MLX limita la ejecución a Apple Silicon; no hay ruta CUDA.
+- Decodificación especulativa MTP: requiere una bifurcación no oficial de exo y desactiva el procesamiento por lotes, lo que la hace inadecuada para cargas concurrentes.
+- Madurez del release: 67 descargas y 1 like; el historial incluye una reparación de bundle por un fallo de carga en `mlx-lm` limpio, lo que aconseja validar la carga en el entorno propio antes de producción.
+- Licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base deben verificarse de forma independiente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/TheDrainFlorist/Qwen3.8-27B-VQ-4.5bpw
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Guía local de Qwen3.8-27B (Substack): https://linas.substack.com/p/qwen3-8-27b-local-guide
-- Perfil de benchmarks de Qwen3.8-27B (BenchLM): https://benchlm.ai/models/qwen3-8-27b
-- Cuantización GGUF de unsloth (referencia alternativa): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Bifurcación de exo con soporte MTP: https://github.com/noahzelezny/exo
+- Herramienta Knurlogic citada en el changelog: https://github.com/noahzelezny/Knurlogic

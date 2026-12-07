@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "PreTrainBench/claude-opus-5.5-1048-gpu-hours",
+  "slug": "pretrainbench-claude-opus-5-5-1048-gpu-hours",
+  "author": "PreTrainBench",
+  "url": "https://huggingface.co/PreTrainBench/claude-opus-5.5-1048-gpu-hours",
+  "created_at": "2026-11-09T15:21:55.000Z",
+  "updated_at": "2026-12-07T00:24:44.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "ocelot",
+    "text-generation",
+    "from-scratch",
+    "custom_code",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 182,
+  "trending_score": 0,
+  "parameters": 1795286016,
+  "parameters_human": "1.80B",
+  "storage_bytes": 7181175960,
+  "storage_human": "7.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

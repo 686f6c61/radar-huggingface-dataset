@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Code Security Auditor v2 es un adaptador LoRA de tipo PEFT publicado por el usuario shivanshDIMRI sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct. Su propósito es especializar un modelo pequeño de generación de código en la auditoría de seguridad: detectar vulnerabilidades en código fuente, asignar identificadores CWE de MITRE, estimar severidad CVSS, explicar el vector de explotación y proponer un parche corregido listo para producción.
+Code Security Auditor v2 es un adaptador LoRA sobre el modelo base Qwen2.5-Coder-1.5B-Instruct, publicado por el usuario shivanshDIMRI. Su proposito es especializar un modelo de codigo pequeno en la auditoria de seguridad de codigo fuente: detectar vulnerabilidades, clasificarlas con identificadores CWE de MITRE y severidades CVSS, explicar el vector de explotacion y proponer un parche corregido listo para produccion. El entrenamiento se ha realizado sobre 4.568 trazas ChatML multilingues que cubren Rust, Java, Ruby, PHP, Python, C/C++, Go, JavaScript/TypeScript y Solidity.
 
-El adaptador se ha entrenado sobre 4.568 trazas conversacionales en formato ChatML centradas en escenarios CVE/CWE multilingües, con especial énfasis en Rust, Java, Ruby y PHP (más de 1.100 ejemplos por lenguaje), y cobertura adicional de Python, C/C++, Go, JavaScript/TypeScript y Solidity. Incluye aproximadamente un 15 % de fragmentos ya securizados como controles negativos para calibrar falsos positivos.
+La relevancia de este adaptador radica en su enfoque: en lugar de un modelo generalista de gran tamano, se opta por un LoRA de rango 16 sobre un base de 1.500 millones de parametros, lo que permite ejecutar auditorias de seguridad en hardware de consumo y desplegar el modelo en pipelines de CI/CD o como bot de pre-commit. El autor incluye un workflow de GitHub Actions y hooks de pre-commit en el repositorio asociado, ademas de un notebook de demostracion en Colab.
 
-Es relevante porque aborda una tarea de nicho (revisión de seguridad de código) con un modelo de solo 1.500 millones de parámetros y licencia Apache 2.0, lo que permite despliegue local en hardware de consumo. El repositorio ocupa 0,3 GB y contiene únicamente los pesos del adaptador, no el modelo base completo. El modelo está pensado exclusivamente para inglés.
+El modelo se distribuye unicamente como pesos de adaptador PEFT en safetensors (0,4 GB de repositorio), con licencia Apache 2.0 heredada del modelo base. La model card esta redactada en ingles y el unico idioma declarado es el ingles, aunque el modelo base Qwen2.5-Coder tiene cobertura multilingue mas amplia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder) con adaptador LoRA (PEFT) |
-| Parámetros totales | 1.500 millones en el modelo base; adaptador LoRA con r=16 sobre 7 módulos de proyección |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Qwen2.5-Coder-1.5B-Instruct) |
-| Tipos de cuantización | No disponible (el adaptador se publica en safetensors; cuantización posible vía el modelo base, no documentada) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador LoRA PEFT); requiere cargar el modelo base por separado |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder) con adaptador LoRA |
+| Parametros totales | 1.500 millones (modelo base) + adaptador LoRA de rango 16 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el base Qwen2.5-Coder-1.5B-Instruct soporta 32.768 tokens, segun el modelo base) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; el adaptador se publica en bfloat16 y puede combinarse con cuantizaciones del base (GGUF, AWQ, GPTQ) mediante herramientas externas |
+| Idiomas soportados | en (declarado); el base tiene cobertura multilingue adicional |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el base en safetensors, GGUF u otro formato compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros. El ajuste se realizó mediante LoRA con rango r=16, alpha=32 y módulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. El entrenamiento se ejecutó en bfloat16 sobre una NVIDIA GeForce RTX 5070 (arquitectura Blackwell sm_120) con PyTorch 2.11+cu128.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) de rango 16 y alpha 32 aplicado sobre las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj del transformer Qwen2.5-Coder-1.5B-Instruct. El entrenamiento se realizo en precision bfloat16 sobre una NVIDIA GeForce RTX 5070 (arquitectura Blackwell, sm_120) con PyTorch 2.11 y CUDA 12.8. No se especifica el numero de pasos, la tasa de aprendizaje ni el numero de epocas.
 
-El conjunto de datos consta de 4.568 trazas ChatML de auditoría de seguridad multilingüe más 240 registros de validación estratificada. La distribución por lenguaje incluye más de 1.100 ejemplos para cada uno de Rust, Java, Ruby y PHP, con cobertura adicional de Python, C/C++, Go, JavaScript/TypeScript y Solidity. Los ejemplos cubren patrones concretos como desreferencia de punteros en `unsafe` de Rust (CWE-787/CWE-119), doble liberación y use-after-free (CWE-415/CWE-416), inyección JNDI/Log4Shell (CWE-917/CVE-2021-44228), deserialización insegura (CWE-502), inyección SQL (CWE-89), path traversal (CWE-22), XSS (CWE-79), inyección de comandos (CWE-78) y ejecución de código (CWE-94). Aproximadamente el 15 % de las muestras son fragmentos ya securizados que actúan como controles negativos para reducir falsos positivos.
+El dataset de entrenamiento consta de 4.568 trazas ChatML de auditoria de seguridad, con 240 registros de holdout estratificado para evaluacion. La composicion por lenguaje incluye mas de 1.100 ejemplos para cada uno de Rust, Java, Ruby y PHP, ademas de ejemplos de Python, C/C++, Go, JavaScript/TypeScript y Solidity. Las categorias de vulnerabilidad cubiertas incluyen desbordamientos de buffer (CWE-787, CWE-119), doble free y use-after-free (CWE-415, CWE-416), condiciones de carrera (CWE-362), desbordamiento de enteros (CWE-190), inyeccion JNDI/Log4Shell (CWE-917, CVE-2021-44228), deserializacion insegura (CWE-502), inyeccion SQL (CWE-89), path traversal (CWE-22), inyeccion de comandos (CWE-78), XSS (CWE-79), mass assignment (CWE-915), file inclusion (CWE-98) y type juggling en PHP (CWE-697). Aproximadamente un 15% de los ejemplos son fragmentos ya securizados como controles negativos para calibrar falsos positivos.
 
-No se documenta en la información disponible el uso de RLHF, DPO ni innovaciones de decodificación específicas; el entrenamiento se limita a fine-tuning supervisado sobre trazas conversacionales.
+No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales; el ajuste es exclusivamente supervisado sobre trazas de auditoria.
 
 ## Capacidades
 
-- Detección de vulnerabilidades en código fuente con asignación de identificadores CWE de MITRE.
-- Estimación de severidad mediante CVSS.
-- Explicación del vector de explotación del adversario para cada hallazgo.
-- Generación de parches corregidos listos para producción.
-- Cobertura multilingüe de lenguajes: Rust, Java, Ruby, PHP, Python, C/C++, Go, JavaScript/TypeScript y Solidity.
-- Calibración de falsos positivos mediante controles negativos ya securizados.
-- Formato conversacional ChatML con roles system/user/assistant.
-- Generación de texto en inglés (único idioma declarado).
-- No se documenta soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso.
+- Deteccion de vulnerabilidades en codigo fuente en Rust, Java, Ruby, PHP, Python, C/C++, Go, JavaScript/TypeScript y Solidity.
+- Clasificacion con identificadores CWE de MITRE y asignacion de severidad CVSS.
+- Explicacion del vector de explotacion del adversario para cada hallazgo.
+- Generacion de parches corregidos listos para produccion.
+- Calibracion de falsos positivos mediante ejemplos negativos ya securizados.
+- Formato conversacional ChatML con rol de sistema para definir el rol de auditor.
+- Integracion en CI/CD mediante GitHub Actions y hooks de pre-commit proporcionados por el autor.
+- Capacidades heredadas del base Qwen2.5-Coder-1.5B-Instruct: generacion de codigo, razonamiento sobre codigo y soporte de tool calling (no verificado especificamente en el adaptador).
+- Capacidades multilingues limitadas al ingles declarado; el base soporta mas idiomas.
 
 ## Casos de uso
 
-- Revisión de seguridad en pipelines de CI/CD: el adaptador puede invocarse sobre los diffs de un pull request para señalar CWE y severidad antes del merge, con un modelo de 1,5 B que cabe en GPU de consumo y mantiene coste bajo por revisión.
-- Auditoría de código Rust con `unsafe`: detecta desreferencias de punteros crudos, doble liberación con `Box::from_raw`, condiciones de carrera por `unsafe impl Send/Sync` y desbordamientos en layouts de asignación, un nicho poco cubierto por auditores genéricos.
-- Revisión de aplicaciones Java empresariales: identifica inyección JNDI/Log4Shell, deserialización insegura con `ObjectInputStream`, Jackson o XStream, y expresiones SpEL con riesgo de RCE.
-- Análisis de aplicaciones Rails y Ruby: detecta `YAML.load` y `Marshal.load` con riesgo de RCE, inyección de comandos vía `Kernel#open`, mass assignment y XSS por `.html_safe` o `raw`.
-- Auditoría de código PHP legado: localiza object injection por `unserialize()`, inclusión local/remota de ficheros, inyección SQL en `mysqli_query` y bypass por type juggling con magic hash.
-- Formación y concienciación en seguridad: el modelo genera explicaciones del vector de explotación junto al parche, lo que sirve como material didáctico para revisores junior en revisiones de código.
-- Triaje previo a auditoría manual: como primera pasada sobre repositorios grandes, prioriza los fragmentos con mayor severidad CVSS estimada para que el equipo humano centre el esfuerzo.
+- Auditoria automatizada en CI/CD: el workflow de GitHub Actions incluido en el repositorio permite analizar cada pull request y bloquear fusiones cuando se detectan CWE de severidad alta. El modelo cabe en una GPU de consumo, por lo que puede ejecutarse en runners autoalojados.
+- Bot de pre-commit: mediante los hooks `.pre-commit-hooks.yaml`, el modelo revisa los ficheros modificados antes de confirmar el commit, detectando patrones como `unsafe` en Rust o `unserialize()` en PHP.
+- Revision de codigo legacy en Java: el adaptador cubre mas de 1.100 ejemplos de Java centrados en JNDI/Log4Shell, deserializacion con `ObjectInputStream` y SpEL, lo que lo hace util para auditar aplicaciones empresariales antiguas.
+- Analisis de seguridad en Rust para sistemas embebidos: detecta desreferencias de punteros crudos, doble free con `Box::from_raw`, `Vec::set_len` sin inicializar y `unsafe impl Send/Sync` no seguro.
+- Auditoria de aplicaciones web en PHP y Ruby: identifica inyeccion SQL en `mysqli_query` y ActiveRecord, LFI/RFI, object injection via `unserialize()` y `YAML.load`, y XSS en ERB con `html_safe`.
+- Formacion y concienciacion en seguridad: el modelo explica el vector de explotacion paso a paso, lo que permite generar material didactico o revisiones guiadas para equipos junior.
+- Triaje de hallazgos de escaneres estaticos: dado un fragmento marcado por una herramienta SAST, el modelo puede confirmar o descartar el falso positivo y proponer el parche concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona 240 trazas de holdout estratificado, pero no reporta metricas de precision, recall, F1 ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1,5 B en bfloat16 requiere aproximadamente 3 GB de VRAM; en cuantización de 8 bits, alrededor de 1,5-2 GB; en 4 bits, en torno a 1 GB (estimaciones para el modelo base, no verificadas para el adaptador).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16; el autor entrenó en una RTX 5070 (Blackwell, sm_120).
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070, RTX 4090 y equivalentes con 8 GB o más.
-- Opciones de despliegue: transformers con PEFT (método documentado por el autor); el adaptador puede fusionarse con el modelo base para usar vLLM, TGI, llama.cpp u Ollama, aunque estas rutas no están documentadas en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el base de 1.500 millones de parametros en bfloat16 requiere aproximadamente 3 GB; con cuantizacion de 4 bits, alrededor de 1 GB. El adaptador LoRA anade unos 0,4 GB.
+- GPU recomendadas: el autor entreno en una RTX 5070 (Blackwell, sm_120); cualquier GPU con al menos 4-6 GB de VRAM es suficiente para inferencia en bfloat16.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o equivalentes con 8 GB o mas.
+- Opciones de despliegue: transformers con PEFT, vLLM (fusionando el adaptador), llama.cpp u Ollama (requiere convertir el adaptador a GGUF y fusionarlo con el base), TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| code-security-auditor-qwen (este) | 1,5 B (base) + LoRA | No disponible | Auditoría CVE/CWE multilingüe | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5 B | No disponible en esta ficha | Generación de código general | Apache 2.0 | Hugging Face |
-| Modelos de auditoría de seguridad de mayor tamaño | No disponible | No disponible | Auditoría de seguridad | No disponible | No disponible |
+| code-security-auditor-qwen (este) | 1,5B + LoRA r=16 | no disponible | Auditoria de seguridad multilingue CVE/CWE | apache-2.0 | Hugging Face (adaptador) |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | 32.768 tokens | Generacion de codigo general | apache-2.0 | Hugging Face |
+| CodeLlama-7B-Instruct | 7B | 16.384 tokens | Generacion de codigo general | Llama 2 custom | Hugging Face |
+| StarCoder2-3B | 3B | 16.384 tokens | Generacion de codigo general | BigCode OpenRAIL-M | Hugging Face |
 
-No se dispone de datos de benchmarks ni de comparativas publicadas que permitan contrastar el rendimiento de este adaptador frente a alternativas especializadas.
+La comparativa es aproximada: no existen benchmarks publicados del adaptador frente a estos modelos en tareas de auditoria de seguridad. La ventaja principal del adaptador es su especializacion y su bajo coste de despliegue; su desventaja es que no supera en conocimiento general a modelos de mayor tamano.
 
 ## Limitaciones y advertencias
 
-- El modelo solo está entrenado y declarado para inglés; las explicaciones y los parches se generan en ese idioma.
-- Riesgo de alucinación: puede inventar identificadores CWE, puntuaciones CVSS o parches que no corrigen realmente la vulnerabilidad; toda salida requiere validación humana.
-- Sesgo de dominio: el entrenamiento se concentra en Rust, Java, Ruby y PHP; la cobertura de Python, C/C++, Go, JavaScript/TypeScript y Solidity es menor y la calidad puede degradarse en esos lenguajes.
-- El adaptador no incluye el modelo base: es necesario descargar Qwen/Qwen2.5-Coder-1.5B-Instruct por separado y cargarlo con PEFT.
-- Modelo de 1,5 B: capacidad limitada para razonamientos de seguridad complejos, cadenas de explotación multi-componente o análisis de repositorios completos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre la exactitud de los hallazgos recae en el integrador.
-- No se documentan garantías de robustez frente a código ofuscado, generado o deliberadamente adversario.
+- Modelo de 1.500 millones de parametros: su capacidad de razonamiento sobre codigo complejo es inferior a la de modelos de 7B o superiores, lo que puede aumentar los falsos negativos en vulnerabilidades sutiles.
+- Solo se declara soporte de ingles; el rendimiento en otros idiomas no esta verificado.
+- Riesgo de alucinacion: puede inventar identificadores CWE, CVSS o parches que no compilan; toda salida debe validarse con pruebas y revision manual.
+- El dataset es relativamente pequeno (4.568 trazas) y esta sesgado hacia Rust, Java, Ruby y PHP; la cobertura de Python, C/C++, Go, JavaScript/TypeScript y Solidity es menor.
+- No sustituye a un analisis SAST/DAST profesional ni a una revision humana; debe usarse como capa complementaria.
+- Licencia Apache 2.0 permite uso comercial, pero el adaptador hereda las limitaciones del base Qwen2.5-Coder; conviene revisar la licencia del base por si hubiera restricciones adicionales.
+- No se han publicado evaluaciones independientes ni benchmarks; el rendimiento real en produccion es desconocido.
+- El repositorio tiene muy pocas descargas (65) y cero likes, lo que indica poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shivanshDIMRI/code-security-auditor-qwen
+- Repositorio GitHub: https://github.com/shiv677/code-security-auditor
+- Demo en Colab: https://colab.research.google.com/github/shiv677/code-security-auditor/blob/main/demo.ipynb
+- Workflow de CI/CD: https://github.com/shiv677/code-security-auditor/actions/workflows/security-audit.yml
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

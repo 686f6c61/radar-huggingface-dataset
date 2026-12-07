@@ -23,9 +23,9 @@
     "fp8",
     "region:us"
   ],
-  "likes": 544,
+  "likes": 591,
   "downloads_30d": 62978,
-  "trending_score": 373,
+  "trending_score": 381,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
   "storage_bytes": 60183664954,
@@ -56,19 +56,19 @@
       "snippet": "Qwen is an AI assistant for everyone, powered by the Qwen series models. It’s free to use, open to all, and ready to help with …Read more"
     },
     {
-      "title": "Qwen",
-      "url": "https://qwen.ai/qwenchat",
-      "snippet": "Qwen combines chain-of-thought reasoning with creative idea generation to craft narratives, develop characters, and explore plots …Read more"
-    },
-    {
-      "title": "Qwen (Qwen) - Hugging Face",
-      "url": "https://huggingface.co/Qwen",
-      "snippet": "May 16, 2025 · Qwen/BlenderWorld ... Qwen/RecreationBench ... Qwen/AgentWorldBench ... Qwen/Qwen-Image-Bench ...Read more"
-    },
-    {
       "title": "Qwen — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Qwen",
       "snippet": "Qwen (également connu sous le nom de Tongyi Qianwen, ou en chinois 通义千问) est une famille de grands modèles de langage …Read more"
+    },
+    {
+      "title": "Qwen - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Qwen",
+      "snippet": "Qwen (also known as Tongyi Qianwen, Chinese: 通义千问; pinyin: Tōngyì Qiānwèn) is a family of predominantly open-weights large …Read more"
+    },
+    {
+      "title": "Qwen",
+      "url": "https://qwen.ai/qwenchat",
+      "snippet": "Qwen combines chain-of-thought reasoning with creative idea generation to craft narratives, develop characters, and explore plots …Read more"
     }
   ]
 }

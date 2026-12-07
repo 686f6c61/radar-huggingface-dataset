@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "La solution qui accélère la croissance de votre flotte - SCALAR",
-      "url": "https://zf-scalar.com/fr/",
-      "snippet": "SCALAR, la nouvelle plateforme de gestion de flotte de ZF, connecte en temps réel vos camions, vos remorques et vos équipes. …"
-    },
-    {
-      "title": "SCALAR - ZF Platform",
-      "url": "https://app.zf-scalar.com/",
-      "snippet": "A module of the SCALAR platform."
-    },
-    {
-      "title": "Scalar — API Documentation, SDKs, API Client & Registry",
-      "url": "https://scalar.com/",
-      "snippet": "Create beautiful docs, SDKs and secure MCP servers from your API. Scalar keeps every interface in sync as your API evolves."
-    },
-    {
-      "title": "An easier way to manage and grow your fleet business - SCALAR",
-      "url": "https://zf-scalar.com/",
-      "snippet": "SCALAR, ZF’s newest fleet management platform, connects all your trucks, trailers, teams, and processes in real time so you can …"
-    },
-    {
-      "title": "GitHub - scalar/scalar: Scalar is an open-source API platform: Modern ...",
-      "url": "https://github.com/ScalaR/ScalaR",
-      "snippet": "The following frameworks have chosen Scalar API Reference as their default OpenAPI documentation UI, recognizing its developer …"
-    }
-  ]
+  "sources": []
 }

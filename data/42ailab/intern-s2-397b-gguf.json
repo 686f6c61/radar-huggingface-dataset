@@ -5,7 +5,7 @@
   "author": "42ailab",
   "url": "https://huggingface.co/42ailab/Intern-S2-397B-GGUF",
   "created_at": "2026-09-24T16:35:21.000Z",
-  "updated_at": "2026-09-25T02:15:41.000Z",
+  "updated_at": "2026-12-07T01:15:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 75,
+  "downloads_30d": 203,
   "trending_score": 0,
   "parameters": 402967084288,
   "parameters_human": "402.97B",

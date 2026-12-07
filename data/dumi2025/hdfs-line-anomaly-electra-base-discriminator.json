@@ -5,7 +5,7 @@
   "author": "Dumi2025",
   "url": "https://huggingface.co/Dumi2025/hdfs-line-anomaly-electra-base-discriminator",
   "created_at": "2026-11-12T03:47:58.000Z",
-  "updated_at": "2026-11-12T03:48:15.000Z",
+  "updated_at": "2026-12-05T23:22:00.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 43,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": 109483778,
   "parameters_human": "109.5M",

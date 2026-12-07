@@ -2,109 +2,92 @@
 
 ## Resumen
 
-Panga-Azazia/LFM2.5-350M-TTS-v3 es un ajuste fino (fine-tune) de tipo supervisado del modelo Panga-Azazia/LFM2.5-350M-TTS, publicado por el usuario Panga-Azazia en Hugging Face. Se trata de un modelo de generacion de texto de la familia LFM2 (Liquid Foundation Model 2) de Liquid AI, con 382.682.880 parametros reales (unos 383 M) y un repositorio de 0,8 GB en formato safetensors. El entrenamiento se ha realizado con las librerias TRL y Unsloth, y la tarjeta indica la etiqueta `generated_from_trainer`, lo que confirma un pipeline de SFT sobre el modelo base citado. El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo.
+LFM2.5-350M-TTS-v3 es un ajuste fino (SFT) del modelo Panga-Azazia/LFM2.5-350M-TTS, publicado por el usuario Panga-Azazia en Hugging Face. Se trata de un modelo de generacion de texto de tipo conversacional construido sobre la arquitectura LFM2 (Liquid Foundation Model 2), con 382.682.880 parametros reales segun los pesos en safetensors, lo que lo situa en la categoria de modelos ultraligeros. El nombre sugiere una orientacion hacia sintesis de voz (TTS), aunque la pipeline declarada en el repositorio es text-generation y las etiquetas no incluyen tareas de audio.
 
-El interes de la ficha radica en dos factores. Primero, la familia LFM2.5 de Liquid AI esta disenada para inferencia muy rapida en hardware modesto, incluyendo CPU, gracias a la arquitectura LFM2 descrita en su informe tecnico; segun el blog de Liquid AI, la variante LFM2.5-350M amplia el preentrenamiento de 10 a 28 billones de tokens e incorpora aprendizaje por refuerzo a gran escala. Segundo, este repositorio concreto es un fine-tune de segunda generacion (un ajuste sobre otro ajuste), con lo que conviene tratarlo como un experimento de la comunidad mas que como un artefacto con garantias de calidad.
+El modelo se ha entrenado mediante SFT con las librerias TRL y Unsloth, y se distribuye en formato transformers/safetensors. El repositorio esta marcado como gated (acceso restringido): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que limita su evaluacion directa por terceros. El tamano del repositorio es de 13,8 GB, desproporcionado respecto a los 382 millones de parametros, lo que apunta a la inclusion de multiples checkpoints o artefactos auxiliares.
 
-La informacion publicada es muy escasa: no hay tarjeta de modelo detallada, no se declaran licencia, idiomas, longitud de contexto, dataset de entrenamiento ni resultados de evaluacion. Ademas, el nombre del repositorio incluye el sufijo TTS (text-to-speech) pese a que el pipeline declarado es `text-generation` y el repositorio solo contiene pesos de lenguaje; por tanto, la capacidad de sintesis de voz no esta confirmada.
+Por su escala, el modelo es relevante para escenarios de despliegue en CPU o GPU de gama baja, prototipado rapido y experimentacion con arquitecturas LFM2. Sin embargo, la ausencia de model card detallada, licencia, idiomas declarados y resultados de evaluacion hace que su uso en produccion requiera una validacion previa por parte del equipo que lo adopte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2 (Liquid Foundation Model 2) de Liquid AI; segun el informe tecnico de la familia, se trata de una arquitectura hibrida. No se detalla en la tarjeta del repositorio |
-| Parametros totales | 382.682.880 (aproximadamente 383 M), dato real de los tensores safetensors |
-| Parametros activos | No aplica; no se indica que sea un modelo MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el repositorio solo publica pesos safetensors, sin versiones GGUF, AWQ o GPTQ |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible; el repositorio figura como acceso restringido (gated) |
-| Formato de pesos | Safetensors (libreria transformers) |
-| Pipeline declarado | text-generation |
-| Modelo base | Panga-Azazia/LFM2.5-350M-TTS |
-| Metodo de ajuste | SFT (supervised fine-tuning) con TRL y Unsloth |
-| Tamano del repositorio | 0,8 GB |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
+| Arquitectura | LFM2 (Liquid Foundation Model 2), transformer; detalles internos no disponibles |
+| Parametros totales | 382.682.880 |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura LFM2 de Liquid AI, la misma familia sobre la que se construye LFM2.5-350M. Segun el blog de Liquid AI, LFM2.5-350M es una version mejorada del modelo de 350 M con preentrenamiento ampliado de 10 a 28 billones de tokens y aprendizaje por refuerzo a gran escala, disenada para ofrecer inferencia excepcionalmente rapida tanto en GPU de nube como en CPU economicas. El informe tecnico de LFM2 describe la familia como una columna vertebral de lenguaje sobre la que se construyen variantes multimodales (LFM2-VL, LFM2-Audio) y de recuperacion de informacion (LFM2-ColBERT-350M).
+El modelo se basa en la familia LFM2 de Liquid AI, una arquitectura de transformer disenada para eficiencia en dispositivos de borde, aunque la informacion proporcionada no detalla la configuracion concreta de capas, atencion o mezcla de expertos. El identificador incluye el sufijo "TTS", lo que sugiere un ajuste orientado a tareas de texto relacionadas con sintesis de voz, pero la pipeline declarada es text-generation y no se aporta ninguna especificacion sobre tokenizador de audio, vocoder o formato de salida de audio.
 
-Sobre ese sustrato, este repositorio aplica un ajuste supervisado (SFT) mediante las librerias TRL y Unsloth, partiendo de Panga-Azazia/LFM2.5-350M-TTS, que a su vez es otro ajuste de la misma cadena. La tarjeta no especifica el numero de tokens de entrenamiento, la composicion del dataset, la presencia de etapas de RLHF o DPO, ni hiperparametros como tasa de aprendizaje, epochs o longitud de secuencia. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, destilacion, etc.). Se trata, por tanto, de un artefacto de ajuste documentado de forma minima.
+El entrenamiento se realizo mediante supervised fine-tuning (SFT) utilizando TRL y Unsloth, segun las etiquetas del repositorio. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases adicionales de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. El modelo base es Panga-Azazia/LFM2.5-350M-TTS, a su vez un ajuste de un LFM2.5 de 350M, y esta version v3 representa una iteracion posterior del mismo linaje.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` y el pipeline `text-generation` indican que el ajuste esta orientado a mantener dialogos de tipo chat.
-- Instrucciones y respuestas de formato libre: al derivar de un SFT, se espera que responda a indicaciones en lenguaje natural, aunque no hay evaluaciones publicadas que lo confirmen.
-- Soporte de tool calling / function calling: no disponible; no se menciona en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se menciona.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Vision o audio: no disponible; el repositorio no contiene modulos ni tokenizadores de audio o imagen. Aunque el nombre incluye "TTS", no hay evidencia de capacidad de sintesis de voz en los archivos publicados.
-- Ajuste eficiente posterior: el uso de Unsloth en el entrenamiento sugiere compatibilidad con flujos de fine-tuning con LoRA sobre este mismo checkpoint, si bien el repositorio no incluye adaptadores LoRA (existe un repositorio hermano con esa denominacion).
+- Generacion de texto conversacional multi-turno, segun la etiqueta "conversational".
+- Generacion de texto general mediante la pipeline text-generation de transformers.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que facilita su despliegue en infraestructura de inferencia gestionada.
+- Ajuste fino supervisado (SFT) sobre un modelo base ya orientado a TTS, aunque no se documenta si conserva capacidades de sintesis de voz.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles.
+- No se documentan modos especiales (thinking mode, vision, audio) en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivos con recursos limitados: con 383 M de parametros, el modelo puede ejecutarse en CPU o en GPU de gama baja, lo que permite desplegar un chatbot local en un portatil, una Raspberry Pi con suficiente RAM o un equipo de escritorio sin tarjeta grafica dedicada.
-- Prototipado rapido de productos conversacionales: sirve como sustituto barato de modelos mayores durante las fases de diseno de prompts, definicion de flujos de dialogo y validacion de experiencia de usuario, antes de migrar a un modelo de mayor tamano.
-- Clasificacion y etiquetado de texto en pipelines de bajo coste: tareas como categorizacion de tickets, deteccion de intencion o extraccion de campos simples pueden resolverse con generacion guiada por prompt, reduciendo el coste por peticion frente a modelos de miles de millones de parametros.
-- Generacion de texto auxiliar en entornos air-gapped: al poder ejecutarse en local sin llamadas a API externas, es utilizable en entornos con requisitos de soberania de datos o sin conexion a internet.
-- Filtrado y preprocesado de texto para otros sistemas: por ejemplo, normalizacion, resumen corto o reformulacion de entradas antes de pasarlas a un modelo mayor o a un motor de busqueda.
-- Base para experimentos de investigacion en SFT: al haber sido entrenado con TRL y Unsloth y estar etiquetado como `generated_from_trainer`, es un punto de partida reproducible para comparar tecnicas de ajuste eficiente, tasas de aprendizaje o tamanos de dataset en modelos pequenos.
-- Educacion y demostraciones tecnicas: permite ilustrar en charlas o cursos como se comporta una cadena de fine-tunes sucesivos sobre un mismo linaje de modelos, y como se degrada o mejora la calidad en cada salto.
+- Prototipado de asistentes conversacionales ligeros: con 382M de parametros, el modelo puede ejecutarse en una sola GPU consumer o incluso en CPU, lo que permite iterar rapidamente sobre prompts y flujos conversacionales antes de escalar a un modelo mayor.
+- Despliegue en dispositivos de borde: su tamano reducido lo hace candidato para entornos con memoria limitada (Raspberry Pi, moviles de gama alta, mini-PC), siempre que se valide la calidad de las respuestas en el dominio objetivo.
+- Generacion de texto de bajo coste en pipelines por lotes: para tareas de clasificacion, resumen corto o reescritura donde el coste por token es critico, un modelo de 350M puede ser suficiente y mucho mas economico que alternativas de 7B o superiores.
+- Experimentacion academica con arquitecturas LFM2: investigadores que estudien el comportamiento de modelos Liquid pueden usar este checkpoint como punto de partida para ablaciones y comparativas con otras variantes de la familia.
+- Base para ajustes finos especificos de dominio: al ser un modelo pequeno y entrenado con Unsloth, es viable reentrenarlo en una unica GPU con datasets de nicho (atencion al cliente, documentacion tecnica) en horas.
+- Evaluacion de pipelines de TTS-texto: dado el sufijo del nombre, equipos que trabajen en sistemas de sintesis de voz pueden usar el modelo para probar la fase de generacion de texto previa a la sintesis, aunque la capacidad real de audio no esta documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta del modelo no incluye tablas de MMLU, HumanEval, GSM8K ni ninguna otra metrica, y la busqueda web no aporta cifras de evaluacion para este checkpoint concreto. El blog de Liquid AI si describe el modelo base LFM2.5-350M, pero las cifras asociadas no se han recuperado en la busqueda realizada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16/BF16: aproximadamente 0,77 GB solo para los pesos, mas cache KV y activaciones; en la practica conviene reservar entre 1,5 y 2 GB.
-- VRAM estimada en INT8: alrededor de 0,4 GB de pesos, con un total practico en torno a 1 GB.
-- VRAM estimada en INT4: alrededor de 0,2 GB de pesos, con un total practico en torno a 0,6 GB. Estas cifras son estimaciones aritmeticas a partir del numero de parametros; no se publican cuantizaciones oficiales en el repositorio.
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM es suficiente (GTX 1650, RTX 3050, RTX 3060, RTX 4060, RTX 4090, A100, H100). El modelo esta limitado por velocidad de memoria, no por capacidad, por lo que una GPU grande no aporta ventajas proporcionales.
-- Compatibilidad con GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo actual e incluso en iGPU con memoria unificada suficiente.
-- Ejecucion en CPU: viable, y es el escenario natural para este tamano. Requiere del orden de 1 a 2 GB de RAM segun el tipo numerico.
-- Opciones de despliegue: transformers es la ruta confirmada por el repositorio. El soporte de vLLM, llama.cpp, Ollama o TGI para este checkpoint concreto no esta confirmado en la informacion disponible; seria necesario exportar los pesos a GGUF o verificar la compatibilidad de la arquitectura LFM2 con cada motor.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de tokens por segundo ni de tiempo hasta el primer token.
-- Nota sobre acceso: al ser un repositorio gated, la descarga requiere autenticacion con un token de Hugging Face y la aceptacion previa de las condiciones.
+- VRAM estimada para inferencia en FP16: aproximadamente 0,8 GB solo para pesos (382M x 2 bytes), mas overhead de activaciones y cache KV; en la practica, 2-4 GB suelen ser suficientes para contextos moderados.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,4 GB para pesos.
+- VRAM estimada en cuantizacion de 4 bits: alrededor de 0,2 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien cabe en GPUs integradas y en CPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 4 GB de VRAM, e incluso en CPU con llama.cpp u Ollama si se generan pesos GGUF (no publicados en el repositorio).
+- Opciones de despliegue: transformers (nativo), vLLM y TGI (compatibles con la arquitectura LFM2, sujeto a validacion), llama.cpp/Ollama solo si se convierte a GGUF, y endpoints gestionados de Hugging Face (etiqueta endpoints_compatible).
+- Latencia y throughput estimados: no disponibles; dependeran del hardware y de la longitud de contexto, no documentada.
 
 ## Comparativa con modelos similares
 
-Los valores de este modelo proceden del repositorio consultado. Los de los modelos de referencia se incluyen a modo orientativo a partir de sus tarjetas publicas y no han sido verificados en esta busqueda.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Panga-Azazia/LFM2.5-350M-TTS-v3 | 382,7 M | No disponible | No disponible | Gated en Hugging Face; safetensors; 0 descargas |
-| Liquid AI LFM2.5-350M (modelo base de la familia) | 350 M (nominal) | No disponible en la informacion recuperada | No disponible en la informacion recuperada | Publico segun el blog de Liquid AI |
-| Panga-Azazia/LFM2.5-350M-TTS (base directa de este ajuste) | No disponible | No disponible | No disponible | Publico en Hugging Face |
-| Panga-Azazia/LFM2.5-350M-LORA-TTS | No disponible (adaptadores) | No disponible | No disponible | Publico en Hugging Face |
-| Alternativas de ~0,3-0,6 B de otras familias (Qwen3-0.6B, SmolLM2-360M, Gemma 3 270M) | 0,27-0,6 B | No disponible | Licencias permisivas en la mayoria de casos (Apache-2.0 o terminos propios) | Publicas y ampliamente descargadas |
+| LFM2.5-350M-TTS-v3 | 382.682.880 | no disponible | no disponible | Gated en Hugging Face |
+| Panga-Azazia/LFM2.5-350M-TTS (base) | ~350M (segun nombre) | no disponible | no disponible | Hugging Face |
+| SmolLM2-360M (Hugging Face) | 360M | 8K (segun model card publica) | Apache 2.0 | Abierto |
+| Qwen2.5-0.5B (Alibaba) | 500M | 32K (segun model card publica) | Apache 2.0 | Abierto |
 
-La diferencia practica principal frente a esas alternativas no esta en el rendimiento, que no se ha medido, sino en la trazabilidad: este checkpoint carece de licencia declarada, de idiomas declarados y de evaluaciones, y tiene cero adopcion registrada. Para produccion, un modelo de tamano similar con licencia explicita y comunidad activa es una opcion mas segura.
+La comparativa con SmolLM2-360M y Qwen2.5-0.5B se ofrece como referencia de categoria (modelos ultraligeros de generacion de texto), pero no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa. El acceso restringido y la falta de licencia declarada son desventajas claras frente a las alternativas abiertas.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: al no especificarse terminos de uso, no hay base juridica clara para un despliegue comercial. Conviene contactar con el autor o abstenerse de usarlo en produccion.
-- Acceso restringido: el repositorio es gated y exige aceptar condiciones, lo que anade friccion a cualquier integracion automatizada.
-- Doble ajuste sucesivo: el modelo es un fine-tune de otro fine-tune de la misma cadena, lo que incrementa el riesgo de sobreajuste, de olvido catastrofico y de degradacion de capacidades generales respecto al modelo original de Liquid AI.
-- Ausencia total de evaluacion: sin benchmarks ni validacion humana publicada, no hay forma de estimar su calidad real frente al modelo base.
-- Riesgo de alucinacion elevado: con 383 M de parametros, la tasa de afirmaciones incorrectas o incoherentes es estructuralmente alta, especialmente en tareas de conocimiento factual, matematicas o razonamiento multi-paso.
-- Contexto e idiomas sin declarar: se desconoce la ventana maxima util y que lenguas cubre el ajuste. No se debe asumir un buen rendimiento en castellano.
-- Ambiguedad del nombre TTS: el sufijo sugiere sintesis de voz, pero el pipeline es text-generation y el repositorio no contiene decodificador de audio. No debe usarse como sistema TTS sin verificacion previa.
-- Ausencia de cuantizaciones oficiales: no hay GGUF ni formatos optimizados publicados, lo que obliga a generarlos por cuenta propia si se quiere desplegar en llama.cpp u Ollama.
-- Cero validacion comunitaria: 0 descargas y 0 likes implican que el checkpoint no ha sido reproducido ni auditado por terceros.
-- Discrepancia con fuentes de terceros: un agregador externo (hfviewer) describe este identificador como un modelo multimodal de la familia Qwen3.5 procedente de otro proyecto, lo que contradice el nombre, las etiquetas y el numero de parametros del repositorio. Esa descripcion es inconsistente con los datos de Hugging Face y no debe tomarse como fiable.
-- Sesgos: no documentados, pero un modelo pequeno entrenado con un dataset no publicado hereda los sesgos de ese dataset y del preentrenamiento original, sin que existan filtros declarados.
-- Caducidad del linaje: al depender de checkpoints intermedios de un tercero, la reproducibilidad a largo plazo no esta garantizada si esos repositorios se modifican o se eliminan.
+- Acceso restringido: el repositorio es gated, por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos; esto puede retrasar la evaluacion y la integracion en pipelines automatizados.
+- Licencia no declarada: no se especifica la licencia, lo que impide determinar si el uso comercial esta permitido; en produccion, esto es un bloqueante hasta que el autor lo aclare.
+- Idiomas no declarados: no se documenta que idiomas soporta el modelo, por lo que la calidad en castellano es desconocida y debe validarse empiricamente.
+- Riesgo de alucinacion: como todo modelo de generacion de texto de 350M, la tasa de alucinacion en tareas factuales es probablemente alta; no se han publicado evaluaciones al respecto.
+- Capacidad TTS no confirmada: el nombre sugiere sintesis de voz, pero la pipeline es text-generation y no se documenta ningun componente de audio; no debe asumirse que el modelo genera voz.
+- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos de genero, raza o ideologia.
+- Contexto no documentado: se desconoce la longitud maxima de contexto, lo que complica el diseno de aplicaciones con conversaciones largas o documentos extensos.
+- Repositorio de 13,8 GB para 382M de parametros: sugiere la presencia de checkpoints intermedios o artefactos no esenciales; conviene revisar el contenido antes de descargar todo el repositorio.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas de la misma categoria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Panga-Azazia/LFM2.5-350M-TTS-v3
-- Modelo base directo: https://huggingface.co/Panga-Azazia/LFM2.5-350M-TTS
-- Repositorio hermano con variante "Spe": https://huggingface.co/Panga-Azazia/LFM2.5-350M-TTS-Spe
-- Repositorio hermano con adaptadores LoRA: https://huggingface.co/Panga-Azazia/LFM2.5-350M-LORA-TTS
-- Ficha de terceros con informacion contradictoria: https://hfviewer.com/Panga-Azazia/LFM2.5-350M-TTS
-- Blog de Liquid AI sobre LFM2.5-350M: https://www.liquid.ai/blog/lfm2-5-350m-no-size-left-behind
-- Informe tecnico de LFM2 (arXiv): https://arxiv.org/html/2511.23404v1
+- Modelo base: https://huggingface.co/Panga-Azazia/LFM2.5-350M-TTS
+- Documentacion de TRL: https://huggingface.co/docs/trl
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Documentacion de transformers: https://huggingface.co/docs/transformers

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "PreTrainBench/fable-5.1-256gpuh",
+  "slug": "pretrainbench-fable-5-1-256gpuh",
+  "author": "PreTrainBench",
+  "url": "https://huggingface.co/PreTrainBench/fable-5.1-256gpuh",
+  "created_at": "2026-11-09T15:21:56.000Z",
+  "updated_at": "2026-12-07T00:24:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "nanolm",
+    "text-generation",
+    "from-scratch",
+    "custom_code",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 161,
+  "trending_score": 0,
+  "parameters": 1501667328,
+  "parameters_human": "1.50B",
+  "storage_bytes": 6006689264,
+  "storage_human": "6.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

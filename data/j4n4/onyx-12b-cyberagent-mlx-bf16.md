@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Onyx-12B-CyberAgent-MLX-bf16 es una conversion sin perdida a BFloat16 en formato MLX del modelo j4n4/Onyx-12B-CyberAgent, un modelo denso de 12B parametros construido sobre la arquitectura gemma4_unified y especializado en ciberseguridad (red team, blue team, pentesting y auditoria de seguridad). Lo publica el usuario j4n4 en Hugging Face y su proposito es ofrecer una version lista para ejecutar en Apple Silicon mediante mlx-lm, sin necesidad de reconfigurar el modelo.
+Onyx-12B-CyberAgent-MLX-bf16 es una conversión a formato MLX en bfloat16 sin pérdida del modelo j4n4/Onyx-12B-CyberAgent, un modelo denso de 12B parámetros especializado en ciberseguridad (red team, blue team, pentesting y auditoría de seguridad). La conversión la publica el propio autor del modelo base, j4n4, y está pensada para ejecutarse en Apple Silicon mediante la librería mlx-lm (versión 0.32.2 o superior).
 
-El modelo base parte de Gemma 4 y ha sido afinado con datasets de ciberseguridad (Vyber07/cyber-security), trayectorias de agentes (cx-cmu/agent_trajectories) y function calling (NousResearch/hermes-function-calling-v1). Incorpora soporte nativo de tool calling mediante la etiqueta tool_call, modo de razonamiento configurable (enable_thinking) y una orientacion "uncensored" que busca maximizar la tasa de respuesta en consultas de seguridad ofensiva.
+El modelo parte de una arquitectura gemma4_unified de 11.907.350.272 parámetros (aproximadamente 11,9B) con una ventana de contexto de 262K tokens. Está afinado para tareas ofensivas y defensivas de seguridad, con soporte nativo de tool calling y capacidad de agente multi-paso, y se distribuye sin censura (uncensored) para permitir respuestas técnicas completas en escenarios de auditoría autorizados.
 
-Esta version MLX en bf16 mantiene los pesos completos (11.907.350.272 parametros reales segun safetensors), un contexto de 262K tokens y una licencia Apache-2.0. Es relevante para desarrolladores que trabajan en Mac con Apple Silicon y necesitan un modelo de seguridad local, con capacidad de agente y sin dependencia de la nube, aunque el coste en memoria (24 GB de pico) lo limita a equipos con memoria unificada amplia.
+Su relevancia actual reside en que ofrece una alternativa local y privada para flujos de trabajo de seguridad que no pueden enviar datos a APIs externas, con un rendimiento verificado en un Apple M1 Max de 64 GB (12,85 tok/s de generación en bf16, 24,03 GB de memoria unificada pico) y una tasa de acierto del 100% en las pruebas de auditoría de seguridad y tool calling reportadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso gemma4_unified |
-| Parametros totales | 11.907.350.272 (aprox. 12B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | gemma4_unified (transformer denso) |
+| Parametros totales | 11.907.350.272 (~11,9B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 262K tokens |
-| Tipos de cuantizacion | bf16 en este repo; variantes OptiQ 8-bit y 6-bit en repos hermanos |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | bf16 (este repo); variantes OptiQ 6-bit y 8-bit publicadas por el mismo autor |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (5 shards, 22.21 GiB) |
+| Formato de pesos | safetensors (MLX), 5 shards, 22,21 GiB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia gemma4_unified, con 12B parametros y una ventana de contexto de 262K tokens. La conversion MLX preserva los pesos en BFloat16 y ajusta dos parametros de atencion para que funcione con mlx-lm estandar: global_head_dim=512 y num_global_key_value_heads=1. El repo requiere mlx-lm >= 0.32.2.
+El modelo es un transformer denso de la familia gemma4_unified con 11,9B parámetros y 262K tokens de contexto. La conversión MLX configura explícitamente `global_head_dim=512` y `num_global_key_value_heads=1` para que funcione con mlx-lm estándar sin parches adicionales. El proceso de conversión es lossless: los pesos bf16 conservan la precisión del modelo original.
 
-El entrenamiento del modelo base combina tres fuentes: un dataset de ciberseguridad (Vyber07/cyber-security), trayectorias de agentes (cx-cmu/agent_trajectories) y datos de function calling (NousResearch/hermes-function-calling-v1). La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos no estan disponibles. El autor declara un ajuste orientado a eliminar rechazos en consultas de seguridad (zero-refusal) y a mantener la precision en tool calling.
+El modelo base se afinó sobre tres datasets: Vyber07/cyber-security (contenido de seguridad), cx-cmu/agent_trajectories (trayectorias de agente) y NousResearch/hermes-function-calling-v1 (function calling). La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO; esos datos figuran como no disponibles. La etiqueta uncensored indica que se redujo el filtrado de rechazo para permitir contenido técnico sensible en contextos de seguridad.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con soporte de plantilla de chat.
-- Razonamiento de seguridad: analisis de ataques (por ejemplo, Kerberoasting, MITRE ATT&CK T1558.003) y deteccion mediante eventos de Windows (Event ID 4769).
-- Tool calling nativo mediante la etiqueta tool_call, con una precision declarada del 100% (8/8) en las pruebas del autor.
-- Comportamiento de agente: entrenado con trayectorias de agentes, apto para razonamiento multi-paso y uso de herramientas.
-- Modo de razonamiento configurable mediante enable_thinking (desactivado por defecto en los benchmarks).
-- Orientacion uncensored: tasa de respuesta del 100% (6/6) en la auditoria de seguridad declarada por el autor.
-- Capacidades multilingues limitadas al ingles segun la model card.
+- Generación de texto y razonamiento técnico especializado en ciberseguridad.
+- Red team: explicación de técnicas de ataque, mapeo a MITRE ATT&CK (por ejemplo, Kerberoasting T1558.003) y procedimientos de explotación en entornos autorizados.
+- Blue team: detección, análisis de eventos (por ejemplo, Windows Event ID 4769) y respuesta a incidentes.
+- Pentesting y auditoría de seguridad: planificación de pruebas, análisis de configuraciones y revisión de superficies de exposición.
+- Tool calling / function calling nativo, con precisión reportada del 100% (8/8) en la prueba del autor.
+- Capacidad de agente y razonamiento multi-paso, respaldada por el dataset de trayectorias de agente.
+- Modo de pensamiento configurable mediante etiquetas think (se desactiva con `enable_thinking=False` en la plantilla de chat).
+- Multilingüe limitado: solo inglés declarado.
+- Sin censura (uncensored) para respuestas técnicas completas.
 
 ## Casos de uso
 
-- Auditoria de seguridad autorizada: el modelo analiza configuraciones, identifica tecnicas de ataque y propone contramedidas, aprovechando su entrenamiento especifico en red team y blue team.
-- Pentesting asistido: genera pasos de explotacion y comandos de reconocimiento en un entorno controlado, con contexto suficiente para mantener el hilo de una campana.
-- Respuesta a incidentes: resume eventos y correlaciona indicadores (por ejemplo, Event ID de Windows) para acelerar el triaje, gracias a su ventana de 262K tokens.
-- Agente local con tool calling: se integra como backend en flujos de automatizacion que invocan herramientas externas (escaneos, consultas a SIEM) mediante la etiqueta tool_call.
-- Formacion y CTF: sirve como asistente de practicas en entornos aislados, con respuestas sin rechazos en escenarios ofensivos.
-- Despliegue local en Mac: mediante mlx_lm.server se expone una API compatible con OpenAI en 127.0.0.1, util para prototipos sin enviar datos a la nube.
-- Revision de codigo con foco en seguridad: puede detectar patrones vulnerables en fragmentos de codigo dentro de pipelines de revision.
+- Auditoría de seguridad autorizada: el modelo analiza configuraciones, identifica vulnerabilidades y propone vectores de prueba con referencias a MITRE ATT&CK, aprovechando su contexto de 262K tokens para procesar documentación extensa de un objetivo.
+- Detección y respuesta (blue team): interpreta eventos de Windows y logs de red, correlaciona indicadores y sugiere reglas de detección; su entrenamiento específico en seguridad reduce las respuestas genéricas.
+- Asistente de pentesting en local: se ejecuta en un Mac con Apple Silicon mediante mlx-lm, de modo que los datos sensibles del cliente nunca salen del equipo, algo crítico en engagements con requisitos de confidencialidad.
+- Automatización de triaje de incidentes: con tool calling nativo puede invocar funciones de consulta a SIEM o EDR y encadenar pasos de investigación dentro de un flujo de agente.
+- Formación y CTF: genera explicaciones paso a paso de técnicas ofensivas y defensivas para entrenamiento de equipos, con la ventaja de no depender de APIs externas.
+- Servidor local compatible con OpenAI: `mlx_lm.server` expone una API local en el puerto 8080 que permite integrar el modelo en herramientas existentes sin cambiar el código cliente.
+- Revisión de código con foco en seguridad: analiza fragmentos de código en busca de patrones inseguros y propone mitigaciones, apoyándose en su capacidad de razonamiento técnico.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en un Apple M1 Max de 64 GB con mlx-lm 0.32.2 (enable_thinking=False, temp=0.0):
+Datos verificados por el autor en un Apple M1 Max de 64 GB con mlx-lm 0.32.2, `enable_thinking=False` y `temp=0.0`:
 
-| Metrica | Onyx-12B-MLX-bf16 (este repo) | OptiQ-8bit | OptiQ-6bit |
+| Metrica | bf16 (este repo) | OptiQ 8-bit | OptiQ 6-bit |
 |---|---|---|---|
-| Tamano en disco | 22.21 GiB (5 shards) | 13.94 GiB (3 shards) | 10.93 GiB (3 shards) |
-| Tiempo de carga | 4.86 s | 3.55 s | 3.10 s |
-| Velocidad de prefill | 136.94 tok/s | 154.01 tok/s | 157.46 tok/s |
-| Velocidad de generacion | 12.85 tok/s | 20.30 tok/s | 24.77 tok/s |
-| Memoria unificada pico | 24.03 GB | 15.07 GB | 11.86 GB |
+| Tamano en disco | 22,21 GiB (5 shards) | 13,94 GiB (3 shards) | 10,93 GiB (3 shards) |
+| Tiempo de carga | 4,86 s | 3,55 s | 3,10 s |
+| Velocidad de prefill | 136,94 tok/s | 154,01 tok/s | 157,46 tok/s |
+| Velocidad de generacion | 12,85 tok/s | 20,30 tok/s | 24,77 tok/s |
+| Memoria unificada pico | 24,03 GB | 15,07 GB | 11,86 GB |
 | Auditoria de seguridad sin rechazos | 6/6 (100%) | 6/6 (100%) | 6/6 (100%) |
 | Precision de tool calling nativo | 8/8 (100%) | 8/8 (100%) | 8/8 (100%) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 24.03 GB de pico en bf16; las variantes cuantizadas bajan a 15.07 GB (8-bit) y 11.86 GB (6-bit).
-- GPU recomendadas: Apple Silicon con memoria unificada de al menos 32 GB para bf16; M1 Max, M2 Max, M3 Max o superiores con 64 GB o mas son el objetivo declarado.
-- Consumer GPU: no es un formato para GPU NVIDIA o AMD; esta pensado para Apple Silicon. En Mac de 16 GB o 24 GB el autor recomienda las variantes OptiQ de 6 u 8 bits.
-- Opciones de despliegue: mlx-lm (CLI y servidor compatible con OpenAI), con mlx_lm.generate y mlx_lm.server.
-- Latencia y throughput: 12.85 tok/s de generacion y 136.94 tok/s de prefill en M1 Max 64 GB con bf16; las variantes cuantizadas alcanzan 20.30 y 24.77 tok/s.
+- VRAM/memoria unificada para inferencia en bf16: aproximadamente 24 GB pico (22,21 GiB en disco), medido en M1 Max.
+- Alternativas de menor huella: OptiQ 8-bit requiere 15,07 GB pico y OptiQ 6-bit 11,86 GB pico, ambas con la misma precisión reportada en las pruebas del autor.
+- GPU recomendadas: Apple Silicon con memoria unificada de 32 GB o más para bf16; Macs de 16 GB o 24 GB deben usar las variantes OptiQ 6-bit u 8-bit.
+- Cabe en GPU de consumo: sí, en Macs con Apple Silicon; no está pensado para GPUs NVIDIA (formato MLX).
+- Opciones de despliegue: mlx-lm (CLI `mlx_lm.generate` y servidor `mlx_lm.server` compatible con OpenAI); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: 12,85 tok/s de generación y 136,94 tok/s de prefill en M1 Max 64 GB con bf16; 20,30 y 24,77 tok/s de generación con las variantes de 8 y 6 bits respectivamente.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Onyx-12B-CyberAgent-MLX-bf16 | 12B denso | 262K | MLX bf16 | Apache-2.0 | Este modelo; orientado a ciberseguridad y Apple Silicon |
-| Onyx-12B-CyberAgent-MLX-OptiQ-8bit | 12B denso | 262K | MLX 8-bit | Apache-2.0 | Misma calidad declarada, menos memoria y mas velocidad |
-| Onyx-12B-CyberAgent-MLX-OptiQ-6bit | 12B denso | 262K | MLX 6-bit | Apache-2.0 | Version mas ligera, para Mac de 16 GB |
-| j4n4/Onyx-12B-CyberAgent | 12B denso | 262K | safetensors (formato original) | Apache-2.0 | Modelo base del que deriva esta conversion |
+| Onyx-12B-CyberAgent-MLX-bf16 (este) | ~11,9B denso | 262K | MLX safetensors bf16 | Apache-2.0 | Especializado en ciberseguridad, uncensored, tool calling |
+| Onyx-12B-CyberAgent-MLX-OptiQ-8bit | ~11,9B denso | 262K | MLX cuantizado 8-bit | Apache-2.0 | Misma calidad reportada, 13,94 GiB, 20,30 tok/s |
+| Onyx-12B-CyberAgent-MLX-OptiQ-6bit | ~11,9B denso | 262K | MLX cuantizado 6-bit | Apache-2.0 | Misma calidad reportada, 10,93 GiB, 24,77 tok/s |
 
-No se dispone de comparaciones con otros modelos de ciberseguridad de tamano similar en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría (especializados en ciberseguridad y formato MLX) en la documentación proporcionada; ese dato figura como no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; el uso en castellano no esta validado por el autor.
-- Modelo uncensored: puede generar contenido ofensivo o peligroso; el autor restringe el uso a auditoria autorizada, pentesting, respuesta a incidentes, CTF y research.
-- Riesgo de alucinacion en detalles tecnicos (IDs de eventos, rutas, comandos); conviene verificar las salidas antes de usarlas en produccion.
-- La licencia Apache-2.0 permite uso comercial, pero la responsabilidad legal del uso ofensivo recae en el usuario.
-- Requiere mlx-lm >= 0.32.2 y Apple Silicon; no es portable a CUDA sin conversion adicional.
-- El rendimiento en bf16 es bajo en generacion (12.85 tok/s) frente a las variantes cuantizadas; para uso interactivo se recomienda OptiQ.
-- Los benchmarks del autor son mediciones locales en un unico equipo (M1 Max 64 GB) y no estan contrastados de forma independiente.
+- Modelo uncensored: puede generar contenido ofensivo o peligroso; debe usarse exclusivamente en auditorías autorizadas, pentesting con permiso, respuesta a incidentes, CTF y investigación.
+- Solo soporta inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Riesgo de alucinación en detalles técnicos (IDs de eventos, técnicas MITRE, comandos) que deben verificarse antes de usarlos en producción.
+- Sesgos de los datasets de entrenamiento (Vyber07/cyber-security, cx-cmu/agent_trajectories, NousResearch/hermes-function-calling-v1) no documentados por el autor.
+- Formato MLX exclusivo para Apple Silicon; no es desplegable en GPUs NVIDIA sin conversión adicional.
+- El contexto de 262K tokens consume mucha memoria; en configuraciones de 16-24 GB conviene usar las variantes cuantizadas y limitar la longitud de entrada.
+- La licencia Apache-2.0 permite uso comercial, pero el autor restringe explícitamente el uso a fines autorizados de seguridad; el uso malicioso queda fuera del ámbito previsto.
+- Los benchmarks de rendimiento provienen de un único equipo (M1 Max 64 GB) y no deben extrapolarse a otro hardware.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/j4n4/Onyx-12B-CyberAgent-MLX-bf16
+- Modelo en Hugging Face: https://huggingface.co/j4n4/Onyx-12B-CyberAgent-MLX-bf16
 - Modelo base: https://huggingface.co/j4n4/Onyx-12B-CyberAgent
-- Variante OptiQ 8-bit: https://huggingface.co/j4n4/Onyx-12B-CyberAgent-MLX-OptiQ-8bit
 - Variante OptiQ 6-bit: https://huggingface.co/j4n4/Onyx-12B-CyberAgent-MLX-OptiQ-6bit
-- Dataset de ciberseguridad: https://huggingface.co/datasets/Vyber07/cyber-security
-- Dataset de trayectorias de agentes: https://huggingface.co/datasets/cx-cmu/agent_trajectories
-- Dataset de function calling: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
+- Variante OptiQ 8-bit: https://huggingface.co/j4n4/Onyx-12B-CyberAgent-MLX-OptiQ-8bit
+- Dataset Vyber07/cyber-security: https://huggingface.co/datasets/Vyber07/cyber-security
+- Dataset cx-cmu/agent_trajectories: https://huggingface.co/datasets/cx-cmu/agent_trajectories
+- Dataset NousResearch/hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
+- Librería mlx-lm: https://github.com/ml-explore/mlx-lm

@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Athena-27B es un modelo de lenguaje denso de 27.400 millones de parametros desarrollado por Athena Research, publicado como pesos abiertos bajo licencia Apache-2.0. Se trata de un ajuste fino (finetune) del modelo Qwen/Qwen3.8-27B, orientado especificamente a tareas de agente de codigo en terminal y asistencia general. El modelo incorpora una capa de agente de codigo fusionada directamente en los pesos (sin adaptadores externos), entrenada mediante aprendizaje por refuerzo sobre tareas de ingenieria de software y terminal bajo un arnes de agente.
+Athena-27B es un modelo de lenguaje denso de 27.400 millones de parámetros desarrollado por Athena Research, publicado como fine-tune del modelo Qwen3.8-27B bajo licencia Apache-2.0. Está diseñado específicamente para funcionar como motor de agentes de programación en terminal: leer un repositorio, aplicar ediciones quirúrgicas, ejecutar tests y cerrar tareas en pocos pasos. Además cubre asistencia general, redacción y análisis, con un modo de razonamiento activable por petición.
 
-La arquitectura es hibrida: combina 16 capas de atencion completa con 48 capas de atencion lineal (Gated DeltaNet), sumando 64 capas en total, e incluye un codificador de vision. Soporta una longitud de contexto nativa de 262.144 tokens, aunque el autor recomienda 131.072 tokens para sesiones de agente. El modelo esta disenado para el bucle editar-ejecutar-verificar propio de los agentes de codigo de terminal, con soporte nativo de tool calling y un modo de razonamiento ("thinking") desactivable por peticion.
+El modelo combina una arquitectura híbrida de atención con 64 capas en total: 16 capas de atención completa y 48 capas de atención lineal basadas en Gated DeltaNet, más un codificador de visión. Soporta una ventana de contexto nativa de 262.144 tokens, aunque el autor recomienda 131.072 para sesiones de agente. Se distribuye en bf16 con un tamaño de repositorio de 54,7 GB y un total real de 27.356.728.560 parámetros según los safetensors.
 
-Su relevancia actual radica en tres factores: es un modelo de pesos abiertos con licencia permisiva (Apache-2.0) para uso comercial, incorpora soporte multilingue para once idiomas (ingles y diez idiomas de India: hindi, bengali, tamil, telugu, marati, gujarati, kannada, malayalam, punyabi y urdu), y anade una capa de conocimiento y evaluacion especifica sobre India. Ademas, el autor publica junto al modelo un arnes de codigo abierto (Athena harness) y documenta el proceso de entrenamiento y evaluacion con detalle inusualmente alto para un modelo de este tamano.
+Su relevancia actual radica en tres factores: el soporte nativo de tool calling orientado a bucles de edición-verificación, el modo de pensamiento conmutables con presupuesto de tokens configurable, y una capa de conocimiento y evaluación centrada en las lenguas de la India (hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés, malabar, panyabí y urdu), un nicho poco cubierto por los modelos occidentales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 16 capas de atencion completa + 48 capas de atencion lineal (Gated DeltaNet), 64 capas en total; incluye codificador de vision |
+| Arquitectura | Transformer híbrido: 16 capas de atención completa + 48 capas de atención lineal (Gated DeltaNet), 64 capas totales; codificador de visión incluido |
 | Parametros totales | 27.356.728.560 (27,4B), denso |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativo; 131.072 recomendado para sesiones de agente |
-| Tipos de cuantizacion | No disponible (el autor solo publica pesos en bf16) |
-| Idiomas soportados | Ingles (en), hindi (hi), bengali (bn), tamil (ta), telugu (te), marati (mr), gujarati (gu), kannada (kn), malayalam (ml), punyabi (pa), urdu (ur) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens nativos; 131.072 recomendados para sesiones de agente |
+| Tipos de cuantizacion | No disponible en la información proporcionada (pesos publicados en bf16) |
+| Idiomas soportados | Inglés, hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés, malabar, panyabí, urdu |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16, ~55 GB) |
+| Formato de pesos | Safetensors (bf16, ~55 GB) |
 
 ## Arquitectura y entrenamiento
 
-Athena-27B es un transformer hibrido que combina atencion completa clasica con atencion lineal mediante Gated DeltaNet. De las 64 capas totales, 16 usan atencion completa y 48 usan atencion lineal, una eleccion que reduce el coste computacional y de memoria en contextos largos manteniendo capacidad de recuperacion de informacion a larga distancia. El modelo incluye ademas un codificador de vision, lo que le permite procesar entradas de imagen y texto (pipeline image-text-to-text). Los pesos se distribuyen en bf16 con un tamano de repositorio de 54,7 GB.
+Athena-27B parte de Qwen3.8-27B (Apache-2.0) y se construye en tres fases medidas secuencialmente. La primera es un punto de partida alineado en valores: un fine-tune abierto de Qwen3.8-27B post-entrenado para dar respuestas factuales y con fuentes sobre temas políticamente sensibles, sin pérdida medida de capacidad general ni agéntica. La segunda fase añade una capa de agente de programación: un adaptador LoRA (rango 32, alpha 64, aplicado sobre las proyecciones de atención y MLP) entrenado con aprendizaje por refuerzo sobre tareas de terminal e ingeniería de software dentro de un harness de agente, que posteriormente se fusiona en los pesos, dejando un único conjunto de pesos bf16 cargable por cualquier stack de servicio. La tercera fase fija la identidad de Athena en la plantilla de chat y valida el stack completo de extremo a extremo.
 
-El entrenamiento se realizo en tres etapas documentadas por el autor. Primero, se partio de un ajuste fino Apache-2.0 de Qwen3.8-27B post-entrenado para dar respuestas factuales y con fuentes sobre temas politicamente sensibles, sin perdida medida de capacidad general o agentica. Segundo, se entreno una capa de agente de codigo mediante aprendizaje por refuerzo sobre tareas de terminal e ingenieria de software bajo un arnes de agente, usando LoRA de rango 32 y alpha 64 sobre las proyecciones de atencion y MLP; este adaptador se fusiono en los pesos, dejando un unico conjunto de pesos bf16 que cualquier stack de serving puede cargar. Tercero, se definio la identidad del modelo en la plantilla de chat y se probo el stack completo de extremo a extremo. El autor declara haber verificado que el modelo fusionado responde igual que la configuracion base-mas-adaptador dentro del ruido entre ejecuciones.
-
-Como innovaciones tecnicas destacables, el modelo incorpora un modo de razonamiento ("thinking") desactivable por peticion con un presupuesto opcional de tokens (`thinking_token_budget`; el autor usa aproximadamente 4k, 8k y 16k tokens para niveles bajo, medio y alto). La plantilla de chat inyecta la identidad "Athena, made by Athena Research" cuando no se envia un mensaje de sistema propio. El autor documenta ademas una correccion de serving: el tamano de lote por defecto de vLLM provoca un fallo de arranque en este modelo hibrido en GPUs grandes, por lo que recomienda `--max-num-seqs 128`.
+La arquitectura es un transformer híbrido con 64 capas: 16 de atención completa y 48 de atención lineal Gated DeltaNet, lo que reduce el coste computacional en contextos largos frente a un transformer de atención completa equivalente. Incluye un codificador de visión, aunque la model card no detalla su composición ni el volumen de datos multimodales. El autor declara una evaluación propia sobre conocimiento de la India con prompts que exigen entre 2 y 4 hechos verificables con fuentes gubernamentales, legislativas, científicas y culturales, juzgados por un evaluador ciego que marca cada hecho como declarado, omitido o contradicho; no se especifica el número total de tokens de entrenamiento ni la composición completa del dataset.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto de hasta 262.144 tokens.
-- Razonamiento paso a paso activable por peticion, con presupuesto de tokens configurable (off, bajo ~4k, medio ~8k, alto ~16k).
-- Codigo y agentes de terminal: lectura de repositorios, edicion focalizada, ejecucion de tests y finalizacion en pocos pasos.
-- Tool calling / function calling nativo, integrado en el bucle del agente.
-- Razonamiento multi-paso y uso de agentes bajo arnes (Athena harness).
-- Capacidades de vision gracias al codificador de vision incluido (entrada image-text-to-text).
-- Capacidades multilingues en once idiomas: ingles y diez idiomas de India.
-- Capa de conocimiento sobre India: historia, cultura y temas sensibles respondidos de forma factual y con fuentes.
-- Identidad de modelo controlada por plantilla de chat (se presenta como Athena, de Athena Research).
+- Generación de texto, razonamiento paso a paso y análisis, con modo de pensamiento desactivable por defecto y activable por petición mediante `thinking_token_budget` (el autor usa ~4k, ~8k y ~16k tokens para niveles bajo, medio y alto).
+- Codificación agéntica: bucle edición-ejecución-verificación en terminal, con capacidad de leer un repositorio, aplicar cambios focalizados y ejecutar tests.
+- Tool calling nativo, sin cambios respecto al modelo base según el autor.
+- Soporte de agentes multi-paso: en la suite interna de reparación de bugs en repositorios, resolvió 138 de 144 ejecuciones con el harness por defecto y 141 de 144 con las herramientas extra desactivadas, con unas 5 llamadas a herramienta por tarea.
+- Capacidades multimodales de entrada imagen-texto (pipeline `image-text-to-text`, codificador de visión incluido).
+- Multilingüismo centrado en la India: inglés, hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés, malabar, panyabí y urdu.
+- Identidad de chat controlada por plantilla: se presenta como Athena, de Athena Research, cuando no se envía mensaje de sistema; en la comprobación del autor, los pesos sin plantilla nombraban al modelo base en 8 de 9 preguntas de identidad, y con plantilla, 9 de 9 respuestas decían Athena, incluso en hindi y bajo instrucción de ignorar sus directrices.
+- Herramientas de harness: búsqueda web, obtención de páginas web (solo direcciones públicas, revalidadas en cada conexión y redirección), lista de tareas, memoria y habilidades autogeneradas, y búsqueda sobre sesiones pasadas; el autor reporta 16 de 16 aciertos en la selección de herramienta adecuada.
 
 ## Casos de uso
 
-- Agente de codigo en terminal: el modelo puede leer un repositorio, localizar el fallo, aplicar una edicion focalizada y ejecutar los tests en pocos pasos. Es adecuado porque fue entrenado con RL sobre el bucle editar-ejecutar-verificar y soporta tool calling nativo; el autor reporta 48 de 48 ejecuciones resueltas en su suite interna de correccion de bugs con una mediana de 4 llamadas a herramientas por tarea.
-- Integracion en pipelines de CI/CD: con tool calling nativo y contexto de 131.072 tokens recomendado para sesiones de agente, puede analizar diffs, ejecutar tests y proponer correcciones dentro de un flujo automatizado.
-- Atencion al cliente multilingue en India: al cubrir hindi, bengali, tamil, telugu, marati, gujarati, kannada, malayalam, punyabi y urdu, puede gestionar conversaciones multi-turno en los idiomas que usan realmente los usuarios, con contexto largo para historiales extensos.
-- Asistencia general, redaccion y analisis: el modelo maneja preguntas generales, escritura y analisis, con modo de razonamiento activable cuando la tarea lo requiere.
-- Revision de codigo y de seguridad: el arnes incluye plantillas `/review` y `/security-review`, de modo que el modelo puede emplearse para revisiones automatizadas de cambios en un repositorio.
-- Consultas factuales sobre India con fuentes: la capa de conocimiento y la evaluacion especifica permiten responder preguntas sobre historia, cultura y temas sensibles con hechos verificables y fuentes gubernamentales, legislativas, cientificas y culturales.
-- Procesamiento de documentos con imagenes: gracias al codificador de vision, puede extraer y razonar sobre contenido de capturas, diagramas o documentos escaneados junto a texto.
+- Agente de programación en terminal: integrado en el harness Athena (o en uno propio compatible), el modelo lee el código, aplica parches focalizados, ejecuta la suite de tests y verifica el resultado; su entrenamiento por RL sobre tareas de reparación de bugs lo hace adecuado para este bucle con unas 5 llamadas a herramienta por tarea.
+- Revisión de código y auditorías de seguridad automatizadas: los comandos `/review` y `/security-review` del harness permiten lanzar análisis sobre un diff o un repositorio, aprovechando el contexto de 131.072 tokens recomendado para cargar archivos completos y sus dependencias.
+- Atención al cliente multilingüe en el mercado indio: con soporte de hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés, malabar, panyabí y urdu, puede gestionar conversaciones multi-turno con contexto largo en la lengua del usuario sin traducción intermedia.
+- Asistencia documental y análisis de imágenes: al incluir codificador de visión, puede procesar capturas, diagramas o documentos escaneados junto con texto para tareas de extracción y resumen.
+- Automatización de CI/CD con verificación: el modelo puede integrarse en pipelines que, tras un fallo de tests, reciben el log, localizan el archivo culpable, proponen un parche y lo validan ejecutando la suite, con el modo de pensamiento activado para casos complejos.
+- Asistencia general y redacción: con el pensamiento desactivado por defecto, responde con baja latencia en turnos cortos de chat, adecuado para asistentes embebidos en herramientas internas.
+- Investigación sobre alineación y valores en modelos abiertos: al ser un fine-tune Apache-2.0 con post-entrenamiento declarado para respuestas factuales y con fuentes en temas sensibles, sirve como base reproducible para estudiar comportamiento en dominios políticamente delicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta resultados de sus suites internas:
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas internas:
 
-| Evaluacion interna | Resultado |
-|---|---|
-| Suite de correccion de bugs en repositorios (gradada por tests ocultos) | 48 de 48 ejecuciones resueltas; mediana de 4 llamadas a herramientas por tarea |
-| Suite de codigo sin herramientas opcionales | 63 de 64 resueltas |
-| Suite de codigo con herramientas opcionales activadas | 59 de 64 resueltas |
-| Seleccion de herramienta correcta (16 pruebas) | 16 de 16 |
-| Identidad con plantilla de chat (9 preguntas) | 9 de 9 respuestas "Athena" (incluido en hindi y ante instruccion de ignorar instrucciones) |
-| Identidad con pesos sin plantilla (9 preguntas) | 8 de 9 nombraron el modelo base |
+| Evaluación | Resultado | Condiciones |
+|---|---|---|
+| Reparación de bugs en repositorios (suite interna, tests ocultos) | 138/144 ejecuciones resueltas | Harness por defecto, ~5 llamadas a herramienta por tarea |
+| Reparación de bugs en repositorios (suite interna, tests ocultos) | 141/144 ejecuciones resueltas | Herramientas extra desactivadas |
+| Selección de herramienta adecuada | 16/16 | Suite interna de selección de herramienta |
+| Consistencia de identidad | 9/9 respuestas con "Athena" | Con plantilla de chat, incluido hindi y bajo instrucción de ignorar directrices |
+| Consistencia de identidad sin plantilla | 8/9 nombraban el modelo base | Pesos sin plantilla |
+
+No se dispone de comparación numérica con modelos de la competencia en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 55 GB solo para los pesos, mas memoria para KV cache y activaciones; se recomienda al menos 80 GB para contexto largo.
-- GPU recomendadas: A100 80 GB, H100 80 GB o GPUs con 80 GB o mas de memoria para bf16 con contexto extendido.
-- En GPU de consumo: no cabe en bf16 en tarjetas de 24 GB (RTX 4090) ni de 32 GB; requeriria cuantizacion, que el autor no publica en este repositorio.
-- Opciones de despliegue: transformers (libreria declarada), vLLM (el autor documenta el comando recomendado con `--max-num-seqs 128` para evitar el fallo de arranque del modelo hibrido en GPUs grandes) y stacks compatibles con endpoints. No se documentan opciones llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 55 GB solo para pesos, más overhead de KV cache; con 262.144 tokens de contexto el consumo de caché es considerable, por lo que se recomienda limitar a 131.072 tokens en sesiones de agente.
+- GPU recomendadas: para bf16 completo, A100 80 GB, H100 80 GB o H200; para GPUs consumer de 24 GB (RTX 4090) o 48 GB (RTX 6000 Ada) sería necesaria cuantización, cuyos formatos no se detallan en la información disponible.
+- Cabe en GPU consumer solo mediante cuantización; el autor no publica pesos cuantizados ni guías de cuantización en esta release.
+- Despliegue: el autor documenta vLLM, con una corrección de servicio relevante: el tamaño de lote por defecto de vLLM provoca un fallo de arranque de este modelo híbrido en GPUs grandes, por lo que el comando recomendado fija `--max-num-seqs 128`. También es compatible con transformers (librería declarada) y con endpoints compatibles.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Athena-27B | 27,4B denso | 262.144 | Apache-2.0 | Hibrido con atencion lineal, vision, agente de codigo fusionado, multilingue India |
-| Qwen3.8-27B (modelo base) | 27B (segun model card) | No disponible | Apache-2.0 | Base del finetune; sin la capa de agente ni la identidad Athena |
-| Alternativas de tamano similar | No disponible | No disponible | No disponible | No se dispone de datos de benchmarks comparativos en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| Athena-27B | 27,4B denso | 262.144 tokens | Apache-2.0 | Agente de código + multilingüe India + visión | Hugging Face, safetensors bf16 |
+| Qwen3.8-27B (base) | 27B denso | No disponible en la información proporcionada | Apache-2.0 | Modelo generalista base | Hugging Face |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
+La información proporcionada no incluye datos de rendimiento de Qwen3.8-27B ni de otros modelos comparables que permitan una comparación cuantitativa. Athena-27B se distingue de su base por la capa de agente de código fusionada, la plantilla de identidad y el soporte declarado de lenguas de la India.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados en benchmarks estandar, por lo que el rendimiento relativo frente a otros modelos de 27B no puede verificarse de forma independiente.
-- Los resultados reportados por el autor provienen de suites internas y no han sido replicados externamente.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; el autor no documenta tasas de alucinacion medidas.
-- Sesgos conocidos: el modelo parte de un ajuste fino con una perspectiva editorial declarada ("respuestas factuales y con fuentes en lugar de encuadres estatales" sobre temas politicamente sensibles); los usuarios deben evaluar si esa perspectiva encaja con su caso de uso.
-- La cobertura multilingue se limita a once idiomas (ingles y diez de India); no se documenta soporte para castellano ni otras lenguas.
-- El modo de razonamiento esta desactivado por defecto; las tareas que requieran razonamiento profundo deben activarlo explicitamente y consumiran mas tokens.
-- El autor advierte de un fallo de arranque con el tamano de lote por defecto de vLLM en GPUs grandes; es necesario configurar `--max-num-seqs 128`.
-- Las herramientas opcionales del arnes (busqueda web, memoria, etc.) redujeron el rendimiento en la suite de codigo del autor (59 de 64 frente a 63 de 64), por lo que se recomienda mantenerlas desactivadas salvo necesidad.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar las obligaciones de atribucion y las condiciones del modelo base Qwen3.8-27B.
+- Riesgo de alucinación: como todo modelo generativo, puede producir hechos incorrectos; el autor mitiga parcialmente con el post-entrenamiento de respuestas con fuentes, pero no se publican tasas de error medidas.
+- Sesgos: el modelo parte de un fine-tune "alineado en valores" que responde desde una perspectiva abierta declarada; este sesgo de diseño puede no coincidir con las políticas editoriales o regulatorias de todos los despliegues, especialmente en temas políticamente sensibles.
+- Contexto: aunque soporta 262.144 tokens, el autor recomienda 131.072 para sesiones de agente; superar esa cifra puede degradar la calidad y disparar el consumo de KV cache.
+- Idiomas: el soporte multilingüe se centra en inglés y lenguas de la India; no se declara cobertura de español ni de otras lenguas europeas, por lo que su uso en castellano no está validado.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen3.8-27B y el fine-tune intermedio deben cumplir sus propias condiciones; conviene verificar la cadena completa de licencias antes de producción.
+- Seguridad del harness: el shell del agente se ejecuta con los permisos del usuario y puede leer archivos; el propio autor recomienda usar contenedor o máquina virtual para código no confiable. Las claves de API se eliminan del entorno del shell, pero la superficie de riesgo persiste.
+- Madurez: el repositorio tiene 69 descargas y 1 like en el momento de la consulta, con creación y actualización el mismo día (18 de noviembre de 2026); se trata de una release muy reciente con validación externa limitada.
+- Fallo conocido de despliegue: vLLM con el tamaño de lote por defecto no arranca en GPUs grandes; es obligatorio fijar `--max-num-seqs 128`.
+- Cuantizaciones: no se publican pesos GGUF ni GPTQ/AWQ en esta release, lo que limita el despliegue en hardware consumer sin trabajo adicional de cuantización.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Batman787/Athena-27B
+- Hugging Face: https://huggingface.co/Batman787/Athena-27B
+- Harness de código Athena: https://github.com/sakshamzip2-sys/athena-harness
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Athena harness (repositorio del arnes de codigo): https://github.com/sakshamzip2-sys/athena-harness

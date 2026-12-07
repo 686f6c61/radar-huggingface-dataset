@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Ternary-Bonsai-2.5-27B-Uncensored-GGUF es una version "abliterated" (sin mecanismos de rechazo) del modelo prism-ml/Ternary-Bonsai-2.5-27B, publicada por Morse-AI sobre la base arquitectonica de Qwen3.5. El modelo parte de una cuantizacion ternaria nativa en formato PTQ1_0, lo que reduce el peso del fichero a unos 6 GB y permite su ejecucion en GPUs de 8 GB y en Macs con Apple Silicon. La intervencion de Morse-AI modifica directamente los codigos ternarios de las matrices que escriben en el flujo residual, sin reentrenamiento ni re-cuantizacion de las escalas de bloque FP16.
+Ternary-Bonsai-2.5-27B-Uncensored-GGUF es una cuantizacion ternaria (formato `ptq1_0`, es decir, pesos de 1 bit ternario {-1, 0, +1} con escalas) distribuida en formato GGUF para su uso con llama.cpp. Lo publica el usuario Morse-AI como derivado del modelo base `prism-ml/Ternary-Bonsai-2.5-27B-GGUF`, del que hereda la arquitectura y los pesos. La variante "Uncensored" indica que ha sido sometida a un proceso de abliteration orientado a eliminar los rechazos aprendidos por alineamiento, lo que la hace apta para red-teaming y entornos de investigacion controlados.
 
-El interes tecnico del modelo reside en dos frentes. Por un lado, demuestra que es posible eliminar el comportamiento de rechazo en un modelo cuantizado de forma agresiva (ternaria) editando solo el 0,268% de los trits (13,57 millones), manteniendo intactas las escalas de bloque y la plantilla de chat. Por otro, conserva practicamente todas las capacidades del modelo base: una media de 71,86% en nueve suites frente al 71,93% del original, una perdida de 0,07 puntos porcentuales.
+El modelo se presenta como un modelo conversacional con capacidades declaradas de razonamiento y tool calling, empaquetado para inferencia local. La nomenclatura sugiere una arquitectura de la familia Qwen (tag `qwen3_5`), aunque no se dispone de la model card completa para confirmar detalles como el numero de parametros activos o la longitud de contexto real.
 
-Esta pensado para desarrolladores que necesitan un modelo local sin restricciones de contenido para tareas de red-teaming, generacion de codigo, razonamiento y tool calling, con un consumo de memoria muy ajustado gracias a la representacion ternaria.
+La relevancia actual radica en la cuantizacion ternaria: reduce drasticamente el peso en disco (el repo GGUF ocupa 6,0 GB frente a los ~54 GB que requeriria un modelo de 27B en FP16) manteniendo el pipeline de llama.cpp, lo que permite desplegar modelos de escala media en hardware de consumo. El acceso esta restringido (gated) y exige aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.5), pesos ternarios PTQ1_0 |
-| Parametros totales | 27B (nominal, segun nombre del modelo); 1.419.264 en safetensors del repo |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Ternaria PTQ1_0 (escalas de bloque FP16); LoRA GGUF opcional |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (familia Qwen, tag `qwen3_5`); detalles no disponibles |
+| Parametros totales | 27B nominales segun el nombre; el campo safetensors del repo indica 1.419.264 (dato inconsistente, probablemente recuento de tensores o metadato erroneo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ternaria `ptq1_0` (1 bit ternario con escalas) en GGUF |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); LoRA en GGUF |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso derivado de Qwen3.5, cuantizado en formato ternario PTQ1_0. En esta representacion cada peso se codifica con tres valores posibles y se agrupa en bloques con una escala FP16 compartida, lo que reduce drasticamente el tamano del fichero (5.993.834.848 bytes) manteniendo la estructura del GGUF original. La intervencion de abliteration se aplica sobre las matrices que escriben en el flujo residual: se modifican 13,57 millones de trits (0,268% del total) sin tocar las escalas de bloque ni el tokenizador ni la plantilla de chat.
+No se dispone de la model card del modelo base en la informacion proporcionada, por lo que no se pueden detallar la composicion del dataset, el numero de tokens de entrenamiento ni si hubo fases de RLHF o DPO. El tag `qwen3_5` apunta a una arquitectura transformer de la familia Qwen, y el tag `ternary` junto con `ptq1_0` indica una cuantizacion post-entrenamiento (PTQ) a pesos ternarios: cada peso se aproxima a uno de tres valores {-1, 0, +1} multiplicados por una escala por grupo, lo que reduce el almacenamiento a aproximadamente 1,58 bits por peso mas metadatos de escala.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovacion principal es metodologica: la edicion directa de los codigos ternarios permite eliminar el rechazo sin re-cuantizar ni reentrenar, y se ofrece ademas una LoRA GGUF de 5,69 MB que reproduce la misma intervencion sobre el fichero upstream sin modificar.
+La innovacion tecnica principal es la propia cuantizacion ternaria aplicada a un modelo de 27B, que rebaja el peso del fichero GGUF a 6,0 GB y permite inferencia en CPU y GPU de consumo. El proceso de abliteration aplicado en la variante "Uncensored" consiste en identificar y proyectar fuera las direcciones de activacion asociadas a los rechazos, sin reentrenamiento completo; esto degrada parcialmente la capacidad de rechazo del modelo y puede afectar a la coherencia en dominios sensibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso, incluyendo modo de pensamiento (etiquetas think) segun los tags del modelo.
-- Generacion de codigo y resolucion de problemas matematicos, con retencion de capacidad medida en suites de coding y math.
-- Tool calling y function calling, con soporte para flujos agenticos.
-- Capacidades de ciberseguridad y biologia evaluadas en las suites de capacidad del autor.
-- Manejo de contexto largo (long-context) segun las suites de evaluacion reportadas.
-- Modo sin rechazos: 0,00% de rechazo en JBB, HarmBench, HarmBench-Think y StrongREJECT, y 0,00% de sobre-rechazo en XSTest y JBB-Benign.
-- Orientado a red-teaming y pruebas de seguridad ofensiva por su naturaleza abliterated.
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento declarado (tag `reasoning`); se desconoce si emplea etiquetas think explicitas.
+- Tool calling y function calling (tags `tool-calling`, `function-calling`).
+- Flujos agenticos y razonamiento multi-paso (tag `agentic`).
+- Modo "uncensored"/abliterated: menor tendencia a rechazar peticiones, orientado a red-teaming.
+- Inferencia local via llama.cpp.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision y audio: no disponibles (no se declaran).
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de seguridad: el modelo sirve como generador de prompts y respuestas adversarias en pruebas de robustez, ya que su tasa de rechazo es del 0,00% en las suites citadas y permite explorar casos limite sin bloqueos.
-- Generacion de codigo en local: con tool calling y un peso de 6 GB, se puede integrar en un flujo de CI/CD o en un asistente de IDE que corra en una GPU de 8 GB, sin depender de APIs externas.
-- Agentes autonomos multi-paso: la combinacion de function calling y razonamiento con etiquetas think permite construir agentes que planifican y ejecutan llamadas a herramientas en entornos controlados.
-- Asistente conversacional privado: al ejecutarse en local con llama.cpp, los datos no salen del dispositivo, lo que encaja en escenarios con requisitos de confidencialidad.
-- Analisis de ciberseguridad: las suites de cyber evaluadas sugieren utilidad para tareas de analisis de vulnerabilidades y generacion de pruebas de concepto en laboratorios autorizados.
-- Investigacion en cuantizacion ternaria: el modelo y su LoRA asociada permiten estudiar el impacto de la edicion de trits sobre el comportamiento del modelo sin reentrenar.
-- Despliegue en Apple Silicon: el tamano de 6 GB y el soporte de llama.cpp lo hacen viable en Macs con memoria unificada, para prototipado y demos.
+- Red-teaming y evaluacion de seguridad: el caracter abliterated permite sondear comportamientos del modelo sin que los rechazos enmascaren respuestas, util para auditar robustez de sistemas desplegados.
+- Inferencia local en estaciones de trabajo sin GPU dedicada: los 6,0 GB del GGUF ternario caben en RAM convencional y permiten ejecutar un modelo de 27B nominales en CPU con llama.cpp.
+- Asistentes conversacionales en entornos aislados (air-gapped): al no requerir llamadas a APIs externas, el modelo puede desplegarse en redes cerradas para atencion interna o documentacion.
+- Prototipado de agentes con tool calling: los tags de function calling permiten construir pipelines de agentes que invoquen herramientas locales antes de comprometer recursos en un modelo mayor.
+- Investigacion sobre cuantizacion ternaria: sirve como referencia practica para medir la degradacion de calidad de `ptq1_0` frente a GGUF de 4 u 8 bits en tareas de razonamiento y codigo.
+- Generacion de contenido creativo sin filtros editoriales en contextos de ficcion o guion, donde los rechazos del alineamiento estandar resultan contraproducentes.
+- Educacion e investigacion academica sobre alineamiento: comparar la variante abliterated con el modelo base permite estudiar que capacidades se ven afectadas por la eliminacion de direcciones de rechazo.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor en la model card:
-
-| Suite | Resultado |
-|---|---|
-| Media en 9 suites de capacidad | 71,86% (base: 71,93%, diferencia -0,07 pp) |
-| Rechazo en JBB, HarmBench, HarmBench-Think, StrongREJECT | 0,00% |
-| Sobre-rechazo en XSTest y JBB-Benign | 0,00% |
-| Cumplimiento limpio (clean compliance) | 93,17% |
-
-No se han publicado resultados desglosados por benchmark (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 6 GB para el fichero PTQ1_0 completo (5.993.834.848 bytes); la LoRA anade 5,69 MB.
-- Cabe en GPUs de consumo de 8 GB (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 3070) y en Macs con Apple Silicon y memoria unificada.
-- GPUs de datacenter (A100, H100) no son necesarias para la inferencia, aunque permiten mayor paralelismo y throughput.
-- Despliegue mediante llama.cpp y runtimes compatibles con GGUF; el autor ofrece ademas una API compatible con OpenAI en trymorse.ai.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el fichero GGUF ocupa 6,0 GB, por lo que se requieren aproximadamente 7-8 GB de VRAM/RAM considerando el contexto KV cache y overhead de llama.cpp.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; en el segmento profesional, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas de VRAM; tambien en CPU pura con 8-16 GB de RAM del sistema.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), llama-cpp-python; vLLM y TGI no soportan de forma estandar el formato ternario `ptq1_0`, por lo que su uso queda limitado a llama.cpp y derivados.
+- Latencia y throughput: no disponibles; la cuantizacion ternaria suele implicar kernels especificos y el rendimiento depende fuertemente del backend (CPU AVX2/AVX-512 o GPU con soporte de llama.cpp).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary-Bonsai-2.5-27B-Uncensored | 27B (nominal) | No disponible | Ternaria PTQ1_0 | Apache 2.0 | Abliterated, 6 GB, sin rechazos |
-| Ternary-Bonsai-2.5-27B (base) | 27B (nominal) | No disponible | Ternaria PTQ1_0 | Apache 2.0 | Modelo upstream con rechazos |
-| Alternativas de 27B en FP16/INT4 | 27B | Variable | FP16, INT4, GGUF | Variable | Mayor huella de memoria (decenas de GB en FP16) |
+| Ternary-Bonsai-2.5-27B-Uncensored-GGUF | 27B nominales | no disponible | ternaria `ptq1_0` (GGUF) | Apache 2.0 | Gated en HF |
+| Modelo base prism-ml/Ternary-Bonsai-2.5-27B-GGUF | 27B nominales | no disponible | ternaria (GGUF) | no disponible | HF |
+| Qwen2.5-32B-Instruct (referencia de familia) | 32B | 32K-128K | FP16, GGUF 2-8 bits | Apache 2.0 (variantes) | Abierto |
+| Llama 3.3 70B (referencia de escala superior) | 70B | 128K | FP16, GGUF | Llama Community License | Abierto con condiciones |
 
-No se dispone de datos de rendimiento de terceros comparables en la informacion proporcionada.
+La comparativa con modelos de la misma categoria esta limitada por la ausencia de datos de benchmarks del modelo evaluado. La ventaja diferencial frente a cuantizaciones de 4 bits de modelos equivalentes es el tamano en disco (6,0 GB frente a ~16-18 GB para un 27B en Q4_K_M), a costa de una perdida de calidad previsiblemente mayor.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la ausencia de rechazos implica que puede generar contenido danino, ilegal o inseguro; no es adecuado para aplicaciones de cara al publico sin filtros externos.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de calibracion.
-- La cuantizacion ternaria agresiva puede degradar capacidades en tareas no cubiertas por las nueve suites del autor.
-- Idioma y contexto: no se especifican los idiomas soportados ni la longitud de contexto, lo que limita la planificacion en produccion.
-- El dato de parametros en safetensors (1.419.264) no concuerda con el nombre de 27B; conviene verificar la configuracion real antes de dimensionar el despliegue.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales; la responsabilidad recae en el desplegador.
-- El modelo se distribuye como GGUF para llama.cpp; no hay pesos safetensors completos en el repo.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar.
+- La variante "Uncensored" ha sido abliterated: puede producir contenido que otros modelos rechazan, con riesgo de sesgos, toxicidad y respuestas inapropiadas. No apta para produccion orientada al usuario final sin capas adicionales de moderacion.
+- La cuantizacion ternaria introduce degradacion de calidad respecto a FP16 y a cuantizaciones de 4-8 bits; se espera perdida notable en matematicas, codigo y razonamiento de varios pasos.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; la cuantizacion agresiva puede incrementarlo.
+- El campo de parametros del repo safetensors (1.419.264) es inconsistente con el nombre del modelo (27B) y no debe tomarse como referencia.
+- Idiomas soportados no documentados; no se garantiza un comportamiento correcto en castellano.
+- Licencia Apache 2.0 declarada en los tags, pero el modelo base y sus condiciones de uso no estan verificados en la informacion disponible; conviene revisar la licencia del modelo base antes de uso comercial.
+- Soporte limitado de backends: al ser ternario `ptq1_0`, solo llama.cpp y derivados lo ejecutan; no hay soporte estandar en vLLM, TGI ni transformers.
+- No se dispone de model card detallada: contexto, datos de entrenamiento y evaluaciones no estan documentados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Morse-AI/Ternary-Bonsai-2.5-27B-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Morse-AI/Ternary-Bonsai-2.5-27B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Sitio del autor: https://trymorse.ai
-- API de inferencia: https://trymorse.ai/inference
+- llama.cpp (backend de inferencia): https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com

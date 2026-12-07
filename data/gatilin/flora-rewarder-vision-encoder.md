@@ -2,85 +2,92 @@
 
 ## Resumen
 
-Flora-Rewarder visual encoder es un extracto de investigación publicado por el usuario `gatilin` que contiene únicamente la torre visual del modelo `nvidia/Flora-Rewarder`. Se compone de los 333 tensores con prefijo `model.visual.*` (torre visual y merger espacial) del checkpoint original, con el prefijo eliminado pero preservando bytes, formas y dtype BF16. No incluye el modelo de lenguaje, las cabezas de recompensa, la lógica de anotación robótica ni el sistema completo de recompensa de vídeo.
+Flora-rewarder-vision-encoder es un componente extraido del modelo nvidia/Flora-Rewarder, publicado por el usuario gatilin en Hugging Face. No se trata de un modelo completo, sino de un export de investigacion que contiene exclusivamente los 333 tensores `model.visual.*` (torre visual y merger espacial) del modelo original de NVIDIA, con el prefijo eliminado y los bytes, formas y dtype BF16 preservados. El resultado es un encoder visual de 27 capas con anchura 1152 y salida de merger de 5120 dimensiones, con 460,7 millones de parametros.
 
-El componente es un encoder visual de 27 capas con anchura 1152 y salida del merger de 5120 dimensiones, con 460.730.096 parámetros en total y un tamaño de repositorio de 0,9 GB. Está pensado como pieza reutilizable para extracción de características de imagen y vídeo en pipelines de robótica e investigación, no como modelo autónomo.
+El modelo base, Flora-Rewarder, es un sistema de recompensa para robotica construido sobre la arquitectura Qwen3.5-27B. Este export elimina el modelo de lenguaje, las cabezas de recompensa, la logica de anotacion robotica y el sistema completo de recompensa de video, dejando solo la torre visual. Su proposito es permitir la investigacion y el analisis del componente visual de forma aislada, sin necesidad de cargar el modelo completo de 27 mil millones de parametros.
 
-Su relevancia actual es acotada: se trata de un artefacto de extracción con 0 descargas y 0 likes, validado solo con dos imágenes COCO a 224×224 en CPU y FP32. El autor documenta explícitamente que no se han probado vídeo, precisión de recompensa robótica, salida del modelo completo ni inferencia de extremo a extremo.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de extraccion de componentes con validacion de procedencia bastante rigurosa (hashes SHA-256, comparacion con el espejo de ModelScope, auditoria de pesos emparejados); por otro, advierte de que el componente no es funcional de forma autonoma para las tareas del modelo original (recompensa robotica, comprension de video completa). La licencia es Apache-2.0 y el repo ocupa 0,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision transformer (Qwen3.5 vision tower) con merger espacial, 27 capas, anchura 1152, salida de merger 5120 |
+| Arquitectura | Vision transformer (Qwen3.5 vision tower) con spatial merger |
 | Parametros totales | 460.730.096 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (componente visual; la ventana de contexto pertenece al LM no incluido) |
-| Tipos de cuantizacion | No disponible (pesos en BF16; no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | No disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (componente visual; sin contexto de texto) |
+| Tipos de cuantizacion | no disponible (pesos en BF16; el autor no documenta cuantizaciones) |
+| Idiomas soportados | no disponible (encoder visual, sin capacidades linguisticas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16), con `component.py`, configuraciones y procesadores de imagen/vídeo |
+| Formato de pesos | safetensors (BF16) |
+
+Datos adicionales: 27 capas, anchura 1152, salida de merger 5120, 333 tensores visuales, repo de 0,9 GB. Modelo base: nvidia/Flora-Rewarder, revision `0c0e03a698dc0ecbdba565ff205b0131338b99ef`.
 
 ## Arquitectura y entrenamiento
 
-El componente corresponde a la torre visual de `nvidia/Flora-Rewarder`, basada en la arquitectura de visión de Qwen3.5. Consta de 27 capas transformer con anchura 1152 y un merger espacial que proyecta a 5120 dimensiones. El autor conserva los ficheros de configuración y los procesadores de imagen y vídeo del modelo fuente, y proporciona `component.py` para cargar la arquitectura Qwen3.5 vision con un state dict estricto.
+La arquitectura corresponde a la torre visual de Qwen3.5-27B, un vision transformer de 27 capas con anchura 1152 y un merger espacial que proyecta a 5120 dimensiones. El componente incluye los 324 tensores de bloques transformer y los dos de patch embedding, ademas de los seis tensores del merger y el embedding posicional. El export conserva los ficheros de configuracion y de procesador de imagen/video del modelo original.
 
-No se aportan datos sobre el entrenamiento original: no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO. La model card menciona una auditoría pareada limitada de tres tensores (patch embed, primera norm y primer QKV) frente a Qwen3.5-27B y Flora-Captioner: tras alinear en BF16, Captioner y base coinciden exactamente en esos tres tensores mientras que Rewarder difiere. El autor señala que esto es consistente con las descripciones upstream (torre visual de Captioner congelada y Rewarder totalmente ajustado), pero no prueba igualdad de la torre completa ni mide cambios de representación.
+No se ha entrenado un modelo nuevo: se trata de una extraccion de pesos del modelo Flora-Rewarder de NVIDIA. La model card documenta una auditoria de pesos emparejados contra la base Qwen3.5-27B declarada y contra Flora-Captioner. El Captioner coincide exactamente con la base en 326 tensores (incluidos los 324 de bloques y los dos de patch embedding); sus seis tensores de merger y el embedding posicional difieren. El Rewarder coincide con la base en 59 tensores y difiere en 274; las 27 matrices QKV difieren, con diferencias L2 relativas entre 0,00095 y 0,00134. El autor advierte explicitamente de que la comparacion exacta de pesos no establece cambios en las distribuciones de atencion ni causalidad.
 
-La procedencia se valida mediante comparación del SHA-256 LFS del shard oficial de Hugging Face con los metadatos del espejo en ModelScope, y mediante hashing de los rangos de bytes descargados y readback de la salida. Los shards completos no se descargaron ni hashearon localmente.
+Como innovacion metodologica, la model card incluye un estudio de atencion emparejada sobre 32 imagenes de COCO128 a 224x224 en FP32 CPU. La divergencia Jensen-Shannon media entre distribuciones de atencion recibida por cabeza fue de 0,000235, 0,011600 y 0,033820 bits en las capas 0, 13 y 26, con intervalos bootstrap del 95% de [0,000201, 0,000273], [0,008614, 0,014991] y [0,027186, 0,041119]. Se incluye tambien una tercera referencia (torre base Qwen), con divergencias base vs Captioner de 0,00000263/0,000306/0,001758 y base vs Rewarder de 0,000236/0,011309/0,032433 bits en las mismas capas. El autor subraya que estas observaciones son descriptivas y no demuestran causalidad ni rendimiento downstream.
 
 ## Capacidades
 
-- Extracción de características visuales a partir de imágenes, con pipeline `image-feature-extraction`.
-- Procesamiento de vídeo: los procesadores de imagen y vídeo del modelo fuente se conservan en el repositorio.
-- Integración como torre visual en arquitecturas multimodales que esperen la interfaz Qwen3.5 vision (anchura 1152, salida 5120).
-- Carga estricta mediante `component.py` con state dict validado.
-- No incluye generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües: esas funciones residen en el LM y las cabezas de recompensa que no forman parte de este extracto.
-- No incluye la lógica de anotación robótica ni el sistema de recompensa de vídeo.
+- Extraccion de caracteristicas visuales: genera embeddings de imagen a partir de entradas de 224x224 y resoluciones compatibles con el procesador original.
+- Procesamiento de video: el componente forma parte de un sistema de comprension de video, aunque el export aislado no incluye la logica de agregacion temporal ni el modelo de lenguaje.
+- Integracion con arquitectura Qwen3.5: `component.py` carga la arquitectura visual Qwen3.5 con un state dict estricto, lo que permite reutilizarla en pipelines propios.
+- Inferencia en CPU en FP32 validada: dos imagenes COCO reales a 224x224 pasaron carga estricta de estado y forward visual en CPU FP32, con atencion explicita coincidente con SDPA en las capas primera, media y ultima.
+- No incluye: modelo de lenguaje, cabezas de recompensa, logica de anotacion robotica ni sistema completo de recompensa de video.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso por si mismo: esas capacidades residian en el modelo completo, no en este componente.
+- Capacidades multilingues: no aplicables (encoder visual sin modulo linguistico).
 
 ## Casos de uso
 
-- Investigación sobre representaciones visuales: permite estudiar las activaciones de la torre visual de Flora-Rewarder de forma aislada, sin cargar el modelo completo de 27B, comparando capas y tensores frente a Qwen3.5-27B o Flora-Captioner.
-- Extracción de embeddings de imagen en pipelines de recuperación visual: el componente produce características de 5120 dimensiones utilizables para indexación y búsqueda por similitud, siempre que se añada la cabeza o proyección adecuada.
-- Preprocesamiento de vídeo para robótica: al conservar los procesadores de vídeo del modelo fuente, puede emplearse como etapa de codificación visual en experimentos de percepción para agentes robóticos.
-- Auditoría de checkpoints: los ficheros `extraction.json`, `tensor_mapping.json`, `validation.json` y `base_comparison.json` sirven como plantilla para verificar la procedencia de componentes extraídos de modelos grandes.
-- Docencia y experimentación con arquitecturas de visión: su tamaño (0,9 GB, 460M parámetros) permite cargarlo en entornos modestos para estudiar el funcionamiento de un vision transformer de 27 capas con merger espacial.
-- Base para ajuste fino supervisado de la torre visual: al estar aislada y bajo Apache-2.0, puede adaptarse a tareas de clasificación o regresión visual específicas, asumiendo que se debe validar previamente su calidad representacional.
+- Investigacion de arquitecturas visuales: cargar la torre aislada para estudiar el comportamiento de las 27 capas y el merger espacial sin el coste de un modelo de 27B. Es adecuado porque el state dict estricto y la configuracion original estan incluidos.
+- Analisis de attention maps: reproducir el estudio de divergencia Jensen-Shannon entre torres visuales (Rewarder, Captioner, base Qwen) sobre lotes de imagenes COCO, usando los ficheros `attention_comparison_32.json` y `attention_maps_32.json` como referencia.
+- Auditoria de procedencia de pesos: verificar la correspondencia entre el export y el modelo original mediante los hashes LFS SHA-256 y los ficheros `extraction.json`, `tensor_mapping.json` y `full_vision_comparison.json`.
+- Prototipado de pipelines de robotica: usar el encoder como extractor de caracteristicas visuales en un sistema de recompensa o de percepcion, sabiendo que las cabezas de recompensa deben implementarse aparte.
+- Destilacion o adaptacion a tareas visuales: congelar la torre y entrenar cabezas ligeras sobre los embeddings de 5120 dimensiones para clasificacion o regresion visual en dominios acotados.
+- Benchmarking de eficiencia: medir latencia y throughput de un vision transformer de 460M parametros en CPU y GPU como referencia frente a otros encoders, dado el reducido tamano del repo (0,9 GB).
+- Educacion y divulgacion: ilustrar como se extrae y valida un subcomponente de un modelo multimodal grande, con trazabilidad de revision y hashes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única validación reportada es funcional: dos imágenes COCO redimensionadas a 224×224 pasaron carga estricta de state dict y forwards visuales en CPU y FP32, con coincidencia entre atención explícita y SDPA en la primera, intermedia y última capa. El autor advierte que el override de test está por debajo del mínimo del procesador original y que no se prueba vídeo, precisión de recompensa robótica, salida del modelo completo ni inferencia de extremo a extremo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta validaciones de carga estricta, forwards en CPU FP32 y estudios descriptivos de divergencia de atencion (Jensen-Shannon), que no constituyen benchmarks de rendimiento downstream.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en BF16 para los pesos (460,7M parámetros), más memoria de activaciones según resolución y batch; no se documentan medidas.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos 2-4 GB de VRAM debería alojar los pesos en BF16.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna (RTX 3060 en adelante) para los pesos; las activaciones a resoluciones altas o con vídeo pueden requerir más memoria.
-- Opciones de despliegue: `transformers` con `component.py` (carga estricta del state dict); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al ser un componente visual sin LM estas herramientas no aplican directamente.
-- Latencia y throughput: no disponibles. La validación se realizó en CPU y FP32, sin mediciones de rendimiento.
+- VRAM estimada para inferencia: aproximadamente 0,9 GB en BF16 para los pesos (460,7M parametros); en FP32, en torno a 1,8 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para BF16; una RTX 3060, RTX 4060 o superior es suficiente. Para lotes grandes o video, se recomienda RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna de consumo con 4 GB o mas.
+- Opciones de despliegue: transformers con el `component.py` incluido y carga estricta de state dict; tambien es posible exportar a otros runtimes, aunque el autor no documenta soporte para vLLM, llama.cpp, Ollama o TGI (estos estan orientados a modelos de lenguaje y no aplican directamente a un encoder visual).
+- Latencia y throughput: no disponibles. La validacion se realizo en CPU FP32 con dos imagenes de 224x224, sin mediciones de latencia publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gatilin/flora-rewarder-vision-encoder | 460,7M | No disponible | Extracción de características visuales | Apache-2.0 | Hugging Face, 0 descargas |
-| nvidia/Flora-Rewarder (modelo completo) | No disponible en la información | No disponible | Recompensa de vídeo para robótica | No disponible en la información | Hugging Face (fuente del extracto) |
-| Qwen3.5-27B (torre visual de referencia) | 27B (modelo completo) | No disponible | Multimodal | No disponible en la información | Referenciado en la model card |
+| gatilin/flora-rewarder-vision-encoder | 460,7M | no aplica | Encoder visual extraido | Apache-2.0 | Hugging Face |
+| nvidia/Flora-Rewarder (completo) | no disponible (base Qwen3.5-27B) | no disponible | Modelo de recompensa robotica multimodal | Apache-2.0 (segun model card) | Hugging Face |
+| Torre visual Qwen3.5-27B (referencia) | no disponible | no aplica | Vision transformer base | Apache-2.0 (terceros incluidos) | Incluida en el modelo base |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada; la unica comparacion publicada es la divergencia de atencion descrita en la seccion de arquitectura.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: carece de LM, cabezas de recompensa, lógica de anotación robótica y sistema de recompensa de vídeo. No puede generar texto ni puntuar vídeo por sí mismo.
-- Validación muy limitada: solo dos imágenes COCO a 224×224 en CPU y FP32, con un override por debajo del mínimo del procesador original. No hay pruebas de vídeo ni de inferencia de extremo a extremo.
-- La auditoría frente a Qwen3.5-27B y Flora-Captioner cubre solo tres tensores y no demuestra igualdad de la torre completa ni explica la causalidad de las diferencias.
-- Los shards completos del modelo fuente no se descargaron ni hashearon localmente; la verificación se basa en hashing de rangos de bytes.
-- Riesgo de alucinación y sesgos: no evaluables en este componente, ya que no genera texto; los sesgos del modelo fuente no se documentan en la información disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se incluyen también la licencia original de NVIDIA y la de Qwen3.5-27B en `third_party`; conviene revisar ambas. La model card del modelo fuente describe Flora como modelo de investigación y desarrollo en robótica, no como controlador de robot en producción.
-- Para el modelo completo y su uso previsto, el autor remite al runtime oficial de Flora (NVlabs).
+- El componente no es un modelo funcional autonomo: carece de modelo de lenguaje, cabezas de recompensa y logica de anotacion robotica. No puede realizar las tareas del modelo Flora-Rewarder completo.
+- La validacion se hizo con entradas de 224x224, por debajo del minimo del procesador original; no se probo video, precision de recompensa robotica, salida completa del modelo ni inferencia extremo a extremo.
+- Los estudios de atencion se basan en 32 imagenes y tres capas seleccionadas; el propio autor advierte que no establecen causalidad ni rendimiento downstream, y que los indices de cabeza emparejados pueden no tener la misma funcion.
+- Los shards completos del origen no se descargaron ni hashearon localmente; la procedencia se apoya en rangos de bytes y comparacion con el espejo de ModelScope.
+- Riesgo de alucinacion: no aplica directamente al ser un encoder visual, pero cualquier sistema que lo integre hereda los riesgos del modulo linguistico que se anada.
+- Sesgos: no documentados en la informacion disponible; al derivar de un modelo entrenado con datos no especificados, pueden persistir sesgos visuales del dataset original.
+- Licencia Apache-2.0 permite uso comercial, pero se incluyen las licencias de NVIDIA y de Qwen3.5-27B (`third_party/Qwen3.5-27B/LICENSE`), que deben respetarse en la redistribucion.
+- La model card del origen describe Flora como modelo de investigacion y desarrollo en robotica, no como controlador de robot en produccion; esta advertencia se extiende al componente.
+- El repo tiene pocas descargas (70) y ningun like en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gatilin/flora-rewarder-vision-encoder
 - Modelo base: https://huggingface.co/nvidia/Flora-Rewarder
 - Runtime oficial de Flora: https://github.com/NVlabs/Flora
+- Ficheros de validacion y procedencia citados en la model card: `extraction.json`, `tensor_mapping.json`, `validation.json`, `full_vision_comparison.json`, `all_qkv_comparison.json`, `base_comparison.json`, `attention_comparison_smoke.json`, `attention_comparison_32.json`, `attention_maps_32.json`, `three_tower_comparison_32.json`, `component.py`

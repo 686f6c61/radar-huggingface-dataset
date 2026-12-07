@@ -2,115 +2,117 @@
 
 ## Resumen
 
-Fleet-Clean-0.36B-GGUF es la distribucion en formato GGUF de Fleet-Clean-0.36B, un modelo de 306.939.648 parametros (0,36B) desarrollado por Lucasgitguy-co que resuelve una tarea concreta: convertir audio de voz en texto limpio eliminando disfluencias (muletillas, repeticiones, tartamudeos) en un unico paso. Combina dos componentes: un modelo de reconocimiento automatico del habla (ASR) llamado Fleet-2, basado en la arquitectura Cactus Whistle, y un "tagger" de limpieza construido sobre un encoder modern-bert (mmBERT-base) con una cabeza de clasificacion de 768 a 10 etiquetas.
+Fleet-Clean-0.36B-GGUF es la distribucion en formato GGUF de Fleet-Clean-0.36B, un modelo de 306.939.648 parametros (aproximadamente 0.36B) desarrollado por Lucasgitguy-co. El modelo resuelve una tarea concreta de postprocesado de voz: recibe audio de entrada y devuelve texto limpio, eliminando disfluencias (muletillas, repeticiones, falsos comienzos) mediante un pipeline de dos etapas que combina un reconocedor de voz (Fleet-2, arquitectura Cactus Whistle) y un etiquetador de tokens basado en modern-bert (mmBERT).
 
-El interes tecnico esta en que es una de las primeras implementaciones que permite ejecutar un pipeline completo de speech-to-text con limpieza en C++ puro mediante llama.cpp y un port propio (`whistle-cli`), sin necesidad de PyTorch ni del motor nativo cerrado de Cactus. El autor documenta explicitamente una perdida de precision frente al runtime original, lo que convierte esta ficha en un caso de estudio sobre los compromisos entre portabilidad y exactitud numerica.
+El repositorio GGUF empaqueta tres piezas: los pesos del reconocedor de voz en formato GGUF (F16 y F32), el encoder del etiquetador de limpieza (modern-bert, en Q8_0 y F16) y la cabeza de clasificacion 768→10 con sus etiquetas. La relevancia de esta publicacion esta en que permite ejecutar el pipeline sin Cactus ni PyTorch, usando un port en C++ llamado `whistle-cli` y llama.cpp para el encoder.
 
-El modelo soporta ocho idiomas (ingles, aleman, frances, espanol, italiano, neerlandes, polaco y coreano) y se publica bajo licencia Apache-2.0, lo que facilita su integracion comercial. Su tamano reducido lo hace viable en hardware modesto, aunque la calidad del ASR es claramente inferior a la de modelos de mayor escala.
+El modelo base es Lucasgitguy-co/Fleet-Clean-0.36B, con licencia Apache-2.0 y soporte declarado para ocho idiomas (ingles, aleman, frances, espanol, italiano, neerlandes, polaco y coreano). La model card advierte explicitamente de que la version GGUF es menos precisa que el fichero `.cact` nativo, con diferencias de entre 1.2 y 10.9 puntos porcentuales segun el idioma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: ASR Fleet-2 (Cactus Whistle) + tagger modern-bert (mmBERT-base) con cabeza 768→10 |
-| Parametros totales | 306.939.648 (0,36B) |
+| Arquitectura | Pipeline de dos etapas: reconocedor de voz Fleet-2 (arquitectura Cactus Whistle) + etiquetador de tokens modern-bert (mmBERT) con cabeza de clasificacion 768→10 |
+| Parametros totales | 306.939.648 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible (audio de hasta 30 s por clip) |
-| Tipos de cuantizacion | F32, F16 para ASR; Q8_0 y F16 para el tagger |
+| Tipos de cuantizacion | F32, F16 (reconocedor); Q8_0, F16 (encoder del etiquetador); cabeza en GGUF propia |
 | Idiomas soportados | en, de, fr, es, it, nl, pl, ko |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (F32, F16, Q8_0); pesos originales en `.cact` (motor cerrado) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de dos redes independientes que se encadenan. La primera es Fleet-2, un modelo ASR de la familia Cactus Whistle, exportado desde el formato nativo `.cact` a GGUF mediante dequantizacion; el autor verifico el mapeo de tensores en una comprobacion de re-exportacion. La segunda es un tagger de limpieza basado en el encoder `jhu-clsp/mmBERT-base` (modern-bert) con una cabeza lineal de 768 a 10 etiquetas que clasifica cada palabra como disfluencia o texto valido. El tokenizer utilizado es el original de mmBERT-base, con el mismo vocabulario y merges que el de Laya, ya que la version re-guardada por transformers 5 es rechazada por llama.cpp.
+El pipeline consta de dos componentes. El primero es Fleet-2, un modelo de reconocimiento automatico del habla basado en la arquitectura Cactus Whistle, del que se distribuyen pesos en GGUF dequantizados desde el fichero `whistle.cact` original; una comprobacion de re-exportacion confirmo el mapeo de tensores. El segundo es un etiquetador de disfluencias construido sobre un encoder modern-bert (mmBERT, del proyecto jhu-clsp) que produce una representacion de 768 dimensiones y una cabeza lineal de 768→10 que clasifica cada token en una de diez etiquetas de limpieza.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal no esta en el entrenamiento sino en el runtime: `whistle-cli` es un port en C++ del modelo JAX abierto de Cactus, lee GGUF directamente (F32/F16/Q8_0), usa float32 en toda la inferencia y decodifica de forma greedy, replicando el decodificador de referencia. El autor documenta que beam search, padding, recorte de silencios y activaciones de 8 bits fueron probados y no explican la brecha de precision frente al motor nativo.
+El repositorio incluye directorios de calibracion (`calibration/`) y entrenamiento (`training/`) que documentan el proceso de entrenamiento y el ajuste fino, aunque los detalles concretos (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se detallan en la informacion disponible. La model card menciona que se probaron beam search, padding, recorte de silencios y activaciones de 8 bits para explicar la brecha de precision entre el motor nativo y el port GGUF, sin que ninguno de estos factores la justificara.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) sobre WAV PCM de 16, 24 o 32 bits o float, a 16 kHz, con clips de hasta 30 segundos.
-- Eliminacion de disfluencias: muletillas, repeticiones y tartamudeos se etiquetan y eliminan para producir texto limpio.
-- Procesamiento de texto directo: el script `fleet_clean_gguf.py --text` permite limpiar una cadena de texto sin pasar por audio.
+- Reconocimiento automatico del habla (speech-to-text) sobre audio de hasta 30 segundos en formato WAV (PCM de 16, 24 o 32 bits, o float).
+- Eliminacion de disfluencias: deteccion y limpieza de muletillas, repeticiones y falsos comienzos mediante etiquetado por token.
+- Procesamiento de texto directo para limpieza de disfluencias (modo `--text`), sin necesidad de audio.
 - Soporte multilingue en ocho idiomas: ingles, aleman, frances, espanol, italiano, neerlandes, polaco y coreano.
-- Salida en JSON mediante `whistle-cli --json` para integracion en pipelines.
-- Extraccion de caracteristicas (feature-extraction) mediante el encoder del tagger en `llama-server --embeddings --pooling none`.
-- No dispone de tool calling, function calling, capacidades de agente, vision ni audio mas alla del ASR descrito.
+- Salida en formato JSON para la etapa de reconocimiento de voz.
+- Ejecucion sin dependencias de Cactus ni PyTorch: el reconocedor corre en `whistle-cli` (C++) y el encoder en llama.cpp.
+- No se menciona soporte de tool calling, function calling, agentes ni vision en la informacion disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas: el pipeline convierte el audio en texto ya limpio de muletillas, eliminando un post-procesado separado y reduciendo el coste de curacion manual.
-- Generacion de subtitulos para video: los clips de hasta 30 segundos encajan con la segmentacion habitual de subtitulos, y la limpieza de disfluencias mejora la legibilidad.
-- Preprocesado de datasets de voz para entrenamiento: el tagger puede usarse para etiquetar y filtrar disfluencias en corpus de ASR, ya que el encoder es accesible via llama.cpp con embeddings.
-- Notas de voz en aplicaciones moviles o de escritorio: el tamano de 0,36B y el runtime en C++ sin PyTorch permiten despliegue en entornos con recursos limitados.
-- Dictado por voz en herramientas de productividad: la salida limpia reduce la necesidad de edicion posterior por parte del usuario.
-- Transcripcion de centros de llamadas en varios idiomas: el soporte de ocho idiomas permite aplicar el mismo pipeline a operaciones multilingues, aunque la precision en polaco y neerlandes es notablemente inferior.
-- Limpieza de transcripciones existentes: el modo `--text` permite pasar texto ya transcrito por el tagger para eliminar disfluencias sin volver a procesar el audio.
+- Transcripcion limpia de reuniones: el pipeline recibe el audio de una reunion y devuelve texto sin muletillas ni repeticiones, adecuado para actas y resumenes automaticos; el limite de 30 s por clip obliga a segmentar el audio.
+- Generacion de subtitulos: para videos con entrevistas o dialogo informal, el modelo produce subtitulos mas legibles al eliminar disfluencias, con soporte en ocho idiomas.
+- Preprocesado para pipelines de NLP: la salida limpia alimenta sistemas posteriores de analisis de sentimiento, extraccion de entidades o resumen, reduciendo el ruido de la transcripcion.
+- Limpieza de transcripciones existentes: el modo `--text` permite pasar texto ya transcrito por el etiquetador para eliminar disfluencias sin volver a procesar el audio.
+- Despliegue en entornos sin PyTorch: al ejecutarse con `whistle-cli` y llama.cpp, encaja en infraestructura C++ ligera o en equipos de desarrollo sin stack de aprendizaje profundo.
+- Investigacion en eliminacion de disfluencias: el repositorio incluye comprobaciones de paridad y scripts de calibracion que sirven de base para experimentos reproducibles sobre limpieza de habla.
+- Prototipado de asistentes de voz: la combinacion de reconocimiento y limpieza en un solo pipeline simplifica la integracion en demos de dictado o toma de notas.
 
 ## Benchmarks y rendimiento
 
-El autor publica tasas de error (WER, o CER para coreano) comparando el motor nativo cerrado (`whistle.cact`) con el modelo abierto exportado a GGUF. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La model card publica tasas de error por palabra (WER) y de caracteres (CER) comparando el motor nativo `whistle.cact` con los ficheros GGUF abiertos:
 
 | Idioma | Clips | `whistle.cact` (motor nativo) | GGUF F32/F16 (modelo abierto) |
 |---|---:|---:|---:|
-| Ingles | 100 | 14,5 % | 17,6 % |
-| Aleman | 100 | 22,0 % | 25,1 % |
-| Frances | 30 | 27,4 % | 30,7 % |
-| Espanol | 30 | 11,3 % | 12,5 % |
-| Italiano | 30 | 18,6 % | 19,3 % |
-| Neerlandes | 30 | 32,5 % | 36,6 % |
-| Polaco | 30 | 43,2 % | 48,6 % |
-| Coreano | 30 | 34,4 % CER | 45,3 % CER |
+| Ingles | 100 | 14.5% | 17.6% |
+| Aleman | 100 | 22.0% | 25.1% |
+| Frances | 30 | 27.4% | 30.7% |
+| Espanol | 30 | 11.3% | 12.5% |
+| Italiano | 30 | 18.6% | 19.3% |
+| Neerlandes | 30 | 32.5% | 36.6% |
+| Polaco | 30 | 43.2% | 48.6% |
+| Coreano | 30 | 34.4% CER | 45.3% CER |
 
-Comprobaciones de paridad del ASR frente al modelo JAX abierto:
+Comprobaciones de paridad del reconocedor frente al modelo JAX abierto:
 
-| Fichero | Transcripciones identicas | Publicado |
+| Fichero | Transcripciones identicas | Distribuido |
 |---|---:|---:|
 | `whistle-fleet2-F32.gguf` | 380/380 | si |
 | `whistle-fleet2-F16.gguf` | 378/380 | si |
-| `whistle-fleet2-Q8_0.gguf` | 344/380 | no (falla el umbral) |
+| `whistle-fleet2-Q8_0.gguf` | 344/380 | no (no supera el umbral) |
 
-Comprobaciones de paridad del tagger frente a PyTorch:
+Comprobaciones de paridad del etiquetador frente a PyTorch:
 
-| Fichero | Etiquetas identicas | Desajustes de token-id | Publicado |
+| Fichero | Etiquetas identicas | Desajustes de token-id | Distribuido |
 |---|---:|---:|---:|
-| `fleet-clean-tagger-F16.gguf` | 99,99 % | 0 | si |
-| `fleet-clean-tagger-Q8_0.gguf` | 99,82 % | 0 | si |
+| `fleet-clean-tagger-F16.gguf` | 99.99% | 0 | si |
+| `fleet-clean-tagger-Q8_0.gguf` | 99.82% | 0 | si |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, dado que el modelo es de reconocimiento de voz y no de generacion de texto general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo (0,36B) en F16 ocupa aproximadamente 0,7 GB de pesos; en F32, alrededor de 1,2 GB. El repo completo pesa 1,3 GB. La inferencia en `whistle-cli` usa float32 en toda la red, por lo que el consumo de memoria se situa en torno a 1,2-1,5 GB.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; tambien funciona en CPU. No se requiere A100 ni H100.
-- Cabe en GPU consumer: si, practicamente cualquier modelo (RTX 3050, RTX 4060, etc.).
-- Opciones de despliegue: `whistle-cli` (C++, compilado con Accelerate en macOS y OpenBLAS o C++ puro en otras plataformas), llama.cpp `llama-server` con soporte modern-bert para el encoder del tagger, y el script Python `fleet_clean_gguf.py` con numpy y gguf.
+- VRAM estimada: no disponible de forma explicita; con 306.939.648 parametros, los pesos en F16 ocupan aproximadamente 0.6 GB y en F32 alrededor de 1.2 GB, a lo que se suma el encoder del etiquetador y la cabeza.
+- GPU recomendadas: no se especifican; el reconocedor corre en `whistle-cli` con Accelerate en macOS y OpenBLAS o C++ plano en otras plataformas, por lo que puede ejecutarse en CPU.
+- Cabe en GPU de consumo: si, por el tamano reducido del modelo (menos de 1 GB en F16 para el reconocedor), aunque no se detallan modelos concretos.
+- Opciones de despliegue: `whistle-cli` (C++, incluido en el repositorio) para el reconocedor; `llama-server --embeddings --pooling none` de llama.cpp para el encoder del etiquetador; `fleet_clean_gguf.py` con numpy para la cabeza de clasificacion.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Enfoque |
-|---|---|---|---|---|---|---|
-| Fleet-Clean-0.36B-GGUF | 0,36B | No disponible (30 s audio) | 8 | Apache-2.0 | GGUF | ASR + limpieza de disfluencias |
-| Whisper small (referencia) | 0,24B | 30 s audio | ~99 | MIT | safetensors, GGUF | ASR puro |
-| Whisper medium (referencia) | 0,77B | 30 s audio | ~99 | MIT | safetensors, GGUF | ASR puro |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+|---|---|---|---|---|---|
+| Fleet-Clean-0.36B-GGUF | 306.939.648 | Audio hasta 30 s | ASR + limpieza de disfluencias | Apache-2.0 | GGUF |
+| Fleet-Clean-0.36B (base) | 306.939.648 | Audio hasta 30 s | ASR + limpieza de disfluencias | Apache-2.0 | `.cact` / safetensors |
+| Whisper (variantes pequenas) | No disponible en la informacion | No disponible | ASR | MIT (tipicamente) | safetensors, GGUF |
 
-La comparativa con Whisper es orientativa por categoria y tamano; no se dispone de resultados de benchmarks cruzados en la informacion proporcionada, por lo que no es posible establecer una comparacion de rendimiento rigurosa. La diferencia funcional clave de Fleet-Clean es la limpieza integrada de disfluencias, que Whisper no realiza de forma nativa.
+No se dispone de datos de rendimiento de modelos alternativos en la informacion proporcionada para establecer una comparacion cuantitativa fiable. La comparativa mas directa es frente al propio modelo base en formato `.cact`, cuyas cifras de WER/CER se recogen en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Precision inferior al motor nativo: el propio autor advierte que los GGUF son menos precisos que `whistle.cact`; la brecha varia entre 1,2 puntos (espanol) y 10,9 puntos CER (coreano).
-- Calidad desigual por idioma: polaco (48,6 % WER) y neerlandes (36,6 %) presentan tasas de error muy altas, poco adecuadas para produccion sin revision humana.
-- El fichero Q8_0 del ASR no se publica porque falla el umbral de paridad (344/380 transcripciones identicas); solo estan disponibles F32 y F16.
-- En F16, algunos tokens con activaciones atipicas ("I", ".") alcanzan una similitud coseno de aproximadamente 0,98 frente a PyTorch, aunque la media es superior a 0,9999.
-- Requiere un build de llama.cpp con soporte modern-bert para el encoder del tagger; no funciona con versiones estandar sin ese soporte.
-- Limitacion de audio a 30 segundos por clip; no se documenta soporte para audio mas largo.
-- No dispone de tool calling, agentes ni capacidades multimodales.
-- Riesgo de alucinacion en ASR: como todo modelo de reconocimiento, puede generar texto plausible que no corresponde al audio, especialmente en idiomas con WER alto.
-- Sesgos: no se documentan sesgos especificos, pero al no disponer de informacion sobre la composicion del dataset de entrenamiento no es posible evaluarlos.
-- Licencia Apache-2.0 permite uso comercial, pero `whistle.cpp` es un port de codigo Apache-2.0 de Cactus y debe respetarse el fichero NOTICE.
+- La version GGUF es menos precisa que el fichero `whistle.cact` nativo en todos los idiomas evaluados, con diferencias de hasta 10.9 puntos (coreano, CER) y 5.4 puntos (polaco).
+- El fichero `whistle-fleet2-Q8_0.gguf` no se distribuye porque no supera el umbral de paridad (344/380 transcripciones identicas).
+- El audio de entrada esta limitado a 30 segundos por clip, lo que obliga a segmentar grabaciones largas.
+- El rendimiento en polaco (48.6% WER en GGUF) y neerlandes (36.6%) es bajo para uso en produccion sin revision humana.
+- Riesgo de alucinacion y errores de transcripcion inherente a los modelos ASR, especialmente en audio con ruido o acentos no representados.
+- El encoder del etiquetador requiere una build de llama.cpp con soporte de modern-bert y los ficheros de tokenizer originales de jhu-clsp/mmBERT-base; versiones re-guardadas por transformers 5 no son aceptadas por llama.cpp.
+- En F16, algunos tokens con activaciones atipicas ("I", ".") alcanzan una similitud coseno de aproximadamente 0.98 frente a PyTorch, aunque la media es ≥ 0.9999 y las etiquetas de palabra coinciden.
+- La licencia Apache-2.0 permite uso comercial, pero `whistle/whistle.cpp` es un port de codigo Cactus tambien bajo Apache-2.0; debe consultarse el fichero NOTICE para las atribuciones.
+- No se documentan sesgos especificos del modelo en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Fleet-Clean-0.36B-GGUF
+- Hugging Face (GGUF): https://huggingface.co/Lucasgitguy-co/Fleet-Clean-0.36B-GGUF
 - Modelo base: https://huggingface.co/Lucasgitguy-co/Fleet-Clean-0.36B
-- Encoder mmBERT-base: https://huggingface.co/jhu-clsp/mmBERT-base
-- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
+- Tokenizer de referencia jhu-clsp/mmBERT-base: no disponible como enlace directo en la informacion proporcionada
+- Paper o blog del modelo: no disponible en la informacion proporcionada

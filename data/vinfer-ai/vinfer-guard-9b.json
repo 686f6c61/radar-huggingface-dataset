@@ -99,6 +99,12 @@
       "dataset": "WildJailbreak",
       "metric": "F1",
       "value": 97.6
+    },
+    {
+      "task": "Prompt safety (Vietnamese)",
+      "dataset": "VISafe harmful prompts",
+      "metric": "Recall",
+      "value": 87.3
     }
   ],
   "sources": []

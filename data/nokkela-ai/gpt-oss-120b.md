@@ -2,52 +2,52 @@
 
 ## Resumen
 
-gpt-oss-120b es el modelo abierto de mayor tamano de la familia gpt-oss publicada por OpenAI, disenado para razonamiento de alta intensidad, tareas agenticas y casos de uso generales en produccion. Se trata de un transformer con arquitectura Mixture-of-Experts (MoE) de 117B parametros totales y aproximadamente 5,1B parametros activos por token, lo que permite ejecutarlo en una unica GPU de 80 GB (NVIDIA H100 o AMD MI300X) gracias a la cuantizacion MXFP4 aplicada a los pesos del MoE durante el post-entrenamiento.
+`nokkela-ai/gpt-oss-120b` es una copia independiente (fork) del modelo `openai/gpt-oss-120b` publicada por Nokkela.AI en Hugging Face bajo licencia Apache 2.0. El modelo original es un modelo de pesos abiertos de OpenAI disenado para razonamiento, tareas agenticas y casos de uso generales de desarrollador. Se trata de un transformer con arquitectura Mixture-of-Experts (MoE) de 117 mil millones de parametros totales y 5.100 millones de parametros activos por token, lo que permite ejecutarlo en una sola GPU de 80 GB como una NVIDIA H100 o una AMD MI300X.
 
-El modelo se distribuye bajo licencia Apache 2.0, lo que elimina restricciones de copyleft y permite uso comercial, modificacion y fine-tuning sin riesgo de patentes. Requiere obligatoriamente el formato de respuesta harmony para funcionar correctamente, e incluye capacidades nativas de function calling, navegacion web, ejecucion de codigo Python y salidas estructuradas.
+La relevancia de este fork reside en que redistribuye los pesos originales con cuantizacion MXFP4 de los pesos MoE, el mismo esquema con el que OpenAI post-entreno y evaluo el modelo. Esto lo hace desplegable en hardware de gama alta pero asequible en comparacion con modelos densos de tamano equivalente. El repositorio ocupa 195,8 GB y contiene pesos en safetensors compatibles con `transformers` y `vLLM`.
 
-La ficha que nos ocupa corresponde a un repositorio espejo (`nokkela-ai/gpt-oss-120b`) que replica los pesos oficiales de OpenAI. El repositorio pesa 195,8 GB e incluye pesos en safetensors compatibles con transformers y vLLM. El modelo resuelve el problema de disponer de razonamiento de nivel frontera en infraestructura propia, con control total sobre la cadena de pensamiento y el esfuerzo de razonamiento configurable.
+El modelo esta pensado para usarse exclusivamente con el formato de respuesta harmony de OpenAI, que estructura los turnos de conversacion y las etiquetas think de razonamiento. No funciona correctamente con otras plantillas de chat. Ofrece razonamiento configurable (bajo, medio, alto) y acceso completo a la cadena de pensamiento, ademas de capacidades nativas de function calling, navegacion web, ejecucion de codigo Python y salidas estructuradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture-of-Experts (MoE) |
-| Parametros totales | 116.829.156.672 (~117B) |
-| Parametros activos | ~5,1B |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) |
+| Parametros totales | 116.829.156.672 (117B) |
+| Parametros activos | 5.1B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (pesos MoE), 8-bit; safetensors en precision original |
+| Tipos de cuantizacion | MXFP4 (post-entrenamiento, pesos MoE); 8-bit segun tags |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-gpt-oss-120b emplea una arquitectura transformer con capas Mixture-of-Experts, en la que solo una fraccion reducida de parametros (~5,1B de 117B) se activa por token, lo que reduce drasticamente el coste computacional de inferencia frente a un modelo denso del mismo tamano. Los pesos del MoE fueron cuantizados a MXFP4 durante el post-entrenamiento, y todas las evaluaciones publicadas se realizaron con esa misma cuantizacion, lo que garantiza coherencia entre el rendimiento reportado y el comportamiento del modelo distribuido.
+El modelo es un transformer de tipo Mixture-of-Experts con 117B de parametros totales y 5.1B activos por token. La innovacion principal es la cuantizacion MXFP4 aplicada a los pesos MoE durante el post-entrenamiento: OpenAI indica que todas las evaluaciones se realizaron con esa misma cuantizacion, de modo que el rendimiento reportado corresponde al modelo cuantizado que se distribuye. Esta decision permite que el modelo completo quepa en una unica GPU de 80 GB.
 
-El modelo fue entrenado sobre el formato de respuesta harmony, un esquema propietario de OpenAI que estructura los turnos, los canales de razonamiento y las llamadas a herramientas. Segun la documentacion oficial, el modelo no funciona correctamente fuera de ese formato. No se han publicado en la informacion disponible detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni sobre el uso especifico de RLHF o DPO, mas alla de la mencion al post-entrenamiento con cuantizacion MXFP4. La cadena de pensamiento es completamente accesible, lo que facilita la depuracion y la auditoria de las respuestas.
+El entrenamiento incluyo una fase de post-entrenamiento orientada a razonamiento y uso agentico, con un formato de respuesta propio (harmony) que separa canales de analisis, comentario y respuesta final, y que expone las etiquetas think de la cadena de pensamiento. El modelo es ajustable mediante fine-tuning de parametros. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento ni de la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de alta intensidad con esfuerzo configurable (low, medium, high) para ajustar latencia y profundidad.
-- Cadena de pensamiento completa y accesible, pensada para depuracion interna y no para exposicion directa al usuario final.
-- Function calling nativo y soporte de herramientas externas.
-- Navegacion web integrada mediante el formato harmony.
-- Ejecucion de codigo Python en el bucle agentico.
-- Salidas estructuradas (structured outputs) para integracion en pipelines.
-- Capacidades agenticas multi-paso para tareas que requieren planificacion y uso de herramientas.
-- Fine-tuning completo de parametros para adaptacion a dominios especificos.
-- Compatibilidad con endpoints OpenAI a traves de vLLM y transformers serve.
+- Generacion de texto y razonamiento con esfuerzo configurable (bajo, medio, alto).
+- Cadena de pensamiento completa accesible mediante etiquetas think, pensada para depuracion y no para mostrarse al usuario final.
+- Function calling y tool calling nativos.
+- Navegacion web integrada.
+- Ejecucion de codigo Python.
+- Salidas estructuradas (structured outputs).
+- Capacidades agenticas y razonamiento multi-paso.
+- Fine-tuning de parametros para personalizacion.
+- Compatibilidad con endpoints OpenAI a traves de vLLM y Transformers Serve.
 
 ## Casos de uso
 
-- Razonamiento en produccion con coste controlado: el modelo activa solo ~5,1B parametros por token, lo que permite desplegar razonamiento de alta calidad en una unica H100 o MI300X sin recurrir a clusters multi-GPU.
-- Agentes autonomos con herramientas: la combinacion de function calling, navegacion web y ejecucion de Python permite construir agentes que consultan APIs, validan datos y ejecutan codigo en un bucle controlado por el formato harmony.
-- Generacion y revision de codigo en pipelines CI/CD: las salidas estructuradas y el soporte de tool calling facilitan integrar el modelo en flujos de revision automatica, generacion de tests o analisis de errores.
-- Atencion al cliente con razonamiento auditables: la cadena de pensamiento accesible permite registrar y revisar el razonamiento interno del modelo para cumplimiento normativo, aunque no debe mostrarse al usuario final.
-- Analisis documental y extraccion de datos: con salidas estructuradas, el modelo puede transformar texto no estructurado en JSON validado para ingestas en bases de datos.
-- Investigacion y experimentacion en IA abierta: la licencia Apache 2.0 y la disponibilidad de pesos completos permiten fine-tuning, destilacion y estudios de interpretabilidad sin restricciones de copyleft.
-- Despliegue en infraestructura propia con soberania de datos: al ejecutarse en una sola GPU de 80 GB, encaja en entornos on-premise con requisitos de privacidad estrictos.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con function calling para consultar sistemas internos (pedidos, cuentas, incidencias) y esfuerzo de razonamiento bajo para minimizar latencia en respuestas rutinarias.
+- Generacion de codigo en produccion: con soporte nativo de ejecucion de Python y salidas estructuradas, puede integrarse en pipelines que generan, validan y prueban fragmentos de codigo antes de proponerlos.
+- Agentes autonomos de investigacion: la navegacion web integrada y el razonamiento multi-paso permiten construir agentes que buscan informacion, la sintetizan y citan fuentes en un solo flujo.
+- Asistentes de analisis de datos: el modelo puede escribir y ejecutar codigo Python para transformar datos, calcular metricas y devolver resultados estructurados, con esfuerzo de razonamiento alto para casos complejos.
+- Automatizacion de flujos con herramientas externas: el function calling nativo facilita orquestar APIs de terceros (CRM, ticketing, calendarios) desde un unico punto de inferencia.
+- Despliegue on-premise con requisitos de privacidad: al ser Apache 2.0 y caber en una H100 o MI300X, permite ejecutar un modelo de razonamiento de gran tamano sin enviar datos a servicios externos.
+- Fine-tuning para dominios especializados: la licencia permisiva y el soporte de ajuste de parametros permiten adaptar el modelo a vocabulario y tareas verticales (legal, sanitario, financiero).
 
 ## Benchmarks y rendimiento
 
@@ -55,42 +55,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo esta disenado para caber en una unica GPU de 80 GB gracias a la cuantizacion MXFP4 de los pesos MoE. El repositorio completo en safetensors ocupa 195,8 GB, por lo que la inferencia en precision original requiere multiples GPUs.
-- GPU recomendadas: NVIDIA H100 (80 GB) y AMD MI300X (192 GB) son las plataformas de referencia citadas por OpenAI. Configuraciones multi-GPU con A100 80 GB tambien son viables para pesos sin cuantizar.
-- GPU de consumo: el modelo de 120B no cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB, RTX 3090 con 24 GB). Para hardware de consumo, OpenAI recomienda el modelo menor gpt-oss-20b, que cabe en 16 GB.
-- Opciones de despliegue: transformers (pipeline y chat template con harmony automatico), vLLM (version 0.10.1+gptoss con wheels especificos), Ollama (`ollama pull gpt-oss:120b`), LM Studio (`lms get openai/gpt-oss-120b`), transformers serve para servidor compatible con OpenAI, y las implementaciones de referencia en PyTorch/Triton del repositorio oficial.
+- VRAM estimada: el modelo completo en MXFP4 cabe en una GPU de 80 GB (H100, MI300X); el repositorio ocupa 195,8 GB en disco.
+- GPU recomendadas: NVIDIA H100 de 80 GB y AMD MI300X para produccion; el modelo hermano de 20B cabe en 16 GB de memoria.
+- GPU de consumo: el modelo de 120B no cabe en GPUs consumer convencionales; Ollama y LM Studio ofrecen rutas de despliegue, pero requieren hardware de gama alta o configuraciones multi-GPU.
+- Opciones de despliegue: vLLM (`vllm serve`), Transformers, Transformers Serve, Ollama (`ollama pull gpt-oss:120b`), LM Studio (`lms get openai/gpt-oss-120b`), PyTorch/Triton con implementaciones de referencia.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Hardware de referencia |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gpt-oss-120b | ~117B | ~5,1B | no disponible | Apache 2.0 | 1x GPU 80 GB |
-| gpt-oss-20b | ~21B | ~3,6B | no disponible | Apache 2.0 | 16 GB de memoria |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| nokkela-ai/gpt-oss-120b (fork) | 117B | 5.1B | no disponible | Apache 2.0 | Hugging Face |
+| openai/gpt-oss-120b (original) | 117B | 5.1B | no disponible | Apache 2.0 | Hugging Face |
+| openai/gpt-oss-20b | 21B | 3.6B | no disponible | Apache 2.0 | Hugging Face |
 
-La unica comparacion directa documentada en la informacion disponible es con gpt-oss-20b, el modelo menor de la misma familia, orientado a baja latencia y uso local. No se dispone de datos de benchmarks ni de especificaciones de modelos competidores en la informacion proporcionada.
+El fork de Nokkela.AI es funcionalmente equivalente al original de OpenAI, ya que redistribuye los mismos pesos. La diferencia practica es la disponibilidad de una copia independiente bajo el mismo identificador de modelo base y con los mismos tags de cuantizacion. El modelo de 20B es la alternativa de menor latencia y menor huella de memoria dentro de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Requiere obligatoriamente el formato harmony; su uso fuera de ese esquema produce comportamiento incorrecto segun el propio autor.
-- La cadena de pensamiento es accesible pero no debe mostrarse al usuario final.
-- No se han publicado datos sobre sesgos conocidos, composicion del dataset ni evaluaciones de seguridad en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado tasas especificas.
-- Longitud de contexto e idiomas soportados no estan documentados en la informacion disponible, lo que limita la planificacion de despliegues multilingues o con documentos largos.
-- El repositorio corresponde a un espejo de terceros (`nokkela-ai`), no al repositorio oficial de OpenAI; conviene verificar la integridad de los pesos frente a `openai/gpt-oss-120b` antes de usarlo en produccion.
-- El repositorio no registra descargas ni likes, lo que sugiere baja validacion comunitaria de este espejo concreto.
-- Aunque la licencia Apache 2.0 permite uso comercial sin copyleft, el cumplimiento de la politica de uso de OpenAI y de la legislacion aplicable sigue siendo responsabilidad del desplegador.
+- El modelo solo funciona correctamente con el formato harmony; usar otra plantilla de chat produce resultados incorrectos.
+- La cadena de pensamiento no debe mostrarse a usuarios finales.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad en la informacion proporcionada.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado tasas de error en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial sin restricciones de copyleft, pero conviene revisar los terminos de la model card original de OpenAI para detalles de uso aceptable.
+- Al ser un fork, la trazabilidad de cambios respecto al original no esta documentada mas alla de la declaracion de copia independiente.
+- Los requisitos de hardware (80 GB de VRAM) limitan el despliegue a infraestructura especializada.
 
 ## Enlaces
 
-- Repositorio Hugging Face (espejo): https://huggingface.co/nokkela-ai/gpt-oss-120b
-- Repositorio oficial: https://huggingface.co/openai/gpt-oss-120b
-- Coleccion oficial gpt-oss: https://huggingface.co/collections/openai/gpt-oss-68911959590a1634ba11c7a4
-- Model card en arXiv: https://arxiv.org/abs/2508.10925
-- Blog de OpenAI: https://openai.com/index/introducing-gpt-oss/
+- Modelo en Hugging Face: https://huggingface.co/nokkela-ai/gpt-oss-120b
+- Modelo original: https://huggingface.co/openai/gpt-oss-120b
+- Modelo hermano de 20B: https://huggingface.co/openai/gpt-oss-20b
 - Sitio del proyecto: https://gpt-oss.com
-- Repositorio GitHub: https://github.com/openai/gpt-oss
-- Formato harmony: https://github.com/openai/harmony
-- Guias (cookbook): https://cookbook.openai.com/topic/gpt-oss
-- Lista de recursos: https://github.com/openai/gpt-oss/blob/main/awesome-gpt-oss.md
+- Guias y cookbook: https://cookbook.openai.com/topic/gpt-oss
+- Paper / model card: https://arxiv.org/abs/2508.10925
+- Blog de OpenAI: https://openai.com/index/introducing-gpt-oss/
+- Repositorio harmony: https://github.com/openai/harmony
+- Repositorio gpt-oss: https://github.com/openai/gpt-oss
+- Banner del fork: https://github.com/NokkelaAI/nokkela-huggingface-fork-banner

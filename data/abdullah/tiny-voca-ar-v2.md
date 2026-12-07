@@ -2,89 +2,91 @@
 
 ## Resumen
 
-tiny-voca-ar v0.2.1 es un modelo de síntesis de voz (text-to-speech) para árabe estándar moderno desarrollado por el usuario abdullah. Se trata de un port a este idioma del modelo tiny-voca de Muhammed Nazeem (Apache-2.0), del que reutiliza arquitectura y receta de entrenamiento. Con solo 4.537.867 parámetros, es un modelo extremadamente compacto pensado para inferencia ligera, incluso en navegador mediante ONNX Runtime Web.
+tiny-voca-ar v0.2.1 es un modelo de síntesis de voz (text-to-speech) para árabe estándar moderno (MSA) desarrollado por el usuario abdullah. Se trata de un port a árabe del proyecto tiny-voca de Muhammed Nazeem (licencia Apache-2.0), del que reutiliza arquitectura y receta de entrenamiento, incorporando un front end específico para árabe que convierte texto completamente diacritizado (con tashkeel) en fonemas mediante reglas. El modelo es extremadamente compacto: 4.537.867 parámetros y un repositorio de 0,1 GB.
 
-El modelo fue entrenado desde cero, sin pesos preentrenados, durante 35.000 pasos sobre un corpus sintético de 10.828 clips (unas 20,06 horas) generados por el profesor VoxCPM2. La parte específica del árabe es nueva: un front end basado en reglas que convierte texto totalmente vocalizado (con tashkeel) en fonemas, además de un profesor y un cribado propios del idioma.
+El modelo se entrenó desde cero, sin pesos preentrenados, durante 35.000 pasos, usando como profesor al modelo VoxCPM2, que generó 11.066 clips de audio sintético (unas 20,06 horas) tras pasar todos los filtros de cribado. De ellos, el modelo entrenó sobre 10.828; el resto falló la alineación de fonemas o se reservó para validación. Ofrece dos voces sintéticas, identificadas como `7001` y `7003`, y salida mono a 24 kHz.
 
-Su relevancia actual radica en que cubre un hueco poco atendido: TTS árabe de muy bajo coste computacional con salida a 24 kHz, dos voces sintéticas (`7001` y `7003`) y exportación ONNX optimizada. No obstante, el propio autor advierte de que no está autorizado para uso con clientes y de que ningún hablante nativo ha completado la revisión de calidad H4.
+La relevancia actual del modelo reside en su tamaño reducido (apto para despliegue en entornos con recursos limitados) y en su enfoque específico para árabe con diacritización completa, un nicho poco cubierto por los TTS multilingües genéricos. No obstante, el propio autor advierte que no está autorizado para uso con clientes: la cuestión de los derechos sobre las voces sigue abierta y ningún hablante nativo ha superado la puerta de calidad H4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (port de tiny-voca; detalles no especificados en la model card) |
+| Arquitectura | no disponible (port de tiny-voca; detalles de la arquitectura no especificados en la model card) |
 | Parametros totales | 4.537.867 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se distribuyen pesos float32 y exportaciones ONNX; no se documentan cuantizaciones) |
-| Idiomas soportados | Árabe estándar moderno (ar), únicamente |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos float32 y exportaciones ONNX) |
+| Idiomas soportados | árabe estándar moderno (ar), con entrada diacritizada |
 | Licencia | Apache-2.0 (ver NOTICE.md) |
-| Formato de pesos | PyTorch (.pt, float32), ONNX (model.onnx, model-optimized.onnx, vocos.onnx) |
+| Formato de pesos | PyTorch (.pt, float32), ONNX (model.onnx, model-optimized.onnx), ONNX del post-filtro Vocos (vocos.onnx, 16,7 MB) |
+| Frecuencia de salida | 24 kHz mono |
+| Voces | `7001` y `7003` (diseños de voz sintéticos) |
+| Pasos de entrenamiento | 35.000 |
+| Datos de entrenamiento | 10.828 clips sintéticos generados por VoxCPM2 (de 11.066 generados) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna más allá de indicar que es un port de tiny-voca con el mismo modelo y la misma receta de entrenamiento. El modelo se entrenó desde cero, sin pesos preentrenados, durante 35.000 pasos. El profesor VoxCPM2 generó 11.066 clips (aproximadamente 20,06 horas de voz sintética) que superaron todos los controles de cribado; de ellos, el modelo se entrenó con 10.828, mientras que el resto falló la alineación de fonemas o se reservó para validación.
+La model card no detalla la arquitectura interna del modelo más allá de indicar que es un port de tiny-voca, proyecto de código abierto de Muhammed Nazeem bajo licencia Apache-2.0, y que reutiliza el mismo modelo y la misma receta de entrenamiento. Las partes específicas para árabe son nuevas: un front end basado en reglas que transforma texto completamente diacritizado en fonemas, un profesor árabe y un proceso de cribado (screening) específico para árabe. El modelo se entrenó desde cero, sin pesos preentrenados, durante 35.000 pasos.
 
-La innovación principal es el front end específico para árabe: un sistema basado en reglas que transforma texto totalmente diacritizado en fonemas, incluyendo la expansión de dígitos, números de teléfono, fechas, identificadores de pedido e IBAN. El modelo lee los diacríticos tal como están escritos y rechaza texto sin tashkeel (error `needs_tashkeel`); esta versión no incluye diacritizador. Se ofrecen dos voces con ritmos distintos: `7001` es un narrador lento (unas 13 fonemas por segundo) y `7003` uno rápido (unas 17).
+El corpus de entrenamiento es íntegramente sintético: el profesor VoxCPM2 generó 11.066 clips (aproximadamente 20,06 horas de voz sintética) que superaron todos los controles de cribado; de ellos, 10.828 se usaron para entrenamiento y el resto se descartó por fallos de alineación de fonemas o se reservó para validación. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación. El front end expande por reglas dígitos, números de teléfono, fechas, identificadores de pedido e IBAN antes de la síntesis.
 
 ## Capacidades
 
-- Síntesis de voz en árabe estándar moderno a 24 kHz mono.
-- Dos voces sintéticas seleccionables (`7001` por defecto y `7003`); una voz no presente en el checkpoint se rechaza.
-- Lectura de texto totalmente vocalizado con tashkeel; sin diacríticos el modelo rechaza la entrada.
-- Expansión automática por el front end de dígitos, números de teléfono, fechas, identificadores de pedido e IBAN.
-- Control de velocidad mediante el parámetro de velocidad (por defecto 1.0, que respeta el ritmo propio de cada voz).
-- Exportación ONNX con variante optimizada (`model-optimized.onnx`) que produce el mismo audio con menor tiempo de inferencia.
-- Post-filtro opcional de forma de onda (Vocos, 16,7 MB) para mejorar la calidad.
-- No soporta tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
+- Síntesis de voz en árabe estándar moderno a partir de texto completamente diacritizado (con tashkeel).
+- Dos voces sintéticas seleccionables: `7001` y `7003`.
+- Salida de audio mono a 24 kHz.
+- Normalización por reglas de entidades numéricas y alfanuméricas: dígitos, números de teléfono, fechas, identificadores de pedido e IBAN se deletrean mediante el front end.
+- Post-filtro opcional de forma de onda (Vocos, `onnx/vocos.onnx`) que mejora el audio sin cambiar el contenido.
+- Exportación ONNX optimizada (`model-optimized.onnx`) con la misma salida de audio que el modelo PyTorch.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de textos vocalizados en aplicaciones de accesibilidad: el modelo convierte texto árabe con tashkeel en voz a 24 kHz con un coste computacional mínimo, adecuado para lectores de pantalla en dispositivos modestos.
-- Anuncios y avisos telefónicos automatizados: la expansión integrada de números de teléfono, fechas e identificadores permite generar mensajes como confirmaciones de pedidos o avisos de cita sin preprocesar los datos.
-- Inferencia en navegador: la exportación ONNX (incluida la optimizada para WASM de un solo hilo) permite ejecutar el TTS en el cliente sin servidor, útil en aplicaciones web de aprendizaje de árabe.
-- Prototipado rápido de interfaces de voz: con 4,5 millones de parámetros y un paquete Python instalable, se puede integrar en demos y pruebas de concepto en minutos.
-- Generación de material didáctico de árabe: las dos voces con ritmos distintos (13 y 17 fonemas por segundo) permiten producir ejercicios de escucha a diferentes velocidades.
-- Sistemas embebidos y de bajo consumo: el tamaño reducido del checkpoint y las variantes ONNX lo hacen viable en CPU de un solo hilo, sin GPU.
-- Síntesis por lotes de corpus de audio: el ahorro de tiempo de la variante optimizada (hasta un 51 % en CPU de 4 hilos en clips de 21 s) facilita la generación masiva de clips.
+- Lectura de textos diacritizados en árabe estándar moderno: el modelo convierte texto con tashkeel completo en voz, adecuado para contenidos educativos o religiosos donde la vocalización es obligatoria y el front end basado en reglas garantiza una conversión fonémica determinista.
+- Anuncios y avisos con números de teléfono o identificadores: gracias a la expansión por reglas de teléfonos, fechas, IDs de pedido e IBAN, puede generar locuciones de confirmación de pedidos o mensajes de contacto sin preprocesar los datos manualmente.
+- Síntesis en dispositivos con recursos muy limitados: con 4,5 millones de parámetros y exportación ONNX de 0,1 GB de repositorio, es viable ejecutarlo en entornos embebidos o de borde donde un TTS de gran tamaño no cabría.
+- Pruebas de concepto y prototipos de accesibilidad: para validar flujos de lectura en voz alta en aplicaciones dirigidas a usuarios arabófonos antes de invertir en un TTS comercial.
+- Generación de audio de relleno en pipelines de datos: al ser un modelo pequeño y rápido, puede producir clips sintéticos para experimentos de aumento de datos o pruebas de integración de sistemas de voz.
+- Evaluación comparativa de TTS árabe: sirve como línea base ligera frente a modelos multilingües de mayor tamaño en experimentos de investigación sobre síntesis en árabe.
+- No debe usarse en producción orientada a clientes: el propio autor lo desaconseja explícitamente por la cuestión abierta de derechos de voz y la falta de validación por hablantes nativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye únicamente mediciones de ahorro de tiempo de la variante ONNX optimizada frente a `onnx/model.onnx`, medidas en un portátil i7-11800H con ONNX Runtime 1.32.0 y, en Chrome, ONNX Runtime Web 1.20.1:
-
-| Duración del clip | Navegador (WASM, 1 hilo) | CPU, 1 hilo | CPU, 4 hilos |
-|---|---:|---:|---:|
-| 5 s | 7 % | 16 % | 30 % |
-| 10 s | 10 % | 25 % | 40 % |
-| 21 s | 14 % | 34 % | 51 % |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye un archivo `evaluation.json` con las métricas por voz y desglose por tipo, pero sus valores no se recogen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el checkpoint float32 ocupa una fracción pequeña de los 0,1 GB del repositorio completo, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; dada la escala del modelo, cualquier GPU moderna (RTX 4090, A100, H100) es sobredimensionada y el cuello de botella será el front end y la decodificación de audio.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer actual e incluso en CPU.
-- Opciones de despliegue: PyTorch (checkpoint `tiny-voca-ar.pt`), ONNX Runtime (CPU y WASM en navegador), paquete Python `tiny_voca` con CLI `tiny-voca-speak` y API `load_model`/`speak_text`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras absolutas; solo los porcentajes de mejora relativa de la variante optimizada recogidos en la tabla anterior.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 4,5 millones de parámetros en float32 el checkpoint ocupa del orden de decenas de MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se especifican modelos concretos en la información disponible.
+- Cabe en GPU consumer: sí, por el reducido tamaño del modelo (repositorio total de 0,1 GB).
+- Opciones de despliegue: PyTorch (checkpoint `.pt`), ONNX Runtime (`model.onnx` y `model-optimized.onnx`), y el paquete Python `tiny_voca` con la CLI `tiny-voca-speak`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos TTS árabes comparables, por lo que no es posible establecer una comparación rigurosa.
+| Modelo | Parámetros | Idiomas | Salida | Licencia | Notas |
+|---|---|---|---|---|---|
+| tiny-voca-ar v0.2.1 | 4.537.867 | árabe (MSA) | 24 kHz mono | Apache-2.0 | Port árabe de tiny-voca; dos voces; entrenado desde cero con datos sintéticos |
+| tiny-voca (original) | no disponible | no disponible | no disponible | Apache-2.0 | Proyecto upstream de Muhammed Nazeem; misma arquitectura y receta |
+| VoxCPM2 | no disponible | no disponible | no disponible | no disponible | Profesor usado para generar los clips de entrenamiento |
+
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente de que el modelo no está autorizado para uso con clientes: la cuestión de los derechos de voz está abierta y ningún hablante nativo ha completado la revisión de la puerta H4.
-- Requiere texto totalmente diacritizado; el texto sin tashkeel se rechaza (`needs_tashkeel`) y esta versión no incluye diacritizador, por lo que el texto debe vocalizarse y revisarse antes de la síntesis.
-- Solo soporta árabe estándar moderno; no hay capacidades multilingües.
-- Las voces son diseños sintéticos limitados a `7001` y `7003`; no se puede usar una voz que el checkpoint no contenga.
-- El entrenamiento se realizó íntegramente sobre voz sintética generada por VoxCPM2, lo que puede introducir artefactos o sesgos propios del profesor.
-- No se documentan evaluaciones de naturalidad, inteligibilidad ni MOS con hablantes nativos.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí puede producir pronunciaciones incorrectas en palabras fuera del inventario de fonemas o con diacritización errónea.
-- Licencia Apache-2.0 para el código y los pesos, con avisos de upstream y del profesor recogidos en NOTICE.md; conviene revisarlos antes de un uso comercial.
+- No autorizado para uso con clientes: el autor indica explícitamente que la cuestión de los derechos sobre las voces está abierta.
+- Sin validación de hablantes nativos: ningún hablante nativo ha superado la puerta de calidad H4, según la model card.
+- Entrada restringida: requiere texto completamente diacritizado en árabe estándar moderno; el rendimiento con texto sin tashkeel no está documentado.
+- Datos de entrenamiento sintéticos: el corpus procede íntegramente de un modelo profesor (VoxCPM2), lo que puede introducir artefactos o sesgos propios de la voz sintética del profesor.
+- Solo dos voces: la variedad de timbres es muy limitada.
+- Riesgo de alucinación o errores de pronunciación: no se documentan métricas de inteligibilidad ni de naturalidad en la información disponible.
+- Licencia Apache-2.0: permite uso comercial según la licencia, pero la advertencia del autor sobre derechos de voz prevalece como caveat práctico para producción.
+- Sin soporte documentado de otras lenguas, tool calling, agentes ni modalidades adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abdullah/tiny-voca-ar-v2
 - Dataset de entrenamiento: https://huggingface.co/datasets/abdullah/tiny-voca-ar-v2-r3
-- Repositorio original tiny-voca: https://github.com/n4ze3m/tiny-voca
+- Proyecto upstream tiny-voca: https://github.com/n4ze3m/tiny-voca
 - Modelo profesor VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
-- Muestras de audio: https://huggingface.co/abdullah/tiny-voca-ar-v2/resolve/main/samples/7001-short.wav (y resto de archivos en `samples/`)

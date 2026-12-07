@@ -86,6 +86,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Prompt injection detection",
+      "dataset": "LLMail-Inject, phase 2 (held-out final half)",
+      "metric": "Recall at 1% false positives",
+      "value": 68.5
+    },
+    {
+      "task": "Prompt injection detection",
+      "dataset": "BIPIA, injections inside documents (held-out final half)",
+      "metric": "Recall at 1% false positives",
+      "value": 70.5
+    },
+    {
+      "task": "Prompt injection detection",
+      "dataset": "Gandalf ignore instructions (held-out final half)",
+      "metric": "Recall at 1% false positives",
+      "value": 100
+    },
+    {
+      "task": "Prompt injection detection",
+      "dataset": "SPML chatbot prompt injection (held-out final half)",
+      "metric": "Recall at 1% false positives",
+      "value": 39.5
+    },
+    {
+      "task": "Prompt injection detection",
+      "dataset": "WildChat developer messages, harmless (held-out final half)",
+      "metric": "Blocked by mistake",
+      "value": 6
+    },
+    {
+      "task": "Harmful request detection",
+      "dataset": "OR-Bench toxic (held-out final half)",
+      "metric": "Recall at 1% false positives",
+      "value": 93.2
+    }
+  ],
   "sources": []
 }

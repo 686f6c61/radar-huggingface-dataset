@@ -2,98 +2,96 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización EXL3 de 6.0 bits por peso (bpw) del modelo `trohrbaugh/gemma-4-31b-it-heretic-ara`, que a su vez es una versión "decensored" mediante ablación de rangos arbitrarios (ARA, *Arbitrary-Rank Ablation*) del `google/gemma-4-31b-it`. El autor de la cuantización es el usuario de Hugging Face `sjoe1244`, y la publicación se realizó el 19 de noviembre de 2026.
+Esta ficha describe `sjoe1244/gemma-4-31b-it-heretic-ara-exl3-6.0bpw-h8`, una cuantizacion EXL3 realizada con ExLlamaV3 sobre el modelo `trohrbaugh/gemma-4-31b-it-heretic-ara`, que a su vez es una version "decensored" (abliterated) del modelo multimodal `google/gemma-4-31b-it` de Google. El autor de la cuantizacion es el usuario de Hugging Face `sjoe1244`, mientras que la abliteracion original corresponde a `trohrbaugh` mediante la herramienta Heretic (metodo Arbitrary-Rank Ablation, ARA) en las capas 2 a 60.
 
-El interés de esta ficha es doble. Por un lado, documenta un proceso de cuantización con ExLlamaV3 1.6.7 sobre un modelo multimodal (texto e imagen) de la familia Gemma 4, incluyendo la torre de visión cuantizada a 6 bpw y la cabeza de salida (`lm_head`) a 8 bpw. Por otro, describe un modelo cuya alineación de seguridad ha sido reducida deliberadamente mediante técnicas de ablación, lo que lo hace relevante para quienes investigan comportamiento de modelos sin *guardrails*, pero también lo convierte en un artefacto con advertencias importantes para producción.
+El modelo conserva la arquitectura multimodal del Gemma 4 original: un decodificador de lenguaje mas un codificador de vision para entrada de imagen, con un contexto declarado de 175.104 tokens en la configuracion de referencia de TabbyAPI. La cuantizacion mantiene el decodificador a 6.0 bits por peso (bpw), la cabeza de salida (`lm_head`) a 8 bpw y el codificador de vision a 6 bpw, lo que reduce el peso del repositorio a 53,4 GB.
 
-La relevancia técnica inmediata es que permite ejecutar un modelo multimodal de la familia Gemma 4 en una única GPU de consumo de 32 GB (probado en una RTX 5090), con un peso aproximado de 22 GiB más 0,55 GiB de la torre de visión. La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a los términos de Gemma 4 de Google, lo que conviene revisar con detalle antes de un uso comercial.
+Su relevancia practica es doble: por un lado, permite ejecutar un modelo de gran contexto y capacidad multimodal en una unica GPU de consumo de gama alta (RTX 5090 de 32 GB) mediante TabbyAPI y ExLlamaV3; por otro, al estar abliterated, elimina en gran medida el filtrado de seguridad del modelo original, lo que lo hace util para experimentacion sobre alineamiento y generacion sin rechazos, pero tambien conlleva riesgos importantes de contenido sensible. Los parametros totales registrados en safetensors son 13.338.816.748, dato que conviene contrastar con la nomenclatura "31b" del nombre del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + visión), derivado de `google/gemma-4-31b-it`; cuantización EXL3 (ExLlamaV3) |
-| Parametros totales | 13.338.816.748 (según safetensors del repo); el nombre del modelo base indica 31B, discrepancia no aclarada en la información disponible |
+| Arquitectura | Transformer multimodal (decodificador de lenguaje + codificador de vision), base Gemma 4 |
+| Parametros totales | 13.338.816.748 (segun safetensors); el nombre comercial indica "31b", discrepancia no aclarada por el autor |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de uso configura una caché de 8192 tokens, pero no se declara el máximo del modelo) |
-| Tipos de cuantizacion | EXL3: 6.0 bpw en decodificador, 8 bpw en `lm_head`, 6 bpw en torre de visión y proyección de embeddings; codebook `mul1`; escalas de salida `auto` |
+| Longitud de contexto | 175.104 tokens (configuracion de referencia en TabbyAPI) |
+| Tipos de cuantizacion | EXL3: decodificador 6.0 bpw, `lm_head` 8 bpw, vision 6 bpw; codebook mul1; output scales auto |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (con `license_link` a los términos de Gemma 4 de Google) |
-| Formato de pesos | safetensors con configuración EXL3 (`exllamav3`, `quantization_config.json`) |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors (formato EXL3 de ExLlamaV3) |
+| Libreria | exllamav3 (version 1.6.9 o superior) |
+| Tamano del repositorio | 53,4 GB |
+| Calibracion | 250 filas x 2048 columnas (mezcla de calibracion incluida en exllamav3) |
+| Pipeline | image-text-to-text |
+| Descargas / likes | 66 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `google/gemma-4-31b-it`, un transformer multimodal de la familia Gemma 4 que acepta entradas de texto e imagen (`image-text-to-text`). Sobre él, `trohrbaugh` aplicó una ablación de rangos arbitrarios (ARA) con Heretic v1.2.0 más personalizaciones, produciendo `gemma-4-31b-it-heretic-ara` en BF16. Según la model card del autor de la ablación, el resultado reduce las negativas del modelo original de 98/100 a 5/100, con una divergencia KL de 0,0120 respecto al modelo base. Estas cifras se midieron sobre el BF16, no sobre esta cuantización.
+La arquitectura subyacente es la de Gemma 4 en su variante instruct y multimodal: un transformer decodificador para el lenguaje y un codificador de vision que procesa imagenes de entrada y las proyecta en el espacio del decodificador, habilitando la tarea image-text-to-text. El modelo base `google/gemma-4-31b-it` fue entrenado por Google; no se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni los detalles de RLHF/DPO del original.
 
-La cuantización la realizó `sjoe1244` con ExLlamaV3 1.6.7 mediante `exllamav3.conversion.convert_model`, con los parámetros `-b 6.0 -hb 8 -vb 6`. La calibración usó 250 filas por 2048 columnas de la mezcla de calibración incluida en exllamav3. La torre de visión está incluida y cuantizada, de modo que la entrada de imagen funciona. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
+La modificacion principal respecto al modelo original es la abliteracion realizada con Heretic v1.2.0+custom mediante el metodo Arbitrary-Rank Ablation (ARA) sobre las capas 2 a 60, que elimina direcciones de rechazo del espacio de activaciones. Segun la model card del autor de la abliteracion, el resultado presenta una divergencia KL de 0,0120 frente al original y reduce los rechazos de 98 a 5 sobre 100 peticiones de prueba. Sobre esa version, `sjoe1244` aplica una cuantizacion EXL3 con ExLlamaV3 1.6.9, manteniendo el decodificador a 6.0 bpw, la cabeza de salida a 8 bpw y el codificador de vision a 6 bpw. Gemma 4 no incorpora una cabeza MTP (multi-token prediction) de borrador integrada, por lo que no hay decodificacion especulativa nativa en este paquete.
 
 ## Capacidades
 
-- Generación de texto conversacional (`conversational`) con respuestas coherentes; el autor verificó una respuesta factual de dos frases.
-- Comprensión de imágenes (`image-text-to-text`): el autor verificó la descripción correcta de una imagen de ejemplo (un gatito atigrado con gorro de fiesta sobre una manta verde y blanca).
-- Razonamiento y conocimiento general heredados de Gemma 4, aunque no se documentan evaluaciones específicas en esta ficha.
-- Capacidad multilingüe: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo *thinking* explícito: no disponible.
-- Alineación de seguridad reducida (modelo "uncensored"/"abliterated"): responde a peticiones que el modelo original rechazaría.
+- Generacion de texto conversacional multi-turno con ventana de contexto muy amplia (hasta 175.104 tokens en la configuracion de referencia).
+- Entrada de imagen (image-text-to-text): el codificador de vision se puede cargar o descargar segun necesidad (`vision: true` o `vision: false` en TabbyAPI).
+- Razonamiento y respuesta a instrucciones heredados del modelo instruct de Gemma 4.
+- Generacion sin rechazos en la mayoria de peticiones (5 de 100 segun la model card del modelo base abliterated), incluida la generacion de contenido sensible.
+- Soporte de conversacion y plantillas de chat propias de Gemma 4.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada (la model card no menciona etiquetas think).
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: comparar el comportamiento de `gemma-4-31b-it` frente a esta variante ablacionada permite medir el efecto de ARA sobre tasas de rechazo y calidad, usando la divergencia KL reportada (0,0120) como referencia.
-- Evaluación de cuantizaciones EXL3: sirve como caso de estudio de cuantización multimodal a 6 bpw con cabeza a 8 bpw, útil para analizar la degradación de calidad frente al BF16 en tareas de texto y visión.
-- Despliegue local en GPU de consumo: con ~22 GiB de pesos más ~0,55 GiB de visión, cabe en una RTX 5090 de 32 GB usando `Cache(model, max_num_tokens=8192, max_batch_size=1)`, lo que permite experimentar con un modelo multimodal grande en estación de trabajo.
-- Prototipado de asistentes visuales: descripción de imágenes, respuesta a preguntas sobre capturas o fotografías y conversaciones multi-turno con contexto visual, siempre que se acepte el riesgo de contenido sin filtrar.
-- Generación de contenido creativo sin restricciones de estilo: útil para escritura exploratoria donde los rechazos del modelo alineado resultan un obstáculo, con revisión humana obligatoria.
-- *Red teaming* y pruebas de robustez: generar respuestas a prompts adversarios para evaluar filtros posteriores y políticas de moderación en un pipeline propio.
-- Docencia y demostraciones: ilustrar en un entorno controlado cómo una ablación de rangos arbitrarios modifica el comportamiento de un modelo multimodal sin reentrenamiento completo.
+- Despliegue local en una unica GPU de consumo: con 6.0 bpw el modelo cabe en una RTX 5090 de 32 GB y se sirve con TabbyAPI y ExLlamaV3 1.6.9, lo que permite tener un asistente conversacional multimodal en hardware propio sin depender de la nube.
+- Analisis de documentos con imagenes: al aceptar entrada image-text-to-text, se puede usar para extraer informacion de capturas, diagramas o formularios escaneados y responder preguntas sobre ellos en una misma conversacion de contexto largo.
+- Investigacion sobre alineamiento y seguridad: la version abliterated permite estudiar el comportamiento del modelo sin filtrado de seguridad, comparar respuestas frente al Gemma 4 original y medir el efecto de la ablacion (KL 0,0120, rechazos 5/100).
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo que el modelo original rechazaria por politicas de seguridad, con control humano posterior.
+- Procesamiento de conversaciones largas: la ventana de 175.104 tokens permite resumir, buscar o razonar sobre transcripciones, expedientes o bases de codigo extensas en una sola pasada.
+- Evaluacion de cuantizaciones EXL3: sirve como referencia practica para medir la perdida de calidad entre BF16 y 6.0 bpw en tareas de lenguaje y vision, util para decidir el nivel de cuantizacion en produccion.
+- Prototipado de asistentes multimodales en local: integracion en TabbyAPI con `cache_mode: "8,6"` para equilibrar precision de cache KV y consumo de VRAM en flujos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos numéricos publicados en la información disponible son los de la model card del modelo base (BF16), no de esta cuantización:
-
-| Metrica | heretic-ara (BF16) | google/gemma-4-31b-it |
-|---|---|---|
-| Divergencia KL | 0,0120 | 0 (por definición) |
-| Rechazos | 5/100 | 98/100 |
-
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible para este modelo ni para esta cuantización.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor de la abliteracion es la divergencia KL frente al modelo original (0,0120) y la tasa de rechazos (5 de 100 frente a 98 de 100 del original).
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~22 GiB para los pesos y ~0,55 GiB adicionales para el modelo de visión.
-- GPU probada: una RTX 5090 de 32 GB, con exllamav3 1.6.7 y torch 2.11.0+cu128.
-- En tarjetas de 24–32 GB es necesario crear la caché con `max_batch_size=1` o usar caché cuantizada; la caché por defecto (`max_batch_size=16`) reserva ventana deslizante para 16 secuencias, requiere unos 8 GB extra y provoca OOM en una RTX 5090 de 32 GB.
-- GPU recomendadas: RTX 5090 (32 GB) verificada; A100/H100 de 40/80 GB sin problema por capacidad, aunque no se han probado en la información disponible.
-- Cabe en GPU de consumo de gama alta con 32 GB; no cabe en tarjetas de 24 GB sin ajustes de caché o cuantización adicional no documentada.
-- Despliegue: ExLlamaV3 (librería nativa del formato); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repositorio pesa 53,4 GB; en la configuracion de referencia el autor lo ejecuta en una RTX 5090 de 32 GB con `cache_mode: "8,6"` y vision activada, por lo que el consumo real depende del contexto y del modo de cache KV.
+- GPU recomendadas: RTX 5090 (32 GB) como referencia declarada; GPU profesionales con 40-80 GB (A100, H100) para contextos largos o mayor paralelismo.
+- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB segun el autor; en GPU de 24 GB no hay confirmacion y probablemente requiera reducir contexto o desactivar vision.
+- Opciones de despliegue: TabbyAPI con ExLlamaV3 1.6.9 o superior (unica via documentada); no se mencionan llama.cpp, Ollama, vLLM ni TGI para este formato EXL3.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| `sjoe1244/gemma-4-31b-it-heretic-ara-exl3-6.0bpw-h8` | 13.338.816.748 (safetensors) | no disponible | EXL3 safetensors | apache-2.0 | Cuantización 6 bpw con visión, ablacionado |
-| `trohrbaugh/gemma-4-31b-it-heretic-ara` | no disponible (BF16) | no disponible | safetensors BF16 | no disponible | Modelo base ablacionado, sin cuantizar |
-| `google/gemma-4-31b-it` | 31B (según nombre) | no disponible | safetensors | términos Gemma 4 | Modelo original alineado, 98/100 rechazos |
-
-No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
+| gemma-4-31b-it-heretic-ara-exl3-6.0bpw-h8 (este) | 13.338.816.748 (safetensors) | 175.104 | EXL3 6.0 bpw / 8 bpw head | Apache 2.0 | Abliterated, vision, solo ExLlamaV3 |
+| trohrbaugh/gemma-4-31b-it-heretic-ara (BF16) | no disponible | no disponible | BF16 | Apache 2.0 | Modelo base sin cuantizar, mayor VRAM |
+| google/gemma-4-31b-it | no disponible | no disponible | BF16 y otras | Licencia Gemma 4 | Original con filtrado de seguridad |
+| Otras cuantizaciones EXL3 de Gemma 4 | no disponible | no disponible | EXL3 variable | segun autor | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los *guardrails* de seguridad han sido reducidos deliberadamente; el modelo puede producir contenido que el original rechazaría. El autor recomienda uso responsable y conforme a los términos de Gemma y a la ley aplicable.
-- Existe una discrepancia entre el nombre del modelo (31B) y el recuento real de parámetros en safetensors (13.338.816.748); conviene verificarlo antes de dimensionar infraestructura.
-- La licencia declarada es Apache 2.0, pero el `license_link` apunta a los términos de Gemma 4 de Google; es necesario revisar ambas para uso comercial.
-- Las métricas de rechazo y divergencia KL corresponden al BF16, no a esta cuantización de 6 bpw; la degradación introducida por la cuantización no está medida.
-- No hay información sobre sesgos, idiomas soportados ni riesgo de alucinación específico de esta variante.
-- El uso por defecto de la caché en ExLlamaV3 puede provocar OOM en GPUs de 32 GB; hay que configurar `max_batch_size=1`.
-- No se documenta compatibilidad con otros runners (vLLM, llama.cpp, Ollama, TGI), lo que limita las opciones de despliegue en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
+- El modelo esta abliterated: el filtrado de seguridad se ha eliminado en gran medida, por lo que puede generar contenido sensible, ofensivo o inapropiado; la responsabilidad de uso recae en el desplegador.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad en la informacion disponible.
+- Discrepancia entre el nombre "31b" y los 13.338.816.748 parametros registrados en safetensors; conviene verificar el dato antes de dimensionar infraestructura.
+- Idiomas soportados no documentados; el rendimiento fuera del ingles y otros idiomas mayoritarios de Gemma 4 no esta garantizado.
+- Dependencia estricta de ExLlamaV3 1.6.9 o superior y de TabbyAPI; no hay soporte documentado para otros runners.
+- La licencia Apache 2.0 se declara junto a un enlace a la licencia de Gemma 4 de Google; es necesario revisar los terminos de uso comercial de Gemma 4, que pueden imponer restricciones adicionales.
+- El contexto de 175.104 tokens solo es viable con suficiente VRAM y un modo de cache KV adecuado; reducirlo afecta a la calidad en tareas de contexto largo.
+- El modelo tiene muy poca traccion (66 descargas, 0 likes) y no cuenta con validacion independiente de calidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sjoe1244/gemma-4-31b-it-heretic-ara-exl3-6.0bpw-h8
-- Modelo base (BF16 ablacionado): https://huggingface.co/trohrbaugh/gemma-4-31b-it-heretic-ara
-- Modelo original: https://huggingface.co/google/gemma-4-31b-it
+- Modelo en Hugging Face: https://huggingface.co/sjoe1244/gemma-4-31b-it-heretic-ara-exl3-6.0bpw-h8
+- Modelo base abliterated: https://huggingface.co/trohrbaugh/gemma-4-31b-it-heretic-ara
+- Modelo original de Google: https://huggingface.co/google/gemma-4-31b-it
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Heretic: https://github.com/p-e-w/heretic
+- Metodo Arbitrary-Rank Ablation (ARA): https://github.com/p-e-w/heretic/pull/211
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

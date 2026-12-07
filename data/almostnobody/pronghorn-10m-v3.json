@@ -5,7 +5,7 @@
   "author": "AlmostNobody",
   "url": "https://huggingface.co/AlmostNobody/Pronghorn-10M-V3",
   "created_at": "2026-12-06T09:17:14.000Z",
-  "updated_at": "2026-12-06T09:29:23.000Z",
+  "updated_at": "2026-12-06T09:39:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

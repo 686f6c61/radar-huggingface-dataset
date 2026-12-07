@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "stella-sh/stella-qwen4",
+  "slug": "stella-sh-stella-qwen4",
+  "author": "stella-sh",
+  "url": "https://huggingface.co/stella-sh/stella-qwen4",
+  "created_at": "2026-12-06T18:24:44.000Z",
+  "updated_at": "2026-12-07T01:06:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "stella",
+    "qwen4",
+    "moe",
+    "gptq",
+    "low-vram",
+    "text-generation",
+    "base_model:Qwen/Qwen4-35B-A3B-FP8",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B-FP8",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 65001640880,
+  "storage_human": "65.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B-FP8",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Stella | 43 Résidences Services Seniors en France",
+      "url": "https://residences-stella.com/",
+      "snippet": "Découvrez les 43 résidences services seniors Stella en France. Appartements confortables, équipes 7j/7, animations quotidiennes …Read more"
+    },
+    {
+      "title": "STELLA : le nouvel espace en ligne pour vos formations VIVÉA 2027",
+      "url": "https://vivea.fr/stella-le-nouvel-espace-en-ligne-pour-vos-formations-vivea-2027/",
+      "snippet": "Dès le 16 novembre 2026, la plateforme STELLA permettra de déposer les demandes de prise en charge pour l’ensemble des …Read more"
+    },
+    {
+      "title": "Nos résidences seniors en France | Stella",
+      "url": "https://residences-stella.com/residences-services-senior/",
+      "snippet": "Découvrez les résidences services seniors Stella partout en France : logements adaptés, équipe disponible 24h/24, animations, …Read more"
+    },
+    {
+      "title": "Stella - Home",
+      "url": "https://stella.com.br/",
+      "snippet": "Light illuminates, inspires and connects us. That's how Stella's journey began, over 15 years ago in Southern Brazil."
+    },
+    {
+      "title": "Stella",
+      "url": "https://stella.generali.fr/",
+      "snippet": "Access Generali's Stella platform for seamless management of insurance services, investments, and personal information."
+    }
+  ]
+}

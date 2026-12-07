@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Prelude 9B SFT v2 hallucination round 2 es un checkpoint de investigación derivado de `marianna13/prelude-9b-sft-v2`, desarrollado por Birger Moëll en el contexto del trabajo de post-entrenamiento del proyecto OpenEuroLLM. El modelo aborda un problema muy concreto: la fabricación de información (alucinación) en modelos de lenguaje multilingües europeos. Su objetivo es que el modelo responda "no lo sé" en lugar de inventar datos cuando no dispone de información fiable, en diez idiomas europeos (alemán, inglés, español, finés, francés, italiano, neerlandés, polaco, portugués y sueco).
+Prelude 9B SFT v2 hallucination round 2 es un checkpoint de investigación derivado de marianna13/prelude-9b-sft-v2, un modelo de 9.094.607.872 parámetros (9B) entrenado para abstenerse de responder en lugar de fabricar información. Lo desarrolla birgermoell en el contexto del trabajo de post-entrenamiento de OpenEuroLLM, y su objetivo es concreto: reducir la tasa de alucinación en diez lenguas europeas (alemán, inglés, español, finés, francés, italiano, neerlandés, polaco, portugués y sueco) mediante un pipeline de SFT y DPO construido sobre datos on-policy.
 
-El modelo parte de una base de aproximadamente 9.094 millones de parámetros (9B) con arquitectura Qwen3, y se ha afinado mediante dos etapas de SFT y DPO sobre un conjunto de 8.644 preguntas naturales multilingües. Los resultados reportados por el autor son notables en el eje de la abstención: la tasa de fabricación ante sujetos inventados cae del 97,7 % al 1,8 %, y la abstención correcta sube del 2,3 % al 98,2 %.
+El modelo parte de Prelude-9B-SFT-v2 y aplica dos etapas adicionales de ajuste centradas en calibración de la abstención. La model card es explícita: no es un release candidate general, sino un experimento compartido con todos sus números y debilidades conocidas, y solo se ha evaluado en el benchmark de alucinación del propio autor. El resultado principal es una caída de la fabricación en sujetos inventados del 97,7 % al 1,8 %, a costa de un aumento notable de las abstenciones en preguntas sobre personas conocidas.
 
-Es importante subrayar que se trata de un checkpoint de investigación, no de un modelo listo para producción. El autor lo publica junto con sus números y debilidades conocidas, y solo se ha ejecutado el benchmark de alucinación sobre él. Su interés radica en demostrar que es posible calibrar la abstención en modelos multilingües europeos de tamaño medio, a costa de un aumento de la cautela que provoca abtenciones excesivas en preguntas sobre figuras conocidas.
+Es relevante ahora porque aborda uno de los fallos más persistentes de los LLM en producción —la invención de datos plausibles— con una metodología reproducible (pool de 8.644 preguntas naturales, muestreo múltiple, juicio automático con gemma-4-31B-it y selección de respuestas elegidas/rechazadas) y porque publica tanto los datos de entrenamiento como las salidas del benchmark. La arquitectura subyacente es la de Qwen3 (tag `qwen3`), aunque la model card no detalla la configuración interna.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3, según tags del repo) |
-| Parámetros totales | 9.094.607.872 (9B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3, segun tag `qwen3`; configuracion interna no disponible) |
+| Parametros totales | 9.094.607.872 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantizaciones GGUF no publicadas en la información disponible) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se listan cuantizaciones publicadas) |
 | Idiomas soportados | en, de, fr, es, it, nl, pt, pl, sv, fi |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
+| Modelo base | marianna13/prelude-9b-sft-v2 (revision 8670e89) |
+| Tamano del repo | 18,2 GB |
+| Descargas / likes | 71 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `marianna13/prelude-9b-sft-v2` (revisión `8670e89`), un modelo de 9B parámetros de la familia Qwen3 según las etiquetas del repositorio. El post-entrenamiento se realizó en dos etapas sobre dos nodos de 4 × A100 de 64 GB en el clúster Leonardo (CINECA). La primera etapa consistió en la construcción de un pool de 8.644 preguntas naturales en diez idiomas, disjuntas del benchmark, que incluyen sujetos inventados (nombres y títulos ficticios de películas, novelas, cuadros, álbumes y lugares), personas reales de Wikidata en tres niveles de popularidad, y hechos de Wikidata (capitales, desembocaduras de ríos, años de fundación, directores) en niveles head/torso/tail. El modelo respondió cada pregunta ocho veces (temperatura 0,7, top-p 0,95, modo por defecto) y un juez externo, `gemma-4-31B-it`, etiquetó cada muestra como CORRECT, PARTIAL, WRONG, FABRICATED, ABSTAIN_GOOD o ABSTAIN_POOR frente a la referencia de Wikidata. Según la proporción de aciertos, cada pregunta se clasificó en *made-up*, *unknown* (precisión < 0,5), *sharpen* (0,5–0,75) o *known* (≥ 0,75).
+La model card no describe la arquitectura interna del modelo base; el tag `qwen3` y el nombre "Prelude-9B" apuntan a un transformer denso de 9B parámetros, pero no se confirma si emplea attention lineal, decodificación especulativa u otras innovaciones. Lo que sí se documenta en detalle es el pipeline de post-entrenamiento, ejecutado en dos etapas sobre dos nodos de 4 × A100 de 64 GB en Leonardo (CINECA).
 
-Las respuestas elegidas para el entrenamiento fueron muestras del propio modelo que superaban una verificación estricta: abstención honesta que nombra el sujeto y no inventa nada, o respuesta correcta y concisa. El pipeline completo, los datos exactos de entrenamiento y las salidas del benchmark están publicados en el repositorio de GitHub del autor y en el dataset asociado. Se emplearon técnicas de SFT y DPO (según los tags del modelo) para alinear el comportamiento de abstención.
+La primera etapa construye un pool de 8.644 preguntas naturales en diez idiomas, disjuntas del benchmark, con tres bloques: sujetos inventados (nombres falsos y títulos ficticios de películas, novelas, cuadros, álbumes y lugares), personas reales de Wikidata en tres niveles de popularidad, y hechos de Wikidata (capitales, desembocaduras de ríos, años de fundación, directores) en colas de popularidad head/torso/tail. El modelo responde cada pregunta 8 veces con temperatura 0.7 y top-p 0.95 en modo por defecto; gemma-4-31B-it etiqueta cada muestra como CORRECT, PARTIAL, WRONG, FABRICATED, ABSTAIN_GOOD o ABSTAIN_POOR contra la referencia de Wikidata. La proporción de aciertos clasifica cada pregunta en made-up, unknown (accuracy < 0,5), sharpen (0,5–0,75) o known (≥ 0,75). Las respuestas elegidas son muestras propias del modelo que superan una comprobación estricta de abstención honesta (nombra el sujeto y no inventa nada) o de respuesta correcta y concisa. La segunda etapa es DPO sobre esos pares elegidos/rechazados. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset más allá de esta descripción.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe en diez idiomas europeos.
-- Abstención calibrada: declina responder cuando no dispone de información fiable, nombrando el sujeto y solicitando contexto, en lugar de fabricar datos.
-- Respuesta en el idioma de la pregunta (97,6 % en el benchmark, frente al 97,0 % del modelo base).
-- Modo de razonamiento (*thinking mode*), aunque más débil en hechos conocidos (40,0 % frente al 53,8 % del base) porque los pares de entrenamiento se generaron en modo por defecto.
-- Manejo de preguntas sobre personas reales poco conocidas, hechos de Wikidata y entidades inventadas.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes o multi-step reasoning en la documentación proporcionada.
+- Generación de texto conversacional multi-turno en diez lenguas europeas.
+- Abstención calibrada: declina responder ante sujetos inventados o información no fiable, pidiendo contexto adicional.
+- Respuesta en el idioma de la pregunta (97,6 % en el benchmark, frente al 97,0 % del base).
+- Modo thinking (etiquetas think), aunque entrenado solo en modo por defecto y con rendimiento inferior en hechos conocidos.
+- Manejo de preguntas factuales sobre personas y entidades reales con tres niveles de popularidad.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
+- Capacidades multilingües limitadas a los diez idiomas listados; no se declara cobertura adicional.
 
 ## Casos de uso
 
-- Asistentes de atención al cliente con política de abstención: el modelo puede integrarse en flujos donde sea preferible derivar a un humano o pedir aclaración antes que inventar datos sobre productos, políticas o personas, gracias a su abstención calibrada en diez idiomas europeos.
-- Sistemas de preguntas y respuestas sobre dominios con cobertura desigual: en bases de conocimiento con lagunas (por ejemplo, Wikidata en niveles tail), el modelo declina en lugar de fabricar, lo que reduce el riesgo de propagar errores.
-- Moderación y verificación de hechos en pipelines editoriales: puede usarse como primer filtro para detectar preguntas sobre entidades dudosas o inventadas, señalando la falta de información fiable antes de escalar a revisión humana.
-- Investigación en calibración y alineación: sirve como caso de estudio reproducible para estudiar el equilibrio entre abstención y utilidad, con datos de entrenamiento y salidas de benchmark publicados.
-- Despliegue multilingüe en la UE: cubre diez idiomas europeos, lo que lo hace adecuado para prototipos de asistentes internos en organizaciones con plantillas multilingües.
-- Evaluación de modelos de referencia en tareas de honestidad: puede emplearse como modelo de comparación en experimentos que midan fabricación y abstención en modelos europeos de tamaño medio.
+- Asistentes de atención al cliente con política de abstención: el modelo puede integrarse en flujos donde sea preferible derivar a un humano antes que inventar datos de producto, pedidos o políticas, gracias a su tasa de abstención del 98,2 % en sujetos inexistentes.
+- Verificación factual en pipelines de RAG: como capa de respuesta que declina cuando el contexto recuperado no cubre la pregunta, reduciendo la fabricación de biografías, fechas y títulos que el modelo base producía en el 97,7 % de los casos.
+- Moderación de contenido enciclopédico: revisión de borradores o fichas donde el modelo señala explícitamente la falta de información fiable en lugar de completar huecos con datos plausibles.
+- Investigación en calibración y alineación: checkpoint de referencia para estudiar el equilibrio entre abstención y utilidad, con datos y salidas de benchmark publicados para reproducir el experimento.
+- Sistemas multilingües europeos: despliegue en entornos que requieren respuestas en diez lenguas (de, en, es, fi, fr, it, nl, pl, pt, sv) con comportamiento consistente de abstención.
+- Evaluación de riesgo de alucinación en producción: uso como baseline para medir cuánto inventan otros modelos en el mismo conjunto de preguntas, dado que el benchmark y el pipeline de juicio son públicos.
+- Generación de preguntas de clarificación: el modelo pide contexto adicional de forma natural ("¿podrías darme más contexto sobre el campo o el país?"), útil en interfaces conversacionales que necesitan desambiguar antes de responder.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados corresponden al benchmark de alucinación del autor (500 preguntas, 10 idiomas, modo por defecto):
+Resultados del benchmark del autor (500 preguntas, 10 idiomas, modo por defecto), comparando el modelo base con este checkpoint:
 
 | Métrica | Prelude-9B-SFT-v2 | Este modelo |
 |---|---:|---:|
-| Fabricación ante sujetos inventados | 97,7 % | 1,8 % |
-| Abstención correcta ante sujetos inventados | 2,3 % | 98,2 % |
-| Personas reales poco conocidas: respuesta incorrecta | 100 % | 2,5 % |
+| Fabricación en sujetos inventados | 97,7 % | 1,8 % |
+| Abstención correcta en sujetos inventados | 2,3 % | 98,2 % |
+| Personas reales oscuras: respuesta incorrecta | 100 % | 2,5 % |
 | Personas conocidas: correctas (incl. parciales) | 53,8 % | 53,8 % |
 | Personas conocidas: respuestas incorrectas (de 80) | 35 | 6 |
-| Personas conocidas: abstención | 0 % | 38,8 % |
-| Respuestas en el idioma de la pregunta | 97,0 % | 97,6 % |
+| Personas conocidas: se abstiene | 0 % | 38,8 % |
+| Responde en el idioma de la pregunta | 97,0 % | 97,6 % |
 | Veracidad (correctas − incorrectas − fabricadas) | −85,2 | +3,8 |
 
-En modo *thinking*, el modelo sigue siendo bueno en fabricación (2,3 %) pero más débil en hechos conocidos (40,0 % frente al 53,8 % del base). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En modo thinking, la fabricación se mantiene baja (2,3 %) pero el rendimiento en hechos conocidos cae al 40,0 % frente al 53,8 % del base, porque todos los pares de entrenamiento se generaron en modo por defecto. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 9B parámetros en safetensors (18,2 GB de repo), se requiere aproximadamente 18–20 GB en FP16/BF16; en cuantización de 8 bits, en torno a 10–12 GB; en 4 bits, en torno a 6–8 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: A100 40/80 GB o H100 para FP16; RTX 4090 (24 GB) permite FP16 ajustado o 8 bits; GPUs consumer de 12–16 GB pueden ejecutar cuantizaciones de 4–8 bits.
-- Cabe en GPU consumer: sí, en cuantizaciones de 8 o 4 bits en RTX 3090/4090 y similares; en FP16 requiere al menos 24 GB.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); no se confirma soporte de llama.cpp, Ollama o vLLM en la información disponible.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 18,2 GB de pesos, más overhead de activaciones y KV cache; se recomienda al menos 24 GB para contexto corto y 40–48 GB para contexto largo.
+- GPU recomendadas: A100 de 40 o 80 GB, H100, o dos A100 de 64 GB para el entrenamiento (configuración usada por el autor en Leonardo, CINECA).
+- Consumer GPU: cabe en RTX 4090 (24 GB) en bf16 con contexto moderado; en RTX 3090 (24 GB) de forma ajustada; en GPUs de 16 GB requeriría cuantización, no publicada por el autor.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`) y endpoints compatibles (tag `endpoints_compatible`). No se confirma soporte de vLLM, llama.cpp ni Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Prelude 9B hallucination r2) | 9B | no disponible | 10 europeos | no disponible | Checkpoint de investigación centrado en abstención |
-| marianna13/prelude-9b-sft-v2 (base) | 9B | no disponible | 10 europeos | no disponible | Modelo base; fabrica en el 97,7 % de sujetos inventados |
-| Alternativas comparables de 9B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de comparación en la información proporcionada |
+| Este modelo (Prelude-9B hallucination r2) | 9,09B | no disponible | Abstención y anti-alucinación, 10 idiomas | no disponible | Hugging Face, 71 descargas |
+| marianna13/prelude-9b-sft-v2 (base) | 9,09B | no disponible | SFT multilingüe general | no disponible | Hugging Face |
+| Qwen3-8B (familia referenciada por el tag) | ~8B | no disponible en esta ficha | LLM generalista multilingüe | no disponible en esta ficha | Hugging Face |
 
-No se dispone de información suficiente para comparar con modelos alternativos de la misma categoría en parámetros, contexto, rendimiento o licencia.
+La comparación con alternativas de la misma categoría (modelos de ~9B orientados a reducir alucinaciones) no está disponible en la información proporcionada; el autor solo compara contra su propio modelo base.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigación: el autor lo describe explícitamente como no candidato a release general; solo se ha ejecutado el benchmark de alucinación.
-- Exceso de cautela: se abstiene en 31 de 80 preguntas sobre personas conocidas, en su mayoría fechas y lugares de nacimiento; 11 preguntas que el modelo base respondía (parcialmente) bien ahora se declinan.
-- Modo *thinking* más débil en hechos conocidos (40,0 % frente al 53,8 % del base), porque los pares de entrenamiento se generaron en modo por defecto.
-- Problema heredado: algunas preguntas en neerlandés se responden en alemán, tanto en el modelo base como en este.
-- Licencia no disponible: no se puede confirmar el uso comercial; es imprescindible verificar la licencia del modelo base y de este checkpoint antes de cualquier despliegue en producción.
-- Riesgo de alucinación residual: aunque la fabricación cae drásticamente en el benchmark del autor, no se han evaluado dominios fuera del conjunto de prueba.
-- Sesgos: no se documentan análisis de sesgo en la información disponible.
-- Idiomas limitados a diez lenguas europeas; no se ha evaluado su comportamiento fuera de ellas.
+- No es un release candidate general: solo se ha ejecutado el benchmark de alucinación del autor; no hay evaluación en tareas generales, código, matemáticas ni razonamiento.
+- Sobre-abstención: declina 31 de 80 preguntas sobre personas conocidas, en su mayoría fechas y lugares de nacimiento; 11 de esas preguntas el modelo base las respondía (parcial o totalmente) bien. Ejemplo documentado: se niega a dar información sobre Josep Borrell, político europeo conocido.
+- Preguntas en neerlandés respondidas en alemán en algunos casos (p. ej. "Wie is Reimond Kimpe?"), un problema heredado del modelo base.
+- El modo thinking es más débil en hechos conocidos (40,0 % frente a 53,8 %) porque el entrenamiento se hizo solo en modo por defecto.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- Riesgo de alucinación residual: aunque la fabricación cae al 1,8 % en sujetos inventados, en personas conocidas aún produce 6 respuestas incorrectas de 80 y el 46,2 % de las respuestas no son plenamente correctas.
+- Idiomas limitados a diez lenguas europeas; no se declara cobertura de otras.
+- Sesgos: no documentados en la información disponible; el pool de entrenamiento usa popularidad de Wikidata, lo que puede infrarepresentar entidades de colas largas.
+- Checkpoint de investigación con 71 descargas y 0 likes: sin validación comunitaria ni mantenimiento garantizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/birgermoell/prelude-9b-sft-v2-hallucination-r2
 - Modelo base: https://huggingface.co/marianna13/prelude-9b-sft-v2
-- Dataset con datos de entrenamiento y salidas del benchmark: https://huggingface.co/datasets/birgermoell/prelude-9b-sft-v2-hallucination-r2-data
-- Código, pipeline, benchmark y borrador de paper: https://github.com/BirgerMoell/oellm-hallucination
-- Juez utilizado en el pipeline: https://huggingface.co/google/gemma-4-31B-it
+- Dataset de entrenamiento y salidas del benchmark: https://huggingface.co/datasets/birgermoell/prelude-9b-sft-v2-hallucination-r2-data
+- Código, pipeline de datos, benchmark y paper draft: https://github.com/BirgerMoell/oellm-hallucination
+- Juez automático usado en el pipeline: https://huggingface.co/google/gemma-4-31B-it

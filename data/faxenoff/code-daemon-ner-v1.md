@@ -2,115 +2,114 @@
 
 ## Resumen
 
-code-daemon-ner-v1 es un modelo de clasificación de tokens (etiquetado BIO) desarrollado por el usuario faxenoff, orientado a reconocer entidades de ingeniería de software en texto en prosa: frases de un README, un documento de diseño, un hilo de issues o un mensaje de commit. No es un parser de código; la extracción de identificadores dentro de ficheros fuente se delega a tree-sitter. Su función es la parte que tree-sitter no cubre: leer una frase como "the IVF index rescoring path in `faiss_index.zig` regressed nDCG@10 by 4 points" y determinar que `IVF` es un algoritmo, `faiss_index.zig` una ruta de fichero y `nDCG@10` una métrica.
+code-daemon-ner-v1 es un modelo de reconocimiento de entidades nombradas (NER) especializado en prosa tecnica de ingenieria de software: READMEs, documentos de diseno, hilos de issues y mensajes de commit. Lo desarrolla el autor independiente faxenoff como componente del proyecto Code-Daemon, donde los spans que emite se convierten en nodos de concepto que enlazan documentacion con el codigo al que se refiere. A diferencia de un parser de codigo, que extrae identificadores de forma exacta, este modelo lee una frase como "the IVF rescoring path in faiss_index.zig regressed nDCG@10 by 4 points" y distingue que IVF es un algoritmo, faiss_index.zig una ruta de fichero y nDCG@10 una metrica.
 
-Técnicamente es un encoder XLM-RoBERTa de 12 capas y 384 dimensiones ocultas, con un vocabulario SentencePiece multilingüe de 250 000 entradas, derivado de nreimers/mMiniLMv2-L12-H384-distilled-from-XLMR-Large. El recuento real de parámetros publicado en safetensors es de 117 499 409, de los cuales la mayor parte corresponde a la tabla de embeddings. Se distribuye con un grafo ONNX de dos entradas (`input_ids`, `attention_mask`) que produce `logits [batch, seq, 17]`, y su secuencia máxima es de 128 tokens, pensada para una o dos frases por chunk.
+El modelo parte del backbone nreimers/mMiniLMv2-L12-H384-distilled-from-XLMR-Large (MiniLM multilingue destilado de XLM-RoBERTa-Large) y tiene 117.499.409 parametros, 12 capas y 384 dimensiones ocultas. Trabaja sobre ventanas de 128 tokens, lo que cubre una o dos frases por llamada, y esta entrenado para prosa en ingles y ruso. Su interes practico es que no existe un modelo publico para este conjunto de etiquetas y los enfoques zero-shot fallan en las convenciones especificas del dominio, mientras que este se ejecuta en CPU mas rapido de lo que los alternativos corren en GPU.
 
-El modelo se integra en el servidor MCP UltraCode como motor de TensorRT u OpenVINO y alimenta un grafo de conocimiento de documentación: los spans que emite se convierten en nodos de concepto que enlazan un párrafo de prosa con las entidades de código a las que se refiere. Su relevancia práctica no está en la precisión absoluta, sino en su comportamiento orientado a recall: con un F1 macro de entidad de 0,43 en el conjunto Core, está diseñado como generador de candidatos filtrable, no como etiquetador autónomo fiable.
+La relevancia actual radica en su enfoque de weak supervision: ante la ausencia de un corpus etiquetado para estas categorias, varios etiquetadores independientes votaron sobre cada fragmento y los votos se reconciliaron en una unica secuencia BIO, sobre la que se ajusto el backbone con calibracion de temperatura. El resultado es un modelo pequeno, con licencia MIT y exportado a ONNX, Core ML y TensorRT, pensado como generador de candidatos detras de un filtro mas que como etiquetador autonomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder XLM-RoBERTa (12 capas, 384 de dimension oculta), fine-tuning para token classification con esquema BIO |
-| Parametros totales | 117 499 409 |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 128 tokens (secuencia maxima) |
-| Tipos de cuantizacion | no disponible (el repositorio incluye pesos safetensors y un grafo ONNX; no se detallan variantes cuantizadas en la informacion proporcionada) |
-| Idiomas soportados | ingles (en), ruso (ru) y texto tecnico en prosa sobre codigo (etiqueta `code`); bilingue por construccion a partir del backbone XLM-R |
+| Arquitectura | Transformer encoder XLM-RoBERTa (MiniLM destilado), 12 capas x 384 hidden |
+| Parametros totales | 117.499.409 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens |
+| Tipos de cuantizacion | INT8 (TensorRT, OpenVINO), INT4 (NPU OpenVINO), b32 (Core ML) |
+| Idiomas soportados | code, en, ru |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX (dos entradas: `input_ids`, `attention_mask`; sin `token_type_ids`) |
+| Formato de pesos | safetensors, ONNX, Core ML |
+| Tarea | token-classification (NER) |
+| Etiquetas | 8 tipos en formato BIO (17 etiquetas id2label) |
+| Entrada ONNX | 2 inputs: input_ids, attention_mask |
+| Salida ONNX | logits [batch, seq, 17] |
+| Temperatura de calibracion | 0.665 |
+| Tamano del repo | 8.4 GB |
+| Descargas | 67 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El backbone es mMiniLMv2-L12-H384, una destilacion de XLM-RoBERTa Large con 12 capas y 384 dimensiones ocultas, sobre la que se aplica una cabeza de clasificacion de tokens con 17 clases BIO que cubren 8 tipos de entidad. El vocabulario SentencePiece de 250 000 entradas explica que un modelo con una anchura modesta alcance los 117,5 millones de parametros: la matriz de embeddings concentra la mayor parte del recuento. El modelo consume exclusivamente `input_ids` y `attention_mask` y no necesita `token_type_ids`, lo que simplifica su exportacion a ONNX y su ejecucion en motores de inferencia.
+El modelo es un encoder transformer de tipo XLM-RoBERTa, concretamente el backbone mMiniLMv2-L12-H384, un MiniLM multilingue destilado de XLM-RoBERTa-Large con vocabulario SentencePiece multilingue. Sobre el se anade una cabeza de clasificacion token a token que emite 17 etiquetas en esquema BIO, correspondientes a 8 tipos de entidad: cuatro "Core" (component, api_endpoint, file_path, tool) y cuatro "Soft" (algorithm, data_structure, config, metric). La salida es un tensor de logits [batch, seq, 17] a partir de dos entradas, input_ids y attention_mask.
 
-No existe un corpus publico para este conjunto de etiquetas, por lo que las anotaciones de entrenamiento se fabricaron mediante supervisión debil: varios etiquetadores independientes votan por chunk y los votos se reconcilian en una unica secuencia BIO, seguida de un ajuste fino supervisado del backbone y una pasada de calibracion de temperatura. Esa calibracion se entrega en `temperature.json` con un unico escalar T = 0,665: quien consuma probabilidades en lugar de `argmax` debe dividir los logits por ese valor antes del softmax. La evaluacion se realizo sobre un conjunto de oro anotado por humanos y disjunto de las etiquetas de entrenamiento, con 1500 frases revisadas manualmente y normalizadas para que ningun nombre de superficie lleve dos etiquetas ni se solapen spans.
+El entrenamiento se basa en weak supervision: al no existir un corpus para este conjunto de etiquetas, varios etiquetadores independientes votaron sobre cada fragmento y los votos se reconciliaron en una unica secuencia BIO. El backbone se ajusto despues sobre esas anotaciones y su salida se calibro en temperatura (T = 0.665), de modo que las probabilidades son utilizables dividiendo los logits por T antes del softmax. El conjunto de evaluacion son 1.500 frases revisadas manualmente a nivel de entidad, exigiendo coincidencia exacta de span y tipo. El modelo se entreno con identificadores pre-segmentados (camelCase y snake_case convertidos a palabras) y longitud de secuencia 128, y la model card advierte que evaluarlo de otra forma da numeros mas bajos.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en prosa tecnica con 8 tipos agrupados en dos niveles. Nivel Core: `component` (parte nombrada de un sistema, incluidos nombres de modelos), `api_endpoint` (funcion, metodo, ruta o nombre de herramienta de agente), `file_path` (ruta o nombre de fichero) y `tool` (ejecutable, runtime, servicio, lenguaje de programacion o hardware).
-- Nivel Soft, tolerado con menor precision: `algorithm` (metodo o procedimiento con nombre), `data_structure` (contenedor o layout), `config` (flag, variable de entorno o ajuste) y `metric` (medida o su unidad).
-- Clasificacion a nivel de token con formato BIO, con 17 clases en total.
-- Procesamiento bilingue ingles-ruso heredado del backbone XLM-R, orientado a documentacion tecnica.
-- Inferencia sobre texto en prosa exclusivamente; no realiza parsing sintactico ni extraccion de identificadores desde codigo fuente (esa tarea corresponde a tree-sitter).
-- No dispone de soporte de tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo discriminativo de etiquetado, no generativo.
-- No tiene modo de pensamiento ni capacidades de vision o audio.
-- Salida determinista de logits por token, consumible tanto por `argmax` como por probabilidades calibradas mediante el escalar de temperatura incluido.
+- Reconocimiento de entidades de ingenieria de software en prosa: componentes, endpoints de API, rutas de fichero, herramientas, algoritmos, estructuras de datos, configuraciones y metricas.
+- Deteccion de nombres de modelos como componentes (por ejemplo, mMiniLMv2) y de nombres de herramientas de agente como api_endpoint.
+- Procesamiento bilingue de prosa en ingles y ruso, con etiqueta de idioma "code" para contenido tecnico.
+- Salida con probabilidades calibradas mediante temperatura, apta para umbralizar y filtrar candidatos.
+- Inferencia ligera en CPU: 68 chunks por segundo en CPU segun la model card.
+- Exportaciones optimizadas: ONNX (TensorRT INT8, OpenVINO CPU/iGPU INT8, OpenVINO NPU INT4) y Core ML (b32 s128).
+- No soporta tool calling, function calling, generacion de texto, agentes ni razonamiento multi-paso: es exclusivamente un modelo de etiquetado de tokens.
+- No tiene vision ni audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Construccion de grafos de conocimiento de documentacion: los spans Core emitidos se convierten en nodos de concepto que enlazan parrafos de prosa con las entidades de codigo mencionadas, que es exactamente el flujo para el que se diseno el modelo dentro del servidor MCP UltraCode.
-- Enriquecimiento de indices de busqueda semantica en repositorios: al etiquetar `api_endpoint` y `file_path` en READMEs y documentos de diseno, se pueden crear filtros estructurados que complementen la busqueda vectorial y permitan recuperar "donde se documenta esta ruta" sin depender solo de similitud de embeddings.
-- Triaje y enrutado de issues y pull requests: extraer `component`, `tool` y `file_path` de un hilo de incidencias permite asignar automaticamente el equipo o el area responsable; el sesgo hacia recall de estos tipos favorece no perder candidatos, a costa de requerir un filtro posterior.
-- Aportacion de contexto a agentes de codigo: integrado como motor TensorRT u OpenVINO, el modelo alimenta la fase de recuperacion de un agente que necesita saber a que componente, herramienta o metrica se refiere un parrafo antes de decidir una accion.
-- Procesamiento de documentacion tecnica bilingue en ingles y ruso: equipos con repositorios y guias en ambos idiomas pueden aplicar un unico modelo en lugar de mantener dos pipelines de NER separados.
-- Extraccion de metricas y configuracion para analitica de ingenieria: los tipos `metric` y `config` permiten rastrear menciones de `nDCG@10`, `p95 latency`, `journal_mode=MEMORY` o `--epochs` a lo largo de changelogs y notas de version para construir series historicas de rendimiento.
-- Analisis de mensajes de commit y notas de release: detectar menciones de `algorithm` y `data_structure` ayuda a reconstruir que cambio tecnico se introdujo en cada version sin leer el diff completo.
-- Inventario de dependencias y hardware en documentacion: el tipo `tool` captura menciones de motores, runtimes, lenguajes y tarjetas graficas, util para planificar migraciones de infraestructura o auditorias de compatibilidad.
+- Construccion de grafos de conocimiento sobre documentacion: el modelo extrae spans de un README o un documento de diseno y esos spans se convierten en nodos que enlazan el parrafo con el codigo que menciona, que es precisamente el uso para el que se diseno en Code-Daemon.
+- Enriquecimiento de issues y mensajes de commit: al procesar hilos de issues o commits, identifica que ficheros, funciones y metricas se mencionan, lo que permite indexar y buscar por entidad tecnica.
+- Generacion de candidatos para un pipeline de extraccion con filtro posterior: dado que prioriza recall sobre precision (P 0.38-0.41, R 0.68-0.72 en los tipos fuertes), encaja como primera etapa que propone candidatos y deja a un segundo modelo o a reglas la validacion.
+- Vinculacion de metricas y configuraciones en documentacion de rendimiento: detecta metricas como nDCG@10 o p95 latency y flags como --epochs o journal_mode=MEMORY, util para construir paneles o alertas sobre cambios documentados.
+- Procesamiento masivo en CPU sin GPU: con 68 chunks/s en CPU y un modelo de 117M, permite etiquetar grandes volumenes de documentacion en infraestructura sin acelerador, por ejemplo en un job nocturno que recorra un monorepo.
+- Despliegue en el borde o en dispositivos: las exportaciones Core ML (b32 s128) y OpenVINO NPU INT4 permiten ejecutar el etiquetado localmente en portatiles o dispositivos con NPU.
+- Preprocesado para asistentes de documentacion: al convertir prosa tecnica en entidades tipadas, facilita que un sistema de busqueda o un asistente recupere el fichero o la API relevante a partir de una descripcion en lenguaje natural.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el conjunto de oro humano de 1500 frases, metrica a nivel de entidad (span exacto y tipo, convencion seqeval), promediada de forma macro sobre los tipos.
+Evaluacion a nivel de entidad (span exacto y tipo) sobre 1.500 frases revisadas manualmente. Los modelos zero-shot se ejecutaron con la mejor de cuatro configuraciones de prompt y umbral.
 
-| Split | macro-F1 | micro-F1 |
-|---|---:|---:|
-| Core | 0,4264 | 0,4502 |
-| Soft | 0,2072 | 0,1910 |
+| Modelo | Parametros | Core macro-F1 | Precision / Recall | chunks/s |
+|---|---:|---:|---:|---:|
+| code-daemon-ner-v1 | 117M | 0.426 | 0.38 / 0.55 | 68 en CPU |
+| gliner-multitask-v1.0 | 909M | 0.284 | 0.23 / 0.41 | 10 en GPU |
+| gliner_multi-v2.1 | 289M | 0.155 | 0.17 / 0.23 | 39 en GPU |
 
-Desglose por tipo, con precision y recall:
+F1 por tipo Core:
 
-| Tipo | Nivel | F1 | Precision | Recall |
-|---|---|---:|---:|---:|
-| `api_endpoint` | Core | 0,521 | 0,409 | 0,720 |
-| `file_path` | Core | 0,497 | 0,391 | 0,682 |
-| `tool` | Core | 0,425 | 0,421 | 0,429 |
-| `component` | Core | 0,263 | 0,218 | 0,330 |
-| `metric` | Soft | 0,273 | 0,404 | 0,206 |
-| `algorithm` | Soft | 0,239 | 0,193 | 0,312 |
-| `data_structure` | Soft | 0,198 | 0,169 | 0,239 |
-| `config` | Soft | 0,119 | 0,166 | 0,093 |
+| Tipo | code-daemon-ner-v1 | gliner-multitask | gliner_multi |
+|---|---:|---:|---:|
+| api_endpoint | 0.521 | 0.382 | 0.006 |
+| file_path | 0.497 | 0.300 | 0.248 |
+| tool | 0.425 | 0.312 | 0.286 |
+| component | 0.263 | 0.143 | 0.080 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros), que por otra parte no aplican a un modelo discriminativo de etiquetado.
+Datos adicionales de la model card: los tipos Soft tienen macro-F1 de 0.21, con config en 0.12. En los tipos mas fuertes el modelo sobrepredice (P 0.39-0.41, R 0.68-0.72). En el daemon sobre TensorRT, un lote de 32 frases tarda 3 ms de GPU y 15 ms de tokenizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32 los pesos ocupan aproximadamente 470 MB; en fp16, unos 235 MB; en int8, alrededor de 118 MB. Con secuencias de 128 tokens y lotes moderados, el consumo total se mantiene por debajo de 1 GB en fp32.
-- Cabe en cualquier GPU de consumo, incluidas GTX 1650, RTX 3060, RTX 4090 o equivalentes, y tambien en CPU, dado el reducido tamano del modelo y la longitud de contexto de 128 tokens.
-- No requiere GPU de centro de datos; A100 o H100 solo tendrian sentido para servir volumenes muy altos con lotes grandes, no por necesidades de memoria.
-- Opciones de despliegue documentadas: motores TensorRT y OpenVINO, ademas del grafo ONNX de dos entradas que puede ejecutarse con ONNX Runtime. El modelo tambien es cargable con la libreria `transformers` a partir de los pesos safetensors, dado que la arquitectura base es XLM-RoBERTa.
-- No se distribuyen pesos en formato GGUF, por lo que llama.cpp y Ollama no son vias de despliegue directas sin una conversion adicional no documentada.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: al ser un modelo de 117M, la inferencia en FP32 requiere aproximadamente 0,5 GB de pesos; las exportaciones INT8 e INT4 reducen aun mas el consumo. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU. La model card reporta 68 chunks/s en CPU; en GPU con TensorRT se miden 3 ms por lote de 32 frases, dominado por los 15 ms de tokenizacion.
+- Cabe en GPU consumer: si, en cualquier GPU consumer moderna e incluso en iGPU mediante OpenVINO.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider), TensorRT INT8 con perfil unico de secuencia 128, OpenVINO (CPU/iGPU INT8 a batch 32, NPU INT4 a batch 8), Core ML (b32 s128). La model card incluye un ejemplo con onnxruntime y transformers AutoTokenizer.
+- Latencia y throughput: 68 chunks/s en CPU; 3 ms de GPU por lote de 32 frases mas 15 ms de tokenizacion en TensorRT. La model card recomienda paralelizar el tokenizador antes de buscar un motor mas rapido.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos de NER sobre el mismo conjunto de etiquetas, y el conjunto de 8 tipos es especifico del proyecto, por lo que no existe una referencia publica directa. Los unicos puntos de comparacion documentados se recogen en la tabla siguiente.
+| Modelo | Parametros | Contexto | Core macro-F1 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| code-daemon-ner-v1 | 117M | 128 tokens | 0.426 | MIT | Hugging Face, ONNX, Core ML |
+| gliner-multitask-v1.0 | 909M | no disponible | 0.284 | no disponible en la informacion | Hugging Face |
+| gliner_multi-v2.1 | 289M | no disponible | 0.155 | no disponible en la informacion | Hugging Face |
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Datos comparativos |
-|---|---|---|---|---|---|
-| faxenoff/code-daemon-ner-v1 | 117,5 M | 128 tokens | NER de entidades de ingenieria de software en prosa, 8 tipos / 17 clases BIO | MIT | macro-F1 0,4264 (Core), 0,2072 (Soft) |
-| nreimers/mMiniLMv2-L12-H384-distilled-from-XLMR-Large | no disponible | no disponible | Modelo base de representacion multilingue (encoder) | no disponible | no disponible; es el backbone, no un NER comparable |
-| Otros modelos de NER genericos sobre codigo | no disponible | no disponible | NER sobre codigo o documentacion | no disponible | no disponible |
+La comparativa se limita a los modelos zero-shot incluidos en la model card. El modelo propio gana en macro-F1 global y en cada tipo Core, con la mayor ventaja en api_endpoint (0.521 frente a 0.382 y 0.006), donde la convencion de etiqueta propia del proyecto hace colapsar a los zero-shot. La ventaja se reduce en file_path y tool, etiquetas cuyo nombre se explica por si mismo. En coste computacional, el modelo es 2,5 veces mas pequeno que gliner_multi-v2.1 y 7,8 veces mas pequeno que gliner-multitask-v1.0, y corre en CPU a mayor velocidad que ambos en GPU.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el F1 macro de entidad Core es 0,43 y que el modelo es un generador de candidatos orientado a recall, no un etiquetador fiable sin supervision. No debe usarse como etiquetador final en produccion sin una etapa de filtrado o verificacion.
-- Precision baja en los tipos fuertes: `api_endpoint` (0,409) y `file_path` (0,391) sobre-predicen de forma sistematica. La causa documentada es que estas clases aparecen en el corpus de entrenamiento con una densidad aproximada 2,6 veces superior a la del conjunto de oro humano, de modo que el exceso de predicciones es herencia de las etiquetas de entrenamiento.
-- `component` es el tipo Core mas debil (F1 0,263) y su limitacion no proviene de la densidad de etiquetas, sino de que la definicion de "parte nombrada de un sistema" es contextual en un grado que una ruta o una llamada no son.
-- `config` es el tipo mas debil del conjunto (F1 0,119, recall 0,093). Sus etiquetas son inconsistentes entre las dos mitades del corpus de entrenamiento: densas en documentacion y casi ausentes en la otra mitad.
-- Las etiquetas de entrenamiento proceden de supervision debil con reconciliacion de votos, no de anotacion humana directa, lo que introduce ruido estructural en el modelo resultante.
-- Riesgo de alucinacion de spans: al ser un modelo discriminativo no genera texto, pero puede marcar como entidad fragmentos de prosa que no corresponden a ninguna entidad real, especialmente en los tipos Soft.
-- Limitacion de contexto severa: 128 tokens por inferencia. La documentacion mas larga debe trocearse en frases o pares de frases, lo que puede romper referencias que dependen de un contexto mayor.
-- Cobertura idiomatica limitada al ingles y al ruso, heredada del backbone. El rendimiento en castellano u otros idiomas no esta documentado.
-- Ambiguedad de etiquetas resuelta por reglas, no por aprendizaje: la frontera entre `component`, `tool` y `api_endpoint` se fija mediante reglas aplicadas en orden, y alrededor de una docena de nombres son genuinamente polisemicos y toman su etiqueta de la frase. Esto implica que el modelo puede discrepar del criterio de un equipo que use reglas distintas.
-- La licencia MIT permite uso comercial, modificacion y redistribucion. Se recomienda conservar el aviso de copyright y citar la procedencia.
-- El modelo no realiza parsing de codigo: no debe emplearse para extraer identificadores de ficheros fuente, tarea para la que se necesita tree-sitter u otra herramienta de analisis sintactico.
-- La model card original esta truncada en la informacion proporcionada, por lo que podrian existir detalles adicionales de evaluacion o entrenamiento no recogidos aqui.
-- El repositorio tiene 0 descargas y 0 likes y ocupa 5,2 GB, lo que sugiere que incluye varios artefactos de motor de inferencia ademas de los pesos; conviene revisar el contenido antes de descargarlo completo.
+- Prioriza recall sobre precision: en los tipos fuertes sobrepredice (P 0.39-0.41, R 0.68-0.72). Debe usarse como generador de candidatos detras de un filtro, no como etiquetador sin supervision.
+- Los tipos Soft son debiles (macro-F1 0.21; config 0.12) y los spans multi-palabra suelen devolverse como tokens individuales.
+- Ventana de contexto muy corta: 128 tokens, una o dos frases por llamada. Requiere trocear la entrada y no puede razonar sobre parrafos largos.
+- Solo cubre prosa en ingles y ruso; no hay soporte declarado para castellano.
+- Fuera de alcance por diseno: simbolos dentro de codigo fuente (para eso hace falta un parser), NER de dominio general y cualquier decision automatica de alto riesgo.
+- El rendimiento depende del preprocesado: hay que pre-segmentar identificadores camelCase y snake_case y mantener secuencia 128; evaluar de otra forma da numeros mas bajos.
+- Las probabilidades requieren calibracion: dividir los logits por T = 0.665 antes del softmax para obtener probabilidades calibradas.
+- El modelo tiene 67 descargas y 0 likes, lo que indica validacion externa practicamente nula.
+- Licencia MIT, que permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos al de evaluacion.
+- La model card esta truncada en la informacion disponible, por lo que pueden existir detalles adicionales de entrenamiento no recogidos aqui.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/faxenoff/code-daemon-ner-v1
+- Proyecto Code-Daemon: https://code-daemon.dev
 - Modelo base: https://huggingface.co/nreimers/mMiniLMv2-L12-H384-distilled-from-XLMR-Large
-- Servidor MCP UltraCode, del mismo autor: https://github.com/faxenoff/ultracode
-- Resultados de la busqueda web: no se ha encontrado ningun enlace relevante al modelo. Las busquedas devolvieron exclusivamente paginas de localizacion de tiendas y codigos postales (Lidl US, Lidl GB, Storeopeninghours, Israel Post, Lev Tel Aviv), sin relacion con el modelo, su autor ni su dominio de aplicacion.

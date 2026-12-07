@@ -2,119 +2,111 @@
 
 ## Resumen
 
-FlashRobo-27B-NVFP4 es la versión cuantizada del modelo robótico FlashRobo-27B, desarrollado por DCTR a partir de un post-entrenamiento sobre Qwen3.8-27B-PEAR. El modelo resuelve el problema de desplegar un VLM (modelo de visión-lenguaje) de 27.000 millones de parámetros como política robótica en tiempo real: mediante una receta mixta NVFP4/FP8 generada con NVIDIA Model Optimizer, reduce el coste de inferencia hasta alcanzar más de 1.000 tokens por segundo en hardware Hopper sin degradar de forma crítica la precisión.
+FlashRobo-27B-NVFP4 es la versión cuantizada en NVFP4 del modelo DCTR/FlashRobo-27B, un VLM (modelo de visión-lenguaje) post-entrenado a partir de Qwen3.8-27B-PEAR y orientado a robótica y razonamiento encarnado (embodied reasoning). Lo desarrolla DCTR y se presenta como un checkpoint de investigación que sirve como política de robot en tiempo real: el modelo recibe imágenes y texto y genera texto (incluido el razonamiento de la tarea y las acciones), apoyándose en su ventana de contexto de hasta 262K tokens para manejar episodios robóticos largos.
 
-La arquitectura es un transformer híbrido con atención lineal y atención completa (clase `Qwen3_5ForConditionalGeneration`), con una longitud de contexto de hasta 262.144 tokens, pensada para episodios robóticos que acumulan decenas de miles de tokens de historial. El checkpoint está calibrado específicamente sobre trayectorias largas de tareas de robot (LIBERO, LIBERO-Pro, RoboDojo y RoboLab), no sobre conversaciones genéricas, lo que lo diferencia de la cuantización equivalente publicada por NVIDIA para el modelo base.
+La cuantización se realizó con NVIDIA Model Optimizer (nvidia-modelopt v0.48) aplicando la misma receta NVFP4 que nvidia/Qwen3.8-27B-NVFP4, pero calibrada con trayectorias propias del modelo sobre cuatro benchmarks de robótica (LIBERO, LIBERO-Pro, RoboDojo y RoboLab). El objetivo es reducir el coste de despliegue y aumentar el throughput sin renunciar en exceso a la precisión del modelo BF16 original.
 
-Es relevante ahora porque demuestra que la cuantización FP4 a nivel de producción es viable para políticas encarnadas (embodied reasoning): mantiene un 95,1% de acuerdo top-1 con el modelo BF16 y permite servir el modelo junto con un drafter especulativo (DFlash2) en una sola H100. Es un checkpoint de investigación, no un producto final.
+Es relevante ahora porque permite ejecutar un VLM de 27B con contexto muy largo en GPUs como la H100 (un solo dispositivo aloja el modelo y el drafter especulativo DFlash2) y porque publica mediciones explícitas del coste de precisión frente a BF16, algo poco habitual en checkpoints cuantizados de robótica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (atención lineal + atención completa), clase `Qwen3_5ForConditionalGeneration` |
+| Arquitectura | Transformer híbrido (atención lineal / atención completa), Qwen3.8-27B (`Qwen3_5ForConditionalGeneration`) |
 | Parametros totales | 27B (18.164.649.200 según safetensors del checkpoint cuantizado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | NVFP4 (bloque de 16, escalas FP8) en capas MLP y `lm_head`; FP8 en atención y atención lineal; 401 capas cuantizadas |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 262K tokens |
+| Tipos de cuantizacion | NVFP4 (block size 16) en capas MLP y `lm_head`; resto de capas según la receta de NVIDIA; 401 capas cuantizadas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (producido con nvidia-modelopt v0.48, receta `nvfp4_w4a4_mlp_fp8_attn_local_hessian`) |
+| Formato de pesos | safetensors (librería Model Optimizer) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B-PEAR, un transformer híbrido que combina capas de atención lineal con capas de atención completa, lo que permite manejar contextos de 262K tokens con un coste de memoria y cómputo menor que un transformer de atención completa pura. Sobre esa base, DCTR aplicó un post-entrenamiento orientado a robótica (PEAR) para convertirlo en una política de robot que razona en tiempo real a partir de entradas de imagen y texto.
+El modelo base es Qwen3.8-27B-PEAR, un transformer con combinación de atención lineal y atención completa (arquitectura híbrida), post-entrenado por DCTR para convertirlo en política de robot mediante razonamiento en tiempo real. El checkpoint NVFP4 mantiene la arquitectura intacta y solo cambia la precisión numérica de un subconjunto de capas: MLP y cabeza del modelo de lenguaje (`lm_head`) se cuantizan a NVFP4 con tamaño de bloque 16, mientras que el resto sigue la receta de NVIDIA para Qwen3.8-27B. La calibración se hace capa a capa con el algoritmo Local-Hessian de ModelOpt.
 
-La cuantización se realizó con NVIDIA Model Optimizer v0.48 usando la misma receta mixta que nvidia/Qwen3.8-27B-NVFP4, pero con un conjunto de calibración propio: 640 muestras y 5,3 millones de tokens extraídos de trayectorias del propio FlashRobo-27B en los cuatro benchmarks PEAR. El conjunto incluye 128 trayectorias completas de hasta 64K tokens cada una y 512 ventanas de 2K tokens, de modo que la calibración cubre contextos largos típicos de episodios robóticos. Las capas NVFP4 se calibraron capa a capa con el algoritmo Local-Hessian. El resultado es un checkpoint de despliegue pensado para usarse junto con el drafter especulativo DFlash2 (decodificación especulativa con 8 tokens de borrador).
+El conjunto de calibración son 640 muestras y 5,3 millones de tokens extraídos de trayectorias del propio FlashRobo-27B sobre LIBERO, LIBERO-Pro, RoboDojo y RoboLab: 128 trayectorias completas desde el inicio (hasta 64K tokens cada una) más 512 ventanas de 2K tokens. La decisión de calibrar con episodios largos responde a que las tareas robóticas generan decenas de miles de tokens de contexto, de modo que la calibración cubre contextos largos y no solo conversaciones cortas. No se detallan en la información disponible los datos de preentrenamiento, el número de tokens de entrenamiento del modelo base ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento encarnado (embodied reasoning) orientado a la toma de decisiones en tareas de manipulación robótica.
-- Procesamiento conjunto de imagen y texto (pipeline image-text-to-text): interpreta observaciones visuales del robot y las combina con instrucciones en lenguaje natural.
-- Razonamiento multi-paso con cadena de pensamiento (etiquetas think), usado para planificar acciones a lo largo de un episodio.
-- Contexto largo de hasta 262.144 tokens, adecuado para episodios robóticos que acumulan decenas de miles de tokens de historial.
-- Decodificación especulativa compatible con el drafter DFlash2, que acelera la generación en producción.
-- Integración con motores de inferencia SGLang y vLLM.
+- Generación de texto y razonamiento multimodal a partir de entradas de imagen y texto (pipeline image-text-to-text).
+- Razonamiento encarnado: interpreta observaciones visuales de un robot y produce razonamiento y acciones para la tarea.
+- Contexto largo de hasta 262K tokens, adecuado para episodios robóticos con muchas observaciones acumuladas.
+- Razonamiento multi-paso con cadena de pensamiento (el modelo alarga la cadena de pensamiento en algunos escenarios, según la model card).
+- Despliegue con decodificación especulativa mediante el drafter DFlash2, que acelera la generación.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de audio: no disponible.
+- Modo thinking, visión o audio adicionales: no disponible salvo la entrada de imagen ya descrita.
 
 ## Casos de uso
 
-- Control de robots manipuladores en laboratorio: el modelo recibe la observación visual y la instrucción de la tarea y genera la secuencia de acciones; su contexto de 262K tokens permite mantener el historial completo de un episodio largo sin truncar.
-- Evaluación de políticas robóticas a gran escala: con 3.284 tokens/s en 4 GPUs y 16 peticiones concurrentes, se pueden ejecutar protocolos de evaluación de cientos de episodios (por ejemplo, los 168 episodios de LIBERO) en tiempos reducidos.
-- Investigación en razonamiento encarnado: sirve como checkpoint de referencia para comparar el efecto de la cuantización FP4 frente al modelo BF16 en tareas de planificación visual.
-- Despliegue en una sola GPU H100: al caber el modelo y el drafter DFlash2 en una H100 con TP1, es adecuado para prototipos de robot con hardware de un solo nodo.
-- Generación de trayectorias sintéticas para calibración o aumento de datos: el modelo puede producir episodios completos que luego se usan como datos de entrenamiento o calibración de otras cuantizaciones.
-- Servicio de inferencia de bajo coste para investigación: al reducir el peso a 21,1 GB en el repositorio, simplifica el almacenamiento y la distribución del checkpoint frente al BF16.
-- Integración en pipelines SGLang/vLLM existentes: al usar la misma receta de capas cuantizadas que nvidia/Qwen3.8-27B-NVFP4, se puede reutilizar la infraestructura de despliegue ya validada para ese modelo.
+- Política de robot en tiempo real: el modelo recibe la observación visual y el estado textual de la tarea y genera la siguiente acción; su contexto de 262K tokens permite mantener la historia completa del episodio sin truncar.
+- Manipulación en entornos de benchmark (LIBERO, LIBERO-Pro): sirve para evaluar y desplegar políticas de manipulación con el protocolo PEAR de 25 rondas y 32K tokens por turno, tal como se midió en la model card.
+- Despliegue en producción con requisitos de throughput: con NVFP4 y el drafter DFlash2 alcanza 803-880 tokens/s de extremo a extremo en los cuatro benchmarks y 3.284 tokens/s con 16 peticiones concurrentes en 4 GPUs, lo que lo hace apto para servidores de inferencia de robots.
+- Investigación en razonamiento encarnado: como checkpoint de investigación, permite reproducir experimentos de razonamiento visual y acción con un coste de hardware menor que el BF16.
+- Asistencia a operadores de robots: puede generar explicaciones textuales del razonamiento del robot a partir de las imágenes, útil para depuración y supervisión humana.
+- Prototipado en una sola GPU: al caber en una H100 con el drafter incluido, facilita entornos de desarrollo y pruebas sin clústeres multi-GPU.
 
 ## Benchmarks y rendimiento
 
-Los resultados de tareas del modelo BF16 están en la model card de FlashRobo-27B; esta ficha recoge solo las métricas publicadas para el checkpoint NVFP4.
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este checkpoint; los resultados de tarea del modelo BF16 están en la card de FlashRobo-27B y en la página del proyecto. Los datos disponibles para el checkpoint NVFP4 son:
 
-Distancia respecto a BF16 (divergencia KL por token y acuerdo top-1 sobre 100 muestras retenidas):
-
-| Longitud de contexto | 0-16K | 16-32K | 32-64K | 64-96K | Acuerdo top-1 |
-|---|---|---|---|---|---|
-| FlashRobo-27B-NVFP4 | 0,026 | 0,031 | 0,032 | 0,031 | 95,1% |
-
-Velocidad en H100 con el drafter DFlash2:
-
-| Escenario | Throughput |
+| Metrica | Valor |
 |---|---|
-| Petición única en 4 GPUs (TP4) | 576-606 tok/s |
-| Un servidor por GPU, 16 peticiones concurrentes, 4 GPUs en total | 3.284 tok/s |
-
-Éxito en tareas (mismos episodios que BF16, protocolo PEAR de 25 rondas y 32K tokens por turno):
-
-| Benchmark | Episodios | NVFP4 | BF16 | Diferencia |
-|---|---|---|---|---|
-| LIBERO | 168 | 68,2% | 74,1% | -6,0 (significativa) |
-| LIBERO-Pro | 160 | 60,6% | 55,3% | sin caída |
+| Divergencia KL vs BF16 (0-16K contexto) | 0,026 |
+| Divergencia KL vs BF16 (16-32K contexto) | 0,031 |
+| Divergencia KL vs BF16 (32-64K contexto) | 0,032 |
+| Divergencia KL vs BF16 (64-96K contexto) | 0,031 |
+| Acuerdo top-1 vs BF16 | 95,1% |
+| LIBERO (168 episodios, éxito) | 68,2% NVFP4 vs 74,1% BF16 (-6,0, significativo) |
+| LIBERO-Pro (160 episodios, éxito) | 60,6% NVFP4 vs 55,3% BF16 (sin caída) |
+| Velocidad H100, 1 petición en 4 GPUs (TP4) | 576-606 tok/s |
+| Velocidad H100, 16 peticiones concurrentes en 4 GPUs | 3.284 tok/s |
+| Velocidad 2× B300, TP2 megakernel con DFlash2 | 803-880 tok/s de extremo a extremo |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 21,1 GB, por lo que la inferencia requiere aproximadamente 22-24 GB de VRAM para los pesos, más memoria para el contexto KV y el drafter DFlash2.
-- GPU recomendadas: NVIDIA H100 (Hopper), el único hardware probado según la model card. La receta NVFP4 requiere soporte de FP4 nativo, disponible en arquitecturas Hopper y posteriores.
-- GPU de consumo: no hay evidencia de soporte en GPUs consumer; la cuantización NVFP4 con escalas FP8 está pensada para hardware de centro de datos.
-- Opciones de despliegue: SGLang (comando de ejemplo incluido en la model card, con `--attention-backend fa3`, `--mamba-ssm-dtype float32` y decodificación especulativa DFLASH) y vLLM.
-- Latencia y throughput: 576-606 tok/s en petición única con TP4; 3.284 tok/s agregados con 16 peticiones concurrentes en 4 GPUs.
-- Una sola H100 puede alojar el modelo y el drafter DFlash2 con TP1.
+- VRAM estimada: el repositorio ocupa 21,1 GB, por lo que la inferencia en NVFP4 requiere del orden de 21 GB de pesos más overhead de contexto; con 262K tokens de contexto el consumo de KV cache crece de forma significativa y no se detalla en la información disponible.
+- GPU probadas: NVIDIA H100 (SGLang, una GPU para modelo y drafter) y 2× NVIDIA B300 con el megakernel TP2.
+- Cabe en GPU de consumo: no disponible en la información proporcionada; el tamaño de pesos (21 GB) supera la VRAM de la mayoría de GPUs de consumo, aunque no se confirma compatibilidad con ninguna.
+- Opciones de despliegue: SGLang y vLLM son los motores soportados; la model card incluye un comando de lanzamiento en SGLang con backend de atención fa3, dtype float32 para el estado SSM, `cuda-graph-max-bs-decode 16` y decodificación especulativa DFLASH con el drafter DCTR/FlashRobo-27B-DFlash2.
+- Latencia y throughput: 576-606 tok/s con una petición en TP4 sobre H100; 3.284 tok/s agregados con 16 peticiones concurrentes en 4 GPUs; 803-880 tok/s de extremo a extremo en 2× B300.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FlashRobo-27B-NVFP4 (este) | 27B | 262.144 | NVFP4/FP8 mixta, calibrada en trayectorias robóticas | Apache 2.0 | Hugging Face, 25 descargas |
-| FlashRobo-27B (BF16) | 27B | 262.144 | BF16 | Apache 2.0 | Hugging Face, referencia de precisión |
-| nvidia/Qwen3.8-27B-NVFP4 | 27B | no disponible | NVFP4/FP8, misma receta de capas | no disponible | Hugging Face |
-| Qwen3.8-27B-PEAR (mit-han-lab) | 27B | no disponible | BF16 | no disponible | Hugging Face |
+| FlashRobo-27B-NVFP4 | 27B | 262K | NVFP4 | Apache 2.0 | Hugging Face (DCTR) |
+| FlashRobo-27B (BF16) | 27B | 262K | BF16 | Apache 2.0 | Hugging Face (DCTR) |
+| nvidia/Qwen3.8-27B-NVFP4 | 27B | no disponible | NVFP4 | no disponible | Hugging Face (NVIDIA) |
+| Qwen3.8-27B-PEAR | 27B | no disponible | BF16 | no disponible | Hugging Face (mit-han-lab) |
 
-La diferencia clave frente a nvidia/Qwen3.8-27B-NVFP4 es el conjunto de calibración: FlashRobo usa trayectorias robóticas largas en lugar de muestras genéricas, lo que debería favorecer la fidelidad en contextos de decenas de miles de tokens. Frente a FlashRobo-27B en BF16, este checkpoint sacrifica aproximadamente 6 puntos en LIBERO a cambio de un throughput superior a 1.000 tok/s.
+La comparación con alternativas de la misma categoría (otros VLM para robótica) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización NVFP4 reduce la precisión en LIBERO en unos 6 puntos (68,2% frente a 74,1%) y alarga la cadena de pensamiento en esa tarea aproximadamente un 10%.
-- Para evaluación científica se recomienda usar el modelo BF16; este checkpoint es un formato de despliegue.
-- Es un checkpoint de investigación, no un producto listo para producción.
-- Las limitaciones del modelo base (Qwen3.8-27B-PEAR post-entrenado) se aplican íntegramente.
+- La cuantización NVFP4 reduce la precisión: en LIBERO la tasa de éxito cae unos 6 puntos (68,2% frente a 74,1%) y la cadena de pensamiento se alarga aproximadamente un 10%; para evaluación se recomienda usar el modelo BF16.
+- Es un checkpoint de investigación; la model card no garantiza su idoneidad para producción sin validación adicional.
+- Las limitaciones del modelo base (Qwen3.8-27B-PEAR) se aplican también a esta versión, aunque no se detallan en la información disponible.
+- Riesgo de alucinación: no cuantificado en la información proporcionada, pero es un riesgo inherente a los modelos generativos de texto.
 - Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información proporcionada; en tareas robóticas, una alucinación se traduce en una acción incorrecta.
-- Idiomas soportados: no disponible.
-- Licencia Apache 2.0, que permite uso comercial, pero sin garantías del autor.
-- El hardware probado es únicamente H100; no hay datos de rendimiento en otras GPUs.
-- La calibración se hizo sobre cuatro benchmarks concretos (LIBERO, LIBERO-Pro, RoboDojo, RoboLab); el comportamiento fuera de esa distribución no está medido.
+- Idiomas soportados: no disponible; no se puede confirmar el comportamiento multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes derivados (drafter DFlash2, receta de NVIDIA).
+- El rendimiento medido depende de configuraciones específicas (SGLang con fa3, decodificación especulativa DFLASH, megakernel TP2 en B300); no se garantizan las mismas cifras en otros entornos.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/DCTR/FlashRobo-27B-NVFP4
+- Hugging Face: https://huggingface.co/DCTR/FlashRobo-27B-NVFP4
 - Modelo base: https://huggingface.co/DCTR/FlashRobo-27B
 - Drafter DFlash2: https://huggingface.co/DCTR/FlashRobo-27B-DFlash2
-- Modelo Qwen3.8-27B-PEAR: https://huggingface.co/mit-han-lab/Qwen3.8-27B-PEAR
-- Cuantización de referencia de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
+- Colección FlashRobo: https://huggingface.co/collections/DCTR/flashrobo-6b1224b4b49760f678db3fc1
+- Paper: https://xiyuanyang45.github.io/FlashRobo/paper/FlashRobo.pdf
 - Página del proyecto: https://xiyuanyang45.github.io/FlashRobo/
 - Código: https://github.com/xiyuanyang45/FlashRobo
+- Scripts de cuantización: https://github.com/xiyuanyang45/FlashRobo/tree/main/3_deployment/quantization/nvfp4/
+- Despliegue: https://github.com/xiyuanyang45/FlashRobo/tree/main/3_deployment/
 - NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
 - Algoritmo Local-Hessian: https://nvidia.github.io/Model-Optimizer/announcements/local-hessian.html
+- Qwen3.8-27B-PEAR: https://huggingface.co/mit-han-lab/Qwen3.8-27B-PEAR
+- nvidia/Qwen3.8-27B-NVFP4: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
 - SGLang: https://github.com/sgl-project/sglang

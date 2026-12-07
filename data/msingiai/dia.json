@@ -60,31 +60,5 @@
       "value": 1.1
     }
   ],
-  "sources": [
-    {
-      "title": "msingiai/dia · Hugging Face",
-      "url": "https://huggingface.co/msingiai/dia",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - Msingi-AI/dia_sw",
-      "url": "https://github.com/Msingi-AI/dia_sw",
-      "snippet": "Full supervised fine-tune of nari-labs/Dia-1.6B for Swahili, plus the evaluation harness, benchmark and analysis behind it. Weights: msingiai/dia on Hugging Face. Model card: MODEL_CARD.md ..."
-    },
-    {
-      "title": "MsingiAI - GitHub",
-      "url": "https://github.com/Msingi-AI/",
-      "snippet": "Building AI That Understands Africa. MsingiAI has 13 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "msingiai (MsingiAI) - Hugging Face",
-      "url": "https://huggingface.co/msingiai",
-      "snippet": "Large Language Models AI & ML interests Large Language Models Recent Activity korir8 updated a model 1 day ago"
-    },
-    {
-      "title": "dia: Text-to-Audio model — overview, use cases, alternatives",
-      "url": "https://www.aimodels.fyi/models/replicate/dia-zsxkib",
-      "snippet": "Overview Dia is a 1.6 billion parameter text-to-dialogue audio generation model developed by Nari Labs and packaged for Replicate by zsxkib. It generates realistic dialogue audio directly from text, supporting multiple speakers using speaker tags like [S1] and [S2], non-verbal cues in parentheses (such as (laughs) or (whispers)), and voice cloning from reference audio. The model operates ..."
-    }
-  ]
+  "sources": []
 }

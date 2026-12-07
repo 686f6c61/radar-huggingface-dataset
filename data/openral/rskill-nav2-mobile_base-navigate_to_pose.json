@@ -5,7 +5,7 @@
   "author": "OpenRAL",
   "url": "https://huggingface.co/OpenRAL/rskill-nav2-mobile_base-navigate_to_pose",
   "created_at": "2026-06-12T19:43:02.000Z",
-  "updated_at": "2026-11-07T12:03:49.000Z",
+  "updated_at": "2026-12-01T12:27:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",

@@ -1,0 +1,137 @@
+{
+  "schema": 2,
+  "id": "RheinIndustries/Qwen4-35B-A3B-EuroGEC-v2",
+  "slug": "rheinindustries-qwen4-35b-a3b-eurogec-v2",
+  "author": "RheinIndustries",
+  "url": "https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroGEC-v2",
+  "created_at": "2026-12-07T00:56:08.000Z",
+  "updated_at": "2026-12-07T00:56:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "cs",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "nl",
+    "pl",
+    "pt",
+    "sv",
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen4",
+    "qwen4-moe",
+    "lora",
+    "rslora",
+    "asympeak-rslora",
+    "rewarded-soup",
+    "gec",
+    "grammar-correction",
+    "european",
+    "multilingual",
+    "text-generation",
+    "cs",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "nl",
+    "pl",
+    "pt",
+    "sv",
+    "uk",
+    "dataset:RheinIndustries/EuroGEC-Real-12L",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 90912720,
+  "storage_human": "91 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Edit F0.5",
+      "value": 0.7779
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Precision",
+      "value": 0.8554
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Recall",
+      "value": 0.571
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Clean Over-Edit Rate",
+      "value": 0.0222
+    },
+    {
+      "task": "12-Language European Grammar Correction (EuroGEC-Real-12L)",
+      "dataset": "RheinIndustries/EuroGEC-Real-12L",
+      "metric": "Explained JSON Corrected F0.5",
+      "value": 0.7606
+    },
+    {
+      "task": "66-Pair (132-Direction) European Translation (EuroMT-Clean-12L)",
+      "dataset": "RheinIndustries/EuroMT-Clean-12L",
+      "metric": "66-Pair chrF++",
+      "value": 60.67
+    },
+    {
+      "task": "66-Pair (132-Direction) European Translation (EuroMT-Clean-12L)",
+      "dataset": "RheinIndustries/EuroMT-Clean-12L",
+      "metric": "Direct Non-English X<->Y chrF++",
+      "value": 59.56
+    },
+    {
+      "task": "66-Pair (132-Direction) European Translation (EuroMT-Clean-12L)",
+      "dataset": "RheinIndustries/EuroMT-Clean-12L",
+      "metric": "EN<->X chrF++",
+      "value": 66.43
+    },
+    {
+      "task": "General Retention (Code/Fact/Logic/Math)",
+      "dataset": "Public General Retention 40",
+      "metric": "Accuracy",
+      "value": 0.975
+    }
+  ],
+  "sources": []
+}

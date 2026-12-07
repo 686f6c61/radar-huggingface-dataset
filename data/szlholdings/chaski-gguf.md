@@ -2,11 +2,11 @@
 
 ## Resumen
 
-chaski-GGUF es una cuantizacion en formato GGUF (Q4_K_M) del modelo base SZLHOLDINGS/chaski, publicada por el mismo autor, SZLHOLDINGS. El modelo original cuenta con 772.845.888 parametros (aproximadamente 773 millones), lo que lo situa en la categoria de modelos pequenos, aptos para inferencia en hardware de consumo. La model card es extremadamente escueta y se limita a indicar el proceso de cuantizacion, sin aportar informacion sobre arquitectura, datos de entrenamiento ni capacidades.
+chaski-GGUF es la version cuantizada en formato GGUF del modelo chaski, publicado por SZLHOLDINGS. Se trata de una cuantizacion Q4_K_M generada a partir del modelo original SZLHOLDINGS/chaski mediante un proceso de "estate acceleration campaign 1" sobre hardware Massed A6000, con fecha 2026-12-02. El repositorio contiene unicamente los pesos cuantizados, no el modelo base.
 
-La relevancia de esta publicacion es limitada y practica: ofrece una version cuantizada en Q4_K_M que reduce el peso del repositorio a unos 0,5 GB, facilitando su despliegue en entornos con recursos restringidos mediante herramientas compatibles con GGUF (llama.cpp, Ollama, etc.). No obstante, la ausencia de documentacion tecnica sobre el modelo base impide evaluar su calidad, sus capacidades reales o su idoneidad para tareas concretas.
+El modelo cuenta con 772.845.888 parametros totales (aproximadamente 773 millones), lo que lo situa en la categoria de modelos pequenos, aptos para inferencia en hardware de consumo. El tamano del repositorio es de 0,5 GB, coherente con una cuantizacion Q4_K_M de un modelo de ese orden de magnitud. La licencia es Apache 2.0.
 
-El modelo se distribuye bajo licencia "other", sin que la model card especifique los terminos exactos, y no se declaran idiomas soportados. El pipeline no esta disponible en la informacion proporcionada. Cualquier evaluacion seria del modelo requeriria consultar el repositorio del modelo base y realizar pruebas empiricas.
+La model card es extremadamente escueta y no aporta informacion sobre arquitectura, datos de entrenamiento, capacidades o benchmarks. El autor indica explicitamente "Facts only; no capability claims", por lo que la mayor parte de las especificaciones tecnicas no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
@@ -14,37 +14,33 @@ El modelo se distribuye bajo licencia "other", sin que la model card especifique
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | 772.845.888 |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
-| Licencia | other (terminos no especificados) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base SZLHOLDINGS/chaski. La model card del repositorio GGUF no menciona si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El unico dato tecnico disponible es el numero de parametros (772.845.888) y el hecho de que los pesos se distribuyen en formato GGUF con cuantizacion Q4_K_M. No se especifica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante.
 
-La unica informacion tecnica concreta es el proceso de cuantizacion: se genero una version Q4_K_M a partir del modelo original mediante una "estate acceleration campaign 1" ejecutada sobre GPUs Massed A6000 el 2 de diciembre de 2026. La cuantizacion Q4_K_M es un esquema de 4 bits con mezcla de precision, habitual en llama.cpp, que suele ofrecer un buen equilibrio entre tamano y calidad de inferencia.
+Tampoco hay informacion sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas. La model card solo documenta el proceso de cuantizacion: Q4_K_M generado a partir de SZLHOLDINGS/chaski mediante "estate acceleration campaign 1" sobre hardware Massed A6000, con fecha 2026-12-02.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repositorio sugiere un uso orientado a dialogo, aunque no se documentan capacidades concretas.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede servirse a traves de infraestructura de inferencia compatible.
-- Capacidades de razonamiento, codigo, matematicas, vision o audio: no disponibles.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto conversacional: el tag "conversational" del repositorio sugiere que el modelo esta orientado a dialogos, aunque no se detallan capacidades concretas.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede desplegarse en infraestructuras de inferencia compatibles con endpoints estandar.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingues, vision, audio ni modos especiales de razonamiento.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: al ocupar aproximadamente 0,5 GB en Q4_K_M, el modelo puede cargarse en portatiles y estaciones de trabajo sin GPU dedicada mediante llama.cpp u Ollama, lo que permite experimentar con un chatbot basico sin infraestructura en la nube.
-- Pruebas de integracion en pipelines de inferencia: sirve para validar el funcionamiento de servidores compatibles con GGUF (por ejemplo, llama.cpp server o endpoints compatibles con la API de OpenAI) antes de desplegar modelos de mayor tamano.
-- Educacion y demostraciones: su reducido tamano facilita incluirlo en talleres o cursos donde se explica el flujo completo de cuantizacion y despliegue de modelos.
-- Evaluacion comparativa de tecnicas de cuantizacion: permite contrastar la calidad de Q4_K_M frente al modelo original en tareas controladas, siempre que se disponga del modelo base.
-- Entornos con memoria muy limitada: util para desplegar generacion de texto en dispositivos edge o contenedores con pocos recursos, asumiendo que la calidad no esta documentada.
-- Base para fine-tuning ligero: con 773 millones de parametros, es viable ajustarlo en GPUs de consumo (por ejemplo, una RTX 4090) para tareas especificas, aunque requeriria partir del modelo original en precision completa.
+- Prototipado rapido de asistentes conversacionales: con 773 millones de parametros y cuantizacion Q4_K_M, el modelo puede ejecutarse en equipos modestos para validar flujos de dialogo antes de escalar a modelos mayores.
+- Inferencia en el borde o en local: el tamano del repositorio (0,5 GB) permite desplegarlo en portatiles, mini-PC o dispositivos con recursos limitados mediante llama.cpp u Ollama, util para demos sin conectividad.
+- Filtrado y clasificacion de texto en pipelines: un modelo de este tamano puede usarse para tareas auxiliares de preprocesamiento o etiquetado dentro de un pipeline mayor, donde la latencia importa mas que la calidad absoluta.
+- Generacion de respuestas en entornos con restricciones de privacidad: al poder ejecutarse completamente en local, permite procesar conversaciones sin enviar datos a servicios externos.
+- Educacion y experimentacion: util como modelo de referencia para estudiar el efecto de la cuantizacion Q4_K_M frente al modelo original chaski en tareas de generacion.
+- Backend ligero para aplicaciones de chat integradas: su compatibilidad con endpoints permite conectarlo a interfaces tipo OpenAI API en despliegues de bajo coste.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +48,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en Q4_K_M, el archivo ocupa aproximadamente 0,5 GB, por lo que la inferencia completa cabe en menos de 1 GB de memoria (el modelo mas el contexto).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1050 en adelante) e incluso en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con GGUF y endpoints compatibles.
-- Latencia y throughput estimados: no disponibles; dependeran del hardware y del backend.
+- VRAM estimada para inferencia: aproximadamente 0,5-1 GB con cuantizacion Q4_K_M, dependiendo del contexto y del backend.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); tambien puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en sistemas integrados.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python o servidores de endpoints compatibles).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| chaski-GGUF | 772.845.888 | no disponible | other | GGUF Q4_K_M | Hugging Face |
-| Alternativas de ~700M-1B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para establecer una comparativa fiable con modelos de la misma categoria (por ejemplo, modelos de ~0,5-1B parametros). Se recomienda consultar el repositorio del modelo base para obtener datos verificables.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni caracteristicas que permitan una comparacion rigurosa con alternativas de tamano similar (por ejemplo, Qwen2.5-0.5B, SmolLM2-360M o TinyLlama-1.1B). No se dispone de benchmarks ni de especificaciones de contexto que permitan establecer una comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card no describe arquitectura, entrenamiento ni capacidades, lo que impide evaluar su calidad de forma rigurosa.
-- Riesgo de alucinacion: no cuantificado; en modelos pequenos sin alineacion documentada suele ser elevado.
-- Sesgos conocidos: no disponibles; no se ha publicado informacion sobre el dataset de entrenamiento.
-- Limitaciones de idioma: no se declaran idiomas soportados, por lo que no puede garantizarse un rendimiento adecuado en castellano.
-- Licencia "other": los terminos exactos no estan especificados en la model card, lo que genera incertidumbre sobre el uso comercial; es imprescindible contactar con el autor o revisar el repositorio base antes de usarlo en produccion.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo original; no se ha publicado ninguna evaluacion de esa degradacion.
-- El tag "endpoints_compatible" no garantiza compatibilidad con APIs concretas sin verificacion previa.
+- La model card no documenta sesgos conocidos, pero al no haber informacion sobre los datos de entrenamiento no es posible evaluar sesgos de genero, raza, idioma o dominio.
+- Riesgo de alucinacion: no cuantificado; en modelos de este tamano el riesgo suele ser elevado, pero no hay datos especificos para chaski.
+- Limitaciones de contexto e idioma: no disponibles; se desconoce la ventana de contexto y los idiomas soportados.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene verificar que el modelo original SZLHOLDINGS/chaski mantiene la misma licencia y que no existen restricciones adicionales no documentadas.
+- La model card advierte explicitamente "Facts only; no capability claims": el autor no garantiza ninguna capacidad concreta, por lo que cualquier uso en produccion deberia ir precedido de una evaluacion propia.
+- Al ser una cuantizacion Q4_K_M, puede haber una perdida de calidad respecto al modelo original en tareas sensibles a la precision numerica.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/SZLHOLDINGS/chaski-GGUF
-- Modelo base: https://huggingface.co/SZLHOLDINGS/chaski
+- Modelo original: https://huggingface.co/SZLHOLDINGS/chaski

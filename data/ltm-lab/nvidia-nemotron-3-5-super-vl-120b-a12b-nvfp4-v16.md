@@ -2,94 +2,91 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v16 es un checkpoint multimodal de tipo image-text-to-text publicado por el usuario LTM-Lab sobre el modelo base LTM-Lab/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v15, del que conserva pesos y tokenizer. La nomenclatura del nombre apunta a la familia Nemotron de NVIDIA en su variante Super VL (vision-language) con 120B de parametros nominales y 12B activos, es decir, una arquitectura de mezcla de expertos (MoE) dispersa, cuantizada en NVFP4 (formato de 4 bits de NVIDIA) y empaquetada como modelo de precision mixta de 8 bits (tag `modelopt_mixed`). El repositorio declara 65.769.840.138 parametros reales en los tensores safetensors, muy por debajo de los 120B que sugiere el nombre, lo que sugiere un checkpoint parcial o una cuantizacion que no preserva todos los expertos.
+NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v16 es una conversión comunitaria, publicada por LTM-Lab, del checkpoint vision-language Nemotron 3.5 Super VL de NVIDIA en formato NVFP4 (FP4 de precisión mixta vía NVIDIA ModelOpt). Sobre la base cuantizada del release v15, esta revisión añade una capa de memoria episódica sin entrenamiento adicional: las claves y valores de atención y los factores de bajo rango del estado recurrente de Mamba2 se almacenan en un banco de eventos que puede recuperarse en conversaciones posteriores. El modelo conserva la arquitectura híbrida original (atención, Mamba2 y mezcla de expertos) y el tokenizador, procesador y plantilla de chat del release anterior.
 
-La aportacion diferencial de esta revision v16 es la incorporacion de una capa de memoria episodica persistente (tag `v16-episodic-memory`) implementada en la arquitectura de Hugging Face incluida en el repositorio, que requiere cargar el modelo con `trust_remote_code=True`. El resto de pesos y el tokenizer son identicos al checkpoint v15 de origen, por lo que las capacidades cognitivas del modelo subyacente no cambian; lo que cambia es la gestion de estado entre turnos de conversacion.
+El checkpoint ocupa 75,0 GB en 88 ficheros safetensors y declara 65.769.840.138 parámetros reales, pese a que el nombre comercial aluda a 120B; se trata, por tanto, de un modelo de algo más de 65B parámetros efectivos con 12B activos por token en su componente MoE. Su interés actual reside en dos frentes: la cuantización NVFP4, orientada a servir el modelo en una única GPU Blackwell de 96 GB, y el mecanismo de memoria episódica persistente entre peticiones, una funcionalidad poco habitual en modelos abiertos de esta escala.
 
-Es relevante ahora porque propone un patron poco habitual en modelos abiertos: separar el modelo base congelado de una capa de memoria de inferencia versionada y distribuible. Para desarrolladores que evaluan asistentes multimodales de contexto largo, este checkpoint permite probar memoria episodica sin reentrenar, aunque con las cautelas propias de un artefacto sin benchmarks publicados, sin idiomas declarados y con cero descargas en el momento de la consulta.
+La ficha debe leerse con cautela: el autor no publica resultados de benchmarks del checkpoint completo en esta revisión, y las únicas métricas de recuperación de memoria proceden de una prueba anterior (V14) sobre los mismos pesos. La licencia es OpenMDW 1.1, no una licencia permisiva estándar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text con mezcla de expertos (MoE) segun nomenclatura A12B; familia `nemotron_h_omni`; capa adicional de memoria episodica V16 en el codigo de arquitectura |
-| Parametros totales | 65.769.840.138 (segun safetensors); el nombre comercial indica 120B |
-| Parametros activos | 12B (segun el sufijo A12B del nombre; no verificado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits) con empaquetado de precision mixta `modelopt_mixed`, etiquetado como 8-bit |
+| Arquitectura | Híbrida: 8 capas de atención + 40 bloques Mamba2 + 40 bloques MoE (familia nemotron_h_omni) |
+| Parámetros totales | 65.769.840.138 (según safetensors) |
+| Parámetros activos | 12B (denominación A12B del checkpoint) |
+| Longitud de contexto | 262.144 tokens (configurada en el ejemplo de servicio SGLang) |
+| Tipos de cuantización | NVFP4 con precisión mixta (modelopt_mixed); caché KV en FP8 E4M3; estado Mamba en BF16; banco de memoria en FP8 |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (`openmdw-1.1`), declarada como `other` en los tags |
-| Formato de pesos | safetensors, con codigo de arquitectura personalizado (`custom_code`) |
-| Tamano del repositorio | 75,0 GB |
-| Modalidad | texto e imagen (pipeline `image-text-to-text`) |
-| Carga requerida | `trust_remote_code=True` |
+| Licencia | OpenMDW 1.1 (license: other) |
+| Formato de pesos | safetensors (88 ficheros, 75.010.188.240 bytes), código custom con trust_remote_code |
 
 ## Arquitectura y entrenamiento
 
-La model card es minima y no documenta el proceso de entrenamiento. Lo que se puede afirmar con la informacion disponible: el checkpoint hereda integramente pesos y tokenizer del modelo LTM-Lab/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v15, identificado por el commit `55d6616a42a7b67fcfb482b532a1aecee5643351`. La unica modificacion es la inclusion de una arquitectura de Hugging Face que anade memoria episodica persistente V16 en tiempo de inferencia. Por tanto, no hay indicios de un nuevo ciclo de preentrenamiento, ajuste supervisado o RLHF/DPO en esta revision: el aprendizaje del modelo subyacente queda fuera del alcance del repositorio.
+El backbone lingüístico combina ocho capas de atención con dos cabezas KV cada una, intercaladas con 40 bloques Mamba2 y 40 bloques de mezcla de expertos. El componente visual y de audio se integra mediante la clase `NemotronHV16ForConditionalGeneration`, que expone `AutoModelForImageTextToText` y una clase adicional de generación solo texto. La conversión no reentrena pesos: mantiene el conjunto NVFP4, el tokenizador, el procesador y la plantilla de chat del release v15, y verifica tamaño y SHA-256 de los 88 ficheros contra la publicación anterior.
 
-El identificador `nemotron_h_omni` sugiere una variante hibrida y omnimodal dentro de la familia Nemotron, y el sufijo A12B indica activacion dispersa de aproximadamente 12B de parametros por token, coherente con un diseño MoE. La cuantizacion NVFP4 con empaquetado `modelopt_mixed` corresponde a la linea de compresion de NVIDIA ModelOpt, que combina capas en 4 bits con otras en mayor precision para preservar calidad. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion ni innovaciones de decodificacion (decodificacion especulativa, atencion lineal, etc.) para este checkpoint concreto.
+La innovación de esta revisión es la memoria episódica sin entrenamiento. Cada aparición de un contenido recibe un identificador de ocurrencia propio y conserva su fuente; las correcciones mantienen accesibles las versiones anteriores con el campo corregido y las ocurrencias que las respaldan. Cuando un prompt nuevo "vota" por un evento, las claves y valores seleccionados entran en la atención y los factores de bajo rango reinstauran el estado recurrente de Mamba2. Con `recall_while_decoding=false`, la selección de recuerdo depende únicamente del prompt. Durante el tiempo de inactividad, un proceso de "sueño" revisa observaciones y relaciones posibles; el tiempo de espera por defecto es de 600 segundos. No se documentan en esta revisión el volumen de tokens de entrenamiento, la composición del dataset ni etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con el pipeline declarado como `image-text-to-text`.
-- Comprension de imagenes combinada con texto: el modelo acepta entradas imagen-texto y produce texto, segun el pipeline tag.
-- Memoria episodica persistente V16: la arquitectura incluida mantiene estado entre interacciones en inferencia, lo que habilita continuidad conversacional sin reenviar todo el historial en el prompt.
-- Razonamiento y generacion de codigo: no confirmado en la informacion disponible; el nombre de familia Nemotron lo hace plausible, pero no hay documentacion que lo verifique en este checkpoint.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado; la memoria episodica es el unico mecanismo de estado descrito.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta declarado.
-- Modo thinking, audio u otras modalidades: no disponible.
+- Generación de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
+- Comprensión de imagen y texto (pipeline image-text-to-text), con forwards verificados sobre imagen, dos grupos de fotogramas de vídeo y una muestra de audio con una torre Parakeet pequeña.
+- Memoria episódica entre peticiones: recuperación de hechos de conversaciones anteriores, correcciones versionadas y consulta de revisiones previas.
+- Razonamiento multi-paso y modo de razonamiento, con parser `nemotron_3` en el motor de servicio.
+- Tool calling y function calling, con parser `qwen3_coder`.
+- Decodificación especulativa EAGLE soportada por el motor SGLang.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales con continuidad entre sesiones: la capa de memoria episodica V16 permite que el modelo recuerde interacciones previas sin reconstruir el historial completo en cada peticion, lo que reduce tokens de entrada en dialogos largos y facilita experiencias de asistente personal persistente.
-- Analisis de documentos con imagenes en flujos iterativos: al combinar entrada image-text-to-text con memoria, un pipeline de revision de capturas, diagramas o formularios escaneados puede acumular hallazgos entre pasos y referenciarlos en turnos posteriores.
-- Prototipado de agentes de soporte tecnico: la memoria persistente sirve para mantener el estado de un caso (sintomas, pruebas realizadas, resultados) a lo largo de una incidencia, evitando que el modelo pierda el hilo en conversaciones de decenas de turnos.
-- Evaluacion de tecnicas de memoria en investigacion: el checkpoint es util como banco de pruebas para comparar memoria episodica en inferencia frente a soluciones de recuperacion externa (RAG) sobre el mismo modelo base v15, ya que los pesos son identicos.
-- Despliegue de asistentes multimodales en infraestructura NVIDIA: la cuantizacion NVFP4 con ModelOpt esta pensada para GPUs con soporte de formatos de 4 bits de NVIDIA, lo que encaja en entornos de inferencia con TensorRT-LLM o stacks equivalentes.
-- Experimentacion con cuantizacion de precision mixta: el empaquetado `modelopt_mixed` permite estudiar el equilibrio entre huella de memoria y calidad en un modelo MoE multimodal de gran tamano, comparando contra el checkpoint en mayor precision.
+- Asistentes con memoria de cliente a largo plazo: el banco de eventos permite recuperar hechos de sesiones previas sin reinyectar todo el historial, lo que reduce el coste de contexto en conversaciones recurrentes.
+- Atención al cliente multi-turno: con 262.144 tokens de ventana y recuperación episódica, el modelo puede mantener el hilo de incidencias largas y recordar correcciones aplicadas por el usuario.
+- Análisis de documentos e imágenes combinados: al aceptar entrada image-text-to-text, sirve para extraer y razonar sobre capturas, formularios o figuras dentro de un mismo flujo conversacional.
+- Revisión de vídeo por fotogramas: los forwards verificados sobre grupos de fotogramas permiten construir pipelines de descripción y pregunta-respuesta sobre secuencias.
+- Agentes con tool calling: el parser `qwen3_coder` y el razonamiento multi-paso habilitan agentes que encadenan llamadas a funciones dentro de SGLang con salida estructurada.
+- Despliegue en una sola GPU Blackwell: la cuantización NVFP4 y el perfil de servicio con `--tp-size 1` permiten servir el checkpoint en 96 GB de VRAM, útil para entornos con una única máquina.
+- Aislamiento multi-tenant: el volumen `/memory` puede separarse por usuario o inquilino, de modo que cada historial episódico quede aislado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible para esta revisión. El autor solo reporta mediciones de la prueba SGLang sobre V14 con estos mismos pesos: 5/6 hechos recuperados entre chats, 4/4 prompts no relacionados correctamente tratados, 1/6 correcciones y 1/6 preguntas de dos pasos. La precisión de recuerdo de V16, los juicios del proceso de sueño y la velocidad de decodificación del checkpoint completo de 65,8B no se midieron en este release; la cualificación GPU end-to-end de SGLang se realizó con Qwen3.5-0.8B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 75,0 GB en safetensors, por lo que se necesita al menos ese espacio en memoria de GPU o en memoria unificada; con overhead de activaciones y cache KV, un despliegue comodo requiere del orden de 80-96 GB o mas, dependiendo de la longitud de contexto (no disponible).
-- GPU recomendadas: no hay recomendaciones oficiales en la informacion proporcionada. Por el formato NVFP4 y el tamano, el objetivo natural son GPUs de NVIDIA con soporte de cuantizacion de 4 bits de ultima generacion; no se confirma compatibilidad con modelos concretos.
-- Cabe en consumer GPU: no de forma holgada. Una RTX 4090 con 24 GB no puede alojar 75 GB de pesos; seria necesario repartir entre varias GPUs o usar memoria unificada en configuraciones con suficiente RAM.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es el unico metodo documentado. No se confirma soporte en vLLM, llama.cpp, Ollama ni TGI, y el formato NVFP4 con codigo personalizado hace poco probable un soporte inmediato en runners genericos.
+- VRAM estimada: el repo pesa 75,0 GB en NVFP4; el perfil de servicio documentado reserva el 90 % de la memoria estática (`--mem-fraction-static 0.90`) y hasta 1.016.382 tokens totales de caché.
+- GPU objetivo del ejemplo: una Blackwell de 96 GB, con `--tp-size 1`.
+- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB) sin offload o cuantizaciones adicionales no documentadas.
+- Despliegue recomendado: SGLang mediante la imagen `lovewin10/sglang-v16:nightly-dev-cu13-20260924-ffac53d7-v16`, con backend de atención FlashInfer, caché KV FP8 E4M3, estado Mamba BF16 y decodificación especulativa EAGLE (top-k 1, 3 pasos, 4 tokens borrador).
+- Transformers 5.19.0 con `trust_remote_code=True` para cargar la configuración; el autor recomienda SGLang para servir los pesos NVFP4 completos con memoria entre peticiones.
+- Límites de servicio del ejemplo: `--max-running-requests 2`, `--chunked-prefill-size 1024`, `--max-prefill-tokens 16384`, `--max-mamba-cache-size 25`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este checkpoint (v16) | 65,77B en safetensors (nombre: 120B-A12B) | no disponible | OpenMDW 1.1 | safetensors NVFP4 mixto, custom code | Memoria episodica V16 en inferencia |
-| LTM-Lab/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v15 | mismos pesos que v16 | no disponible | OpenMDW 1.1 | safetensors NVFP4 mixto | Modelo base directo, sin capa de memoria V16 |
-| Otros modelos de la familia Nemotron | no disponible | no disponible | no disponible | no disponible | No hay informacion en la fuente consultada |
-| Alternativas abiertas de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables para comparar |
+| Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v16 (este) | 65,8B totales, 12B activos | 262.144 | OpenMDW 1.1 | Hugging Face, 66 descargas | Memoria episódica añadida, NVFP4 |
+| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v15 | 65,8B totales, 12B activos | no disponible | OpenMDW 1.1 | Hugging Face | Mismo conjunto de pesos sin capa de memoria V16 |
+| Qwen3.5-0.8B | 0,8B | no disponible | no disponible | Hugging Face | Usado por el autor solo para cualificar SGLang, no comparable en escala |
 
-La comparacion mas fiable disponible es contra su propio modelo base v15: misma parametrizacion, mismo tokenizer y mismos pesos, con la unica diferencia de la capa de memoria episodica y el codigo de arquitectura.
+No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no documenta datos de entrenamiento, idiomas, contexto, benchmarks ni procedencia del dataset, lo que impide una evaluacion rigurosa previa a produccion.
-- Discrepancia entre nombre y parametros: el nombre indica 120B-A12B pero los tensores suman 65,77B; conviene verificar que el checkpoint este completo antes de confiar en el comportamiento esperado de la familia.
-- Requiere `trust_remote_code=True`: la carga ejecuta codigo personalizado del repositorio, un riesgo de seguridad que debe auditarse antes de desplegar en entornos controlados.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion independiente.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones publicadas no puede estimarse la tasa de error factico.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no disponibles; no se declara cobertura multilingue, por lo que el rendimiento en castellano es incierto.
-- Licencia OpenMDW 1.1 declarada como `other`: es una licencia de pesos abiertos de NVIDIA, pero sus terminos deben revisarse expresamente antes de uso comercial, redistribucion o despliegue en servicios de terceros.
-- La memoria episodica persistente implica retencion de estado entre interacciones: requiere politicas de privacidad, aislamiento por usuario y limpieza de estado para cumplir con normativas de proteccion de datos.
-- Sin soporte confirmado en motores de inferencia estandar: la integracion en produccion exigira trabajo de adaptacion del codigo personalizado.
-- Repositorio de 75 GB: costes de almacenamiento y tiempos de descarga significativos para iteracion rapida.
+- No hay benchmarks publicados del checkpoint completo en esta revisión; las métricas de memoria proceden de V14 y son bajas en correcciones (1/6) y preguntas de dos pasos (1/6).
+- El nombre comercial indica 120B, pero los safetensors declaran 65,8B parámetros totales; conviene verificar la cifra antes de dimensionar infraestructura.
+- La licencia OpenMDW 1.1 no es una licencia permisiva al uso; deben revisarse sus términos antes de un despliegue comercial.
+- El modelo requiere `trust_remote_code=True` y código propio (`configuration_nemotron_h_v16.py`, `modeling_nemotron_h_v16.py`), lo que implica auditar el código antes de ejecutarlo en producción.
+- La memoria episódica persiste observaciones de chat y respuestas del asistente en un volumen; sin separación por inquilino puede filtrar historial entre usuarios.
+- El proceso de sueño se ejecuta tras 600 segundos de inactividad por defecto y consume recursos en ese intervalo.
+- Idiomas soportados no documentados; no se puede garantizar calidad fuera del inglés sin evaluación propia.
+- Riesgo de alucinación y sesgos: no documentados por el autor.
+- El soporte de audio se validó solo con una torre Parakeet pequeña en pruebas de CPU con pesos reducidos, no con el checkpoint completo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LTM-Lab/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v16
-- Modelo base v15: https://huggingface.co/LTM-Lab/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v15
-- Revision concreta del checkpoint base: https://huggingface.co/LTM-Lab/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v15/tree/55d6616a42a7b67fcfb482b532a1aecee5643351
+- Checkpoint de origen (v15): https://huggingface.co/LTM-Lab/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v15/tree/55d6616a42a7b67fcfb482b532a1aecee5643351
+- Resultados anteriores (V14): https://huggingface.co/LTM-Lab/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4-v15/blob/55d6616a42a7b67fcfb482b532a1aecee5643351/README.md#measured
+- Imagen SGLang parcheada: https://hub.docker.com/r/lovewin10/sglang-v16
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/

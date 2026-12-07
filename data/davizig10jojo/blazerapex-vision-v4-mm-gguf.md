@@ -2,50 +2,49 @@
 
 ## Resumen
 
-BlazerApex-Vision-V4-MM-GGUF es la version cuantizada en formato GGUF del modelo multimodal BlazerApex-Vision-V4-MM, desarrollado por el usuario Davizig10jojo bajo el paraguas del proyecto personal BlazerApex. Se trata de un modelo de tipo image-text-to-text, es decir, capaz de procesar entradas conjuntas de imagen y texto, con un total de 1.881.825.088 parametros (aproximadamente 1,88 mil millones) y un repositorio de 5,0 GB que incluye tanto los pesos como el proyector de vision. La model card lo presenta como un asistente de IA de origen brasileno con instrucciones de sistema en portugues.
+BlazerApex Vision V4 MM es un modelo multimodal de tipo image-text-to-text publicado por el usuario Davizig10jojo bajo licencia Apache 2.0. Se distribuye como cuantizacion GGUF en formato IQ4_X_S (aproximadamente 4 bits) del modelo original BlazerApex-Vision-V4-MM, e incluye un proyector de vision separado en F16 necesario para procesar imagenes. El modelo cuenta con 1.881.825.088 parametros totales segun los pesos en safetensors del modelo base, lo que lo situa en la franja de los modelos pequenos (entorno a 2.000 millones de parametros).
 
-El modelo hereda la arquitectura del modelo base y, segun las etiquetas del repositorio, esta vinculado a la familia Qwen3.5, ademas de incorporar un modulo de vision de tipo image-text. No se detallan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+La model card lo etiqueta como derivado de la familia Qwen 3.5 y con orientacion al portugues, aunque no se documentan detalles sobre la arquitectura interna, la composicion del dataset de entrenamiento ni los resultados de evaluacion. El repositorio GGUF ocupa 6,8 GB y acumula 248 descargas desde su publicacion en octubre de 2026.
 
-Su relevancia practica radica en la distribucion en GGUF, que habilita la ejecucion local del modelo en hardware de consumo mediante llama.cpp y su ecosistema, sin necesidad de infraestructura en la nube. Al tratarse de una version cuantizada, el interes para desarrolladores esta en el equilibrio entre tamano reducido (formato IQ4_X_S de aproximadamente 4 bits) y la disponibilidad de una variante F16 de mayor precision. El modelo registra 0 descargas y 0 likes en el momento de la consulta, por lo que su adopcion es todavia incipiente.
+Su relevancia practica reside en que permite ejecutar un modelo multimodal con vision en hardware de consumo mediante llama.cpp, con un unico fichero de pesos cuantizados y un proyector de vision independiente. No obstante, la ausencia de documentacion tecnica verificable (idiomas, contexto, benchmarks) limita seriamente su uso en entornos de produccion sin una evaluacion propia previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de Qwen3.5 (segun etiquetas del repositorio); multimodal con proyector de vision |
-| Parametros totales | 1.881.825.088 (aprox. 1,88 mil millones) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (etiquetado como qwen3_5 en los tags) |
+| Parametros totales | 1.881.825.088 |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_X_S (aprox. 4 bits) y F16 |
-| Idiomas soportados | no disponible (la etiqueta del repositorio indica portugues; el system prompt oficial esta en portugues) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (incluye `mmproj` en F16 para el modulo de vision) |
+| Tipos de cuantizacion | IQ4_X_S (modelo de lenguaje) y F16 (proyector de vision) |
+| Idiomas soportados | no disponible (la model card menciona portugues) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. Segun las etiquetas del repositorio, se trata de un modelo multimodal basado en la familia Qwen3.5, con un componente de vision que se materializa en un archivo proyector independiente (`mmproj-BlazerApex-Vision-V4-MM-F16.gguf`). Este esquema es habitual en los modelos image-text-to-text: un encoder visual que transforma la imagen en representaciones y un proyector que las alinea con el espacio de embeddings del modelo de lenguaje subyacente.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo. Los tags del repositorio lo asocian a la familia qwen3_5 y el pipeline declarado es image-text-to-text, lo que implica un transformer de lenguaje combinado con un codificador o proyector de vision. La distribucion en dos ficheros (pesos del lenguaje cuantizados en IQ4_X_S y proyector de vision en F16) es el esquema habitual en llama.cpp para modelos multimodales.
 
-No se han publicado datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion (RLHF, DPO u otras) ni innovaciones tecnicas concretas mas alla de la cuantizacion. La model card unicamente describe el proceso de cuantizacion IQ4_X_S como un esquema "importance-aware" de aproximadamente 4 bits por peso, orientado a preservar calidad con un tamano reducido. No hay informacion adicional sobre el entrenamiento del modelo base.
+No se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado. Tampoco se describen innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativos. Toda la informacion sobre el proceso de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional, con pipeline declarado de image-text-to-text y orientacion conversational.
-- Procesamiento de imagenes combinadas con texto (comprension de contenido visual y respuesta en lenguaje natural) mediante el proyector de vision.
-- Uso local en entornos de inferencia GGUF a traves de llama.cpp y su servidor `llama-server`.
-- Soporte declarado de endpoints compatibles (`endpoints_compatible`) segun las etiquetas del repositorio.
-- Idiomas: la informacion disponible solo indica portugues como etiqueta y el system prompt oficial esta redactado en portugues; no se confirman otras lenguas.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode), audio u otras capacidades especiales: no disponibles.
+- Generacion de texto conversacional en formato multi-turno (pipeline conversational declarado).
+- Procesamiento de imagenes junto con texto (image-text-to-text) mediante el proyector de vision incluido.
+- Ejecucion local a traves de llama.cpp con soporte de servidor HTTP (`llama-server`).
+- Compatibilidad declarada con endpoints (tag endpoints_compatible).
+- Orientacion al portugues segun los tags y el system prompt de ejemplo de la model card.
+- No se documenta soporte explicito de tool calling, function calling, agentes, modo thinking, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Asistente conversacional local con soporte de imagenes: el modelo, al estar en GGUF, puede desplegarse en un portatil o estacion de trabajo con llama.cpp para mantener conversaciones que combinan texto e imagen sin enviar datos a servicios externos.
-- Descripcion y etiquetado automatico de imagenes: util para generar texto alternativo en plataformas de accesibilidad o para poblar catalogos con metadatos descriptivos, aprovechando el pipeline image-text-to-text.
-- Prototipado rapido de aplicaciones multimodales: por su tamano (aprox. 1,88 mil millones de parametros) y su formato cuantizado, permite iterar en local antes de escalar a modelos mayores.
-- Educacion y experimentacion en aprendizaje automatico: sirve como caso de estudio de un modelo multimodal cuantizado con proyector de vision separado, util en cursos y trabajos academicos sobre despliegue eficiente.
-- Asistencia en portugues: dado el enfoque declarado del proyecto en portugues (system prompt brasileno), puede emplearse en tareas de redaccion o respuesta conversacional para ese idioma.
-- Integracion en demos y aplicaciones de escritorio con IA embebida: al no requerir GPU de gama alta y poder ejecutarse en CPU/GPU modesta via llama.cpp, encaja en herramientas de escritorio que necesitan vision por computador ligera.
+- Descripcion de imagenes en local: el modelo puede recibir una imagen y generar una descripcion textual en portugues, aprovechando el proyector de vision F16 y los pesos cuantizados para ejecucion en CPU o GPU modesta.
+- Asistente conversacional de escritorio: con llama.cpp y el fichero GGUF de aproximadamente 4 bits, se puede desplegar un chatbot local con contexto visual para tareas de consulta general.
+- Prototipado de aplicaciones multimodales: util para validar pipelines image-text-to-text antes de migrar a modelos mayores, dado su tamano reducido y su licencia permisiva.
+- Extraccion de texto de capturas o documentos escaneados: el modelo puede transcribir y resumir contenido visual en un flujo por lotes gestionado con llama-server.
+- Educacion y experimentacion: permite a investigadores sin acceso a GPUs de datacenter probar tecnicas de prompting multimodal con un modelo de menos de 2.000 millones de parametros.
+- Integracion en herramientas de accesibilidad: generacion de descripciones alternativas de imagenes en aplicaciones locales, con la ventaja de que los datos no salen del dispositivo.
+- Base para fine-tuning: al estar bajo Apache 2.0 y con pesos en safetensors en el modelo base, puede servir como punto de partida para ajustes especificos en portugues.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para la variante IQ4_X_S (aprox. 4 bits) se puede estimar en torno a 1-1,5 GB para los pesos del modelo, mas el proyector de vision; la variante F16 rondaria los 3,5-4 GB. Cifras orientativas, no confirmadas por el autor.
-- Repositorio total: 5,0 GB, incluyendo pesos en ambos formatos y el `mmproj`.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo es compatible con GPUs de consumo (por ejemplo, gama RTX xx60/xx70 y superiores), aunque el autor no especifica modelos.
-- Cabida en GPU de consumo: si, es previsible que quepa en la mayoria de GPUs de consumo actuales dado su tamano inferior a 2 mil millones de parametros; no confirmado explicitamente.
-- Opciones de despliegue: llama.cpp (con `llama-server` y el flag `--mmproj` para vision) es el metodo documentado por el autor. No se mencionan vLLM, Ollama, TGI ni otros.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el fichero GGUF IQ4_X_S ocupa una fraccion de los 6,8 GB del repositorio; con un modelo de 1.881 millones de parametros en torno a 4 bits, los pesos del lenguaje rondan 1-1,2 GB, mas el proyector de vision en F16 (unos cientos de MB). En total, cabe holgadamente en GPUs con 4-6 GB de VRAM.
+- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque las dos ultimas estan sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (llama-server con `--mmproj`), y por extension Ollama u otros frontends compatibles con GGUF.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada. Como referencia de categoria por tamano y modalidad, el modelo se situa en el segmento de modelos multimodales pequenos (por debajo de 2 mil millones de parametros). Los datos concretos de los posibles alternativas no estan disponibles en la informacion facilitada.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BlazerApex-Vision-V4-MM-GGUF | 1,88 mil millones | no disponible | Apache-2.0 | GGUF (repositorio propio) | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| BlazerApex Vision V4 MM (GGUF) | 1.881.825.088 | no disponible | si | Apache 2.0 | Hugging Face, GGUF |
+| Qwen2-VL-2B-Instruct | ~2.200 millones | 32.768 tokens (ampliable) | si | Apache 2.0 | Hugging Face, safetensors y GGUF |
+| SmolVLM-2B-Instruct | ~2.250 millones | 8.192 tokens | si | Apache 2.0 | Hugging Face, safetensors y GGUF |
+| PaliGemma 2 (3B) | ~3.000 millones | 8.192 tokens | si | Gemma license | Hugging Face, safetensors |
+
+La comparacion se basa en el tamano y la categoria (modelos multimodales pequenos), no en resultados medidos, ya que no hay benchmarks publicados para BlazerApex. Los datos de los modelos alternativos corresponden a sus fichas publicas y deben verificarse en cada caso.
 
 ## Limitaciones y advertencias
 
-- Adopcion nula: el repositorio presenta 0 descargas y 0 likes, por lo que no existe validacion por parte de la comunidad ni evidencia de uso en produccion.
-- Ausencia de datos de entrenamiento: no se documentan tokens, dataset, ni proceso de alineacion, lo que dificulta evaluar sesgos y calidad.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo poco documentado, no puede descartarse la presencia de sesgos.
-- Riesgo de alucinacion: no cuantificado. Al ser un modelo de menos de 2 mil millones de parametros, es razonable esperar tasas de error superiores a las de modelos mayores, aunque no hay datos que lo confirmen.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan especificados; la unica referencia linguistica es el portugues en las etiquetas y el system prompt.
-- Restricciones de licencia: la licencia declarada es Apache-2.0, que en principio permite uso comercial, pero esta heredada del modelo base y conviene verificar las condiciones originales del modelo Qwen3.5 subyacente antes de un uso comercial.
-- Caveat de produccion: no hay benchmarks, ni informes de latencia, ni pruebas de robustez; el modelo no deberia desplegarse en entornos criticos sin una evaluacion propia previa.
-- Verificacion del proyector de vision: el uso de imagenes requiere cargar el archivo `mmproj` de forma explicita en llama.cpp, un paso que puede omitirse por error y que deshabilitaria la capacidad multimodal.
+- Ausencia total de documentacion tecnica: no se especifican contexto, idiomas, datos de entrenamiento ni evaluaciones, lo que impide garantizar su comportamiento en produccion.
+- Riesgo elevado de alucinacion y de errores en tareas de razonamiento o matematicas, dado el tamano reducido y la falta de benchmarks.
+- El etiquetado como qwen3_5 no esta verificado; podria tratarse de un fine-tuning no oficial o de un modelo derivado sin confirmacion del autor original.
+- La orientacion al portugues y el system prompt de ejemplo sugieren un ajuste especifico para ese idioma; el rendimiento en castellano es desconocido.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el autor no ofrece garantias ni soporte; conviene auditar los pesos antes de integrarlos.
+- El proyector de vision debe cargarse obligatoriamente con `--mmproj`; sin el, el modelo no procesa imagenes.
+- Repositorio con 0 likes y 248 descargas: comunidad practicamente inexistente, sin issues ni documentacion adicional que permita contrastar el comportamiento.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/Davizig10jojo/BlazerApex-Vision-V4-MM-GGUF
+- Repositorio GGUF: https://huggingface.co/Davizig10jojo/BlazerApex-Vision-V4-MM-GGUF
 - Modelo base: https://huggingface.co/Davizig10jojo/BlazerApex-Vision-V4-MM
-- Repositorio llama.cpp (herramienta de despliegue indicada): https://github.com/ggml-org/llama.cpp
+- llama.cpp (runtime recomendado): https://github.com/ggml-org/llama.cpp

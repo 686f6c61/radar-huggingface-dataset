@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-MLX",
   "created_at": "2026-12-06T06:17:11.000Z",
-  "updated_at": "2026-12-06T06:26:36.000Z",
+  "updated_at": "2026-12-06T17:06:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -22,7 +22,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

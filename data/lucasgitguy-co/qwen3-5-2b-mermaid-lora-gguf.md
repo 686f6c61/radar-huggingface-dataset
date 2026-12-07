@@ -2,92 +2,84 @@
 
 ## Resumen
 
-Qwen3.5-2B-Mermaid-LoRA-GGUF es un adaptador LoRA en formato GGUF publicado por el usuario Lucasgitguy-co para el modelo base Qwen/Qwen3.5-2B. Su proposito concreto es especializar el modelo en la generacion de codigo Mermaid, el lenguaje de marcado textual para diagramas (flowcharts, diagramas de secuencia, clases, etc.). El adaptador se distribuye como un unico fichero GGUF de rango 8 y alpha 16, pensado para cargarse con `--lora` sobre una cuantizacion GGUF del modelo base mediante llama.cpp.
+Qwen3.5-2B-Mermaid-LoRA-GGUF es un adaptador LoRA en formato GGUF para llama.cpp, publicado por el usuario Lucasgitguy-co, que especializa el modelo base Qwen3.5-2B en la generación de diagramas Mermaid a partir de texto o de imágenes de diagramas. No es un modelo completo, sino un delta de pesos de rango 8 y alpha 16 (186 capas del modelo de lenguaje) que se carga encima de un GGUF base de Qwen3.5-2B mediante el flag `--lora` de llama.cpp.
 
-El modelo base Qwen3.5-2B es un modelo multimodal de tipo image-text-to-text de la familia Qwen3.5, con aproximadamente 2.000 millones de parametros (el repositorio declara 8.409.600 parametros en safetensors, dato que corresponde al adaptador y no al modelo completo). El adaptador no modifica la torre de vision del modelo base, por lo que las capacidades de entrada de imagen se conservan intactas y pueden combinarse con la especializacion en Mermaid.
+El interés práctico del artefacto es doble: por un lado, demuestra un flujo de conversión MLX → PEFT → GGUF LoRA reproducible; por otro, añade una capacidad muy concreta (image-to-Mermaid y text-to-Mermaid) a un modelo pequeño de 2B, ejecutable en hardware de consumo. El adaptador no modifica la torre de visión del modelo base, por lo que el soporte de imagen depende del `mmproj-F16.gguf` del repositorio unsloth.
 
-La relevancia de esta publicacion es acotada pero clara: ofrece una via de bajo coste computacional para convertir diagramas en imagen o descripciones en texto a codigo Mermaid listo para renderizar, ejecutable en hardware modesto gracias a la cuantizacion Q4_K_M del modelo base. No obstante, se trata de un artefacto con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados, y entrenado sobre una base de 4 bits, lo que limita las garantias de reproducibilidad fuera de ese entorno.
+La relevancia es de nicho: quien necesite convertir capturas de diagramas a código Mermaid en local, sin depender de API externas, dispone aquí de una receta verificada con llama.cpp 1.0.0 (build 12359). La licencia Apache-2.0 facilita su integración comercial, aunque el autor advierte que el adaptador se entrenó sobre la variante de 4 bits y su comportamiento puede diferir sobre otras cuantizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer multimodal Qwen3.5-2B |
-| Parametros totales | Adaptador: 8.409.600 parametros (rango 8, alpha 16, 186 capas del modelo de lenguaje); modelo base: no disponible con exactitud, nominativamente 2B |
+| Arquitectura | LoRA (rank 8, alpha 16) sobre transformer Qwen3.5-2B con torre de visión |
+| Parametros totales | 8.409.600 (adaptador LoRA; el modelo base no se incluye en el repo) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-2B) |
-| Tipos de cuantizacion | LoRA en F16; el modelo base se usa en Q4_K_M (probado) y otras cuantizaciones GGUF compatibles con llama.cpp |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | LoRA en F16; el base admite GGUF (probado con Q4_K_M y F16) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA); requiere un GGUF del modelo base y, para imagen, `mmproj-F16.gguf` |
+| Formato de pesos | GGUF (LoRA para llama.cpp); origen en MLX y PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 8 con alpha 16 aplicado sobre 186 capas del modelo de lenguaje del Qwen3.5-2B, incluyendo las capas de atencion lineal (`linear_attn`: `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj`). Fue entrenado originalmente en MLX sobre la base cuantizada a 4 bits `mlx-community/Qwen3.5-2B-4bit`, y posteriormente convertido a PEFT mediante el script `mlx_lora_to_peft.py`, que transpone `lora_a`/`lora_b` a `lora_A`/`lora_B`, fija alpha = 2.0 × rango 8 = 16 y remapea los nombres a `model.language_model.layers.*`. La conversion final a GGUF se hizo con `convert_lora_to_gguf.py` de llama.cpp (checkout `1b6935b`) contra la revision `15852e8` de Qwen/Qwen3.5-2B.
+El adaptador se entrenó con MLX sobre la variante de 4 bits `mlx-community/Qwen3.5-2B-4bit`. Posteriormente se convirtió a PEFT mediante `mlx_lora_to_peft.py`, transponiendo `lora_a`/`lora_b` a `lora_A`/`lora_B`, fijando alpha = 2.0 × rank 8 = 16 y remapeando los nombres a `model.language_model.layers.*` de transformers. Finalmente, `convert_lora_to_gguf.py` (checkout `1b6935b`) lo convirtió a GGUF contra `Qwen/Qwen3.5-2B` revisión `15852e8`.
 
-No se especifican en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset de Mermaid, ni si hubo etapas de RLHF o DPO especificas para el adaptador. La validacion reportada por el autor incluye una comparacion de equivalencia: base F16 + LoRA produce exactamente el mismo texto greedy que un modelo fusionado a mano (W + 2·B·A) en tres prompts Mermaid de 80 tokens, y ambos difieren del base sin adaptador. Tambien se verifico la carga sobre Q4_K_M de unsloth y una prueba de imagen con `mmproj-F16.gguf` que convirtio un flowchart Start → Process → End en el `graph TD` correspondiente.
+El adaptador cubre 186 capas del modelo de lenguaje, incluidas las capas de atención lineal (`in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj`), y no toca la torre de visión. La validación del autor comprobó que base F16 + LoRA produce exactamente el mismo texto greedy que un modelo fusionado a mano (W + 2·B·A) en tres prompts Mermaid de 80 tokens. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de codigo Mermaid a partir de instrucciones en lenguaje natural (por ejemplo, flowcharts con nodos y transiciones).
-- Conversion de diagramas en imagen a codigo Mermaid, gracias a la torre de vision del modelo base, que el adaptador no altera.
-- Generacion de texto general y razonamiento heredados del modelo base Qwen3.5-2B.
-- Procesamiento de entrada multimodal image-text-to-text (pipeline declarado en Hugging Face).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de código Mermaid a partir de instrucciones de texto (diagramas de flujo, `graph TD`, etc.).
+- Conversión de imágenes de diagramas a Mermaid, siempre que se cargue el `mmproj-F16.gguf` del repo unsloth y se use `llama-mtmd-cli` con `--mmproj` y `--image`.
+- Integración con llama.cpp mediante `--lora` y plantilla `--jinja`.
+- Compatibilidad con cuantizaciones del base distintas de la de entrenamiento (probado en Q4_K_M y F16).
+- Capacidades generales del base Qwen3.5-2B (texto, visión) potencialmente preservadas, aunque el adaptador está orientado a Mermaid.
+- Sin soporte documentado de tool calling, agentes o modo thinking específico del adaptador.
 
 ## Casos de uso
 
-- Documentacion tecnica automatizada: dado un diagrama de arquitectura en imagen, el modelo genera el bloque Mermaid equivalente para incrustarlo en un README o en una wiki, usando la torre de vision del base mas el adaptador.
-- Generacion de diagramas de flujo en herramientas internas: un editor permite describir un proceso en texto y obtener el `graph TD` listo para renderizar, con el modelo ejecutandose en local sobre una GPU de consumo.
-- Versionado de diagramas como codigo: integrado en un pipeline de CI, el modelo puede convertir capturas de pizarras o diagramas heredados en ficheros `.mmd` que se revisan y diffean como cualquier otro artefacto de codigo.
-- Asistencia en educacion y tutoriales: generacion de diagramas de secuencia, clases o estados a partir de enunciados, con coste de inferencia minimo por la cuantizacion Q4_K_M.
-- Prototipado rapido de esquemas de bases de datos o flujos de negocio: el modelo produce borradores Mermaid que el usuario refina, reduciendo el tiempo frente a escribir la sintaxis a mano.
-- Extraccion de diagramas desde PDFs o capturas escaneadas: combinando `llama-mtmd-cli` con `--mmproj` y el adaptador, se digitalizan diagramas en entornos sin conectividad ni APIs externas.
-- Pruebas de concepto de especializacion LoRA: sirve como ejemplo reproducible de conversion MLX → PEFT → GGUF para equipos que quieran publicar adaptadores de bajo rango sobre modelos multimodales.
+- Documentación técnica automatizada: generar bloques Mermaid para READMEs y wikis a partir de una descripción textual del flujo, cargando el LoRA sobre Q4_K_M en un portátil con llama.cpp.
+- Digitalización de diagramas en papel o capturas: usar `llama-mtmd-cli` con `--mmproj` y `--image` para convertir una foto de un flowchart en código `graph TD` editable.
+- Pipelines de CI/CD de documentación: ejecutar el modelo en un runner con llama.cpp para regenerar diagramas Mermaid cuando cambie el código y validar el resultado con el parser de Mermaid.
+- Herramientas internas de diseño: integrar el adaptador en un editor que traduzca bocetos de arquitectura a Mermaid para revisión posterior por un humano.
+- Enseñanza de diagramación: asistente local que explica y produce sintaxis Mermaid sin enviar datos a servicios externos, gracias a la licencia Apache-2.0 y a la ejecución en CPU/GPU de consumo.
+- Prototipado rápido de asistentes image-to-text especializados: servir de base para comparar la calidad del LoRA frente al base sin adaptador en tareas de conversión de diagramas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion reportada es cualitativa y de equivalencia: coincidencia exacta entre base F16 + LoRA y el modelo fusionado a mano en tres prompts Mermaid de 80 tokens, y una prueba de imagen con Q4_K_M + `mmproj-F16.gguf` que genero el `graph TD` correcto para un flowchart Start → Process → End.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta pruebas cualitativas: equivalencia exacta entre base F16 + LoRA y modelo fusionado a mano en tres prompts de 80 tokens, carga sin errores sobre Q4_K_M y conversión correcta de una imagen Start → Process → End a `graph TD`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al tratarse de un modelo base de aproximadamente 2B en Q4_K_M, la huella de pesos ronda los 1,5-2 GB, a lo que se suma el adaptador LoRA F16 (0,017 GB) y, si se usa vision, el `mmproj-F16.gguf`.
-- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU consumer con 4-6 GB de VRAM libre deberia ser suficiente en Q4_K_M, incluidas RTX 3060, RTX 4060 y superiores. Para vision conviene anadir margen por el proyector multimodal.
-- Cabe en GPU consumer: si, previsiblemente en la mayoria de GPUs con 6 GB o mas en Q4_K_M; no confirmado con mediciones por el autor.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli` para imagen) con `--lora`; el autor no menciona vLLM, TGI, Ollama ni otros motores.
-- Latencia y throughput: no disponibles.
+- El adaptador pesa 0,017 GB en F16, por lo que el requisito real lo marca el modelo base Qwen3.5-2B.
+- VRAM estimada: aproximadamente 1,5-2 GB para el base en Q4_K_M más el `mmproj` si se usa visión; en F16, en torno a 4-5 GB.
+- Cabe en GPU de consumo como RTX 3060, RTX 4060 o superiores; también es viable en CPU con llama.cpp.
+- Despliegue mediante llama.cpp (`llama-cli`, `llama-mtmd-cli`); no se documenta soporte en vLLM, TGI, Ollama u otros motores.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-Mermaid-LoRA-GGUF | Adaptador 8,4 M sobre base ~2B | no disponible | Mermaid | apache-2.0 | GGUF LoRA |
-| Qwen/Qwen3.5-2B (base) | ~2B | no disponible | General multimodal | apache-2.0 | safetensors y GGUF (via terceros) |
-| unsloth/Qwen3.5-2B-GGUF | ~2B | no disponible | General multimodal, cuantizado | apache-2.0 | GGUF |
-| Alternativas especializadas en Mermaid de otros autores | no disponible | no disponible | Mermaid | no disponible | no disponible |
-
-La comparacion relevante es contra el propio modelo base sin adaptador: el LoRA anade especializacion en Mermaid a coste de 0,017 GB y sin tocar la torre de vision, pero no aporta mejoras medibles en benchmarks generales ni se ha comparado con otros adaptadores Mermaid publicados.
+| Qwen3.5-2B-Mermaid-LoRA-GGUF | 8,4 M (adaptador) sobre base 2B | no disponible | Mermaid text/image-to-text | apache-2.0 | GGUF para llama.cpp |
+| Qwen/Qwen3.5-2B (base) | 2B aprox. | no disponible | Multimodal general | apache-2.0 | safetensors, GGUF (unsloth) |
+| Lucasgitguy-co/Qwen3.5-2B-Mermaid-MLX-LoRA | no disponible | no disponible | Mermaid, formato MLX | apache-2.0 | MLX |
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre la base de 4 bits `mlx-community/Qwen3.5-2B-4bit`; el autor advierte que sobre otras bases (F16 u otras cuantizaciones) la salida puede diferir de la observada en entrenamiento.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en generacion Mermaid mas alla de pruebas cualitativas del autor.
-- Cero descargas y cero likes en el momento de la consulta: no hay validacion independiente por parte de la comunidad.
-- Idioma limitado al ingles segun la model card; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente a un modelo de ~2B: puede generar sintaxis Mermaid invalida o diagramas que no reflejan fielmente la imagen de entrada.
-- La licencia Apache-2.0 se hereda del modelo base, pero conviene verificar los terminos del Qwen3.5-2B para uso comercial en produccion.
-- El adaptador no modifica la torre de vision; cualquier limitacion del base en interpretacion de imagenes se mantiene.
-- Requiere encadenar varios ficheros (GGUF base, LoRA y opcionalmente `mmproj`) y una version de llama.cpp reciente; incompatibilidades de build pueden impedir la carga.
-- El dato de parametros totales en safetensors (8.409.600) corresponde al adaptador, no al modelo completo; no debe interpretarse como el tamano del base.
+- El adaptador se entrenó sobre la variante de 4 bits; sobre F16 u otras cuantizaciones el autor advierte que la salida puede diferir de la observada en entrenamiento.
+- No modifica la torre de visión: el soporte de imagen depende del `mmproj-F16.gguf` del repo unsloth y de `llama-mtmd-cli`.
+- Solo declara idioma inglés (`en`); no hay evidencia de calidad en castellano.
+- Especialización estrecha en Mermaid: puede degradar el rendimiento general del base en otras tareas.
+- Riesgo de alucinación en la sintaxis Mermaid y en la interpretación de diagramas ambiguos; se recomienda validación automática del código generado.
+- Requiere una versión reciente de llama.cpp (probado con 1.0.0, build 12359) y el flag `--jinja`.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el adaptador; conviene revisar también la licencia del base Qwen3.5-2B.
+- Sin benchmarks publicados ni métricas de sesgo; no apto para decisiones críticas sin evaluación propia.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Mermaid-LoRA-GGUF
-- Adaptador original en MLX: https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Mermaid-MLX-LoRA
+- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Mermaid-LoRA-GGUF
+- Adaptador origen en MLX: https://huggingface.co/Lucasgitguy-co/Qwen3.5-2B-Mermaid-MLX-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- GGUF de referencia del base (unsloth): https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
-- Base cuantizada usada en entrenamiento: https://huggingface.co/mlx-community/Qwen3.5-2B-4bit
-- llama.cpp (repositorio y scripts de conversion): https://github.com/ggml-org/llama.cpp
+- GGUF base probado (unsloth): https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate

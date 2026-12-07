@@ -2,113 +2,119 @@
 
 ## Resumen
 
-Parakeet Ultra en GGUF es una conversión al formato GGUF del modelo Parakeet Ultra de Moondream, que a su vez es un ajuste fino (post-entrenamiento) del Parakeet TDT 0.6B v3 de NVIDIA. El modelo realiza reconocimiento automático del habla (ASR) sobre 25 idiomas europeos, incluyendo el portugués, el español, el inglés, el alemán, el francés y la mayoría de lenguas eslavas, bálticas y nórdicas. La conversión a GGUF la llevó a cabo handy-computer para ejecutarse con el motor transcribe.cpp, y este repositorio de Daniel178452 es una copia fiel sin modificaciones (mismo SHA-256) que sirve como espejo de respaldo.
+Parakeet Ultra en GGUF es una conversión del modelo de reconocimiento automático del habla (ASR) Parakeet Ultra de Moondream, que a su vez es un post-entrenamiento de NVIDIA Parakeet TDT 0.6B v3. El modelo original lo desarrolló Moondream y la conversión a formato GGUF la realizó handy-computer para ejecutarse en transcribe.cpp. Esta ficha concreta (Daniel178452/parakeet-ultra-gguf) es una copia fiel del repositorio de handy-computer, con el mismo SHA-256, creada para que el proyecto surr pueda seguir descargando el modelo si el origen cambia o desaparece.
 
-La relevancia del modelo radica en su eficiencia: con 627 millones de parámetros y una única cuantización Q8_0 de 740 MB, transcribe 10 segundos de audio en 0,66 segundos solo con CPU y en 0,13 segundos con una RTX 3060. Según la model card, obtiene el menor error en portugués de Brasil de su catálogo (12,95% de WER medio en tres conjuntos), por delante de Whisper Large v3 (13,00%) y Whisper Turbo (13,51%), y supera al Parakeet v3 original en todos los grupos medidos por Moondream (3,96% frente a 4,65% en FLEURS en portugués).
+Se trata de un modelo de transcripción de voz a texto, no de un modelo generativo de lenguaje: convierte audio en texto en 25 idiomas europeos, incluido el español. Su arquitectura es FastConformer con decodificación TDT (Token-and-Duration Transducer), con 627 millones de parámetros totales, y se distribuye en una única cuantización Q8_0 de 740 MB (706 MiB). Su relevancia práctica está en que ofrece transcripción local sin GPU y sin conexión, con un rendimiento en CPU notablemente superior al de Whisper en la misma tarea.
 
-La arquitectura subyacente es FastConformer con decodificación TDT (Token-and-Duration Transducer), una combinación habitual en la familia Parakeet de NVIDIA para ASR de alto rendimiento y baja latencia. El modelo está pensado para transcripción local sin conexión, con una pequeña cabeza de detección de voz que segmenta grabaciones largas en fragmentos de hasta 30 segundos.
+El modelo destaca por su velocidad: 0,66 s para transcribir 10 s de audio solo con CPU (15 veces más rápido que Whisper Turbo según el autor) y 0,13 s en una RTX 3060. En portugués de Brasil reporta un WER del 12,95 % en tres conjuntos, ligeramente mejor que Whisper Large v3 (13,00 %). Incluye una pequeña cabeza de detección de voz que segmenta grabaciones largas en cortes de hasta 30 s.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
 | Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer) |
-| Parámetros totales | 627.265.543 |
+| Parámetros totales | 627.265.543 (aprox. 0,63 B) |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (segmentos de audio de hasta 30 s) |
-| Tipos de cuantización | Q8_0 (única disponible en el repo) |
-| Idiomas soportados | en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt (25 idiomas) |
+| Longitud de contexto | segmentos de audio de hasta 30 s (segmentación por detección de voz) |
+| Tipos de cuantización | Q8_0 (única disponible en este repo) |
+| Idiomas soportados | 25 idiomas europeos: en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
 | Licencia | CC-BY 4.0 |
-| Formato de pesos | GGUF (transcribe.cpp) |
+| Formato de pesos | GGUF (para transcribe.cpp); el modelo base usa safetensors |
+| Tamaño del repo | 0,7 GB |
+| Fichero principal | parakeet-ultra-Q8_0.gguf (740 MB / 706 MiB) |
+| SHA-256 | 007a59761e9258779f189df396b50d12b83bb5b79e66df4b955c230d2f2a0a59 |
+| Entrada de audio | WAV mono a 16 kHz |
+| Librería | transcribe.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es el Parakeet TDT 0.6B v3 de NVIDIA, un modelo ASR de la familia Parakeet construido sobre FastConformer (una variante eficiente de Conformer con atención submuestreada) y un decodificador de tipo Transducer TDT, que predice conjuntamente tokens y duraciones para reducir la latencia de decodificación y mejorar la alineación temporal. Moondream realizó un post-entrenamiento sobre este modelo para obtener Parakeet Ultra, mejorando los resultados respecto al original en todos los grupos evaluados.
+El modelo base es NVIDIA Parakeet TDT 0.6B v3, un modelo ASR basado en FastConformer (una variante eficiente de Conformer con atención por bloques) acoplado a un decodificador TDT. El decodificador TDT predice conjuntamente el token y su duración, lo que permite emitir varios tokens por fotograma de audio y reduce el coste computacional frente a los transductores clásicos. Moondream realizó un post-entrenamiento sobre esta base para obtener Parakeet Ultra, aunque la información disponible no detalla el volumen de datos, la composición del corpus ni si se emplearon técnicas de ajuste adicionales como RLHF o DPO.
 
-La conversión a GGUF la realizó handy-computer para el motor transcribe.cpp, que lee audio WAV de 16 kHz mono y ejecuta la inferencia con soporte opcional de Vulkan para GPU. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; la model card no los detalla. La innovación destacable es la cabeza de detección de voz que permite procesar grabaciones largas cortándolas en las pausas en segmentos de hasta 30 segundos, lo que habilita la transcripción de audio de duración arbitraria sin intervención manual.
+Una innovación destacable es la inclusión de una pequeña cabeza de detección de voz que corta las grabaciones largas en las pausas, generando segmentos de hasta 30 s que el modelo procesa de forma independiente. La conversión a GGUF la llevó a cabo handy-computer para transcribe.cpp, con soporte opcional de Vulkan para aceleración por GPU. Esta ficha de Daniel178452 es una copia byte a byte del repositorio original (revisión 39eeb55), verificable mediante el SHA-256 incluido en SHA256SUMS.
 
 ## Capacidades
 
-- Transcripción de voz a texto (ASR) en 25 idiomas europeos, con portugués de Brasil entre ellos.
-- Detección de actividad de voz integrada para segmentar audio largo en pausas.
-- Procesamiento de audio de hasta 30 segundos por segmento, con encadenamiento para grabaciones más largas.
-- Ejecución local sin conexión a internet, con el audio sin salir del equipo.
-- Inferencia en CPU con rendimiento usable (0,66 s por cada 10 s de audio) y aceleración por GPU (Vulkan) cuando está disponible.
-- Salida en formatos de subtítulos como SRT mediante la CLI de surr.
-- No se ha documentado soporte de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Transcripción de voz a texto (speech-to-text) en 25 idiomas europeos, incluidos español, portugués, inglés, alemán, francés, italiano y ruso.
+- Reconocimiento multilingüe con etiquetas de idioma específicas (pt-BR entre las variantes destacadas).
+- Segmentación automática de audio largo mediante detección de voz, con cortes en pausas y segmentos de hasta 30 s.
+- Ejecución local sin conexión a internet, con la garantía de que el audio no sale del equipo.
+- Funcionamiento en CPU sin GPU, con aceleración opcional mediante Vulkan.
+- Generación de subtítulos en formato SRT desde la CLI de surr.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- No dispone de modo thinking, visión ni audio generativo.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en local: el modelo procesa audio de duración arbitraria segmentando en pausas y genera subtítulos SRT, sin enviar datos a la nube, lo que encaja en entornos con requisitos de privacidad.
-- Dictado por voz en el escritorio: la integración con surr permite mantener una tecla, hablar y soltar para pegar el texto en el cursor, con latencia de 0,66 s por 10 s de audio solo en CPU.
-- Subtitulado de vídeo en varios idiomas europeos: al cubrir 25 idiomas, un mismo pipeline puede generar subtítulos para contenido en inglés, alemán, francés, español, italiano, portugués, lenguas eslavas, bálticas y nórdicas.
-- Transcripción de archivos de audio o vídeo por lotes desde la CLI: `surr --transcribe archivo.mp3 --provider local --model parakeet-ultra-q8_0 --language pt --output archivo.srt` permite automatizar la conversión en scripts.
-- Despliegue en equipos sin GPU: al caber en 740 MB y ejecutarse en CPU, es adecuado para portátiles modestos, mini-PC o servidores sin acelerador, con un rendimiento 15 veces superior al Whisper Turbo según la model card.
-- Investigación en ASR multilingüe: el modelo sirve como línea base reproducible en formato GGUF para comparar WER entre idiomas europeos con un motor ligero como transcribe.cpp.
-- Aplicaciones de accesibilidad: transcripción en tiempo real de conversaciones presenciales en el propio dispositivo, sin dependencia de servicios externos.
+- Dictado por voz en el escritorio: con surr, el usuario mantiene pulsada la tecla Pausa, habla y el texto se pega en la posición del cursor. Adecuado por su baja latencia en CPU (0,66 s por cada 10 s de audio) y porque el audio no abandona el equipo.
+- Transcripción de reuniones y clases: la CLI de surr acepta ficheros de audio o vídeo y genera subtítulos SRT (`surr --transcribe meeting.mp3 --provider local --model parakeet-ultra-q8_0 --language pt --output meeting.srt`). La cabeza de detección de voz segmenta grabaciones largas en cortes de hasta 30 s.
+- Generación de subtítulos para vídeo: el formato SRT de salida y el soporte de 25 idiomas permiten subtitular contenido en español, portugués, inglés, alemán, francés, italiano y otras lenguas europeas sin servicios en la nube.
+- Transcripción en entornos sin GPU: el modelo está pensado para equipos sin tarjeta gráfica; el autor reporta 15 veces más velocidad que Whisper Turbo en CPU, lo que lo hace viable en portátiles modestos.
+- Procesamiento por lotes de archivos de audio: la CLI de transcribe.cpp (`transcribe-cli -m parakeet-ultra-Q8_0.gguf input.wav`) permite integrar la transcripción en scripts y pipelines que conviertan previamente el audio a WAV mono a 16 kHz con ffmpeg.
+- Aplicaciones de privacidad y cumplimiento: al ejecutarse completamente en local, encaja en escenarios donde el audio no puede enviarse a servicios externos (sanidad, legal, administración pública).
+- Subtitulado en portugués de Brasil: el modelo reporta el WER más bajo del catálogo de surr en pt-BR (12,95 %), por delante de Whisper Large v3, lo que lo hace idóneo para contenido en esa variante.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (WER, menor es mejor):
+Datos publicados en la model card (WER: menor es mejor):
 
-| Modelo | WER medio en pt-BR (3 conjuntos) |
+| Prueba | Resultado |
 |---|---|
-| Parakeet Ultra (Q8_0) | 12,95% |
-| Whisper Large v3 | 13,00% |
-| Whisper Turbo | 13,51% |
+| pt-BR, media de tres conjuntos (surr, 2026-11) | 12,95 % WER |
+| Comparación con Whisper Large v3 (pt-BR) | 13,00 % WER |
+| Comparación con Whisper Turbo (pt-BR) | 13,51 % WER |
+| FLEURS en portugués, Parakeet Ultra | 3,96 % WER |
+| FLEURS en portugués, Parakeet v3 original | 4,65 % WER |
 
-| Modelo | WER en FLEURS pt |
-|---|---|
-| Parakeet Ultra | 3,96% |
-| Parakeet v3 original | 4,65% |
-
-Rendimiento de inferencia declarado:
+Rendimiento de velocidad reportado por el autor:
 
 | Escenario | Tiempo para 10 s de audio |
 |---|---|
-| Solo CPU | 0,66 s |
+| Solo CPU | 0,66 s (15 veces más rápido que Whisper Turbo) |
 | RTX 3060 | 0,13 s |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto, al tratarse de un modelo exclusivamente de ASR.
+No se han publicado en la información disponible resultados de benchmarks estándar adicionales (MMLU, HumanEval, GSM8K u otros), ya que no aplican a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el archivo Q8_0 ocupa 740 MB, por lo que la huella en memoria es del orden de 1 GB o inferior.
-- GPU recomendadas: RTX 3060 (0,13 s por 10 s de audio según la model card); cualquier GPU compatible con Vulkan puede acelerar la inferencia mediante `-DTRANSCRIBE_VULKAN=ON`.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~1 GB de memoria libre; también funciona solo en CPU.
-- Opciones de despliegue: transcribe.cpp (CLI `transcribe-cli`), surr (aplicación de escritorio con catálogo de modelos locales), y descarga directa mediante `huggingface_hub` o `curl`.
-- Latencia y throughput: 0,66 s por 10 s de audio en CPU y 0,13 s en RTX 3060; el motor requiere audio WAV de 16 kHz mono, por lo que la conversión previa con ffmpeg añade coste.
+- VRAM estimada para inferencia: el modelo Q8_0 ocupa 740 MB en disco; en ejecución cabe holgadamente en GPUs con 2 GB o más. En CPU no requiere VRAM.
+- GPU recomendadas: RTX 3060 (0,13 s por 10 s de audio según el autor); cualquier GPU compatible con Vulkan para la compilación con `-DTRANSCRIBE_VULKAN=ON`.
+- Cabe en cualquier GPU de consumo actual y también funciona sin GPU alguna, que es su caso de uso principal.
+- Opciones de despliegue: transcribe.cpp (CLI `transcribe-cli`), surr (aplicación de escritorio con integración en Kubuntu mediante paquete `.deb`). No está pensado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje generativo.
+- Latencia y throughput: 0,66 s por 10 s de audio en CPU y 0,13 s en RTX 3060. El modelo procesa segmentos de hasta 30 s.
+- Requiere audio de entrada en WAV mono a 16 kHz; la conversión desde MP3 u otros formatos se hace con ffmpeg.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Formato | Licencia | WER pt-BR (medio) |
+| Modelo | Parámetros | Idiomas | WER pt-BR | Licencia | Formato |
 |---|---|---|---|---|---|
-| Parakeet Ultra GGUF (este) | 627 M | 25 europeos | GGUF (transcribe.cpp) | CC-BY 4.0 | 12,95% |
-| Whisper Large v3 | no disponible en la información | multilingüe amplio | varios | MIT (habitual) | 13,00% |
-| Whisper Turbo | no disponible en la información | multilingüe amplio | varios | MIT (habitual) | 13,51% |
-| Parakeet TDT 0.6B v3 (original) | ~600 M | multilingüe | NeMo | no disponible en la información | 4,65% en FLEURS pt |
+| Parakeet Ultra (este) | 0,63 B | 25 europeos | 12,95 % | CC-BY 4.0 | GGUF (transcribe.cpp) |
+| Whisper Large v3 | no disponible en la información | multilingüe amplio | 13,00 % | no disponible en la información | no disponible en la información |
+| Whisper Turbo | no disponible en la información | multilingüe amplio | 13,51 % | no disponible en la información | no disponible en la información |
+| Parakeet TDT 0.6B v3 (original) | 0,6 B | no disponible en la información | 4,65 % en FLEURS pt (frente a 3,96 % de Ultra) | no disponible en la información | no disponible en la información |
 
-La comparativa se limita a los datos aportados por la model card; no se dispone de cifras de parámetros ni licencias de los modelos Whisper en la información proporcionada.
+Los datos de Whisper proceden de las mediciones de surr citadas en la model card; no se dispone de sus especificaciones completas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo realiza ASR: no genera texto libre, no razona, no escribe código ni procesa imágenes.
-- La cobertura lingüística se limita a 25 idiomas europeos; no incluye lenguas asiáticas, africanas ni americanas distintas del portugués de Brasil.
-- Los segmentos de audio se limitan a 30 segundos; grabaciones más largas dependen de la segmentación por detección de voz, que puede fallar en audio con ruido o sin pausas claras.
-- El motor transcribe.cpp solo lee WAV de 16 kHz mono, lo que exige conversión previa de otros formatos.
-- No se dispone de información sobre sesgos, tasas de alucinación ni robustez ante acentos no representados en el entrenamiento.
-- La licencia CC-BY 4.0 permite uso comercial con atribución; es necesario citar a los autores originales (NVIDIA, Moondream, handy-computer) y conservar el aviso de licencia.
-- Este repositorio es una copia espejo; la versión canónica y sus actualizaciones están en handy-computer/parakeet-ultra-gguf, por lo que conviene verificar el SHA-256 antes de usar el archivo.
-- El rendimiento medido en la model card corresponde a una RTX 3060 y a conjuntos concretos de pt-BR; los resultados en otros idiomas o dominios pueden diferir.
+- Es un modelo exclusivamente ASR: no genera texto libre, no razona, no programa y no admite tool calling ni agentes.
+- Solo cubre 25 idiomas europeos; no soporta lenguas asiáticas, africanas ni americanas fuera de las listadas.
+- Los segmentos de audio se limitan a 30 s; grabaciones más largas dependen de la segmentación por detección de voz, que puede fallar en audio con ruido o sin pausas claras.
+- Riesgo de errores de transcripción en audio con acento marcado, ruido de fondo, solapamiento de hablantes o vocabulario especializado; el WER del 12,95 % en pt-BR implica aproximadamente una palabra errónea de cada ocho.
+- Licencia CC-BY 4.0: permite uso comercial con atribución obligatoria a los autores originales (Moondream, NVIDIA y handy-computer por la conversión).
+- Esta ficha es una copia no oficial; conviene verificar el SHA-256 con `sha256sum -c SHA256SUMS` tras la descarga.
+- Solo se distribuye la cuantización Q8_0; no hay variantes menores que reduzcan aún más el consumo.
+- El formato GGUF es específico de transcribe.cpp; NeMo y Photon requieren otros formatos.
+- No se han documentado en la información disponible sesgos específicos del modelo más allá de los inherentes a los datos de entrenamiento de NVIDIA y Moondream.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Daniel178452/parakeet-ultra-gguf
 - Modelo original de Moondream: https://huggingface.co/moondream/parakeet-ultra
-- Conversión original de handy-computer: https://huggingface.co/handy-computer/parakeet-ultra-gguf
-- Motor transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Repositorio original GGUF de handy-computer: https://huggingface.co/handy-computer/parakeet-ultra-gguf
 - Proyecto surr: https://github.com/DanielFreitasDev/surr
-- Paper de FastConformer: https://arxiv.org/abs/2305.05084
-- Paper de Parakeet/ASR relacionado: https://arxiv.org/abs/2304.06795
-- Paper adicional citado en los tags: https://arxiv.org/abs/2509.14128
+- transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Model card en portugués de Brasil: https://huggingface.co/Daniel178452/parakeet-ultra-gguf/blob/main/README.pt-BR.md
 - Licencia CC-BY 4.0: https://huggingface.co/Daniel178452/parakeet-ultra-gguf/blob/main/LICENSE
+- Paper FastConformer (arXiv:2305.05084): https://arxiv.org/abs/2305.05084
+- Paper Conformer (arXiv:2304.06795): https://arxiv.org/abs/2304.06795
+- Paper TDT (arXiv:2509.14128): https://arxiv.org/abs/2509.14128

@@ -2,126 +2,105 @@
 
 ## Resumen
 
-`INCModel4/gemma-4-26B-A4B-MXFP8-FP8KV-CT-RTN-AutoRound` es un checkpoint cuantizado del modelo `google/gemma-4-26B-A4B`, un transformer de tipo mezcla de expertos (MoE) con torre de visión y 30 capas de texto, 128 expertos enrutados por capa y activación top-8. El autor del checkpoint es el usuario INCModel4, que aplica una cuantización MXFP8 RTN "model-free" mediante AutoRound sobre los expertos enrutados y las proyecciones de auto-atención, y exporta el resultado en formato `compressed-tensors` compatible con vLLM. El problema que resuelve es el coste de servir un modelo MoE de 26,5B parámetros nominales: el checkpoint reduce el peso en disco de 51,6 GB (BF16) a 28,4 GB, un factor de compresión de 1,8165×.
+Gemma-4-26B-A4B-MXFP8-FP8KV-CT-RTN-AutoRound es una version cuantizada del modelo multimodal google/gemma-4-26B-A4B, publicada por el usuario INCModel4 (con identificador de referencia intel-ai en los comandos de la model card). Se trata de una cuantizacion MXFP8 (W8A8, group size 32) generada con la herramienta intel/auto-round mediante el metodo RTN (round-to-nearest), y empaquetada en formato compressed-tensors para su uso con transformers y vLLM.
 
-La relevancia inmediata es de infraestructura: se trata de un artefacto de despliegue, no de un modelo nuevo. Los pesos de los expertos enrutados y de las proyecciones q/k/o (y v en 25 de las 30 capas) se almacenan en `F8_E4M3` con escalas de bloque U8 y tamaño de grupo 32, mientras que el router, la rama MLP compartida, los embeddings, las normas y la torre de visión permanecen en BF16. Además, incorpora escalas estáticas de caché KV en FP8 calibradas con el dataset de texto `NeelNanda/pile-10k`.
+El modelo base es un transformer multimodal de tipo image-text-to-text con 25.805.936.320 parametros totales (aproximadamente 25,8 mil millones), una cifra que sugiere una arquitectura con mezcla de expertos dado el sufijo A4B (4 mil millones de parametros activos estimados, aunque este dato no se confirma en la informacion disponible). El repositorio ocupa 28,4 GB en safetensors, lo que refleja el ahorro de la cuantizacion frente a los pesos BF16 originales.
 
-El autor reporta que, en el protocolo `lm_eval` emparejado, cuatro métricas principales no empeoran respecto a la línea base BF16 usando la misma caché KV FP8, y advierte explícitamente de que esto no constituye una afirmación de cuantización sin pérdida. La evaluación cubrió únicamente tareas de texto: no se midieron calidad de visión, prompts multimodales, modo "thinking", throughput ni latencia. El despliegue se validó con vLLM 0.29.0 sobre tres RTX 5090 con TP=1 y PP=3.
+Su relevancia practica es doble: por un lado, reduce el peso en memoria del modelo para despliegue en produccion manteniendo una recuperacion media del 99,85% en los benchmarks de conocimiento y razonamiento reportados; por otro, aplica cuantizacion estatica FP8 a la cache KV, lo que permite servir contextos largos (evaluados a 128K) con menor huella de memoria. La licencia declarada es Apache 2.0, con enlace a la licencia especifica de Gemma 4 de Google.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`Gemma4ForConditionalGeneration`) con torre de visión; 30 capas de texto, 128 expertos enrutados por capa con top-8; 25 capas de atención deslizante y 5 de atención completa |
-| Parámetros totales | 26.544.131.376 nominales (26,544B, convención de pesos atados) / 25.805.936.206 elementos de peso únicos serializados |
-| Parámetros activos | El nombre "A4B" corresponde a la denominación de parámetros activos del modelo original; el autor no realiza medición propia. Valor numérico exacto: no disponible |
-| Longitud de contexto | 131072 tokens (`max_model_len` configurado en la evaluación; los prompts de benchmark no fueron una prueba de estrés de 128K) |
-| Tipos de cuantización | MXFP8 (`F8_E4M3`) con escalas U8, simétrico, por grupos de tamaño 32, pesos estáticos, observador `memoryless_minmax`; metadatos de cuantización dinámica de activaciones de entrada en FP8; caché KV estática FP8 tensor-wise; módulos protegidos en BF16 |
+| Arquitectura | Transformer multimodal image-text-to-text (base gemma-4-26B-A4B); detalles internos de capas no disponibles |
+| Parametros totales | 25.805.936.320 (25,8 mil millones) |
+| Parametros activos | no disponible (el sufijo A4B sugiere MoE, sin confirmar en la informacion) |
+| Longitud de contexto | no disponible de forma explicita; se reportan evaluaciones a 128K tokens |
+| Tipos de cuantizacion | MXFP8 W8A8 (group size 32) en expertos enrutados y atencion; BF16 en MLP compartido, router, embeddings, vision tower y vision projection; FP8 estatico en cache KV |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (enlace de licencia de Gemma 4 en `https://ai.google.dev/gemma/docs/gemma_4_license`) |
-| Formato de pesos | safetensors con `compressed-tensors` (`llm_compressor`); 24222 tensores exportados: 11635 pesos F8_E4M3, 11635 escalas de bloque U8, 838 pesos BF16 y 114 escalas KV estáticas F32 |
-
-Datos adicionales de compresión y almacenamiento:
-
-| Métrica | Valor |
-|---|---|
-| Tamaño del repo | 28,4 GB (28.412.087.908 bytes según el índice safetensors exportado) |
-| Tamaño del modelo base | 51.611.872.412 bytes (BF16) |
-| Factor de compresión | 1,8165× |
-| Bits efectivos por parámetro | 8,8079 (`8 × bytes exportados / 25.805.936.206`) |
-
-Desglose de precisión por módulo (sobre los 25.805.936.206 elementos de peso únicos):
-
-| Precisión / dtype | Módulo | Tensores | Elementos | Proporción |
-|---|---|---:|---:|---:|
-| F8_E4M3 | Expertos enrutados gate/up/down (30 × 128 expertos) | 11520 | 22.837.985.280 | 88,4990% |
-| F8_E4M3 | Proyecciones de auto-atención de texto (q/k/o en 30 capas; v en 25) | 115 | 1.110.179.840 | 4,3020% |
-| BF16 | Rama MLP compartida | 90 | 535.265.280 | 2,0742% |
-| BF16 | Router | 90 | 10.901.760 | 0,0422% |
-| BF16 | Torre de visión | 355 | 569.550.384 | 2,2071% |
-| BF16 | Proyección de embedding de visión | 1 | 3.244.032 | 0,0126% |
-| BF16 | Embedding de tokens | 1 | 738.197.504 | 2,8606% |
-| BF16 | Otros tensores retenidos (normas, patch/position) | 301 | 612.126 | 0,0024% |
-| Total | F8_E4M3 + BF16 | 12473 | 25.805.936.206 | 100,0000% |
+| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors con compressed-tensors; compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo `google/gemma-4-26B-A4B`: un transformer condicional con generación multimodal (`Gemma4ForConditionalGeneration`), compuesto por 30 capas de texto, 128 expertos enrutados por capa con enrutamiento top-8 y una torre de visión. La estructura de atención es híbrida: 25 capas emplean atención deslizante y 5 emplean atención completa. El modelo configura `tie_word_embeddings: true`, lo que explica la diferencia entre el recuento nominal de 26,544B parámetros y los 25.805.936.206 elementos de peso únicos serializados, que son bases de conteo distintas.
+La model card no describe la arquitectura interna del modelo base. Se sabe que google/gemma-4-26B-A4B es un modelo multimodal (pipeline image-text-to-text) y que la cuantizacion distingue componentes: los expertos enrutados y las capas de atencion se cuantizan a MXFP8, mientras que el MLP compartido, el router, los embeddings, la torre de vision y la proyeccion visual se mantienen en BF16. Esta separacion es coherente con una arquitectura de mezcla de expertos con componente de vision, aunque el numero de expertos, el numero de capas y la dimension oculta no estan disponibles.
 
-Este repositorio no entrena el modelo: aplica una cuantización posterior al entrenamiento de tipo RTN "model-free" con AutoRound sobre el checkpoint BF16 original. Los expertos enrutados y las proyecciones de auto-atención presentes en el origen pasan a `F8_E4M3`; el router, la rama MLP compartida, la torre de visión, la proyección de embedding de visión, los embeddings de tokens y las normas se mantienen en BF16 según los grupos ignorados declarados. Las escalas estáticas de caché KV en FP8 se calibraron con AutoRound usando el dataset de texto `NeelNanda/pile-10k`; de las 114 escalas KV F32 exportadas, las 60 de texto (30 capas × K/V) son finitas y no nulas, mientras que las 54 de visión son cero porque la calibración y la evaluación fueron solo de texto. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición de su dataset ni sobre etapas de RLHF o DPO.
+El proceso de cuantizacion se realizo con intel/auto-round mediante RTN (round-to-nearest) y el esquema MXFP8 con group size 32, en modo model_free, con cache KV estatica en FP8 y omitiendo explicitamente las capas router, vision_tower, embed_vision, embed_tokens y mlp. El resultado se exporta en formato llm_compressor (compressed-tensors). No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens utilizados ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo base pertenece a la familia Gemma 4, descrita por fuentes de terceros como compatible con visión y razonamiento; este checkpoint conserva dichas capacidades en la medida en que la cuantización no las degrade (no verificado).
-- Procesamiento de contexto largo: la configuración admite hasta 131072 tokens de longitud máxima, lo que habilita tareas sobre documentos extensos (no sometido a prueba de estrés de contexto largo en la evaluación publicada).
-- Capacidades multimodales (image-text-to-text): la torre de visión y la proyección de embedding visual permanecen en BF16 y no fueron cuantizadas, por lo que la ruta multimodal se conserva estructuralmente. Sin embargo, el autor no midió calidad de visión ni prompts multimodales.
-- Eficiencia de despliegue: cuantización de pesos en FP8 y caché KV estática en FP8, integrable con el backend vLLM mediante `compressed-tensors`.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada; el modo "thinking" no fue evaluado.
-- Capacidades multilingües: no disponible; la lista de idiomas no se publica en la información proporcionada.
+- Generacion de texto y respuesta a instrucciones, con soporte multimodal de entrada imagen-texto segun el pipeline declarado.
+- Razonamiento y conocimiento general, evaluado en MMLU (74,41 en MXFP8).
+- Razonamiento matematico de nivel escolar, evaluado en GSM8K (73,24 en MXFP8).
+- Comprension de sentido comun y tareas de eleccion multiple, evaluadas en PIQA y HellaSwag.
+- Manejo de contextos largos: se reportan resultados en niah_multiquery y ruler_qa_squad a 128K tokens.
+- Capacidad de vision preservada en BF16 (torre de vision y proyeccion no cuantizadas).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo thinking u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat en producción con coste reducido: al pasar los expertos enrutados a FP8, el peso en disco cae de 51,6 GB a 28,4 GB, lo que permite servir el modelo en tres GPUs de 32 GB (topología validada: 3× RTX 5090, TP=1/PP=3) en lugar de requerir un nodo de mayor memoria.
-- Procesamiento de documentos largos y RAG: la ventana configurada de 131072 tokens permite introducir contratos, informes técnicos o bases de código extensas en un único prompt, siempre que se valide el comportamiento real en longitudes cercanas al máximo (no medido por el autor).
-- Generación de código asistida: un modelo MoE de 26,5B con unos 4B parámetros activos por token ofrece un equilibrio entre calidad y coste de inferencia adecuado para autocompletado y revisión de código; requiere verificación propia de la calidad tras la cuantización.
-- Razonamiento matemático con prompts simples: el autor documenta una configuración de GSM8K con prompt plano porque el tokenizador usado no incluía `chat_template`; es un punto de partida para evaluaciones internas de aritmética y razonamiento, no una garantía de rendimiento.
-- Despliegue con caché KV en FP8 para conversaciones multi-turno: las escalas estáticas de KV calibradas reducen el consumo de memoria de la caché en sesiones largas, lo que abarata mantener historiales extensos en memoria.
-- Entorno de evaluación comparativa de cuantizaciones: sirve como artefacto de referencia para contrastar MXFP8 frente a otras recetas (FP8 estándar, INT4 mixto) sobre el mismo modelo base, usando el protocolo `lm_eval` emparejado.
-- Investigación en multimodalidad: la torre de visión en BF16 permite estudiar el efecto de cuantizar solo el camino de texto sobre tareas imagen-texto, con la advertencia de que las escalas KV de visión están a cero y no hay evaluación multimodal publicada.
+- Despliegue de un modelo multimodal de 25,8B en infraestructura con memoria limitada: la cuantizacion MXFP8 reduce el peso de los pesos a 28,4 GB en repositorio, lo que permite servirlo en una sola GPU de 40-48 GB en lugar de requerir el doble para BF16.
+- Analisis de documentos con imagenes: al conservar la torre de vision y la proyeccion visual en BF16, el modelo puede procesar capturas, diagramas o formularios junto con texto sin degradacion de la parte visual por cuantizacion.
+- Procesamiento de contextos largos en produccion: la cache KV estatica en FP8 reduce la memoria necesaria para secuencias de hasta 128K tokens, escenario evaluado con RULER (73,75 de media en MXFP8), adecuado para resumen de expedientes o analisis de contratos extensos.
+- Servicio de inferencia con vLLM: la model card proporciona un comando de despliegue con vLLM 0.29.0, backend FLASHINFER y kv-cache-dtype fp8, lo que facilita integrarlo en infraestructuras de serving existentes con API compatible con OpenAI.
+- Evaluacion comparativa de tecnicas de cuantizacion: util como referencia para medir la recuperacion de calidad de MXFP8 frente a BF16 en tareas de conocimiento, matematicas y contexto largo, con cifras publicadas por benchmark.
+- Prototipado de asistentes multimodales en entornos con presupuesto de GPU ajustado: al mantener router y embeddings en BF16, se preserva la estabilidad del enrutamiento y la calidad de representacion de tokens, lo que reduce el riesgo de degradacion en tareas de instruccion.
+- Tareas de razonamiento y matematicas en entornos educativos o de soporte: GSM8K al 98,47% de recuperacion respecto a BF16 indica que la cuantizacion apenas afecta al razonamiento aritmetico basico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que, en el protocolo `lm_eval` emparejado, cuatro métricas principales no disminuyeron respecto a la línea base BF16 usando la misma caché KV FP8, sin especificar nombres de tareas ni valores numéricos. El propio autor aclara que esto no implica cuantización sin pérdida ni mejora general de calidad.
+Resultados reportados en la model card, comparando BF16 con MXFP8 y la tasa de recuperacion:
 
-| Aspecto | Estado en la evaluación publicada |
-|---|---|
-| Tareas de texto (`lm_eval`, cuatro métricas principales) | Reportadas como no decrecientes frente a BF16; sin cifras publicadas |
-| Configuración de prompt | GSM8K con prompt plano, por ausencia de `chat_template` en la configuración del tokenizador usada |
-| Longitud de contexto | `max_model_len=131072`, sin prueba de estrés de 128K |
-| Visión y prompts multimodales | No medidos |
-| Modo "thinking" | No medido |
-| Throughput y latencia | No medidos |
+| Benchmark | BF16 | MXFP8 | Recuperacion |
+|---|---:|---:|---:|
+| PIQA | 82,32 | 82,86 | 100,66% |
+| HellaSwag | 63,32 | 63,47 | 100,24% |
+| MMLU | 74,40 | 74,41 | 100,02% |
+| GSM8K | 74,37 | 73,24 | 98,47% |
+| Media (4 benchmarks) | 73,60 | 73,50 | 99,85% |
+| niah_multiquery (128K) | 97,75 | 96,00 | 98,21% |
+| ruler_qa_squad (128K) | 51,83 | 51,50 | 99,36% |
+| Media RULER | 74,79 | 73,75 | 98,61% |
+
+La mayor perdida se observa en GSM8K (1,13 puntos) y en niah_multiquery a 128K (1,75 puntos); el resto de metricas se mantienen practicamente identicas o incluso mejoran ligeramente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos exportados ocupan 28,4 GB, por lo que se necesita un mínimo práctico en torno a 30-34 GB solo para pesos y sobrecarga del runtime, cifra que crece con la longitud de contexto y el tamaño de lote. La memoria de la caché KV no se especifica en la información disponible.
-- Topología validada: vLLM 0.29.0 sobre 3× NVIDIA RTX 5090 (32 GB cada una) con TP=1 y PP=3. El autor subraya que esta es la topología probada y no una garantía de equivalencia en otros hardware o repartos de paralelismo.
-- GPU de consumidor: no cabe en una única GPU de consumo de 24 GB (RTX 4090, 3090, 5090). Requiere al menos una GPU de 32 GB o reparto en varias GPU.
-- GPU de centro de datos: encaje en A100 40/80 GB o H100 80 GB en una sola GPU es plausible por tamaño de pesos, pero no está validado ni documentado en la información proporcionada.
-- Opciones de despliegue: vLLM es el único backend validado, con soporte de `compressed-tensors` para MXFP8 y caché KV FP8. No hay confirmación de compatibilidad con llama.cpp, Ollama o TGI; el formato de pesos no es GGUF.
-- Latencia y throughput: no disponibles; no se midieron en la evaluación publicada.
+- VRAM estimada para inferencia: los pesos ocupan aproximadamente 28,4 GB en el repositorio; a ello hay que sumar la cache KV en FP8 y los buffers de activacion, por lo que se recomienda un minimo de 32-40 GB de VRAM para contextos cortos y 48 GB o mas para contextos de 128K.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB; en consumer, RTX 4090 (24 GB) no es suficiente para los pesos completos en esta cuantizacion, y seria necesario recurrir a variantes GGUF de menor precision no incluidas en este repositorio.
+- Cabe en GPU consumer: no con este formato MXFP8 de 28,4 GB; se requiere al menos una GPU profesional de 40 GB o superior.
+- Opciones de despliegue: vLLM 0.29.0 con backend FLASHINFER, dtype bfloat16 y kv-cache-dtype fp8, segun el comando de la model card; el formato compressed-tensors es compatible con transformers. No se mencionan llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Tamaño / formato | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| `INCModel4/gemma-4-26B-A4B-MXFP8-FP8KV-CT-RTN-AutoRound` (este) | 26,544B nominales; 25.805.936.206 elementos serializados | MXFP8 RTN + KV FP8 estática, `compressed-tensors` | 28,4 GB, safetensors | 131072 configurados (no probado a fondo) | apache-2.0 | Validado en vLLM 0.29.0, 3× RTX 5090, TP=1/PP=3; visión no cuantizada ni evaluada |
-| `google/gemma-4-26B-A4B` (base) | 26,544B nominales | BF16 | 51,6 GB, safetensors | No disponible en la información proporcionada | Gemma 4 / Apache 2.0 según la ficha del autor | Referencia de calidad; sin cuantizar |
-| `protoLabsAI/gemma-4-26B-A4B-it-FP8` | No disponible en la información proporcionada | FP8 | No disponible | No disponible | No disponible | Alternativa FP8 del mismo modelo base en variante instruida |
-| `Intel/gemma-4-26B-A4B-it-int4-mixed-AutoRound` | No disponible en la información proporcionada | INT4 mixto, modo RTN puro | No disponible | No disponible | No disponible | Receta de cuantización más agresiva en bits, publicada por Intel |
-| `INCModel4/gemma-4-31B-MXFP8-FP8KV-CT-AutoRound` | Modelo denso de 31B | MXFP8, grupo 32, KV FP8 calibrada | No disponible | No disponible | No disponible | Misma receta del mismo autor sobre la variante densa, no MoE |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| INCModel4/gemma-4-26B-A4B-MXFP8-FP8KV-CT-RTN-AutoRound | 25,8B | 128K evaluados | MXFP8 W8A8 + KV FP8 | apache-2.0 | Hugging Face, 68 descargas |
+| google/gemma-4-26B-A4B (base) | 25,8B | no disponible | BF16 | licencia Gemma 4 | Hugging Face |
+| Otras cuantizaciones del mismo base (p. ej. INT4/GGUF) | 25,8B | no disponible | no disponible | segun autor | no disponible en la informacion |
+
+No se dispone de datos de benchmarks de terceros ni de otras alternativas comparables en la informacion proporcionada; la comparativa se limita al modelo base y a variantes de cuantizacion del mismo.
 
 ## Limitaciones y advertencias
 
-- Cuantización no sin pérdida: el autor declara explícitamente que la no disminución de cuatro métricas en `lm_eval` no equivale a cuantización sin pérdida ni a mejora de calidad, y que el resultado solo aplica a esas tareas y ajustes concretos.
-- Evaluación limitada a texto: no se midieron calidad de visión, prompts multimodales, modo "thinking", throughput ni latencia. Cualquier uso multimodal queda sin validar.
-- Escalas KV de visión a cero: las 54 escalas estáticas de visión son nulas porque la calibración fue solo de texto, lo que puede afectar al comportamiento de la caché KV en inferencia multimodal.
-- Contexto no estresado: aunque se configura `max_model_len=131072`, los prompts de benchmark no fueron una prueba de estrés de 128K, por lo que el rendimiento en contextos cercanos al máximo es desconocido.
-- Ausencia de `chat_template`: la configuración del tokenizador usada en la evaluación no incluía plantilla de chat, y GSM8K se ejecutó con prompt plano; los usuarios deben aportar y verificar su propia plantilla.
-- Compatibilidad restringida: solo hay validación con vLLM 0.29.0 y `compressed-tensors`; el soporte en otros motores (llama.cpp, Ollama, TGI) no está confirmado y el formato no es GGUF.
-- Topología de hardware única probada: 3× RTX 5090 con TP=1/PP=3; no se garantiza equivalencia en otras combinaciones de GPU o de paralelismo.
-- Idiomas: no se publica lista de idiomas soportados, lo que impide anticipar cobertura multilingüe.
-- Trazabilidad y validación comunitaria muy bajas: 13 descargas y 0 "likes" en el momento de la consulta, repositorio de un autor individual y sin paper asociado; conviene auditar el checkpoint antes de usarlo en producción.
-- Riesgo de alucinación: no cuantificado en la información proporcionada; aplican los riesgos habituales del modelo base, potencialmente alterados por la cuantización.
-- Licencia: el repositorio declara apache-2.0 y enlaza a la licencia de Gemma 4 de Google; conviene revisar los términos de dicha licencia antes de un uso comercial.
+- El modelo puede producir salidas factualmente incorrectas; la model card advierte explicitamente de que no debe usarse como fuente de informacion veraz.
+- Riesgo de sesgos y contenido ofensivo heredado del modelo preentrenado y de los datasets de ajuste; se recomienda realizar pruebas de seguridad antes de desplegar.
+- La cuantizacion introduce perdidas medibles: GSM8K cae un 1,53% relativo y niah_multiquery a 128K un 1,79% relativo; en tareas de razonamiento aritmetico o recuperacion en contexto largo conviene validar con datos propios.
+- El numero de descargas (68) y de likes (0) es bajo, lo que limita la evidencia de uso en produccion y la validacion comunitaria.
+- La licencia declarada es apache-2.0, pero la model card remite a la licencia de Gemma 4 de Google y advierte de que la licencia no constituye asesoramiento legal; conviene revisar las condiciones de uso comercial del modelo base antes de desplegarlo.
+- No hay informacion sobre idiomas soportados, por lo que no se puede garantizar un rendimiento adecuado en castellano sin evaluacion previa.
+- El despliegue esta documentado unicamente para vLLM 0.29.0 con backend FLASHINFER; otras combinaciones de versiones o backends pueden no soportar el formato compressed-tensors con cache KV FP8.
+- El repositorio figura bajo el autor INCModel4, mientras que los comandos de la model card apuntan a intel-ai; conviene verificar la procedencia y la integridad de los pesos antes de usarlos en produccion.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/INCModel4/gemma-4-26B-A4B-MXFP8-FP8KV-CT-RTN-AutoRound
+- Modelo en Hugging Face: https://huggingface.co/INCModel4/gemma-4-26B-A4B-MXFP8-FP8KV-CT-RTN-AutoRound
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B
+- Repositorio AutoRound: https://github.com/intel/auto-round
+- Intel Neural Compressor: https://github.com/intel/neural-compressor
+- Paper de AutoRound: https://arxiv.org/abs/2309.05516
 - Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Variante densa con la misma receta: https://huggingface.co/INCModel4/gemma-4-31B-MXFP8-FP8KV-CT-AutoRound
-- Alternativa FP8 del mismo modelo base: https://huggingface.co/protoLabsAI/gemma-4-26B-A4B-it-FP8
-- Alternativa INT4 mixta: https://huggingface.co/Intel/gemma-4-26B-A4B-it-int4-mixed-AutoRound
-- Ficha del modelo base en LM Studio: https://lmstudio.ai/models/google/gemma-4-26b-a4b

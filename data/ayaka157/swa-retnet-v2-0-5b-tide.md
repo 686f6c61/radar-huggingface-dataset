@@ -2,110 +2,112 @@
 
 ## Resumen
 
-SWA-RetNet-v2-0.5B-Tide (apodado "汐 / Tide") es un modelo de lenguaje de 513.081.852 parametros entrenado desde cero por el desarrollador independiente Ayaka157. No es un transformer clasico: se construye sobre la arquitectura RetNet (Retentive Network), una alternativa recurrente a la atencion que sustituye el KV cache global por un estado recurrente de memoria O(1), combinada aqui con ventanas de atencion local (SWA, sliding window attention) en cinco de sus 24 capas. El checkpoint es un ajuste fino supervisado (SFT v3) sobre la base SWA-RetNet-v2-0.5B-Base, que a su vez se entreno con unos 5.450 millones de tokens bilingues chino-ingles.
+SWA-RetNet-v2-0.5B-Tide (denominado "汐 / Tide") es un modelo de lenguaje conversacional bilingüe chino-inglés de 513 millones de parámetros desarrollado por el usuario independiente Ayaka157. Se trata de un ajuste fino supervisado (SFT v3) sobre el modelo base SWA-RetNet-v2-0.5B-Base, entrenado desde cero con una arquitectura híbrida que combina retención delta con ventana deslizante (sliding window attention). No es un transformer convencional: sustituye la atención global por un mecanismo de estado recurrente de memoria constante.
 
-El modelo esta disenado para conversacion bilingue (zh/en) con un modo de razonamiento controlable en cinco niveles, gestionado mediante etiquetas especiales de control insertadas en el system prompt. Su interes tecnico reside en la eficiencia de inferencia: al no mantener un KV cache global, el coste de memoria durante la generacion es practicamente constante independientemente de la longitud de la conversacion, lo que lo hace atractivo para despliegues con recursos limitados.
+La relevancia del modelo radica en su eficiencia de decodificación: mantiene un estado O(1) más un búfer circular de 512 posiciones, lo que elimina la caché KV global y permite inferencia con memoria prácticamente constante independientemente de la longitud de la secuencia. El modelo está diseñado para conversación multi-turno con ventana de contexto de 4.096 tokens y ofrece un sistema de control de razonamiento en cinco modos mediante etiquetas think.
 
-Con solo 0,5B de parametros y una ventana de contexto de 4.096 tokens, es un modelo pequeno orientado a experimentacion con arquitecturas recurrentes, prototipado de agentes conversacionales ligeros y estudio de mecanismos de retencion frente a atencion tradicional. Su licencia MIT facilita su uso comercial y su modificacion.
+El modelo se distribuye bajo licencia MIT, con pesos en safetensors almacenados en fp32 (recomendado cargar en bf16), e incluye código de modelado personalizado (`modeling_retnet_v2.py` y `delta_kernel.py`). Su tamaño compacto y su bajo consumo de VRAM lo sitúan en el segmento de modelos pequeños para despliegue en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RetNet v2 hibrida: 24 capas (19 Multi-Scale Gated Delta-Retention + 5 Local SWA GQA en capas [4, 9, 14, 19, 23], W=512) |
+| Arquitectura | Híbrida: 24 capas (19 Multi-Scale Gated Delta-Retention + 5 Local SWA GQA en capas [4, 9, 14, 19, 23], W=512) |
 | Parametros totales | 513.081.852 (embeddings atados) |
-| Parametros activos | No aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en fp32; recomendado cargar en bf16) |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp32; se recomienda bf16 para inferencia) |
+| Idiomas soportados | chino (zh) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (fp32) |
+| Formato de pesos | safetensors (`model.safetensors`, fp32) |
 | Anchura (d_model) | 1.280 |
-| Cabezas de atencion | 10 cabezas (head_dim=128), 2 cabezas KV (GQA) |
-| FFN | SwiGLU con dimension 3.200 |
-| Convolucion depthwise | k=4 |
-| Vocabulario | 32.768 tokens (BPE bilingue) |
-| Memoria de inferencia | Estado recurrente O(1) + ring buffer W=512 (sin KV cache global) |
-| SHA256 de model.safetensors | a87f34ce85fb6dc1087cfa0f817e7268a7db22ea27ced9ee659e78f7febd9a5d |
+| Cabezas de atención | 10 cabezas (head_dim=128, kv_heads=2) |
+| FFN | SwiGLU con dimensión 3.200 |
+| Convolución depthwise | k=4 |
+| Vocabulario | 32.768 BPE bilingüe (`tokenizer_32k.json`) |
+| Caché de decodificación | Estado O(1) constante + búfer circular W=512 (14,79 MiB/secuencia, sin caché KV global) |
+| SHA-256 de `model.safetensors` | `a87f34ce85fb6dc1087cfa0f817e7268a7db22ea27ced9ee659e78f7febd9a5d` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina retencion delta con multiples escalas temporales (Multi-Scale Gated Delta-Retention) en 19 de las 24 capas, y atencion local con ventana deslizante (SWA) con Grouped Query Attention en las capas 4, 9, 14, 19 y 23, con ventana W=512. Esta hibridacion busca compensar la perdida de recuperacion exacta de informacion que sufre la retencion pura, anadiendo puntos de atencion local que pueden acceder a los ultimos 512 tokens de forma literal. El modelo usa SwiGLU en la FFN, convolucion depthwise de kernel 4 y embeddings atados.
+La arquitectura es una variante de RetNet (Retentive Network) denominada SWA-RetNet-v2, que combina 19 capas de retención delta con compuertas multi-escala y 5 capas de atención local con ventana deslizante (sliding window attention) y GQA. La retención delta proporciona un mecanismo de memoria recurrente con coste de decodificación constante, mientras que las capas SWA con W=512 aportan capacidad de atención local precisa. Esta hibridación busca equilibrar la eficiencia de los modelos recurrentes con la capacidad de modelado local de la atención. El modelo usa SwiGLU en la FFN, convolución depthwise de kernel 4 y embeddings atados.
 
-El preentrenamiento de la base se realizo sobre 5.450 millones de tokens unicos bilingues, con una perdida de validacion (CE) de 2,6035 a 4k. El SFT v3 se ejecuto sobre 132.919 conversaciones bilingues limpias (97,10 millones de tokens supervisados), incluyendo 16.370 filas de razonamiento (CoT) mapeadas a las etiquetas especiales think, 5.000 dialogos cortos anti-eco de cambio de predicado, 11.681 trayectorias de actualizacion/correccion en contexto largo con turnos de relleno enmascarados y 12.000 filas de replay del preentrenamiento. El entrenamiento se realizo en 5.600 pasos con 64 secuencias por paso, DDP sobre 2x RTX PRO 6000, BF16 y scheduler coseno de 3e-5 a 2,5e-6. La validacion retenida paso de una perdida ponderada de 2,6619 a 1,6366, con una mejora especialmente marcada en la metrica de memoria (3,5924 a 0,0168). El informe tecnico reporta una ganancia marginal de contexto mas alla de la ventana SWA (512 frente a 4.096 en los ultimos 256 tokens) de +0,0565 en ingles (IC 95% [+0,0236, +0,1025]) y +0,0254 en chino (IC 95% [+0,0112, +0,0445]).
+El entrenamiento parte del modelo base SWA-RetNet-v2-0.5B-Base, preentrenado con 5.45 mil millones de tokens bilingües únicos (CE de validación a 4k: 2.6035). El ajuste SFT v3 se ejecuta durante 5.600 pasos (64 secuencias por paso, DDP sobre 2× RTX PRO 6000, autocast BF16 con AdamW en FP32 maestro, cosine de 3e-5 a 2.5e-6) sobre 132.919 conversaciones bilingües limpias (97,10 millones de tokens supervisados). La mezcla incluye 16.370 ejemplos de cadena de pensamiento (CoT) bilingüe sobre los tokens reservados think, 5.000 diálogos cortos anti-eco con cambio de predicado, 11.681 trayectorias de actualización/corrección en contexto largo (con turnos de relleno enmascarados a pérdida cero) y 12.000 filas de replay del preentrenamiento a 4k.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno bilingue (chino e ingles).
-- Razonamiento controlable en cinco modos mediante etiquetas de control en el system prompt: desactivado, automatico, bajo (≤160 tokens), medio (≤420 tokens) y alto (≤1024 tokens).
-- Razonamiento de multiples pasos en dominios abiertos (las filas CoT del SFT v3).
-- Actualizacion y correccion de hechos en contexto largo (trayectorias de 1k a 2,5k tokens), incluyendo correccion de roles.
-- Dialogos con cambio de predicado y proteccion anti-eco en turnos cortos.
-- Recuperacion semantica de informacion dentro de la ventana de contexto (no recuperacion literal de cadenas exactas mas alla de W=512).
-- No se menciona soporte de tool calling ni function calling en la informacion disponible.
-- No se menciona soporte de vision ni audio.
-- No se menciona capacidad de agentes autonoma mas alla del razonamiento multi-paso.
+- Generación de texto conversacional bilingüe chino-inglés con formato de chat estructurado (tokens especiales bos, eos, im_start, im_end, system, user, assistant).
+- Razonamiento con control de profundidad en cinco modos mediante etiquetas think: off (respuesta directa), auto (directo en charla casual, razonamiento conciso en tareas complejas), low (≤160 tokens), medium (≤420 tokens) y high (≤1024 tokens).
+- Memoria de conversación multi-turno: actualizaciones semánticas y correcciones de rol a lo largo de 1k–2.5k tokens.
+- Anti-eco en diálogos cortos con cambio de predicado (6/6 casos en la prueba local del autor).
+- Cierre automático de etiquetas think ante EOS prematuro (implementado en `serve/v2_runtime.py`).
+- Decodificación en streaming con memoria de estado constante.
+- No dispone de soporte de tool calling ni function calling según la información disponible.
+- No dispone de capacidades de visión ni audio.
+- Capacidades aritméticas multi-paso y recuperación factual de nicho limitadas (ver limitaciones).
 
 ## Casos de uso
 
-- Asistente conversacional bilingue de bajo coste: el modelo mantiene conversaciones multi-turno en chino e ingles con un estado recurrente O(1), lo que permite servir sesiones largas en hardware modesto sin que la memoria crezca con el historial.
-- Chatbot con control de profundidad de razonamiento: el modo de pensamiento configurable permite usar respuestas directas para consultas simples (menor latencia) y derivaciones mas largas solo cuando la tarea lo requiere, optimizando coste por consulta.
-- Prototipado de agentes con memoria de conversacion: la metrica de memoria del SFT (perdida de 3,59 a 0,017) sugiere buen comportamiento en tareas donde el usuario corrige o actualiza informacion previa, util para asistentes de tramites o soporte que cambian datos a lo largo de la sesion.
-- Investigacion en arquitecturas recurrentes: sirve como banco de pruebas reproducible para comparar RetNet hibrida con transformers de tamano similar en tareas de recuperacion en contexto y eficiencia de inferencia.
-- Generacion de texto en dispositivos con GPU de consumo: con 0,5B de parametros y pesos en bf16 (aproximadamente 1 GB), cabe en GPUs consumer y permite despliegues locales o en el borde.
-- Educacion y tutoria bilingue: el modo de razonamiento medio o alto puede generar explicaciones paso a paso en chino o ingles para preguntas de nivel basico o intermedio.
-- Clasificacion y reescritura de texto en pipelines ligeros: al ser un modelo pequeno y de licencia MIT, puede integrarse en tareas de normalizacion, resumen corto o reformulacion dentro de flujos automatizados sin coste de licencia.
+- Chat conversacional bilingüe de bajo consumo: el modelo gestiona conversaciones multi-turno en chino e inglés con un estado de decodificación de solo 14,79 MiB por secuencia, lo que permite atender muchas sesiones concurrentes en una única GPU de consumo.
+- Asistentes de atención al cliente con contexto medio: con 4.096 tokens de ventana y capacidad de actualización semántica en 1k–2.5k tokens, puede mantener el hilo de una conversación de soporte con correcciones de datos del usuario.
+- Despliegue en dispositivos con VRAM limitada: con 2,02 GiB de VRAM pico a 4k de contexto en una RTX 3070, es adecuado para prototipos locales, entornos de desarrollo y estaciones de trabajo sin GPU de datacenter.
+- Generación de respuestas con razonamiento controlado: el modo thinking high (hasta 1024 tokens) permite obtener derivaciones detalladas en tareas de análisis, mientras que el modo off minimiza latencia en respuestas directas.
+- Investigación en arquitecturas recurrentes: al incluir el código de modelado y el kernel delta, sirve como banco de pruebas para estudiar retención delta, SWA y decodificación O(1) frente a transformers convencionales.
+- Sistemas de chat en streaming: la decodificación con estado constante y el cierre automático de etiquetas think facilitan la integración en interfaces de respuesta token a token.
+- Filtrado y reescritura de diálogos bilingües: su entrenamiento en conversaciones limpias y anti-eco lo hace útil para tareas de normalización de turnos y reescritura de respuestas en pipelines de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos cuantitativos son las perdidas de validacion del SFT v3:
+| Metrica | Valor |
+|---|---|
+| CE de validación SFT v3 (ponderada, paso 0 → 5.600) | 2,6619 → 1,6366 |
+| CE de diálogo | 2,3847 → 1,7677 |
+| CE de tide | 2,6582 → 1,7376 |
+| CE de memoria | 3,5924 → 0,0168 |
+| CE de lenguaje (lm) | 2,6101 → 2,6420 (+0,032 nat de deriva) |
+| Ganancia de contexto más allá de SWA a 4k (EN, 512 vs 4096 en últimos 256 tokens) | Δ_marginal = +0,0565 (IC 95% [+0,0236, +0,1025]) |
+| Ganancia de contexto más allá de SWA a 4k (ZH) | Δ_marginal = +0,0254 (IC 95% [+0,0112, +0,0445]) |
+| Decodificación local en RTX 3070 | 18–20 tok/s con 2,02 GiB de VRAM pico a 4k |
+| Cambios de predicado en turnos cortos | 6/6 sin eco |
+| CE de validación del modelo base a 4k | 2,6035 |
 
-| Metrica (validacion SFT v3) | Paso 0 | Paso 5.600 |
-|---|---|---|
-| Perdida ponderada | 2,6619 | 1,6366 |
-| Dialogo | 2,3847 | 1,7677 |
-| Tide | 2,6582 | 1,7376 |
-| Memoria | 3,5924 | 0,0168 |
-| LM | 2,6101 | 2,6420 |
-
-Ademas, la base reporta una CE de validacion a 4k de 2,6035 sobre 5,45B tokens de preentrenamiento.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en bf16 para los pesos (513M parametros x 2 bytes); en fp32 serian unos 2 GB. El estado recurrente y el ring buffer de W=512 anaden un coste marginal fijo, sin KV cache que crezca con el contexto.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son validas. El modelo se entreno en 2x RTX PRO 6000, pero la inferencia no requiere ese hardware.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna, e incluso en CPU con suficiente RAM.
-- Opciones de despliegue: el repositorio incluye modeling_retnet_v2.py y un runtime de streaming (serve/v2_runtime.py) en el repositorio de GitHub del autor. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI, y al ser una arquitectura con codigo personalizado (custom-code) es probable que requiera el codigo del autor para cargar los pesos.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La ausencia de KV cache global sugiere un coste de decodificacion constante por token, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: aproximadamente 2,02 GiB de pico a 4k de contexto en bf16, medido en RTX 3070 por el autor. El estado de decodificación ocupa 14,79 MiB por secuencia.
+- GPU recomendadas: RTX 3070 (medida de referencia), RTX 4090, A100, H100. Cualquier GPU con al menos 3–4 GiB de VRAM libre puede ejecutarlo.
+- Cabe en GPU de consumo: sí, en RTX 3070 y superiores; previsiblemente también en GPUs con 4 GiB o más.
+- Opciones de despliegue: el repositorio incluye código de modelado personalizado (`modeling_retnet_v2.py`, `delta_kernel.py`) y un runtime de servicio (`serve/v2_runtime.py`) en GitHub. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible; la arquitectura personalizada probablemente requiera el código del autor.
+- Latencia y throughput: 18–20 tokens/s en RTX 3070 a 4k de contexto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks que permitan una comparacion de rendimiento fiable. A continuacion se comparan caracteristicas estructurales con alternativas de tamano similar.
-
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Idiomas |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
 |---|---|---|---|---|---|
-| SWA-RetNet-v2-0.5B-Tide | 513M | 4.096 | RetNet hibrida (recurrente + SWA) | MIT | zh, en |
-| Qwen2.5-0.5B | 494M | 32.768 | Transformer denso | Apache 2.0 | multilingue |
-| SmolLM2-360M | 362M | 8.192 | Transformer denso | Apache 2.0 | en (principalmente) |
-| TinyLlama-1.1B | 1.100M | 2.048 | Transformer denso | Apache 2.0 | en |
+| SWA-RetNet-v2-0.5B-Tide | 513 M | 4.096 | Híbrida RetNet + SWA | MIT | Estado de decodificación O(1), bilingüe zh/en |
+| Qwen2.5-0.5B | ~494 M | 32.768 | Transformer | Apache 2.0 | Contexto mucho mayor, ecosistema amplio |
+| SmolLM2-360M | ~362 M | 8.192 | Transformer | Apache 2.0 | Orientado a inglés, despliegue extendido |
+| TinyLlama-1.1B | ~1.1 B | 2.048 | Transformer | Apache 2.0 | Mayor número de parámetros, solo inglés |
 
-La comparacion de rendimiento cualitativo no esta disponible: no hay benchmarks publicados del modelo Tide que permitan situarlo frente a estas alternativas.
+La comparación con modelos transformer de tamaño similar es aproximada: Tide prioriza eficiencia de memoria de decodificación y bilingüismo zh/en, mientras que los transformers convencionales ofrecen mayor contexto y compatibilidad con el ecosistema estándar de inferencia. No se dispone de comparaciones de rendimiento directas publicadas.
 
 ## Limitaciones y advertencias
 
-- Modelo de 0,5B entrenado desde cero con unos 5,45B tokens: la aritmetica compleja, el recuerdo factual multi-salto y las derivaciones tecnicas rigurosas siguen siendo propensos a errores, segun reconoce el propio autor.
-- La extraccion literal de cadenas exactas (por ejemplo, digitos concretos) mas alla de la ventana W=512 tiene un rendimiento bajo; las actualizaciones semanticas de hechos y las correcciones de rol en 1k-2,5k tokens si funcionan de forma fiable.
-- Riesgo de alucinacion inherente a un modelo de este tamano y a su limitado corpus de preentrenamiento.
-- Cobertura linguistica restringida a chino e ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Contexto maximo de 4.096 tokens, inferior al de alternativas contemporaneas de tamano similar.
-- Requiere codigo personalizado (modeling_retnet_v2.py) para la carga; no es compatible de forma nativa con herramientas estandar como vLLM, llama.cpp u Ollama, lo que complica el despliegue en produccion.
-- Licencia MIT: permite uso comercial y modificacion, pero el modelo se distribuye sin garantias y el autor no ofrece soporte.
-- No se han publicado evaluaciones de sesgos; se desconoce el comportamiento del modelo en dominios sensibles.
+- Con 0,5B de parámetros y ~5,45B tokens de preentrenamiento, la aritmética multi-paso, la recuperación factual de nicho y las demostraciones rigurosas no son fiables sin herramientas externas.
+- La extracción literal de dígitos (needle exacto) más allá de W=512 queda cerca del azar en plantillas sintéticas de completado; las actualizaciones semánticas multi-turno sí funcionan en 1k–2.5k tokens.
+- Deriva de la pérdida de lenguaje durante el SFT: +0,032 nat en la CE de lm, lo que puede implicar una ligera degradación de la perplejidad general frente al modelo base.
+- Contexto limitado a 4.096 tokens, inferior al de transformers contemporáneos del mismo tamaño.
+- Solo soporta chino e inglés; no hay capacidades multilingües adicionales documentadas.
+- No se documenta soporte de tool calling, agentes ni function calling.
+- La arquitectura personalizada requiere código propio; no se confirma compatibilidad con runtimes estándar como vLLM o llama.cpp.
+- Riesgo de alucinación inherente a modelos pequeños; no se documentan sesgos específicos en la información disponible.
+- Licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-Tide
 - Modelo base: https://huggingface.co/Ayaka157/SWA-RetNet-v2-0.5B-Base
-- Repositorio de codigo: https://github.com/Ayaka157/RetNet
-- Informe tecnico (ingles): SWA-RetNet-v2-Tide-Technical-Report-EN-US.pdf (incluido en el repositorio de Hugging Face)
-- Informe tecnico (chino): SWA-RetNet-v2-Tide-Technical-Report-ZH-CN.pdf (incluido en el repositorio de Hugging Face)
+- Repositorio GitHub: https://github.com/Ayaka157/RetNet
+- Informe técnico (EN-US, 16 páginas): SWA-RetNet-v2-Tide-Technical-Report-EN-US.pdf (en el repositorio del modelo)
+- Informe técnico (ZH-CN, 15 páginas): SWA-RetNet-v2-Tide-Technical-Report-ZH-CN.pdf (en el repositorio del modelo)

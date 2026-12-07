@@ -2,92 +2,90 @@
 
 ## Resumen
 
-`granite-4.0-1b-speech-vllm-mic` es un artefacto de prueba (fixture) publicado por la cuenta `huggingface-mic-temp`, no un modelo funcional. Se trata de una version reducida artificialmente del modelo `ibm-granite/granite-4.0-1b-speech` de IBM, generada para validar contratos de integracion (procesadores, tokenizadores y expectativas de frameworks) sin necesidad de cargar los pesos completos del modelo original. El repositorio declara explicitamente la etiqueta `test-artifact` para excluirlo de busquedas de modelos candidatos.
+`granite-4.0-1b-speech-vllm-mic` es un artefacto de prueba (fixture) publicado por la cuenta `huggingface-mic-temp` como parte de la infraestructura de validación de integraciones del proyecto transformers-mic. No es un modelo usable: se trata de una version reducida artificialmente del modelo `ibm-granite/granite-4.0-1b-speech` de IBM, con solo 14,7 millones de parametros y pesos aleatorios, disenada para verificar contratos de ejecucion en vLLM y en el backend de Transformers.
 
-El fixture conserva la misma arquitectura que el modelo base (`GraniteSpeechForConditionalGeneration`) pero con una configuracion drasticamente reducida: 2 capas en el text decoder, 2 capas en el encoder y 2 capas en el proyector. Los pesos son aleatorios (semilla 17) y no proceden de entrenamiento alguno; solo se comprobo que superasen un umbral de sensibilidad a las entradas (perturbaciones de al menos 0,001 en los logits). El total de parametros reales registrados en safetensors es de 14.674.716, muy lejos del modelo de ~1.000 millones que le da nombre.
+El proposito del repositorio es servir como caso de prueba reproducible: incluye el manifiesto de contrato (`integration.json`), la documentacion de uso y expectativas para vLLM con ambos backends, y la procedencia del fixture (`build.json`). La arquitectura subyacente es `GraniteSpeechForConditionalGeneration`, pero con el numero de capas del codificador, del decodificador de texto y del proyector reducido a 2 en cada caso mediante una regla generica de reduccion.
 
-Su relevancia es exclusivamente de ingenieria: sirve como banco de pruebas reproducible para pipelines de integracion continua en Hugging Face (proyecto `transformers-mic`), no para inferencia real, evaluacion de calidad ni despliegue en produccion. Cualquier uso distinto de la validacion de contratos carece de sentido tecnico.
+Es relevante unicamente para desarrolladores que trabajen en la integracion de modelos de voz de la familia Granite con vLLM o que necesiten reproducir pruebas de contrato sin descargar el checkpoint completo. Cualquier uso como modelo de produccion, generacion de texto o reconocimiento de voz real es inviable: los pesos son aleatorios y el modelo no ha sido entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GraniteSpeechForConditionalGeneration (speech-to-text multimodal, transformer encoder + projector + text decoder) |
-| Parametros totales | 14.674.716 (fixture reducido; el modelo base declara ~1B en su nombre) |
+| Arquitectura | GraniteSpeechForConditionalGeneration (reducida: 2 capas en texto, 2 en codificador, 2 en proyector) |
+| Parametros totales | 14.674.716 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16) |
-| Idiomas soportados | no disponibles (el processor incluye `multilingual_sample.wav`, pero no se declara lista de idiomas) |
+| Tipos de cuantizacion | no disponible (pesos guardados en bfloat16) |
+| Idiomas soportados | no disponible (los ficheros de procesador incluyen `multilingual_sample.wav`) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema de reconocimiento automatico del habla (ASR) de tipo encoder-decoder: un encoder de audio procesa las caracteristicas acusticas, un proyector las alinea con el espacio del decoder de texto y un decoder generativo produce la transcripcion. El fixture reproduce esta misma topologia con nombres de tensor identicos a los del checkpoint real, pero reduciendo a 2 el numero de capas en cada uno de los tres componentes (texto, encoder y proyector) mediante la regla generica implementada en `sweep.py` del repositorio `transformers-mic`.
+El modelo sigue la arquitectura `GraniteSpeechForConditionalGeneration`, propia de la familia Granite Speech de IBM, que combina un codificador de audio con un decodificador de texto y un proyector intermedio. En este fixture, la configuracion se ha reducido mediante la regla generica de `sweep.py`: 2 capas en el decodificador de texto, 2 capas en el codificador y 2 capas en el proyector. Los nombres de tensores coinciden con los del checkpoint real, de modo que el fixture puede cargarse con el mismo codigo que el modelo original.
 
-No hubo entrenamiento. Los pesos se inicializaron aleatoriamente con semilla 17 y unicamente se verifico que superasen una puerta de sensibilidad a entradas: cada perturbacion de las entradas del contrato provoca un cambio de al menos 0,001 en los logits (la mas debil, `input_features:halve`, mueve 0,02). Los ficheros del procesador (`tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`, `added_tokens.json`, `special_tokens_map.json`, `chat_template.jinja`, `preprocessor_config.json`, `processor_config.json`, `multilingual_sample.wav`) se copiaron byte a byte del modelo original de IBM. Los pesos se guardaron en bfloat16, el dtype por defecto del checkpoint real, y se comprobo que la forward, la loss y los gradientes son finitos en float32, bfloat16 y float16.
+No hubo entrenamiento. Los pesos son aleatorios con semilla 17, y se validaron con una puerta de sensibilidad a la entrada: cada perturbacion de las entradas del contrato movio los logits al menos 0,001 (la mas debil, `input_features:halve`, 0,02). Los ficheros de procesador (`added_tokens.json`, `chat_template.jinja`, `merges.txt`, `multilingual_sample.wav`, `preprocessor_config.json`, `processor_config.json`, `special_tokens_map.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab.json`) se copiaron byte a byte desde `ibm-granite/granite-4.0-1b-speech`. Los pesos son finitos en float32, bfloat16 y float16 tanto en forward como en loss y gradientes.
 
 ## Capacidades
 
-- No es un modelo funcional: los pesos son aleatorios y no producen transcripciones utiles.
-- Conserva la interfaz de inferencia del modelo base (`GraniteSpeechForConditionalGeneration`), por lo que puede usarse para validar rutas de codigo.
-- Incluye el procesador completo del modelo original, lo que permite probar el pipeline de audio a tokens sin descargar el checkpoint completo.
-- Sirve para verificar contratos de integracion con frameworks (transformers y, por el nombre del fixture, vLLM).
-- No dispone de capacidades reales de generacion, razonamiento, codigo, matematicas, tool calling, agentes ni vision.
-- No se declaran capacidades multilingues reales, mas alla del fichero de audio de muestra copiado del modelo base.
+- No es un modelo funcional: no genera texto, no transcribe audio ni razona.
+- Sirve como fixture de contrato para verificar la integracion de vLLM con el backend de Transformers y con el codigo propio de vLLM.
+- Permite validar la carga de tensores con los mismos nombres que el checkpoint real.
+- Permite comprobar el comportamiento del procesador (tokenizer, preprocessor de audio) con los ficheros originales.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modo thinking.
+- No tiene capacidades multilingues reales, aunque el procesador incluya una muestra de audio multilingue.
 
 ## Casos de uso
 
-- Pruebas de integracion continua en el proyecto `transformers-mic`: cargar el fixture para comprobar que las rutas de `GraniteSpeechForConditionalGeneration` no rompen ante cambios en transformers.
-- Validacion de contratos de framework: ejecutar `integrations/transformers/usage.md` y comparar las expectativas registradas en `integrations/transformers/expectations` frente a la salida real del fixture.
-- Test de compatibilidad con vLLM: el nombre del fixture sugiere que se usa para verificar la ruta de carga de pesos y el pipeline de audio en vLLM sin necesidad de GPU de gran capacidad.
-- Regresion de procesadores: al copiar byte a byte los ficheros del tokenizer y del processor, permite detectar cambios inesperados en el preprocesado de audio o en la tokenizacion.
-- Pruebas de dtype: el fixture es finito en float32, bfloat16 y float16, por lo que sirve para validar rutas de carga en distintas precisiones.
-- Reproducibilidad de builds: `build.json` registra fuentes fijadas, resultados de la puerta de sensibilidad y hashes de ficheros, lo que permite reconstruir el artefacto con `python example/build_fixtures.py --fixture granite-4.0-1b-speech-vllm-mic`.
-- Documentacion de contratos: sirve como ejemplo ejecutable de como se declara la cobertura de un checkpoint en el sistema MIC.
+- Pruebas de integracion en vLLM: usar el fixture para verificar que el pipeline de carga, tokenizacion y forward de `GraniteSpeechForConditionalGeneration` funciona con el backend de Transformers y con el codigo nativo de vLLM, sin descargar el checkpoint completo.
+- Desarrollo de contratos de API: validar que las entradas y salidas esperadas por el contrato (`integration.json`) se cumplen antes de probar con el modelo real.
+- CI/CD de transformers-mic: ejecutar la suite de pruebas de reduccion de modelos con un artefacto ligero y reproducible, con hashes registrados en `build.json`.
+- Reproduccion de bugs: aislar problemas de carga de pesos o de configuracion usando un modelo de 14,7M de parametros en lugar de uno de miles de millones.
+- Validacion de procesadores de audio: comprobar el comportamiento de `preprocessor_config.json` y del tokenizer original con la muestra `multilingual_sample.wav`.
+- Formacion y documentacion interna: explicar el flujo de construccion de fixtures con `build_fixtures.py` y `sweep.py` usando un ejemplo concreto y verificable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo card indica explicitamente que es un artefacto de prueba y que los pesos son aleatorios, por lo que cualquier metrica de calidad (WER, MMLU, etc.) carece de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de prueba con pesos aleatorios, cualquier metrica de calidad (MMLU, HumanEval, GSM8K, WER) carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en bfloat16 (14,7 M de parametros equivalen a unos 30 MB de pesos, mas overhead de activaciones y del procesador de audio).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) es mas que suficiente; tambien cabe en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: transformers (referencia principal), vLLM (por el nombre del fixture y su contrato asociado). No se documentan opciones llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; al ser un fixture de 2 capas, la latencia seria marginal pero irrelevante para cualquier evaluacion de rendimiento real.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 (14,7M de parametros, aproximadamente 30 MB de pesos).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; no requiere A100 ni H100.
+- Cabe en cualquier GPU consumer y en la mayoria de entornos CPU.
+- Opciones de despliegue: vLLM (con backend de Transformers o con el codigo propio de vLLM, segun los documentos de integracion), y carga directa con Transformers.
+- Latencia y throughput: no disponibles; al ser un fixture, no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `huggingface-mic-temp/granite-4.0-1b-speech-vllm-mic` (este) | 14,7 M (fixture) | no disponible | Test de integracion | no disponible | Hugging Face |
-| `ibm-granite/granite-4.0-1b-speech` | ~1B (segun nombre) | no disponible | ASR real | no disponible | Hugging Face |
-| Otros fixtures del proyecto `transformers-mic` | variable (reducidos) | no disponible | Test de integracion | no disponible | Hugging Face |
-
-La comparativa relevante es contra el modelo base: este fixture no sustituye a `ibm-granite/granite-4.0-1b-speech` en ningun escenario de produccion, solo comparte su interfaz y su procesador para pruebas. No se dispone de datos de benchmarks del modelo base en la informacion proporcionada.
+| granite-4.0-1b-speech-vllm-mic | 14,7M | no disponible | Fixture de contrato | no disponible | Hugging Face |
+| ibm-granite/granite-4.0-1b-speech | no disponible en la informacion | no disponible | Modelo de voz real de IBM | no disponible | Hugging Face |
+| Otros fixtures de transformers-mic | variable | no disponible | Pruebas de integracion | no disponible | Hugging Face (cuenta huggingface-mic-temp) |
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: las salidas no tienen ningun significado linguistico ni acustico; no debe usarse para transcripcion real.
-- Etiquetado como `test-artifact`: el autor lo excluye explicitamente de busquedas de modelos candidatos.
-- No es un modelo entrenado: no ha visto datos, no ha pasado por RLHF ni por ajuste supervisado.
-- Licencia no declarada: no se puede asumir uso comercial; ademas, al derivar del modelo base de IBM, habria que consultar la licencia de `ibm-granite/granite-4.0-1b-speech`.
-- Idiomas no declarados: no se puede afirmar soporte multilingue real, aunque el processor incluya un audio de muestra multilingue.
-- Contexto no documentado: no se puede planificar su uso en escenarios de contexto largo.
-- Riesgo de confusion: el nombre incluye "1b" pero el modelo tiene 14,7 M de parametros; cualquier evaluacion automatica basada en el nombre seria erronea.
-- No apto para produccion: no debe desplegarse en atencion al cliente, pipelines de codigo, agentes ni ninguna tarea que requiera calidad.
+- No es un modelo usable: los pesos son aleatorios y el modelo no ha sido entrenado.
+- Etiquetado como `test-artifact` para excluirlo de la busqueda de modelos candidatos.
+- La licencia no esta declarada en la informacion disponible; no debe asumirse uso comercial.
+- La arquitectura esta reducida a 2 capas por componente, por lo que no representa el comportamiento del checkpoint real.
+- No debe emplearse para generacion de texto, transcripcion de audio, atencion al cliente ni ninguna tarea de produccion.
+- Cualquier metrica de calidad obtenida con este fixture es irrelevante.
+- El repositorio ocupa 0,0 GB y las descargas son muy bajas (66), lo que confirma su caracter de artefacto interno.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/huggingface-mic-temp/granite-4.0-1b-speech-vllm-mic
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.0-1b-speech
-- Contrato de integracion (manifest): `integration.json` en el repositorio
-- Uso con transformers: `integrations/transformers/usage.md`
-- Expectativas de transformers: `integrations/transformers/expectations`
-- Procedencia del fixture: `build.json`
-- Explicacion del proceso de reduccion: https://huggingface-mic-mic-coverage.static.hf.space/shrink/granite-4.0-1b-speech-vllm-mic.html
-- Repositorio `transformers-mic`: https://github.com/huggingface/transformers-mic
-- Script de barrido: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Como se redujo el fixture: https://huggingface-mic-mic-coverage.static.hf.space/shrink/granite-4.0-1b-speech-vllm-mic.html
+- Repositorio transformers-mic: https://github.com/huggingface/transformers-mic
 - Script de construccion de fixtures: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Regla de reduccion: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Uso en vLLM con backend de Transformers: `integrations/vllm/transformers/usage.md` (en el repositorio)
+- Expectativas en vLLM con backend de Transformers: `integrations/vllm/transformers/expectations` (en el repositorio)
+- Uso en vLLM con codigo propio: `integrations/vllm/vllm/usage.md` (en el repositorio)
+- Expectativas en vLLM con codigo propio: `integrations/vllm/vllm/expectations` (en el repositorio)
+- Manifiesto de contrato: `integration.json` (en el repositorio)
+- Procedencia del fixture: `build.json` (en el repositorio)

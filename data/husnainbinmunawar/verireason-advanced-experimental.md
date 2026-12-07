@@ -2,77 +2,95 @@
 
 ## Resumen
 
-VeriReason advanced experimental es un modelo publicado por el usuario husnainbinmunawar en Hugging Face, identificado con la etiqueta de pipeline `verireason_advanced`. Segun la model card, se trata de un modelo orientado a la tarea de inferencia de lenguaje natural sobre el corpus SNLI, con supervision derivada de evidencia lexica, deteccion de contradiccion, calibracion y prediccion selectiva. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 25 de noviembre de 2026.
+VeriReason Evidence-Refined SNLI es un modelo experimental de inferencia de lenguaje natural (NLI) publicado por el desarrollador independiente husnainbinmunawar. Se trata de un clasificador de tres clases (implicacion, neutral y contradiccion) afinado sobre el corpus oficial SNLI, que incorpora dos componentes adicionales: una calibracion de temperatura ajustada sobre el conjunto de desarrollo y una cabeza auxiliar de evidencia lexica entrenada unicamente con datos de entrenamiento.
 
-El dato mas llamativo es el recuento de parametros reportado en los metadatos de safetensors: 695.030 parametros totales. Se trata, por tanto, de un modelo de escala muy reducida, mas proximo a un clasificador o a un modelo de investigacion pequeno que a un LLM generativo de proposito general. El tamano del repositorio es de 0.0 GB, lo que es coherente con ese recuento.
+El modelo resuelve el problema de la clasificacion NLI con trazabilidad de evidencia: no solo predice la relacion entre premisa e hipotesis, sino que produce una senal de solapamiento lexico que sirve como aproximacion de evidencia. Segun la model card, esta cabeza mejora el F1 de evidencia derivada en held-out de 0,8876 a 0,8914 sin degradar las salidas de clasificacion ni de calibracion.
 
-La relevancia del modelo es limitada y de caracter experimental: el propio autor advierte que la supervision de evidencia se deriva de solapamiento lexico y no de anotacion humana de spans, y que el modelo no constituye una garantia de confianza ni un verificador listo para produccion. La licencia no aparece declarada en los metadatos, aunque la model card menciona una atribucion de codigo fuente bajo CC-BY-SA-4.0.
+Es relevante en el contexto de la investigacion reproducible: el autor mantiene un registro de experimentos publico con resultados negativos y limites de protocolo visibles, y declara explicitamente el estado cientifico del proyecto como NEEDS_IMPROVEMENT. El modelo es de tamano muy reducido (695.030 parametros segun los pesos safetensors) y esta pensado como artefacto de investigacion, no como modelo de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica la arquitectura; por el recuento de parametros no parece un transformer generativo de gran escala) |
+| Arquitectura | no disponible (clasificador NLI con cabeza de evidencia lexica; detalles de capas no publicados) |
 | Parametros totales | 695.030 |
-| Parametros activos | no aplica (no se describe como MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible en metadatos; la model card menciona atribucion de fuente bajo CC-BY-SA-4.0 |
-| Formato de pesos | safetensors |
+| Idiomas soportados | no disponible (entrenado sobre SNLI, corpus en ingles) |
+| Licencia | CC-BY-SA-4.0 |
+| Formato de pesos | safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. La model card lo describe como un modelo «VeriReason advanced» entrenado sobre SNLI, con supervision de evidencia derivada de solapamiento lexico entre premisa e hipotesis, junto con objetivos de contradiccion, calibracion y prediccion selectiva. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset mas alla de SNLI, ni si se aplicaron tecnicas de RLHF o DPO.
+La model card no detalla la arquitectura interna del encoder ni el numero de capas, dimensiones ocultas o mecanismo de atencion. Lo que si se especifica es el diseno del sistema: un clasificador NLI de tres clases entrenado sobre el split oficial de SNLI, con una temperatura de calibracion ajustada sobre el conjunto de desarrollo (dev-fitted) y una cabeza de evidencia lexica refinada que se entrena exclusivamente con datos de entrenamiento (train-only).
 
-La innovacion declarada es el enfoque de verificacion: el modelo aprende a senalar evidencia lexica y a calibrar su confianza para decidir cuando predecir y cuando abstenerse (prediccion selectiva). El autor advierte explicitamente que la supervision de evidencia no procede de anotacion humana de spans, lo que limita la fidelidad de las explicaciones generadas. No se documentan innovaciones como decodificacion especulativa ni atencion lineal.
+La innovacion principal es la cabeza de evidencia: genera objetivos de evidencia basados en heuristicas de solapamiento lexico, no en anotacion humana de spans. El autor advierte explicitamente que esta senal no constituye una garantia de confianza. El modelo incorpora prediccion selectiva, es decir, la capacidad de abstenerse o marcar baja confianza en funcion de la calibracion. No se documentan fases de RLHF ni DPO; el entrenamiento es supervisado sobre SNLI con el ajuste de calibracion posterior.
 
 ## Capacidades
 
-- Clasificacion de relaciones de inferencia de lenguaje natural (entailment, contradiction, neutral) sobre pares premisa-hipotesis, segun la descripcion de la model card.
-- Deteccion de contradiccion entre premisa e hipotesis.
-- Generacion de evidencia lexica derivada del solapamiento de tokens entre premisa e hipotesis.
-- Calibracion de confianza y prediccion selectiva (capacidad de abstenerse en casos de baja confianza).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; la model card no las menciona.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Clasificacion NLI de tres clases: implicacion, neutral y contradiccion sobre pares premisa-hipotesis.
+- Clasificacion de contradiccion con salida diferenciada dentro del esquema NLI.
+- Calibracion de confianza mediante temperatura ajustada en dev, orientada a que las probabilidades predichas sean interpretables.
+- Prediccion selectiva: permite umbralizar la confianza para descartar predicciones poco fiables.
+- Generacion de evidencia lexica: cabeza auxiliar que produce una aproximacion de solapamiento lexico entre premisa e hipotesis (F1 held-out de 0,8914).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidad multilingue: no documentada; el entrenamiento sobre SNLI implica ingles.
 
 ## Casos de uso
 
-- Experimentacion academica en NLI: el modelo puede emplearse como linea base reproducible para estudiar calibracion y prediccion selectiva sobre SNLI, dado su reducido tamano y su enfoque en abstenerse ante baja confianza.
-- Analisis de contradicciones en pares de frases: en un prototipo de investigacion, se puede usar para marcar pares premisa-hipotesis contradictorios y revisar manualmente los casos de alta confianza.
-- Estudio de explicabilidad basada en solapamiento lexico: sirve para analizar hasta que punto la evidencia derivada de coincidencia de tokens es suficiente para justificar una prediccion de entailment.
-- Evaluacion de tecnicas de calibracion: al incluir objetivos de calibracion, puede usarse como banco de pruebas para comparar metodos de estimacion de incertidumbre en clasificadores pequenos.
-- Prototipado de filtros de verificacion en pipelines de datos: con las debidas cautelas, podria servir como filtro preliminar de pares contradictorios antes de una revision humana, nunca como verificador autonomo.
-- Docencia y demos de NLI: su tamano minimo (695.030 parametros) permite desplegarlo en entornos con recursos muy limitados para ilustrar conceptos de inferencia y prediccion selectiva.
+- Filtrado de contradicciones en bases de conocimiento: dado un par de afirmaciones, el modelo marca contradiccion explicita para descartar entradas inconsistentes antes de indexarlas; su calibracion permite fijar un umbral de confianza bajo y revisar solo los casos dudosos.
+- Verificacion de respuestas en pipelines de RAG: comparar la respuesta generada con el fragmento recuperado y usar la clase de contradiccion como senal de alucinacion potencial, apoyandose en la prediccion selectiva para derivar a revision humana.
+- Deteccion de inconsistencias en resumenes: contrastar frases del resumen con el documento fuente y marcar las que el modelo clasifique como contradictorias con alta confianza.
+- Anotacion asistida de datasets NLI: preetiquetar pares premisa-hipotesis para que anotadores humanos solo revisen los casos de baja confianza segun la calibracion.
+- Investigacion en calibracion y evidencia: el modelo sirve como linea base reproducible para estudiar el efecto de cabezas de evidencia lexica y calibracion de temperatura en tareas NLI, dado el registro de experimentos publico del autor.
+- Moderacion de contenido factual: detectar afirmaciones que contradicen una politica o documento de referencia en flujos de revision de texto, usando la salida de evidencia para localizar el fragmento discrepante.
+- Evaluacion de consistencia en QA extractivo: comprobar si la respuesta candidata es implicada o contradicha por el contexto recuperado antes de mostrarla al usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La unica metrica publicada en la informacion disponible es el F1 de evidencia derivada en held-out, que pasa de 0,8876 (linea base) a 0,8914 con la cabeza refinada. No se publican resultados de MMLU, HumanEval, GSM8K ni de exactitud de clasificacion NLI en la informacion proporcionada.
+
+| Metrica | Linea base | Modelo con cabeza refinada |
+|---|---|---|
+| F1 de evidencia derivada (held-out) | 0,8876 | 0,8914 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 695.030 parametros, el modelo en precision FP32 ocuparia del orden de 2,8 MB de pesos, por lo que cabria en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no disponibles; por tamano, cualquier GPU consumer reciente seria suficiente, aunque no hay datos oficiales de soporte.
-- Cabe en GPU consumer: si, por el recuento de parametros, aunque no se documentan requisitos oficiales.
-- Opciones de despliegue: no disponibles (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB con 695.030 parametros en fp32; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; tambien ejecutable en CPU sin problema de rendimiento por tamano.
+- Cabe en GPU consumer: si, en cualquier modelo (GTX 1050 en adelante, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: al ser un checkpoint pytorch con safetensors, se puede cargar con PyTorch directamente; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa. Por su naturaleza experimental y su recuento de parametros, no encaja en las categorias habituales de LLM generativos con los que se suele comparar.
+No se dispone de datos de rendimiento de clasificacion NLI de este modelo ni de alternativas comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A nivel cualitativo:
+
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| VeriReason Evidence-Refined SNLI | 695.030 | no disponible | CC-BY-SA-4.0 | NLI con calibracion y evidencia lexica |
+| Clasificadores NLI tipo BERT-base fine-tuned | ~110 M | 512 tokens | variable (MIT/Apache-2.0 segun checkpoint) | NLI estandar sin cabeza de evidencia |
+| Modelos NLI tipo DeBERTa-v3 fine-tuned | ~184 M | 512 tokens | variable | NLI de mayor capacidad, sin calibracion documentada |
+
+Los datos de los modelos alternativos son orientativos y no proceden de la informacion proporcionada; no se han verificado en esta ficha.
 
 ## Limitaciones y advertencias
 
-- La supervision de evidencia se deriva de solapamiento lexico, no de anotacion humana de spans; las explicaciones pueden no reflejar el razonamiento real del modelo.
-- El autor advierte explicitamente que el modelo no es una garantia de confianza ni un verificador listo para produccion.
-- No se declara licencia en los metadatos; la model card menciona atribucion CC-BY-SA-4.0 para la fuente, lo que exige verificar los terminos antes de cualquier uso comercial.
-- No hay informacion sobre sesgos conocidos, idiomas soportados ni riesgo de alucinacion mas alla de las advertencias generales del autor.
-- El modelo tiene 0 descargas y 0 likes, sin validacion externa documentada.
-- La ausencia de datos de benchmarks impide evaluar su calidad frente a alternativas.
-- No se documentan limitaciones de contexto ni de idioma porque no se especifican.
+- Modelo experimental: el propio autor marca el estado cientifico como NEEDS_IMPROVEMENT y lo etiqueta como experimental; no esta validado para produccion.
+- La evidencia generada son heuristicas de solapamiento lexico, no anotacion humana de spans ni una garantia de confianza.
+- Entrenado sobre SNLI, corpus en ingles; no hay soporte multilingue documentado.
+- Riesgo de sesgos heredados de SNLI: el corpus contiene sesgos de anotacion y artefactos lexicos conocidos en la literatura.
+- Riesgo de alucinacion no aplica en sentido generativo (es un clasificador), pero la calibracion puede no transferirse fuera de la distribucion de SNLI.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribucion y compartir igual; obliga a licenciar obras derivadas bajo la misma licencia.
+- El repositorio ocupa 0,0 GB y tiene 68 descargas y 0 likes; no hay evidencia de adopcion ni de validacion externa.
+- No se documentan limitaciones de contexto porque no se publica la longitud de contexto soportada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/husnainbinmunawar/verireason-advanced-experimental
+- Modelo en Hugging Face: https://huggingface.co/husnainbinmunawar/verireason-advanced-experimental
+- Research & Experimentation Lab: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab#project-06-verireason
+- Ficha de investigacion del proyecto: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab#project-06-verireason
+- Registro legible por maquina del portfolio: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/research_data.json
+- Ledger completo de experimentos: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/experiment_ledger.jsonl
+- Artefacto de evaluacion V3: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/evidence/verireason_vector_calibration_evaluation.json

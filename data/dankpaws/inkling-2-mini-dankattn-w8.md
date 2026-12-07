@@ -2,119 +2,107 @@
 
 ## Resumen
 
-Inkling-2-Mini-DankAttn-w8 es un paquete de pesos preformateados del modelo `thinkingmachines/Inkling-2-Mini`, adaptado por el usuario Dankpaws para el motor de inferencia DankAttn sobre Apple Silicon con Metal 4. No se trata de un modelo nuevo ni de un fine-tune: es una redistribucion del modelo base en el formato propio de DankAttn (`pack-*.bin`), con las proyecciones densas recuantizadas a W8 y los expertos MoE enrutados conservados en sus formatos nativos originales (NVFP4 y MXFP8) sin deriva de recuantizacion.
+Inkling-2-Mini-DankAttn-w8 es un empaquetado de pesos del modelo base `thinkingmachines/Inkling-2-Mini` (revision `b85c3cfa615fc413cc9af3379f491b963f3b586a`), publicado por el usuario Dankpaws para su motor de inferencia DankAttn sobre Apple Silicon con Metal 4. No es un modelo nuevo ni un fine-tune: es una reempaquetado de cuantizaciones (W8 propio combinado con NVFP4 y MXFP8 nativos del upstream) en el formato propietario `pack-*.bin`, que no carga en Transformers, MLX ni llama.cpp.
 
-El modelo base es un transformer MoE con 26,4 mil millones de parametros y un nucleo "looped": 24 capas fisicas que se ejecutan en 3 pasadas para dar 48 capas logicas, combinando 40 capas de atencion de ventana deslizante (SWA-1024) con 8 capas de atencion global. Incluye ademas un drafter especulativo MTP (multi-token prediction) de 3 capas denominado DSpark, empaquetado como overlay (`pack-mtp-00.bin`).
+El modelo subyacente es un transformer MoE con núcleo "looped" de 26,4B parámetros: 24 capas físicas que se ejecutan en 3 pasadas para dar 48 capas lógicas, de las cuales 40 usan atención SWA-1024 y 8 son de atención global. Incluye dos drafters de decodificación especulativa empaquetados (DFlash2 de difusión por bloques y DSpark MTP), lo que lo hace relevante para quien quiera servir el modelo en Macs con memoria unificada de 32 GB o más con throughput competitivo.
 
-Su relevancia es acotada pero clara: permite ejecutar un MoE de ~26B en un MacBook Pro de 32 GB de memoria unificada con decodificacion especulativa bit-exacta, algo que en el ecosistema Apple Silicon resulta poco habitual a esta escala. La contrapartida es que el formato es propietario del motor: los pesos no cargan en Transformers, MLX ni llama.cpp, por lo que su utilidad queda ligada a DankAttn.
+La relevancia práctica está en su perfil de despliegue: ~20,1 GB de pesos mapeados y ~21,4 GB de estado GPU cableado con contexto de 32k, lo que permite ejecutar un MoE de 26,4B en un MacBook Pro de 32 GB. La licencia es Apache 2.0 y el repo ocupa 20,5 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con nucleo looped (24 capas fisicas -> 48 logicas en 3 pasadas); 40 capas SWA-1024 + 8 capas de atencion global; drafter MTP DSpark de 3 capas |
-| Parametros totales | 26,4 mil millones (modelo base) |
-| Parametros activos | no disponible (top-8 de 128 expertos enrutados por capa, pero sin cifra oficial de parametros activos) |
-| Longitud de contexto | Hasta 131.072 tokens (`INK_CAP=131072`); configuracion recomendada de 32.768 en equipos de 32 GB |
-| Tipos de cuantizacion | Expertos MoE capas 0-19: NVFP4 nativo; capas 20-23: MXFP8 nativo; proyecciones de atencion y `lm_head`: W8; embeddings y proyecciones pequenas: BF16; normas, routers y queries de atencion residual: f32; KV cache global: int8 simetrico por cabeza (`kv8`) |
+| Arquitectura | Transformer MoE con núcleo looped (24 capas físicas, 48 lógicas en 3 pasadas); 40 capas SWA-1024 + 8 capas de atención global |
+| Parametros totales | 26,4B (modelo base) |
+| Parametros activos | top-8 de 128 expertos por capa en las capas 0-19 (dato de activos totales no disponible) |
+| Longitud de contexto | Hasta 128k (cap=128k con ~23,4 GB totales); 32k con ~21,4 GB |
+| Tipos de cuantizacion | Expertos MoE capas 0-19 en NVFP4 nativo; capas 20-23 en MXFP8 nativo; proyecciones de atención y `lm_head` en W8 DankAttn; embeddings y proyecciones pequeñas en BF16; normas, routers y convs en f32; KV global en int8 simétrico por cabeza |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (motor DankAttn: MIT) |
-| Formato de pesos | Pack propietario DankAttn (`pack-00.bin`, `pack-01.bin`, `pack-02.bin`, `pack-mtp-00.bin`) + `manifest.json`, `mtp_manifest.json`, `tokenizer.json`, `chat_template.jinja` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `pack-*.bin` propietario de DankAttn (no compatible con safetensors, GGUF, MLX ni Transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer con mezcla de expertos (MoE) de tipo "looped": 24 capas fisicas que se reutilizan en 3 pasadas para producir 48 capas logicas efectivas, lo que incrementa la profundidad computacional sin aumentar el numero de parametros. De las 48 capas logicas, 40 emplean atencion de ventana deslizante de 1024 tokens (SWA-1024) y 8 emplean atencion global, una combinacion habitual para reducir coste de atencion manteniendo acceso a contexto largo. Cada capa enruta a 128 expertos con top-8.
+El modelo base es un transformer con mezcla de expertos (MoE) de 26,4B parámetros y una innovación estructural denominada "looped core": 24 capas físicas se reutilizan en tres pasadas para producir 48 capas lógicas. La atención alterna entre 40 capas con ventana deslizante de 1024 tokens y 8 capas de atención global, un diseño que reduce el coste del KV cache en contextos largos. El router selecciona top-8 de 128 expertos en las capas 0-19, que en este empaquetado conservan su cuantización NVFP4 nativa sin re-cuantización (copia bit-exacta de `weight`, `weight_scale` y `weight_scale_2`); las capas 20-23 usan MXFP8 nativo con escalas E8M0.
 
-Sobre el entrenamiento del modelo base no se proporciona informacion en la documentacion disponible: no se detallan volumen de tokens, composicion del dataset ni si hubo RLHF o DPO. Lo que si documenta el paquete es el proceso de cuantizacion y empaquetado: los expertos enrutados de las capas 0-19 se copian bit a bit desde el NVFP4 original (incluyendo `weight`, `weight_scale` y `weight_scale_2`), los de las capas 20-23 se copian bit a bit desde FP8 con escalas E8M0, y las proyecciones densas (`qgrs`, `k`, `v`, `o`, `lm_head`) se recuantizan a W8. La innovacion tecnica destacable es la verificacion especulativa bit-exacta: el autor reporta `0.000e+00` de diferencia entre decodificacion plana, verificacion multi-fila, batching multi-lane y restauracion de prefijo desde SSD, tanto a temperatura 0 como a temperatura 1.0 con `min_p=0.02`.
+No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO. La innovación destacable de este empaquetado es la integración de dos drafters de decodificación especulativa: DFlash2, un drafter de difusión por bloques con 5 capas Qwen3 SWA-2048 en W6, convoluciones dinámicas agrupadas de 2 taps en f32 y un `select_head` de rango 256; y DSpark MTP, un drafter multi-token con proyecciones W8 y `mask_embed`/`markov_w1`/`w` en BF16. La verificación especulativa es bit-exacta (`0.000e+00`) frente a decodificación plana a cualquier temperatura, según el autor.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generacion de codigo: el autor reporta rendimiento en "DSpark Code" dentro de su bake-off de servidor en vivo.
-- Decodificacion especulativa con drafter MTP DSpark integrado, con verificacion bit-exacta.
-- Batching multi-lane con prefijos compartidos (Split-KV) para servir varias secuencias en paralelo.
-- Cache de prefijo persistente en SSD (`ctest`), con restauracion en 12,8 ms para 1,5k tokens y 20,9 ms para 8k tokens en M5 Ultra.
-- Servidor compatible con la API de OpenAI en el puerto 8342, con modos `:4x-fast` y `:8x-fast` para relleno paralelo de secciones.
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Vision y audio: no disponibles.
+- Generación de texto conversacional y de prosa (pipeline `text-generation`, tag `conversational`).
+- Generación de código, con benchmarks del autor sobre prompts de código de 4k tokens.
+- Razonamiento multi-paso y agentes, implícito en el tag `speculative-decoding` y en el soporte de drafters encadenados.
+- Decodificación especulativa con dos drafters seleccionables en tiempo de ejecución (`INK_DRAFTER=dflash2|dspark|none`).
+- Procesamiento por lotes multi-lane (hasta 8 streams concurrentes con Split-KV y prefijos compartidos).
+- Caché de prefijos en SSD con restauración bit-exacta (12,8 ms para 1,5k tokens, 20,9 ms para 8k).
+- Capacidades multilingües: no disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Visión, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en MacBook Pro: con 19,91 GB de pesos mapeados y ~21,3 GB totales a 32k de contexto, el modelo cabe en un equipo de 32 GB de memoria unificada, lo que permite desplegar un asistente privado sin conexion a servicios externos.
-- Generacion de codigo en local con baja latencia: el bake-off del autor reporta 144,5 tok/s en carga de codigo en M5 Ultra y 43,6 tok/s greedy en M5 base, cifras suficientes para autocompletado interactivo y generacion de funciones en un IDE.
-- Servicio de API compatible con OpenAI para equipos pequenos: el servidor `inkling2_serve.sh` expone un endpoint en el puerto 8342, de modo que herramientas existentes que hablan el protocolo de OpenAI pueden apuntar al Mac sin cambios de codigo.
-- Procesamiento por lotes con contexto largo: con `INK_CAP=131072` y una sola lane en equipos de 32 GB, o con 8 lanes y 128k en equipos de 64-96 GB, se pueden procesar documentos largos o conversaciones extensas en una sola pasada.
-- Servicio multiusuario ligero en Mac Studio: la configuracion de 8 lanes (128k principal + 7 lanes laterales de 16k con prefijo compartido) alcanza 317,1 tok/s con `jspec` de 4 lanes y 259,0 tok/s con 4 streams en vivo, adecuada para un equipo de trabajo pequeno.
-- Relleno paralelo de secciones en pipelines de generacion estructurada: los modos `:4x-fast` y `:8x-fast` con SSE alcanzan 319,0 y 343,6 tok/s efectivos visibles, utiles para generar varias secciones de un documento de forma concurrente.
-- Reanudacion rapida de sesiones: la cache de prefijo en SSD restaura 1,5k tokens en 12,8 ms (M5 Ultra) o 23,0 ms (M5 base), lo que reduce la latencia percibida al retomar conversaciones o tareas largas.
+- Asistente de código en local sobre Mac: el modelo genera código a 62,9 tok/s en modo greedy en un MacBook Pro base M5 de 32 GB, suficiente para autocompletado interactivo y revisión de parches sin salir del portátil.
+- Servidor OpenAI-compatible en estación de trabajo Apple: `dankattn run inkling2` expone una API compatible con OpenAI en el puerto 8342, lo que permite integrarlo en herramientas que ya hablan ese protocolo sin adaptadores.
+- Procesamiento de documentos largos: con contexto de 128k y 8 capas de atención global, puede resumir o extraer información de contratos, informes o transcripciones extensas manteniendo coherencia entre secciones.
+- Generación de prosa y documentación técnica: el drafter DFlash2 alcanza 145,7 tok/s en prosa con contexto de 131k en un M5 Ultra, lo que lo hace viable para redacción asistida de documentación en lote.
+- Relleno paralelo de secciones: la función `:4x-fast`/`:8x-fast` con SSE permite generar varias secciones de un documento simultáneamente (319-343 tok/s efectivos visibles), útil para plantillas y scaffolding.
+- Atención al cliente multi-turno: la ventana de 128k y el KV cache int8 permiten mantener conversaciones largas con historial extenso sin degradar el rendimiento en un Mac de 64-96 GB.
+- Evaluación e investigación de decodificación especulativa: al incluir dos drafters conmutables y verificación bit-exacta, sirve como banco de pruebas para comparar estrategias de spec decoding sobre hardware Apple.
 
 ## Benchmarks y rendimiento
 
-Calidad frente a la referencia:
+Datos publicados por el autor en la model card (versión `v2026.11.26`, DFlash2 frente a DSpark, verificación bit-exacta):
 
-| Metrica | Resultado |
-|---|---|
-| Divergencia KL vs. proyecciones densas BF16 | 0,00042 |
-| Acuerdo top-1 vs. BF16 | 100% |
-| MMLU (este pack) | 86,23% |
-| MMLU (SGLang BF16-KV) | 85,96% |
-| MMLU (llama.cpp IQ4_NL) | 84,04% |
-| Verificacion especulativa (`vtest` / `ctest`) | 0,000e+00 (bit-exacta) |
+| Workload | DSpark (previo) | DFlash2 (nuevo) | Delta |
+|---|---|---|---|
+| Prefill 2k / 8k / 32k / 64k (M5 Ultra, MP=512) | — | 4.582 / 4.292 / 3.396 / 2.646 tok/s GPU | — |
+| Single-stream código (131k cap, M5 Ultra) | 146,0 tok/s | 154,5 tok/s | +5,9% |
+| Single-stream prosa (131k cap, M5 Ultra) | 117,5 tok/s | 145,7 tok/s | +24,0% |
+| Concurrente 4x / 8x (M5 Ultra) | 265,8 / 368,5 tok/s | 295,0 / 379,6 tok/s | +11,0% / +3,0% |
+| CLI 4k código greedy (M5 Ultra) | 279,7 tok/s | 314,8 tok/s | +12,5% |
+| CLI 4k doc greedy (M5 Ultra) | 162,7 tok/s | 183,7 tok/s | +12,9% |
+| Decode plano M=1 ctx=512 / 8k (M5 Pro 32 GB) | — | 25,3 / 24,0 tok/s wall | — |
+| Prefill 2.048 / 8.192 tok (M5 Pro 32 GB) | — | 730 / 719 tok/s GPU | — |
+| Single-stream greedy código (M5 Pro 32 GB) | 50,7 tok/s | 62,9 tok/s | +24,1% |
+| Single-stream T=1.0, min_p=0.02 (M5 Pro 32 GB) | 58,3 tok/s | 69,0 tok/s | +18,4% |
 
-Rendimiento por hardware:
-
-| Carga de trabajo | M5 Ultra Mac Studio (96 GB) | Base M5 MacBook Pro (32 GB) |
-|---|---|---|
-| Prefill 2.048 / 8.192 / 32.768 tok | 4.588 / 4.288 / 3.371 tok/s GPU | 730 / 719 tok/s GPU (2k / 8k) |
-| Decode plano M=1 (ctx 512 / 2k / 8k) | 90,6 / 88,2 / 86,9 tok/s wall | 25,3 / 24,4 / 24,0 tok/s wall |
-| Servidor en vivo: DSpark Code / Prose | 144,5 / 114,4 tok/s | 43,6 tok/s greedy; 40,1 a T=1.0 |
-| Multi-lane (`jspec` 4 lanes / 4 streams en vivo) | 317,1 / 259,0 tok/s | 65,8 tok/s (4 lanes, cap 8k) |
-| Relleno paralelo (`:4x-fast` / `:8x-fast`, SSE) | 319,0 / 343,6 tok/s efectivos visibles | no disponible |
-| Restauracion de cache de prefijo SSD (1,5k / 8k tok) | 12,8 ms / 20,9 ms | 23,0 ms (1,5k) |
-
-No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K u otros) mas alla del dato de MMLU recogido arriba en la informacion disponible.
+Calidad frente a referencia: MMLU 86,23% (SGLang BF16-KV: 85,96%; llama.cpp IQ4_NL: 84,04%), KL 0,00042 frente a proyecciones densas BF16 y 100% de acuerdo top-1. No se han publicado resultados de benchmarks estándar adicionales (HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: Apple Silicon con Metal 4 y `MetalPerformancePrimitives`. No hay soporte para CUDA, ROCm ni CPU generica.
-- Memoria unificada: 19,91 GB de pesos mapeados (incluido el overlay DSpark) mas estado GPU cableado.
-  - ~1,38 GB de estado a `cap=32k`: ~21,3 GB totales, cabe en 32 GB de RAM.
-  - ~3,37 GB de estado a `cap=128k`: ~23,3 GB totales, deja mas de 8,7 GB de margen en un MacBook Pro de 32 GB.
-  - ~13,5 GB de estado para 8 lanes (128k principal + 7 lanes laterales de 16k) en equipos de 64-96 GB.
-- Almacenamiento: ~19 GB en SSD local (`pack-00.bin` 8,0 GB, `pack-01.bin` 8,0 GB, `pack-02.bin` 2,4 GB, `pack-mtp-00.bin` 365 MB).
-- GPU recomendadas: M5 Ultra (96 GB) para maxima concurrencia y contexto largo; M5 base (32 GB) para uso individual con `INK_CAP=32768` o `131072` y `INK_LANES=1`.
-- Cabe en GPU de consumo: si, en el sentido de Apple Silicon de gama consumer (MacBook Pro M5 de 32 GB). No es compatible con RTX 4090, A100 ni H100.
-- Opciones de despliegue: exclusivamente el motor DankAttn (build via `inkling2/build_inkling2.sh`) y su servidor `server/inkling2_serve.sh`. No compatible con vLLM, llama.cpp, Ollama, TGI, MLX ni Transformers.
-- Latencia y throughput: ver tabla de benchmarks. En M5 Ultra, decode plano de 86,9-90,6 tok/s y prefill de 3.371-4.588 tok/s; en M5 base, decode de 24,0-25,3 tok/s y prefill de 719-730 tok/s.
+- Apple Silicon con Metal 4 y `MetalPerformancePrimitives`; probado en M5 Ultra 96 GB y MacBook Pro base M5 de 32 GB.
+- Memoria unificada: ~20,1 GB de pesos mapeados (con DFlash2) o ~19,9 GB (con DSpark), más ~1,30 GB de estado GPU cableado a 32k de contexto (~21,4 GB totales) o ~3,3 GB a 128k (~23,4 GB totales).
+- Configuración multi-lane: ~13,5 GB de estado GPU para 8 lanes (128k principal + 7 lanes laterales de 16k con Split-KV) en Macs de 64-96 GB o más.
+- Almacenamiento: ~19,5 GB en SSD local (`pack-00.bin` 8,0 GB, `pack-01.bin` 8,0 GB, `pack-02.bin` 2,4 GB, `pack-df2-00.bin` 543 MiB, `pack-mtp-00.bin` 365 MiB).
+- No compatible con GPU NVIDIA ni con consumer GPU x86; requiere el motor DankAttn (v2026.11.26+), no vLLM, llama.cpp, Ollama ni TGI.
+- Throughput estimado: 24-69 tok/s en MacBook Pro M5 32 GB según carga; 154-380 tok/s en M5 Ultra 96 GB según configuración.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-DankAttn-w8 | 26,4B (MoE) | hasta 131.072 | Pack DankAttn, solo Apple Silicon Metal 4 | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4B (MoE) | no disponible | Pesos upstream (Transformers y ecosistema estandar) | Apache 2.0 | Hugging Face |
-| llama.cpp IQ4_NL sobre el mismo modelo base | 26,4B (MoE) | no disponible | GGUF, multiplataforma (CPU, CUDA, Metal) | Apache 2.0 (heredada) | Ecosistema llama.cpp |
-| SGLang BF16-KV sobre el mismo modelo base | 26,4B (MoE) | no disponible | Safetensors + SGLang, GPUs NVIDIA | Apache 2.0 (heredada) | Ecosistema SGLang |
+| Inkling-2-Mini-DankAttn-w8 | 26,4B MoE (top-8 de 128) | 32k-128k | `pack-*.bin` / DankAttn (Apple Silicon) | Apache 2.0 | Hugging Face, 64 descargas |
+| thinkingmachines/Inkling-2-Mini (base) | 26,4B MoE | no disponible | safetensors / Transformers, SGLang | Apache 2.0 | Hugging Face |
+| incoai/Inkling-2-Mini-DFlash2 | drafter (5 capas Qwen3 SWA-2048) | no disponible | safetensors | no disponible | Hugging Face |
+| llama.cpp IQ4_NL (misma base, según el autor) | 26,4B MoE cuantizado | no disponible | GGUF / llama.cpp | Apache 2.0 | no disponible |
 
-La comparacion relevante es contra el modelo base y sus despliegues alternativos: este pack iguala o supera ligeramente al BF16 de SGLang en MMLU (86,23% frente a 85,96%) y supera claramente a llama.cpp IQ4_NL (84,04%), pero a cambio pierde portabilidad total: solo funciona en Apple Silicon con DankAttn.
+La comparativa de rendimiento solo está disponible frente a SGLang BF16-KV (MMLU 85,96% vs. 86,23%) y llama.cpp IQ4_NL (84,04%), ambos inferiores en calidad según el autor. No se dispone de comparación con otros modelos de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos no cargan en Transformers, MLX ni llama.cpp. Migrar a otro runtime exige volver al modelo base.
-- Dependencia de un unico motor: DankAttn es un proyecto de un solo autor (MIT), sin el respaldo ni la madurez de vLLM, llama.cpp o SGLang. Riesgo de mantenimiento y de continuidad a tener en cuenta en produccion.
-- Plataforma cerrada: requiere Apple Silicon con Metal 4. Sin soporte para NVIDIA, AMD ni CPU.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: no documentado; aplica el riesgo habitual de un modelo de 26B sin datos publicados de evaluacion de fidelidad.
-- Idiomas soportados: no disponibles. No se puede asumir un rendimiento multilingue sin evaluacion.
-- Tool calling y uso agentico: no documentados. El tag `conversational` no garantiza soporte de function calling.
-- Licencia: Apache 2.0, permite uso comercial, pero el motor DankAttn es MIT y su soporte no esta garantizado.
-- Adopcion practicamente nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de los resultados reportados por el autor.
-- Los benchmarks de rendimiento provienen exclusivamente de la model card del autor; no hay verificacion externa.
+- Formato propietario: los pesos no cargan en Transformers, MLX, llama.cpp ni vLLM; solo funcionan con DankAttn en Apple Silicon con Metal 4.
+- Dependencia de hardware: requiere Mac con memoria unificada de al menos 32 GB; no hay soporte para GPU NVIDIA, AMD ni x86.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe.
+- Sin datos sobre dataset de entrenamiento, sesgos, tasas de alucinación ni procesos de alineación (RLHF/DPO) del modelo base.
+- La cuantización NVFP4/MXFP8 de los expertos conserva los formatos upstream, pero las proyecciones densas en W8 introducen una desviación medida (KL 0,00042); para aplicaciones sensibles a la precisión conviene validar contra el modelo base.
+- El KV cache global es int8 simétrico por cabeza, lo que puede afectar a tareas de recuperación exacta en contextos muy largos.
+- Repo con 64 descargas y 0 likes: ecosistema pequeño, poca validación comunitaria y riesgo de que el formato o el motor cambien sin compatibilidad hacia atrás.
+- La licencia Apache 2.0 cubre el empaquetado, pero conviene verificar la licencia del modelo base y de los drafters (DFlash2 de incoai) antes de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Dankpaws/Inkling-2-Mini-DankAttn-w8
+- Repo Hugging Face: https://huggingface.co/Dankpaws/Inkling-2-Mini-DankAttn-w8
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio del motor DankAttn: https://github.com/Dankpaws/DankAttn
-- Revision del modelo base referenciada: commit `b85c3cfa615fc413cc9af3379f491b963f3b586a`
+- Drafter DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Motor DankAttn: https://github.com/Dankpaws/DankAttn
+- Script de instalación: https://raw.githubusercontent.com/Dankpaws/DankAttn/main/install.sh

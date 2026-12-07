@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "wsashawn/babyllava_v2_instruction_ft",
+  "slug": "wsashawn-babyllava_v2_instruction_ft",
+  "author": "wsashawn",
+  "url": "https://huggingface.co/wsashawn/babyllava_v2_instruction_ft",
+  "created_at": "2026-06-30T05:54:49.000Z",
+  "updated_at": "2026-12-07T04:32:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llava_llama",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 20,
+  "trending_score": 0,
+  "parameters": 1303149568,
+  "parameters_human": "1.30B",
+  "storage_bytes": 41701548912,
+  "storage_human": "41.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

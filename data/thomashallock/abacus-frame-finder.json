@@ -50,21 +50,21 @@
   "benchmarks": [
     {
       "task": "Abacus frame corners (4 ordered corners + presence)",
-      "dataset": "Studio abacus renders, held-back test set (seed 59003, 400 + 600 pictures)",
-      "metric": "Full-view frames found well (worst corner within 3 % of width, corners in order)",
+      "dataset": "Drawn choice sets, Studio abacus and soroban (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
+      "metric": "Studio abacus, full view, found well (development)",
+      "value": 97.1
+    },
+    {
+      "task": "Abacus frame corners (4 ordered corners + presence)",
+      "dataset": "Drawn choice sets, Studio abacus and soroban (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
+      "metric": "Soroban, full view, found well (development)",
+      "value": 93.7
+    },
+    {
+      "task": "Abacus frame corners (4 ordered corners + presence)",
+      "dataset": "Drawn choice sets, Studio abacus and soroban (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
+      "metric": "No-abacus pictures refused (development)",
       "value": 98.6
-    },
-    {
-      "task": "Abacus frame corners (4 ordered corners + presence)",
-      "dataset": "Studio abacus renders, held-back test set (seed 59003, 400 + 600 pictures)",
-      "metric": "All frames with the abacus at least partly in view, found well",
-      "value": 76.3
-    },
-    {
-      "task": "Abacus frame corners (4 ordered corners + presence)",
-      "dataset": "Studio abacus renders, held-back test set (seed 59003, 400 + 600 pictures)",
-      "metric": "No-abacus pictures refused",
-      "value": 96.9
     }
   ],
   "sources": []

@@ -2,84 +2,97 @@
 
 ## Resumen
 
-laiaric-open es un modelo de extraccion de texto a JSON (text-to-JSON) publicado por xeditai bajo licencia Apache 2.0. El repositorio que nos ocupa, `xeditai/laiaric-open-GGUF`, contiene las cuantizaciones en formato GGUF del modelo base `xeditai/laiaric-open`, pensadas para su ejecucion con llama.cpp y Ollama. El modelo se presenta como un sistema "System 1", es decir, orientado a respuestas rapidas y directas sin cadenas largas de razonamiento, especializado en extraccion estructurada.
+laiaric-open es un modelo de extracción estructurada texto-a-JSON desarrollado por xeditai, publicado bajo licencia Apache 2.0. Se trata de un modelo de tipo "System 1": está especializado en una tarea concreta (convertir texto libre en JSON conforme a un esquema) y no en razonamiento multi-paso general. Con 4.205.751.296 parámetros (aproximadamente 4,2 mil millones), se posiciona en el rango de modelos pequeños que pueden ejecutarse en hardware de consumo.
 
-Con 4.205.751.296 parametros (aproximadamente 4,2 mil millones), se situa en la franja de modelos pequenos y medianos, lo que permite desplegarlo en hardware de consumo. La model card declara un rendimiento de 46 tokens por segundo en la cuantizacion Q8_0, un dato relevante para cargas de extraccion de alta frecuencia donde la latencia importa mas que la profundidad de razonamiento.
+El repositorio documentado aquí contiene las cuantizaciones GGUF del modelo base `xeditai/laiaric-open`, pensadas para su uso con llama.cpp y Ollama. La model card reporta un rendimiento de más de 46 tokens por segundo con la cuantización Q8_0, lo que lo hace adecuado para pipelines de extracción de datos en producción donde la latencia importa.
 
-El interes actual del modelo reside en su enfoque: en lugar de competir en capacidades generales, se posiciona como una herramienta dedicada a convertir texto libre en JSON estructurado, un caso de uso muy demandado en pipelines de datos, integracion de sistemas y automatizacion de formularios. La licencia Apache 2.0 facilita su adopcion comercial sin restricciones adicionales.
+Su relevancia actual radica en el auge de los flujos de trabajo que necesitan salidas estructuradas fiables (function calling, extracción de entidades, rellenado de formularios). El modelo está diseñado para combinarse con decodificación restringida por esquema (constrained decoding), y la model card documenta resultados detallados en el benchmark JSONSchemaBench, incluyendo un procedimiento de reintento con validación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, no confirmado en la informacion) |
-| Parametros totales | 4.205.751.296 (aprox. 4,2 mil millones) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (segun el ejemplo de llama-server de la model card) |
-| Tipos de cuantizacion | Q8_0 (8,5 BPW) y Q4_K_M (5,1 BPW) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (detalles específicos no disponibles en la model card) |
+| Parametros totales | 4.205.751.296 (~4,2 mil millones) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | 8192 tokens (según el ejemplo de `llama-server -c 8192`) |
+| Tipos de cuantizacion | Q8_0 (8,5 BPW, 4,2 GB) y Q4_K_M (5,1 BPW, 2,6 GB) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (este repo); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base `xeditai/laiaric-open`. Por el numero de parametros y el ecosistema en el que se distribuye (GGUF, llama.cpp, plantilla de chat con etiquetas im_start/im_end), se trata de un transformer decoder-only compatible con el formato de chat tipo ChatML, pero esta afirmacion no se confirma explicitamente en la model card.
+La información disponible no detalla la arquitectura interna del modelo base más allá de tratarse de un transformer de aproximadamente 4,2 mil millones de parámetros. El modelo se presenta como un sistema "System 1" especializado en extracción texto-a-JSON: dado un texto fuente y un esquema, genera un objeto JSON que respeta dicho esquema, manteniendo cada valor extraído junto con su evidencia y devolviendo `null` cuando el texto no proporciona un valor.
 
-Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. La unica innovacion tecnica declarada es el enfoque "System 1": el modelo esta disenado para producir salidas estructuradas de forma directa, sin razonamiento encadenado, lo que reduce la latencia y el consumo de tokens en tareas de extraccion. La model card recomienda temperatura 0 para la generacion, lo que sugiere un ajuste orientado a la determinacion y reproducibilidad de la salida JSON.
+La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Sí documenta el formato de extracción propio del modelo (objeto `fields` de nivel superior con valores y evidencia) y su plantilla de chat con etiquetas `im_start` e `im_end`. El modelo está pensado para funcionar junto con decodificación restringida por esquema JSON en llama.cpp, lo que constituye su principal innovación práctica.
 
 ## Capacidades
 
-- Extraccion de texto a JSON: capacidad principal del modelo, orientada a convertir texto libre en estructuras JSON segun un esquema.
-- Extraccion estructurada (structured extraction): disenado para tareas de parsing y normalizacion de datos.
-- Generacion de texto: el pipeline declarado es text-generation, por lo que puede generar texto libre ademas de JSON.
-- Modo System 1: respuestas directas sin cadenas de razonamiento, con baja latencia.
-- Conversacional: la model card incluye plantilla de chat con roles user/assistant.
-- Tool calling / function calling: no disponible en la informacion.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion.
-- Capacidades multilingues: no disponibles en la informacion.
-- Vision o audio: no disponibles.
+- Generación de JSON estructurado a partir de texto libre, conforme a un esquema proporcionado.
+- Extracción de valores con evidencia asociada y uso de `null` cuando el dato no está en la fuente.
+- Decodificación restringida por esquema JSON (json_schema) en llama.cpp, que eleva la tasa de conformidad con el esquema.
+- Compatibilidad con plantilla de chat propia (turnos user/assistant).
+- Procedimiento de reintento guiado por errores del validador (hasta dos reintentos documentados).
+- Soporte de inferencia con llama.cpp y Ollama mediante los ficheros GGUF.
+- Capacidades multilingües: no disponible.
+- Tool calling, agentes, visión o audio: no disponible en la información proporcionada (el modelo está orientado a extracción estructurada, no a uso agéntico general).
 
 ## Casos de uso
 
-- Extraccion de datos de correos y documentos: el modelo convierte el cuerpo de un correo o un documento en un JSON con campos definidos (remitente, fecha, importe, conceptos), lo que permite alimentar bases de datos sin parsing manual.
-- Procesamiento de facturas y tickets: a partir de texto OCR, el modelo puede estructurar lineas de factura, totales e impuestos en un esquema JSON, aprovechando su enfoque en extraccion determinista con temperatura 0.
-- Normalizacion de formularios y encuestas: respuestas en texto libre de usuarios se transforman en campos estructurados, facilitando su carga en CRM o sistemas de gestion.
-- Pipelines de integracion de datos: el modelo actua como capa de conversion entre fuentes no estructuradas (logs, mensajes, articulos) y APIs que consumen JSON, desplegado con llama-server en un servicio interno.
-- Enriquecimiento de registros en tiempo real: con 46 tokens por segundo en Q8_0 y un modelo de 4,2 mil millones de parametros, puede procesar lotes de documentos con latencia baja en hardware de consumo o una sola GPU.
-- Clasificacion y etiquetado estructurado: extraccion de categorias, entidades y relaciones en JSON para tareas de moderacion, catalogacion o analisis de sentimiento con salida fija.
-- Despliegue en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales sin obligaciones de atribucion adicionales mas alla de la licencia.
+- Extracción de entidades en pipelines de datos: dado un texto (correo, contrato, artículo) y un esquema de campos, el modelo devuelve un JSON con los valores extraídos y su evidencia, adecuado para alimentar bases de datos o ETL.
+- Rellenado de formularios automatizado: a partir de texto libre de un usuario, generar el JSON que cumple el esquema del formulario, usando decodificación restringida para maximizar la validez.
+- Integración en APIs con function calling: el modelo puede producir argumentos JSON válidos para llamadas a funciones, combinando el esquema del endpoint con la plantilla de chat.
+- Normalización de datos no estructurados: convertir registros de texto (notas, tickets) en registros JSON normalizados con campos tipados.
+- Validación y reintento en producción: usar el procedimiento documentado (añadir el error del validador al siguiente prompt) para recuperar respuestas que fallan el esquema, con un máximo de dos reintentos.
+- Despliegue en hardware modesto: con la cuantización Q4_K_M (2,6 GB) puede ejecutarse en GPUs de consumo para tareas de extracción de bajo volumen y baja latencia.
+- Servicio local de extracción con Ollama: crear un Modelfile con temperatura 0 y la plantilla documentada para ofrecer extracción JSON en local sin dependencia de la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente declara un rendimiento de 46 tokens por segundo para la cuantizacion Q8_0, sin especificar el hardware utilizado.
+Resultados en JSONSchemaBench GitHub Easy (577 casos), con `laiaric-open-Q8_0.gguf`, llama.cpp b11836, temperatura 0 y máximo 1.024 tokens de salida:
+
+| Configuración | JSON válido | Respuestas que pasan el esquema |
+|---|---:|---:|
+| Chat sin restricciones de esquema | 537/577 (93,07%) | 125/577 (21,66%) |
+| Chat con restricciones de esquema | 570/577 (98,79%) | 540/577 (93,59%) |
+| Chat con restricciones y hasta dos reintentos | 577/577 (100,00%) | 553/577 (95,84%) |
+
+Rendimiento reportado: más de 46 tokens/s con Q8_0. La model card advierte que el 95,84% mide conjuntamente modelo, decodificador, validador y procedimiento de reintento, y que el procedimiento se desarrolló tras examinar el split de test, por lo que conviene validarlo en un split nuevo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q8_0 (4,2 GB de pesos): aproximadamente 5-6 GB de VRAM contando cache de contexto y overhead de llama.cpp.
-- VRAM estimada para Q4_K_M (2,6 GB de pesos): aproximadamente 3,5-4,5 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para Q8_0; una RTX 3060 de 12 GB, RTX 4060 Ti, RTX 4070 o superiores son suficientes. Para Q4_K_M basta con 6 GB.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas modernas con 6-8 GB o mas.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama, y cualquier runtime compatible con GGUF.
-- Latencia y throughput: 46 tokens por segundo declarados para Q8_0, sin especificar hardware. El throughput de Q4_K_M no se indica.
+- VRAM estimada: aproximadamente 4,2 GB para Q8_0 y 2,6 GB para Q4_K_M (tamaños de fichero; la VRAM real depende del contexto y del backend).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q8_0 con contexto moderado; para Q4_K_M basta con 4-6 GB.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares; también puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama; endpoints compatibles según los tags del repo.
+- Latencia y throughput: más de 46 tokens/s con Q8_0 según la model card; el resto de configuraciones no está documentado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones comparables de otros modelos de extraccion text-to-JSON en la informacion proporcionada. Se indica "no disponible" para una comparativa rigurosa. Como referencia de categoria, se trata de un modelo de 4,2 mil millones de parametros con licencia Apache 2.0, un perfil comparable al de modelos pequenos de proposito general de esa franja, pero sin datos publicados que permitan una comparacion objetiva.
+No se dispone en la información proporcionada de datos de benchmarks de modelos comparables de extracción estructurada, por lo que la comparación cuantitativa no está disponible. A modo orientativo, la categoría de modelos de ~4 mil millones de parámetros con licencia Apache 2.0 y soporte GGUF es amplia, pero no se aportan cifras que permitan una comparación rigurosa.
+
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| laiaric-open | ~4,2 mil millones | 8192 | Apache 2.0 | GGUF / safetensors |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos sobre sesgos del modelo; se desconoce su comportamiento en dominios sensibles.
-- Riesgo de alucinacion: como todo modelo generativo, puede inventar campos o valores en el JSON de salida, especialmente si el esquema no se especifica con precision.
-- Idiomas soportados no declarados: no hay garantia de calidad fuera del idioma o idiomas de entrenamiento, que no se detallan.
-- Longitud de contexto: el ejemplo de la model card usa 8192 tokens; contextos mayores no estan confirmados.
-- La recomendacion de temperatura 0 sugiere que el modelo esta calibrado para extraccion determinista; usarlo con temperaturas altas puede degradar la validez del JSON.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su soporte en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero conviene conservar el aviso de licencia y verificar las condiciones del modelo base.
-- El repositorio tiene pocas descargas (279) y ningun "like", lo que indica una adopcion limitada y poca validacion por parte de la comunidad.
+- Modelo especializado en extracción texto-a-JSON; no está pensado como modelo de chat general ni de razonamiento multi-paso.
+- El formato de extracción propio (objeto `fields` con evidencia) puede no coincidir con el esquema solicitado; la model card documenta que muchas respuestas válidas fallan el esquema por esta razón.
+- Devuelve `null` cuando el texto no contiene el valor, lo que puede no ser deseable en todos los flujos.
+- El rendimiento del 95,84% incluye decodificación restringida, validador y reintentos; sin estas piezas la tasa de conformidad cae drásticamente (21,66% sin restricciones).
+- El procedimiento de reintento se desarrolló tras examinar el split de test, con riesgo de sobreajuste a ese conjunto.
+- Idiomas soportados no documentados; el comportamiento multilingüe no está verificado.
+- Sesgos conocidos y riesgo de alucinación: no documentados explícitamente en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar el modelo base y sus condiciones.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/xeditai/laiaric-open-GGUF
 - Modelo base: https://huggingface.co/xeditai/laiaric-open
 - Repositorio GitHub: https://github.com/raycollabs/laiaric
+- Dataset JSONSchemaBench (split GitHub Easy): https://huggingface.co/datasets/epfl-dlab/JSONSchemaBench/tree/83df923/Github_easy
+- Documentación del servidor llama.cpp b11836: https://github.com/ggml-org/llama.cpp/blob/b11836/tools/server/README.md
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

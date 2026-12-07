@@ -2,95 +2,93 @@
 
 ## Resumen
 
-LvW-Ming-TTS-0.5B-MLX-4bit es una conversión a formato MLX con cuantización de 4 bits del modelo de síntesis de voz Lucasgitguy-co/LvW-Ming-TTS-0.5B, un fine-tune orientado a text-to-speech y clonación de voz. El autor de la conversión es Lucasgitguy-co y se ha realizado con la herramienta `mlx_audio.convert` (mlx-audio 0.6.6), empleando cuantización afín de 4 bits. El modelo está pensado para ejecutarse en hardware Apple Silicon a través de la librería mlx-audio.
+LvW-Ming-TTS-0.5B-MLX-4bit es una conversion al framework MLX (Apple Silicon) del modelo de sintesis de voz LvW-Ming-TTS-0.5B, un fine-tune de un modelo TTS con capacidad de clonacion de voz. Lo publica el usuario Lucasgitguy-co y esta pensado para ejecutarse en hardware Apple mediante la libreria mlx-audio. El repositorio aplica cuantizacion afina de 4 bits a los pesos originales y convierte tambien el codificador de hablante CAM++ a formato MLX.
 
-El modelo base es un transformer denso (tag "dense") de aproximadamente 1.479 millones de parámetros reales en safetensors, con soporte para siete idiomas: chino, inglés, alemán, español, francés, coreano y japonés. Incluye un encoder de hablante CAM++ (`campplus.safetensors`) para la clonación de voz, convertido con el conversor propio de mlx-audio.
+El dato mas relevante de esta ficha es que el propio autor documenta en la model card que la puerta de publicacion (release gate) ha **fallado**: el fine-tune no supera al modelo base en el conjunto de test reservado. El error medio de este modelo es del 7,11% frente al 6,99% del base, con 3 fallos de parada sobre 420 frente a 2 del base, y un empeoramiento especifico en espanol. Ademas, la comprobacion de formato tambien falla: sobre 30 frases reservadas en ingles y chino el error medio es del 9,38% frente al 6,91% del modelo PyTorch de referencia.
 
-La relevancia de esta ficha es limitada y conviene ser transparente: el propio autor declara que la compuerta de publicación ha **fallado** (release gate FAILED). El fine-tune no supera al modelo base en el conjunto de test reservado, y además la comprobación de formato también falla. El autor lo publica tal cual para que el resultado pueda inspeccionarse y recomienda usar el modelo base para uso real.
+Por tanto, se trata de un artefacto experimental publicado para inspeccion, no de un modelo recomendado para produccion. La model card recomienda explicitamente usar el modelo base para uso real. Aun asi, resulta util como referencia tecnica de como se comporta la cuantizacion 4-bit MLX sobre un TTS de ~1.479 millones de parametros con soporte para siete idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (tag "dense"), con encoder de hablante CAM++ |
-| Parametros totales | 1.479.454.868 (dato real de safetensors) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | TTS denso (no disponible el detalle exacto de la red generadora); incluye codificador de hablante CAM++ para clonacion |
+| Parametros totales | 1.479.454.868 (~1,48 mil millones, segun safetensors) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine (cuantizacion MLX) |
+| Tipos de cuantizacion | 4-bit afina (affine), conversion con mlx_audio.convert (mlx-audio 0.6.6) |
 | Idiomas soportados | zh, en, de, es, fr, ko, ja |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX) |
-| Libreria | mlx-audio (>= 0.6.1) |
-| Tamano del repo | 0.9 GB |
-| Pipeline | text-to-speech |
-| Modelo base | Lucasgitguy-co/LvW-Ming-TTS-0.5B |
+| Formato de pesos | safetensors (MLX), con `campplus.safetensors` para el codificador de hablante |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe el modelo base como un transformer denso orientado a text-to-speech, con un encoder de hablante CAM++ para la extracción de embeddings de voz que habilita la clonación. Esta versión concreta es una conversión de pesos a MLX con cuantización afín de 4 bits, realizada con mlx-audio 0.6.6. No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+La informacion disponible describe un modelo de texto a voz de tipo denso con un codificador de hablante basado en CAM++ para la clonacion de voz. El repositorio es una conversion de pesos, no un entrenamiento nuevo: se ha aplicado cuantizacion afina de 4 bits a los pesos del modelo base LvW-Ming-TTS-0.5B y se ha convertido el codificador CAM++ con el conversor propio de mlx-audio. El modelo base es, a su vez, un fine-tune del que no se detalla en la informacion proporcionada la composicion del dataset ni el numero de tokens de entrenamiento.
 
-El autor documenta explícitamente los resultados de la compuerta de publicación fijada antes del entrenamiento, y todos fallan: el error medio es del 7,11% frente al 6,99% del modelo base (regla: inferior al base); hay 3 fallos de parada sobre 420 frente a 2/420 del base (regla: no superiores); y el español empeora más de lo permitido (regla: ningún idioma más de un 10% o +0,5 puntos peor). Además, la comprobación de formato también falla: sobre 30 frases reservadas en inglés y chino, el error medio es del 9,38% frente al 6,91% del modelo PyTorch con las mismas frases y voces.
+Los detalles de entrenamiento y de fine-tuning se remiten a la carpeta `training/` del repositorio, y la calibracion aplicable se describe en `calibration/README.md`, con la herramienta `lvw-calibrate`. No se confirma en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La innovacion practica del repositorio es la portabilidad a MLX con cuantizacion 4-bit para ejecucion en Apple Silicon.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en siete idiomas: zh, en, de, es, fr, ko, ja.
-- Clonación de voz mediante audio de referencia y su transcripción exacta (`--ref_audio` y `--ref_text`).
+- Sintesis de voz (text-to-speech) a partir de texto en siete idiomas: chino, ingles, aleman, espanol, frances, coreano y japones.
+- Clonacion de voz mediante audio de referencia y su transcripcion exacta (`--ref_audio` y `--ref_text`).
 - Voces integradas predefinidas (por ejemplo, `US_Emma`).
-- Selección de idioma mediante el parámetro `--lang_code` (de, es, fr, ko, ja).
-- Ejecución en hardware Apple Silicon a través de mlx-audio.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio de entrada más allá de la referencia de voz para clonación.
+- Seleccion de idioma de salida mediante `--lang_code` (de, es, fr, ko, ja, entre otros).
+- Generacion por linea de comandos con `mlx_audio.tts.generate`.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision ni audio de entrada distinto al de referencia para clonacion.
 
 ## Casos de uso
 
-- Prototipado de TTS en Mac con Apple Silicon: permite probar rápidamente la generación de voz localmente sin GPU dedicada, usando mlx-audio y el comando `mlx_audio.tts.generate`.
-- Evaluación e inspección de un fine-tune fallido: sirve como caso de estudio reproducible de un modelo que no superó su compuerta de calidad, útil para investigadores que analicen regresiones de fine-tuning.
-- Generación de voz multilingüe de prueba: con soporte para siete idiomas, puede emplearse para generar muestras en español, francés, alemán, coreano o japonés en entornos de experimentación.
-- Clonación de voz en investigación: el encoder CAM++ permite experimentar con embeddings de hablante, siempre con consentimiento y para uso legítimo.
-- Pruebas de integración de mlx-audio: útil para validar pipelines de conversión y carga de modelos cuantizados en 4 bits en la librería.
-- Docencia y demostraciones: por su tamaño reducido (repo de 0,9 GB) y licencia MIT, encaja en talleres sobre TTS local en macOS.
+- Prototipado de TTS en Apple Silicon: permite probar rapidamente un pipeline de sintesis de voz local en un Mac con MLX, sin GPU dedicada, gracias a la cuantizacion 4-bit y al tamano de repositorio de 0,9 GB.
+- Evaluacion de cuantizacion: util como caso de estudio de como afecta la cuantizacion 4-bit MLX a la calidad de un TTS, comparando el error medio documentado (9,38% frente al 6,91% del PyTorch de referencia).
+- Investigacion sobre clonacion de voz: el codificador CAM++ permite experimentar con voces de referencia en entornos de investigacion, siempre con consentimiento.
+- Generacion de audio multilingue para pruebas internas: cubre siete idiomas, util para validar localizaciones antes de comprometerse con un modelo en produccion.
+- Docencia y demostraciones: el bajo peso del repositorio facilita su uso en talleres sobre TTS y MLX.
+- No se recomienda para atencion al cliente, doblaje comercial ni produccion, dado que la propia model card indica que el modelo base es la opcion mas segura.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de su compuerta de calidad (tasa de error media, fallos de parada y comparación por idioma), no benchmarks estándar de TTS como MOS ni WER sobre corpus públicos.
+La model card incluye una evaluacion de la puerta de publicacion y una comprobacion de formato, no benchmarks academicos estandar (MMLU, HumanEval, etc.).
 
 | Metrica | Base | Este modelo | Resultado |
 |---|---|---|---|
-| Error medio (test reservado) | 6,99% | 7,11% | FAIL |
-| Fallos de parada | 2/420 | 3/420 | FAIL |
-| Peor idioma | — | es peor | FAIL |
-| Error medio formato (30 frases en/zh) | 6,91% (PyTorch) | 9,38% | FAIL |
+| Error medio (test reservado) | 6,99% | 7,11% | FAIL (no inferior al base) |
+| Fallos de parada | 2/420 | 3/420 | FAIL (mas fallos) |
+| Idiomas con empeoramiento > 10% (+0,5 pt) | — | es peor | FAIL |
+| Error medio de formato (30 frases en/zh) | 6,91% (PyTorch) | 9,38% | FAIL |
+
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: el repo pesa 0,9 GB en cuantización de 4 bits, por lo que la inferencia requiere del orden de 1-2 GB de memoria, aunque no se dispone de una cifra oficial.
-- Hardware objetivo: Apple Silicon (MLX). No está pensado para GPU NVIDIA.
-- GPU recomendadas: no aplica en el sentido tradicional; requiere chips Apple (M1, M2, M3, M4 o superiores).
-- ¿Cabe en consumer GPU? El formato es MLX, orientado a Mac; no se documenta soporte para GPU de consumo NVIDIA.
-- Opciones de despliegue: mlx-audio (>= 0.6.1). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/unified memory estimada: el repositorio pesa 0,9 GB en 4-bit, por lo que la inferencia cabe holgadamente en memoria unificada de equipos Apple; no se dispone de cifra exacta de pico de memoria.
+- Hardware objetivo: Apple Silicon (MLX). No esta pensado para GPU NVIDIA ni CUDA.
+- Cabe en equipos de consumo Apple (Mac con chip M-series); no se especifican modelos minimos.
+- Despliegue: mediante `mlx-audio` (version 0.6.1 o superior; las versiones 0.6.0 y anteriores cargan el modelo pero pronuncian palabras incorrectas) y la CLI `mlx_audio.tts.generate`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| LvW-Ming-TTS-0.5B-MLX-4bit | 1.479 M (4-bit) | no disponible | 7 | MIT | Fine-tune fallido; solo MLX |
-| LvW-Ming-TTS-0.5B (base) | no disponible | no disponible | 7 | MIT | Recomendado por el autor frente a esta versión |
-| Otras alternativas TTS | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| LvW-Ming-TTS-0.5B-MLX-4bit (este) | ~1,48 mil millones | no disponible | 7 | MIT | Cuantizado 4-bit MLX; release gate fallido |
+| LvW-Ming-TTS-0.5B (base) | no disponible | no disponible | 7 | MIT | Modelo base; recomendado por el autor para uso real |
+| Alternativas TTS open source de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El fine-tune no supera al modelo base: error medio superior (7,11% vs 6,99%), más fallos de parada (3/420 vs 2/420) y regresión en español. El autor recomienda usar el modelo base para uso real.
-- La comprobación de formato falla: 9,38% de error medio frente al 6,91% del modelo PyTorch en las mismas frases y voces.
-- Requiere mlx-audio 0.6.1 o superior; las versiones 0.6.0 y anteriores cargan el modelo pero pronuncian palabras incorrectas.
-- Los embeddings de hablante CAM++ no se extraen automáticamente en mlx-audio.
-- La normalización de texto no está portada: hay que escribir los números como palabras.
-- Riesgo de alucinación y errores de pronunciación inherentes a un modelo que no supera su validación de calidad.
-- Solo ejecutable en el ecosistema MLX (Apple Silicon); no hay soporte documentado para otras plataformas.
-- Uso responsable: la clonación de voz y las voces integradas son para investigación y uso creativo legítimo; no suplantar a personas reales sin consentimiento, no engañar y etiquetar el audio sintético como tal.
-- Licencia MIT, que permite uso comercial, pero sin garantías de calidad dado el estado del modelo.
+- El autor declara que la puerta de publicacion ha fallado: el modelo no supera al base en error medio ni en fallos de parada.
+- El espanol empeora mas de un 10% (+0,5 pt) respecto al base, segun la regla de la model card.
+- La comprobacion de formato falla: error medio del 9,38% frente al 6,91% del modelo PyTorch en las mismas frases.
+- Requiere mlx-audio 0.6.1 o superior; versiones anteriores generan palabras incorrectas.
+- Limitaciones de la herramienta: los embeddings de hablante CAM++ no se extraen automaticamente y la normalizacion de texto no esta portada (hay que escribir los numeros como palabras).
+- Riesgo de alucinacion y errores de pronunciacion inherentes a un TTS; no se documentan sesgos especificos.
+- Uso responsable: la clonacion de voz y las voces integradas son para investigacion y creacion legitima; no suplantar personas sin consentimiento, no enganar y etiquetar el audio sintetico como tal.
+- Licencia MIT, que permite uso comercial, pero el autor desaconseja su uso en produccion por los fallos documentados.
+- Solo ejecutable en el ecosistema MLX/Apple; no hay soporte CUDA.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B-MLX-4bit
 - Modelo base: https://huggingface.co/Lucasgitguy-co/LvW-Ming-TTS-0.5B
-- Repositorio mlx-audio: https://github.com/Blaizzy/mlx-audio
+- Libreria mlx-audio: https://github.com/Blaizzy/mlx-audio
+- Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate

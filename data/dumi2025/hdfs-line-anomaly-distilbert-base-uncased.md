@@ -2,100 +2,106 @@
 
 ## Resumen
 
-Dumi2025/hdfs-line-anomaly-distilbert-base-uncased es un modelo de clasificación de texto obtenido por ajuste fino (fine-tuning completo) de distilbert/distilbert-base-uncased, orientado a la detección de anomalías a nivel de línea en logs del sistema de ficheros distribuido HDFS. Lo publica el usuario Dumi2025 en Hugging Face y su función es etiquetar cada línea de log como normal o anómala, heredando la etiqueta oficial de bloque de HDFS_v1.
+El modelo `hdfs-line-anomaly-distilbert-base-uncased` es un clasificador de texto basado en DistilBERT afinado para la deteccion de anomalias a nivel de linea en logs del sistema de ficheros distribuido HDFS (Hadoop Distributed File System). Lo desarrolla el usuario Dumi2025 y se publica en Hugging Face con pipeline `text-classification`. El problema que resuelve es concreto: dado un par formado por una linea de log y un resumen del bloque al que pertenece, el modelo predice si esa linea corresponde a un bloque normal (etiqueta 0) o anomalo (etiqueta 1), heredando la etiqueta oficial del bloque HDFS_v1.
 
-La innovación del modelo no está en la arquitectura, sino en la formulación de la entrada: en lugar de clasificar líneas aisladas, recibe un par de frases formado por la línea de log y un resumen del bloque al que pertenece (con IDs, IPs y números largos enmascarados y las plantillas de mensaje del bloque agregadas con sus recuentos). Según la model card, este contexto de bloque eleva la F1 de anomalía de 0,0530 (línea aislada) a 0,9530 en validación cruzada de 5 particiones agrupadas por bloque.
+La relevancia tecnica del modelo esta en su formulacion como clasificacion de pares de frases: no evalua la linea de forma aislada, sino enriquecida con un resumen de contexto del bloque (las distintas plantillas de mensaje del bloque con sus recuentos). Segun la model card, esta decision dispara el rendimiento: el F1 de anomalia pasa de 0,0520 en linea aislada a 0,9515 con contexto de bloque, y el ROC-AUC de 0,5381 a 0,9990. Es, por tanto, un ejemplo de como el contexto de sesion es determinante en deteccion de anomalias sobre logs.
 
-Se trata de un modelo pequeño y especializado: 66.955.010 parámetros, pesos en safetensors, repositorio de 0,3 GB y pipeline de text-classification. Su relevancia es práctica para pipelines de observabilidad y análisis de logs, donde un clasificador ligero por línea puede complementar o sustituir reglas heurísticas, a costa de depender de que se construya correctamente el resumen de bloque en tiempo de inferencia.
+El modelo es pequeno (66.955.010 parametros, unos 0,3 GB en el repositorio) y se apoya en `distilbert/distilbert-base-uncased`, lo que lo hace ligero para despliegue en CPU o GPU de consumo. La informacion disponible no incluye licencia, idiomas declarados ni resultados de benchmarks fuera de la validacion cruzada reportada por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilación de BERT), fine-tuning completo para clasificación de secuencias |
+| Arquitectura | Transformer encoder (DistilBERT, 6 capas, afinado para clasificacion de pares de frases) |
 | Parametros totales | 66.955.010 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base DistilBERT admite hasta 512 tokens, dato no confirmado en la información proporcionada) |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors en precisión original; no se documentan GGUF ni otras variantes) |
-| Idiomas soportados | no disponible (el modelo base es uncased en inglés; los logs HDFS son en inglés técnico) |
+| Longitud de contexto | no disponible (DistilBERT base admite hasta 512 tokens de entrada, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | no disponible (modelo base `distilbert-base-uncased`, orientado a ingles; no declarado por el autor) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
 | Modelo base | distilbert/distilbert-base-uncased |
-| Etiquetas | 0 = Normal, 1 = Anomaly |
-| Umbral de decisión | 0,9940 (`anomaly_threshold` en config.json) |
+| Tarea | Clasificacion de texto binaria (0 = Normal, 1 = Anomalia) |
+| Entrada | Par de frases `(linea de log, resumen de bloque)` |
+| Umbral de decision | 0,5000 (`anomaly_threshold` en config.json) |
+| Dataset | LogHub HDFS_v1, 20.000 bloques muestreados |
 | Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de DistilBERT: un transformer encoder de 6 capas obtenido por destilación de BERT-base, con 66.955.010 parámetros, sobre el que se aplica un fine-tuning completo con una cabeza de clasificación binaria. No hay innovaciones arquitectónicas propias; el valor diferencial está en el preprocesado de la entrada y en el esquema de etiquetado.
+El modelo es un DistilBERT (`distilbert-base-uncased`) con la cabeza de clasificacion adaptada a una tarea binaria sobre pares de frases. La entrada se construye con dos segmentos: la linea de log a evaluar y un resumen del bloque al que pertenece. Antes de la tokenizacion, el pipeline de preprocesado sustituye identificadores de bloque, direcciones IP y numeros largos por los tokens `BLK`, `IP` y `N` respectivamente; el resumen de bloque lista cada plantilla de mensaje del bloque una sola vez acompanada de su recuento (formato `3x mensaje ; ...`). La etiqueta asignada a cada linea es la etiqueta oficial del bloque HDFS_v1, heredada por todas sus lineas.
 
-La entrada es un par de frases `(log line, block summary)`. En ambas se sustituyen los identificadores de bloque por `BLK`, las direcciones IP por `IP` y los números largos por `N`; el resumen de bloque enumera cada mensaje del bloque una sola vez con su recuento en el formato `3x mensaje ; ...`. La etiqueta de cada línea es la etiqueta oficial de bloque de HDFS_v1, heredada por todas las líneas del bloque. El entrenamiento se realizó sobre 20.000 bloques muestreados de LogHub HDFS_v1, con fine-tuning completo, 2,0 épocas, batch 16, learning rate 5e-05 y precisión bf16 sobre una NVIDIA RTX PRO 4500 Blackwell (RunPod), en la ejecución `distilbert-hdfs-linectx-42` del 11 de noviembre de 2026. No se documenta en la información disponible el uso de RLHF, DPO ni de un conjunto de validación independiente distinto de la validación cruzada reportada.
+El entrenamiento consistio en un fine-tuning completo durante 2,0 epocas, con batch de 16, learning rate de 5e-05 y precision bf16, ejecutado en una NVIDIA RTX PRO 4500 Blackwell (RunPod) bajo el identificador de ejecucion `distilbert-hdfs-linectx-42` el 2026-11-11. La model card no documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa; se trata de un ajuste supervisado estandar sobre el dataset LogHub HDFS_v1 (20.000 bloques muestreados). La innovacion tecnica destacable no esta en la arquitectura, sino en la ingenieria de la entrada: la incorporacion del resumen de contexto del bloque como segundo segmento del par.
 
 ## Capacidades
 
-- Clasificación binaria de líneas de log HDFS en normal o anómala, con salida de probabilidad y umbral de decisión configurable (0,9940 por defecto).
-- Aprovechamiento de contexto de bloque: la misma línea puede clasificarse de forma distinta según el resumen del bloque en el que aparece, lo que permite detectar anomalías que solo son visibles en secuencia.
-- Normalización de entidades volátiles (IDs de bloque, IPs, números largos) para reducir el ruido y favorecer la generalización entre bloques.
-- No soporta tool calling ni function calling.
+- Clasificacion binaria de lineas de log HDFS en normal o anomalo, con etiqueta heredada del bloque.
+- Clasificacion de pares de frases: aprovecha el resumen de contexto del bloque para desambiguar lineas que aisladas serian normales.
+- Preprocesado integrado de entidades: normalizacion de IDs de bloque, IPs y numeros largos a tokens genericos.
+- Deteccion de anomalias a nivel de linea dentro de un flujo de logs, con umbral de decision configurable (0,5 por defecto).
+- No soporta tool calling ni function calling: es un clasificador, no un modelo generativo.
 - No soporta razonamiento multi-paso ni comportamiento de agente.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe no documentada; el vocabulario uncased del modelo base y el dominio (logs HDFS en inglés técnico) apuntan a un uso en inglés.
+- Capacidades multilingues: no disponibles; el modelo base es uncased en ingles y la tarea es especifica de logs HDFS.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Monitorización de clusters HDFS en producción: el modelo etiqueta cada línea de log con su probabilidad de anomalía y permite alertar sobre bloques con líneas anómalas, usando el resumen de bloque que ya se puede construir a partir del flujo de logs.
-- Enriquecimiento de pipelines de observabilidad: integrado como etapa de clasificación por línea dentro de sistemas tipo ELK o Loki, marca líneas sospechosas antes de que lleguen a los dashboards o al sistema de alertas.
-- Triaje previo a análisis forense: al reducir el volumen de líneas candidatas mediante el umbral de 0,9940, el equipo de guardia puede revisar solo las líneas señaladas en lugar de miles de líneas normales.
-- Detección de fallos silenciosos en bloques: al condicionar la clasificación al resumen del bloque, detecta patrones anómalos que una línea aislada no revela, como secuencias de reintentos o mensajes de error poco frecuentes combinados.
-- Generación de datasets etiquetados: el modelo puede usarse para preetiquetar logs HDFS de nuevos entornos y acelerar la creación de conjuntos de entrenamiento supervisados, con revisión humana de las predicciones de alta confianza.
-- Validación de reglas heurísticas: comparar las predicciones del modelo con las reglas existentes de detección permite identificar reglas obsoletas o falsos positivos sistemáticos en el sistema de monitorización.
+- Monitorizacion de clusters HDFS en produccion: el modelo se integra en el pipeline de recoleccion de logs para clasificar cada linea como normal o anomalia, usando el resumen del bloque como contexto; es adecuado porque su F1 de anomalia con contexto (0,9515) supera ampliamente el de la linea aislada (0,0520).
+- Alertado temprano de fallos de bloque: al heredar la etiqueta del bloque, permite detectar bloques anomalos antes de que se materialicen en fallos visibles, con recall de anomalia de 0,9967.
+- Triaje de logs en sistemas de observabilidad: se puede desplegar como etapa previa a un sistema de alertas para reducir el ruido, filtrando lineas normales y derivando solo las anomalas a revision humana.
+- Analisis forense de incidentes: dado un bloque sospechoso, el modelo clasifica cada una de sus lineas para localizar las plantillas de mensaje que disparan la anomalia, gracias al resumen de contexto que lista cada mensaje con su recuento.
+- Validacion de pipelines de datos: en entornos de ingenieria de datos, se puede usar para verificar que los bloques escritos por jobs ETL no presentan patrones anomalos antes de publicarlos.
+- Benchmark interno de deteccion de anomalias: sirve como linea base ligera (0,3 GB, 66,9 M de parametros) para comparar con modelos mas grandes o con enfoques sin contexto de bloque en tareas de log anomaly detection.
+- Clasificacion en CPU o GPU de consumo: por su tamano, es viable en entornos con recursos limitados, por ejemplo en el propio nodo de datos o en un contenedor junto al agente de logs.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card, validación cruzada de 5 particiones agrupadas por bloque, evaluados por línea de log:
+Resultados reportados por el autor en validacion cruzada de 5 folds por bloque, a nivel de linea de log y con umbral de decision de 0,5:
 
 | Metrica | Con contexto de bloque | Linea aislada |
 |---|---|---|
-| f1_anomaly | 0,9530 | 0,0530 |
-| precision_anomaly | 0,9215 | 0,0279 |
-| recall_anomaly | 0,9867 | 0,5239 |
-| roc_auc | 0,9990 | 0,5381 |
-| F1 IC 95 % (bootstrap por bloque) | [0,9247, 0,9732] | no disponible |
-| Umbral de decisión | 0,9940 | no disponible |
+| F1 anomalia | 0,9515 | 0,0520 |
+| Precision anomalia | 0,9102 | 0,0272 |
+| Recall anomalia | 0,9967 | 0,5958 |
+| ROC-AUC | 0,9990 | 0,5381 |
+| IC 95 % del F1 (bootstrap por bloque) | [0,9227, 0,9724] | no disponible |
 
-No se han publicado resultados frente a otros modelos de detección de anomalías en logs (DeepLog, LogAnomaly, LogBERT u otros) en la información disponible.
+Todas las puntuaciones estan agregadas sobre los cinco folds de test al umbral almacenado de 0,5. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un clasificador de logs.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 66,96 M de parámetros; en fp32 ocupa aproximadamente 0,27 GB de pesos, en fp16 unos 0,13 GB y en int8 unos 0,07 GB. Sumando activaciones y overhead de runtime, cabe holgadamente en cualquier GPU con 2 GB o más.
-- GPU recomendadas: para lotes grandes, una NVIDIA A100, H100 o L4; para despliegues modestos, una RTX 4090, RTX 3090 o incluso una T4. El entrenamiento reportado se hizo en una RTX PRO 4500 Blackwell.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3060, RTX 4060, etc.), y también en CPU para volúmenes moderados.
-- Opciones de despliegue: al ser un modelo de transformers con pesos safetensors, es compatible con Hugging Face Transformers, Text Embeddings Inference (TEI) y servidores de inferencia basados en transformers; no se documentan artefactos GGUF ni soporte verificado en llama.cpp u Ollama, por lo que su uso en esas herramientas requeriría conversión propia.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera un throughput alto en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: en torno a 0,3 GB en fp32 para los pesos (66,9 M de parametros), con overhead adicional de activaciones y tokenizador; cabe holgadamente en cualquier GPU moderna.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier modelo consumer es suficiente (RTX 3060, RTX 4090, etc.). El autor entreno en una NVIDIA RTX PRO 4500 Blackwell, pero la inferencia no necesita ese hardware.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer con al menos 1-2 GB de VRAM libre, e incluso en CPU.
+- Opciones de despliegue: transformers (PyTorch), pipelines de Hugging Face, ONNX Runtime, y servidores de inferencia ligeros como TorchServe o FastAPI con transformers. No se documenta soporte especifico para vLLM, llama.cpp u Ollama (son herramientas orientadas a modelos generativos, no a este clasificador).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera baja latencia en CPU y alta en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dumi2025/hdfs-line-anomaly-distilbert-base-uncased | 66,96 M | no disponible | Clasificación de línea con contexto de bloque (HDFS) | no disponible | Hugging Face, safetensors |
-| distilbert/distilbert-base-uncased | 66,96 M | 512 tokens (modelo base) | Modelo general de lenguaje, sin fine-tuning para logs | Apache 2.0 (modelo base) | Hugging Face |
-| Modelos de detección de anomalías en logs (DeepLog, LogAnomaly, LogBERT) | no disponible | no disponible | Detección secuencial o semántica de anomalías en logs | no disponible | Repositorios de investigación, no comparables directamente en esta ficha |
+No se dispone de datos de benchmarks ni de comparaciones publicadas con otros modelos de deteccion de anomalias en logs HDFS en la informacion proporcionada. Como referencia estructural, se compara con su modelo base:
 
-No se dispone de datos de rendimiento de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| hdfs-line-anomaly-distilbert-base-uncased | 66,9 M | no disponible | Clasificacion de lineas de log HDFS con contexto de bloque | no disponible | Hugging Face |
+| distilbert-base-uncased | 66,9 M | 512 tokens (estandar) | Modelo base de lenguaje enmascarado | Apache 2.0 (segun el modelo original) | Hugging Face |
+| Alternativas de log anomaly detection | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen en la informacion disponible otros modelos comparables de la misma categoria con los que establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El rendimiento reportado (F1 de anomalía 0,9530) depende críticamente de disponer del resumen de bloque correcto en tiempo de inferencia; sin él, la F1 cae a 0,0530, lo que hace el modelo prácticamente inútil en modo de línea aislada.
-- El modelo se entrenó y evaluó únicamente sobre HDFS_v1 (20.000 bloques muestreados); no hay evidencia de generalización a otros sistemas de logs (Hadoop genérico, Spark, sistemas de microservicios) ni a otros formatos.
-- La etiqueta de anomalía se hereda del bloque, de modo que una línea normal dentro de un bloque anómalo se etiqueta como anómala; esto puede generar ruido en el etiquetado a nivel de línea y sesgar el modelo hacia el recall (0,9867) frente a la precisión (0,9215).
-- El umbral de decisión de 0,9940 es muy alto y está calibrado para este conjunto; en producción puede requerir recalibración según la distribución de logs del entorno.
-- No hay información sobre sesgos, riesgos de alucinación en el sentido generativo (el modelo no genera texto) ni sobre la licencia, por lo que el uso comercial no está garantizado y debe consultarse con el autor.
-- El modelo base es uncased y de dominio inglés; no se documenta soporte multilingüe.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; no hay evidencia de uso en producción ni de mantenimiento posterior.
+- Dominio muy restringido: el modelo esta entrenado exclusivamente sobre logs HDFS_v1; no se espera que generalice a otros sistemas de logs sin reentrenamiento.
+- Dependencia critica del contexto de bloque: sin el resumen de bloque, el rendimiento cae drasticamente (F1 de 0,9515 a 0,0520), por lo que el pipeline de preprocesado es imprescindible.
+- Riesgo de alucinacion: al ser un clasificador, no genera texto; el riesgo equivalente es la clasificacion erronea de lineas normales como anomalas (falsos positivos, precision de 0,9102) o viceversa.
+- Sesgos conocidos: no documentados por el autor; el modelo hereda los sesgos del dataset HDFS_v1 y del corpus de entrenamiento de DistilBERT.
+- Limitaciones de idioma: el modelo base es uncased en ingles y la tarea es especifica de logs en ingles; no se declaran idiomas soportados.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es un caveat importante para produccion.
+- Umbral de decision fijado en 0,5: puede requerir recalibracion segun el coste relativo de falsos positivos y falsos negativos en cada entorno.
+- Datos de validacion limitados: 20.000 bloques muestreados y validacion cruzada de 5 folds; no hay evaluacion en un conjunto de test independiente ni en produccion.
+- Fecha de creacion y actualizacion en el futuro (2026): conviene verificar la procedencia y la vigencia del repositorio antes de adoptarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Dumi2025/hdfs-line-anomaly-distilbert-base-uncased
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
-- Dataset LogHub HDFS_v1: https://doi.org/10.5281/zenodo.8196385
+- Dataset LogHub HDFS_v1 (DOI): https://doi.org/10.5281/zenodo.8196385

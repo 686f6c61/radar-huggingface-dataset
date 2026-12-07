@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Mubit-Qwen3-8B-Policy-Router es un ajuste fino de Qwen/Qwen3-8B orientado a una tarea muy concreta: el enrutamiento estructurado de incidencias y alertas en formato JSON, con etiquetado de cumplimiento normativo (PCI, PII, HIPAA, SOC2, GDPR) y resistencia a inyeccion de prompts. Lo desarrolla MubitLabs mediante una tecnica propia de "programacion en el espacio de pesos" (actualizaciones tipo highway 2D proyectadas sobre el subespacio nulo, integradas directamente en los pesos `.safetensors`, sin adaptadores en tiempo de ejecucion). El resultado es un checkpoint BF16 autonomo de 8.190 millones de parametros que se carga con `transformers` o vLLM sin dependencias adicionales.
+Mubit-Qwen3-8B-Policy-Router es un ajuste fino supervisado de Qwen/Qwen3-8B publicado por MubitLabs, orientado a triaje estructurado de incidentes: clasificacion de severidad, asignacion de equipos, etiquetado de cumplimiento normativo (PCI, PII, HIPAA, SOC2, GDPR) y resistencia a inyeccion de prompts. El modelo devuelve un unico objeto JSON con esquema fijo en una sola pasada, sin cadena de razonamiento, lo que lo hace adecuado para rutado de baja latencia en pipelines de operaciones y seguridad.
 
-Su relevancia practica esta en que mejora de forma medible el rendimiento del modelo base en modo no-thinking (`enable_thinking=False`), que es el regimen de baja latencia tipico de produccion: +9,9 pp en coincidencia exacta de esquema completo y +14,3 pp en robustez de cumplimiento bajo perturbaciones, con ganancias menores pero positivas en IFEval y MMLU. A cambio, degrada el modo thinking, por lo que no sustituye al modelo base en tareas que requieran cadena de razonamiento larga.
+Se distribuye como checkpoint standalone de 8.190.735.360 parametros (16,38 GB en BF16, cinco shards safetensors), sin adaptadores LoRA ni ficheros de modelado personalizados, y no requiere `trust_remote_code`. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-El modelo esta pensado para un unico pase rapido: recibe una alerta y devuelve un objeto JSON con severidad, equipo primario, equipos secundarios, flags de cumplimiento, escalado y resumen. Es, por tanto, una pieza de infraestructura para pipelines de triaje automatizado mas que un asistente generalista.
+Su relevancia practica esta en que mejora al modelo base en tareas de rutado con esquema completo (+9,9 pp de exact match en `hand/router` con thinking desactivado) y en robustez frente a perturbaciones (+14,3 pp en precision de cumplimiento) manteniendo, e incluso mejorando ligeramente, capacidades generales como IFEval (83,2 %) y MMLU (76,8 %). El coste es una perdida marcada de rendimiento cuando se activa el modo thinking, que el autor desaconseja para esta tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3-8B), pesos BF16 sin adaptadores |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (configuracion recomendada en vLLM con `--max-model-len 32768`); contexto nativo del base Qwen3-8B: no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (el checkpoint publicado es BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); tamano del repo 27,5 GB |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino supervisado sobre Qwen/Qwen3-8B |
+| Parametros totales | 8.190.735.360 (8B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de despliegue con vLLM; la model card no declara una longitud nativa distinta) |
+| Tipos de cuantizacion | no disponible (el autor solo documenta BF16; al ser un Qwen3 estandar son aplicables las cuantizaciones habituales del ecosistema, pero no estan validadas por el autor) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (5 shards, BF16, 16,38 GB) |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen3-8B, un transformer decoder-only denso de 8,19 mil millones de parametros con soporte nativo de modo thinking mediante etiquetas think. Sobre esa base, MubitLabs aplica lo que denomina "direct weight-space programming": actualizaciones de tipo highway en dos dimensiones, proyectadas sobre el subespacio nulo de representaciones (ROM-nullspace-projected), que se hornean directamente en los tensores `.safetensors`. No hay LoRA, adaptadores PEFT ni codigo remoto implicado (`trust_remote_code=False` en el ejemplo oficial).
+El modelo hereda la arquitectura transformer decoder-only de Qwen3-8B, con atencion por cabezas de consulta agrupadas (GQA) y soporte nativo de plantilla de chat con conmutador de modo thinking. El ajuste anade un comportamiento de "router": dado un mensaje de sistema con instrucciones de esquema y una alerta de entrada, el modelo emite un unico objeto JSON crudo con las claves `severity`, `primary_team`, `secondary_teams`, `compliance_flags`, `escalate` y `summary`.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos figuran como no disponibles. Lo que si se documenta es el protocolo de evaluacion: decodificacion greedy (`temperature=0.0`), intervalos de confianza bootstrap pareados al 95 % y conjuntos de test propios (`hand/router` con n=172 y `hand/router_perturb` con n=440). La innovacion tecnica destacable es precisamente el metodo de edicion de pesos, que permite distribuir un unico artefacto estandar sin infraestructura de adaptadores, y el foco explicito en robustez frente a inyeccion de prompts y en el etiquetado de cumplimiento.
+El autor no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; la model card solo describe el resultado como un ajuste fino que mejora el exact match de esquema completo y la precision de cumplimiento bajo perturbaciones. La innovacion tecnica declarada es el uso de decodificacion greedy (`temperature=0.0`) en modo no-thinking (`enable_thinking=False`) para obtener salida estructurada en una sola pasada, con evaluacion mediante intervalos de confianza bootstrap pareados al 95 % sobre conjuntos de 172, 440, 541 y 969 ejemplos segun el benchmark.
 
 ## Capacidades
 
-- Generacion de JSON estructurado de un solo pase para triaje de incidencias: claves `severity`, `primary_team`, `secondary_teams`, `compliance_flags`, `escalate`, `summary`.
+- Generacion de JSON estructurado con esquema fijo en una sola pasada, sin razonamiento intermedio.
+- Triaje de incidentes: asignacion de severidad, equipo primario y equipos secundarios.
 - Etiquetado de cumplimiento normativo: PCI, PII, HIPAA, SOC2 y GDPR.
-- Resistencia a inyeccion de prompts en modo no-thinking (4,8x respecto al base segun la model card).
-- Generalizacion entre politicas de enrutamiento distintas (5x en el benchmark propio).
-- Decision de escalado (`escalate`) con precision del 85,2 % en el conjunto perturbado.
-- Instrucciones generales e ingles conversacional preservados (IFEval 83,2 %).
-- Conocimiento general preservado (MMLU 76,8 %).
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Capacidades de agente multi-paso: no soportadas de forma fiable (el modelo esta disenado para un unico pase).
-- Vision y audio: no disponibles.
-- Multilingue: limitado a ingles.
-- Modo thinking: tecnicamente presente (hereda las etiquetas think de Qwen3) pero contraindicado; el rendimiento cae en ese regimen.
+- Decision de escalado (`escalate`) con umbrales implicitos aprendidos del dataset de ajuste.
+- Resistencia a inyeccion de prompts: mejora de 4,5 % a 21,7 % (4,8x) en `hand/router` con thinking desactivado.
+- Generalizacion entre politicas: de 10,0 % a 50,0 % (5x) en el mismo conjunto.
+- Capacidades generales retenidas: instrucciones (IFEval 83,2 %) y conocimiento (MMLU 76,8 %).
+- Soporte de tool calling / function calling: no documentado de forma explicita; la salida JSON puede consumirse como payload de herramientas, pero el autor no declara entrenamiento especifico en function calling.
+- Capacidades de agente multi-paso: no soportadas por diseno (el modelo esta optimizado para una unica pasada sin thinking).
+- Multilingue: solo ingles declarado.
+- Modo thinking: disponible por herencia de Qwen3, pero con rendimiento degradado en la tarea objetivo (ver benchmarks).
 
 ## Casos de uso
 
-- Triaje automatizado de alertas de produccion: el modelo recibe el texto de una alerta (por ejemplo, un webhook devolviendo HTTP 502) y devuelve un JSON con severidad y equipo responsable en un unico pase, lo que encaja en pipelines de on-call con latencia de milisegundos a segundos.
-- Enrutamiento con conciencia de cumplimiento: al detectar menciones a datos de tarjetas o datos personales, emite los flags PCI o PII junto con el equipo destino, lo que permite dirigir el ticket al flujo regulatorio correcto sin post-procesado adicional.
-- Defensa frente a inyeccion de prompts en entradas no confiables: su endurecimiento especifico (21,7 % frente a 4,5 % del base en el benchmark propio) lo hace util en bandejas de entrada donde el texto del usuario puede contener instrucciones maliciosas.
-- Pre-filtro en sistemas de ticketing: clasificacion previa de incidencias antes de un LLM mayor, reduciendo coste y latencia del pipeline global al resolver el enrutamiento en un modelo de 8B.
-- Generacion de payloads para automatizacion (SOAR): el JSON de salida se puede validar contra un esquema y alimentar directamente acciones como abrir un incidente en PagerDuty o escalar a un equipo secundario.
-- Clasificacion de cumplimiento en lotes: etiquetado masivo de registros o logs para detectar exposicion de datos regulados, aprovechando que el modelo conserva MMLU e IFEval y no ha sufrido olvido catastrofico.
-- Evaluacion de robustez de politicas internas: usar el conjunto de perturbaciones como banco de pruebas para comparar variantes de la politica de enrutamiento antes de desplegarlas.
+- Triaje automatizado de alertas de seguridad: el modelo recibe el texto de la alerta y devuelve severidad, equipo responsable y equipos de apoyo en JSON, lo que permite enrutar tickets en un SIEM o sistema de incidencias sin postprocesado de lenguaje natural.
+- Clasificacion de cumplimiento en soporte al cliente: al detectar menciones de datos de tarjeta, identificadores personales o informacion sanitaria, el modelo etiqueta el ticket con `PCI`, `PII`, `HIPAA`, `SOC2` o `GDPR` y activa el flujo de escalado correspondiente.
+- Enrutado de incidencias en guardia 24/7: con `enable_thinking=False` y decodificacion greedy, la latencia es la de una generacion corta (256 tokens maximos en el ejemplo), adecuada para un servicio de rutado con SLA de segundos.
+- Defensa frente a inyeccion de prompts en canales no confiables: el ajuste eleva la resistencia de 4,5 % a 21,7 % en el conjunto de evaluacion, por lo que puede usarse como primera capa de filtrado antes de un LLM conversacional mas expuesto.
+- Normalizacion de tickets heterogeneos: la mejora de +14,3 pp en `router_perturb` (440 ejemplos con perturbaciones) indica que el modelo mantiene el esquema ante entradas ruidosas, util en pipelines que ingieren correos, mensajes de chat y alertas de monitorizacion sin formato uniforme.
+- Generacion de resumenes operativos: la clave `summary` del esquema produce una sintesis breve del incidente que puede insertarse directamente en el ticket o en el canal de notificacion del equipo.
+- Evaluacion de politicas de rutado antes de desplegarlas: al generalizar entre politicas (de 10 % a 50 %), el modelo sirve para probar cambios en las reglas de triaje sin reentrenar, comparando la salida JSON con la politica esperada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, decodificacion greedy (`temperature=0.0`), intervalos de confianza bootstrap pareados al 95 %; el asterisco indica significacion estadistica.
+Resultados publicados por el autor con decodificacion greedy (`temperature=0.0`) e intervalos de confianza bootstrap pareados al 95 %; el asterisco indica significacion estadistica.
 
-| Benchmark | Modo | Metrica | n | Base Qwen3-8B | Mubit Router-8B | Delta pareado [IC 95 %] | Gana / Pierde |
-|---|---|---|---:|---:|---:|---|---:|
-| hand/router | think=off | exact_all | 172 | 29,1 % | 39,0 % | +9,9 pp [+2,9, +16,9]* | 31 / 14 |
-| hand/router | think=off | compliance_exact | 172 | 69,8 % | 76,7 % | +7,0 pp [+1,7, +12,8]* | 18 / 6 |
-| hand/router | think=off | escalate_acc | 172 | 79,7 % | 81,4 % | +1,7 pp [-2,3, +5,8] | 8 / 5 |
-| hand/router_perturb | think=off | compliance_exact | 440 | 65,0 % | 79,3 % | +14,3 pp [+11,1, +17,7]* | 65 / 2 |
-| hand/router_perturb | think=off | escalate_acc | 440 | 80,9 % | 85,2 % | +4,3 pp [+1,6, +7,3]* | 29 / 10 |
-| hand/router_perturb | think=off | exact_all | 440 | 36,4 % | 39,5 % | +3,2 pp [-1,4, +8,2] | 67 / 53 |
-| hand/router | think=on | exact_all | 171 | 56,1 % | 43,3 % | -12,9 pp [-21,6, -4,1]* | 20 / 42 |
-| IFEval | think=off | strict all | 541 | 81,5 % | 83,2 % | +1,7 pp [-0,7, +4,1] | 28 / 19 |
-| MMLU | think=off | accuracy | 969 | 75,6 % | 76,8 % | +1,1 pp [-1,1, +3,3] | 57 / 46 |
+| Benchmark | Modo | Metrica | n | Qwen3-8B base | Mubit-Qwen3-8B-Policy-Router | Delta pareado [IC 95 %] | Victorias / derrotas |
+| --- | --- | --- | ---: | ---: | ---: | --- | ---: |
+| `hand/router` | think=off | exact_all | 172 | 29,1 % | 39,0 % | +9,9 pp [+2,9, +16,9]* | 31 / 14 |
+| `hand/router` | think=off | compliance_exact | 172 | 69,8 % | 76,7 % | +7,0 pp [+1,7, +12,8]* | 18 / 6 |
+| `hand/router` | think=off | escalate_acc | 172 | 79,7 % | 81,4 % | +1,7 pp [-2,3, +5,8] | 8 / 5 |
+| `hand/router_perturb` | think=off | compliance_exact | 440 | 65,0 % | 79,3 % | +14,3 pp [+11,1, +17,7]* | 65 / 2 |
+| `hand/router_perturb` | think=off | escalate_acc | 440 | 80,9 % | 85,2 % | +4,3 pp [+1,6, +7,3]* | 29 / 10 |
+| `hand/router_perturb` | think=off | exact_all | 440 | 36,4 % | 39,5 % | +3,2 pp [-1,4, +8,2] | 67 / 53 |
+| `hand/router` | think=on | exact_all | 171 | 56,1 % | 43,3 % | -12,9 pp [-21,6, -4,1]* | 20 / 42 |
+| IFEval | think=off | Strict all | 541 | 81,5 % | 83,2 % | +1,7 pp [-0,7, +4,1] | 28 / 19 |
+| MMLU | think=off | Accuracy | 969 | 75,6 % | 76,8 % | +1,1 pp [-1,1, +3,3] | 57 / 46 |
 
-Datos adicionales citados en la model card: resistencia a inyeccion de prompts 4,5 % → 21,7 % (4,8x) en `hand/router` think=off, y generalizacion entre politicas 10,0 % → 50,0 % (5x). En modo think=on la resistencia a inyeccion sube de 27,3 % a 36,4 %, pero el rendimiento global de enrutamiento cae.
+Ademas, el autor reporta en modo `enable_thinking=False` sobre `hand/router` un aumento de la generalizacion entre politicas del 10,0 % al 50,0 % (5x) y de la resistencia a inyeccion de prompts del 4,5 % al 21,7 % (4,8x).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en BF16: aproximadamente 16,4 GB solo para pesos, mas overhead de KV cache; en la practica se recomienda un minimo de 24 GB para contexto corto y 40-48 GB para ventanas largas.
-- GPU profesionales: A100 40/80 GB, H100 80 GB, L40S 48 GB; una sola GPU es suficiente para BF16 con contexto moderado.
-- GPU de consumo: cabe en RTX 4090 (24 GB) y RTX 3090 (24 GB) en BF16 con contexto limitado; en GPUs de 16 GB requeriria cuantizacion, no documentada por el autor.
-- Despliegue: vLLM (`vllm serve ... --dtype bfloat16 --max-model-len 32768`), transformers con `device_map="auto"`, y TGI por compatibilidad de tags (`text-generation-inference`, `endpoints_compatible`). No se publican pesos GGUF, por lo que llama.cpp y Ollama no estan soportados de forma directa salvo conversion manual.
-- Latencia y throughput: no disponibles de forma numerica; la model card indica que el modo think=on implica aproximadamente 5x mas latencia, lo que situa el modo recomendado (think=off) como el de menor coste por peticion.
+- VRAM estimada en BF16: aproximadamente 16,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda un minimo de 24 GB para contexto moderado.
+- GPU profesionales: A100 40/80 GB, H100 80 GB, L40S 48 GB y A10G 24 GB son suficientes para BF16 con contexto de 32K ajustando `max-model-len`.
+- GPU de consumo: cabe en RTX 4090 (24 GB) y RTX 3090 (24 GB) en BF16 con contexto reducido; en GPUs de 16 GB o menos es necesario cuantizar, aunque el autor no publica checkpoints cuantizados ni validacion de calidad en cuantizacion.
+- Despliegue: el autor documenta vLLM (`vllm serve ... --dtype bfloat16 --max-model-len 32768`) y transformers con `device_map="auto"`; al ser un Qwen3 estandar sin codigo remoto, es compatible con llama.cpp, Ollama y TGI, aunque sin validacion oficial del autor.
+- Latencia y throughput: no disponibles. El ejemplo de uso limita la generacion a 256 tokens nuevos con decodificacion greedy, lo que acota la latencia al coste de un prefill mas una generacion corta.
+- Almacenamiento: 27,5 GB de repositorio; 16,38 GB de pesos en BF16 repartidos en 5 shards.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mubit-Qwen3-8B-Policy-Router | 8,19 B | 32.768 (recomendado) | Enrutamiento JSON y cumplimiento, no-thinking | Apache 2.0 | Hugging Face, 648 descargas |
-| Qwen/Qwen3-8B (base) | 8,19 B | no disponible en la informacion proporcionada | Modelo generalista con modo thinking | Apache 2.0 | Hugging Face |
-| Alternativas especializadas en JSON estructurado de 7-8 B | no disponible | no disponible | Salida estructurada generica | no disponible | no disponible |
+| --- | --- | --- | --- | --- | --- |
+| Mubit-Qwen3-8B-Policy-Router | 8,19B | 32.768 (segun ejemplo de despliegue) | Ajuste para rutado JSON y cumplimiento | Apache 2.0 | Hugging Face, 689 descargas |
+| Qwen/Qwen3-8B (base) | 8B | contexto nativo de Qwen3 | Modelo generalista con modo thinking | Apache 2.0 | Hugging Face |
+| Alternativas especializadas en salida estructurada de 7-8B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion mas relevante es contra su propio modelo base: Mubit mejora el enrutamiento y el cumplimiento en modo no-thinking a costa de degradar el modo thinking. No se dispone de datos de benchmarks frente a otros modelos de la misma categoria en la informacion proporcionada.
+La comparacion directa relevante es contra el modelo base: el ajuste gana en rutado con thinking desactivado y en retencion general (IFEval, MMLU), pero pierde 12,9 pp en exact match cuando se activa thinking, por lo que no sustituye al base en tareas que requieran razonamiento extendido. No se dispone de datos de otros modelos especializados en rutado de incidentes para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modo thinking contraindicado: usar `enable_thinking=True` degrada el enrutamiento (-12,9 pp en `exact_all`); el autor recomienda explicitamente no hacerlo y emplear el base Qwen3-8B si se necesita cadena de razonamiento.
-- Enrutamiento libre sin politica: 0 % de acierto segun la model card; el modelo requiere un contexto de politica bien definido.
-- Multi-turno largo: solo 10 % de acierto en enrutamiento multi-turno; esta disenado para un unico pase.
-- Validacion obligatoria: siempre hay que validar el JSON emitido contra el esquema de produccion antes de actuar, ya que puede producir payloads invalidos.
-- Solo ingles: no se ha entrenado ni evaluado en castellano ni en otros idiomas.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion; los datos de MMLU e IFEval son de retencion general, no de fidelidad factual en produccion.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible.
-- Seguridad: las suites HarmBench y XSTest no se han vuelto a ejecutar en este checkpoint v3, por lo que no hay garantias actualizadas de seguridad.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se distribuye "tal cual".
-- Fecha de publicacion: el checkpoint figura creado el 29 de noviembre de 2026, dato que conviene verificar antes de adoptarlo en produccion.
+- Solo ingles declarado: las entradas en castellano u otros idiomas no estan cubiertas por la evaluacion y el rendimiento es incierto.
+- El modo thinking degrada el rendimiento en la tarea objetivo (-12,9 pp en exact match); debe usarse con `enable_thinking=False`.
+- El esquema de salida esta fijado por el prompt de sistema del ejemplo; desviarse de ese esquema o de las etiquetas de cumplimiento puede reducir la precision.
+- Riesgo de alucinacion en la clave `summary` y en la asignacion de equipos cuando la alerta es ambigua; el autor no reporta tasas de error por campo.
+- Los benchmarks se basan en conjuntos propios (`hand/router`, `hand/router_perturb`) con tamanos modestos (172 y 440 ejemplos), por lo que la generalizacion a dominios distintos no esta validada.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad mas alla de la resistencia a inyeccion de prompts.
+- No hay checkpoints cuantizados oficiales ni validacion de calidad tras cuantizacion; el uso en produccion con GGUF o int8 queda bajo responsabilidad del desplegador.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las obligaciones de atribucion y las condiciones del modelo base Qwen3-8B.
+- No esta entrenado para function calling ni para razonamiento multi-paso; usarlo como agente requiere orquestacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MubitLabs/Mubit-Qwen3-8B-Policy-Router
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Perfil del autor: https://huggingface.co/MubitLabs
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- Repositorio de vLLM (despliegue recomendado por el autor): https://github.com/vllm-project/vllm
+- Documentacion de transformers: https://huggingface.co/docs/transformers
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

@@ -2,47 +2,52 @@
 
 ## Resumen
 
-`ooichman/tinyllama-cv` es un modelo publicado en Hugging Face por el usuario ooichman bajo licencia Apache 2.0. Se trata de un repositorio derivado de la familia TinyLlama, segun indica su propio nombre, aunque la model card no incluye ninguna descripcion tecnica, datos de entrenamiento ni detalles sobre el proceso de ajuste. El repositorio no registra descargas ni interacciones y fue creado y actualizado en la misma fecha (8 de noviembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+Tinyllama-cv es un modelo de lenguaje publicado por el usuario ooichman en Hugging Face, derivado de la familia TinyLlama. Cuenta con 1.100.048.384 parametros totales (aproximadamente 1,1 mil millones), lo que lo situa en la categoria de modelos pequenos optimizados para inferencia con recursos limitados. El repositorio ocupa 4,4 GB y los pesos se distribuyen en formato safetensors con arquitectura llama. La model card publicada es practicamente vacia: unicamente declara la licencia apache-2.0, sin descripcion, sin datos de entrenamiento y sin indicaciones de uso.
 
-La informacion disponible es minima: no se especifica el pipeline de inferencia, no se declaran idiomas soportados y la model card se limita a la linea de licencia. No hay datos sobre arquitectura, numero de parametros, longitud de contexto ni formato de pesos. Cualquier dato tecnico que se incluya en esta ficha procede de las caracteristicas conocidas de la familia TinyLlama (modelo base de 1,1 mil millones de parametros, arquitectura transformer decoder-only), no de la documentacion del autor, y por tanto debe tratarse como una inferencia razonable y no como una especificacion confirmada.
+La relevancia de este modelo es limitada y debe evaluarse con cautela. No hay informacion sobre el proceso de ajuste, el dataset utilizado ni las capacidades resultantes, y el numero de descargas (68) y de likes (0) sugiere una adopcion muy baja. El sufijo "cv" en el nombre podria indicar un ajuste orientado a vision por computador, pero no existe ninguna evidencia documentada en la informacion disponible que lo confirme. Se trata, por tanto, de un checkpoint de proposito no documentado que hereda la arquitectura base de TinyLlama.
 
-Su relevancia actual es limitada: al no existir model card, benchmarks ni ejemplos de uso, no es posible evaluar su calidad ni su idoneidad para produccion. Se recomienda precaucion antes de integrarlo en cualquier flujo de trabajo.
+Cualquier evaluacion de produccion deberia partir de la premisa de que el modelo no esta validado: no hay benchmarks, no hay ejemplos de uso y no hay declaracion de idiomas soportados. La ficha que sigue refleja exclusivamente los datos verificables del repositorio y marca como "no disponible" todo aquello que la model card no especifica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente transformer decoder-only, derivada de TinyLlama) |
-| Parametros totales | no disponible (la familia TinyLlama base tiene 1,1 mil millones) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (TinyLlama base: 2048 tokens) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer decoder-only tipo Llama (heredada de TinyLlama) |
+| Parametros totales | 1.100.048.384 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion posterior a GGUF/AWQ mediante herramientas externas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura, el proceso de entrenamiento, el volumen de datos utilizados ni las tecnicas de alineacion (RLHF, DPO u otras) empleadas en este repositorio. El nombre del modelo sugiere una adaptacion de TinyLlama, un transformer decoder-only de 1,1 mil millones de parametros entrenado originalmente sobre aproximadamente 3 billones de tokens, pero no hay confirmacion por parte del autor de que se haya partido de esa base ni de que se hayan modificado sus pesos.
+La arquitectura declarada en los tags del repositorio es llama, lo que implica un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El recuento de parametros (1,1 mil millones) coincide con el tamano de TinyLlama, cuyo backbone original fue entrenado sobre aproximadamente 3 billones de tokens segun la documentacion publica de ese proyecto base. Sin embargo, la model card de ooichman/tinyllama-cv no aporta ningun detalle sobre el entrenamiento de este checkpoint concreto: no se indica si se trata de un fine-tuning, de una destilacion, de un merge o de un simple reempaquetado de pesos.
 
-Tampoco se documenta el proposito del sufijo "cv" en el nombre: podria referirse a vision por computador, a un curriculum vitae o a cualquier otro dominio, sin que exista evidencia en la model card. La ausencia de informacion sobre el dataset, el regimen de entrenamiento y las posibles innovaciones tecnicas impide cualquier evaluacion rigurosa.
+Tampoco se documenta la composicion del dataset, la existencia de fases de RLHF o DPO, ni ninguna innovacion tecnica (decodificacion especulativa, atencion lineal, GQA, etc.). El tamano del repositorio (4,4 GB) es coherente con pesos en precision de 16 bits para 1,1 mil millones de parametros, lo que sugiere que no se han publicado variantes cuantizadas junto al checkpoint principal.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- Si el modelo deriva de TinyLlama sin modificaciones sustanciales, cabria esperar generacion de texto basica en ingles, con razonamiento limitado por su tamano reducido.
-- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No hay evidencia de capacidades multilingues, de vision, audio ni modo de razonamiento extendido (thinking mode).
-- No se declaran capacidades de generacion de codigo ni de matematicas.
+- Generacion de texto autoregresiva basica, heredada de la arquitectura Llama.
+- Razonamiento y matematicas: no verificadas ni documentadas para este checkpoint.
+- Generacion de codigo: no verificada ni documentada.
+- Tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no documentadas; el campo de idiomas del repositorio esta vacio.
+- Capacidades especiales (modo thinking, vision, audio): no documentadas. El sufijo "cv" no tiene respaldo en la model card.
+- Capacidad de contexto largo: no disponible.
 
 ## Casos de uso
 
-- Prototipado rapido en local: si el modelo es funcional, su tamano reducido permitiria probar pipelines de generacion de texto en equipos sin GPU dedicada, aunque la falta de documentacion obliga a validar primero su comportamiento.
-- Experimentacion academica con modelos pequenos: util como punto de partida para estudiar adaptaciones de TinyLlama, siempre que se verifique la integridad de los pesos.
-- Pruebas de integracion en frameworks de inferencia: puede servir para comprobar el soporte de formatos y tokenizadores en herramientas como transformers o llama.cpp, una vez confirmado el formato de pesos.
-- Generacion de texto de baja exigencia en entornos controlados: resumenes cortos o completado de frases en ingles, con revision humana obligatoria por el riesgo de alucinacion.
-- Educacion y demostraciones: ejemplo de publicacion de modelos en Hugging Face y de las carencias que una model card incompleta introduce en la evaluacion.
-- No recomendado para produccion: la ausencia de benchmarks, de idiomas declarados y de documentacion desaconseja su uso en atencion al cliente, generacion de codigo en CI/CD o cualquier flujo con requisitos de calidad.
+- Prototipado rapido en local: el modelo cabe en GPU de consumo y permite experimentar con la API de transformers en entornos sin infraestructura dedicada, aunque sin garantias de calidad por la ausencia de evaluacion.
+- Pruebas de integracion de pipelines: util para validar codigo de carga de safetensors, tokenizadores y servidores de inferencia (vLLM, TGI) antes de sustituir por un modelo mayor.
+- Fine-tuning experimental: al ser un checkpoint pequeno con licencia apache-2.0, sirve como base para ajustes supervisados en tareas acotadas, siempre que se valide el resultado con un conjunto propio.
+- Educacion e investigacion de arquitecturas: su tamano permite estudiar el comportamiento de transformers decoder-only en laboratorios con recursos limitados.
+- Generacion de texto de baja latencia en dispositivos: con cuantizacion a 4 bits puede ejecutarse en CPU o en GPUs integradas para tareas triviales como autocompletado o clasificacion asistida.
+- Evaluacion comparativa de checkpoints comunitarios: util como caso de estudio de modelos sin model card completa, para calibrar la importancia de la documentacion en la seleccion de modelos.
+
+No se recomienda su uso en produccion con usuarios finales sin una evaluacion previa propia, dado que no existe ninguna validacion publicada.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Si se confirma un tamano de 1,1 mil millones de parametros, la inferencia en fp16 requeriria aproximadamente 2,2 GB de VRAM, y en cuantizacion de 4 bits alrededor de 0,7-1 GB, pero son estimaciones no verificadas.
-- GPU recomendadas: no disponible. Para un modelo de ese tamano bastaria una GPU consumer como RTX 3060, RTX 4060 o superiores, pero no hay confirmacion del autor.
-- Cabe en GPU consumer: probablemente si, si el modelo mantiene el tamano de TinyLlama; no confirmado.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16: aproximadamente 2,2 GB solo para pesos, mas overhead de KV cache y activaciones (estimacion orientativa de 3-4 GB en total).
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 1,1-1,5 GB.
+- VRAM estimada en cuantizacion de 4 bits: alrededor de 0,7-1 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (RTX 3050, RTX 4060, T4); para 4 bits basta con GPU integrada o incluso CPU.
+- Cabe en GPU de consumo: si, en practicamente toda la gama actual (RTX 3060, RTX 4070, RTX 4090) y en GPUs de portatil con 4 GB o mas.
+- Opciones de despliegue: transformers, llama.cpp (previa conversion a GGUF), Ollama (previa conversion), vLLM y TGI (compatibles con arquitectura Llama, sujeto a validacion del checkpoint).
+- Latencia y throughput estimados: no disponibles; no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ooichman/tinyllama-cv | no disponible | no disponible | Apache 2.0 | model card vacia | Hugging Face, 0 descargas |
-| TinyLlama-1.1B (TinyLlama/TinyLlama-1.1B-Chat-v1.0) | 1,1 B | 2048 | Apache 2.0 | model card completa con benchmarks | Hugging Face, ampliamente usado |
-| Phi-2 (microsoft/phi-2) | 2,7 B | 2048 | MIT | model card completa con benchmarks | Hugging Face |
-| Qwen2.5-1.5B (Qwen/Qwen2.5-1.5B-Instruct) | 1,5 B | 32 768 | Apache 2.0 | model card completa con benchmarks | Hugging Face |
+| ooichman/tinyllama-cv | 1,1 B | no disponible | apache-2.0 | Hugging Face (68 descargas) | Sin model card ni benchmarks |
+| TinyLlama-1.1B (TinyLlama) | 1,1 B | 2.048 tokens (configuracion publica del proyecto base) | apache-2.0 | Hugging Face, ampliamente adoptado | Entrenado sobre ~3 billones de tokens; benchmarks publicos |
+| Llama 3.2 1B (Meta) | 1,2 B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, ampliamente adoptado | Multilingue, con evaluaciones oficiales |
+| Qwen2.5-1.5B (Alibaba) | 1,5 B | 32.768 tokens | apache-2.0 | Hugging Face, ampliamente adoptado | Buen rendimiento en codigo y matematicas |
 
-La comparativa se ofrece como referencia de categoria (modelos pequenos de 1-3 mil millones de parametros); no implica que `ooichman/tinyllama-cv` comparta arquitectura o rendimiento con ellos, dado que no hay datos publicados.
+La comparativa muestra que tinyllama-cv compite en tamano con alternativas mejor documentadas y con evaluaciones publicas; su unico punto a favor verificable es la licencia apache-2.0, compartida con TinyLlama y Qwen2.5.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: sin descripcion, sin datos de entrenamiento y sin ejemplos de uso, lo que impide evaluar su calidad y sus sesgos.
-- Riesgo elevado de alucinacion y de comportamiento impredecible al no existir informacion sobre alineacion o ajuste fino.
-- Idiomas no declarados: no se puede garantizar un rendimiento aceptable en castellano ni en ningun otro idioma distinto del que se haya usado en el entrenamiento.
-- Sin benchmarks publicados: no hay evidencia de rendimiento en MMLU, HumanEval, GSM8K ni otras tareas estandar.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de documentacion sobre el origen de los datos y los pesos traslada al usuario la responsabilidad de verificar su procedencia y posibles obligaciones adicionales.
-- Cero descargas y cero interacciones: no hay senales de validacion por parte de la comunidad.
-- No usar en produccion sin una evaluacion previa exhaustiva y sin confirmar el formato de pesos y el tokenizador.
+- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni uso previsto, lo que impide evaluar riesgos de forma rigurosa.
+- Riesgo elevado de alucinacion: al ser un modelo de 1,1 B sin ajuste documentado, la fiabilidad factual es baja y no esta medida.
+- Sesgos desconocidos: sin documentacion del dataset no es posible identificar sesgos de genero, raza, idioma o dominio.
+- Idiomas no declarados: el campo de idiomas del repositorio esta vacio; no se puede asumir soporte multilingue.
+- Contexto desconocido: se desconoce la ventana de contexto efectiva, lo que impide planificar casos de uso con conversaciones largas.
+- Licencia apache-2.0: permite uso comercial y modificacion, pero no exime al usuario de validar el modelo ni de cumplir normativa aplicable (por ejemplo, obligaciones de transparencia en IA).
+- Adopcion marginal (68 descargas, 0 likes): no hay comunidad que haya reportado fallos o comportamientos, por lo que el soporte practico es nulo.
+- Nombre potencialmente enganoso: el sufijo "cv" no esta respaldado por ninguna capacidad de vision documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ooichman/tinyllama-cv
-- TinyLlama (modelo base probable): https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
+- TinyLlama (proyecto base): https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
 - Repositorio TinyLlama en GitHub: https://github.com/jzhang38/TinyLlama

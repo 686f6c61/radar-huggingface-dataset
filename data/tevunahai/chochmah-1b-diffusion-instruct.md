@@ -2,77 +2,93 @@
 
 ## Resumen
 
-Chochmah-1B-Diffusion-Instruct es un modelo publicado en Hugging Face por el usuario TevunahAi bajo licencia Apache 2.0. Por su nombre, se presenta como un modelo de aproximadamente 1.000 millones de parámetros orientado a generación de texto mediante un enfoque de difusión (en lugar de la decodificación autorregresiva convencional) y ajustado para seguir instrucciones. La información disponible en la model card es prácticamente inexistente: el único contenido es la declaración de licencia, sin descripción, arquitectura, datos de entrenamiento ni resultados.
+Chochmah-1B-Diffusion-Instruct es un modelo de lenguaje de 1.183 millones de parámetros desarrollado por TevunahAi que emplea difusión discreta por bloques (block discrete diffusion, BD3-LM) en lugar de generación autorregresiva token a token. Se trata de la versión ajustada por instrucciones del modelo base Chochmah-1B-Diffusion, que a su vez es una conversión a difusión de un transformer de 1,18B parámetros preentrenado desde cero sobre 45.000 millones de tokens en una única GPU de estación de trabajo (RTX 5000 Ada de 32 GB). El modelo genera texto en bloques de 8 tokens, desenmascarando posiciones de forma iterativa según la confianza del modelo.
 
-El modelo se creó y actualizó el 21 de noviembre de 2026, cuenta con cero descargas y cero "likes" en el momento de la consulta, y no tiene pipeline declarado ni idiomas especificados. Esto indica que se trata de un artefacto recién publicado, sin validación por parte de la comunidad ni documentación técnica asociada.
+La relevancia de esta ficha reside en su valor comparativo: es la contraparte en difusión de Chochmah-1B-Instruct, un modelo autorregresivo con el mismo preentrenamiento, el mismo dataset de ajuste (SmolTalk) y el mismo número de épocas. Ambos forman un par emparejado para estudiar qué cambia cuando se modifica el orden de generación manteniendo constante todo lo demás. No es un asistente de conocimiento general ni un modelo más rápido que su equivalente autorregresivo.
 
-Dado que no hay información verificable sobre su arquitectura, entrenamiento o rendimiento, esta ficha se limita a documentar los datos objetivos disponibles y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluación de idoneidad para producción debe considerarse pendiente hasta que exista documentación o pruebas independientes.
+La arquitectura de red es la del bloque Qwen3 (GQA, QK-norm por cabeza, SwiGLU, RMSNorm, embeddings atados), aunque sin pesos, datos ni tokenizador de Qwen en ninguna etapa. El contexto heredado es de 4.096 tokens, con ajuste fino sobre conversaciones de hasta 2.048. Se distribuye en bf16 safetensors (2,4 GB) bajo licencia Apache-2.0 y requiere `trust_remote_code=True` para cargarse.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere difusión, sin confirmar) |
-| Parámetros totales | no disponible (el nombre sugiere ~1B, sin confirmar) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only con bloque Qwen3 (GQA, QK-norm por cabeza, SwiGLU, RMSNorm, embeddings atados) + difusión discreta por bloques (BD3-LM) |
+| Parametros totales | 1.183.031.296 (1,18B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens (heredada del base); ajuste fino sobre conversaciones de hasta 2.048 tokens |
+| Tipos de cuantizacion | No disponible (solo se publica bf16 safetensors) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (bf16, 2,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El identificador "Diffusion" en el nombre sugiere un enfoque de modelado generativo por difusión aplicado a texto, y "Instruct" sugiere un ajuste posterior para seguimiento de instrucciones, pero ninguno de estos extremos está documentado en la model card, que solo contiene la etiqueta de licencia.
+El modelo es un transformer decoder-only de 1,18B parámetros con la estructura del bloque Qwen3: atención con consultas agrupadas (GQA), normalización QK por cabeza, activación SwiGLU, RMSNorm y embeddings atados. Sobre esta red se aplica el objetivo de difusión discreta por bloques BD3-LM de Arriola et al. (2025), entrenado mediante el framework dLLM. El tokenizador es SmolLM2 (49.152 BPE) más un token de máscara adicional (id 49152). No carga como `Qwen3ForCausalLM` porque una clase causal-LM no puede expresar el patrón de atención que requiere la difusión por bloques; la clase del modelo y su sampler se distribuyen en un único archivo autocontenido.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO u otras técnicas de alineación, ni sobre innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal. Toda esta sección queda como no disponible.
+El preentrenamiento del modelo base se realizó desde cero sobre 45.000 millones de tokens, seguido de 3.000 millones de tokens de entrenamiento en difusión por bloques. El ajuste por instrucciones consistió en SFT de parámetros completos sobre SmolTalk durante 2 épocas (1.720 millones de tokens) bajo el objetivo de difusión por bloques, sin ajuste de preferencias posterior. Todo el entrenamiento se ejecutó en una única NVIDIA RTX 5000 Ada de 32 GB durante aproximadamente 149 horas (14–21 de noviembre de 2026). La generación procede bloque a bloque de izquierda a derecha, con tamaño de bloque de 8 tokens y desenmascaramiento iterativo dentro de cada bloque según la confianza; los bloques anteriores se cachean en claves y valores.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No se confirma soporte de generación de texto, razonamiento, código, matemáticas o visión.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes o razonamiento multi-paso.
-- No se confirman capacidades multilingües.
-- No se confirman modos especiales (thinking mode, visión, audio).
+- Generación de texto conversacional en inglés con formato ChatML (tokens `<|im_start|>` id 1 y `<|im_end|>` id 2).
+- Generación por difusión por bloques: 8 tokens por bloque, desenmascaramiento iterativo por confianza, con posibilidad de elegir un token conociendo tokens a su derecha dentro del mismo bloque.
+- Ajuste por instrucciones mediante SFT sobre SmolTalk, orientado a respuestas de asistente.
+- Dominio temático declarado en los tags: derecho (law, legal) y filosofía (philosophy), aunque sin datos de evaluación que lo cuantifiquen.
+- Soporte de plantilla de chat mediante `apply_chat_template`; sin prompt de sistema por defecto, aunque acepta mensajes `system`.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe: solo inglés declarado.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentación técnica ni evaluaciones publicadas. A modo de orientación general, un modelo de ~1B parámetros ajustado para instrucciones podría encajar en escenarios de bajo coste computacional, pero para este modelo en particular no existe evidencia que respalde ninguno de los siguientes usos:
-
-- Clasificación y etiquetado de texto en local: requeriría validar primero la calidad de generación y el soporte de idiomas.
-- Generación de borradores en aplicaciones con recursos limitados: dependería de confirmar el tamaño real y el formato de pesos.
-- Asistentes conversacionales ligeros: sin datos de contexto ni de alineación, no es posible garantizar coherencia multi-turno.
-- Extracción de información estructurada: exigiría verificar soporte de formato JSON y robustez ante entradas largas.
-- Prototipado académico de modelos de difusión para texto: sería el uso más plausible dado el nombre, pero requiere acceso al código y a los pesos.
-- Fine-tuning sobre dominios específicos: viable en teoría por la licencia Apache 2.0, pero sin garantías de calidad base.
+- Estudio comparativo de órdenes de generación: emparejar este modelo con Chochmah-1B-Instruct (mismo preentrenamiento, mismo dataset, misma arquitectura de red) para medir experimentalmente el efecto de la difusión por bloques frente a la generación autorregresiva en tareas controladas.
+- Investigación en modelos de difusión discreta: servir como punto de partida reproducible para experimentos con BD3-LM, variando tamaño de bloque, estrategia de desenmascaramiento o número de pasos, gracias a que el sampler se distribuye en un archivo autocontenido.
+- Ajuste fino académico en dominios jurídicos o filosóficos: los tags del autor apuntan a estos dominios y el tamaño de 1,18B permite SFT de parámetros completos en una GPU de 32 GB, como demuestra el propio entrenamiento del autor.
+- Despliegue en entornos con recursos limitados: los 2,4 GB en bf16 y la inferencia a ~65 tokens/s en una RTX 5000 Ada permiten ejecutar el modelo en una única GPU de gama profesional o de consumo alta, sin infraestructura multi-GPU.
+- Generación de respuestas cortas en chat: con contexto efectivo de 2.048 tokens en ajuste fino, es adecuado para turnos de conversación breves en inglés donde el formato ChatML sea aceptable.
+- Docencia y demostraciones de difusión discreta: el par de modelos permite ilustrar en clase la diferencia entre decodificación autorregresiva y decodificación por bloques con el mismo sustrato de red.
+- Evaluación de robustez de samplers: al ser un modelo pequeño y totalmente público (Apache-2.0, linaje completo), sirve para probar estrategias de commit dentro del bloque y medir su impacto en calidad y latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta velocidad de inferencia: aproximadamente 65 tokens por segundo en la GPU de entrenamiento (RTX 5000 Ada, bf16, un token por pase).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia teórica, un modelo denso de ~1B parámetros en FP16 ocuparía aproximadamente 2 GB de pesos, y en cuantización de 4 bits alrededor de 0,5-0,7 GB, pero estos cálculos no están confirmados para este modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se ha confirmado que existan pesos en formatos compatibles.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: ~2,4 GB en bf16 para los pesos; con overhead de activaciones y caché KV para 4.096 tokens, se estima un uso práctico de 4–6 GB en bf16 (estimación propia, no confirmada por el autor).
+- GPU de entrenamiento declarada: 1x NVIDIA RTX 5000 Ada 32 GB.
+- GPU recomendadas: cualquier GPU con al menos ~6 GB de VRAM en bf16; RTX 4090, RTX 5000 Ada, A100 y H100 son sobradas. En GPUs sin bf16 nativo puede requerirse fp32 (mayor uso de VRAM).
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y equivalentes, siempre que se disponga de soporte bf16 o se use fp32.
+- Opciones de despliegue: `transformers` con `AutoModelForMaskedLM` y `trust_remote_code=True` (probado en transformers 4.57 y 5.23, sin otras dependencias). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, lo que es esperable dado el patrón de atención no causal.
+- Latencia y throughput: ~65 tokens/s en RTX 5000 Ada en bf16 con un token por pase; no se reportan cifras para otras GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables con documentación suficiente en la información proporcionada, y el propio modelo carece de datos que permitan una comparación rigurosa de parámetros, contexto, rendimiento o disponibilidad.
+| Modelo | Parametros | Contexto | Paradigma | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Chochmah-1B-Diffusion-Instruct | 1,18B | 4.096 | Difusión discreta por bloques (BD3-LM), bloque de 8 | Apache-2.0 | Hugging Face, `trust_remote_code` |
+| Chochmah-1B-Instruct | 1,18B (mismo preentrenamiento) | No disponible en la informacion proporcionada | Autorregresivo | Apache-2.0 (segun el par declarado) | Hugging Face |
+| Chochmah-1B-Diffusion (base) | 1,18B | 4.096 | Difusión discreta por bloques, sin SFT | Apache-2.0 | Hugging Face |
+
+La comparación con modelos de difusión discreta de otros autores (por ejemplo, familias basadas en BD3-LM) no está disponible en la información proporcionada; no se aportan datos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: la model card solo contiene la licencia, sin arquitectura, datos de entrenamiento ni evaluación.
-- Sin validación comunitaria: cero descargas y cero "likes" en el momento de la consulta.
-- Riesgo elevado de alucinación y comportamiento impredecible al no existir información sobre alineación o ajuste por instrucciones.
-- Idiomas no especificados: no se puede asumir soporte de castellano ni de ningún otro idioma.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero ello no implica que el modelo sea apto para producción.
-- Sin garantías de reproducibilidad: se desconoce el formato de pesos y si existen scripts de carga o inferencia.
-- Recomendación: no desplegar en producción sin una evaluación independiente previa.
+- No es un asistente de conocimiento general: el propio autor lo advierte de forma explícita en la model card.
+- No es más rápido que su equivalente autorregresivo; la generación por bloques con desenmascaramiento iterativo implica varios pases por bloque.
+- Solo inglés declarado; no hay datos de rendimiento en otros idiomas.
+- Contexto limitado a 4.096 tokens, con ajuste fino únicamente sobre conversaciones de hasta 2.048 tokens; rendimiento más allá de ese rango no está validado.
+- Solo SFT, sin ajuste de preferencias (RLHF/DPO); cabe esperar alucinaciones y respuestas no alineadas con preferencias humanas en mayor medida que en modelos con post-entrenamiento completo.
+- No se documentan sesgos evaluados ni evaluaciones de seguridad.
+- Requiere `trust_remote_code=True` y una clase de modelo personalizada; no es compatible con stacks de inferencia estándar para modelos causales (vLLM, llama.cpp, Ollama, TGI), lo que limita su despliegue en producción.
+- Sin prompt de sistema por defecto; el comportamiento depende de que el usuario lo proporcione.
+- La licencia Apache-2.0 permite uso comercial, pero la ausencia de benchmarks y de evaluaciones de seguridad hace recomendable una validación propia antes de cualquier despliegue en producción.
+- El modelo se creó en noviembre de 2026 y cuenta con 68 descargas y 0 likes en el momento de redactar esta ficha; la comunidad de validación es prácticamente inexistente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TevunahAi/Chochmah-1B-Diffusion-Instruct
+- Modelo en Hugging Face: https://huggingface.co/TevunahAi/Chochmah-1B-Diffusion-Instruct
+- Modelo base (difusión): https://huggingface.co/TevunahAi/Chochmah-1B-Diffusion
+- Contraparte autorregresiva: https://huggingface.co/TevunahAi/Chochmah-1B-Instruct
+- Perfil del autor: https://huggingface.co/TevunahAi
+- Paper BD3-LM (Arriola et al., 2025): https://arxiv.org/abs/2503.09573
+- Framework dLLM: https://github.com/ZHZisZZ/dllm
+- Dataset SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk

@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "lucas-mella/Daimon-O",
+  "slug": "lucas-mella-daimon-o",
+  "author": "lucas-mella",
+  "url": "https://huggingface.co/lucas-mella/Daimon-O",
+  "created_at": "2026-11-25T09:46:50.000Z",
+  "updated_at": "2026-12-06T21:10:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "es"
+  ],
+  "tags": [
+    "daimon",
+    "gguf",
+    "llama.cpp",
+    "local",
+    "agent",
+    "code",
+    "vision",
+    "ocr",
+    "spanish",
+    "ensemble",
+    "openai-compatible",
+    "4gb-vram",
+    "text-generation",
+    "en",
+    "es",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1298995,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Agentic coding",
+      "dataset": "h60 (60 real repository tasks, hidden tests)",
+      "metric": "Tasks solved (%)",
+      "value": 21.7
+    }
+  ],
+  "sources": []
+}

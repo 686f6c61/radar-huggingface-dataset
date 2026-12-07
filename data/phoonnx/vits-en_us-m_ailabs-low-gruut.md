@@ -2,90 +2,89 @@
 
 ## Resumen
 
-`vits-en_us-m_ailabs-low-gruut` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, originalmente desarrollado por Mycroft AI para su conjunto de voces Mimic3 y reempaquetado por Phoonnx en formato ONNX para su librería de TTS `phoonnx`. El modelo genera audio en inglés estadounidense (`en-US`) a partir de texto, utilizando fonemas IPA producidos por el fonemizador gruut como representación intermedia de entrada.
+vits-en_us-m_ailabs-low-gruut es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su conjunto de voces Mimic 3 y reempaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo convierte texto en ingles estadounidense a audio, tomando como entrada fonemas gruut en alfabeto IPA en lugar de texto plano, lo que requiere un front-end de fonemizacion previo.
 
-La relevancia de este modelo es fundamentalmente práctica: se trata de una voz "low" (de recursos reducidos) pensada para despliegue en entornos con pocos recursos computacionales, como asistentes de voz locales (OVOS/Mycroft), sistemas embebidos o aplicaciones de escritorio donde no es viable ejecutar modelos neuronales de TTS de gran tamaño. El reempaquetado en ONNX y su integración con el ecosistema phoonnx/scriptconv facilitan su uso sin depender de frameworks de deep learning completos.
+Se trata de un modelo de voz concreto (una voz masculina, identificada como "m-ailabs_low" en el catalogo de Mimic 3), no de un modelo de lenguaje de gran escala. Su relevancia actual reside en que permite sintesis de voz local, ligera y sin dependencias de servicios en la nube, integrable en asistentes de voz open source como OVOS/Mycroft mediante el plugin ovos-tts-plugin-phoonnx.
 
-No se dispone de información sobre el número de parámetros, la longitud de contexto (no aplica en el sentido de LLM, ya que es un modelo TTS) ni detalles del dataset de entrenamiento más allá de la referencia al repositorio upstream de Mycroft AI.
+El repositorio ocupa aproximadamente 0,1 GB, lo que lo situa en la categoria de modelos TTS ligeros aptos para ejecucion en CPU. La informacion disponible no detalla el numero de parametros ni la longitud de contexto, ya que en TTS estos conceptos no aplican del mismo modo que en modelos de lenguaje.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference text-to-speech) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de LLM) |
-| Tipos de cuantización | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | inglés estadounidense (`en-US`) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | ingles estadounidense (en-US) |
 | Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo condicional que combina un codificador de texto, un prior variacional, un decoder basado en flujos normalizadores y un vocoder integrado, entrenado de extremo a extremo con pérdidas adversariales y de verosimilitud. La variante "low" indica una configuración reducida en tamaño y capacidad respecto a otras voces del catálogo Mimic3, orientada a minimizar requisitos de cómputo y memoria.
+El modelo emplea la arquitectura VITS, un sistema end-to-end de sintesis de voz que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado conjuntamente. VITS permite generar audio de forma directa desde fonemas sin necesidad de un vocoder separado, lo que simplifica el despliegue y reduce la latencia.
 
-La entrada de texto no es texto crudo sino fonemas IPA generados por el fonemizador gruut, gestionado a través de la librería `scriptconv` de Phoonnx. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus (más allá de la referencia al dataset `m-ailabs` del upstream de Mycroft AI), ni sobre el uso de técnicas de ajuste como RLHF o DPO, que no aplican habitualmente a modelos TTS de esta familia. Tampoco se documentan innovaciones técnicas adicionales más allá de las propias de VITS.
+Los datos de entrenamiento no se detallan en la informacion proporcionada. El modelo procede del catalogo mimic3-voices de Mycroft AI, donde la voz "m-ailabs_low" corresponde a una voz masculina de baja calidad (low), presumiblemente entrenada con el corpus M-AILABS. No se especifica el numero de horas de audio, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino posteriores. El empaquetado en ONNX lo realiza Phoonnx para su ejecucion con la libreria del mismo nombre.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés estadounidense a partir de texto plano.
-- Conversión de texto a fonemas IPA mediante el fonemizador gruut (integrado vía `scriptconv[gruut]`).
-- Generación de audio en formato WAV mediante la API `voice.synthesize_wav(text, wav_file)`.
-- Integración con el ecosistema OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución sobre runtime ONNX, lo que permite inferencia sin dependencia de PyTorch en producción.
-- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente (no es un modelo de lenguaje).
-- No soporta visión, audio de entrada ni modo "thinking".
-- Capacidad multilingüe limitada exclusivamente al inglés estadounidense.
+- Sintesis de voz a partir de texto en ingles estadounidense, previa conversion a fonemas gruut (IPA).
+- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
+- Integracion con el ecosistema OVOS/Mycroft a traves del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion local sin dependencia de servicios en la nube.
+- Voz unica masculina de baja calidad (low), orientada a entornos con recursos limitados.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Asistentes de voz locales: integración como motor TTS en instalaciones de OVOS/Mycroft mediante `ovos-tts-plugin-phoonnx`, permitiendo respuestas habladas en inglés sin conexión a servicios en la nube y con requisitos de recursos mínimos.
-- Sistemas embebidos y dispositivos de bajo consumo: al ser una voz "low" empaquetada en ONNX, puede ejecutarse en placas como Raspberry Pi o dispositivos IoT donde un TTS neuronal completo no cabría en memoria.
-- Lectura de notificaciones y alertas: generación de avisos hablados en aplicaciones de escritorio o domótica, sintetizando frases cortas en tiempo real con latencia reducida.
-- Accesibilidad: conversión de texto a voz para lectores de pantalla o interfaces de accesibilidad en inglés, aprovechando la licencia CC-BY-SA-4.0 para su redistribución en proyectos abiertos.
-- Pruebas y desarrollo de pipelines TTS: uso como voz de referencia para validar integraciones con phoonnx y scriptconv antes de desplegar voces de mayor calidad.
-- Prototipado de interfaces conversacionales: generación rápida de audio de prueba en inglés para demos de asistentes, chatbots de voz o sistemas de IVR en fase de desarrollo.
-- Generación de contenido educativo o de documentación hablada: síntesis por lotes de textos en inglés para materiales de aprendizaje, dado el bajo coste computacional por utterance.
+- Asistentes de voz locales: el modelo se integra en OVOS/Mycroft como motor TTS para leer respuestas del asistente en ingles, funcionando en CPU y sin conexion a internet.
+- Lectura de notificaciones y alertas: en sistemas embebidos o domoticos, el modelo puede sintetizar mensajes cortos en ingles con bajo consumo de recursos gracias a su tamano de 0,1 GB.
+- Accesibilidad: conversion de texto a voz para aplicaciones de lectura de pantalla en ingles estadounidense, donde la latencia baja y la ejecucion local son prioritarias.
+- Pruebas y desarrollo de pipelines TTS: sirve como voz de referencia para validar integraciones con phoonnx y scriptconv antes de desplegar voces de mayor calidad.
+- Generacion de audio para prototipos: en entornos de investigacion, permite generar muestras de voz rapidamente sin depender de APIs externas.
+- Sistemas de respuesta por voz en kioscos o dispositivos: al ser un modelo ligero, puede desplegarse en hardware modesto para anuncios hablados en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; al tratarse de una voz "low" empaquetada en ONNX y con un repositorio de 0,1 GB, se espera un consumo de memoria muy reducido (del orden de cientos de MB o menos), aunque no se documenta una cifra exacta.
-- GPU recomendadas: no disponible; el modelo está diseñado para ejecución en CPU mediante runtime ONNX.
-- Compatibilidad con GPU de consumo: no documentada, pero por su tamaño reducido es plausible su ejecución en CPU sin GPU dedicada.
-- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft, y runtime ONNX subyacente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que funcione en CPU sin GPU dedicada.
+- GPU recomendadas: no disponible; no se requiere GPU para un modelo de este tamano.
+- Cabe en GPU consumer: si, practicamente cualquier GPU consumer, e incluso en CPU.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft; requiere `scriptconv[gruut]` para la fonemizacion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Notas |
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Tamano |
 |---|---|---|---|---|---|
-| `vits-en_us-m_ailabs-low-gruut` (este) | VITS "low" | en-US | ONNX | CC-BY-SA-4.0 | Voz de bajos recursos empaquetada para phoonnx |
-| Otras voces Mimic3 `en_US` (p. ej. variantes `high`) | VITS | en-US | ONNX | CC-BY-SA-4.0 | Misma familia upstream; mayor calidad a costa de más cómputo (datos concretos no disponibles) |
-| Modelos TTS neuronales de gran tamaño (p. ej. familias tipo Tacotron2 o VITS de mayor capacidad) | variable | multilingüe en algunos casos | variable | variable | No se dispone de datos comparativos concretos en la información proporcionada |
+| vits-en_us-m_ailabs-low-gruut | VITS | en-US | CC-BY-SA-4.0 | ONNX | 0,1 GB |
+| Otras voces Mimic 3 (mimic3-voices) | VITS | varios | CC-BY-SA-4.0 (segun upstream) | ONNX | variable |
+| Modelos VITS de la coleccion Phoonnx | VITS | varios | variable | ONNX | variable |
 
-No se dispone de datos de benchmarks ni de parámetros comparables de modelos alternativos en la información proporcionada; la comparativa se limita a la familia upstream Mimic3.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente TTS: no realiza comprensión de lenguaje, razonamiento ni generación de texto; no debe evaluarse con métricas de LLM.
-- Idioma limitado a inglés estadounidense (`en-US`); el texto en otros idiomas o con pronunciación no inglesa producirá resultados incorrectos.
-- Dependencia del fonemizador gruut: la calidad de la síntesis depende de la correcta fonemización del texto de entrada; errores en la normalización afectan directamente al audio.
-- Al ser una voz "low", la calidad prosódica y naturalidad del audio es previsiblemente inferior a la de voces de mayor capacidad de la misma familia; no se documentan métricas objetivas (MOS) que lo cuantifiquen.
-- Licencia CC-BY-SA-4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede condicionar su integración en productos propietarios.
-- No se documentan sesgos específicos del modelo; al ser un modelo TTS entrenado sobre un corpus concreto, puede reflejar características del hablante o del dataset original (no detalladas).
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí existe riesgo de pronunciación incorrecta o artefactos de audio ante entradas fuera de distribución.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación comunitaria ni de mantenimiento activo más allá de la publicación inicial.
-- Fecha de creación y actualización registradas como 2026-11-16, dato que conviene verificar en la página del modelo.
+- Modelo unicamente en ingles estadounidense; no soporta otros idiomas.
+- Requiere un front-end de fonemizacion gruut; no acepta texto plano directamente sin scriptconv.
+- Voz de baja calidad (low); la naturalidad y prosodia seran inferiores a voces de mayor calidad.
+- Riesgo de errores de pronunciacion en palabras fuera del dominio de entrenamiento o en siglas y numeros mal normalizados.
+- Licencia CC-BY-SA-4.0: permite uso comercial pero obliga a atribucion y a compartir obras derivadas bajo la misma licencia; revisar implicaciones antes de uso en produccion.
+- No se han publicado datos de sesgos, cobertura del dataset ni evaluaciones de calidad subjetiva (MOS).
+- Al ser un modelo TTS, no aplican capacidades de razonamiento, codigo o tool calling.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-en_us-m_ailabs-low-gruut
-- Upstream (Mycroft AI, mimic3-voices, voz `en_US/m-ailabs_low`): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/en_US/m-ailabs_low
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
-- Colección VITS de Phoonnx en Hugging Face: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Hugging Face: https://huggingface.co/Phoonnx/vits-en_us-m_ailabs-low-gruut
+- Upstream (Mycroft AI): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/en_US/m-ailabs_low
+- phoonnx: https://github.com/TigreGotico/phoonnx
+- scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

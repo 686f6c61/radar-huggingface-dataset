@@ -2,176 +2,102 @@
 
 ## Resumen
 
-El modelo `camembert-math-classification` es un ajuste fino (fine-tuning) de `camembert-base` sobre un conjunto de datos no especificado, orientado a la clasificación de respuestas matemáticas en francés. El autor, BERRAMOU, ha publicado este modelo en Hugging Face con la etiqueta `text-classification`, lo que sugiere un uso en pipelines de evaluación automática de ejercicios de matemáticas, aunque la model card no detalla el dominio exacto ni la naturaleza de las clases.
+camembert-math-classification es un modelo de clasificación de texto en francés obtenido mediante fine-tuning de camembert-base, el modelo de lenguaje enmascarado de arquitectura RoBERTa entrenado por el equipo de ALMANACH (Inria) sobre el corpus OSCAR. Lo publica el usuario BERRAMOU en Hugging Face bajo licencia MIT y su propósito declarado, a partir del nombre y de las etiquetas de salida, es clasificar respuestas o enunciados matemáticos en tres categorías: correcto, parcial e incorrecto.
 
-El modelo hereda la arquitectura RoBERTa de CamemBERT, un modelo de lenguaje entrenado sobre el corpus francés de OSCAR por el equipo ALMAnaCH de Inria. Con 110,6 millones de parámetros, es un modelo de tamaño compacto que puede ejecutarse en hardware de consumo. Su relevancia actual radica en la demanda de herramientas de evaluación automatizada en educación, especialmente en francés, aunque su utilidad real está limitada por la falta de documentación sobre los datos de entrenamiento y la ausencia de benchmarks externos.
+El modelo no es un generador de texto ni un solucionador de problemas matemáticos: es un clasificador discriminativo de 110,6 millones de parámetros que recibe una secuencia de texto y devuelve una de tres etiquetas. Su relevancia práctica está en la evaluación automática de respuestas abiertas en contextos educativos o de corrección de exámenes, donde una etiqueta de correcto/parcial/incorrecto permite puntuar producciones textuales que no encajan en una comparación exacta de cadenas.
+
+La información publicada por el autor es escasa: la model card es la plantilla autogenerada por el Trainer de Hugging Face, no documenta el conjunto de datos de entrenamiento ni los usos previstos, y el model-index no contiene resultados de benchmarks más allá de las métricas de validación del propio entrenamiento. Cualquier evaluación en producción debe hacerse, por tanto, con validación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (CamemBERT base) |
+| Arquitectura | Transformer encoder (RoBERTa, variante CamemBERT) con cabeza de clasificación de secuencias |
 | Parametros totales | 110.624.259 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (típico de CamemBERT) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors fp32) |
-| Idiomas soportados | Frances (modelo base) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 512 tokens (límite estándar de camembert-base; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización dinámica estándar de PyTorch y conversión a ONNX, no documentada por el autor) |
+| Idiomas soportados | no disponible en la model card; por el modelo base, francés |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `camembert-base`, un modelo de tipo RoBERTa entrenado sobre el subcorpus francés de OSCAR, con 110M de parámetros y una arquitectura de 12 capas, 12 cabezas de atención y una longitud de contexto de 1024 tokens (aunque en la práctica se usa 512). El ajuste fino se realizó con el `Trainer` de Hugging Face, con los siguientes hiperparámetros: learning rate de 2e-05, batch de entrenamiento de 32, batch de evaluación de 64, optimizador AdamW (fused), scheduler lineal con warmup de 0,1, 5 épocas y precisión mixta nativa (AMP). El conjunto de datos de entrenamiento no está descrito en la model card, lo que impide conocer su tamaño, composición o el número de clases objetivo.
+El modelo parte de camembert-base, un transformer encoder de tipo RoBERTa adaptado al francés con vocabulario SentencePiece de 32 000 tokens y 12 capas, 768 dimensiones ocultas y 12 cabezas de atención. Sobre esa base se añade una cabeza de clasificación lineal con tres clases de salida (correcto, parcial, incorrecto, según las métricas F1 desglosadas por clase). El entrenamiento se realizó con el Trainer de Hugging Face: 5 épocas, learning rate 2e-5, batch de entrenamiento de 32, batch de evaluación de 64, optimizador AdamW fused con betas (0,9; 0,999), scheduler lineal con 0,1 de warmup y precisión mixta nativa (AMP). Se ejecutó con Transformers 5.0.0, PyTorch 2.10.0+cu128, Datasets 5.0.0 y Tokenizers 0.22.2.
+
+No hay información sobre el volumen de datos, la composición del corpus, el proceso de anotación de las etiquetas ni si se aplicaron técnicas de aumento de datos o balanceo de clases. Tampoco se documenta ninguna innovación técnica más allá del fine-tuning estándar. El número de pasos registrado (110 pasos totales, 22 por época) implica un conjunto de entrenamiento de aproximadamente 700 ejemplos con batch 32, lo que sitúa el modelo en la categoría de prototipo o prueba de concepto más que en la de modelo listo para producción.
 
 ## Capacidades
 
-- Clasificación de texto en francés, específicamente para tareas de clasificación de respuestas matemáticas (las métricas F1 Correct/Incorrect/Partiel sugieren un esquema de etiquetas de corrección).
-- Soporte de clasificación multiclase (probablemente 3 clases: correct, partiel, incorrect).
-- Inferencia con el pipeline `text-classification` de Hugging Face.
-- Capacidad multilingüe limitada: el modelo base solo fue entrenado en francés, por lo que su uso en otros idiomas es inadecuado.
-- No tiene soporte para tool calling, agentes ni generación de texto; es un modelo exclusivamente de clasificación.
+- Clasificación de texto en tres clases: correcto, parcial e incorrecto, orientada a respuestas o producciones matemáticas.
+- Comprensión de texto en francés heredada de camembert-base, con buena cobertura morfosintáctica del francés.
+- Salida de logits y probabilidades por clase mediante `AutoModelForSequenceClassification`, apta para umbrales personalizados.
+- No genera texto: no puede explicar la clasificación ni producir feedback en lenguaje natural.
+- No soporta tool calling ni function calling.
+- No tiene modo de razonamiento multi-paso ni capacidades de agente.
+- No procesa imágenes, audio ni vídeo.
+- No se documenta capacidad multilingüe; el modelo base está especializado en francés.
 
 ## Casos de uso
 
-- Corrección automática de ejercicios matemáticos en plataformas educativas: el modelo puede clasificar respuestas de estudiantes como correctas, parcialmente correctas o incorrectas, reduciendo la carga de corrección manual en sistemas de aprendizaje en línea.
-- Evaluación de pruebas de opción múltiple en matemáticas: integrado en un pipeline de procesamiento de texto, puede clasificar las respuestas abiertas y asignar puntuaciones automáticas.
-- Filtrado de respuestas en foros educativos: para moderar contenido, clasificando si una respuesta matemática es válida o no.
-- Análisis de evaluaciones en entornos de enseñanza a distancia: se puede usar para generar métricas de rendimiento de estudiantes basadas en sus respuestas.
-- Asistencia en la generación de feedback automático: aunque no genera texto, puede servir para etiquetar respuestas y disparar mensajes de retroalimentación predefinidos según la clase.
-- Investigación en procesamiento de lenguaje natural para educación: como punto de partida para experimentos con modelos de clasificación en el dominio matemático francés.
+- Corrección automática de respuestas abiertas en plataformas educativas: el clasificador recibe el par enunciado-respuesta del alumno y devuelve correcto, parcial o incorrecto, lo que permite puntuar producciones textuales sin comparación exacta de cadenas. Adecuado por su bajo coste computacional frente a un LLM generativo.
+- Triaje de exámenes en cursos masivos: procesar lotes de miles de respuestas con batch de 64 en GPU consumer para separar las claramente correctas de las que requieren revisión humana, reduciendo el volumen de corrección manual.
+- Evaluación de asistentes matemáticos: usar el modelo como juez auxiliar de las respuestas de otro sistema, clasificando la calidad de la salida en tres niveles para construir métricas agregadas de precisión.
+- Filtrado de datos en pipelines de entrenamiento: etiquetar pares pregunta-respuesta de un corpus matemático para descartar ejemplos incorrectos antes de usarlos en el fine-tuning de un modelo generativo.
+- Detección de respuestas parciales en sistemas de tutoría: al distinguir la clase parcial de la incorrecta, el sistema puede activar pistas o material de refuerzo en lugar de marcar el ejercicio como fallido.
+- Investigación en evaluación educativa: como línea base ligera y reproducible (licencia MIT, 110 M de parámetros) para comparar contra modelos generativos en tareas de clasificación de respuestas, con la ventaja de que corre en CPU.
+- Moderación de contenido en foros de matemáticas: clasificar respuestas de usuarios para priorizar la revisión de las marcadas como incorrectas por posible desinformación.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de benchmarks comparativos (el campo `results` está vacío). Los resultados de evaluación reportados por el autor en el entrenamiento son los siguientes:
+El model-index del autor no contiene resultados de benchmarks externos. Las únicas métricas publicadas son las de validación durante el entrenamiento, sobre un conjunto de evaluación no descrito:
 
-| Training Loss | Epoch | Step | Validation Loss | F1 Macro | F1 Weighted | F1 Correct | F1 Partiel | F1 Incorrect | Accuracy |
-|:-------------:|:-----:|:----:|:---------------:|:--------:|:-----------:|:----------:|:----------:|:------------:|:--------:|
-| No log | 1.0 | 15 | 0.5744 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| 0.7563 | 2.0 | 30 | 0.4487 | 0.9839 | 0.9834 | 1.0 | 0.9787 | 0.9730 | 0.9833 |
-| 0.5266 | 3.0 | 45 | 0.4066 | 0.9839 | 0.9834 | 0.9730 | 0.9787 | 1.0 | 0.9833 |
-| 0.4057 | 4.0 | 60 | 0.3360 | 0.9839 | 0.9834 | 1.0 | 0.9787 | 0.9730 | 0.9833 |
-| 0.4057 | 5.0 | 75 | 0.3074 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
+| Epoca | Validation loss | F1 macro | F1 weighted | F1 correcto | F1 parcial | F1 incorrecto | Accuracy |
+|---|---|---|---|---|---|---|---|
+| 1 | 1,0623 | 0,3485 | 0,3485 | 0,5000 | 0,5455 | 0,0000 | 0,4444 |
+| 2 | 0,9759 | 0,5712 | 0,5712 | 0,6364 | 0,4255 | 0,6517 | 0,5889 |
+| 3 | 0,8946 | 0,7460 | 0,7460 | 0,7692 | 0,7342 | 0,7347 | 0,7444 |
+| 4 | 0,8278 | 0,7460 | 0,7460 | 0,7692 | 0,7342 | 0,7347 | 0,7444 |
+| 5 | 0,7972 | 0,7595 | 0,7595 | 0,7843 | 0,7342 | 0,7600 | 0,7556 |
 
-Estos valores de accuracy y F1 perfectos (1.0) son altamente sospechosos y sugieren un sobreajuste severo o un conjunto de evaluación muy pequeño o no representativo. No se dispone de comparaciones con otros modelos.
+El resultado final es accuracy 0,7556 y F1 macro 0,7595. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, y ninguno de ellos sería aplicable a un clasificador de tres clases.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,44 GB en fp32 (110M parámetros × 4 bytes), aunque en la práctica con el pipeline de transformers se recomienda al menos 2 GB para el modelo y el tokenizador.
-- GPU recomendadas: cualquier GPU con más de 4 GB de VRAM, como la NVIDIA GTX 1650, RTX 3060, RTX 4060 o superiores. También funciona en CPU con latencia aceptable (del orden de 10-50 ms por muestra).
-- Compatible con GPU de consumo: sí, cabe en cualquier GPU moderna.
-- Opciones de despliegue: se puede servir con la librería `transformers` de Hugging Face, usando `pipeline("text-classification", model="BERRAMOU/camembert-math-classification")`. También se puede exportar a ONNX o TorchScript para inferencia más rápida.
-- Latencia y throughput estimados: en una GPU moderna, la latencia por muestra es inferior a 10 ms; en CPU, puede ser de 50-100 ms. No hay datos oficiales.
+- VRAM para inferencia en fp32: aproximadamente 0,45 GB de pesos (110,6 M de parámetros × 4 bytes), más activaciones; en la práctica cabe holgadamente en 2 GB.
+- VRAM en fp16/bf16: aproximadamente 0,22 GB de pesos; en int8, unos 0,11 GB.
+- Cabe en cualquier GPU consumer, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores; también funciona en CPU con latencias aceptables para lotes pequeños.
+- GPU recomendadas para alto throughput: A100, H100, L4 o RTX 4090 para procesar lotes grandes con batch de evaluación de 64 o superior.
+- Despliegue: transformers con `pipeline("text-classification")`, Text Generation Inference no aplica (no es generativo), ONNX Runtime, o exportación a TorchScript. Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- Latencia y throughput: no disponibles en la información proporcionada. Como referencia arquitectónica, un encoder de 110 M de parámetros con secuencias de 512 tokens procesa cientos de secuencias por segundo en una RTX 4090, pero no hay medición publicada por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `camembert-math-classification` (este) | 110,6 M | 512 | no disponible | MIT | Hugging Face |
-| `camembert-base` (modelo base) | 110 M | 512 | SOTA en francés en POS, NER, NLI | MIT | Hugging Face |
-| `flaubert/flaubert_base_uncased` | 138 M | 256 | buen rendimiento en francés | MIT | Hugging Face |
+| camembert-math-classification | 110,6 M | 512 (por modelo base) | Clasificación 3 clases en francés | MIT | Hugging Face, 70 descargas |
+| camembert-base | 110 M | 512 | Masked LM / base para fine-tuning | MIT | Hugging Face, ampliamente usado |
+| XLM-RoBERTa base | 278 M | 512 | Masked LM multilingüe | MIT | Hugging Face |
+| mDeBERTa-v3-base | 86 M (aprox., backbone) | 512 | Masked LM multilingüe | MIT | Hugging Face |
 
-No hay datos comparativos de rendimiento entre estos modelos en la tarea específica de clasificación de matemáticas. La comparativa se basa en las características técnicas de los modelos base.
+La comparación relevante es con el propio camembert-base sin fine-tuning, que no realiza la tarea, y con encoders multilingües como XLM-RoBERTa o mDeBERTa-v3, que ofrecen mayor cobertura de idiomas a cambio de más parámetros. No se dispone de resultados de benchmarks comparativos publicados para esta tarea concreta, por lo que no es posible establecer una comparación de rendimiento numérica.
 
 ## Limitaciones y advertencias
 
-- El conjunto de datos de entrenamiento no está documentado: no se sabe cuántas muestras, de qué fuente ni cómo se etiquetaron. Esto compromete la reproducibilidad y la confianza en los resultados.
-- Los resultados de evaluación (accuracy 1.0) son sospechosos de sobreajuste o de un conjunto de validación demasiado pequeño o trivial. No se debe asumir que el modelo generaliza bien en producción.
-- El modelo está entrenado solo en francés: cualquier uso en otros idiomas producirá resultados erráticos.
-- No hay información sobre sesgos: al ser un fine-tuning de CamemBERT, puede heredar sesgos del corpus OSCAR (textos web, posiblemente con estereotipos).
-- No se ha publicado ningún benchmark independiente que valide su utilidad real en tareas de matemáticas.
-- La licencia MIT permite uso comercial, pero la ausencia de documentación sobre los datos de entrenamiento puede generar riesgos legales si los datos originales no eran de libre uso.
+- La model card es la plantilla autogenerada por el Trainer y no documenta el conjunto de datos, el proceso de anotación ni los usos previstos; el autor indica explícitamente "More information needed" en todas las secciones descriptivas.
+- El conjunto de entrenamiento parece reducido (unos 700 ejemplos según los 110 pasos con batch 32), lo que implica alto riesgo de sobreajuste y baja generalización a dominios distintos del corpus original.
+- La clase parcial es la más débil: su F1 se estanca en 0,7342 desde la época 3 y no mejora en las dos épocas siguientes, lo que sugiere dificultad intrínseca para separar respuestas parcialmente correctas.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea sistemática ante distribuciones de texto distintas de las de entrenamiento (por ejemplo, otro nivel educativo, otro idioma o respuestas muy cortas).
+- Solo se ha validado, en la medida en que el autor lo indique, sobre texto en francés; no hay evidencia de funcionamiento en castellano ni en otros idiomas.
+- Licencia MIT: permite uso comercial y modificación sin restricciones, pero el modelo base camembert-base conserva su propia licencia MIT, que debe respetarse en la redistribución.
+- No se debe usar como sustituto de un corrector humano en evaluaciones con consecuencias académicas sin una validación previa sobre el dominio concreto y un análisis de errores por clase.
+- Al ser un clasificador de tres clases, no proporciona justificación de la etiqueta; en entornos donde se exige trazabilidad de la corrección, es necesario un sistema adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BERRAMOU/camembert-math-classification
-- Documentación de CamemBERT: https://huggingface.co/docs/transformers/model_doc/camembert
-- Paper original de CamemBERT: https://aclanthology.org/2020.acl-main.645/
-- Página de ALMAnaCH (Inria): https://almanach.inria.fr/software_and_resources/CamemBERT-en.html</think>## Resumen
-
-El modelo `camembert-math-classification` es un ajuste fino de `camembert-base` desarrollado por BERRAMOU, orientado a la clasificación de texto matemático en francés. Aunque la model card no especifica el dominio exacto, las métricas de evaluación (F1 Correct, F1 Partiel, F1 Incorrect) sugieren que se trata de un sistema de clasificación de respuestas matemáticas en tres categorías: correctas, parciales e incorrectas. El modelo se ha publicado con licencia MIT y está pensado para su uso con el pipeline `text-classification` de la librería Transformers.
-
-Al estar basado en Camembert, un modelo RoBERTa preentrenado sobre el subcorpus francés de OSCAR por el equipo ALMAnaCH de Inria, el modelo hereda una arquitectura robusta de 110,6 millones de parámetros y una longitud de contexto de 512 tokens. Su relevancia actual radica en su potencial para automatizar la evaluación de ejercicios matemáticos en entornos educativos francófonos, aunque la falta de documentación sobre los datos de entrenamiento y la ausencia de benchmarks externos limitan la confianza en sus resultados.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | RoBERTa (Camembert-base) |
-| Parametros totales | 110.624.259 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos en fp32) |
-| Idiomas soportados | frances (modelo base) |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
-
-## Arquitectura y entrenamiento
-
-El modelo base `camembert-base` es un transformer de tipo RoBERTa con 12 capas, 12 cabezas de atención y 768 dimensiones de embedding, preentrenado sobre el corpus OSCAR francés (4 GB de datos web). El ajuste fino se realizó con el `Trainer` de Hugging Face, utilizando un learning rate de 2e-5, batch de entrenamiento de 32, optimizador AdamW con betas (0.9, 0.999), scheduler lineal con warmup de 0.1, 5 épocas y precisión mixta (AMP). El conjunto de datos de entrenamiento no está documentado, lo que impide conocer su tamaño, composición o método de etiquetado.
-
-No se detalla ninguna innovación técnica adicional más allá del ajuste fino estándar. El modelo es un clasificador de texto plano, sin capacidades generativas ni de razonamiento complejo.
-
-## Capacidades
-
-- Clasificación de texto en francés, con tres clases posibles (correcto, parcial, incorrecto) según las métricas de evaluación reportadas.
-- Inferencia a través del pipeline `text-classification` de Hugging Face.
-- Soporte de carga con la librería `transformers` y `safetensors`.
-- No soporta tool calling, agentes, generación de texto, visión ni audio.
-- Capacidades multilingües limitadas al francés; el modelo base solo fue entrenado en ese idioma.
-
-## Casos de uso
-
-- **Corrección automatizada de ejercicios matemáticos en plataformas educativas**: el modelo puede clasificar respuestas de estudiantes en categorías de corrección (correcta, parcial, incorrecta), reduciendo la carga de evaluación manual en sistemas de e-learning.
-- **Evaluación de respuestas abiertas en exámenes en línea**: integrado en un sistema de gestión de aprendizaje (LMS), permite puntuar respuestas de forma semiautomática.
-- **Filtrado de respuestas en foros de ayuda matemática**: para detectar si una respuesta es válida o incorrecta antes de mostrarla a otros usuarios.
-- **Análisis de rendimiento de estudiantes**: al clasificar respuestas, se pueden generar estadísticas de errores comunes y áreas de mejora en el aula.
-- **Asistencia en la generación de feedback automático**: aunque no genera texto, el clasificador puede etiquetar respuestas y disparar mensajes de retroalimentación predefinidos en un sistema de tutoría.
-- **Investigación en PLN para matemáticas**: como punto de partida para entrenar modelos más específicos en el dominio matemático francófono.
-
-## Benchmarks y rendimiento
-
-La model card no incluye resultados de benchmarks comparables (el campo `results` está vacío). Los resultados de evaluación reportados por el autor durante el entrenamiento son:
-
-| Training Loss | Epoch | Step | Validation Loss | F1 Macro | F1 Weighted | F1 Correct | F1 Partiel | F1 Incorrect | Accuracy |
-|:-------------:|:-----:|:----:|:---------------:|:--------:|:-----------:|:----------:|:----------:|:------------:|:--------:|
-| No log | 1.0 | 15 | 0.5744 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| 0.7563 | 2.0 | 30 | 0.4487 | 0.9839 | 0.9834 | 1.0 | 0.9787 | 0.9730 | 0.9833 |
-| 0.5266 | 3.0 | 45 | 0.4066 | 0.9839 | 0.9834 | 0.9730 | 0.9787 | 1.0 | 0.9833 |
-| 0.4057 | 4.0 | 60 | 0.3360 | 0.9839 | 0.9834 | 1.0 | 0.9787 | 0.9730 | 0.9833 |
-| 0.4057 | 5.0 | 75 | 0.3074 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
-
-Los valores de 1.0 en todas las métricas en la primera y última época son sospechosos y sugieren un sobreajuste severo o un conjunto de validación muy pequeño. No se dispone de benchmarks externos.
-
-## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 (110M parámetros × 4 bytes), aunque el pipeline de Hugging Face puede requerir 1-2 GB adicionales para el tokenizador y el batching.
-- GPU recomendadas: cualquier GPU con más de 2 GB de VRAM, como la NVIDIA GTX 1050, RTX 2060 o superiores. También funciona en CPU con latencia de 50-100 ms por muestra.
-- Compatible con hardware de consumo: sí, se puede ejecutar en portátiles con 8 GB de RAM.
-- Opciones de despliegue: se puede servir con `transformers` en un contenedor Docker, exportar a ONNX o TorchScript para inferencia optimizada, o usar con la librería `sentence-transformers` para embeddings.
-- Latencia y throughput estimados: en GPU, alrededor de 5-10 ms por muestra; en CPU, 50-100 ms por muestra.
-
-## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Uso principal |
-|---|---|---|---|---|
-| `camembert-math-classification` | 110,6 M | 512 | MIT | Clasificación de respuestas matemáticas |
-| `camembert-base` | 110,4 M | 512 | MIT | Modelo base de PLN francés |
-| `flaubert/flaubert_base_uncased` | 110,4 M | 256 | MIT | Modelo base de PLN francés |
-
-No hay resultados de rendimiento comparativos publicados entre este modelo y otros clasificadores similares. La comparación se limita a las especificaciones técnicas del modelo base.
-
-## Limitaciones y advertencias
-
-- **Datos de entrenamiento desconocidos**: no se documenta el dataset utilizado, lo que impide evaluar la generalización y los posibles sesgos.
-- **Sobreajuste evidente**: los resultados de evaluación con accuracy 1.0 sugieren que el modelo podría memorizar el conjunto de validación, y no se puede confiar en su rendimiento en datos nuevos.
-- **Idioma**: solo funciona en francés; cualquier otro idioma producirá resultados erráticos.
-- **Alucinación**: al ser un clasificador, no genera texto, pero puede clasificar erróneamente respuestas ambiguas o fuera del dominio.
-- **Licencia**: la licencia MIT permite uso comercial, pero la falta de documentación de los datos puede implicar riesgos legales si los datos de entrenamiento no eran de libre uso.
-- **Sin benchmarks independientes**: no hay evidencia externa de su utilidad en tareas reales de clasificación matemática.
-
-## Enlaces
-
-- [Hugging Face: BERRAMOU/camembert-math-classification](https://huggingface.co/BERRAMOU/camembert-math-classification)
-- [Documentación de Camembert en Transformers](https://huggingface.co/docs/transformers/model_doc/camembert)
-- [Paper original de CamemBERT (ACL 2020)](https://aclanthology.org/2020.acl-main.645/)
-- [Página de ALMAnaCH en Inria](https://almanach.inria.fr/software_and_resources/CamemBERT-en.html)
+- Modelo base camembert-base: https://huggingface.co/almanach/camembert-base
+- Modelo base (referencia alternativa): https://huggingface.co/camembert-base
+- Paper de CamemBERT (Martin et al., 2019): https://arxiv.org/abs/1911.03894
+- Repositorio de CamemBERT en GitHub: https://github.com/facebookresearch/fairseq/tree/main/examples/camembert
+- Documentación de Transformers para clasificación de secuencias: https://huggingface.co/docs/transformers/tasks/sequence_classification

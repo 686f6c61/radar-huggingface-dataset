@@ -2,201 +2,105 @@
 
 ## Resumen
 
-QuantumGPT-124M-v3 es un modelo de lenguaje de 124 millones de parámetros desarrollado por merileijona (Juhani Merilehto), especializado en generar circuitos cuánticos en formato OpenQASM 2.0 a partir de descripciones en lenguaje natural. Se trata de la tercera generación de la familia QuantumGPT, construida sobre la arquitectura GPT-2 small (12 capas, 12 cabezas de atención, 768 dimensiones de embedding) con embeddings atados, y entrenada mediante fine-tuning sobre el dataset sintético `merileijona/quantum-circuits-21k`.
+QuantumGPT-124M-v3 es un modelo de generación de texto especializado en la síntesis de circuitos cuánticos en OpenQASM 2.0 a partir de descripciones en lenguaje natural. Lo desarrolla el usuario merileijona y se construye sobre GPT-2 small (124 millones de parámetros, 12 capas, 12 cabezas de atención, dimensión de embedding 768 con embeddings atados), afinado sobre un corpus propio de pares descripción-circuito validados con qiskit. Es la tercera iteración de la familia y su cambio principal respecto a v2 es la extensión de la ventana de contexto de 256 a 512 tokens mediante extensión de las embeddings posicionales.
 
-La principal novedad de esta versión respecto a sus predecesoras es la extensión de la ventana de contexto de 256 a 512 tokens mediante una extensión de los embeddings posicionales, lo que permite generar circuitos de mayor complejidad. El modelo alcanza una puntuación QSS-Core v0.1 de 97.70 en el benchmark de desarrollo QSemBench-dev-v0.1, frente al 77.91 de la versión v1, y está pensado para investigación en generación de código cuántico, educación y experimentos de escalado. No está diseñado para uso en producción sin verificación humana de cada circuito generado.
+El modelo aborda un nicho concreto: traducir instrucciones como la preparación de un estado de Bell o la estructura de un algoritmo de Deutsch-Jozsa a código QASM ejecutable. Su relevancia es la de un experimento de escalado a pequeña escala: demuestra que un transformer de 124M puede alcanzar una fidelidad de estado proyectado alta en circuitos pequeños cuando se le entrena con datos sintéticos validados, aunque con limitaciones severas de generalización fuera de la distribución de entrenamiento.
 
-## Especificaciones técnicas
+La model card incluye una actualización de evidencia que matiza los resultados originales: el checkpoint publicado obtiene 255/384 respuestas sintácticamente válidas y 0/384 respuestas con la estructura solicitada en una suite compacta de desarrollo, lo que contrasta con las cifras de QSS-Core reportadas (97,70 y 97,28 en dos semillas). El autor reconoce explícitamente que la evaluación original no es reproducible con los artefactos publicados.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 small (12 capas, 12 cabezas, 768 embd), embeddings atados |
-| Parámetros totales | 124.082.688 (~124M) |
-| Parámetros activos | no aplicable (modelo denso) |
+| Arquitectura | GPT-2 small (transformer decoder-only, 12 capas, 12 cabezas, 768 embd, embeddings atados) |
+| Parametros totales | 124.082.688 |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 512 tokens (extendida desde 256) |
-| Tipos de cuantización | no disponible (pesos en FP32/FP16; cuantización no documentada) |
-| Idiomas soportados | inglés |
+| Tipos de cuantizacion | no disponible (repo en safetensors; compatible con cuantizacion estandar de transformers, no documentada por el autor) |
+| Idiomas soportados | ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 0.5 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo usa la arquitectura GPT-2 small con embeddings atados (tied embeddings) y tokenizer BPE de GPT-2. La ventana de contexto se extendió de 256 a 512 tokens preservando las posiciones 0–255 y inicializando las posiciones 256–511 como continuación de la tabla de embeddings aprendida. El entrenamiento se realizó sobre el dataset merileijona/quantum-circuits-21k, compuesto por pares descripción→circuito en OpenQASM 2.0 validados con qiskit, con oversampling de anclajes de formato ×2, oversampling de circuitos largos ×2 y aumento de datos mediante paráfrasis determinista.
+Arquitectura transformer decoder-only estándar de GPT-2 small, sin modificaciones estructurales más allá de la extensión del contexto: las posiciones 0-255 conservan las embeddings aprendidas originales y las posiciones 256-511 se inicializan como continuación de la tabla de embeddings aprendida, seguidas de entrenamiento a contexto completo. El tokenizador es BPE de GPT-2 y el formato de prompt es `<|user|>{descripcion}<|end|>\n<|assistant|>{qasm}<|end|>`.
 
-El formato de prompt es `<|user|>{descripción}<|end|>\n<|assistant|>{qasm}<|end|>`. El linaje del modelo es `quantumgpt-124m-v2` → mutaciones de datos/formato (QEXP-100006) → extensión de contexto a 512 y entrenamiento con contexto completo. No se documenta el uso de RLHF ni DPO; el entrenamiento es supervisado sobre datos sintéticos generados por Grok y validados por comprobaciones de parseo con qiskit.
+El entrenamiento parte de la estirpe quantumgpt-124m-v2, con mutaciones de dataset y formato (experimento QEXP-100006) y después la extensión de contexto (QEXP-200042/200043). Los datos provienen del dataset merileijona/quantum-circuits-21k, pares descripción-circuito OpenQASM 2.0 validados, generados sintéticamente con Grok y filtrados por comprobaciones de parseo con qiskit. Se aplica sobremuestreo ×2 de anclas de formato y de circuitos largos, además de aumento determinista por paráfrasis. No se documenta RLHF ni DPO; el ajuste es supervisado sobre el corpus.
 
 ## Capacidades
 
-- Generación de circuitos OpenQASM 2.0 válidos a partir de descripciones en inglés: el modelo produce código sintácticamente correcto y compilable en el 99.17 % de los casos del benchmark de desarrollo.
-- Razonamiento estructural sobre circuitos cuánticos: entrelazamiento tipo Bell y GHZ, arquitectura de teleportación, circuito Deutsch-Jozsa, codificación de corrección de errores de tres qubits.
-- Soporte de medición intermedia con control clásico (`if(c==1)`) y rotaciones parametrizadas.
-- Preparación de estados novedosos adyacentes a la distribución de entrenamiento, como síntesis de estados W con ángulos arccos(1/√3) plausibles.
-- Generación de código con formato de prompt multi-turno (user/assistant), aunque no se documenta soporte de tool calling ni de razonamiento multi-paso.
-- Capacidades multilingües: solo inglés; no se soportan otros idiomas.
-- Sin modo de pensamiento (thinking mode), visión ni audio: es un modelo exclusivamente de generación de texto.
+- Generación de código OpenQASM 2.0 a partir de descripciones en inglés.
+- Estructuras de entrelazamiento: estados de Bell y GHZ.
+- Estructura de teleportación cuántica y arquitectura de Deutsch-Jozsa.
+- Codificación de corrección de errores de tres qubits.
+- Medición a mitad de circuito con control clásico (`if(c==1)`).
+- Rotaciones parametrizadas y preparaciones de estado novedosas cercanas a la distribución de entrenamiento (por ejemplo, síntesis de estados W con ángulos arccos(1/√3) correctos).
+- No soporta tool calling ni function calling.
+- No soporta razonamiento agéntico multi-paso ni modo de razonamiento explícito.
+- Sin capacidades de visión ni audio.
+- Multilingüe: no, únicamente inglés.
 
 ## Casos de uso
 
-- Educación en computación cuántica: estudiantes pueden describir un circuito en inglés (p. ej. "create a Bell state") y obtener el código OpenQASM 2.0 correspondiente, facilitando el aprendizaje práctico de la sintaxis de QASM y de los patrones de entrelazamiento.
-- Prototipado rápido de circuitos para experimentos de investigación: investigadores pueden generar rápidamente variantes de circuitos de referencia (teleportación, Deutsch-Jozsa) para iterar sobre diseños antes de implementarlos manualmente.
-- Generación de circuitos de referencia para benchmarks de compiladores y simuladores cuánticos: el modelo puede producir circuitos sintácticamente válidos que sirvan como entrada para probar herramientas de optimización o simulación en entornos como qiskit.
-- Asistente educativo en cursos de computación cuántica: los estudiantes pueden comparar el QASM generado por el modelo con sus propias soluciones, usando el modelo como herramienta de auto-verificación estructural.
-- Base para experimentos de escalado: al ser un modelo de 124M con arquitectura GPT-2, sirve como punto de partida para estudiar cómo escala la generación de circuitos cuánticos con más datos o más parámetros, tal como documenta el estudio de scaling del autor.
-- Validación de sistemas de generación de código: el modelo puede usarse como generador de circuitos de prueba en pipelines de investigación que requieran producir circuitos de forma automatizada y reproducible, siempre con verificación humana posterior.
+- Educación en computación cuántica: generar circuitos de ejemplo a partir de descripciones textuales para ilustrar conceptos como entrelazamiento o interferencia, con verificación humana del resultado antes de su uso en clase.
+- Prototipado rápido de circuitos pequeños: producir un borrador de QASM para un estado de Bell o GHZ que el investigador revisa y ejecuta en qiskit Aer, ahorrando la escritura manual de la sintaxis.
+- Generación de datos sintéticos de entrenamiento: usar el modelo como generador de pares descripción-circuito que, tras validación con parseo y simulación, alimenten corpus de modelos mayores.
+- Base para experimentos de escalado: punto de partida para estudiar cómo escala la capacidad de síntesis de código cuántico con el tamaño del modelo y la longitud de contexto.
+- Pruebas de robustez de pipelines de validación: sus fallos de estructura y sintaxis sirven para ejercitar evaluadores automáticos de QASM y detectar casos límite en herramientas de parseo.
+- Investigación sobre alineación y rechazo: al no tener comportamiento de rechazo, permite estudiar cómo un modelo pequeño responde a peticiones físicamente imposibles (por ejemplo, clonación) generando circuitos en lugar de negarse.
+- Integración en cuadernos docentes interactivos: generar snippets QASM dentro de notebooks Jupyter para demostraciones guiadas, siempre con revisión del instructor.
 
 ## Benchmarks y rendimiento
 
-Los resultados corresponden al benchmark QSemBench-dev-v0.1 (n=120, muestreo estratificado, decodificación greedy). La puntuación usa parseo/compilación con qiskit, fidelidad de statevector en Aer ≥ 0.99 frente al circuito de referencia, comprobación de entrelazamiento cuando el circuito de referencia entrelaza, y pruebas de robustez frente a perturbaciones del prompt.
+Resultados reportados en la model card sobre QSemBench-dev-v0.1 (n=120 estratificado, decodificación greedy, puntuación con parseo y compilación qiskit qasm2, fidelidad de estado vectorial de Aer ≥ 0,99 frente al circuito de referencia, comprobación de entrelazamiento y sondas de robustez ante perturbación del prompt):
 
-| Métrica | v1 baseline | v3 (seed 42) | v3 (seed 43) |
+| Metrica | v1 baseline | v3 (semilla 42) | v3 (semilla 43) |
 |---|---|---|---|
-| qsyntax | 95.00 | 99.17 | 99.17 |
-| qcompile | 95.00 | 99.17 | 99.17 |
-| qsemantic | 76.67 | 97.50 | 96.67 |
-| qexecute | 76.67 | 97.50 | 96.67 |
-| qgeneralize | 75.26 | 96.91 | 96.91 |
-| qrobust | 90.22 | 97.44 | 98.28 |
-| qefficiency | 100.00 | 100.00 | 100.00 |
-| **QSS-Core v0.1** | **77.91*** | **97.70** | **97.28** |
+| qsyntax | 95,00 | 99,17 | 99,17 |
+| qcompile | 95,00 | 99,17 | 99,17 |
+| qsemantic | 76,67 | 97,50 | 96,67 |
+| qexecute | 76,67 | 97,50 | 96,67 |
+| qgeneralize | 75,26 | 96,91 | 96,91 |
+| qrobust | 90,22 | 97,44 | 98,28 |
+| qefficiency | 100,00 | 100,00 | 100,00 |
+| QSS-Core v0.1 | 77,91 | 97,70 | 97,28 |
 
-*El baseline v1 se reporta bajo condiciones previas al cap-lift; ver informe técnico. La dispersión entre semillas es de 0.41 puntos QSS.
-
-No se han publicado resultados de benchmarks comparativos con otros modelos de generación de circuitos cuánticos en la información disponible.
+Advertencia del propio autor: la suite comparte generador con el corpus de entrenamiento y los identificadores de caso originales, el evaluador ejecutable, los pesos del compuesto y el entorno numérico exacto no se recuperaron. En la suite compacta de desarrollo, el checkpoint publicado devuelve 255/384 respuestas sintácticamente válidas, 0/384 con la estructura solicitada y 0/384 totalmente correctas; supera 0/257 en el panel fijo con respuestas de referencia cortas verificadas. El diagnóstico reconstruido sobre 120 casos del corpus de release arroja 115/120 en la comprobación de estado proyectado y 96/101 entre referencias elegibles para el contrato estático, usando un sustituto declarado del evaluador histórico.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 124M de parámetros, el modelo cabe en ~248 MB en FP16 (pesos) y ~124 MB en int8. Con activaciones y overhead, se puede ejecutar en GPUs con 2-4 GB de VRAM sin problemas.
-- GPU recomendada: cualquier GPU de consumo con al menos 4 GB (p. ej. RTX 3060, RTX 4060) es suficiente; también puede ejecutarse en CPU sin dificultad para inferencia de baja latencia.
-- Cabe en GPUs de consumo: sí, en prácticamente cualquier GPU moderna.
-- Opciones de despliegue: compatible con Hugging Face transformers, vLLM, Text Generation Inference (TGI, marcado como `endpoints_compatible`), y se puede convertir a GGUF para usar con llama.cpp u Ollama (aunque no se proporciona un GGUF preconstruido).
-- Latencia y throughput: no se han publicado datos medidos; al tratarse de un modelo GPT-2 small, la latencia es del orden de milisegundos por token en GPU moderna y decenas de milisegundos en CPU.
+- VRAM para inferencia en fp32: aproximadamente 0,5 GB de pesos; en fp16 alrededor de 0,25 GB; en cuantización de 8 bits unos 0,13 GB; en 4 bits unos 0,07 GB.
+- Cabe holgadamente en cualquier GPU consumer, incluida una GTX 1650 de 4 GB, una RTX 3060 de 12 GB o una RTX 4090; también en CPU.
+- GPU recomendadas para producción de bajo volumen: cualquier GPU con al menos 2 GB de VRAM; para lotes grandes, A100 o H100 no aportan ventaja significativa por el tamaño reducido del modelo.
+- Opciones de despliegue: transformers con text-generation-inference (el repo es endpoints_compatible), llama.cpp tras conversión a GGUF, Ollama y vLLM.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño, se espera decodificación de milisegundos por token en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros modelos de generación de circuitos cuánticos con los que comparar directamente (el único comparable es la propia familia QuantumGPT). Comparación interna con las versiones anteriores de la familia:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QuantumGPT-124M-v3 | 124M | 512 | Generación OpenQASM 2.0 | MIT | Hugging Face |
+| GPT-2 small base | 124M | 1024 | Generación de texto general | MIT | Hugging Face |
+| QuantumGPT-124M-v2 | 124M | 256 | Generación OpenQASM 2.0 (iteración previa) | MIT | Hugging Face (mismo autor) |
 
-| Modelo | Parámetros | Contexto | QSS-Core v0.1 | Licencia |
-|---|---|---|---|---|
-| QuantumGPT-124M-v1 | ~124M | 256 | 77.91 | MIT |
-| QuantumGPT-124M-v2 | ~124M | 256 | 91.61 | MIT |
-| QuantumGPT-124M-v3 | ~124M | 512 | 97.70 | MIT |
-
-Frente a modelos generalistas de generación de código (p. ej. CodeGPT o modelos GPT-2 afinados en código), no hay datos comparativos publicados en la información disponible.
+No se dispone de datos de benchmarks comparables con modelos de otros autores especializados en síntesis de circuitos cuánticos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El benchmark de desarrollo comparte el generador de datos con el corpus de entrenamiento, por lo que los resultados pueden sobreestimar el rendimiento en circuitos verdaderamente nuevos; se requiere evaluación con circuitos generados ex profeso.
-- El modelo fue entrenado exclusivamente con circuitos sintéticos generados por Grok y validados por parseo con qiskit; no ha visto circuitos reales de hardware cuántico ni de publicaciones científicas.
-- No tiene comportamiento de alineación ni de rechazo: cualquier prompt recibe *algún* programa QASM, sea o no semánticamente correcto. Las peticiones imposibles (p. ej. "clonar un qubit") producen un circuito en lugar de una negativa.
-- La ventana de contexto de 512 tokens es limitante para algoritmos de gran escala; por ejemplo, la codificación de Shor-9 se sitúa en el borde del contexto.
-- Solo soporta prompts en inglés; no se ha entrenado con otros idiomas.
-- Debilidades conocidas: ignora restricciones de negación ("SIN puertas de entrelazamiento"), falla en instrucciones compuestas multi-parte (completa parcialmente), y frases informales o con erratas degradan la precisión semántica.
-- No está destinado a la síntesis de circuitos cuánticos en producción sin verificación humana de cada circuito generado.
+- La evaluación de desarrollo comparte generador con el corpus de entrenamiento; una evaluación realmente fuera de muestra requiere circuitos generados de nuevo.
+- Entrenado exclusivamente con circuitos sintéticos generados por Grok y validados por parseo con qiskit, lo que limita la diversidad y puede introducir sesgos del generador.
+- Sin comportamiento de alineación ni rechazo: cualquier prompt devuelve algún programa QASM, tenga sentido o no.
+- El contexto de 512 tokens sigue siendo limitante para algoritmos grandes; la codificación de Shor-9 queda al límite.
+- Solo acepta prompts en inglés; el rendimiento cae con lenguaje informal o con erratas.
+- Ignora restricciones de negación (por ejemplo, "sin puertas de entrelazamiento") y completa solo parcialmente instrucciones compuestas de varias partes.
+- No realiza autocomprobación a nivel físico: ante una petición de clonación genera un circuito en lugar de negarse.
+- Los resultados de QSS-Core no son reproducibles con los artefactos publicados según el propio autor; tratar las cifras de 97,70 y 97,28 con cautela.
+- No apto para síntesis de circuitos en producción sin verificación humana de cada circuito generado.
+- Licencia MIT permite uso comercial, pero la ausencia de garantías y la baja fiabilidad estructural desaconsejan su uso sin validación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/merileijona/quantumgpt-124m-v3
-- Repositorio de GitHub: https://github.com/juhanimerilehto/quantumgpt
-- Colección de modelos QuantumGPT en Hugging Face: https://huggingface.co/collections/merileijona/quantumgpt-quantum-circuit-generation
-- Página de despliegue en FriendliAI: https://friendli.ai/models/merileijona/quantumgpt-124m
-- Artículo técnico: "QuantumGPT: A Data Scaling Study for Quantum Circuit Generation" (Merilehto, 2026), disponible en el repositorio de GitHub.</think>## Resumen
-
-QuantumGPT-124M-v3 es un modelo de lenguaje de 124 millones de parámetros desarrollado por merileijona (Juhani Merilehto), especializado en generar circuitos cuánticos en formato OpenQASM 2.0 a partir de descripciones en lenguaje natural. Se trata de la tercera generación de la familia QuantumGPT, construida sobre la arquitectura GPT-2 small (12 capas, 12 cabezas de atención, 768 dimensiones de embedding) con embeddings atados, y afinada sobre el dataset sintético `merileijona/quantum-circuits-21k`.
-
-La principal novedad de esta versión es la extensión de la ventana de contexto de 256 a 512 tokens mediante la extensión de los embeddings posicionales, lo que permite generar circuitos más complejos. El modelo alcanza una puntuación QSS-Core v0.1 de 97,70 en el benchmark de desarrollo QSemBench-dev-v0.1, frente al 77,91 de la versión v1. Está pensado para investigación en generación de código cuántico, educación y experimentos de escalado, no para producción sin verificación humana de cada circuito generado.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
-|---|---|
-| Arquitectura | GPT-2 small (12 capas, 12 cabezas, 768 embd), embeddings atados |
-| Parámetros totales | 124.082.688 (~124M) |
-| Parámetros activos | no disponible (modelo denso) |
-| Longitud de contexto | 512 tokens (extendida desde 256) |
-| Tipos de cuantización | no disponible (pesos en safetensors; sin cuantización documentada) |
-| Idiomas soportados | inglés |
-| Licencia | MIT |
-| Formato de pesos | safetensors (repositorio de 0.5 GB) |
-
-## Arquitectura y entrenamiento
-
-El modelo usa la arquitectura GPT-2 small con embeddings atados y tokenizer BPE de GPT-2. La ventana de contexto se extendió de 256 a 512 tokens preservando las posiciones 0–255 e inicializando las posiciones 256–511 como continuación de la tabla de embeddings aprendidos. El entrenamiento se realizó sobre el dataset `merileijona/quantum-circuits-21k`, compuesto por pares descripción→circuito en OpenQASM 2.0 validados por parseo con qiskit, con oversampling de anclas de formato ×2, oversampling de circuitos largos ×2 y aumento con paráfrasis determinista.
-
-El formato de prompt es `<|user|>{descripción}<|end|>\n<|assistant|>{qasm}<|end|>`. El linaje del modelo es `quantumgpt-124m-v2` → mutaciones de datos/formato (QEXP-100006) → extensión de contexto y entrenamiento con contexto completo. No se documenta el uso de RLHF ni DPO; el entrenamiento es supervisado sobre datos sintéticos generados por Grok y validados por comprobaciones de parseo con qiskit.
-
-## Capacidades
-
-- Generación de circuitos OpenQASM 2.0 sintácticamente correctos y compilables a partir de descripciones en lenguaje natural.
-- Estructuras cuánticas: entrelazamiento Bell/GHZ, arquitectura de teleportación, circuito Deutsch-Jozsa, codificación de corrección de errores de tres qubits.
-- Medición intermedia con control clásico (`if(c==1)`) y rotaciones parametrizadas.
-- Preparación de estados novedosos adyacentes a la distribución de entrenamiento, como síntesis de estados W con ángulos arccos(1/√3) plausibles.
-- Generación de código en formato de conversación multi-turno (user/assistant), aunque sin soporte documentado de tool calling ni razonamiento multi-paso explícito.
-- Capacidades multilingües: solo inglés; no se soportan otros idiomas.
-- Sin modo de pensamiento (thinking mode), visión ni audio: es un modelo exclusivamente de generación de texto.
-
-## Casos de uso
-
-- Educación en computación cuántica: estudiantes pueden describir circuitos en inglés y recibir el código OpenQASM 2.0 correspondiente, facilitando el aprendizaje de la sintaxis de QASM y de conceptos como el entrelazamiento.
-- Prototipado rápido de circuitos para investigación: investigadores pueden generar variantes de circuitos de referencia (teleportación, Deutsch-Jozsa) para iterar sobre diseños experimentales sin escribir el QASM manualmente.
-- Generación de circuitos de prueba para compiladores y simuladores: el modelo produce circuitos sintácticamente válidos que pueden usarse como casos de prueba en pipelines de optimización o simulación con qiskit.
-- Asistente educativo en laboratorios cuánticos: los usuarios pueden verificar rápidamente si una descripción conceptual produce el circuito esperado, comparando el resultado con sus propias implementaciones.
-- Base para experimentos de escalado: al ser un modelo de 124M con arquitectura GPT-2, sirve como punto de partida para estudiar cómo la generación de circuitos cuánticos escala con más datos o más parámetros, tal como documenta el estudio de scaling del autor.
-- Validación de sistemas de generación de código: puede integrarse en pipelines de generación automática de circuitos para pruebas de sistemas de control cuántico, siempre con verificación humana posterior.
-- Generación de circuitos de referencia en benchmarks: el modelo puede producir circuitos de referencia para evaluar otros generadores de QASM o compiladores, aunque se recomienda validar la semántica con qiskit.
-
-## Benchmarks y rendimiento
-
-Los resultados corresponden al benchmark QSemBench-dev-v0.1 (n=120, muestreo estratificado, decodificación greedy). La puntuación usa parseo/compilación con qiskit, fidelidad de statevector en Aer ≥ 0.99 frente al circuito de referencia, comprobación de entrelazamiento cuando el circuito de referencia entrelaza, y pruebas de robustez ante perturbaciones del prompt.
-
-| Métrica | v1 baseline | v3 (seed 42) | v3 (seed 43) |
-|---|---|---|---|
-| QSyntaxis | 95.00 | 99.17 | 99.17 |
-| QCompile | 95.00 | 99.17 | 99.17 |
-| QSemantic | 76.67 | 97.50 | 96.67 |
-| QExecute | 76.67 | 97.50 | 96.67 |
-| QGeneralize | 75.26 | 96.91 | 96.91 |
-| QRobust | 90.22 | 97.44 | 98.28 |
-| QEfficiency | 100.00 | 100.00 | 100.00 |
-| **QSS-Core v0.1** | **77.91*** | **97.70** | **97.28** |
-
-*El baseline v1 se reporta bajo condiciones previas al cap-lift; ver informe técnico para detalles.
-
-No se han publicado resultados de benchmarks en otros conjuntos de datos públicos (MMLU, HumanEval, etc.) en la información disponible.
-
-## Requisitos de hardware
-
-- VRAM estimada para inferencia: el modelo tiene ~124M de parámetros, por lo que en FP16 ocupa aproximadamente 248 MB de pesos; con overhead de activaciones y KV cache, puede ejecutarse en GPUs con 1-2 GB de VRAM.
-- GPUs recomendadas: cualquier GPU de consumo con al menos 2 GB (p. ej. NVIDIA GTX 1050, RTX 3060) es suficiente; también puede ejecutarse en CPU para pruebas.
-- Cabe en consumer GPUs: sí, en la mayoría de las tarjetas disponibles en el mercado.
-- Opciones de despliegue: compatible con Hugging Face transformers, vLLM, Text Generation Inference (TGI, marcado como `endpoints_compatible`), y puede convertirse a GGUF para usar con llama.cpp u Ollama.
-- Latencia y throughput estimados: no se han publicado mediciones específicas; al ser un modelo de 124M, la inferencia es de baja latencia (típicamente decenas de milisegundos por token en GPU) y puede servir múltiples peticiones concurrentes sin problemas.
-
-## Comparativa con modelos similares
-
-No se dispone de información sobre otros modelos de generación de circuitos cuánticos de tamaño similar en la información proporcionada. La comparativa interna con la familia QuantumGPT es la siguiente:
-
-| Modelo | Parámetros | Contexto | QSS-Core v0.1 | Licencia |
-|---|---|---|---|---|
-| QuantumGPT-124M-v1 | ~124M | 256 | 75.00 | MIT |
-| QuantumGPT-124M-v2 | ~124M | 256 | 91.61 | MIT |
-| QuantumGPT-124M-v3 | ~124M | 512 | 97.70 | MIT |
-
-No se dispone de comparación con modelos generalistas de generación de código (p. ej. CodeGen, CodeLlama) en tareas de generación de circuitos cuánticos, ya que no hay datos públicos de benchmarks en ese dominio.
-
-## Limitaciones y advertencias
-
-- El benchmark de desarrollo comparte el generador de datos con el corpus de entrenamiento, por lo que los resultados pueden sobreestimar el rendimiento en circuitos verdaderamente nuevos; se recomienda evaluación con datos externos.
-- El modelo fue entrenado exclusivamente con circuitos sintéticos generados por Grok y validados por qiskit; no ha visto circuitos reales de hardware cuántico ni de publicaciones científicas.
-- No tiene comportamiento de alineación ni de rechazo: cualquier prompt recibe *algún* programa QASM, sea o no semánticamente correcto. Por ejemplo, una solicitud de no-clonación produce un circuito en lugar de una negativa.
-- La ventana de contexto de 512 tokens es limitante para algoritmos de gran escala (como la codificación de Shor-9, que se sitúa en el límite).
-- Debilidades conocidas: ignora restricciones de negación (p. ej. "SIN puertas de entrelazamiento"), falla en instrucciones compuestas de múltiples partes (completa parcialmente), y las frases casuales o con erratas degradan la precisión semántica.
-- Solo soporta prompts en inglés; no se han entrenado otros idiomas.
-- No apto para producción de circuitos cuánticos sin verificación humana de cada circuito generado.
-
-## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/merileijona/quantumgpt-124m-v3
-- Repositorio de GitHub: https://github.com/juhanimerilehto/quantumgpt
-- Colección QuantumGPT en Hugging Face: https://huggingface.co/collections/merileijona/quantumgpt-quantum-circuit-generation
-- Despliegue en FriendliAI: https://friendli.ai/models/merileijona/quantumgpt-124m
-- Informe técnico: "QuantumGPT: A Data Scaling Study for Quantum Circuit Generation", Merilehto 2026 (enlace no directo en los resultados, pero disponible en el repositorio de GitHub).
+- Model card original fijada: https://huggingface.co/merileijona/quantumgpt-124m-v3/blob/bd1ce722b2dc9e7f41209b264774cfb3d3d72d7c/README.md
+- Configuración de evaluación y recuentos del panel: https://huggingface.co/merileijona/quantumgpt-124m-v3/blob/main/quantumgpt-124m-v3.json
+- Dataset de entrenamiento: https://huggingface.co/datasets/merileijona/quantum-circuits-21k

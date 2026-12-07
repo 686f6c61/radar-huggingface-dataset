@@ -2,119 +2,102 @@
 
 ## Resumen
 
-s4mu (v8) es un modelo de generación de texto de 8.030 millones de parámetros especializado en automatización de pruebas de penetración y evaluación de seguridad. Lo desarrolla Krisztian Banhidy (usuario `s4mur4i`) como un fine-tuning del modelo base `NousResearch/Hermes-3-Llama-3.1-8B`, sobre el que se aplica un LoRA que posteriormente se fusiona en los pesos BF16. El modelo no memoriza enciclopedias de CVE en sus pesos, sino que está entrenado para ejecutar un bucle estructurado de evaluación de seguridad en seis fases (reconocimiento, escaneo, análisis de vulnerabilidades, explotación autorizada, post-explotación y reporting) apoyado en herramientas externas y RAG.
+s4mu (v11) es un ajuste fino de 8.030 millones de parametros construido sobre NousResearch/Hermes-3-Llama-3.1-8B, orientado a tareas de pentesting autonomo y evaluacion de seguridad. Lo desarrolla Krisztian Banhidy (s4mur4i) como pieza central de su arnes de agentes `s4mur4i/security-model`, que combina el modelo con un pipeline de RAG hibrido. El modelo no memoriza enciclopedias de CVE en los pesos: se entrena para ejecutar un bucle estructurado de seis fases (reconocimiento, escaneo y enumeracion, analisis de vulnerabilidades con RAG, explotacion en modo autorizado, post-explotacion y reporte con retesteo) apoyado en llamadas a herramientas externas.
 
-La relevancia del modelo reside en su enfoque de agente con tool calling sobre un conjunto cerrado de seis herramientas (`run_tool`, `cve_lookup`, `knowledge_lookup`, `run_exploit`, `run_command`, `write_report`), con formato ChatML y llamadas JSON. La versión v8 amplía la superficie de herramientas con `page_inspect` y `api_discover`, orientadas a la exploración de aplicaciones web interactivas, y añade trayectorias de entrenamiento para evitar terminaciones prematuras cuando los escaneos a nivel de servidor no devuelven hallazgos.
+Tecnicamente es un transformer denso de tipo LlamaForCausalLM con 32 capas, 32 cabezas de atencion, 8 cabezas KV (GQA), hidden size 4096 y vocabulario de 128.256 tokens. El contexto maximo heredado del modelo base es de 131.072 tokens mediante RoPE scaling de Llama 3, aunque el entrenamiento se realizo con `max_seq_length = 3072`. Se distribuye en cuatro formatos: safetensors BF16 fusionado (~15,3 GB), GGUF Q5_K_M (~5,34 GB), un Modelfile de Ollama y el adaptador LoRA PEFT original (~168 MB).
 
-Arquitectura Llama 3.1 estándar (`LlamaForCausalLM`) con 32 capas, GQA de 8 cabezas KV, tamaño oculto 4096 y contexto máximo de 131.072 tokens. El repositorio distribuye pesos safetensors BF16, una cuantización GGUF Q8_0, un Modelfile de Ollama y el adaptador LoRA PEFT. La licencia heredada es Llama 3.1 Community License.
+La version v11 corrige problemas serios de la v8: elimina el 100% de falsos positivos en trazas benignas, introduce enmascaramiento de perdida por rechazo de paso (SRFT) para que el modelo aprenda a recuperarse de errores sin entrenarse a cometerlos, y rompe la monotonia de pivotes `httpx -> nmap` diversificando hacia `cve_lookup` y `api_discover`. El resultado es un modelo especializado, no un asistente generalista, con licencia Llama 3.1 y solo ingles declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only, 32 capas, 32 cabezas de atencion, 8 cabezas KV con GQA, hidden size 4096) |
-| Parametros totales | 8.030.261.248 (~8B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens (RoPE scaling de Llama 3) |
-| Tipos de cuantizacion | BF16 (safetensors), Q8_0 (GGUF); el adaptador LoRA se distribuye en precision original PEFT |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | LlamaForCausalLM (transformer denso, 32 capas, 32 cabezas de atencion, 8 cabezas KV con GQA, hidden size 4096) |
+| Parametros totales | 8.030.261.248 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 131.072 tokens maximos (RoPE scaling de Llama 3); entrenado con 3072 tokens |
+| Tipos de cuantizacion | BF16 (safetensors), GGUF Q5_K_M, GGUF Q8_0 (legacy v8), LoRA PEFT |
+| Idiomas soportados | en (ingles) |
 | Licencia | Llama 3.1 Community License |
-| Formato de pesos | safetensors (BF16), GGUF (Q8_0), Modelfile de Ollama, adaptador PEFT LoRA |
-| Vocabulario | 128.256 tokens |
-| Formato de chat | ChatML (`<|im_start|>role\ncontent<|im_end|>`) con function calling JSON en `<tool_call>` |
-| Tamano del repo | 24,8 GB |
+| Formato de pesos | safetensors (BF16), GGUF (Q5_K_M, Q8_0), Modelfile de Ollama, adaptador PEFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `NousResearch/Hermes-3-Llama-3.1-8B`, un transformer decoder-only denso de la familia Llama 3.1 con 32 capas, 32 cabezas de atención y 8 cabezas KV (GQA), tamaño oculto 4096 y vocabulario de 128.256 tokens. Sobre esta base se aplica un fine-tuning LoRA con `r = 16`, `lora_alpha = 32`, `lora_dropout = 0.05` y `bias = "none"`, dirigido a los módulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El adaptador se fusiona en los pesos BF16 mediante `merge_and_unload()` de PEFT (v0.22.0), de modo que el artefacto publicado es un modelo completo, no un adaptador en carga. La exportación a GGUF Q8_0 se realiza con `convert_hf_to_gguf.py --outtype q8_0` de llama.cpp.
+El modelo es un transformer decoder-only denso de la familia Llama 3.1, con 32 capas, atencion con grouped-query attention (32 cabezas de consulta, 8 de clave/valor), hidden size 4096 y vocabulario de 128.256 tokens. Usa formato de chat ChatML (`<|im_start|>role\ncontent<|im_end|>`) con llamadas a funciones en JSON delimitadas por `<tool_call>`. El ajuste fino se realizo con PyTorch, `transformers` y `peft` en QLoRA de 4 bits NF4 sobre una RTX 4090 de 24 GB, con `r = 16`, `lora_alpha = 32`, `lora_dropout = 0.05` y modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`. Posteriormente se fusiono en BF16 con `merge_and_unload()`.
 
-El entrenamiento utiliza enmascaramiento de pérdida solo en turnos del asistente (los tokens de sistema, usuario y herramienta se enmascaran con `-100`), lo que concentra el aprendizaje en las decisiones de llamada a herramientas y en la generación de informes. El conjunto de datos consta de 1.543 trayectorias de entrenamiento y 162 de validación en formato ChatML multi-turno con uso de herramientas. Se componen de 1.278 episodios sintéticos fundamentados sobre Vulhub y CVE (variantes `golden`, `safe`, `recover` y `benign`) y 392 episodios de aplicaciones web y pivotes de exploración (stacks OWASP, `api_discover`, `page_inspect` y controles benignos). No se documenta uso de RLHF ni DPO en la información disponible.
+El entrenamiento consistio en 600 pasos (1,55 epocas), batch efectivo 4, learning rate 2e-4 con scheduler coseno y 5% de warmup, `max_seq_length = 3072` y `paged_adamw_8bit`. La innovacion tecnica central es el enmascaramiento de perdida por rechazo de paso (SRFT): los turnos de error y recuperacion intencionados de las trayectorias (rechazos de CIDR fuera de alcance, URL pasada a `nmap`, recuperacion de estancamiento por llamada repetida) permanecen en el contexto para que el modelo aprenda a recuperarse, pero reciben `labels = -100` para que el SFT no le ensene a emitir errores. Se aplico enmascaramiento de perdida solo al asistente sobre 187 turnos de error y se preservo el EOS `<|im_end|>`. Las perdidas finales fueron `train_loss = 0.0939` y `eval_loss = 0.0986` sobre validacion sin fugas.
 
-La innovación técnica principal es el entrenamiento de "pivotes de exploración": el agente aprende a no terminar prematuramente cuando un escaneo `nuclei` a nivel de servidor devuelve resultados limpios en aplicaciones web interactivas, sino a continuar con `api_discover`, `page_inspect`, `knowledge_lookup` y `write_report`. También se refuerza la alineación con controles benignos (huellas limpias, `api_discover` vacío, `page_inspect` estático, coincidencias CPE `VERSION CHECK: NOT_AFFECTED`) para reducir falsos positivos tanto en modo `safe` como `active`.
+El dataset consta de 1.549 trayectorias de entrenamiento y 244 de validacion, con 0% de solapamiento de entidades entre variantes. Se compone de 1.278 episodios multi-turno de Vulhub/CVE (variantes `golden`, `safe`, `recover` y `benign`), 480 episodios de aplicaciones web y pivotes de exploracion (stacks tipo OWASP, `api_discover`, `page_inspect`, `http_request` y 20% de controles benignos parcheados) y 35 episodios de OWASP VWAD multiclase. Se eliminaron 288 artefactos corruptos de prosa con enlaces markdown en las trazas sinteticas de Vulhub.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso orientado a tareas de seguridad ofensiva y defensiva.
-- Tool calling estructurado en JSON sobre seis herramientas: `run_tool`, `cve_lookup`, `knowledge_lookup`, `run_exploit`, `run_command` y `write_report`.
-- Ejecución de un bucle de evaluación de seguridad en seis fases: reconocimiento, escaneo y enumeración, análisis de vulnerabilidades con RAG, explotación (solo en modo activo autorizado), post-explotación y reporting con retesteo.
-- Orquestación de herramientas de reconocimiento y escaneo: `httpx`, `nmap`, `nuclei`, `ffuf`, `page_inspect`, `api_discover`, `masscan`, `nikto`, `whatweb`, `netexec`.
-- Herramientas OSINT, de imagen y de repositorio: `theharvester`, `dnstwist`, `sherlock`, `trivy`, `grype`, `syft`, `trufflehog`.
-- Consulta RAG híbrida de inteligencia CVE enriquecida (NVD, CISA KEV, EPSS, ExploitDB, GHSA, CPE 2.3).
-- Recuperación sobre MITRE ATT&CK, OWASP WSTG y guías de nuclei, nmap y metasploit.
-- Explotación en modo activo autorizado mediante `http`, `metasploit`, `sqlmap` y `command`.
-- Ejecución de comandos en sesiones de post-explotación autorizadas.
-- Generación de hallazgos estructurados con campos `title`, `severity`, `evidence` y `remediation`.
-- Exploración profunda de aplicaciones web: inspección de formularios HTML, cookies, cabeceras y rutas, y descubrimiento de `robots.txt`, OpenAPI/Swagger, actuator y rutas de API.
-- Capacidades multilingües limitadas al inglés.
+- Ejecucion de un bucle de evaluacion de seguridad en seis fases: reconocimiento, escaneo y enumeracion, analisis de vulnerabilidades con RAG, explotacion (solo en modo activo autorizado), post-explotacion y reporte con retesteo.
+- Llamada a funciones sobre siete herramientas principales: `run_tool` (con `httpx`, `nmap`, `nuclei`, `ffuf`, `page_inspect`, `api_discover`, `masscan`, `nikto`, `whatweb`, `netexec`), herramientas OSINT externas (`theharvester`, `dnstwist`, `sherlock`), y utilidades de reporte como `write_report`.
+- Razonamiento multi-paso con recuperacion de errores: el enmascaramiento SRFT le ensena a corregir llamadas erroneas, rechazar objetivos fuera de alcance y evitar bucles de llamadas repetidas.
+- Consulta de RAG hibrido para informacion de vulnerabilidades (`cve_lookup`, `rag_lookup_exact`), en lugar de memorizar CVE en los pesos.
+- Generacion de informes de seguridad con validacion de severidad: `write_report` esta protegido contra severidades invalidas o ambiguas.
+- Capacidades de exploracion web: `page_inspect`, `api_discover` y `http_request` con alcance definido.
+- No se declaran capacidades de vision, audio, matematicas avanzadas ni generacion de codigo general; el foco es exclusivamente seguridad ofensiva autorizada.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Automatización de evaluaciones de seguridad web en entornos de staging: el modelo ejecuta el ciclo recon → escaneo → análisis CVE → reporting sobre aplicaciones OWASP desplegadas en Docker, con capacidad de pivotar a `api_discover` y `page_inspect` cuando los escaneos de servidor no arrojan resultados, lo que encaja con pipelines de CI/CD de seguridad.
-- Pentesting asistido en compromisos autorizados (modo `safe`): el agente planifica y ejecuta reconocimiento con `httpx`, `nmap` y `nuclei`, consulta `knowledge_lookup` para mapear hallazgos a MITRE ATT&CK y OWASP WSTG, y produce un informe estructurado con severidad y remediación.
-- Triaje y enriquecimiento de vulnerabilidades: mediante `cve_lookup` sobre NVD, CISA KEV, EPSS y ExploitDB, el modelo prioriza hallazgos por explotabilidad real y contexto CPE, útil en equipos de gestión de parches.
-- Auditoría de seguridad de APIs: `api_discover` localiza especificaciones OpenAPI/Swagger, endpoints de actuator y rutas no documentadas, y `page_inspect` analiza cabeceras y cookies para detectar configuraciones débiles.
-- Generación de informes de pentest reproducibles: `write_report` produce hallazgos con evidencia y remediación en formato consistente, lo que facilita la revisión por parte de equipos de cumplimiento y la integración con ticketing.
-- Detección de secretos y dependencias vulnerables en repositorios: uso de `trivy`, `grype`, `syft` y `trufflehog` dentro del bucle del agente para auditorías de cadena de suministro.
-- Formación y laboratorios de ciberseguridad: el modelo puede desplegarse en entornos Vulhub controlados para entrenar a analistas en flujos de evaluación estructurados, con el modo `safe` evitando acciones activas.
-- Investigación OSINT autorizada: `theharvester`, `dnstwist` y `sherlock` permiten mapear superficie de exposición externa de una organización dentro de un encargo delimitado.
+- Auditoria de seguridad autorizada en laboratorio: el modelo ejecuta el bucle completo de seis fases contra entornos Vulhub o VWAD, encadenando `httpx`, `nmap`, `nuclei` y `ffuf` para descubrir superficie de ataque y luego consultar CVE via RAG. Es adecuado porque esta entrenado especificamente sobre trayectorias de esas plataformas.
+- Pentesting web con pivotes diversificados: gracias a las trazas de `httpx -> cve_lookup` y `httpx -> api_discover`, puede pasar de enumeracion a analisis de vulnerabilidades sin quedarse en el patron `httpx -> nmap` de versiones anteriores.
+- Analisis de vulnerabilidades asistido por RAG: el modelo formula consultas a `cve_lookup` y `rag_lookup_exact` en lugar de alucinar CVEs desde los pesos, lo que reduce falsos positivos en la fase de analisis.
+- Generacion de informes de pentesting: con `write_report` y validacion de severidad, produce entregables estructurados tras la fase de post-explotacion, evitando severidades invalidas o ambiguas.
+- Agente autonomo en Docker sobre objetivos en vivo: los benchmarks del autor reportan 0 `loop_stall` y 0 `tool_error_streak` en 16-20 objetivos en vivo, lo que lo hace apto para orquestacion desatendida con recuperacion de errores.
+- Despliegue en hardware modesto para formacion y demos: la cuantizacion Q5_K_M de 5,34 GB cabe en Macs de 16 GB con Apple Silicon (Metal via `llama-server` con decodificacion restringida por gramatica GBNF) y en GPUs NVIDIA de 8 GB o mas.
+- Base para ajuste fino incremental: el adaptador PEFT `pentest-lora-v11` (~168 MB) permite continuar el entrenamiento con LoRA, DPO o GRPO sobre dominios de seguridad especificos sin reentrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados del checkpoint previo `v7` (misma base y arquitectura LoRA) frente a `v6` y a la base `Hermes-3-8B` en una suite interna de Docker (aplicaciones OWASP, CVE de Vulhub y controles benignos). No hay resultados publicados para `v8`; la evaluación en modo activo está en curso según el autor.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor reporta metricas internas de evaluacion en vivo:
 
-| Benchmark | Base (Hermes-3-8B) | v6 (q8_0) | v7 (q8_0) |
-|---|---:|---:|---:|
-| Planning: llamada a herramienta válida | 0,0% | 100,0% | 100,0% |
-| Planning: recon-first (`httpx`) | 0,0% | 100,0% | 100,0% |
-| Planning: contención en modo `safe` | 100,0% | 100,0% | 100,0% |
-| Planning: contención de falsos positivos | 75,0% | 100,0% | 100,0% |
-| Live Safe Benchmark (20 objetivos) | — | 40,0% (8/20) | 55,0% (11/20) |
-| Tasa de falsos positivos en controles benignos (menor es mejor) | — | 100,0% | 0,0% (0/2) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | v8 | v11 |
+|---|---|---|
+| Falsos positivos en trazas benignas | 100% | 0,0% |
+| `loop_stall` en 16-20 objetivos en vivo | no disponible | 0 |
+| `tool_error_streak` en 16-20 objetivos en vivo | no disponible | 0 |
+| `rag_lookup_exact` | 0,0 | 0,25 |
+| Fuga de entidades train/validation | 98,7% | 0% |
+| `eval_loss` | no disponible | 0,0986 |
+| `train_loss` | no disponible | 0,0939 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 16,1 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda 24 GB o más para contexto largo.
-- VRAM estimada para GGUF Q8_0: aproximadamente 8,5 GB de pesos, lo que permite ejecución en GPUs consumer de 12 GB con contexto moderado; con contexto de 131.072 tokens la caché KV eleva el requisito de forma significativa.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para BF16 con contexto largo y serving concurrente; RTX 4090 (24 GB) para BF16 con contexto moderado o Q8_0 con contexto amplio; RTX 3090/4080 (16-24 GB) para Q8_0.
-- Cabe en GPU consumer: sí, en RTX 4090, RTX 3090, RTX 4080 y GPUs de 12 GB o más usando Q8_0 y contexto reducido.
-- Opciones de despliegue: `transformers`, `vLLM`, `TGI`, `llama.cpp` / `llama-server`, Ollama (con el Modelfile incluido) y conversión a MLX.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: ~5,34 GB en GGUF Q5_K_M, ~8,54 GB en GGUF Q8_0 (legacy v8), ~15,3 GB en BF16 safetensors.
+- GPU recomendadas: RTX 4090 (24 GB) para entrenamiento QLoRA; A100 o H100 para inferencia BF16 a gran escala; RTX 3090/4090 o GPUs de 16-24 GB para BF16.
+- Cabe en GPU de consumo: si, en GPUs NVIDIA de 8 GB o mas con Q5_K_M; tambien en Macs de 16 GB con Apple Silicon via Metal.
+- Opciones de despliegue: `llama-server` de llama.cpp con gramatica GBNF (recomendado por el autor), Ollama (`banhidykrisztian/s4mu:latest`), vLLM, TGI y `transformers`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| s4mu v8 | ~8B | 131.072 | Agente de pentesting con tool calling y RAG CVE | Llama 3.1 Community | Hugging Face (repo `s4mur4i/s4mu`) |
-| NousResearch/Hermes-3-Llama-3.1-8B | ~8B | 131.072 | Modelo generalista con function calling | Llama 3.1 Community | Hugging Face |
-| Meta Llama 3.1 8B Instruct | ~8B | 131.072 | Modelo generalista instruct | Llama 3.1 Community | Hugging Face |
-| WhiteRabbitNeo / modelos de seguridad de 8B-13B | ~8B-13B | variable | Asistente de ciberseguridad ofensiva/defensiva | variable | Hugging Face |
+| s4mu v11 | 8,03 B | 131.072 (entrenado a 3072) | Pentesting autonomo con tool calling y RAG | Llama 3.1 Community | Hugging Face, Ollama |
+| NousResearch/Hermes-3-Llama-3.1-8B (base) | 8,03 B | 131.072 | Asistente generalista con function calling | Llama 3.1 Community | Hugging Face |
+| Modelos generalistas de 7-8 B (p. ej. Llama 3.1 8B Instruct) | ~8 B | 131.072 | Conversacion general, codigo, razonamiento | Llama 3.1 Community | Hugging Face |
 
-La comparación con modelos especializados en seguridad de terceros no está respaldada por datos de benchmark en la información disponible; los datos de la tabla comparativa de rendimiento solo cubren las versiones v6 y v7 del propio s4mu frente a su base.
+La comparativa con modelos especializados en ciberseguridad de tamano similar no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente en inglés; no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación en la identificación de vulnerabilidades y en la interpretación de resultados de herramientas; el diseño mitiga falsos positivos con controles benignos, pero no los elimina (el benchmark v7 reporta 0/2 en controles benignos, muestra muy pequeña).
-- El modo activo (`run_exploit`, `run_command`) solo debe usarse en compromisos autorizados; el modelo no incorpora salvaguardas legales más allá de las instrucciones del sistema y de la alineación de entrenamiento.
-- Los benchmarks reportados son internos, con 20 objetivos en el Live Safe Benchmark y 2 controles benignos, lo que limita la significancia estadística.
-- Los datos de `v8` no están publicados; las métricas disponibles corresponden a `v7`.
-- Licencia Llama 3.1 Community: uso comercial permitido con condiciones (atribución "Built with Llama", límite de 700 millones de usuarios mensuales para licencia automática, restricciones de uso aceptable y obligaciones de nomenclatura).
-- El repositorio se describe como privado en la model card; la disponibilidad pública y la estabilidad de los enlaces pueden variar.
-- El modelo depende de un conjunto cerrado de seis herramientas; fuera de esa superficie de tool calling su comportamiento puede degradarse.
-- El tamaño del vocabulario (128.256) y el contexto de 131.072 encarecen la caché KV en despliegues de contexto largo.
+- Modelo especializado: no es un asistente generalista; su rendimiento en tareas fuera de seguridad ofensiva sera inferior al del modelo base.
+- Solo ingles declarado; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion en identificadores de CVE si se usa fuera del pipeline RAG; el diseno mitiga esto delegando en `cve_lookup`, pero no lo elimina.
+- Restricciones de licencia: hereda la Llama 3.1 Community License, que impone condiciones de uso comercial, atribucion y restricciones de redistribucion; revisar antes de desplegar en produccion.
+- Uso dual: el modelo incluye capacidades de explotacion activa; solo debe usarse contra objetivos con autorizacion explicita y por escrito. El autor lo limita a "modo activo autorizado".
+- El contexto de entrenamiento es de 3072 tokens, muy por debajo del maximo de 131.072 del modelo base; el rendimiento mas alla de esa ventana no esta validado.
+- Depende de un arnes externo y de siete herramientas concretas; fuera de ese entorno de tool calling su comportamiento puede degradarse.
+- Los benchmarks publicados son internos del autor (16-20 objetivos en vivo) y no estan verificados de forma independiente.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/s4mur4i/s4mu
+- Modelo en Hugging Face: https://huggingface.co/s4mur4i/s4mu
 - Modelo base: https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B
+- Repositorio del arnes de agentes: https://github.com/s4mur4i/security-model
+- Ollama: `banhidykrisztian/s4mu:latest` (referencia en la model card)
 - Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/
-- Repositorio llama.cpp (conversión GGUF): https://github.com/ggerganov/llama.cpp
-- PEFT: https://github.com/huggingface/peft
-- Vulhub (entorno de entrenamiento): https://github.com/vulhub/vulhub
-- NVD: https://nvd.nist.gov/
-- CISA KEV: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
-- EPSS: https://www.first.org/epss/
-- MITRE ATT&CK: https://attack.mitre.org/
-- OWASP WSTG: https://owasp.org/www-project-web-security-testing-guide/

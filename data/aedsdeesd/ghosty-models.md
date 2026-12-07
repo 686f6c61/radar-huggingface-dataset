@@ -2,94 +2,91 @@
 
 ## Resumen
 
-ghosty 8 y ghosty 8 Pro son dos modelos de lenguaje derivados por ajuste fino (fine-tuning) de Qwen3-1.7B y Qwen3-4B respectivamente, publicados por el usuario aedsdeesd y atribuidos en la model card a Yehor Lisovets. Forman parte de la aplicacion para iPhone llamada ghosty y se distribuyen como artefactos Core ML pensados para inferencia en el propio dispositivo (on-device), no para servidores. La relevancia practica es acotada: el interes esta en el formato de despliegue (Core ML con cache KV con estado y pesos de 4 bits) mas que en innovaciones de arquitectura o de entrenamiento.
+ghosty-models es un repositorio de modelos derivados de la familia Qwen3, publicados por el usuario aedsdeesd y atribuidos en la model card a Yehor Lisovets. Se trata de tres variantes afinadas a partir de Qwen3-1.7B, Qwen3-4B y Qwen3-8B (todas con licencia Apache 2.0), convertidas al formato Core ML para su ejecución en dispositivo (on-device) en la aplicación de iPhone «ghosty», dirigida a iOS 18 o superior. Las variantes se denominan ghosty81 (base Qwen3-1.7B), ghosty81pro (base Qwen3-4B) y ghosty81max (base Qwen3-8B), y el repositorio conserva además ficheros antiguos ghosty8 y ghosty8pro para compilaciones anteriores de la app.
 
-Ambos modelos heredan la arquitectura transformer densa de la familia Qwen3, con una ventana de contexto nativa de 32.768 tokens en los modelos base, aunque la model card no confirma que ese contexto se conserve tras la conversion a Core ML. El repositorio ocupa 3,2 GB y contiene los dos conjuntos de pesos convertidos, lo que es coherente con dos modelos cuantizados a 4 bits.
+El interés de esta publicación es de ingeniería de despliegue más que de investigación: demuestra un pipeline completo de ajuste fino y conversión a Core ML con pesos de 4 bits y caché KV con estado (stateful KV cache), lo que permite inferencia local en hardware Apple sin depender de la nube. El repositorio ocupa 11,1 GB, coherente con tres modelos cuantizados a 4 bits más los artefactos de conversión.
 
-No se han publicado resultados de benchmarks, detalles del dataset de ajuste fino, ni informacion sobre idiomas soportados. El repositorio no registra descargas ni interacciones en el momento de la consulta, por lo que debe tratarse como un artefacto experimental de nicho.
+La información pública es muy escasa: no hay pipeline declarado, no se especifican idiomas, no hay resultados de benchmarks ni detalles sobre el dataset de ajuste fino. Cualquier evaluación de calidad debe hacerse por prueba directa sobre el dispositivo objetivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3); empaquetado Core ML |
-| Parametros totales | 1,7 mil millones (ghosty 8) y 4 mil millones (ghosty 8 Pro) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3), convertida a Core ML con caché KV con estado |
+| Parametros totales | Tres variantes: 1,7B (ghosty81), 4B (ghosty81pro) y 8B (ghosty81max) |
 | Parametros activos | No aplica (modelos densos, no MoE) |
-| Longitud de contexto | No disponible en la model card; los modelos base Qwen3 soportan 32.768 tokens |
-| Tipos de cuantizacion | Pesos de 4 bits (segun la model card); no se detallan otras variantes |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible (depende de la configuración de Qwen3 base y de la implementación Core ML) |
+| Tipos de cuantizacion | Pesos de 4 bits (indicado en la model card); no se detallan otros formatos |
+| Idiomas soportados | No disponible (los Qwen3 base son multilingües, pero el ajuste fino puede haber reducido la cobertura) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (iOS 18+, cache KV con estado) |
-| Modelo base | Qwen/Qwen3-1.7B y Qwen/Qwen3-4B |
-| Tamano del repositorio | 3,2 GB |
-| Plataforma objetivo | iOS 18 o superior |
+| Formato de pesos | Core ML (paquetes .mlpackage/.mlmodelc); no se publican safetensors ni GGUF en este repo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3 en sus variantes densas de 1,7 y 4 mil millones de parametros: transformers decoder-only con atencion por cabezas agrupadas (GQA) y las innovaciones propias de la familia Qwen3, como el modo de razonamiento con etiquetas de pensamiento. Sobre estos pesos se aplico un ajuste fino cuyo dataset, numero de tokens, composicion y posible uso de RLHF o DPO no se documentan en la model card.
+Los modelos base son Qwen3 en configuración densa (1,7B, 4B y 8B), una familia de transformers decoder-only con atención completa y modo de razonamiento opcional. Sobre esa base, el autor indica un ajuste fino propio y una conversión a Core ML con pesos de 4 bits y caché KV con estado, lo que evita recalcular el contexto en cada token generado y reduce el coste de memoria en dispositivo. La model card no detalla el número de tokens de ajuste, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO.
 
-La innovacion tecnica relevante no esta en el entrenamiento sino en la conversion: los modelos se empaquetan en Core ML para iOS 18 o superior, con cache KV con estado (stateful) para evitar recalcular el contexto en cada turno y pesos cuantizados a 4 bits para reducir el uso de memoria en el dispositivo. No se especifican tecnicas de decodificacion especulativa, atencion lineal ni optimizaciones adicionales.
+Tampoco se documentan innovaciones adicionales (decodificación especulativa, atención lineal, etc.) más allá del propio pipeline de cuantización y conversión. El repositorio mantiene artefactos de versiones anteriores (ghosty8, ghosty8pro) para compatibilidad con builds antiguos de la app, lo que sugiere iteraciones sucesivas del proceso de conversión.
 
 ## Capacidades
 
-- Generacion de texto conversacional, orientada a la aplicacion ghosty para iPhone.
-- Razonamiento basico y respuesta a instrucciones, heredados del ajuste fino sobre Qwen3.
-- Inferencia local en el dispositivo sin conexion a servidores, gracias al empaquetado Core ML.
-- Conversacion multi-turno con cache KV con estado, siempre que el contexto efectivo lo permita.
-- Soporte de tool calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas; dependen del ajuste fino, que no se detalla.
-- Vision o audio: no disponibles; son modelos exclusivamente de texto.
-- Modo de pensamiento (thinking): no confirmado tras el ajuste fino.
+- Generación de texto y conversación multi-turno, heredadas de Qwen3.
+- Razonamiento y matemáticas básicas, con posible modo de razonamiento (etiquetas think) según la configuración del modelo base.
+- Generación de código, limitada por el tamaño de las variantes pequeñas (1,7B y 4B).
+- Ejecución totalmente local en iPhone (iOS 18+), sin conexión a red.
+- Inferencia con caché KV con estado, lo que mejora la latencia en generación token a token.
+- Soporte de tool calling y agentes: no confirmado en la información disponible; depende de si el ajuste fino preservó estas capacidades de Qwen3.
+- Capacidades multilingües: no confirmadas tras el ajuste fino.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional dentro de una aplicacion iOS: ghosty 8 Pro puede gestionar dialogos multi-turno en el propio telefono sin enviar datos a la nube, lo que resulta adecuado para privacidad y para uso sin conectividad.
-- Funciones de texto sin conexion en apps moviles: resumen de notas, reescritura o generacion de respuestas breves usando ghosty 8, cuyo tamano de 1,7 mil millones de parametros encaja mejor en memoria de dispositivo.
-- Clasificacion y extraccion de informacion local: etiquetado de mensajes, extraccion de entidades o categorizacion de contenido dentro de la app, sin coste de API.
-- Prototipado de funciones de IA en iOS: util para desarrolladores que quieran evaluar el flujo Core ML con cache KV con estado antes de invertir en un modelo mayor.
-- Autocompletado y sugerencias de texto en editores moviles: la latencia local y la ausencia de red son ventajas frente a llamadas a API.
-- Filtrado previo y moderacion en el dispositivo: el modelo puede cribar contenido sensible antes de enviarlo a un servicio remoto, reduciendo datos expuestos.
+- Asistente conversacional offline en iPhone: las tres variantes caben en memoria de dispositivo gracias a los pesos de 4 bits, y la caché KV con estado permite mantener conversaciones multi-turno sin recalcular el contexto completo.
+- Autocompletado y redacción en apps de notas: ghosty81 (1,7B) ofrece la latencia más baja para sugerencias en tiempo real mientras el usuario escribe.
+- Resumen de textos locales: ghosty81pro (4B) puede procesar correos o artículos dentro de la app sin enviar datos a servidores externos, lo que simplifica el cumplimiento de privacidad.
+- Chat de soporte integrado en la app: ghosty81max (8B) es la variante con mayor capacidad de razonamiento para flujos de atención al cliente embebidos, a costa de mayor consumo de memoria y menor velocidad.
+- Generación de código asistida en movilidad: las variantes 4B y 8B pueden sugerir fragmentos de código en un editor iOS, aunque con menor fiabilidad que modelos mayores.
+- Prototipado de funciones de IA on-device: el repositorio sirve como referencia para equipos que quieran replicar el pipeline de ajuste fino y conversión a Core ML con cuantización a 4 bits.
+- Privacidad por diseño en aplicaciones sensibles: al ejecutarse íntegramente en el dispositivo, es adecuado para casos donde no se permite el envío de datos a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido de GPU de escritorio; el modelo esta pensado para memoria unificada de iPhone. Como referencia, los pesos a 4 bits de un modelo de 1,7 mil millones de parametros ocupan del orden de 1 GB y los de 4 mil millones del orden de 2 a 2,5 GB, mas el coste del cache KV.
-- GPU recomendadas: no se especifican; el destino es la GPU y la Neural Engine de los chips Apple A-series y M-series con iOS 18 o superior.
-- Compatibilidad con GPU de consumo para escritorio: no documentada; el formato Core ML no es el habitual para RTX 4090, A100 o H100.
-- Opciones de despliegue: Core ML en iOS 18 o superior; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato no es directamente compatible con ellos sin conversion adicional.
+- VRAM/RAM estimada: no disponible de forma oficial; con pesos de 4 bits, las variantes de 1,7B, 4B y 8B requieren aproximadamente 1, 2,5 y 5 GB de memoria respectivamente, más el coste de la caché KV y del runtime Core ML.
+- Hardware objetivo: iPhone con iOS 18 o superior; la viabilidad de cada variante depende de la RAM del dispositivo (las variantes 8B son exigentes para modelos de iPhone con 6-8 GB de RAM).
+- GPU de escritorio: no aplicable; el formato Core ML está pensado para Apple Silicon y Neural Engine, no para A100/H100 ni RTX.
+- Cabe en GPU de consumo: no en el sentido habitual; requiere hardware Apple.
+- Opciones de despliegue: Core ML (Core ML Tools, Xcode), ejecución en app iOS; no se publican pesos en GGUF, safetensors ni formatos para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ghosty 8 | 1,7 mil millones | No disponible (base: 32.768) | Core ML, 4 bits | Apache 2.0 | Hugging Face, uso en app iOS |
-| ghosty 8 Pro | 4 mil millones | No disponible (base: 32.768) | Core ML, 4 bits | Apache 2.0 | Hugging Face, uso en app iOS |
-| Qwen3-1.7B | 1,7 mil millones | 32.768 tokens | Safetensors, GGUF y otros | Apache 2.0 | Hugging Face, ampliamente soportado |
-| Qwen3-4B | 4 mil millones | 32.768 tokens | Safetensors, GGUF y otros | Apache 2.0 | Hugging Face, ampliamente soportado |
+| ghosty81 / 81pro / 81max | 1,7B / 4B / 8B | No disponible | Core ML 4 bits | Apache 2.0 | Hugging Face (repo del autor) |
+| Qwen3-1.7B / 4B / 8B (originales) | 1,7B / 4B / 8B | No disponible en esta ficha | safetensors, GGUF (comunidad) | Apache 2.0 | Hugging Face (Qwen) |
+| Gemma 3 (1B/4B) | 1B / 4B | No disponible en esta ficha | safetensors, GGUF | Gemma Terms | Hugging Face (Google) |
+| Llama 3.2 (1B/3B) | 1B / 3B | No disponible en esta ficha | safetensors, GGUF | Llama Community License | Hugging Face (Meta) |
 
-Frente a los modelos base, ghosty 8 y ghosty 8 Pro pierden versatilidad de despliegue (solo Core ML) y transparencia (sin datos de ajuste fino ni benchmarks), pero ganan en integracion directa con iOS. Para comparaciones de rendimiento con otras alternativas no hay datos publicados.
+La comparación relevante es contra los Qwen3 originales: ghosty añade el pipeline de conversión a Core ML y la cuantización a 4 bits, pero no documenta métricas de degradación por cuantización ni comparativas de calidad frente a la base.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de la calidad del ajuste fino frente a los modelos base.
-- Sin documentacion del dataset de ajuste fino: se desconocen sesgos introducidos, idiomas cubiertos y posibles degradaciones.
-- Riesgo de alucinacion inherente a modelos de este tamano, especialmente en ghosty 8.
-- Contexto efectivo no confirmado tras la conversion a Core ML; el cache KV con estado puede limitar la ventana real en dispositivos con poca memoria.
-- Dependencia de plataforma: requiere iOS 18 o superior y no es utilizable en servidores ni en pipelines de escritorio sin conversion.
-- Licencia Apache 2.0 permisiva para uso comercial, pero conviene conservar los avisos de atribucion a Qwen y al autor del ajuste fino.
-- Repositorio sin descargas ni validacion de la comunidad: tratar como artefacto experimental y no como componente de produccion sin evaluacion propia.
-- Idiomas soportados no declarados; el rendimiento en castellano no esta verificado.
+- Información muy escasa: sin dataset de ajuste fino, sin benchmarks y sin idiomas declarados, la calidad real solo puede evaluarse empíricamente.
+- Riesgo de alucinación inherente a modelos de 1,7B-8B, especialmente en las variantes pequeñas.
+- La cuantización a 4 bits puede degradar el razonamiento y la fidelidad en tareas complejas; no se documenta el impacto.
+- El ajuste fino puede haber reducido capacidades del modelo base (multilingüismo, tool calling, modo de razonamiento).
+- Restricción de plataforma: solo ejecutable vía Core ML en hardware Apple; no hay pesos portables a otros runtimes.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la cadena de atribución (Qwen3 base y ajuste de Yehor Lisovets).
+- Repositorio con pocas descargas (49) y sin likes: sin validación comunitaria ni mantenimiento garantizado.
+- Los ficheros antiguos (ghosty8, ghosty8pro) se conservan solo por compatibilidad y no deberían usarse en nuevos desarrollos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aedsdeesd/ghosty-models
+- Repositorio en Hugging Face: https://huggingface.co/aedsdeesd/ghosty-models
 - Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
 - Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Documentacion de Core ML: no disponible en la informacion proporcionada
-- Paper, blog o demo del ajuste fino: no disponible
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Core ML Tools (Apple): https://github.com/apple/coremltools

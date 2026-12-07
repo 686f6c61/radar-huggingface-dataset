@@ -2,98 +2,103 @@
 
 ## Resumen
 
-agentmujo-qwen3.5-9b-bos es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base Qwen/Qwen3.5-9B, publicado por el usuario renatoschust en Hugging Face. Su objetivo declarado es reforzar las capacidades del modelo base en bosnio (y, por extensión, en el continuo serbocroata: bosnio, croata y serbio, BCMS) para tareas de texto, RAG y generación de código, además de introducir cierta familiaridad con flujos agénticos y de function calling.
+agentmujo-qwen3.5-9b-bos es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base Qwen/Qwen3.5-9B, desarrollado por el usuario renatoschust dentro del proyecto AgentMujo. Su objetivo es especializar un modelo de 9.000 millones de parametros en tareas de texto, RAG y programacion para el ecosistema linguistico BCMS (bosnio, croata, serbio), partiendo de un modelo base ya ajustado para bosnio. El adaptador se entreno en el supercomputador LUMI-G con una GPU AMD MI250X durante algo mas de 15 horas.
 
-El adaptador se entrenó el 4 y 5 de noviembre de 2026 sobre un nodo LUMI-G con una GPU AMD MI250X, usando un conjunto de datos propio denominado `joint_v0.43` con 91.533 filas de entrenamiento y 5.085 de validación. El entrenamiento consistió en una época, 2.042 pasos, longitud máxima de secuencia de 2.048 tokens y una configuración LoRA de rango 64 y alpha 128 en bf16, con una pérdida de entrenamiento final de 0,6174.
+El modelo resuelve el problema de adaptar un LLM generalista a un dominio linguistico y de tareas concreto mediante un ajuste ligero (LoRA con rango 64 y alpha 128), lo que permite distribuir un adaptador de apenas 2,6 GB en lugar de los pesos completos del modelo base. La relevancia actual radica en su enfoque de transparencia radical: la model card documenta explicitamente los fallos medidos, incluyendo un rendimiento nulo en tool calling, y advierte que no es apto para produccion en ese ambito.
 
-La relevancia de esta ficha es doble: por un lado, documenta un esfuerzo de adaptación lingüística para una familia de idiomas con poca cobertura en modelos abiertos; por otro, la propia model card del autor es explícita sobre un fallo medido en tool calling (tool_acc 0,0 % en 63 tareas del runtime GAMA), lo que convierte a este adaptador en un caso instructivo de cómo un desequilibrio en el dataset (solo 276 filas de tool-call, el 0,3 %) degrada una capacidad concreta. No es un modelo apto para producción en ese ámbito.
+La ficha se basa unicamente en la informacion publicada en Hugging Face y en la model card del autor. No se dispone de datos de benchmarks estandar (MMLU, HumanEval, GSM8K) ni de especificaciones completas del modelo base Qwen3.5-9B, por lo que muchos campos se indican como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5-9B; arquitectura del base no detallada en la información disponible |
-| Parámetros totales | No disponible (el adaptador LoRA pesa 2,6 GB en el repo; el base es de 9B según su nombre) |
-| Parámetros activos | No disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | No disponible para el adaptador; el entrenamiento usó max_len 2048 |
-| Tipos de cuantización | No disponible (pesos del adaptador en bf16 durante el entrenamiento) |
-| Idiomas soportados | bs (bosnio), hr (croata), sr (serbio), en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors), config PEFT en adapter_config.json |
+| Arquitectura | Transformer decoder-only (modelo base Qwen3.5-9B) con adaptador LoRA |
+| Parametros totales | 9.000 millones (modelo base); el adaptador LoRA no especifica numero de parametros entrenables |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens durante el entrenamiento (longitud de contexto nativa del base: no disponible) |
+| Tipos de cuantizacion | No disponible para este adaptador; existe una variante GGUF publicada por el mismo autor |
+| Idiomas soportados | Bosnio (bs), croata (hr), serbio (sr), ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA: adapter_model.safetensors), configuracion PEFT |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado no es un modelo completo sino un adaptador LoRA de PEFT que se carga sobre Qwen/Qwen3.5-9B. La configuración LoRA emplea rango 64 y alpha 128, entrenada en precisión bf16. El entrenamiento se ejecutó en un nodo LUMI-G con una AMD MI250X (entorno ROCm), durante 15 horas y 23 minutos, con una sola época sobre 91.533 filas y 2.042 pasos a longitud máxima de 2.048 tokens.
+El adaptador se aplica sobre Qwen3.5-9B, un transformer decoder-only de 9.000 millones de parametros. El ajuste se realizo mediante LoRA con rango 64 y alpha 128 en precision bf16, durante 1 epoca y 2.042 pasos, con una longitud maxima de secuencia de 2.048 tokens. El entrenamiento se ejecuto en LUMI-G sobre una GPU AMD MI250X (entorno ROCm) entre el 4 y el 5 de noviembre de 2026, con una duracion de 15 horas y 23 minutos.
 
-El dataset `joint_v0.43` combina, según la model card, núcleo de bosnio, conocimiento, RAG, function calling, terminal agéntico, código y seguridad, con 5.085 filas reservadas para validación. Los resultados reportados son train_loss 0,6174 y, sobre 200 filas de validación, eval_loss 1,1529 con una precisión media por token del 76,18 %. No se documentan fases de RLHF ni DPO, ni innovaciones arquitectónicas propias más allá del ajuste LoRA; tampoco se detalla la composición exacta ni la procedencia de los datos de cada subconjunto.
+El conjunto de datos, denominado joint_v0.43, contiene 91.533 filas de entrenamiento y 5.085 de validacion, con componentes de bosnio core, conocimiento, RAG, function calling, terminal agentico, programacion y seguridad. La perdida de entrenamiento final fue de 0,6174 y la de validacion de 1,1529 sobre 200 filas, con una precision media por token del 76,18 %. Destaca negativamente la composicion del dataset en lo relativo a tool calling: solo 276 filas (0,3 %) contienen llamadas a herramientas, y ninguna de ellas corresponde a las herramientas reales del runtime GAMA, lo que explica el fracaso medido en esa capacidad.
 
 ## Capacidades
 
-- Generación de texto conversacional en bosnio, croata, serbio e inglés, con especial énfasis en el núcleo bosnio.
-- Recuperación aumentada (RAG): el dataset incluye filas específicas de RAG, orientadas a responder sobre contexto recuperado.
-- Generación de código: el conjunto de entrenamiento incluye filas de coding, aunque no se publican métricas específicas de código.
-- Conocimiento general y respuestas de tipo factual, según el subconjunto "knowledge".
-- Contenido de seguridad: se entrenó con filas de safety, con el efecto observado de un rechazo excesivo de peticiones benignas (over-refusal).
-- Tool calling / function calling: capacidad nominalmente entrenada pero no funcional en la práctica (ver limitaciones); tool_acc 0,0 % en el runtime GAMA.
-- Flujos agénticos de terminal: presentes en los datos (agentic-terminal) pero sin evaluación publicada que los valide.
-- Multilingüismo limitado a los cuatro idiomas declarados; no se documenta soporte de otros.
+- Generacion de texto conversacional en bosnio, croata, serbio e ingles.
+- Recuperacion aumentada (RAG) sobre conocimiento del dominio BCMS, segun la composicion del dataset de entrenamiento.
+- Generacion de codigo, con datos de programacion incluidos en el corpus de entrenamiento.
+- Razonamiento de multiples pasos limitado, derivado del modelo base.
+- Soporte de tool calling: tecnicamente presente en el formato, pero con rendimiento medido nulo (ver limitaciones).
+- Capacidades multilingues restringidas al eje BCMS mas ingles.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia conversacional en bosnio: el adaptador refuerza el registro y el vocabulario del bosnio sobre el base, por lo que encaja en chatbots de atención al cliente para mercados de Bosnia y Herzegovina, Croacia y Serbia, siempre que no se requiera invocar herramientas externas.
-- Preguntas y respuestas sobre documentación (RAG): puede conectarse a un pipeline de recuperación y generar respuestas a partir de fragmentos recuperados en BCMS; el subconjunto de RAG del dataset lo hace adecuado para este patrón, aunque conviene validar la fidelidad factual con evaluación propia.
-- Traducción y reescritura entre BCMS e inglés: útil para localización de contenidos, resúmenes de documentos y normalización de textos en las cuatro lenguas declaradas.
-- Generación de código asistida en entornos de desarrollo: puede emplearse como autocompletado o generador de fragmentos en un IDE, dado el subconjunto de coding del entrenamiento; requiere revisión humana y no se han publicado métricas de HumanEval ni similares.
-- Prototipado de agentes de terminal en investigación: sirve como punto de partida para estudiar por qué un adaptador SFT con datos escasos de tool calling falla en la selección de herramientas, y como base para el reentrenamiento v2 que el autor anuncia.
-- Moderación y filtrado de contenido en BCMS: el entrenamiento con filas de safety permite clasificar o reescribir contenido sensible, con la advertencia de que el modelo tiende a rechazar en exceso peticiones legítimas.
-- Experimentación académica con LoRA sobre hardware AMD: el registro del entrenamiento en MI250X con ROCm lo convierte en una referencia reproducible para quienes trabajan en clústeres LUMI o similares.
+- Generacion de texto en bosnio, croata y serbio: el adaptador esta especializado en el dominio linguistico BCMS y puede emplearse para redactar, resumir o reformular contenido en esas lenguas con mayor adecuacion que el modelo base generico.
+- Sistemas de RAG documental: el corpus de entrenamiento incluye datos de recuperacion, por lo que el adaptador puede integrarse en pipelines que respondan preguntas sobre documentacion interna en lenguas BCMS.
+- Asistencia a la programacion en entornos locales: al incluir datos de codigo, puede emplearse como autocompletado o generador de fragmentos en editores, siempre con revision humana.
+- Traduccion y adaptacion de contenido entre ingles y lenguas BCMS: util para localizacion de material tecnico o comercial en la region.
+- Filtrado y clasificacion de seguridad de contenido: el dataset incluye un componente de seguridad que puede aprovecharse para tareas de moderacion en bosnio.
+- Prototipado e investigacion academica: al ser un adaptador ligero de 2,6 GB con licencia Apache-2.0, resulta adecuado para experimentos de ajuste e investigacion en NLP de lenguas eslavas del sur.
+- Base para un futuro reentrenamiento de tool calling: el autor planea una version v2 con esquemas de herramientas corregidos; esta version puede servir como punto de partida.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas internas de entrenamiento y una evaluación de tool calling sobre el runtime GAMA. No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Los unicos datos publicados corresponden a la evaluacion interna del autor sobre el conjunto de validacion y a la prueba de tool calling con el runtime GAMA.
 
-| Métrica | Valor | Contexto |
-|---|---|---|
-| train_loss | 0,6174 | 1 época, 2.042 pasos |
-| eval_loss | 1,1529 | 200 filas de validación |
-| mean_token_accuracy | 76,18 % | 200 filas de validación |
-| tool_acc | 0,0 % | 63 tareas GAMA |
-| args_acc | 3,7 % | 63 tareas GAMA |
-| parse_rate | 49,2 % | 63 tareas GAMA |
+| Metrica | Resultado |
+|---|---|
+| train_loss | 0,6174 |
+| eval_loss (200 filas) | 1,1529 |
+| mean_token_accuracy | 76,18 % |
+| tool_acc (63 tareas GAMA) | 0,0 % |
+| args_acc (63 tareas GAMA) | 3,7 % |
+| parse_rate (63 tareas GAMA) | 49,2 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor menciona un benchmark de GUI grounding (ScreenSpot-Pro, 85,71 %) y evidencias de acciones firmadas (gama-mandate), pero corresponden a otras lineas del proyecto y no a este adaptador concreto.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: el repositorio ocupa 2,6 GB, correspondientes al adaptador LoRA en safetensors; la VRAM total depende del modelo base Qwen3.5-9B, que no se detalla en la información disponible.
-- GPU de entrenamiento documentada: 1x AMD MI250X en LUMI-G con ROCm; el autor menciona ROCm entre las etiquetas del modelo.
-- GPU recomendadas para inferencia: no disponibles de forma específica; por el tamaño del base (9B), un adaptador LoRA en bf16 requeriría del orden de decenas de GB de VRAM, aunque este dato no está confirmado en la información proporcionada.
-- Viabilidad en GPU de consumo: no confirmada; no se aportan mediciones de VRAM ni de cuantización del modelo fusionado.
-- Opciones de despliegue: PEFT (carga del adaptador sobre el base), con posibilidad de fusionar los pesos; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador LoRA (2,6 GB) se carga junto con el modelo base de 9.000 millones de parametros. En bf16, el modelo base requiere aproximadamente 18 GB de VRAM; en cuantizacion de 8 bits, unos 9-10 GB; en 4 bits, unos 5-6 GB.
+- GPU recomendadas: AMD MI250X (utilizada en el entrenamiento), NVIDIA A100 o H100 para inferencia en bf16; RTX 4090 (24 GB) suficiente para bf16.
+- GPU de consumo: cabe en RTX 4090, RTX 3090 y, con cuantizacion 4 bits, en GPUs de 8 GB como RTX 3070.
+- Opciones de despliegue: transformers con PEFT, vLLM (con soporte de adaptadores LoRA), llama.cpp u Ollama mediante la variante GGUF publicada por el mismo autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparables de otros adaptadores LoRA para BCMS en la información proporcionada. La comparación se limita a aspectos estructurales frente al modelo base y a la categoría de adaptadores lingüísticos.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| agentmujo-qwen3.5-9b-bos | 9.000 M (base) + LoRA | 2.048 en entrenamiento | Apache-2.0 | Hugging Face |
+| Qwen3.5-9B (base) | 9.000 M | no disponible | no disponible | Hugging Face |
+| Qwen3.5-9B-BOS-Q8-NonThinking | 9.000 M | no disponible | no disponible | Hugging Face |
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Tool calling |
-|---|---|---|---|---|---|
-| agentmujo-qwen3.5-9b-bos | LoRA SFT sobre Qwen3.5-9B | 9B (base) | No disponible (entrenado a 2048) | Apache 2.0 | Fallido (tool_acc 0,0 %) |
-| Qwen/Qwen3.5-9B | Modelo base completo | 9B | No disponible | No disponible en la información | No disponible |
-| Adaptadores LoRA para BCMS de otros autores | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Tool calling no funcional: tool_acc 0,0 %, args_acc 3,7 % y parse_rate 49,2 % sobre 63 tareas del runtime GAMA. El autor lo declara explícitamente no apto para producción en este ámbito.
-- Causa del fallo identificada: solo 276 filas de tool-call (0,3 % del dataset) y ninguna de las herramientas del runtime GAMA (`hc`, `sql`, `brain_search`, `gama_run`, `doc`, `web_search`); el modelo aprendió nombres genéricos como `service_status` o `package_install`.
-- Rechazo excesivo: el entrenamiento con filas de seguridad provoca over-refusal sobre peticiones benignas, según la propia model card.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; las métricas de validación son de pérdida y precisión por token, no de corrección semántica.
-- Cobertura lingüística acotada a bs, hr, sr y en; no se documenta comportamiento en otras lenguas.
-- Contexto de entrenamiento de 2.048 tokens: no hay evidencia de que el adaptador generalice a ventanas más largas del base.
-- Licencia Apache 2.0: permite uso comercial, pero el autor desaconseja expresamente el uso en producción para tool calling; conviene revisar también la licencia del modelo base Qwen3.5-9B antes de desplegar.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la ficha, y el autor anuncia un reentrenamiento v2 del esquema de herramientas.
-- Entrenamiento en una sola GPU MI250X: no se documenta reproducibilidad multi-semilla ni análisis de varianza de las métricas.
+- Tool calling no funcional: el autor mide tool_acc de 0,0 % y args_acc de 3,7 % sobre 63 tareas del runtime GAMA, con una tasa de parseo del 49,2 %. No es apto para produccion en ese ambito.
+- Sobre-rechazo: el modelo tiende a rechazar peticiones benignas, segun la propia model card.
+- Sesgos conocidos: no documentados por el autor; el corpus esta centrado en el dominio BCMS y puede infrarrepresentar otras variedades linguisticas.
+- Riesgo de alucinacion: no cuantificado; como todo LLM de 9.000 millones de parametros, es susceptible de generar contenido incorrecto, especialmente en tareas de conocimiento factual.
+- Limitacion de contexto: el entrenamiento se realizo con 2.048 tokens, lo que puede degradar el rendimiento en conversaciones o documentos mas largos.
+- Cobertura linguistica restringida: bosnio, croata, serbio e ingles; no se garantiza un comportamiento adecuado en otras lenguas.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen3.5-9B puede tener condiciones propias que deben verificarse.
+- Fecha de creacion futura (2026-11-05): la model card y los metadatos indican fechas posteriores a la fecha actual de consulta; debe tratarse como informacion no verificable de forma independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-2026-11-05
+- Hugging Face: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-2026-11-05
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales relevantes para este modelo.
+- Modelo base bosnio: https://huggingface.co/shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking
+- Variante GGUF: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-gguf
+- Variante LoRA: https://huggingface.co/renatoschust/agentmujo-qwen3.5-9b-bos-lora
+- Modelo VL relacionado: https://huggingface.co/renatoschust/agentmujo-qwen3-vl-30b-a3b-lora
+- Benchmark CUA (ScreenSpot-Pro): https://doi.org/10.5281/zenodo.24732632
+- Repositorio CUA: https://github.com/gamai-io/cua
+- Evidencia gama-mandate: https://doi.org/10.5281/zenodo.24732646

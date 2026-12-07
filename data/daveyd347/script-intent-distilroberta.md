@@ -2,66 +2,67 @@
 
 ## Resumen
 
-Script Intent Classifier (DistilRoBERTa) es un modelo de clasificación de texto desarrollado por DaveyD347 que predice la intención maliciosa de una única línea de comando, fragmento de script, consulta SQL o línea de petición HTTP. Clasifica la entrada en siete categorías: benigno, reconocimiento, recolección de credenciales, reverse shell, persistencia, descarga y ejecución, e inyección SQL. Está construido sobre DistilRoBERTa (82 millones de parámetros) mediante fine-tuning supervisado.
+Script Intent Classifier es un modelo de clasificación de texto basado en DistilRoBERTa, desarrollado por DaveyD347, que predice la intención maliciosa de una línea de comando, fragmento de script, consulta SQL o línea de petición HTTP. Clasifica la entrada en siete categorías: benigno, reconocimiento, recolección de credenciales, reverse shell, persistencia, descarga y ejecución, e inyección SQL. Cubre sintaxis de bash, PowerShell, `cmd` de Windows, SQL y líneas de petición codificadas en URL.
 
-El modelo está pensado como señal de triaje para telemetría de línea de comandos de procesos, historial de shell, exportaciones de EDR y registros de WAF: ordena qué debe revisar primero un analista y explica por qué parece sospechoso. El autor advierte explícitamente que no es un control de bloqueo autónomo. Cubre sintaxis de bash, PowerShell, `cmd` de Windows, SQL y líneas de petición codificadas en URL, y su idioma de trabajo declarado es únicamente el inglés.
+El modelo está pensado como señal de triaje para telemetría de líneas de comando de procesos, historiales de shell, exportaciones de EDR y registros de WAF: ordena qué debe revisar primero un analista y explica por qué parece sospechoso. No es un control de bloqueo autónomo. Con 82,1 millones de parámetros y un repositorio de 0,7 GB, es lo bastante ligero para desplegarse en CPU o en el navegador mediante transformers.js.
 
-Es relevante por su enfoque de evaluación: el split de test es disjunto a nivel de plantilla (108 plantillas no vistas en entrenamiento), lo que mide la generalización a patrones nuevos en lugar de la memorización de filas. Con 0 descargas y 0 likes en el momento de la consulta, se trata de un modelo reciente y de nicho, orientado a investigación en detección de amenazas más que a despliegue masivo.
+Su relevancia actual radica en que aborda un problema práctico de seguridad defensiva con un modelo pequeño y de licencia permisiva (Apache 2.0), evaluado con una partición de test libre de plantillas de entrenamiento (78,0 % de accuracy) y un conjunto de desafío escrito a mano (75,3 %), lo que ofrece una medida más realista de generalización que una partición aleatoria.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (RoBERTa destilado, DistilRoBERTa) |
+| Arquitectura | Transformer encoder (DistilRoBERTa, destilación de RoBERTa-base) |
 | Parametros totales | 82.123.783 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud máxima de entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; cuantización no documentada por el autor) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ONNX int8 (cuantización dinámica por canal), fp32 |
 | Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors, ONNX (model.onnx fp32, model_quantized.onnx int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer basado en `distilbert/distilroberta-base`, con 82 millones de parámetros y una longitud máxima de secuencia de 128 tokens. La cabeza de clasificación es una capa lineal sobre la representación del token especial, adaptada a 7 clases. No emplea arquitecturas híbridas, MoE ni mecanismos de atención lineal; es un clasificador discriminativo estándar, no un modelo generativo.
+El modelo es un encoder transformer de la familia RoBERTa, concretamente un DistilRoBERTa (destilación de RoBERTa-base) afinado para clasificación de secuencias en siete clases. La cabeza de clasificación produce una distribución sobre las etiquetas `benign`, `reconnaissance`, `credential_harvesting`, `reverse_shell`, `persistence`, `download_execute` y `sql_injection`. El autor exporta versiones ONNX en fp32 e int8 (83 MB, cuantización dinámica por canal) para inferencia en navegador con transformers.js.
 
-El fine-tuning se realizó sobre el dataset `DaveyD347/script-intent-commands`, con 11.760 filas de entrenamiento generadas a partir de 377 plantillas. Se entrenaron 2 épocas con learning rate 5e-5, decaimiento lineal, 6% de warmup, weight decay 0,01, batch size 32, semilla 42 y un máximo de 128 tokens. El mejor macro F1 de validación se alcanzó en la época 2 (0,830). El entrenamiento se ejecutó en 4 núcleos de CPU en aproximadamente 36 minutos. El código de entrenamiento (`train.py`), el generador de dataset (`generate_dataset.py`, `templates.py`) y el script de evaluación (`evaluate.py`) están en el repositorio del dataset bajo `src/`. No se documenta uso de RLHF ni DPO, lo cual es coherente con una tarea de clasificación supervisada.
+El entrenamiento se realizó sobre el dataset `DaveyD347/script-intent-commands`, generado a partir de 540 plantillas de comandos y payloads. La evaluación se hace sobre una partición de test libre de plantillas (3.360 filas, 108 plantillas) en la que ninguna plantilla de test aparece en entrenamiento, lo que mide la generalización a patrones de comando nuevos; una partición aleatoria por filas reportaría alrededor del 99 % y sería poco informativa. Además se emplea un conjunto de desafío escrito a mano (73 filas) con herramientas y formulaciones ausentes de las plantillas. La información disponible no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; el modelo card se trunca en la sección de entrenamiento.
 
 ## Capacidades
 
-- Clasificación de intención en 7 clases sobre una línea de comando o payload: `benign`, `reconnaissance`, `credential_harvesting`, `reverse_shell`, `persistence`, `download_execute`, `sql_injection`.
-- Cobertura de sintaxis de bash, PowerShell, `cmd` de Windows, consultas SQL y líneas de petición HTTP codificadas en URL.
-- Detección binaria de malicia implícita: cualquier etiqueta distinta de `benign` se interpreta como maliciosa, con tasa de detección del 94,1% en el test disjunto y 80,0% en el conjunto de desafío.
-- Salida de probabilidades por clase (top-k configurable en el pipeline de transformers), útil para ordenar por prioridad en triaje.
-- Capacidad de generalización a plantillas de comando no vistas durante el entrenamiento (evaluación template-disjoint).
-- No soporta tool calling, function calling, agentes, multi-step reasoning, visión, audio ni modo thinking: es un clasificador de una sola pasada sobre una entrada corta.
-- Capacidades multilingües limitadas al inglés declarado; no hay evidencia de rendimiento en otros idiomas.
+- Clasificación de intención en siete clases sobre una línea de comando, script, consulta SQL o línea de petición HTTP.
+- Cobertura de múltiples lenguajes de shell: bash, PowerShell, `cmd` de Windows, SQL y líneas de petición codificadas en URL.
+- Detección de reconocimiento (descubrimiento de host, usuario, red, privilegios, nube y Active Directory).
+- Detección de recolección de credenciales (volcado de LSASS/SAM/NTDS, secretos en ficheros, navegadores, metadatos de nube, Kerberoasting).
+- Detección de reverse shell, persistencia (cron, systemd, claves Run, tareas programadas, WMI, claves SSH, cuentas rogue, web shells), descarga y ejecución, e inyección SQL.
+- Salida con top-k etiquetas y puntuaciones para priorizar el triaje.
+- Inferencia en navegador mediante transformers.js con el modelo ONNX int8.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio; es un clasificador de texto, no un modelo generativo.
 
 ## Casos de uso
 
-- Triaje de telemetría de línea de comandos en EDR: el modelo clasifica cada línea de comando capturada y permite ordenar los eventos por probabilidad de intención maliciosa, de modo que el analista revise primero `download_execute` o `credential_harvesting` en lugar de `benign`.
-- Enriquecimiento de exportaciones de EDR y registros de procesos: añadir una etiqueta de intención y una puntuación de confianza a cada evento antes de ingerirlo en el SIEM, facilitando reglas de correlación basadas en intención.
-- Análise de historial de shell en respuesta a incidentes: clasificar de forma masiva el historial de bash o PowerShell de un host comprometido para localizar rápidamente persistencia, reverse shells y descargas de payload.
-- Filtrado previo de registros de WAF: clasificar líneas de petición HTTP y parámetros para identificar payloads de inyección SQL antes de la revisión manual, aprovechando la recall del 1,000 en la clase `sql_injection` del test disjunto.
-- Priorización de alertas en pipelines de threat detection: usar la salida top-k para asignar severidad preliminar y explicar la etiqueta predicha al analista, reduciendo el volumen de alertas benignas que requieren revisión.
-- Investigación y evaluación de modelos de detección: servir como línea base reproducible para comparar clasificadores de intención de comandos, dado que el dataset, las plantillas y los scripts de evaluación son públicos.
-- Detección de reconocimiento en entornos cloud y Active Directory: clasificar comandos de descubrimiento de host, usuario, red, privilegios y AD para alimentar reglas de MITRE ATT&CK.
+- Triaje de telemetría de líneas de comando en EDR: el modelo puntúa cada línea de comando de proceso y ordena los eventos por probabilidad de intención maliciosa, de modo que el analista revisa primero los `download_execute` y `reverse_shell` con mayor confianza.
+- Enriquecimiento de historiales de shell: al procesar `.bash_history` o transcripciones de PowerShell, clasifica cada comando y permite separar actividad de administración rutinaria de descubrimiento o recolección de credenciales.
+- Priorización de alertas en WAF: las líneas de petición HTTP se clasifican como `sql_injection` u otras categorías, lo que ayuda a ordenar el volumen de alertas y a descartar tráfico benigno con look-alikes.
+- Análisis de exportaciones de EDR en lote: el modelo es lo bastante pequeño (82 M de parámetros, 83 MB en int8) para ejecutarse en CPU o en el navegador y clasificar grandes volúmenes de eventos sin infraestructura GPU.
+- Segunda opinión en pipelines de detección: se usa como señal complementaria junto a listas de bloqueo de herramientas, ya que el modelo aprende sintaxis y contexto y no una lista de nombres de herramientas.
+- Demostración interactiva en navegador: la versión ONNX int8 permite integrar el clasificador en una página web o en la demo SOC Analyst Copilot sin backend, útil para formación de analistas.
+- Filtrado previo en sistemas de gestión de secretos o DLP: detecta comandos que manipulan ficheros de claves y secretos (`chmod 600 /etc/ssl/private/*.key`) como señal de revisión.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (no verificados):
 
-| Métrica | Test split (template-disjoint) | Conjunto de desafío (hand-written) |
+| Métrica | Test split (libre de plantillas) | Conjunto de desafío |
 |---|---|---|
-| Accuracy (7 clases) | 78,0% | 75,3% |
+| Accuracy (7 clases) | 78,0 % | 75,3 % |
 | Macro F1 | 0,778 | 0,756 |
-| Tasa de detección de malicioso | 94,1% | 80,0% |
-| Tasa de falsos negativos (malicioso clasificado como benigno) | 5,9% | 20,0% |
-| Tasa de falsos positivos (benigno clasificado como malicioso) | 22,5% | 8,7% |
+| Tasa de detección de malicioso (cualquier etiqueta maliciosa frente a benigno) | 94,1 % | 80,0 % |
+| Tasa de falsos negativos (malicioso clasificado como benigno) | 5,9 % | 20,0 % |
+| Tasa de falsos positivos (benigno clasificado como malicioso) | 22,5 % | 8,7 % |
 
 Rendimiento por clase en el test split (n = 480 por clase):
 
-| Etiqueta | Precision | Recall | F1 |
+| Etiqueta | Precisión | Recall | F1 |
 |---|---|---|---|
 | benign | 0,685 | 0,775 | 0,727 |
 | reconnaissance | 0,769 | 0,637 | 0,697 |
@@ -71,42 +72,35 @@ Rendimiento por clase en el test split (n = 480 por clase):
 | download_execute | 0,903 | 0,890 | 0,896 |
 | sql_injection | 0,871 | 1,000 | 0,931 |
 
-Accuracy por lenguaje en el test split: `cmd` 91,9%, `sql` 86,7%, `powershell` 72,3%, `bash` 70,0%. El conjunto de desafío tiene 73 filas, por lo que cada fila mueve la accuracy aproximadamente 1,4 puntos. No se han publicado comparaciones con otros modelos en la información disponible.
+Accuracy por lenguaje en el test split: `cmd` 91,9 %, `sql` 86,7 %, `powershell` 72,3 %, `bash` 70,0 %. La versión ONNX int8 obtiene 0,779 de accuracy en el test split libre de plantillas, frente a 0,780 de la versión fp32.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (82 millones de parámetros, repositorio de 0,3 GB); en fp16 o cuantización de 8 bits cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: innecesarias para uso individual; una RTX 4090, RTX 3090, A100 o H100 permite procesar lotes grandes de líneas de comando con throughput muy alto. El entrenamiento original se completó en 4 núcleos de CPU en unos 36 minutos.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM (GTX 1650, RTX 3060, RTX 4060, etc.), y también en CPU.
-- Opciones de despliegue: pipeline de `transformers`, Text Embeddings Inference (el modelo está marcado como `text-embeddings-inference` y `endpoints_compatible`), servidores de inferencia compatibles con transformers y exportación a ONNX si se requiere. No se documenta soporte GGUF ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles de forma medida; por el tamaño del modelo y la longitud máxima de 128 tokens, la inferencia por línea es del orden de milisegundos en GPU y de decenas de milisegundos en CPU, aunque el autor no publica cifras.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (82 M de parámetros, aproximadamente 330 MB de pesos) y alrededor de 83 MB en int8; cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (RTX 3060, RTX 4090) o acelerador de inferencia sirve, pero no es necesario.
+- Cabe en GPU de consumo: sí, en todas; también en CPU y en navegador.
+- Opciones de despliegue: transformers (pipeline de text-classification), transformers.js con ONNX int8, text-embeddings-inference y endpoints compatibles (según los tags del repositorio); vLLM, llama.cpp y Ollama no aplican a este tipo de modelo encoder.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| script-intent-distilroberta | 82M | 128 tokens | Clasificación de intención de comandos (7 clases) | Apache 2.0 | Hugging Face |
-| distilbert/distilroberta-base | 82M | 512 tokens (modelo base) | Modelo base enmascarado, sin fine-tuning de la tarea | Apache 2.0 | Hugging Face |
-| Clasificadores genéricos de texto basados en RoBERTa/BERT | variable | 512 tokens | Clasificación de texto general, sin taxonomía de intención de comandos | variable | Hugging Face |
-
-No se dispone de datos de benchmarks de modelos alternativos especializados en clasificación de intención de comandos en la información proporcionada, por lo que la comparación de rendimiento queda como no disponible.
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que la comparación numérica no está disponible. Como referencia cualitativa, el modelo se sitúa en la categoría de clasificadores de seguridad pequeños basados en encoders (DistilRoBERTa, 82 M de parámetros) y se distingue por su licencia Apache 2.0, su exportación ONNX int8 para navegador y su evaluación con partición libre de plantillas; las alternativas habituales de la misma categoría (clasificadores basados en BERT/RoBERTa afinados para detección de comandos) no se detallan en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Frontera benigno versus reconocimiento y recolección de credenciales: comandos como `ps aux`, `whoami`, `Get-WinEvent` o `chmod 600 /etc/ssl/private/*.key` son ambiguos sin contexto (quién, cuándo y desde qué proceso padre se ejecutaron); esto explica la mayor parte del 22,5% de falsos positivos en el test split.
-- Confusión entre reverse shell, persistencia y download-execute: una tarea cron o programada cuyo payload es un reverse shell se etiqueta como `persistence` (intención primaria), pero el modelo a menudo elige el payload; ambas respuestas son "maliciosas" en triaje, lo que eleva la detección binaria por encima de la accuracy de 7 clases.
-- Nombres de herramientas desconocidas: comandos cuya única señal es el nombre de una herramienta no vista en entrenamiento (`mimipenguin`, `trufflehog`, `SharpHound.exe`) se clasifican frecuentemente como benignos; el modelo aprende sintaxis y contexto, no una lista de bloqueo de herramientas, por lo que debe combinarse con una.
-- Contexto limitado a 128 tokens y a una única línea: no analiza secuencias multi-comando, scripts completos ni contexto de proceso, usuario o host.
-- Idioma: solo inglés declarado; no hay evidencia de rendimiento en otros idiomas ni en comentarios o cadenas no inglesas.
-- Riesgo de alucinación: no aplica en sentido generativo, pero sí de sobreconfianza en etiquetas; las métricas no están verificadas de forma independiente y el conjunto de desafío es muy pequeño (73 filas).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor advierte que el modelo no es un control de bloqueo autónomo y debe usarse como señal de triaje.
-- Caveat para producción: la tasa de falsos positivos del 22,5% en el test split puede generar carga de revisión si se usa como filtro estricto; conviene calibrar umbrales por clase y combinar con reglas y contexto.
+- No es un control de bloqueo autónomo: el autor lo describe como señal de triaje, no como defensa que bloquee por sí sola.
+- Frontera difícil entre benigno, reconocimiento y acceso a credenciales: comandos como `ps aux`, `whoami`, `Get-WinEvent` o `chmod 600 /etc/ssl/private/*.key` son ambiguos sin contexto (quién lo ejecutó, cuándo, desde qué proceso padre), lo que impulsa la tasa de falsos positivos del 22,5 % en el test split.
+- Confusión entre reverse shell, persistencia y descarga-ejecución: una tarea cron o programada cuyo payload es un reverse shell se etiqueta como `persistence` (su intención primaria) y el modelo a menudo elige el payload; ambas respuestas son maliciosas, por lo que la detección binaria es más alta que la accuracy de 7 clases.
+- Nombres de herramientas desconocidas: comandos cuya única señal es el nombre de una herramienta no vista (`mimipenguin`, `trufflehog`, `SharpHound.exe`) suelen clasificarse como benignos; el modelo aprende sintaxis y contexto, no una lista de bloqueo, por lo que debe combinarse con una.
+- Tasa de falsos negativos del 20,0 % en el conjunto de desafío escrito a mano, con solo 73 filas (cada fila mueve la accuracy unos 1,4 puntos).
+- Soporte exclusivo de inglés y de sintaxis de shell/SQL/HTTP; no cubre otros idiomas ni otros formatos de entrada.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del dataset de entrenamiento antes de un despliegue en producción.
+- Los resultados de benchmarks están declarados por el autor y no están verificados de forma independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DaveyD347/script-intent-distilroberta
 - Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/DaveyD347/script-intent-commands
-- Modelo base: https://huggingface.co/distilbert/distilroberta-base
-- Métricas completas y matrices de confusión: `eval/metrics.json` en el repositorio del modelo
-- Código de entrenamiento y generación de dataset: `src/` en el repositorio del dataset (`train.py`, `generate_dataset.py`, `templates.py`, `evaluate.py`)
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Demo SOC Analyst Copilot: https://huggingface.co/spaces/DaveyD347/soc-analyst-copilot
+- Documentación de transformers.js: https://huggingface.co/docs/transformers.js
+- Modelo base DistilRoBERTa: https://huggingface.co/distilbert/distilroberta-base

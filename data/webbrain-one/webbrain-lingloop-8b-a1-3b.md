@@ -2,124 +2,115 @@
 
 ## Resumen
 
-WebBrain-LingLoop-8B-A1.3B es un ajuste fino del modelo base inclusionAI/Ling-3.0-tiny, desarrollado por webbrain-one, que introduce un esquema de profundidad en bucle (looped depth) inspirado en Inkling-2-Mini. El modelo parte de una arquitectura híbrida MoE de 24 capas con bloques `[3 KDA + 1 MLA]`, con aproximadamente 8 mil millones de parámetros totales y unos 1,3 mil millones activos por token. La innovación principal es que las capas centrales `4..19` se ejecutan dos veces, intercambiando estado a través de un adaptador de 12,63 millones de parámetros, mientras los pesos del modelo base permanecen congelados.
+WebBrain-LingLoop-8B-A1.3B es un ajuste fino del modelo base inclusionAI/Ling-3.0-tiny, desarrollado por webbrain-one, que introduce una arquitectura de profundidad en bucle (looped depth) inspirada en Inkling-2-Mini. El modelo parte de un transformer híbrido MoE de 24 capas con mezcla de atención KDA (Kimi Delta Attention) y MLA (Multi-head Latent Attention), y añade un adaptador de 12,63 millones de parámetros que permite reutilizar las capas centrales 4-19 en dos pasadas, manteniendo congelados los pesos originales.
 
-El objetivo declarado es mejorar el rendimiento en tool calling (llamada a funciones) sin reentrenar el modelo completo. Según la model card, el modelo alcanza un 61,25 % de media en dos suites de BFCL, lo que supone una mejora de 10,63 puntos porcentuales respecto a Ling-3.0-tiny y le sitúa por encima de Qwen3.6-35B-A3B, Inkling-2-Mini y SenseNova-Loop-9B en esa evaluación concreta. El modelo se distribuye en formato safetensors y GGUF (BF16, Q6_K y Q4_K_M), e incluye soporte para la arquitectura `bailingmoe3_loop` en llama.cpp.
+El objetivo principal es mejorar las capacidades de tool calling (llamada a funciones) sin incrementar significativamente el número de parámetros. Según la model card, el modelo alcanza un 61,25% en la media de dos suites de BFCL, lo que supone una mejora de 10,63 puntos porcentuales respecto a Ling-3.0-tiny y lo sitúa a 6,25 puntos de Qwen3.8-27B. El modelo tiene aproximadamente 8.000 millones de parámetros totales y 1.300 millones de parámetros activos por token, lo que lo hace eficiente para inferencia.
 
-Es relevante ahora porque propone una vía de bajo coste computacional (entrenar solo 12,63 M de parámetros adicionales) para mejorar capacidades agénticas en modelos MoE pequeños, y porque su versión cuantizada Q4_K_M (5,3 GB) compite en tool calling con modelos notablemente más grandes en la evaluación realizada por el autor.
+La relevancia actual radica en que demuestra que técnicas de looped depth con adaptadores ligeros pueden mejorar capacidades específicas como el tool calling en modelos MoE de tamaño medio, con un coste computacional de entrenamiento muy reducido (solo se entrena el 0,16% de los parámetros totales). El modelo está disponible en formatos GGUF (BF16, Q6_K, Q4_K_M) y safetensors, con 1.694 descargas y 14 likes en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con profundidad en bucle; 24 capas físicas en 6 bloques `[3 KDA + 1 MLA]`; capas `4..19` ejecutadas dos veces con slots virtuales `24..39` |
-| Parametros totales | 7.906.024.864 (~7,9 B) |
-| Parametros activos | ~1,3 B por token |
+| Arquitectura | Transformer híbrido MoE con looped depth (bailing_hybrid): 24 capas físicas, 6 bloques de [3 KDA + 1 MLA], capas 4-19 ejecutadas dos veces con adaptador cross-pass |
+| Parametros totales | 7.906.024.864 (~8B) |
+| Parametros activos | ~1.3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q6_K, Q4_K_M (GGUF); safetensors en el repo |
+| Tipos de cuantizacion | BF16, Q6_K, Q4_K_M (GGUF); safetensors en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors, GGUF |
-| Parametros entrenados | 12,63 M (adaptador cross-pass: lectores de depth-attention y puertas rank-64 con inicialización a cero) |
+| Parametros añadidos (adaptador) | 12,63M (depth-attention readers + rank-64 zero-init gates) |
 | Modelo base | inclusionAI/Ling-3.0-tiny |
-| Tamano del repo | 15,9 GB |
-| Arquitectura GGUF | `bailingmoe3_loop` |
+| Tamaño del repo | 15,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda de Ling-3.0-tiny una arquitectura híbrida MoE de 24 capas organizadas en 6 bloques que alternan atención lineal KDA (Kimi Delta Attention) y MLA (Multi-head Latent Attention). Sobre esta base se aplica un esquema de profundidad en bucle: las capas prelude `0..3` se ejecutan una vez, las capas core `4..19` se ejecutan dos veces y las capas coda `20..23` una vez. La primera pasada utiliza los slots físicos `4..19` y la segunda slots virtuales aislados `24..39`. Entre pasadas se aplica una actualización de estado de la forma `h' = h - tanh(W_f · r(h, m)) · h + tanh(W_g · r(h, m)) · m`, donde `r` es un lector de depth-attention.
+Ling-3.0-tiny es un transformer híbrido MoE de 24 capas organizado en 6 bloques de [3 capas KDA + 1 capa MLA]. La modificación LingLoop introduce un esquema de profundidad en bucle: las capas prelude 0-3 se ejecutan una vez, las capas core 4-19 se ejecutan dos veces (pass 0 usa slots físicos 4-19, pass 1 usa slots virtuales aislados 24-39), y las capas coda 20-23 se ejecutan una vez. Entre pasadas se aplica una transformación de estado: h' = h - tanh(W_f · r(h, m)) · h + tanh(W_g · r(h, m)) · m, donde r(h, m) es una lectura de atención de profundidad y W_f, W_g son gates de inicialización a cero de rango 64.
 
-El entrenamiento congela por completo los pesos del modelo base y solo entrena un adaptador de 12,63 M de parámetros compuesto por lectores de depth-attention y puertas rank-64 inicializadas a cero. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card indica que tanto la build BF16 como las cuantizadas son experimentales y recomienda evaluación independiente.
+El entrenamiento congela los pesos del modelo base y solo entrena el adaptador de 12,63M de parámetros (depth-attention readers + gates). No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se usó RLHF o DPO. La innovación técnica principal es la reutilización de capas con estado aislado entre pasadas, lo que permite aumentar la profundidad efectiva sin incrementar el número de parámetros del modelo base. El modelo requiere una build de llama.cpp con soporte para `bailingmoe3_loop`.
 
 ## Capacidades
 
-- Generación de texto conversacional, con plantilla de chat heredada de Ling-3.0-tiny.
-- Tool calling y function calling, con mejora medida en BFCL de una y múltiples turnos.
-- Razonamiento multi-turno en escenarios de simulador de herramientas (BFCL multi-turn).
-- Cumplimiento de instrucciones estrictas (IFEval strict, evaluado por el autor).
-- Razonamiento aritmético básico en modo completion (la model card reporta `17 × 23 = 391`).
-- Capacidad de generar una cadena de razonamiento corta antes de la respuesta final cuando se usa la ruta de chat.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se declaran capacidades de visión, audio ni modo thinking explícito.
+- Generación de texto conversacional y respuesta a preguntas.
+- Tool calling / function calling: evaluado en BFCL con 61,25% de media en dos suites (single-turn y multi-turn).
+- Razonamiento multi-turno: mejora de 2/20 a 6/20 en completación multi-turno respecto al base.
+- Razonamiento aritmético básico: validado con la pregunta "What is 17 times 23?" obteniendo 391 como respuesta correcta.
+- Instrucciones estrictas: 77/120 (64,17%) en IFEval strict.
+- Soporte de chat template de Ling (con posible chain-of-thought corto antes de la respuesta final).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- No se mencionan capacidades de visión, audio ni thinking mode explícito.
 
 ## Casos de uso
 
-- Agentes de navegador y automatización web: el modelo está pensado para el producto WebBrain (agente de navegador open source) y su mejora en tool calling multi-turno lo hace adecuado para encadenar acciones sobre páginas y PDFs.
-- Asistente de atención al cliente con herramientas: puede invocar APIs de consulta de pedidos o CRM en conversaciones multi-turno, aunque la tasa de completitud multi-turno medida (6/20) exige validación previa en producción.
-- Enrutamiento de funciones en pipelines de agentes: con 1,3 B de parámetros activos y una versión Q4_K_M de 5,3 GB, es viable como modelo enrutador de bajo coste que decide qué herramienta invocar antes de delegar en un modelo mayor.
-- Ejecución local en portátiles con GPU consumer: la cuantización Q4_K_M permite desplegarlo en GPUs de gama media para tareas de generación y tool calling sin conexión.
-- Extracción estructurada de datos desde texto: uso de function calling para forzar salidas JSON con esquemas definidos en tareas de parsing documental.
-- Evaluación e investigación de arquitecturas looped: sirve como referencia reproducible para estudiar el efecto de la profundidad en bucle sobre modelos MoE híbridos, dado que solo se entrena un adaptador pequeño sobre pesos congelados.
-- Prototipado de asistentes conversacionales con razonamiento corto: la ruta de chat genera una cadena de pensamiento breve antes de responder, útil en demos de agentes con trazabilidad.
+- Automatización de agentes de navegador: WebBrain es un agente de navegador open source, y este modelo está optimizado para tool calling, lo que permite integrarlo en flujos donde el agente debe invocar funciones del navegador (abrir pestañas, extraer contenido, hacer clic) con una tasa de acierto del 93,75% en single-turn BFCL.
+- Asistentes de chat con documentos y PDFs: el modelo puede gestionar conversaciones multi-turno con contexto conversacional, adecuado para el caso de uso principal de WebBrain (chat with pages and PDFs).
+- Ejecución local en dispositivos de consumo: con cuantización Q4_K_M (5,3 GB), cabe en GPUs consumer de 8 GB de VRAM, permitiendo despliegue local sin conexión.
+- Pipelines de function calling en producción: la mejora de 10,63 puntos en BFCL respecto al base lo hace viable para sistemas que requieren invocación de APIs y herramientas con precisión moderada.
+- Evaluación de instrucciones estrictas: con 64,17% en IFEval strict, puede usarse en tareas donde se requiere seguir formatos y restricciones específicas, aunque con margen de mejora.
+- Investigación en arquitecturas looped: sirve como referencia para estudiar el impacto de looped depth con adaptadores ligeros en modelos MoE híbridos, comparándolo con WebBrain-RingLoop-16B-A1.4B.
+- Prototipado de agentes multi-paso: aunque el rendimiento multi-turno es limitado (25% en BFCL multi-turn), puede usarse en entornos controlados para validar flujos de agente antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card. La media BFCL pondera por igual las suites single-turn y multi-turn; se usaron 80 casos single-turn de Python AST y 20 casos multi-turn de simulador.
-
-| Modelo | Media BFCL (dos suites) |
+| Modelo | BFCL media dos suites |
 |---|---:|
-| Qwen3.8-27B | 67,50 % |
-| WebBrain-LingLoop-8B-A1.3B | 61,25 % |
-| Qwen3.6-35B-A3B | 53,13 % |
-| Ling-3.0-tiny | 50,63 % |
-| Inkling-2-Mini | 40,63 % |
-| SenseNova-Loop-9B | 11,88 % |
+| Qwen3.8-27B | 67,50% |
+| WebBrain-LingLoop-8B-A1.3B | 61,25% |
+| Qwen3.6-35B-A3B | 53,13% |
+| Ling-3.0-tiny | 50,63% |
+| Inkling-2-Mini | 40,63% |
+| SenseNova-Loop-9B | 11,88% |
 
-Comparación con el modelo base en detalle:
-
-| Métrica | Ling-3.0-tiny | WebBrain-LingLoop |
+| Benchmark emparejado | LingLoop Q4_K_M | Bonsai PTQ1_0 |
 |---|---:|---:|
-| BFCL single-turn | 73/80 | 74/80 |
-| BFCL multi-turn | 2/20 | 6/20 |
+| BFCL single-turn | 75/80 (93,75%) | 72/80 (90,00%) |
+| BFCL multi-turn | 5/20 (25,00%) | 5/20 (25,00%) |
+| IFEval strict | 77/120 (64,17%) | 73/120 (60,83%) |
 
-Comparación con Ternary Bonsai 2.5 27B PTQ1_0 en evaluación emparejada (GGUF):
+| Validación | Resultado |
+|---|---|
+| test-llama-archs -a loop | 3/3 passed (bailingmoe2_loop, bailingmoe3_loop, inkling2_loop) |
+| Completación BF16 cruda (17 × 23) | 391 [end of text] |
+| PPL logit single-pass (prompt 58 tokens) | Python Looped Ling: 4,326; GGUF BF16: 4,424; GGUF Q6_K: 4,300; GGUF Q4_K_M: 4,290 |
 
-| Benchmark | LingLoop Q4_K_M (5,62 GB) | Bonsai PTQ1_0 (5,99 GB) |
-|---|---:|---:|
-| BFCL single-turn | 75/80 (93,75 %) | 72/80 (90,00 %) |
-| BFCL multi-turn | 5/20 (25,00 %) | 5/20 (25,00 %) |
-| IFEval strict | 77/120 (64,17 %) | 73/120 (60,83 %) |
-
-Perplejidad de logits en un prompt de paridad de 58 tokens (una pasada): Python Looped Ling 4,326; GGUF BF16 4,424; GGUF Q6_K 4,300; GGUF Q4_K_M 4,290. Validación de arquitectura: `test-llama-archs -a loop` con 3/3 pruebas superadas.
+Nota: la media BFCL pondera igual single-turn y multi-turn. Los benchmarks son propios del autor y no han sido verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~16 GB para BF16, ~7 GB para Q6_K, ~5,3-5,6 GB para Q4_K_M (tamaños de archivo reportados; el consumo real añade overhead de contexto y KV cache).
-- GPU recomendadas: A100 o H100 para BF16; RTX 4090, RTX 4080 o GPUs con 8-12 GB para Q4_K_M y Q6_K.
-- Cabe en GPU consumer: sí, en GPUs con al menos 6-8 GB para Q4_K_M y 8-10 GB para Q6_K.
-- Opciones de despliegue: llama.cpp con soporte de la arquitectura `bailingmoe3_loop` (se requiere una build que la incluya); transformers con `trust_remote_code` para el checkpoint safetensors. No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles. La model card solo indica que las builds son experimentales y recomienda evaluación independiente.
+- VRAM estimada para inferencia: BF16 ~15,9 GB; Q6_K ~6,9 GB; Q4_K_M ~5,3 GB (tamaños de archivo en GB decimales).
+- GPU recomendadas: para BF16, A100 40GB, H100 o RTX 4090 (24 GB); para Q6_K, RTX 4080/4090 o GPUs con 8-12 GB; para Q4_K_M, GPUs consumer de 8 GB (RTX 3060 Ti, RTX 4060 Ti, RTX 3070).
+- Cabe en GPU consumer: sí, con cuantizaciones Q6_K y Q4_K_M en GPUs de 8 GB o más.
+- Opciones de despliegue: llama.cpp con soporte para `bailingmoe3_loop` (requerido); transformers con safetensors; no se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Media BFCL | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| WebBrain-LingLoop-8B-A1.3B | ~7,9 B totales / ~1,3 B activos | no disponible | 61,25 % | no disponible | safetensors y GGUF en Hugging Face |
-| Ling-3.0-tiny | no disponible | no disponible | 50,63 % | no disponible | Hugging Face (inclusionAI) |
-| Qwen3.6-35B-A3B | 35 B totales / 3 B activos (según nombre) | no disponible | 53,13 % | no disponible | no disponible en la información |
-| Inkling-2-Mini | no disponible | no disponible | 40,63 % | no disponible | evaluado como IQ4_NL GGUF |
-| SenseNova-Loop-9B | ~9 B (según nombre) | no disponible | 11,88 % | no disponible | no disponible en la información |
-| Ternary Bonsai 2.5 27B PTQ1_0 | 27 B (según nombre) | no disponible | 57,50 % (media matched) | no disponible | GGUF en Hugging Face (prism-ml) |
-
-Nota: los resultados de BFCL proceden de la evaluación del propio autor del modelo, con tamaños de muestra pequeños (80 + 20 casos) y cuantizaciones distintas entre modelos, por lo que no son directamente comparables con evaluaciones independientes.
+| Modelo | Parámetros totales / activos | Contexto | BFCL media | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WebBrain-LingLoop-8B-A1.3B | ~8B / ~1.3B | no disponible | 61,25% | no disponible | Hugging Face (safetensors, GGUF) |
+| Ling-3.0-tiny (base) | ~8B / ~1.3B | no disponible | 50,63% | no disponible | Hugging Face |
+| WebBrain-RingLoop-16B-A1.4B | 16,4B / 1,4B | no disponible | no disponible | no disponible | Hugging Face (GGUF) |
+| Qwen3.8-27B | 27B (denso) | no disponible | 67,50% | no disponible | Hugging Face |
+| Inkling-2-Mini | no disponible | no disponible | 40,63% | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La evaluación de benchmarks la realiza el propio autor, con muestras pequeñas (80 casos single-turn y 20 multi-turn) y cuantizaciones no homogéneas entre modelos; los resultados deben tratarse como indicativos.
-- La completitud multi-turno sigue siendo baja (6/20 en la comparación con el base, 5/20 en la emparejada con Bonsai), lo que limita su uso en agentes de varios pasos sin supervisión.
-- La model card califica las builds BF16 y cuantizadas como experimentales y recomienda evaluación independiente antes de usar en producción.
-- Requiere una build de llama.cpp con soporte de `bailingmoe3_loop`; las versiones estándar pueden no cargar el modelo.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Idiomas soportados no disponibles; el comportamiento multilingüe no está documentado.
-- Longitud de contexto no disponible, lo que impide planificar casos de uso con documentos largos.
-- Sesgos conocidos y riesgo de alucinación no documentados en la información proporcionada; al ser un ajuste con adaptador pequeño sobre un base congelado, hereda los sesgos del modelo Ling-3.0-tiny.
-- El checkpoint safetensors requiere `trust_remote_code` por el uso de código personalizado (`bailing_hybrid`), lo que implica ejecutar código del autor.
+- El rendimiento en BFCL multi-turno es bajo (25% en Q4_K_M, 6/20 en el modelo base), lo que limita su uso en agentes que requieren múltiples pasos de razonamiento.
+- Los benchmarks son propios del autor y no han sido verificados de forma independiente; la model card indica que las builds BF16 y cuantizadas son experimentales y recomienda evaluación independiente.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de sesgos.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; el modelo base inclusionAI/Ling-3.0-tiny tiene su propia licencia que debe consultarse.
+- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingüe adecuado.
+- Longitud de contexto no disponible: se desconoce la ventana máxima, lo que impide planificar casos de uso con documentos largos.
+- Requiere una build específica de llama.cpp con soporte `bailingmoe3_loop`; no es compatible con versiones estándar sin ese parche.
+- El chat template puede producir un chain-of-thought corto antes de la respuesta final, lo que puede no ser deseable en producción.
+- El adaptador solo se entrena sobre pesos congelados, por lo que las capacidades generales del modelo están acotadas por las del base Ling-3.0-tiny.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B
+- Hugging Face: https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
 - Modelo hermano (RingLoop): https://huggingface.co/webbrain-one/WebBrain-RingLoop-16B-A1.4B-GGUF
-- Ternary Bonsai 2.5 27B PTQ1_0 (comparativa): https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Sitio del proyecto WebBrain: https://webbrain.one/
+- Modelo comparado (Bonsai): https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+- WebBrain (proyecto): https://webbrain.one/
 - Repositorio WebBrain en GitHub: https://github.com/webbrain-one/webbrain

@@ -5,7 +5,7 @@
   "author": "MochiC",
   "url": "https://huggingface.co/MochiC/CanWrite-Preview-31B-GGUF",
   "created_at": "2026-11-29T23:31:47.000Z",
-  "updated_at": "2026-12-02T12:28:56.000Z",
+  "updated_at": "2026-12-06T05:53:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 7020,
+  "downloads_30d": 7771,
   "trending_score": 0,
   "parameters": 30697345596,
   "parameters_human": "30.70B",
@@ -51,26 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MOCHIC CUP - amazon.com",
-      "url": "https://www.amazon.com/stores/MOCHICCUP/page/097A8936-6C0E-440B-8024-5B63223E0A67",
-      "snippet": "Mochic was founded in 2014, as an original brand designed to provide quality drinkware for health and fashion conscious individuals."
-    },
-    {
-      "title": "Mochic Écologique Coupe Sport Coupe Extérieure Bouteille d",
-      "url": "https://www.amazon.fr/Mochic-%C3%89cologique-Ext%C3%A9rieure-Bouteille-Portable/dp/B07WFQC2NF",
-      "snippet": "La bouteille de voyage Mochic est parfaite pour sortir avec vous et ne pas prendre trop de place. Matériau: PE + PC + TRITAN. …"
-    },
-    {
-      "title": "MOCHIC CUP Bouteille d'eau isotherme en acier inoxydable à",
-      "url": "https://www.amazon.fr/MOCHIC-CUP-Bouteille-isotherme-inoxydable/dp/B08XJLQ43K",
-      "snippet": "Amazon.fr: Petits prix et livraison gratuite dès 25 euros d'achat sur les produits MOCHIC CUP. Commandez MOCHIC CUP Bouteille …"
-    },
-    {
-      "title": "Mochic Boutique: Curated Outfits and Personal Shopping | MoChic …",
-      "url": "https://mochicboutique.com/",
-      "snippet": "Discover Mochic Boutique, your ultimate destination for curated outfit inspiration, resell finds, and professional personal shopping. …"
-    }
-  ]
+  "sources": []
 }

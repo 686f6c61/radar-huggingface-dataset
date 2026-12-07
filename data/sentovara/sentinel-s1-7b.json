@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Latest developments | Sentovara",
-      "url": "https://sentovara.com/updates",
-      "snippet": "Sentinel S1 now knows when it doesn't know in everyday conversation · Sentinel S1: an AI model that tells you when it doesn't know · Knowing which answers to ..."
-    }
-  ]
+  "sources": []
 }

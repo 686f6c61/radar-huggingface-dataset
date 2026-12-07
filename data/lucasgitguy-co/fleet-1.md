@@ -2,55 +2,55 @@
 
 ## Resumen
 
-Fleet-1 es un modelo experimental de reconocimiento automático del habla (ASR) publicado por Lucasgitguy-co como continuación del adaptador Sky-Kim/whistle-finetuned-ko, que a su vez se apoya en la arquitectura y los pesos preentrenados de Whistle, desarrollado por Cactus Compute. No se trata de un transformer convencional al uso: el repositorio distribuye un artefacto propietario en formato `whistle.cact` que debe ejecutarse con el motor nativo de Cactus, no con `AutoModel` de Transformers. El modelo conserva el vocabulario coreano entrenado, las etiquetas de idioma y los pesos LoRA del modelo de origen, y añade un ciclo adicional de entrenamiento multilingüe.
+Fleet-1 es un modelo experimental de reconocimiento automático del habla (ASR) desarrollado por Lucasgitguy-co como continuación del adaptador Sky-Kim/whistle-finetuned-ko. Se construye sobre la arquitectura y los pesos preentrenados de Whistle, el motor de reconocimiento de voz de Cactus Compute, y conserva el vocabulario coreano entrenado, las etiquetas de idioma y los pesos LoRA del modelo original. El modelo se distribuye en formato nativo de Cactus (`.cact`), no como checkpoint de Transformers.
 
-El problema que aborda es la transcripción multilingüe en ocho idiomas (inglés, alemán, francés, español, italiano, neerlandés, polaco y coreano) con detección automática de idioma, en un formato pensado para inferencia ligera y entrenamiento con cuantización. La relevancia actual es limitada y de carácter experimental: el propio autor advierte explícitamente de que no se ha demostrado una mejora en los ocho idiomas y de que algunas lenguas pueden retroceder respecto al modelo de origen.
+El modelo cubre ocho idiomas (inglés, alemán, francés, español, italiano, neerlandés, polaco y coreano) y se ha afinado mediante entrenamiento consciente de cuantización en W4/A8 sobre CPU, partiendo de 400 clips por idioma del conjunto FLEURS. La relevancia de Fleet-1 es acotada: se trata de una extensión experimental de bajo perfil (85 descargas, sin likes) cuyo propio autor advierte que no se ha demostrado una mejora en los ocho idiomas simultáneamente.
 
-El tamaño del repositorio es de 0,0 GB según Hugging Face y no se publican el número de parámetros, la longitud de contexto ni la arquitectura interna del modelo base. La licencia es Apache 2.0 y el modelo acumula 30 descargas y ningún "like" en el momento de la consulta.
+La propuesta principal es el ajuste fino multilingüe del adaptador existente conservando la infraestructura de inferencia de Cactus. No obstante, los resultados son mixtos: mejora ligera en cinco idiomas (inglés, alemán, francés, italiano, polaco) y empeora en español, neerlandés y, de forma notable, en coreano (CER del 33,68 % al 52,35 %).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Whistle de Cactus Compute; artefacto propietario `.cact`, no Transformers) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (evaluado con clips de hasta 12 segundos) |
-| Tipos de cuantizacion | Entrenamiento con cuantizacion W4/A8 (pesos 4 bits, activaciones 8 bits) |
+| Arquitectura | Whistle (Cactus Compute), motor ASR nativo con adaptador LoRA; no es un transformer estándar de Transformers |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio filtrado a máximo 12 segundos en evaluación) |
+| Tipos de cuantizacion | Entrenamiento consciente de cuantización W4/A8; pesos en formato `.cact` |
 | Idiomas soportados | en, de, fr, es, it, nl, pl, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.cact` (motor Cactus); no compatible con safetensors/GGUF de Transformers |
+| Formato de pesos | `.cact` (formato nativo de Cactus; no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Whistle (Mroz et al., 2026, Cactus Compute), cuyo diseño interno no se detalla en la información disponible. Lo que sí se especifica es el procedimiento de ajuste: se parte del adaptador LoRA de Sky-Kim/whistle-finetuned-ko (revisión `b8a4f3188a828a0e87e2713b2d3e83d71d893068`) y se continúa su entrenamiento con un optimizador AdamW nuevo, tasa de aprendizaje 2e-05, tamaño de lote 1, dos épocas, recorte de gradiente 1 y schedule warmup/cosine. El entrenamiento se ejecuta en CPU con cuantización consciente W4/A8.
+Fleet-1 no es un transformer convencional exportable a AutoModel. Se basa en Whistle, el motor de ASR de Cactus Compute (Mroz et al., 2026), y hereda del modelo base Sky-Kim/whistle-finetuned-ko el vocabulario coreano entrenado, las etiquetas de idioma y los pesos LoRA. La inferencia se realiza a través de la librería `cactus` con el fichero `whistle.cact`, sobre audio WAV mono a 16 kHz.
 
-Los datos proceden de FLEURS: 400 clips por idioma del split de entrenamiento y 50 por idioma del de validación, con conversión a PCM mono de 16 kHz. Se mantienen separados los splits originales y se eliminan transcripciones normalizadas repetidas dentro de cada idioma entre los splits seleccionados; se toman las primeras filas únicas elegibles en el orden del dataset y el orden de épocas se baraja con semilla 42. La selección del checkpoint se hace por pérdida de validación macro-promediada (mejor época: 2), no por puntuaciones de test. El código de entrenamiento corresponde a la revisión `ee2ffc67fe0f9537d4928e158440c7d228a63100` y los detalles exactos están en `training_manifest.json`.
+El entrenamiento parte del adaptador existente y lo continúa con un optimizador AdamW nuevo, tasa de aprendizaje 2e-05, batch de 1, dos épocas, recorte de gradiente 1 y schedule warmup/cosine, con cuantización consciente W4/A8 sobre CPU. Los datos son 400 clips por idioma del split de entrenamiento de FLEURS y 50 por idioma del de validación, manteniendo los splits originales separados y excluyendo transcripciones normalizadas repetidas dentro de cada idioma. El orden de épocas se barajó con semilla 42. La mejor época se seleccionó por pérdida de validación macro-promedio (época 2), no por puntuaciones de test. Las revisiones de código fuente y de entrenamiento están fijadas (`b8a4f318...` y `ee2ffc67...`).
 
 ## Capacidades
 
 - Transcripción de voz a texto (ASR) en ocho idiomas: inglés, alemán, francés, español, italiano, neerlandés, polaco y coreano.
-- Detección automática de idioma durante la inferencia, según la evaluación publicada.
-- Conservación del vocabulario coreano y de las etiquetas de idioma del modelo de origen.
-- Entrada de audio en WAV mono a 16 kHz.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de salida ni modo "thinking".
-- No se documentan capacidades de diarización, marcas de tiempo ni puntuación.
+- Detección automática de idioma durante la evaluación (mismo motor nativo de Cactus que el modelo fuente).
+- Conserva el vocabulario coreano y las etiquetas de idioma del adaptador original.
+- Inferencia sobre audio WAV mono a 16 kHz mediante la API `cactus.transcribe`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- No dispone de modo thinking, visión ni audio en sentido generativo más allá de la transcripción.
+- Capacidad multilingüe limitada a los ocho idiomas listados; sin soporte declarado para otros.
 
 ## Casos de uso
 
-- Transcripción de notas de voz multilingües: el modelo acepta clips cortos en cualquiera de los ocho idiomas y detecta el idioma automáticamente, lo que simplifica pipelines donde no se conoce a priori la lengua del audio.
-- Subtitulado de clips breves: con clips de hasta 12 segundos en la evaluación, encaja en la generación de subtítulos por segmentos cortos, aunque el WER en polaco (43,13 %) y neerlandés (29,53 %) limita su uso en esos idiomas.
-- Prototipado de asistentes de voz en español e inglés: son los idiomas con mejor WER (11,93 % y 14,39 %), adecuados para pruebas de concepto y demos internas.
-- Investigación sobre ajuste fino multilingüe de ASR: el repositorio documenta manifiesto de entrenamiento, revisiones de código y configuración, lo que facilita reproducir o auditar el experimento.
-- Evaluación comparativa de adaptadores LoRA en ASR: sirve como caso de estudio de continuación de un adaptador con cuantización W4/A8 en CPU.
-- Filtrado o indexación de audio en coreano con cautela: el CER coreano empeoró de 33,68 % a 52,35 %, por lo que solo es viable en escenarios tolerantes a errores o como paso previo a revisión humana.
-- No se recomienda para atención al cliente en producción ni para transcripción de audio largo, ruidoso o conversacional, dado que la evaluación se limita a clips cortos y limpios de FLEURS.
+- Transcripción de reuniones y notas de voz en inglés o español: el modelo ofrece WER del 14,39 % y 11,93 % respectivamente en clips cortos de FLEURS, adecuado para dictado de baja latencia en el motor Cactus.
+- Subtitulado de contenido audiovisual en cinco idiomas europeos con mejora respecto al modelo fuente (en, de, fr, it, pl): útil cuando se parte de una base ya desplegada con Whistle y se quiere un ajuste incremental sin cambiar de infraestructura.
+- Procesamiento por lotes de audio corto (hasta 12 segundos) en pipelines de transcripción: el formato `.cact` y la API de Cactus permiten integrarlo en servicios ligeros sobre CPU.
+- Investigación comparativa de ajuste fino ASR: el repositorio incluye `training_manifest.json`, `evaluation.json` y scripts de calibración, lo que facilita reproducir el experimento y estudiar el efecto del ajuste sobre el adaptador.
+- Prototipado de asistentes de voz multilingües en entornos controlados: para alemán, francés e italiano el WER ronda el 22-25 %, aceptable en borradores o transcripciones asistidas por humano.
+- Evaluación de regresiones lingüísticas: el modelo sirve como caso de estudio de cómo un ajuste fino multilingüe puede degradar un idioma (coreano) mientras mejora otros, útil para diseñar estrategias de selección de checkpoints.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre 100 clips cortos de test de FLEURS por idioma (máximo 12 segundos y 158 tokens de texto), con detección automática de idioma y el mismo motor Cactus para ambos modelos. Menor es mejor.
+Evaluación sobre 100 clips cortos de test de FLEURS por idioma (máximo 12 segundos y 158 tokens de texto), con detección automática de idioma. Menor es mejor.
 
-| Idioma | Métrica | Modelo origen | Fleet-1 |
+| Idioma | Métrica | Modelo fuente | Fleet-1 |
 |---|---|---:|---:|
 | en | WER | 14,87 % | 14,39 % |
 | de | WER | 22,71 % | 22,18 % |
@@ -61,35 +61,38 @@ Evaluación del autor sobre 100 clips cortos de test de FLEURS por idioma (máxi
 | pl | WER | 43,68 % | 43,13 % |
 | ko | CER | 33,68 % | 52,35 % |
 
-El autor advierte de que estas cifras no constituyen puntuaciones completas de benchmark, no establecen significación estadística y no garantizan precisión en grabaciones largas, ruidosas o conversacionales. Los clips de test no se usaron para entrenamiento ni para selección del checkpoint en esta ejecución, pero el modelo de origen sí se evaluó previamente en FLEURS y se entrenó con algunos clips de entrenamiento de FLEURS, y el alcance de esa exposición previa no se conoce por completo.
+El propio autor advierte que estos resultados no establecen significación estadística ni precisión en grabaciones largas, ruidosas o conversacionales. La mejora en cinco idiomas es marginal (inferior a 0,6 puntos porcentuales) y el coreano retrocede casi 19 puntos de CER.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio no publica número de parámetros ni huella de memoria.
-- GPU recomendadas: no disponibles.
-- Viabilidad en GPU de consumo: no confirmada; el entrenamiento se realizó en CPU con cuantización W4/A8, lo que sugiere que la inferencia está pensada para ser ligera, pero no se aportan cifras.
-- Opciones de despliegue: exclusivamente el motor Cactus mediante `cactus.transcribe` y el artefacto `whistle.cact`; no es compatible con vLLM, llama.cpp, Ollama ni TGI, ni con `AutoModel` de Transformers.
+- VRAM estimada para inferencia: no disponible; el entrenamiento se realizó en CPU con cuantización W4/A8, lo que sugiere que la inferencia puede ejecutarse sin GPU dedicada.
+- GPU recomendadas: no disponible; el motor Cactus está orientado a despliegue ligero y el entrenamiento se hizo en CPU.
+- ¿Cabe en GPU de consumo? No hay datos oficiales, pero el formato cuantizado W4/A8 y el entrenamiento en CPU apuntan a que sí, aunque no se especifica qué modelos.
+- Opciones de despliegue: librería `cactus` (API `cactus.transcribe`) con el fichero `whistle.cact`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un checkpoint de Transformers ni GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Fleet-1 | No disponible | No disponible | 8 | Apache 2.0 | `.cact` (Cactus) |
-| Sky-Kim/whistle-finetuned-ko (origen) | No disponible | No disponible | No disponible en la información | No disponible en la información | `.cact` (Cactus) |
-| Whisper (OpenAI) | No disponible en la información | No disponible en la información | No disponible en la información | No disponible en la información | No disponible en la información |
+| Modelo | Tipo | Idiomas | Contexto audio | Licencia | Formato | Rendimiento |
+|---|---|---|---|---|---|---|
+| Fleet-1 | ASR Cactus + LoRA | 8 | clips ≤12 s en eval | Apache 2.0 | `.cact` | WER 11,9-43,7 % / CER ko 52,35 % |
+| Sky-Kim/whistle-finetuned-ko | ASR Cactus + LoRA | 8 | clips ≤12 s en eval | Apache 2.0 | `.cact` | WER 11,8-43,7 % / CER ko 33,68 % |
+| Whisper (OpenAI) | Transformer encoder-decoder | ~99 | 30 s | MIT | safetensors, GGUF | no disponible en esta ficha |
+| FLEURS (referencia) | Benchmark | 102 | clips cortos | CC BY 4.0 (datos) | — | — |
 
-La información proporcionada no incluye datos suficientes de parámetros, contexto ni rendimiento de alternativas como para establecer una comparativa cuantitativa fiable. El único punto de comparación directo documentado es el modelo de origen, con los resultados de la tabla de benchmarks.
+La comparación directa con Whisper u otros ASR no puede establecerse con los datos proporcionados, ya que Fleet-1 solo reporta métricas frente a su modelo fuente sobre el mismo subconjunto de FLEURS.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que no se ha demostrado mejora en los ocho idiomas y que algunos pueden retroceder; el coreano es el caso más claro, con el CER subiendo de 33,68 % a 52,35 %.
-- La evaluación se limita a 100 clips cortos por idioma (máximo 12 segundos) de FLEURS, sin significación estadística y sin cobertura de audio largo, ruidoso o conversacional.
-- Posible contaminación: el modelo de origen se entrenó con algunos clips de entrenamiento de FLEURS y su exposición previa no se conoce por completo.
-- No es un checkpoint de Transformers; requiere el motor Cactus y el artefacto `.cact`, lo que limita la portabilidad y la integración con ecosistemas estándar.
-- No se publican número de parámetros, contexto, sesgos conocidos ni tasas de alucinación; la naturaleza experimental del modelo desaconseja su uso en producción sin validación propia.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el archivo LICENSE original y atribuir correctamente al modelo base Whistle (Mroz et al., 2026, Cactus Compute) y al modelo de origen Sky-Kim/whistle-finetuned-ko.
-- Los datos de entrenamiento y evaluación (FLEURS) están bajo CC BY 4.0 y el repositorio no incluye audio de entrenamiento.
+- El autor declara explícitamente que no se ha demostrado mejora en los ocho idiomas; algunos pueden regresar. El coreano empeora de forma severa (CER 33,68 % → 52,35 %).
+- Evaluación limitada a 100 clips cortos por idioma (≤12 s, ≤158 tokens); no hay evidencia sobre audio largo, ruidoso o conversacional.
+- El modelo fuente pudo haber sido entrenado con clips de entrenamiento de FLEURS; la exposición previa del modelo original de Cactus no se conoce por completo, lo que introduce posible contaminación.
+- La selección de checkpoint se basó en pérdida de validación, no en puntuaciones de test, pero el conjunto de validación es muy pequeño (50 clips por idioma).
+- No es un checkpoint de Transformers: requiere la librería `cactus` y el formato `.cact`; no se puede cargar con `AutoModel` ni convertir directamente a GGUF.
+- Riesgo de alucinación en transcripciones: como todo ASR, puede generar texto plausible en segmentos de audio ambiguos o con ruido.
+- Sesgos: no se documentan análisis de sesgo por acento, género o dialecto; la cobertura se limita a los ocho idiomas y a FLEURS.
+- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia original y atribuir a Whistle (Mroz et al., 2026, Cactus Compute) y a FLEURS (Conneau et al., 2022, CC BY 4.0).
+- Repositorio con 0,0 GB de tamaño declarado y 85 descargas: ecosistema muy reducido, sin garantías de mantenimiento.
 
 ## Enlaces
 
@@ -99,5 +102,8 @@ La información proporcionada no incluye datos suficientes de parámetros, conte
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
 - Paper FLEURS: https://arxiv.org/abs/2205.12446
 - Zeroth-Korean: https://www.openslr.org/40/
-- Informe técnico (referenciado en la model card, ruta relativa del repo): `docs/paper.md`, `docs/paper.pdf`, `docs/citation.bib`
-- Índice de modelos (ruta relativa del repo): `docs/MODEL_INDEX.md`
+- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Informe técnico (paper): docs/paper.md (relativo al repositorio)
+- PDF del informe: docs/paper.pdf (relativo al repositorio)
+- BibTeX: docs/citation.bib (relativo al repositorio)
+- Índice de modelos: docs/MODEL_INDEX.md (relativo al repositorio)

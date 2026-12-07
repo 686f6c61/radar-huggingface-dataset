@@ -2,110 +2,111 @@
 
 ## Resumen
 
-Thero-1 Pulsar es un modelo multimodal de 9.409.813.744 parametros (aproximadamente 9B) desarrollado por Lothera Intelligence, un laboratorio del que la model card no ofrece mas detalles institucionales. Se trata de un fine-tune del modelo base Qwen/Qwen3.5-9B, orientado a razonamiento con modo dual, ejecucion estructurada de herramientas y comprension visual nativa, con especial enfasis en turco e ingles. El modelo se distribuye en formato safetensors bajo licencia CC BY 4.0 y esta pensado para tareas de image-text-to-text dentro del ecosistema transformers.
+Thero-1 Pulsar es un modelo multimodal de 9.400 millones de parámetros desarrollado por Lothera Intelligence, construido como un ajuste fino del modelo base Qwen/Qwen3.5-9B. Está diseñado para ofrecer fluidez nativa en turco e inglés, razonamiento en doble modo (con y sin cadena de pensamiento), ejecución estructurada de herramientas y comprensión visual nativa. Se distribuye como pesos abiertos bajo licencia CC BY 4.0, lo que permite uso comercial con atribución.
 
-Su propuesta tecnica principal es una arquitectura hibrida de atencion (3:1 entre atencion lineal y atencion completa) con una ventana de contexto de hasta 262.144 tokens (256K), lo que reduce la huella de la KV-cache en comparacion con un transformer de atencion completa equivalente. Sobre esa base, Lothera aplica su propio stack de alineamiento en varias etapas (instruccion bilingue, preferencias autogeneradas con verificadores, sintesis de razonamiento verificable y consolidacion con anclas de regresion) para mejorar la adherencia a instrucciones, el codigo, la resistencia a alucinaciones y la disciplina de formato sin degradar el conocimiento general del modelo base.
+El modelo emplea una arquitectura híbrida de atención lineal y atención completa en proporción 3:1 sobre 32 capas, con una ventana de contexto de hasta 262.144 tokens. Esta combinación reduce de forma notable la huella de la caché KV en comparación con un transformer de atención completa equivalente, lo que abarata el despliegue en escenarios de contexto largo. El pipeline declarado es image-text-to-text, por lo que acepta entradas de imagen y texto de forma nativa.
 
-Es relevante ahora porque combina tres demandas actuales del ecosistema open weights: contexto largo eficiente, capacidades multimodales nativas y tool calling schema-adherent para flujos agenticos. La model card publica una evaluacion propia (Thero-Bench, 195 preguntas no vistas) frente al modelo base, con mejoras declaradas de hasta +37,44 puntos en disciplina de formato Think/No-Think y +18,57 en capacidades core, aunque se trata de una suite interna del propio autor y no de benchmarks externos de referencia.
+Su relevancia actual radica en dos factores: por un lado, cubre el hueco de modelos abiertos de tamaño medio (8B-12B) con capacidades multimodales y de razonamiento bien alineadas; por otro, su especialización en turco lo convierte en una opción poco habitual dentro del ecosistema de pesos abiertos, donde la mayoría de los modelos multilingües tratan el turco como idioma secundario. El autor publica además una evaluación propia (Thero-Bench, 195 preguntas no vistas) frente al modelo base, con mejoras declaradas de hasta +37,44 puntos en disciplina de formato.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido 3:1 de atencion lineal y atencion completa, 32 capas |
-| Parametros totales | 9.409.813.744 (aproximadamente 9B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Híbrida de atención lineal y atención completa 3:1, 32 capas |
+| Parámetros totales | 9.409.813.744 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | Hasta 262.144 tokens (256K) |
-| Tipos de cuantizacion | GGUF oficial publicado en Lothera/Thero-1-Pulsar-GGUF, con mmproj para vision; niveles concretos de cuantizacion no disponibles |
-| Idiomas soportados | Ingles, turco y multilingue |
+| Tipos de cuantización | GGUF oficial disponible en repositorio separado; otras cuantizaciones no disponibles |
+| Idiomas soportados | Inglés, turco, multilingüe |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (repo principal), GGUF (repo separado) |
+| Formato de pesos | safetensors (transformers); GGUF con mmproj para visión |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B y conserva su estructura de 32 capas, pero la model card describe una arquitectura hibrida en proporcion 3:1 entre atencion lineal y atencion completa. Esta combinacion reduce de forma significativa el coste de memoria de la KV-cache en contextos largos, lo que permite sostener ventanas de hasta 256K tokens con un perfil de inferencia mas asequible que el de un transformer de atencion completa del mismo tamano. El modelo es multimodal nativo (pipeline image-text-to-text), con capacidad declarada para procesar documentos, diagramas y capturas de interfaz junto con texto.
+El modelo parte de Qwen3.5-9B y conserva su arquitectura de 32 capas con una combinación 3:1 de atención lineal y atención completa. Esta elección reduce el coste de la caché KV en contextos largos sin renunciar a la capacidad de atención global en una de cada cuatro capas. El pipeline image-text-to-text indica que el modelo incorpora un codificador visual y un proyector multimodal, aunque la model card no detalla la configuración exacta del componente de visión ni el número de tokens visuales por imagen.
 
-El entrenamiento no se describe en terminos de numero de tokens ni de composicion exacta del dataset. Lothera explica su metodologia como un "Alignment Stack" de cuatro pilares: alineamiento de representaciones en multiples etapas con instrucciones bilingues, codigo, matematicas y trayectorias de ejecucion de herramientas; dinamicas de preferencia autogeneradas on-policy con verificadores deterministas de codigo, matematicas, esquema y formato; sintesis de razonamiento verificable para calibrar cuando conviene gastar tokens en `<think>`; y consolidacion final con anclas de regresion para preservar identidad, tono y fluidez. No se especifica si hubo RLHF clasico, DPO u otro algoritmo concreto, ni se detallan innovaciones de decodificacion especulativa o atencion lineal especifica mas alla de la proporcion 3:1.
+El entrenamiento se describe mediante el denominado Lothera Alignment Stack, que combina cuatro fases: alineamiento de representación multietapa con datos bilingües de instrucción, código, matemáticas y trayectorias de ejecución de herramientas; dinámicas de preferencia autogeneradas con muestreo on-policy y verificadores deterministas de código, matemáticas, esquema y formato; síntesis de razonamiento verificable para calibrar los regímenes con y sin cadena de pensamiento; y consolidación final con anclas de regresión para preservar conocimiento general, tono e identidad. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset. La model card menciona el uso de etiquetas think para el modo de razonamiento estructurado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo dual: modo `Think` con cadenas `<think>...</think>` para matematicas, STEM y arquitectura de software, y modo `No-Think` para consultas cotidianas con baja latencia.
-- Comprension visual nativa: procesa documentos, diagramas, capturas de UI y tareas de razonamiento visual junto con texto.
-- Tool calling estructurado: la model card declara un 100,0% de generacion XML `<tool_call>` adherente al esquema, orientada a flujos agenticos, busqueda e integracion con APIs externas.
-- Razonamiento multi-paso y flujos agenticos: soporte para ejecucion de herramientas y razonamiento encadenado.
-- Capacidades multilingues con foco en turco (incluyendo registro formal/informal sen/siz) e ingles tecnico.
-- Resistencia a alucinaciones: entrenado para rechazar limpiamente o pedir aclaraciones cuando falta evidencia (87,5% de precision de grounding declarada).
-- Contexto largo eficiente: coherencia declarada del 100,0% en comprobaciones de hold-out de contexto largo.
-- Capacidades de codigo y matematicas, con mejoras declaradas frente al modelo base en HumanEval+ y MATH-500/GSM8K.
+- Generación de texto y razonamiento en doble modo: modo con cadena de pensamiento para matemáticas, STEM y arquitectura de software, y modo directo de baja latencia para consultas cotidianas.
+- Comprensión visual nativa: procesa documentos, diagramas, capturas de interfaz y tareas de razonamiento visual junto con texto.
+- Tool calling estructurado: genera llamadas XML con adherencia declarada del 100,0 % al esquema en flujos agénticos, búsqueda e integración con API externas.
+- Razonamiento multi-paso y soporte de agentes gracias a la combinación de tool calling y contexto largo.
+- Capacidades multilingües centradas en turco e inglés, con calibración específica del registro formal e informal (sen/siz) del turco de Estambul.
+- Resistencia a la alucinación: entrenado para rechazar limpiamente o pedir aclaraciones cuando falta evidencia, con una precisión de grounding declarada del 87,5 %.
+- Coherencia en contexto largo: rendimiento declarado del 100,0 % en comprobaciones de retención fuera de muestra.
 
 ## Casos de uso
 
-- Atencion al cliente bilingue turco-ingles: el modelo puede mantener conversaciones multi-turno con contexto largo gracias a su ventana de 256K tokens y su calibracion de registro formal e informal en turco, adecuada para soporte en mercados turcos.
-- Agentes con tool calling en produccion: su generacion XML `<tool_call>` adherente al esquema permite integrarlo en orquestadores de agentes que invocan APIs, busquedas o funciones internas con validacion estricta de formato.
-- Analisis de documentos y capturas de pantalla: al ser multimodal nativo, puede extraer informacion de diagramas, documentos escaneados y capturas de UI, util para automatizacion de back office y QA visual.
-- Asistencia de codigo en pipelines de CI/CD: con modo `Think` para problemas de arquitectura y modo `No-Think` para consultas rapidas, puede integrarse en revision de codigo o generacion de parches con latencia controlada.
-- Razonamiento matematico y STEM en entornos educativos o de analisis: el modo `Think` con presupuesto de tokens ampliado esta disenado para problemas de MATH-500 y GSM8K, con mejora declarada de +19,4 puntos frente al base.
-- Sistemas de retrieval aumentado con contexto largo: la ventana de 256K y la reduccion de KV-cache permiten inyectar grandes volumentes de documentacion en una sola llamada sin trocear en exceso.
-- Moderacion y grounding con rechazo controlado: su entrenamiento para declinar o pedir aclaraciones cuando falta evidencia lo hace util en flujos donde la fabricacion de datos es un riesgo critico.
+- Atención al cliente en turco e inglés: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 256K tokens de ventana y al control de registro formal e informal, adecuado para mercados turcos donde el trato al cliente exige matices de cortesía.
+- Generación de código en producción: soporta tool calling con adherencia estricta al esquema XML, lo que permite integrarlo en pipelines de CI/CD para generar parches, invocar linters o consultar APIs de repositorios de forma fiable.
+- Agentes de búsqueda y automatización: la combinación de tool calling estructurado y razonamiento multi-paso permite construir agentes que encadenan consultas a APIs, validan resultados y deciden el siguiente paso sin salirse del esquema.
+- Análisis de documentos y capturas de interfaz: al ser image-text-to-text, puede extraer información de facturas, diagramas de arquitectura o capturas de UI y razonar sobre ellas, útil para soporte técnico y auditoría.
+- Tutoría y resolución de problemas STEM: el modo con cadena de pensamiento está calibrado para matemáticas y ciencia, con presupuestos de tokens de razonamiento definidos, adecuado para plataformas educativas que necesitan mostrar el desarrollo del problema.
+- Asistentes con contexto documental extenso: la arquitectura híbrida reduce la caché KV, lo que permite mantener contratos, manuales o bases de conocimiento de decenas de miles de tokens en memoria con menor coste de VRAM.
+- Moderación y verificación con rechazo controlado: su entrenamiento en grounding y rechazo limpio lo hace apto para flujos donde el modelo debe abstenerse de responder cuando la evidencia es insuficiente, reduciendo el riesgo de afirmaciones inventadas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen exclusivamente de Thero-Bench (195 preguntas no vistas, 104 en turco y 91 en ingles), una suite interna del autor evaluada frente a Qwen3.5-9B con prompts, hardware y presupuestos de tokens identicos (No-Think: 512; Think-General: 1024; Think-Math/GPQA: 1600).
+Los datos proceden de Thero-Bench (195 preguntas no vistas, 104 en turco y 91 en inglés), una suite propia del autor evaluada frente a Qwen3.5-9B con idéntico hardware, prompts de sistema y presupuestos de tokens.
 
-| Categoria | Items | Qwen3.5-9B | Thero-1 Pulsar | Delta |
+| Categoría | Elementos | Qwen3.5-9B | Thero-1 Pulsar | Delta |
 |---|---:|---:|---:|---:|
-| Puntuacion global | 195 | 73,85% | 84,10% | +10,25 |
-| Capacidades core | 70 | 77,14% | 95,71% | +18,57 |
-| Ancla de regresion | 125 | 72,00% | 77,60% | +5,60 |
-| Disciplina de formato Think/No-Think | 195 | 55,38% | 92,82% | +37,44 |
+| Puntuación global | 195 | 73,85 % | 84,10 % | +10,25 |
+| Capacidades core | 70 | 77,14 % | 95,71 % | +18,57 |
+| Ancla de regresión | 125 | 72,00 % | 77,60 % | +5,60 |
+| Disciplina de formato Think/No-Think | 195 | 55,38 % | 92,82 % | +37,44 |
 
 | Benchmark / dominio | Idioma | Qwen3.5-9B | Thero-1 Pulsar | Delta |
 |---|---|---:|---:|---:|
-| IFEval y adherencia a instrucciones | TR | 95,5% | 100,0% | +4,5 |
-| XML tool-call y contexto largo | TR + EN | 94,7% | 100,0% | +5,3 |
-| Codigo (HumanEval+ y arquitectura) | EN | 76,9% | 92,3% | +15,4 |
-| Guardia de alucinaciones (rechazo y grounding) | TR + EN | 62,5% | 87,5% | +25,0 |
-| MMLU-Pro | EN | 87,5% | 87,5% | +0,0 |
-| TR-MMLU | TR | 85,7% | 85,7% | +0,0 |
-| GPQA-Diamond | EN | 71,4% | 71,4% | +0,0 |
-| Matematicas (MATH-500 y GSM8K) | TR + EN | 38,9% | 58,3% | +19,4 |
+| IFEval y adherencia a instrucciones | TR | 95,5 % | 100,0 % | +4,5 |
+| Tool-call XML y contexto largo | TR + EN | 94,7 % | 100,0 % | +5,3 |
+| Coding (HumanEval+ y arquitectura) | EN | 76,9 % | 92,3 % | +15,4 |
+| Guardia de alucinación (rechazo y grounding) | TR + EN | 62,5 % | 87,5 % | +25,0 |
+| MMLU-Pro | EN | 87,5 % | 87,5 % | +0,0 |
+| TR-MMLU | TR | 85,7 % | 85,7 % | +0,0 |
+| GPQA-Diamond | EN | 71,4 % | 71,4 % | +0,0 |
+| Matemáticas (MATH-500 y GSM8K) | TR + EN | 38,9 % | 58,3 % | +19,4 |
 
-No se han publicado resultados en leaderboards externos independientes en la informacion disponible; la propia model card indica que se anadiran evaluaciones externas a medida que se completen las pruebas.
+No se han publicado resultados en leaderboards externos independientes en la información disponible; todos los datos provienen de la evaluación del propio autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano (9,4B parametros), en FP16 serian necesarios aproximadamente 19 GB solo para pesos; en cuantizaciones de 8 bits, alrededor de 10 GB; en 4 bits, alrededor de 5-6 GB, mas el coste adicional de la KV-cache y del proyector visual (mmproj).
-- GPU recomendadas: no especificadas por el autor. Por tamano, una A100 40 GB, H100 80 GB o L40S son adecuadas para FP16 con contexto largo; una RTX 4090 (24 GB) puede alojar FP16 en contextos moderados o cuantizaciones de 8 bits con contexto amplio.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 3090/4090 (24 GB) con cuantizacion 8 bits o en GPUs de 12-16 GB con cuantizacion 4 bits, aunque el autor no publica cifras verificadas.
-- Opciones de despliegue: transformers (libreria declarada), llama.cpp y Ollama a traves del GGUF oficial con mmproj para vision; vLLM y TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles. El modo `No-Think` esta disenado para baja latencia en consultas cotidianas y el modo `Think` para mayor precision con presupuestos de hasta 1600 tokens de razonamiento, pero no se publican mediciones de tokens por segundo.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18,8 GB solo para pesos, más caché KV y activaciones; se recomienda un mínimo de 24 GB para contexto moderado.
+- En cuantización GGUF de 8 bits: alrededor de 10-11 GB de pesos, viable en GPUs de 16 GB.
+- En cuantización GGUF de 4 bits: alrededor de 5-6 GB de pesos, viable en GPUs de consumo de 8 GB con contexto reducido.
+- GPUs recomendadas: A100 40 GB u H100 para contexto completo de 256K y producción; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090, 4080 o 4060 Ti 16 GB para cuantizaciones GGUF.
+- Cabe en GPU de consumo: sí, en cuantizaciones de 4 y 8 bits; el contexto máximo práctico se reduce según la VRAM disponible.
+- Opciones de despliegue: transformers (librería declarada), llama.cpp y Ollama mediante los GGUF oficiales, vLLM y TGI si el soporte de la arquitectura híbrida está disponible en la versión correspondiente.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Multimodal | Notas |
-|---|---:|---:|---|---|---|
-| Thero-1 Pulsar | 9,4B | 256K | CC BY 4.0 | Si (image-text-to-text) | Fine-tune de Qwen3.5-9B con arquitectura hibrida 3:1 y stack de alineamiento propio |
-| Qwen3.5-9B | 9B | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Modelo base; referencia directa en Thero-Bench |
-| Alternativas de 8B-12B open weights | no disponible | no disponible | no disponible | no disponible | La model card menciona un "segmento 8B-12B open-weights" pero no detalla comparaciones con modelos concretos |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Notas |
+|---|---|---:|---|---|---|
+| Thero-1 Pulsar | 9,4B | 256K | Sí | CC BY 4.0 | Especializado en turco e inglés, doble modo de razonamiento |
+| Qwen3.5-9B | 9B | no disponible | no disponible | no disponible | Modelo base; referencia directa en Thero-Bench |
+| Gemma 3 12B | 12B | 128K | Sí | Gemma Terms | Alternativa multimodal abierta de tamaño similar |
+| Llama 3.1 8B | 8B | 128K | No | Llama Community License | Referencia de texto sin visión |
 
-La informacion proporcionada solo permite una comparacion directa y verificada con Qwen3.5-9B, el modelo base. No se dispone de datos de otros modelos comparables de la misma categoria en el material consultado.
+La comparación con Qwen3.5-9B es la más directa, ya que Pulsar es un ajuste fino del mismo. Frente a Gemma 3 12B, Pulsar ofrece mayor contexto nominal pero menor tamaño de parámetros y una licencia más permisiva (CC BY 4.0 frente a los términos de Gemma). Frente a Llama 3.1 8B, la diferencia principal es la capacidad multimodal y el contexto extendido. No hay datos de benchmarks independientes que permitan comparar rendimiento entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados son de una suite interna del propio autor (Thero-Bench) con 195 preguntas; no hay validacion externa independiente ni resultados en leaderboards publicos.
-- El modelo base es Qwen3.5-9B, por lo que hereda sus sesgos y limitaciones de conocimiento, aunque la model card no detalla sesgos especificos identificados.
-- Riesgo de alucinacion: aunque se declara un 87,5% de precision de grounding, sigue siendo un modelo generativo y puede fabricar datos en dominios fuera de su distribucion de entrenamiento.
-- Cobertura idiomatica: el foco declarado es turco e ingles; el rendimiento en otros idiomas no esta cuantificado y el soporte "multilingue" es generico.
-- Contexto: la ventana de 256K esta declarada, pero no se especifica el rendimiento real a longitudes intermedias ni el coste de memoria a maxima longitud.
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero conviene verificar las condiciones del modelo base Qwen3.5-9B, cuya licencia no se detalla en la informacion disponible.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No se publican detalles sobre el dataset de entrenamiento, el numero de tokens ni el algoritmo de alineamiento exacto, lo que dificulta reproducir o auditar el modelo.
-- El autor no publica requisitos de hardware, latencias ni throughput verificados.
+- Los benchmarks publicados proceden exclusivamente de Thero-Bench, una suite diseñada por el propio autor; no hay validación externa independiente.
+- El modelo está optimizado para turco e inglés; el rendimiento en otros idiomas puede degradarse de forma significativa pese a la etiqueta multilingüe.
+- Riesgo de alucinación persistente: aunque la model card declara un 87,5 % de precisión de grounding, sigue implicando que aproximadamente una de cada ocho respuestas con falta de evidencia podría no rechazarse correctamente.
+- La licencia CC BY 4.0 permite uso comercial con atribución, pero no incluye garantías; conviene revisar las obligaciones de atribución en productos derivados.
+- No se detalla la composición del dataset de entrenamiento, lo que dificulta evaluar sesgos potenciales.
+- No se especifica el número de tokens de entrenamiento ni la configuración del codificador visual.
+- El rendimiento en contexto completo de 256K no está verificado de forma independiente; las pruebas de coherencia declaradas son internas.
+- El soporte en vLLM y TGI depende de que la arquitectura híbrida esté implementada en la versión utilizada; conviene verificar antes de desplegar en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lothera/Thero-1-Pulsar
-- Repositorio GGUF oficial con mmproj: https://huggingface.co/Lothera/Thero-1-Pulsar-GGUF
+- GGUF oficial con visión mmproj: https://huggingface.co/Lothera/Thero-1-Pulsar-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Imagen de portada: https://i.hizliresim.com/1itcpppz.jpg
-- Grafico de evaluacion Thero-Bench: https://i.hizliresim.com/k0ycscem.png
+- Gráfico de evaluación Thero-Bench: https://i.hizliresim.com/k0ycscem.png

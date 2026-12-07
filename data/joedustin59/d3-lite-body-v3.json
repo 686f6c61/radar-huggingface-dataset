@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "joedustin59/d3-lite-body-v3",
+  "slug": "joedustin59-d3-lite-body-v3",
+  "author": "joedustin59",
+  "url": "https://huggingface.co/joedustin59/d3-lite-body-v3",
+  "created_at": "2026-12-06T23:17:21.000Z",
+  "updated_at": "2026-12-06T23:17:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1726016721,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

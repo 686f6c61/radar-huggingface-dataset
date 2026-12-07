@@ -2,101 +2,104 @@
 
 ## Resumen
 
-OculusMind-ToolCall-8B-v1, también conocido como "Pico", es un fine-tuning LoRA del modelo `mistralai/Ministral-3-8B-Instruct-2512-BF16` desarrollado por OculusMind.AI. Está diseñado específicamente para mejorar el function calling en agentes de una sola vuelta (single-turn), aunque sus propios autores documentan que no mejora el uso de herramientas multi-turno y que reduce la capacidad de rechazar llamadas innecesarias. Se distribuye bajo licencia Apache-2.0 en formato GGUF (Q4_K_M y Q8_0) y como adaptador LoRA, sin pesos safetensors fusionados.
+OculusMind-ToolCall-8B-v1, conocido internamente como "Pico", es un ajuste fino mediante LoRA del modelo Ministral-3-8B-Instruct-2512 de Mistral AI, desarrollado por OculusMind.AI y publicado bajo licencia Apache-2.0. Su objetivo es mejorar el rendimiento en tareas de llamada a funciones (function calling) dentro de flujos de agentes multi-turno, un nicho donde los modelos generalistas suelen flaquear al tener que decidir cuándo invocar una herramienta, con qué argumentos y cuándo abstenerse.
 
-El modelo parte de una arquitectura `mistral3` con 8,92 mil millones de parámetros y una ventana de contexto nativa de 262 144 tokens mediante YaRN, aunque se sirve y evalúa a 65 536. El entrenamiento consumió 14 456 filas de un mix de datasets públicos (ToolACE, hermes_reasoning_tool_use, hermes-function-calling-v1, smol-smoltalk) más 53 capturas internas propietarias de OculusMind. La model card es inusualmente transparente: publica todos los resultados, incluidos los negativos, y documenta que el modelo no superó su propia regla interna de promoción, siendo marcado como ROLLBACK aunque se publica igualmente para evaluación externa.
+El modelo parte de una arquitectura Mistral3 con 8.489 millones de parámetros totales y una ventana de contexto nativa de 262.144 tokens (extensión YaRN sobre una base de 16.384), aunque el autor sirve y evalúa a 65.536 tokens. El ajuste LoRA de rango 16 afecta al 0,50 % de los parámetros (44,5 millones) en las 34 capas del modelo de lenguaje, y se fusiona en los pesos base.
 
-La relevancia de este modelo reside en su honestidad metodológica: sirve como caso de estudio de cómo un fine-tuning puede mejorar una métrica concreta (single-turn AST en BFCL V4) mientras degrada otras (restricción y relevancia), y de cómo una organización puede publicar resultados completos sin cherry-picking. Para un evaluador técnico, es útil como referencia de qué esperar de un LoRA de rango 16 sobre Ministral-3 en tareas de tool calling.
+La relevancia de esta ficha es doble: por un lado, documenta un modelo especializado en tool calling con resultados medidos sobre BFCL V4; por otro, es un caso poco habitual de model card honesta, donde el autor publica explícitamente que el modelo no superó su propio criterio interno de promoción y que empeora en las categorías de abstención (irrelevance) respecto a su base. El modelo ha sido superado por OculusMind-ToolCall-8B-v2, pero se mantiene disponible para reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | mistral3 (`Mistral3ForConditionalGeneration`) |
-| Parametros totales | 8 918 000 000 (8,92 B) en el modelo base; 44 564 480 entrenables (0,50 %) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262 144 nativa (YaRN, base 16 384); servida y evaluada a 65 536 |
-| Tipos de cuantizacion | GGUF Q4_K_M y Q8_0; adaptador LoRA (sin safetensors fusionado) |
-| Idiomas soportados | ingles, chino |
+| Arquitectura | Mistral3 (`Mistral3ForConditionalGeneration`), transformer decoder-only |
+| Parametros totales | 8.489.553.920 (8,49 B); el autor reporta 8,92 B para el base |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens nativos (YaRN, base 16.384); servido y evaluado a 65.536 |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q8_0; adaptador LoRA |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (Q4_K_M, Q8_0), adaptador LoRA |
+| Formato de pesos | GGUF (Q4_K_M, Q8_0) y adaptador LoRA; sin safetensors fusionados |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning LoRA de rango 16 sobre `mistralai/Ministral-3-8B-Instruct-2512-BF16`, un transformer denso de la familia mistral3 con 34 capas de lenguaje. El adaptador LoRA se entrena con supervisión (SFT) y se fusiona posteriormente en los pesos base. Se consumieron 14 456 filas de un mix de 14 465, con 1 807 actualizaciones de optimizador (1 época, batch 1, gradiente acumulado 8). Los datasets externos son todos Apache-2.0: Team-ACE/ToolACE, interstellarninja/hermes_reasoning_tool_use, NousResearch/hermes-function-calling-v1 y HuggingFaceTB/smol-smoltalk. Además se incluyen 53 filas de capturas internas de producción de OculusMind, que permanecen propietarias y no se redistribuyen.
+El modelo es un transformer decoder-only de la familia Mistral3, heredado de Ministral-3-8B-Instruct-2512 (revisión fijada `f6fae9795746f63c9be8344932f01275f3c63734`). Sobre esa base se aplicó un ajuste fino supervisado (SFT) con LoRA de rango 16, entrenando 44.564.480 parámetros (0,50 % del total) distribuidos en las 34 capas del modelo de lenguaje. El adaptador se fusionó posteriormente en los pesos base.
 
-La innovación técnica principal no está en la arquitectura, sino en el proceso de evaluación: el equipo fija un harness de BFCL V4 en un commit concreto, mide cada cuantización contra el base a la misma cuantización, y publica todas las categorías, incluidas las que empeoran. No se aplicó RLHF ni DPO; es SFT puro. El nombre "Pico" está incrustado en el mensaje de sistema por defecto de los builds GGUF, de forma similar a como el base se llama "Le Chat".
+El entrenamiento consumió 14.456 filas de una mezcla de 14.465, con 1.807 actualizaciones del optimizador (una época, batch 1, acumulación de gradiente 8) y una única semilla (42); las semillas 43 y 44 fueron canceladas. Los datos provienen de cuatro fuentes públicas con licencia Apache-2.0: Team-ACE/ToolACE, interstellarninja/hermes_reasoning_tool_use, NousResearch/hermes-function-calling-v1 y HuggingFaceTB/smol-smoltalk, más 53 filas de capturas internas de producción de OculusMind que no se redistribuyen. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multilingue (ingles y chino).
-- Function calling de una sola vuelta (single-turn) con mejora sustancial sobre el base en BFCL V4: Non-Live AST 73,71 → 87,96 y Live AST 66,25 → 79,13 en Q4_K_M.
-- Soporte de tool calling estructurado y round-trip de resultados de herramientas, verificado en Ollama 0.32.5.
-- No mejora el uso de herramientas multi-turno: todas las categorías multi-turno quedan dentro de la banda de ruido del 95 %.
-- Capacidad reducida de rechazar llamadas irrelevantes: regresión en `live_irrelevance` (−16,18) e `irrelevance` (−7,08).
-- Ventana de contexto larga (hasta 262 144 nativa, 65 536 en servicio) para tareas con historial extenso.
-- Sin capacidades de vision, audio ni thinking mode documentadas.
+- Generación de texto conversacional con soporte de plantilla de chat y mensaje de sistema por defecto embebido en los GGUF (el modelo se autodenomina "Pico").
+- Llamada a funciones en un solo turno: mejora sustancial medida sobre el base en BFCL V4 Non-Live AST y Live AST.
+- Integración con herramientas mediante tool calling estructurado, verificado en Ollama 0.32.5 con ida y vuelta de resultados de herramienta.
+- Razonamiento multi-paso en el contexto de agentes, aunque sin mejora medible frente al base en multi-turno.
+- Capacidades multilingües limitadas a inglés y chino.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido en la información disponible, pese a que la arquitectura base (`Mistral3ForConditionalGeneration`) es multimodal.
 
 ## Casos de uso
 
-- Asistentes de automatizacion de una sola llamada: el modelo es adecuado para escenarios donde un agente debe invocar una herramienta concreta a partir de una instruccion unica, como extraer datos de una API o ejecutar una busqueda puntual, gracias a la mejora de +14,25 en Non-Live AST.
-- Evaluacion de pipelines de function calling: por su transparencia y resultados publicados, sirve como banco de pruebas para comparar metodologias de fine-tuning y cuantizacion en tareas de tool use.
-- Prototipado rapido con Ollama: los builds GGUF estan verificados con Ollama 0.32.5, incluyendo llamadas estructuradas y el ciclo de retorno de resultados, lo que facilita integraciones locales sin infraestructura compleja.
-- Investigacion sobre alineacion y restriccion: el caso documentado de regresion en irrelevance lo convierte en un objeto de estudio para entender como el SFT puede degradar la capacidad de un modelo para declinar acciones.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 8B en Q4_K_M, cabe en GPUs de consumo con 6-8 GB de VRAM, permitiendo inferencia local de tool calling sin depender de APIs externas.
-- Generacion de codigo con herramientas: aunque no se reportan benchmarks especificos de codigo, su base Ministral-3-Instruct tiene capacidades de generacion de codigo, y el fine-tuning preserva la generacion de texto; puede usarse para asistentes de desarrollo que invoquen funciones de CI/CD o linters.
+- Automatización de agentes con herramientas: el modelo puede decidir qué función invocar y construir los argumentos en un solo turno, con una mejora de +14,25 puntos en Non-Live AST (Q4_K_M) frente al base, lo que lo hace adecuado para pipelines donde cada paso se valida de forma independiente.
+- Asistentes de atención al cliente con APIs: al soportar tool calling estructurado y una ventana de 65.536 tokens en servicio, puede gestionar conversaciones con historial largo y consultas a sistemas internos (estado de pedidos, tickets) en una sola llamada.
+- Orquestación de flujos RPA o CI/CD: integrable mediante Ollama o llama.cpp para traducir instrucciones en lenguaje natural a llamadas de API concretas en tareas de automatización con pasos discretos.
+- Extracción de datos estructurados: uso como generador de JSON conforme a esquemas de función, aprovechando el ajuste sobre datasets de function calling como ToolACE y hermes-function-calling.
+- Prototipado de agentes en local: al distribuirse en GGUF Q4_K_M y Q8_0, permite desplegar un agente funcional en hardware de consumo sin depender de APIs externas, con licencia Apache-2.0 para uso comercial.
+- Evaluación y reproducción de investigación: el repositorio conserva pesos y resultados de BFCL V4 con harness fijado, útil para replicar experimentos sobre ajuste LoRA en tool calling.
+- Asistentes bilingües inglés-chino: para flujos de soporte técnico o consulta de APIs en esos dos idiomas.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por OculusMind.AI en BFCL V4 con harness fijado en el commit `f7cf7359b7ac615a0b294831c5ba2bc95ee4a000` (bfcl-eval 2025.12.17), comparando cada cuantizacion contra el base a la misma cuantizacion. Se evaluaron 4 441 items sin juez.
+Resultados medidos por el autor sobre BFCL V4 (harness `f7cf7359b7ac615a0b294831c5ba2bc95ee4a000`, `bfcl-eval` 2025.12.17), comparando cada cuantización contra el base construido en la misma cuantización:
 
-| Metrica | Base Q4_K_M | Pico Q4_K_M | Delta | Base Q8_0 | Pico Q8_0 | Delta |
+| Categoría | Base Q4_K_M | Pico Q4_K_M | Delta | Base Q8_0 | Pico Q8_0 | Delta |
 |---|---|---|---|---|---|---|
 | Non-Live AST | 73,71 | 87,96 | +14,25 | no disponible | no disponible | +11,62 |
 | Live AST | 66,25 | 79,13 | +12,88 | no disponible | no disponible | +11,03 |
 | Multi-turn (agregado) | 16,38 | 17,38 | +1,00 | no disponible | no disponible | −1,00 |
-| live_irrelevance | 85,29 | 69,12 | −16,18 | no disponible | no disponible | no disponible |
-| irrelevance | 89,58 | 82,50 | −7,08 | no disponible | no disponible | no disponible |
+| `live_irrelevance` | 85,29 | 69,12 | −16,18 | no disponible | no disponible | no disponible |
+| `irrelevance` | 89,58 | 82,50 | −7,08 | no disponible | no disponible | no disponible |
 
-Suite privada de agentes de produccion: 52/62 (0,839) en el base frente a 45/62 (0,726) en el fine-tune, una regresion de 7 puntos. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks genericos en la informacion disponible.
+Suite privada de carga de trabajo de agentes en producción: 52/62 aciertos en el base frente a 45/62 en el ajuste (0,839 → 0,726). El conjunto de evaluación BFCL V4 comprende 4.441 ítems sin juez. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB para Q4_K_M y 9-10 GB para Q8_0 en un modelo de 8B (estimacion razonable, no medida por el autor).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para Q4_K_M (p. ej., RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090); para Q8_0 se recomienda 12 GB o mas.
-- Cabe en GPUs de consumo: si, especialmente en Q4_K_M.
-- Opciones de despliegue: Ollama (verificado en 0.32.5), llama.cpp, vLLM, TGI; el formato GGUF es compatible con estos motores.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 5-6 GB para GGUF Q4_K_M y 9-10 GB para Q8_0, más el espacio de caché KV correspondiente al contexto configurado.
+- GPU recomendadas: RTX 4090 o RTX 3090 para Q8_0 con contexto amplio; RTX 4070/4080 o superiores para Q4_K_M. Para contexto completo de 65.536 tokens se recomienda A100 40 GB o H100.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más para Q4_K_M y 12 GB o más para Q8_0, con contexto moderado.
+- Opciones de despliegue: Ollama (verificado en 0.32.5 según el autor), llama.cpp para GGUF, y vLLM o TGI si se convierte el adaptador LoRA a safetensors fusionados (no distribuidos en el repositorio).
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa directa publicada con otros modelos de la misma categoria. Como referencia, el modelo base `mistralai/Ministral-3-8B-Instruct-2512-BF16` es el punto de partida natural, y el propio fine-tune se evalua contra el. Otros modelos de 8B con capacidades de tool calling, como Qwen3-8B, existen en el ecosistema, pero no hay datos de comparacion en la informacion disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Tool calling | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OculusMind-ToolCall-8B-v1 | 8,92 B | 262 144 (nativa) | Apache-2.0 | GGUF, LoRA | Fine-tune LoRA para single-turn tool calling |
-| Ministral-3-8B-Instruct-2512 | 8,92 B | 262 144 (nativa) | Apache-2.0 | safetensors, GGUF | Modelo base, sin fine-tuning especifico |
-| Qwen3-8B | 8,03 B | 32 768 (base) | Apache-2.0 | safetensors, GGUF | Modelo generico con capacidades de tool calling, sin datos de comparacion con Pico |
+| OculusMind-ToolCall-8B-v1 | 8,49 B | 262.144 nativos (servido a 65.536) | Especializado; +14,25 AST en Q4_K_M | Apache-2.0 | GGUF y LoRA en HF |
+| Ministral-3-8B-Instruct-2512 (base) | 8,92 B | 262.144 nativos | Generalista; referencia de los deltas | Apache-2.0 | Pesos BF16 en HF |
+| OculusMind-ToolCall-8B-v2 | no disponible | no disponible | Sucesor del v1, entrenado solo con tráfico de producción y filtrado por puerta de tool-call | Apache-2.0 | HF |
+
+No se dispone de datos de benchmarks de terceros para establecer comparaciones adicionales con otros modelos de 8B especializados en function calling.
 
 ## Limitaciones y advertencias
 
-- No mejora el uso de herramientas multi-turno: todas las categorias multi-turno de BFCL V4 quedan dentro de la banda de ruido, y en Q8_0 hay una ligera regresion (−1,00).
-- Regresion en restriccion: el modelo es menos capaz de rechazar llamadas irrelevantes (`live_irrelevance` cae de 85,29 a 69,12), lo que puede provocar invocaciones espurias de herramientas en produccion.
-- Regresion en la suite privada de agentes: de 52/62 a 45/62, lo que indica una degradacion general en cargas de trabajo reales de agente.
-- Resultado no replicado entre semillas: solo se entreno una semilla (seed 42); las semillas 43 y 44 se cancelaron, por lo que la robustez del resultado no esta confirmada.
-- El modelo fue marcado como ROLLBACK internamente por no cumplir la regla de promocion de OculusMind; se publica con esa advertencia explicita.
-- No hay pesos safetensors fusionados: solo GGUF y adaptador LoRA, lo que limita su uso en frameworks que requieran el formato original.
-- Datos de entrenamiento parcialmente propietarios: 53 filas de capturas internas no se redistribuyen, lo que dificulta la reproducibilidad completa del entrenamiento.
-- Idiomas limitados a ingles y chino; no se garantiza rendimiento en otros idiomas.
-- Riesgo de alucinacion y sesgos no documentados especificamente, pero presentes como en cualquier modelo de 8B entrenado con SFT.
+- El propio autor declara que el modelo no superó su criterio interno de promoción y no está desplegado en ningún producto de OculusMind.AI.
+- Regresión en abstención: `live_irrelevance` cae 16,18 puntos y `irrelevance` 7,08 puntos, es decir, el modelo es menos propenso a rechazar una llamada que no debería hacerse, con el riesgo de invocar herramientas innecesarias.
+- Sin mejora en multi-turno: las cuatro categorías multi-turno quedan dentro de sus bandas de ruido del 95 %.
+- Regresión en la suite privada de agentes en producción: de 52/62 a 45/62.
+- Entrenado con una sola semilla (42), lo que limita la robustez estadística de los resultados.
+- Idiomas limitados a inglés y chino; no se documenta soporte de castellano.
+- Riesgo de alucinación en argumentos de funciones no cubiertos por los datasets de entrenamiento; conviene validar esquemas en producción.
+- No se distribuyen pesos safetensors fusionados, solo GGUF y el adaptador LoRA, lo que complica el despliegue en stacks que no aceptan GGUF.
+- Las 53 filas de capturas internas de producción no son reproducibles externamente.
+- Existe una versión posterior (v2) recomendada por el autor para nuevos desarrollos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OculusMindAI/OculusMind-ToolCall-8B-v1
-- Organizacion OculusMind.AI en GitHub: https://github.com/OculusMindAI/
-- Repositorio del SDK de agentes: https://github.com/OculusMindAI/oculusmind-agents-sdk
+- Sucesor v2: https://huggingface.co/OculusMindAI/OculusMind-ToolCall-8B-v2
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Dataset ToolACE: https://huggingface.co/datasets/Team-ACE/ToolACE
-- Dataset hermes_reasoning_tool_use: https://huggingface.co/datasets/interstellarninja/hermes_reasoning_tool_use
-- Dataset hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
-- Dataset smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Guía de uso con Ollama: `USAGE-OLLAMA.md` en el repositorio del modelo
+- Manifiesto de subida: `UPLOAD-MANIFEST.md` en el repositorio del modelo
+- Documentación de datos de entrenamiento: `training/DATA.md` en el repositorio del modelo
+- Licencia: `LICENSE` en el repositorio del modelo
+- Aviso de modificación: `NOTICE` en el repositorio del modelo
+- Harness BFCL: `bfcl-eval` 2025.12.17, commit `f7cf7359b7ac615a0b294831c5ba2bc95ee4a000`

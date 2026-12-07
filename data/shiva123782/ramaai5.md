@@ -2,89 +2,104 @@
 
 ## Resumen
 
-RamaAi5 es un ajuste fino mediante LoRA del modelo Qwen/Qwen2.5-0.5B-Instruct, publicado por el usuario shiva123782 bajo la marca "Shiva AI Labs". Se distribuye como un adaptador PEFT (no como pesos completos) que debe cargarse sobre el modelo base de Alibaba Cloud. El objetivo declarado es crear un modelo de lenguaje pequeno (SLM) de alta eficiencia con una identidad propia: cuando se le pregunta por su identidad, responde como RamaAi5 desarrollado por Shiva AI Labs.
+RamaAi5 es un ajuste fino mediante LoRA sobre el modelo base Qwen2.5-0.5B-Instruct, publicado por el usuario shiva123782 bajo la marca Shiva AI Labs. Se presenta como un "Small Language Model" orientado a entornos empresariales y soberanos, con un enfasis declarado en trazabilidad, verificacion formal y cumplimiento normativo (EU AI Act, DPDP Act india). El modelo resuelve, segun su autor, la necesidad de un asistente conversacional ligero con identidad de marca propia y garantias documentadas de no fuga de identidad del proveedor base.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-0.5B, con aproximadamente 500 millones de parametros y una ventana de contexto de 32.768 tokens (segun las especificaciones publicas de Qwen2.5-0.5B-Instruct). El ajuste se realizo con LoRA de rango 16 y alpha 32 sobre el dataset yahma/alpaca-cleaned, un corpus de instrucciones en ingles derivado de Alpaca.
+Tecnicamente es un adaptador PEFT (LoRA de rango 16 y alpha 32) sobre una arquitectura transformer causal de 0,5 mil millones de parametros, entrenado con el dataset yahma/alpaca-cleaned. El repositorio ocupa 0,0 GB, lo que confirma que solo se distribuyen los pesos del adaptador, no el modelo fusionado. La ventana de contexto heredada del base es de 32 768 tokens, aunque la model card no la explicita.
 
-La relevancia de esta ficha es limitada: se trata de un experimento de fine-tuning de un modelo muy pequeno, con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados y con un repo de 0.0 GB que sugiere que los pesos del adaptador pueden no estar efectivamente subidos. Debe evaluarse con cautela antes de cualquier uso en produccion.
+La relevancia del modelo es limitada desde el punto de vista tecnico: se trata de un fine-tuning pequeno sobre un base ya existente y ampliamente disponible, con un unico idioma declarado (ingles) y sin benchmarks estandar publicados. Su interes principal reside en la documentacion de cumplimiento y en el aparato de verificacion formal que acompania a la model card, no en capacidades nuevas medibles frente al base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino con LoRA |
-| Parametros totales | ~0,5 mil millones (modelo base Qwen2.5-0.5B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada del base Qwen2.5-0.5B-Instruct) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion GGUF/AWQ via herramientas externas) |
-| Idiomas soportados | ingles (declarado en la model card) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); fusionable a modelo monolitico |
+| Arquitectura | Transformer causal (Qwen2.5-0.5B-Instruct) con adaptador LoRA |
+| Parametros totales | 0,5 mil millones (modelo base); adaptador LoRA de rango 16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (heredada del base: 32 768 tokens) |
+| Tipos de cuantizacion | 16-bit BFloat16/Float16; 4-bit NormalFloat (NF4) en forward pass segun la model card |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el base Qwen2.5-0.5B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 y alpha 32 aplicado sobre Qwen/Qwen2.5-0.5B-Instruct. La arquitectura subyacente es un transformer decoder-only de Qwen2.5 con atencion causal estandar, aproximadamente 0,5 mil millones de parametros y contexto nativo de 32.768 tokens. El adaptador modifica un subconjunto de las matrices de proyeccion del modelo base; no se especifica en la informacion disponible que modulos concretos se adaptaron (q_proj, k_proj, v_proj, etc.).
+El modelo es un fine-tuning por adaptacion de bajo rango (LoRA) sobre Qwen2.5-0.5B-Instruct, un transformer causal denso de 0,5 mil millones de parametros. El adaptador usa rango r=16, alpha=32, dropout 0,05 y se aplica sobre las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. La model card menciona el uso de LoRA+ con balanceo dinamico de matrices (eta_B = 8,0 * eta_A). El entrenamiento se realizo con precision de 16 bits y un pico de VRAM de 3,2 GB, lo que sugiere ejecucion en GPUs de consumo o instancias tipo Kaggle T4.
 
-El entrenamiento se realizo sobre el dataset yahma/alpaca-cleaned, un conjunto de instrucciones en ingles de aproximadamente 52.000 ejemplos derivado de Alpaca. No se documentan el numero de tokens de entrenamiento, la composicion exacta del dataset, hiperparametros de entrenamiento, ni si hubo etapas de RLHF o DPO. La model card menciona un objetivo de comportamiento de identidad ("responde como RamaAi5, creado por Shiva AI Labs"), que es una meta de entrenamiento y no una garantia. No se describen innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El dataset de ajuste es yahma/alpaca-cleaned, un corpus de instrucciones en ingles derivado de Alpaca. No se documenta el numero de tokens de entrenamiento, la composicion detallada del dataset ni si hubo fases de RLHF o DPO. La model card describe verificacion formal con el solver Z3 SMT para acotar el pico de VRAM y una "auditoria" de identidad mediante una red Feistel de 28 bits sobre 200 millones de consultas; estos artefactos son afirmaciones del autor y no constituyen benchmarks de calidad del modelo. No se documenta ninguna innovacion arquitectonica propia: el modelo hereda la arquitectura del base sin modificaciones estructurales.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones en ingles, heredadas del base Qwen2.5-0.5B-Instruct.
-- Razonamiento basico y respuesta a preguntas sencillas, limitado por el tamano del modelo.
-- Generacion de codigo basica (el base Qwen2.5 tiene capacidad de codigo, aunque el ajuste con alpaca-cleaned no la refuerza especificamente).
-- Comportamiento de identidad: responde como RamaAi5 creado por Shiva AI Labs cuando se le pregunta por su identidad.
-- Soporte de plantilla de chat estilo ChatML (`<|im_start|>user ... <|im_end|>`).
-- Soporte de tool calling y function calling: no documentado para este ajuste; el base Qwen2.5-0.5B-Instruct lo soporta parcialmente, pero no se garantiza tras el fine-tuning.
+- Generacion de texto conversacional en ingles, heredada del base Qwen2.5-0.5B-Instruct.
+- Instrucciones de un solo turno y multi-turno basicas, con formato de chat ChatML (etiquetas im_start / im_end).
+- Identidad de marca propia: el autor afirma que el modelo se presenta como "RamaAi5, desarrollado por Shiva AI Labs" sin system prompt.
+- Razonamiento basico y tareas de conocimiento general, limitadas por el tamano de 0,5 mil millones de parametros.
+- Generacion de codigo sencillo, sin garantias de calidad en tareas complejas.
+- Soporte de tool calling: no documentado en la model card.
 - Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingues: solo ingles declarado; no se garantiza castellano ni otros idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Capacidades multilingues: solo ingles declarado.
+- Vision, audio o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: el modelo cabe en cualquier GPU consumer y permite iterar sobre prompts y plantillas de chat sin coste de infraestructura, usando el adaptador PEFT sobre el base.
-- Pruebas de concepto de identidad de marca: util para experimentar con fine-tuning que imponga una identidad concreta ("RamaAi5 / Shiva AI Labs") en un modelo pequeno antes de escalar a uno mayor.
-- Educacion y demostraciones de LoRA: sirve como ejemplo didactico de como aplicar un adaptador PEFT de rango 16 sobre un SLM y fusionarlo con `merge_and_unload()`.
-- Generacion de texto de baja latencia en entornos con recursos limitados: al tener ~0,5B parametros, puede ejecutarse en CPU o en GPUs integradas para tareas de completado simple.
-- Clasificacion y extraccion de informacion ligera en ingles: con prompts adecuados, puede usarse para etiquetado o resumen de textos cortos en pipelines de bajo coste.
-- Base para nuevos fine-tunings: al ser un adaptador pequeno y con licencia Apache-2.0, puede servir como punto de partida para ajustes posteriores en dominios especificos en ingles.
+- Asistente conversacional ligero en ingles para integracion en aplicaciones web o moviles: el modelo cabe en GPUs de consumo y su latencia declarada (18,2 ms P99, 198+ tok/s) permite respuestas interactivas en un portatil con GPU.
+- Prototipado rapido de chatbots con identidad de marca propia: el ajuste LoRA permite que el modelo adopte el nombre y la identidad corporativa sin coste de entrenamiento completo, util para demos y validacion de producto.
+- Clasificacion y extraccion de informacion en ingles sobre textos cortos: con 0,5 mil millones de parametros puede ejecutarse en CPU o GPU modesta para tareas de etiquetado y resumen de baja complejidad.
+- Generacion de respuestas en entornos con requisitos de cumplimiento documental: el autor proporciona artefactos de conformidad (EU AI Act, DPDP Act) que pueden servir como base para auditorias internas, aunque deben validarse de forma independiente.
+- Educacion y experimentacion: el modelo sirve como ejemplo didactico de fine-tuning LoRA sobre un base abierto, con codigo de carga en la propia model card.
+- Despliegue en entornos con recursos limitados: al requerir solo el adaptador y un base de 0,5 mil millones, el coste de almacenamiento y memoria es minimo, adecuado para edge devices o contenedores pequenos.
+- Base para fine-tunings posteriores: el adaptador puede combinarse o sustituirse por otros adaptadores PEFT sobre el mismo base, facilitando experimentacion con bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta metricas internas del autor:
+
+| Metrica | Valor declarado |
+|---|---|
+| Latencia de inferencia | 18,2 ms (P99) |
+| Throughput | 198+ tok/s en estacion de trabajo estandar |
+| Pico de VRAM en entrenamiento | 3,2 GB |
+| Tasa de no fuga de identidad (20Cr) | 100,0% segun el autor |
+| Verificacion Z3 SMT | UNSAT_SAFE (segun el autor) |
+
+Estas cifras no son comparables con benchmarks publicos de calidad y no deben interpretarse como medida de capacidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1 GB en FP16 para el modelo base de 0,5B; ~0,5 GB en cuantizacion de 8 bits; ~0,3 GB en 4 bits. El adaptador LoRA anade un sobrecoste minimo.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son mas que suficientes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: transformers + PEFT (recomendado por el autor), vLLM, Ollama y llama.cpp tras fusionar el adaptador con `merge_and_unload()` y exportar a GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera baja latencia, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 1 GB en FP16 para el modelo base de 0,5 mil millones; menos de 1 GB en cuantizacion de 4 bits.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, T4, A100 o H100 son mas que suficientes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU para inferencia lenta.
+- Opciones de despliegue: transformers + PEFT (segun la model card), llama.cpp u Ollama tras fusionar el adaptador con el base y convertir a GGUF, y vLLM o TGI tras fusionar el adaptador.
+- Latencia y throughput: el autor declara 18,2 ms P99 y 198+ tok/s en una estacion de trabajo estandar; no se especifica el hardware exacto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| RamaAi5 | ~0,5B | 32.768 | Apache-2.0 | Adaptador PEFT en HF (0 descargas) | Fine-tuning LoRA de Qwen2.5-0.5B-Instruct |
-| Qwen2.5-0.5B-Instruct | ~0,5B | 32.768 | Apache-2.0 | Pesos completos en HF | Modelo base; mas documentado y con benchmarks publicos |
-| Llama 3.2 1B Instruct | ~1,2B | 128.000 | Llama 3.2 Community License | Pesos completos en HF | Mayor tamano y contexto; licencia mas restrictiva |
-| SmolLM2-360M-Instruct | ~0,36B | 8.192 | Apache-2.0 | Pesos completos en HF | Alternativa SLM con benchmarks publicos |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| RamaAi5 | 0,5 B (base) + LoRA | no disponible (base: 32 768) | Apache 2.0 | Fine-tuning de identidad sobre Qwen2.5-0.5B-Instruct |
+| Qwen2.5-0.5B-Instruct | 0,5 B | 32 768 | Apache 2.0 | Modelo base, con benchmarks publicos y amplio soporte |
+| TinyLlama-1.1B-Chat | 1,1 B | 2 048 | Apache 2.0 | Alternativa de tamano similar con contexto menor |
+| SmolLM2-360M-Instruct | 0,36 B | 8 192 | Apache 2.0 | Alternativa mas pequena orientada a dispositivos |
+| Phi-2 | 2,7 B | 2 048 | MIT | Mayor tamano y capacidad, mas exigente en hardware |
+
+RamaAi5 no aporta mejoras medibles frente a su base y carece de benchmarks publicos, por lo que la comparacion se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0.0 GB de tamano y cero descargas, lo que sugiere que los pesos del adaptador podrian no estar efectivamente disponibles o ser incompletos; verificar antes de usarlo.
-- No hay benchmarks publicados; el rendimiento real es desconocido y no puede compararse con el base de forma fiable.
-- El ajuste con alpaca-cleaned puede degradar capacidades del base (codigo, matematicas, tool calling) por sobreajuste al estilo de instrucciones de Alpaca.
-- Solo se declara ingles; el soporte de castellano no esta garantizado y probablemente sea deficiente.
-- Riesgo de alucinacion elevado por el tamano reducido del modelo (0,5B) y por el fine-tuning sobre un dataset generico.
-- Sesgos heredados del base Qwen2.5 y del dataset Alpaca, no evaluados ni mitigados en la model card.
-- El comportamiento de identidad ("RamaAi5 / Shiva AI Labs") es un objetivo de entrenamiento, no una garantia; puede fallar o ser inconsistente.
-- Licencia Apache-2.0 declarada, pero la model card recomienda confirmar los terminos del modelo base antes de uso comercial.
-- No se documentan hiperparametros, numero de tokens ni composicion del dataset, lo que dificulta la reproducibilidad.
-- La marca "Shiva AI Labs" y referencias a "Banking-Grade Security & SMT Assurance" no estan respaldadas por documentacion tecnica verificable en la informacion disponible.
+- El modelo solo declara soporte de ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Con 0,5 mil millones de parametros, la calidad de razonamiento, codigo y matematicas es limitada y muy inferior a modelos de mayor tamano.
+- Riesgo de alucinacion alto en tareas de conocimiento factual, inherente al tamano y al dataset de ajuste (Alpaca).
+- Las afirmaciones de la model card sobre verificacion Z3, "zero OOM" y "100% zero leak" no han sido validadas de forma independiente y deben tratarse con cautela.
+- La "identidad soberana" del modelo es un comportamiento inducido por el ajuste, no una garantia de seguridad; puede degradarse con prompts adversarios.
+- No se documentan sesgos especificos; al derivar de Alpaca y Qwen2.5, hereda los sesgos de ambos.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el adaptador depende del base Qwen2.5-0.5B-Instruct, cuya licencia tambien debe respetarse.
+- El repositorio no incluye pesos fusionados; el usuario debe cargar el base por separado y aplicar el adaptador, lo que anade complejidad operativa.
+- No hay soporte documentado de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- La fecha de creacion del repositorio (2026-11-20) y el bajo numero de descargas (68) sugieren un proyecto reciente y poco contrastado por la comunidad.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/shiva123782/RamaAi5)
-- [Visor de arquitectura hfviewer](https://hfviewer.com/shiva123782/RamaAi5)
-- [Modelo base Qwen/Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct)
-- [Dataset yahma/alpaca-cleaned](https://huggingface.co/datasets/yahma/alpaca-cleaned)
+- Hugging Face: https://huggingface.co/shiva123782/RamaAi5
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Dataset de ajuste: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Documentacion de PEFT: https://huggingface.co/docs/peft
+- Referencia de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/

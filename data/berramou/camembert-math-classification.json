@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 70,
   "trending_score": 0,
   "parameters": 110624259,
   "parameters_human": "110.6M",
@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "CamemBERT · Hugging Face",
-      "url": "https://huggingface.co/docs/transformers/model_doc/camembert",
-      "snippet": "CamemBERT CamemBERT is a language model based on RoBERTa, but trained specifically on French text from the OSCAR dataset, making it more effective for French language tasks. What sets CamemBERT apart is that it learned from a huge, high quality collection of French data, as opposed to mixing lots of languages."
-    },
-    {
-      "title": "CamemBERT - Hugging Face",
-      "url": "https://huggingface.co/docs/transformers/en/model_doc/camembert",
-      "snippet": "CamemBERT CamemBERT is a language model based on RoBERTa, but trained specifically on French text from the OSCAR dataset, making it more effective for French language tasks. What sets CamemBERT apart is that it learned from a huge, high quality collection of French data, as opposed to mixing lots of languages."
-    },
-    {
-      "title": "CamemBERT: a Tasty French Language Model - ACL Anthology",
-      "url": "https://aclanthology.org/2020.acl-main.645/",
-      "snippet": "We show that the use of web crawled data is preferable to the use of Wikipedia data. More surprisingly, we show that a relatively small web crawled dataset (4GB) leads to results that are as good as those obtained using larger datasets (130+GB). Our best performing model CamemBERT reaches or improves the state of the art in all four downstream ..."
-    },
-    {
-      "title": "Best LLMs for Math — August 2026 Leaderboard | BenchLM.ai",
-      "url": "https://benchlm.ai/math",
-      "snippet": "As of August 2026, the top math model on the BenchLM leaderboard is Kimi K2.6 with a weighted math score of 72. Decision lens: use provisional-ranked mode for broader public evidence and verified-ranked mode for source-only comparisons. A model can move between views as evidence coverage changes."
-    },
-    {
-      "title": "ALMAnaCH, Inria",
-      "url": "https://almanach.inria.fr/software_and_resources/CamemBERT-en.html",
-      "snippet": "Description CamemBERT is a state-of-the-art language model for French based on the RoBERTa architecture pretrained on the French subcorpus of the available multilingual corpus OSCAR. CamemBERT was initially evaluated in four different downstream tasks for French: part-of-speech (POS) tagging, dependency parsing, named entity recognition (NER) and natural language inference (NLI), improving the ..."
-    }
-  ]
+  "sources": []
 }

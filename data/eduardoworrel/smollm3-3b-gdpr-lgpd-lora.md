@@ -2,52 +2,54 @@
 
 ## Resumen
 
-SmolLM3-3B-GDPR-LGPD-LoRA es un adaptador LoRA con una cabeza de clasificación de tipo pointer head entrenado sobre el modelo base HuggingFaceTB/SmolLM3-3B. Lo desarrolla el usuario eduardoworrel y resuelve una tarea muy concreta: dada una cláusula de una política de privacidad y un requisito de transparencia, el modelo responde Yes/No (en inglés) o Sim/Não (en portugués) en un único forward pass, devolviendo además una probabilidad y un margen de decisión. No es un modelo generativo de propósito general, sino un clasificador especializado construido sobre un LLM de 3B parámetros.
+SmolLM3-3B GDPR + LGPD privacy specialist es un adaptador LoRA con cabeza de puntero (pointer head) construido sobre el modelo base HuggingFaceTB/SmolLM3-3B, desarrollado por el usuario eduardoworrel. El modelo resuelve una tarea muy concreta de clasificación de texto: dada una cláusula de política de privacidad y un requisito de transparencia, responde Sí o No en un único forward pass, devolviendo además una probabilidad y un margen asociados a la decisión. Está especializado en el reglamento europeo GDPR (en inglés) y en la ley brasileña LGPD (en portugués).
 
-La relevancia del proyecto reside en su enfoque de eficiencia: en lugar de generar texto libre con un LLM, se entrena una cabeza de atención (pointer head) que lee los estados ocultos del modelo base para emitir una decisión binaria tipada. Esto permite una inferencia rápida y determinista, con un patrón System 1 / System 2 bajo demanda y una política de margen que decide cuándo aumentar el esfuerzo de cómputo. El adaptador cubre GDPR (inglés) y LGPD (portugués de Brasil), con transferencia zero-shot a CCPA.
+La relevancia actual del modelo reside en su enfoque de eficiencia: en lugar de generar texto libre, utiliza una cabeza tipada que lee los estados ocultos del token de decisión y de los tokens de cada opción, calculando la probabilidad mediante un producto escalar entre query y key de dimensión 256. Esto permite un patrón "System 1" (respuesta rápida y tipada con margen) con la posibilidad de invocar un "System 2" bajo demanda, según el autor.
 
-El adaptador pesa aproximadamente 0,1 GB (solo los pesos LoRA y la cabeza), lo que lo hace muy ligero de distribuir. La licencia es GPL-3.0, condicionada por el corpus de entrenamiento GDPR-Transparency-200. Existe un hermano ONNX int4 para ejecución en navegador vía WebGPU.
+El adaptador tiene un tamaño de repositorio de 0,1 GB y se distribuye bajo licencia GPL-3.0, condicionada por el corpus de entrenamiento GDPR-Transparency-200. Existe un sibling ONNX int4 preparado para ejecución en navegador vía WebGPU a través de la librería s1s2. El modelo no genera texto: clasifica y devuelve una etiqueta con métricas de confianza.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre SmolLM3-3B (decoder-only transformer) + pointer head de atención (dim 256) |
-| Parametros totales | No disponible (adaptador de ~0,1 GB; base SmolLM3-3B de 3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del base SmolLM3-3B) |
-| Tipos de cuantizacion | fp32 (merge), bfloat16; existe variante ONNX int4 para navegador |
-| Idiomas soportados | en, pt |
+| Arquitectura | LoRA sobre transformer decoder (SmolLM3-3B) con pointer head tipada (q/k de dimensión 256) |
+| Parámetros totales | No disponible (adaptador LoRA; el modelo base tiene 3B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | El adaptador se distribuye en safetensors (fp32 tras merge); existe sibling ONNX int4 |
+| Idiomas soportados | Inglés (GDPR) y portugués (LGPD) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | safetensors (LoRA + head.safetensors), ONNX int4 en repo hermano |
+| Formato de pesos | safetensors (adaptador LoRA + head.safetensors); ONNX int4 en el sibling |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se compone de dos piezas: un LoRA aplicado sobre SmolLM3-3B (modelo base de 3B parámetros de Hugging Face, licencia Apache-2.0) y una pointer head que opera sobre los estados ocultos del modelo. La cabeza calcula P(option) = softmax_k(q(h_decide) · k(h_option_end) / 16), es decir, una atención entre el estado en el punto de decisión y el estado al final de cada opción candidata. Las opciones están restringidas a palabras exactas: " Yes" y " No" (con espacio inicial) en inglés, y " Sim" y " Não" en portugués; cualquier otra palabra cambia el prompt y rompe el funcionamiento.
+El modelo es un adaptador LoRA entrenado sobre SmolLM3-3B (transformer decoder de Hugging Face, Apache-2.0), al que se añade una cabeza de puntero que proyecta los estados ocultos en queries y keys de dimensión 256. La probabilidad de cada opción se calcula como softmax sobre el producto escalar entre la query del token de decisión y la key del token final de cada opción, escalado por 16. Las opciones están fijadas literalmente: " Yes" y " No" en inglés, y " Sim" y " Não" en portugués; cualquier otra palabra cambia el prompt y rompe el funcionamiento de la cabeza.
 
-El entrenamiento usó datos de políticas de privacidad de aplicaciones (GDPR en inglés) y políticas brasileñas (LGPD en portugués, con un anotador por cláusula). Se mencionan dos variantes: `joint_k` (2 épocas, merge fp32) y `joint_f32` (adaptador conjunto de 1 época, merge fp32). También se emplearon datos sintéticos Kev (legacy_policy, composicional) generados con código Apache-2.0. El corpus GDPR-Transparency-200 es GPL-3.0, lo que condiciona la licencia del adaptador. La idea de separación System 1 / System 2 y la compuerta de margen provienen de CT0 (Alias Robotics).
+Los datos de entrenamiento combinan el corpus GDPR-Transparency-200 (inglés, GPL-3.0), el corpus Claudinha (portugués, CC BY 4.0) y datos sintéticos Kev (legacy_policy y composicionales, Apache-2.0). La variante principal reportada usa 2 épocas con la regla de learning rate de Kev y merge en fp32; existe también una variante de 1 época con merge en fp32. La innovación técnica destacable es el patrón System 1 / System 2 con puerta de margen, heredado del proyecto CT0 de Alias Robotics y del paper Browser Immune System.
 
 ## Capacidades
 
-- Clasificación binaria de transparencia: dada una cláusula y un requisito, responde Yes/No (o Sim/Não) con probabilidad y margen.
-- Inferencia en un único forward pass (System 1), con opción de System 2 bajo demanda cuando el margen es bajo.
-- Soporte bilingüe inglés-portugués con vocabulario de opciones fijo por idioma.
-- Transferencia zero-shot a CCPA (inglés) sin entrenamiento específico.
-- Ejecución en navegador mediante el repo ONNX int4 y la librería s1s2 (WebGPU).
-- No soporta tool calling, agentes multi-paso, visión, audio ni generación de texto libre como tal.
+- Clasificación binaria tipada de cláusulas de política de privacidad frente a requisitos de transparencia (GDPR en inglés, LGPD en portugués).
+- Respuesta en un único forward pass con probabilidad y margen asociados a la decisión.
+- Transferencia zero-shot al régimen CCPA (inglés), sin entrenamiento específico.
+- Patrón System 1 / System 2: respuesta rápida con puerta de margen y derivación a un modo de razonamiento más costoso bajo demanda.
+- Ejecución en navegador mediante el sibling ONNX int4 y WebGPU a través de la librería s1s2.
+- Soporte de dos idiomas: inglés y portugués.
+- No realiza generación de texto libre, tool calling, agentes ni razonamiento multi-paso general.
 
 ## Casos de uso
 
-- Auditoría automatizada de políticas de privacidad: procesar cláusulas de avisos de privacidad de apps y verificar si abordan requisitos de transparencia concretos (GDPR o LGPD), con probabilidad y margen para priorizar revisión humana.
-- Triaje en cumplimiento normativo: clasificar grandes volúmenes de políticas para detectar las que no mencionan requisitos clave, reduciendo el trabajo manual de equipos legales.
-- Verificación en navegador: usar la variante ONNX int4 con WebGPU para comprobar políticas en el cliente, sin enviar texto a servidores, útil en herramientas de privacidad de usuario.
-- Investigación en NLP jurídico: servir de baseline reproducible para tareas de transparencia en privacidad, con intervalos bootstrap publicados.
-- Transferencia a marcos regulatorios relacionados: aprovechar la capacidad zero-shot a CCPA para explorar la adaptación a otros regímenes en inglés.
-- Sistemas de alerta con umbral de margen: integrar la política de margen para que solo los casos dudosos escalen a un revisor o a un modelo mayor (System 2).
+- Auditoría automatizada de políticas de privacidad: dado un corpus de políticas de apps o webs, el modelo evalúa cada cláusula frente a un requisito de transparencia y devuelve una etiqueta con probabilidad y margen, permitiendo priorizar revisiones humanas por nivel de confianza.
+- Cumplimiento GDPR en inglés: verificación sistemática de si una política aborda requisitos concretos de transparencia del reglamento europeo, integrándose en pipelines de revisión legal interna.
+- Cumplimiento LGPD en portugués: análisis de políticas brasileñas con el mismo patrón, útil para equipos de privacidad que operan en Brasil.
+- Triaje previo a revisión legal: uso del margen de decisión como señal de incertidumbre para enrutar solo los casos dudosos a abogados, reduciendo el volumen de revisión manual.
+- Monitorización continua de cambios en políticas publicadas: ejecución periódica sobre políticas actualizadas para detectar cláusulas que dejen de cubrir un requisito de transparencia.
+- Evaluación en navegador sin backend: despliegue del sibling ONNX int4 con WebGPU para demos, formación o herramientas de análisis local que no envían datos de políticas a un servidor.
+- Investigación sobre clasificación tipada y puertas de margen: el adaptador y su receta sirven como referencia reproducible para estudiar patrones System 1 / System 2 en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-Conjunto de test held-out, balanced accuracy de la pointer head, pesos fp32, variante `joint_k` (2 épocas, merge fp32); intervalos de confianza al 95% por cluster-bootstrap.
+Resultados reportados por el autor en el conjunto de test held-out, balanced accuracy de la cabeza de puntero, pesos fp32, variante Kev-faithful (2 épocas), con intervalos de confianza del 95 % por cluster-bootstrap:
 
 | Conjunto | Balanced accuracy (%) |
 |---|---|
@@ -55,44 +57,45 @@ Conjunto de test held-out, balanced accuracy de la pointer head, pesos fp32, var
 | LGPD (portugués), n = 802 | 81,0 [75,8; 87,2] |
 | CCPA (inglés, zero-shot), n = 420 | 75,2 [71,3; 79,2] |
 
-Variante `joint_f32` (adaptador conjunto de 1 época, merge fp32), mismo test held-out: GDPR 83,9 / LGPD 80,5 / CCPA 74,0.
+Variante alternativa (1 época, adaptador conjunto con merge fp32), mismo test held-out: GDPR 83,9 / LGPD 80,5 / CCPA 74,0.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador en sí ocupa ~0,1 GB; el modelo base SmolLM3-3B en bfloat16 requiere aproximadamente 6-7 GB, y en fp32 unos 12-13 GB (estimación estándar para 3B parámetros).
-- GPU recomendadas: cualquier GPU con al menos 8 GB para bf16 (RTX 3060 12 GB, RTX 4070, RTX 4090), A100/H100 para mayor throughput.
-- Cabe en GPU de consumo: sí, con cuantización o bf16 en GPUs de 8 GB o más.
-- Despliegue: transformers + peft para el adaptador; ONNX int4 con WebGPU para navegador vía la librería s1s2; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para esta cabeza.
-- Latencia y throughput: no disponibles en la información proporcionada; la inferencia es de un solo forward pass más la cabeza, lo que en principio es más rápido que la generación autoregresiva.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador ocupa 0,1 GB y el modelo base SmolLM3-3B requiere aproximadamente entre 6 y 7 GB en bf16, y en torno a 2 GB en cuantización int4.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el modelo base en bf16; el sibling ONNX int4 está pensado para ejecución en navegador con WebGPU.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares con 8 GB o más para bf16, y en configuraciones menores con int4.
+- Opciones de despliegue: transformers + peft para el adaptador safetensors; ONNX Runtime GenAI con WebGPU para el sibling int4; la librería s1s2 para el patrón tipado con margen.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Tarea | Licencia |
-|---|---|---|---|---|---|
-| SmolLM3-3B-GDPR-LGPD-LoRA | LoRA + pointer head | 3B (base) | no disponible | Clasificación de transparencia GDPR/LGPD | GPL-3.0 |
-| SmolLM3-3B (base) | LLM generativo | 3B | no disponible | Generación general | Apache-2.0 |
-| Modelos de clasificación de políticas de privacidad genéricos | Clasificadores | no disponible | no disponible | Clasificación de cláusulas | varía |
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base SmolLM3-3B (Apache-2.0, 3B parámetros) es el punto de partida sobre el que se construye este adaptador; el adaptador añade la tarea específica de clasificación GDPR/LGPD con cabeza tipada y licencia GPL-3.0.
 
-No se dispone de datos de benchmarks de alternativas comparables en la información proporcionada para establecer una comparación cuantitativa directa.
+| Modelo | Parámetros | Contexto | Tarea | Licencia |
+|---|---|---|---|---|
+| SmolLM3-3B GDPR + LGPD (este) | Adaptador sobre 3B | No disponible | Clasificación GDPR/LGPD tipada | GPL-3.0 |
+| SmolLM3-3B (base) | 3B | No disponible | Generación de texto general | Apache-2.0 |
+| Alternativas de clasificación de políticas | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con políticas de apps (GDPR, inglés) y políticas brasileñas (LGPD, portugués, un anotador por cláusula); CCPA nunca se usó en entrenamiento, por lo que su rendimiento zero-shot es inferior.
-- Indica si un pasaje aborda un requisito de transparencia, no si la política cumple la ley; no constituye asesoramiento legal.
-- El vocabulario de opciones es fijo (" Yes"/" No", " Sim"/" Não"); traducciones u otras palabras rompen el prompt y el funcionamiento.
-- Riesgo de alucinación y sesgo no evaluado explícitamente en la información disponible; al ser un clasificador binario, el margen de error se refleja en las métricas de balanced accuracy.
-- Licencia GPL-3.0 por los datos de entrenamiento GDPR-Transparency-200; restringe el uso comercial propietario y exige cumplir las atribuciones de Claudinha (CC BY 4.0), Kev y el base (Apache-2.0).
-- No redistribuye texto de políticas; solo ids de ítems y scripts.
-- No soporta generación libre, tool calling ni agentes; su uso está acotado a la clasificación de transparencia.
+- El modelo indica si un pasaje aborda un requisito de transparencia, no si la política cumple la ley; no constituye asesoramiento legal.
+- Entrenado solo con políticas de apps (GDPR en inglés) y políticas brasileñas (LGPD en portugués, un anotador por cláusula); CCPA nunca se usó en entrenamiento, solo en evaluación zero-shot.
+- Las opciones están fijadas literalmente (" Yes"/" No" en inglés, " Sim"/" Não" en portugués); traducciones u otras palabras rompen el funcionamiento de la cabeza.
+- Licencia GPL-3.0 impuesta por los datos de entrenamiento GDPR-Transparency-200; esto condiciona el uso comercial y la redistribución.
+- Riesgo de alucinación inherente a la clasificación: el margen y la probabilidad deben usarse como señal de incertidumbre, no como certeza.
+- Sin soporte de generación de texto, tool calling ni agentes generales; es una herramienta de clasificación especializada.
+- Sesgos no documentados en la información disponible.
+- Limitaciones de contexto e idioma: solo inglés y portugués, y no se especifica la longitud máxima de pasaje soportada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eduardoworrel/SmolLM3-3B-GDPR-LGPD-LoRA
-- Repo ONNX int4 para navegador: https://huggingface.co/eduardoworrel/SmolLM3-3B-GDPR-LGPD-ONNX-genai-int4-S1S2
+- Modelo en Hugging Face: https://huggingface.co/eduardoworrel/SmolLM3-3B-GDPR-LGPD-LoRA
+- Sibling ONNX int4: https://huggingface.co/eduardoworrel/SmolLM3-3B-GDPR-LGPD-ONNX-genai-int4-S1S2
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
 - Librería s1s2: https://github.com/eduardoworrel/s1s2
-- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- GDPR-Transparency-200: https://github.com/tomcory/privacy-policy-annotator
-- Corpus Claudinha (LGPD): https://zenodo.org/records/13371639
-- Kev (pointer head y receta): https://github.com/jaredpalmer/kev
 - Paper Browser Immune System: https://arxiv.org/abs/2611.15302
+- Corpus LGPD Claudinha: https://zenodo.org/records/13371639
+- Herramienta de anotación GDPR: https://github.com/tomcory/privacy-policy-annotator
+- Repositorio Kev: https://github.com/jaredpalmer/kev
 - Precursor alias3-web: https://huggingface.co/aliasrobotics/alias3-web

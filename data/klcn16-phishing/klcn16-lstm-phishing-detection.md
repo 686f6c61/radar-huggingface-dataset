@@ -2,81 +2,85 @@
 
 ## Resumen
 
-KLCN16-LSTM-Phishing-Detection es un modelo publicado en Hugging Face por el usuario klcn16-phishing bajo licencia MIT. Por el identificador se deduce que esta orientado a la deteccion de phishing, presumiblemente mediante clasificacion de texto, aunque la model card publicada no incluye ninguna descripcion funcional, ejemplos de uso ni detalles de arquitectura. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y tanto la fecha de creacion como la de ultima actualizacion figuran como 2026-09-29T17:28:21.000Z.
+KLCN16-LSTM-Phishing-Detection es un modelo de clasificación binaria orientado a la detección de phishing, publicado en Hugging Face por el usuario klcn16-phishing bajo licencia MIT. El repositorio contiene artefactos en formato Keras (modelo) y joblib (probablemente vectorizadores o codificadores serializados), lo que sugiere un pipeline de preprocesado textual acoplado a una red neuronal recurrente de tipo LSTM. El tamaño del repositorio es de aproximadamente 0,2 GB.
 
-La unica informacion tecnica verificable en el repositorio es la licencia (MIT) y la region de disponibilidad (us). No hay datos publicados sobre el numero de parametros, la longitud de contexto, los idiomas soportados, el dataset de entrenamiento ni los formatos de pesos. El campo pipeline de Hugging Face aparece como no disponible.
+La model card publicada es prácticamente vacía: únicamente declara la licencia MIT, sin descripción del dataset de entrenamiento, arquitectura concreta, hiperparámetros, métricas ni instrucciones de uso. Esto limita severamente cualquier evaluación rigurosa del modelo y obliga a marcar la mayor parte de las especificaciones como no disponibles.
 
-Por tanto, esta ficha recoge exclusivamente lo que consta en el repositorio y marca de forma explicita como no disponible cualquier dato que el autor no ha hecho publico. Cualquier uso en produccion requeriria contactar con el autor o inspeccionar directamente los archivos del repositorio.
+Por su naturaleza (clasificador LSTM para phishing), el modelo se posiciona en el nicho de la seguridad defensiva aplicada a texto, probablemente URLs, correos electrónicos o contenido HTML. No es un modelo generativo ni un LLM, por lo que no compite en la categoría de modelos de lenguaje sino en la de clasificadores especializados de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador del modelo sugiere LSTM, sin confirmar en la informacion proporcionada) |
+| Arquitectura | LSTM (red neuronal recurrente), implementada en Keras; numero de capas y unidades no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (formato nativo Keras/joblib, no se documentan conversiones) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | Keras (modelo) y joblib (artefactos auxiliares de preprocesado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card del repositorio. El nombre del modelo incluye la sigla LSTM (Long Short-Term Memory), lo que apunta a una red neuronal recurrente orientada a clasificacion de secuencias, presumiblemente para etiquetar textos como phishing o legitimos. No obstante, se trata de una inferencia basada unicamente en el identificador y no en documentacion tecnica verificable.
+La informacion disponible solo permite afirmar que se trata de una red LSTM construida con Keras. No se especifica el numero de capas, el tamano del estado oculto, la presencia de embeddings, el uso de attention, ni si es una LSTM unidireccional o bidireccional. Tampoco se documenta si el modelo opera sobre secuencias de caracteres, tokens de URL, texto de correo o caracteristicas numericas extraidas previamente. La presencia de archivos joblib sugiere que parte del pipeline (vectorizacion, tokenizacion o escalado) se serializo por separado.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de ajuste como RLHF o DPO, ni sobre innovaciones tecnicas destacables. El repositorio no incluye paper, blog ni documentacion adicional enlazada.
+No hay informacion sobre el corpus de entrenamiento: ni numero de muestras, ni proporcion de clases (phishing vs. legitimo), ni fuentes de datos, ni tecnicas de aumento de datos, ni procesos de validacion. Tampoco se indica si hubo ajuste fino, regularizacion (dropout, weight decay) o estrategias de balanceo. Sin estos datos no es posible evaluar la robustez del modelo ni su capacidad de generalizacion a dominios distintos del de entrenamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta soporte multilingue declarado.
-- No consta ninguna capacidad especial (modo de razonamiento, vision, audio, etc.).
-- Por el identificador del modelo, la unica funcionalidad plausible es la deteccion o clasificacion de phishing, sin que el autor haya detallado el formato de entrada, las etiquetas de salida ni las metricas de evaluacion.
+- Clasificacion binaria de contenido asociado a phishing (etiqueta phishing / no phishing); la naturaleza exacta de la entrada no esta documentada.
+- Procesamiento de secuencias mediante LSTM, adecuado en principio para texto corto o URLs.
+- Integracion en pipelines de Python mediante Keras y joblib.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- No se documentan modos especiales (thinking, vision, audio).
+- No es un modelo generativo: no produce texto, solo una prediccion de clasificacion.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin informacion sobre entradas, salidas y rendimiento del modelo. La model card no describe ninguna aplicacion prevista. A continuacion se indican unicamente escenarios hipoteticos que requeririan validacion previa por parte del usuario:
-
-- Filtrado de correo entrante: uso como clasificador auxiliar para marcar mensajes sospechosos, siempre que se verifique el formato de entrada y la tasa de falsos positivos.
-- Analisis de URL sospechosas: si el modelo opera sobre cadenas de texto de URLs, podria integrarse en un proxy o pasarela de correo.
-- Deteccion de paginas de login fraudulentas: clasificacion del texto o del HTML de una pagina antes de mostrarla al usuario.
-- Enriquecimiento de alertas SOC: etiquetado automatico de indicadores textuales en un flujo de triaje de seguridad.
-- Moderacion de contenido en formularios web: cribado de mensajes con patrones de ingenieria social.
-- Investigacion academica: reproduccion de experimentos de deteccion de phishing basados en redes recurrentes.
-- Prototipado educativo: ejemplo de clasificador LSTM aplicado a ciberseguridad en entornos de aprendizaje.
-
-En todos los casos, el despliegue exigiria auditar primero los pesos, el vocabulario y el preprocesado esperado, ya que no estan documentados.
+- Filtrado de correo entrante: clasificar cuerpos de correo o asuntos como sospechosos de phishing antes de entregarlos al usuario, usando el modelo como una capa adicional sobre reglas heuristicas existentes.
+- Analisis de URLs en pasarelas web: puntuar URLs desconocidas en un proxy o gateway DNS para bloquear dominios con patrones tipicos de phishing, aprovechando la capacidad de la LSTM para capturar dependencias secuenciales en cadenas de caracteres.
+- Enriquecimiento de alertas SOC: incorporar la prediccion del modelo como una senal mas en el triaje de alertas de un SIEM, reduciendo falsos positivos cuando se combina con reputacion de dominios.
+- Deteccion de paginas clonadas: analizar el HTML o el texto visible de paginas web para identificar suplantaciones de marcas, siempre que el modelo se haya entrenado con ese tipo de entrada (no confirmado).
+- Prototipado y educacion: servir como ejemplo base de clasificador LSTM en cursos o proyectos de seguridad, dado su formato Keras facilmente inspeccionable y su licencia permisiva.
+- Investigacion comparativa: usar el modelo como baseline en experimentos que comparen clasificadores clasicos (LSTM, CNN, transformers pequenos) para deteccion de phishing, aprovechando que la licencia MIT permite redistribucion y modificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de metricas (exactitud, precision, recall, F1, AUC) ni comparaciones con otros sistemas de deteccion de phishing.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye accuracy, precision, recall, F1, AUC ni matrices de confusion, ni comparaciones con otros detectores de phishing.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. Si se confirma una implementacion LSTM en PyTorch o TensorFlow, el despliegue tipico seria via un servicio de inferencia propio, ONNX Runtime o TorchServe, no mediante motores orientados a transformers generativos como vLLM, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible con precision; por el tamano del repositorio (0,2 GB) y la naturaleza de una LSTM, es plausible que la inferencia quepa en menos de 1 GB de VRAM, pero es una estimacion no confirmada.
+- GPU recomendadas: no disponible; una LSTM de este tamano puede ejecutarse en CPU para cargas moderadas.
+- Compatibilidad con GPU de consumo: probable en cualquier GPU con soporte CUDA (GTX 1060 en adelante), aunque no verificado.
+- Opciones de despliegue: TensorFlow/Keras en Python; exportacion a TensorFlow Serving, ONNX o TFLite no documentada. No hay soporte nativo de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos verificables de este modelo (parametros, contexto, metricas) ni de una seleccion de alternativas comparable aportada por el autor, por lo que cualquier tabla comparativa implicaria inventar cifras.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KLCN16-LSTM-Phishing-Detection | LSTM (Keras) | no disponible | no disponible | MIT | Hugging Face |
+| PhishStorm / clasificadores URL clasicos | Heuristicos / ML clasico | no aplica | no aplica | variable | Articulos academicos |
+| PhishTank + Random Forest (baselines) | ML clasico | no aplica | no aplica | variable | Repositorios comunitarios |
+| Transformers pequenos afinados para phishing (p. ej. DistilBERT) | Transformer encoder | ~66 M | 512 tokens | Apache 2.0 / MIT segun base | Hugging Face |
+
+La comparacion es cualitativa: no existen metricas publicadas del modelo KLCN16 que permitan contrastarlo numericamente con alternativas. Los clasificadores basados en transformers pequenos suelen ofrecer mejor generalizacion en texto, mientras que las LSTM son mas ligeras y rapidas en inferencia sobre secuencias cortas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay descripcion de arquitectura, datos de entrenamiento, preprocesado ni formato de salida.
-- Imposibilidad de evaluar sesgos: al no conocerse el dataset ni el proceso de entrenamiento, no se pueden caracterizar sesgos conocidos.
-- Riesgo de alucinacion: no aplica en el sentido generativo si el modelo es un clasificador, pero si existe riesgo de falsos positivos y falsos negativos no cuantificados.
-- Limitaciones de contexto e idioma: no disponibles. No consta que el modelo soporte castellano.
-- Estado del repositorio: 0 descargas y 0 likes, sin actualizaciones registradas, lo que sugiere ausencia de validacion por parte de la comunidad.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Conviene conservar el aviso de copyright y el texto de la licencia.
-- Caveat para produccion: no se recomienda su integracion en sistemas de seguridad sin una evaluacion previa sobre un conjunto de validacion propio.
+- Ausencia total de documentacion: no hay informacion sobre datos de entrenamiento, metricas ni validacion, lo que impide evaluar su fiabilidad en produccion.
+- Riesgo de sesgo de dominio: al desconocerse el corpus, el modelo puede sobreajustarse a patrones especificos de un conjunto de datos y fallar ante tecnicas de phishing nuevas o evasivas.
+- Riesgo de falsos positivos y falsos negativos no cuantificado; sin matriz de confusion no se puede calibrar el umbral de decision.
+- No es un modelo generativo ni un LLM: no admite instrucciones en lenguaje natural ni razonamiento; su uso esta restringido a clasificacion.
+- Idiomas soportados desconocidos; si el entrenamiento fue solo en ingles, el rendimiento en otros idiomas puede degradarse.
+- La licencia MIT permite uso comercial y modificacion, pero no exime de responsabilidad al desplegarlo sin validacion propia.
+- Fecha de creacion y actualizacion poco habituales (2026) y ausencia de likes o descargas elevadas (70 descargas): senal de proyecto incipiente, sin validacion por la comunidad.
+- No se recomienda su uso como unico mecanismo de defensa; debe combinarse con listas de reputacion, reglas y revision humana.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/klcn16-phishing/KLCN16-LSTM-Phishing-Detection
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/klcn16-phishing/KLCN16-LSTM-Phishing-Detection
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
