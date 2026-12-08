@@ -193,7 +193,7 @@ df = pd.read_json(url, lines=True)
   the hub does not compute them, they are `null`.
 - **Metrics.** A daily pass, around 02:00 UTC, reads likes and downloads for
   each model. Models with real usage (50 or more downloads, 2 or more likes,
-  or created in the last 21 days) are read every day; the rest, roughly once
+  or created in the last 10 days) are read every day; the rest, roughly once
   a week. So the number of points per model varies (median and maximum in the
   figures table).
 - **Removed models.** A model is flagged as removed when the hub returns a
@@ -215,7 +215,7 @@ df = pd.read_json(url, lines=True)
 - `downloads_30d` is already a 30-day rolling window, as the hub reports it.
   The difference between two days of the series is the difference of that
   window, not one day of downloads.
-- The metrics series is a rolling window of the last 60 days: the radar does
+- The metrics series is a rolling window of up to 180 days (60 until December 2026): the radar does
   not keep older points, and every run drops them from `metrics.parquet`.
   The date of the first point is in the figures table. If you need a longer
   series, keep your own copies: earlier versions of the table remain in the
